@@ -1,0 +1,50 @@
+---
+# Api Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the SbomMarkCore Api subsystem: the public surface through which callers load, save and
+#   inspect SBOMs, and the coded diagnostics that every operation reports
+# - Subsystem requirements describe the externally visible behavior of the subsystem; its units have their own files
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Api Subsystem Requirements
+        requirements:
+          - id: SbomMarkCore-Api-DetectFormat
+            title: The Api subsystem shall detect the format of an SBOM from the JSON content, not from the file name.
+            justification: |
+              SBOM files are routinely named by convention or by accident, and a wrong guess would misread the
+              document. Detection from the content follows decision D24 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-SbomDocument-Load
+              - SbomMarkCore-FormatDetector-Detect
+              - SbomMarkCore-FormatDetector-Reject
+            tests:
+              - ApiSubsystem_Load_MisnamedCycloneDxFile_Detected
+
+          - id: SbomMarkCore-Api-Diagnostics
+            title: >-
+              Every Api operation that can drop, alter or reject data shall return coded diagnostics.
+            justification: |
+              Callers must be able to see, filter and act on every loss or change of data, so no operation drops data
+              silently.
+            children:
+              - SbomMarkCore-SbomDiagnostic-Codes
+              - SbomMarkCore-SbomDiagnostic-Exception
+              - SbomMarkCore-SbomDocument-Save
+            tests:
+              - ApiSubsystem_Save_DroppedData_ReturnsCodedWarning
+              - ApiSubsystem_Load_InvalidJson_ThrowsCodedException
+
+          - id: SbomMarkCore-Api-ComponentGraph
+            title: The Api subsystem shall expose dependencies as references to components, safe for cyclic graphs.
+            justification: |
+              Dependency graphs from foreign SBOMs can contain cycles, and callers must be able to traverse the
+              graph without nesting copies of components.
+            children:
+              - SbomMarkCore-ComponentInfo-Fields
+              - SbomMarkCore-ComponentInfo-DependsOn
+              - SbomMarkCore-SbomDocument-View
+            tests:
+              - ApiSubsystem_Components_CyclicDependencies_Exposed

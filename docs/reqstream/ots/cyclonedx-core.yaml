@@ -1,0 +1,26 @@
+---
+# CycloneDX.Core OTS Software Requirements
+#
+# Requirements for the CycloneDX.Core library, which serializes and validates CycloneDX documents for the format
+# adapters of SbomMarkCore. Verified by the integration tests in test/OtsSoftwareTests/CycloneDxCoreTests.cs.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: CycloneDxCore Requirements
+        requirements:
+          - id: SbomMark-OTS-CycloneDxCore-SerializeValidate
+            title: >-
+              CycloneDX.Core shall serialize and deserialize CycloneDX 1.4 to 1.6 documents and validate 1.6 documents
+              against the embedded schema, on every target framework of the core library, including netstandard2.0.
+            justification: |
+              The CycloneDX format adapters read and write documents through the library and rely on its schema
+              validation for the generated output. The core library also targets netstandard2.0, so the behavior
+              must hold on the .NET Framework runtime that consumes that build.
+            tags: [ots]
+            tests:
+              - net481@CycloneDxCore_Serializer_Bom16_RoundTrips
+              - net10.0@CycloneDxCore_Serializer_Bom16_RoundTrips
+              - net11.0@CycloneDxCore_Serializer_Bom16_RoundTrips
+              - CycloneDxCore_Serializer_SpecVersions14To16_Deserialize
+              - CycloneDxCore_Validator_InvalidBom16_Rejected

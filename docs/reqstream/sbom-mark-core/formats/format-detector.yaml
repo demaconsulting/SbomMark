@@ -1,0 +1,36 @@
+---
+# Software Unit Requirements for the FormatDetector Unit
+#
+# The FormatDetector class detects the format family and version of a document from its JSON content.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        sections:
+          - title: FormatDetector Unit Requirements
+            requirements:
+              - id: SbomMarkCore-FormatDetector-Detect
+                title: >-
+                  The FormatDetector class shall detect CycloneDX 1.4 to 1.6 from bomFormat and specVersion, and SPDX
+                  2.2 and 2.3 from the raw spdxVersion, with or without a byte order mark.
+                justification: |
+                  The format is decided by the content (decision D24), and the SPDX version must be probed before the
+                  2.3 library model reads the document.
+                tests:
+                  - FormatDetector_Detect_CycloneDx15_ReturnsFamilyAndVersion
+                  - FormatDetector_Detect_Spdx22_ReturnsFamilyAndVersion
+
+              - id: SbomMarkCore-FormatDetector-Reject
+                title: >-
+                  The FormatDetector class shall reject content that is not JSON (SBM1002), JSON that is not an SBOM
+                  (SBM1003), and SBOMs of an unsupported format or version, including SPDX 3 JSON-LD, naming the
+                  detected format and version (SBM1004).
+                justification: |
+                  A partial read of unsupported content would lose data silently, so it is refused with a reason the
+                  caller can act on.
+                tests:
+                  - FormatDetector_Detect_Spdx30JsonLd_Sbm1004NamesSpdx30
+                  - FormatDetector_Detect_UnsupportedCycloneDxVersion_Sbm1004
+                  - FormatDetector_Detect_PlainJson_Sbm1003
+                  - FormatDetector_Detect_NotJson_Sbm1002

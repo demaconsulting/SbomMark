@@ -24,3 +24,200 @@ sections:
           - SbomMarkCore-SbomMarkLibrary-Version
         tests:
           - SbomMarkCore_Package_Layout
+
+      # ---- Formats and documents ----
+
+      - id: SbomMarkCore-System-WriteCycloneDx
+        title: >-
+          The library shall write SBOMs as CycloneDX 1.6 JSON that is valid against the official CycloneDX 1.6 JSON
+          schema.
+        tags: [system]
+        justification: |
+          CycloneDX 1.6 is a format version that BSI TR-03183-2 v2.1.0 accepts ("CycloneDX, version 1.6 or higher"),
+          and NTIA and CISA accept it too. BSI conformance additionally needs the fields described under BSI
+          TR-03183-2. The EU CRA prescribes no format.
+        children:
+          - SbomMarkCore-Formats-CycloneDxMapping
+          - SbomMarkCore-Formats-UniqueReferences
+          - SbomMark-OTS-CycloneDxCore-SerializeValidate
+        tests:
+          - SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
+          - PythonJsonSchema_Corpus_Validated
+
+      - id: SbomMarkCore-System-WriteSpdx
+        title: The library shall write SBOMs as SPDX 2.3 JSON that passes the official SPDX validator.
+        tags: [system]
+        justification: |
+          Existing SPDX 2.x consumers need SPDX output, and SPDX converted from other tools is invalid. SPDX 2.3 is
+          not BSI-conformant (BSI requires SPDX 3.0.1 or later), and the documentation says so.
+        children:
+          - SbomMarkCore-Formats-SpdxMapping
+          - SbomMarkCore-Formats-SpdxValidity
+          - SbomMarkCore-Formats-UniqueReferences
+          - SbomMark-OTS-CycloneDxSpdx-Model23
+        tests:
+          - SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules
+          - SpdxTools_Corpus_Validated
+
+      - id: SbomMarkCore-System-NativeFormats
+        title: >-
+          Both formats written from one document shall list the same components, versions, identifiers, hashes,
+          licenses, suppliers, dependency relationships and completeness statements, each produced directly from the
+          document's content.
+        tags: [system]
+        justification: |
+          Conversion between the formats loses relationships, suppliers and creators, and recipients compare the
+          pair, so each format is produced natively from the same content.
+        children:
+          - SbomMarkCore-Model-RelationshipSet
+          - SbomMarkCore-Model-LicenseExpressions
+          - SbomMarkCore-Model-UniqueIdentifiers
+          - SbomMarkCore-Model-Completeness
+        tests:
+          - SbomMarkCore_Save_BothFormats_SameNtiaContent
+
+      - id: SbomMarkCore-System-ReadForeignSboms
+        title: >-
+          The library shall load CycloneDX 1.4 to 1.6 JSON and SPDX 2.2 and 2.3 JSON, detecting the format from the
+          content.
+        tags: [system]
+        justification: |
+          The report, check, verify and decorate operations work on SBOMs from other tools, including Microsoft's
+          SPDX 2.2 manifests and the CycloneDX output of dotnet-CycloneDX. Format detection from the content follows
+          decision D24 (see the Design Decisions document); CycloneDX 1.7 input is added with the round-trip work.
+        children:
+          - SbomMarkCore-Api-DetectFormat
+          - SbomMarkCore-Formats-ReadCycloneDx
+          - SbomMarkCore-Formats-ReadSpdx
+        tests:
+          - SbomMarkCore_Load_MicrosoftSpdx22Manifest_Succeeds
+          - SbomMarkCore_Load_CycloneDx14To16_Succeeds
+          - SbomMarkCore_Load_SpdxToolDecoratedSbom_Succeeds
+
+      - id: SbomMarkCore-System-RejectUnsupportedInput
+        title: >-
+          The library shall reject a document whose format or version it does not support (for example CycloneDX 1.3
+          or SPDX 3.0), naming the detected format and version.
+        tags: [system]
+        justification: |
+          A partial read of an unsupported document would drop data silently, so the library refuses it and tells the
+          caller which format and version it found.
+        children:
+          - SbomMarkCore-Api-Diagnostics
+        tests:
+          - SbomMarkCore_Load_UnsupportedVersion_ReportsFormatAndVersion
+
+      - id: SbomMarkCore-System-ReportDroppedData
+        title: >-
+          When a document holds data that the target format cannot represent, the library shall report each kind of
+          dropped data as a coded warning with a count, and never drop data silently.
+        tags: [system]
+        justification: |
+          Silent loss was the defect of the CycloneDX CLI convert command and of the library's earlier downgrade
+          path (evidence E7 in the research). Coded warnings with counts let callers see and act on every loss.
+        children:
+          - SbomMarkCore-Api-Diagnostics
+          - SbomMarkCore-Formats-DroppedDataWarnings
+        tests:
+          - SbomMarkCore_Save_SpdxAnnotationsToCycloneDx_WarnsSbm2006
+
+      - id: SbomMarkCore-System-Deterministic
+        title: >-
+          The library shall produce byte-identical SBOM files for identical inputs and timestamp on every supported
+          operating system.
+        tags: [system]
+        justification: |
+          Reproducible builds need reproducible SBOMs, and identical bytes make diffs between releases meaningful.
+        children:
+          - SbomMarkCore-Model-CanonicalOrder
+          - SbomMarkCore-Formats-StableBytes
+          - SbomMarkCore-SbomIdentity-Loaded
+        tests:
+          - SbomMarkCore_Save_SameDocumentTwice_IdenticalBytes
+          - windows@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
+          - ubuntu@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
+          - macos@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
+
+      - id: SbomMarkCore-System-PackageIdentity
+        title: >-
+          For a generated SBOM, the library shall derive the CycloneDX serial number and the SPDX document namespace
+          deterministically from the artifact type and the package identity, including its version. A caller opt-in
+          shall request random identifiers.
+        tags: [system]
+        justification: |
+          Reproducible output needs stable identifiers, and a published package id and version is immutable. This
+          deliberately deviates from the CycloneDX recommendation of a unique serial number per generated BOM, and the
+          user guide states the deviation. Fixed by an owner decision (decision D8, see the Design Decisions
+          document).
+        children:
+          - SbomMarkCore-SbomIdentity-UuidV5
+          - SbomMarkCore-SbomIdentity-Generated
+          - SbomMarkCore-SbomIdentity-Random
+        tests:
+          - SbomMarkCore_Save_GeneratedPackageModel_IdentityFromArtifactAndPackage
+          - SbomMarkCore_Save_DifferentPackageVersion_DifferentIdentity
+          - SbomMarkCore_Save_RandomIdentityRequested_DiffersPerSave
+
+      - id: SbomMarkCore-System-BsiFields
+        title: >-
+          In CycloneDX output, the library shall write every BSI TR-03183-2 v2.1.0 field that the document holds: the
+          SBOM creator with an email or URL; the component creator (manufacturer) with an email or URL; name and
+          version; the file name; the executable, archive and structured properties; the hash of the deployable
+          component, with its URI; the source code URI; the original (declared) and distribution (concluded) licenses;
+          dependency and containment relationships with completeness statements; and the timestamp.
+        tags: [system]
+        justification: |
+          BSI is the de facto baseline for the EU CRA. The writers carry every BSI field of the document; generation
+          populates the fields that it can derive from its inputs. Fixed by an owner decision (decision D22; the
+          license basis follows decision D23, see the Design Decisions document).
+        children:
+          - SbomMarkCore-Model-BsiAttributes
+        tests:
+          - SbomMarkCore_Save_BsiAttributedModel_CycloneDxCarriesBsiFields
+
+      - id: SbomMarkCore-System-ExposeNtiaView
+        title: >-
+          The library shall expose read-only the format (none for a generated document), format version, timestamp,
+          authors, subject and components of an SBOM; and for each component its name, version, supplier, purl, CPE,
+          license expression and depended-on components.
+        tags: [system]
+        justification: |
+          Callers need the NTIA minimum elements of any loaded or generated SBOM without depending on a format
+          library.
+        children:
+          - SbomMarkCore-Api-ComponentGraph
+        tests:
+          - SbomMarkCore_Load_Spdx_ExposesNtiaElements
+          - SbomMarkCore_Load_CycloneDx_ExposesNtiaElements
+
+      - id: SbomMarkCore-System-NoLibraryTypesInApi
+        title: The public API shall expose no type from third-party format libraries.
+        tags: [system]
+        justification: |
+          Exposing third-party types would tie callers to those libraries and their versions, and would leak them
+          into the MSBuild extension and the tool.
+        tests:
+          - SbomMarkCore_PublicApi_AllExportedTypes_ReferenceNoThirdPartyTypes
+
+      - id: SbomMarkCore-System-SaveAndLoadStreams
+        title: The library shall load and save SBOMs through file paths and streams.
+        tags: [system]
+        justification: |
+          Embedding tools hold SBOMs in memory, in archives and on disk, so the library accepts both paths and
+          streams.
+        tests:
+          - SbomMarkCore_SaveLoad_Stream_RoundTripsContent
+          - SbomMarkCore_SaveLoad_FilePath_RoundTripsContent
+
+      - id: SbomMarkCore-System-TargetFrameworks
+        title: The library shall be usable from `netstandard2.0`, `net10.0` and `net11.0` consumers.
+        tags: [system]
+        justification: |
+          The library is embedded in other tools, including .NET Framework hosts. Fixed by an owner decision
+          (decision D9, see the Design Decisions document).
+        children:
+          - SbomMark-OTS-Polyfill-Compile
+        tests:
+          - net481@SbomMarkCore_SaveLoad_Stream_RoundTripsContent
+          - net10.0@SbomMarkCore_SaveLoad_Stream_RoundTripsContent
+          - net11.0@SbomMarkCore_SaveLoad_Stream_RoundTripsContent

@@ -1,0 +1,53 @@
+---
+# Software Unit Requirements for the SbomIdentity Unit
+#
+# The SbomIdentity unit derives the CycloneDX serial number and version and the SPDX document namespace of a saved
+# document.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Model Subsystem Requirements
+        sections:
+          - title: SbomIdentity Unit Requirements
+            requirements:
+              - id: SbomMarkCore-SbomIdentity-UuidV5
+                title: >-
+                  The SbomIdentity unit shall create name-based version 5 UUIDs as RFC 9562 prescribes.
+                justification: |
+                  The derived identifiers must be the same in every implementation that follows decision D8.
+                tests:
+                  - SbomIdentity_UuidV5_RfcExample_MatchesVector
+
+              - id: SbomMarkCore-SbomIdentity-Generated
+                title: >-
+                  The SbomIdentity unit shall derive the identity of a generated document from the artifact type and the
+                  lowercase package identity including the version, sharing one UUID between the CycloneDX serial number
+                  and the SPDX namespace.
+                justification: |
+                  Reproducible builds need stable identifiers, and the two files of one artifact are visibly a pair
+                  (decision D8, see the Design Decisions document).
+                tests:
+                  - SbomIdentity_ForGenerated_NupkgIdentity_MatchesDerivation
+                  - SbomIdentity_ForGenerated_NoArtifactType_Throws
+
+              - id: SbomMarkCore-SbomIdentity-Random
+                title: >-
+                  The SbomIdentity unit shall use a random version 4 UUID instead of the derived one when the document
+                  requests random identifiers.
+                justification: |
+                  Callers that need a unique serial number per build can opt out of the derivation (decision D8).
+                tests:
+                  - SbomIdentity_ForGenerated_RandomRequested_Version4Uuid
+
+              - id: SbomMarkCore-SbomIdentity-Loaded
+                title: >-
+                  The SbomIdentity unit shall keep the source identity of a loaded document saved in its own format
+                  family, and derive a deterministic identity from the source identity when the document is saved in the
+                  other family.
+                justification: |
+                  Saving the same loaded document twice must give the same bytes; the revision identity of decision D21
+                  replaces this interim rule.
+                tests:
+                  - SbomIdentity_ForLoaded_SameFamily_KeepsSourceIdentity
+                  - SbomIdentity_ForLoaded_OtherFamily_DerivedDeterministically

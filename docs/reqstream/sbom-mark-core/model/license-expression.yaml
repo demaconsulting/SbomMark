@@ -1,0 +1,45 @@
+---
+# Software Unit Requirements for the LicenseExpression Unit
+#
+# The LicenseExpression and LicenseValue classes parse and hold SPDX license expressions and the NOASSERTION and NONE
+# values.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Model Subsystem Requirements
+        sections:
+          - title: LicenseExpression Unit Requirements
+            requirements:
+              - id: SbomMarkCore-LicenseExpression-Parse
+                title: >-
+                  The LicenseExpression class shall parse SPDX 2.3 license expressions with the AND, OR and WITH
+                  operators, parentheses, "or later" and license references, and shall reject syntax errors and
+                  identifiers that are not on the SPDX License List.
+                justification: |
+                  An invalid expression makes an SBOM invalid in both formats, so expressions are validated before they
+                  enter the model.
+                tests:
+                  - LicenseExpression_Parse_CompoundWithPrecedence_BuildsTree
+                  - LicenseExpression_Parse_UnknownId_Fails
+                  - LicenseExpression_Parse_SyntaxErrors_Fail
+                  - LicenseExpression_Parse_LicenseRefAndWith_Accepted
+
+              - id: SbomMarkCore-LicenseExpression-Canonical
+                title: >-
+                  The LicenseExpression class shall write an expression in its canonical form: list identifiers in their
+                  listed spelling, uppercase operators and only the parentheses that precedence needs.
+                justification: |
+                  Identifiers match case-insensitively, so a canonical form keeps both formats and repeated saves
+                  identical.
+                tests:
+                  - LicenseExpression_ToString_LowercaseId_CanonicalCasing
+                  - LicenseExpression_ToString_NestedOr_KeepsNeededParentheses
+
+              - id: SbomMarkCore-LicenseExpression-SpecialValues
+                title: >-
+                  The LicenseValue class shall distinguish NOASSERTION, NONE and license expressions.
+                justification: |
+                  "No determination was made" and "there is no license" mean different things to recipients.
+                tests:
+                  - LicenseValue_Parse_NoAssertionAndNone_Distinct

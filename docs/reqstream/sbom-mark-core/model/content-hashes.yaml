@@ -1,0 +1,30 @@
+---
+# Software Unit Requirements for the ContentHashes Unit
+#
+# The ContentHashes class holds the content hashes of an element and computes the hashes of payload files.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Model Subsystem Requirements
+        sections:
+          - title: ContentHashes Unit Requirements
+            requirements:
+              - id: SbomMarkCore-ContentHashes-Compute
+                title: >-
+                  The ContentHashes class shall compute the SHA-1, SHA-256 and SHA-512 hashes of content in one pass.
+                justification: |
+                  SPDX 2.x requires SHA-1 on every file, and SHA-256 and SHA-512 make sure SHA-1 is never the only hash
+                  (BSI TR-03183-2 asks for SHA-512).
+                tests:
+                  - ContentHashes_ComputeFileHashes_KnownBytes_MatchReferenceDigests
+
+              - id: SbomMarkCore-ContentHashes-Validate
+                title: >-
+                  The ContentHashes class shall accept only hexadecimal values of the digest length of their algorithm,
+                  store them in lowercase, and list them in the canonical algorithm order.
+                justification: |
+                  An invalid hash would make the SBOM invalid, and a fixed form and order keep the output deterministic.
+                tests:
+                  - ContentHashes_Add_WrongLength_Rejected
+                  - ContentHashes_Enumerate_AnyInsertOrder_CanonicalAlgorithmOrderLowercase
