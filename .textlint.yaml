@@ -86,6 +86,9 @@ words:
   - mscorlib
   - pypi
   - swid
+  # The json-everything Open Source Maintenance Fee and its license file name (decision D29)
+  - osmf
+  - osmfeula
   # Members of the CycloneDX.Spdx object model (SpdxDocument.Revieweds, ExtractedLicensingInfo.SeeAlsos)
   - Revieweds
   - Alsos

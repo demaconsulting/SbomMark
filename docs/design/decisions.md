@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D28. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D29. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0-beta.1` ships to the fleet. The guiding principle is **start strict
 and relax additively**. Decisions with the status Proposed or Revised await owner sign-off in the design pull request.
 
@@ -82,6 +82,9 @@ after final signing.
   contained components with their dependencies; unpublished internal projects are first-party components without a
   NuGet purl; every package's SBOM is self-contained, with the same identity for the same component across sibling
   SBOMs and optional deterministic cross-links.
+- **D29** (**Approved (owner)**): Format types are SbomMark's own. CycloneDX and SPDX JSON are read and written through
+  SbomMark's own internal models of the official schemas; no project references a third-party SBOM format library or
+  a package under a fee agreement or EULA; internal format adapters are the extension point for new serializations.
 
 ## Decisions
 
@@ -145,6 +148,8 @@ after final signing.
 - **Recommendation**: Always write `SPDX-2.3` (the library cannot write anything else: experiment E3). **Saving a 2.2
   source is a revision (D21)**: it gets a new `documentNamespace` and an information diagnostic (SBM1103).
 - **Why**: SPDX 2.3 clause 6.5 requires a new namespace when a document changes, and the version change is a change.
+- **Amended by D29**: The writer is SbomMark's own SPDX 2.3 JSON model, not a library. It writes only `SPDX-2.3`
+  because SbomMark writes one SPDX version (D1), not because of a library limit; the recommendation is unchanged.
 
 ### D5. License from `licenseUrl` or a license file
 
@@ -268,6 +273,12 @@ after final signing.
   - **The MSBuild task still runs the tool out of process** (the design review agreed): the `netstandard2.0` Core
     makes in-process loading possible in the future, but loading System.Text.Json 10 into Visual Studio's MSBuild
     remains the conflict to avoid.
+- **Amended by D29**: The CycloneDX libraries are removed, so the target frameworks no longer depend on their
+  support. The `netstandard2.0` closure is now System.Text.Json and its compatibility packages
+  (System.Text.Encodings.Web, Microsoft.Bcl.AsyncInterfaces, System.Buffers, System.Memory, System.Numerics.Vectors,
+  System.Runtime.CompilerServices.Unsafe, System.Threading.Tasks.Extensions, System.IO.Pipelines), all under the MIT
+  license; protobuf-net, Humanizer.Core and JsonSchema.Net and its siblings are gone. The target frameworks and the
+  out-of-process MSBuild rationale are unchanged.
 
 ### D10. `Microsoft.Sbom.Targets` migration properties
 
@@ -535,6 +546,8 @@ after final signing.
   writes 1.7 by default). Write 1.6 only. Saving a 1.7 source is a revision (D21) with SBM1106 (information), and
   1.7-only data (for example Streebog hashes, `expressionDetails`) is reported with SBM2006. Writing 1.7 is a later
   decision.
+- **Amended by D29**: No library models 1.7 for SbomMark any more. Reading 1.7 means extending SbomMark's own
+  CycloneDX JSON model and registering 1.7 with its format adapter; the recommendation is unchanged.
 
 ### D25. Markdown reports and third-party notices generated from the SBOM
 
@@ -552,6 +565,9 @@ after final signing.
 - **Why**: The Tool and MSBuild packages redistribute CycloneDX.Core and CycloneDX.Spdx (Apache-2.0, with an upstream
   `NOTICE`), protobuf-net, JsonSchema.Net, Humanizer.Core, YamlDotNet and others. Apache-2.0 section 4(d) and the MIT
   notice requirement need the license texts and any upstream `NOTICE` content to travel with the redistribution.
+- **Amended by D29**: After D29 the packages no longer redistribute CycloneDX.Core, CycloneDX.Spdx, protobuf-net,
+  JsonSchema.Net or Humanizer.Core; the list above is the motivating example as of the decision date. The need for
+  generated notices is unchanged.
 - **Report options (owner refinement; explicit and documented in the API, the MSBuild properties and the CLI)**:
   1. **Direct or transitive**: `Dependencies` lists direct dependencies only (`direct`) or direct and transitive
      dependencies (`all`). **Recommended default: `direct`**, because the report in a design document or user guide
@@ -651,6 +667,49 @@ after final signing.
   published project, a bundled internal project and a bundled DLL with a different framework, and checks the
   identities across the sibling SBOMs. SbomMark's own three packages serve as the dogfood test (D16), and the pilots
   check the real repositories.
+- **Amended by D29**: In the worked example the Core row's dependency components are now System.Text.Json (for
+  `netstandard2.0` only) and YamlDotNet (from PR 5), not CycloneDX.Core and CycloneDX.Spdx. The rules are unchanged.
+
+### D29. Format types are SbomMark's own; no third-party SBOM format libraries
+
+- **Status**: **Approved (owner)** (2026-12-09).
+- **Problem**: CycloneDX.Core and CycloneDX.Spdx 12.1.2 depend on JsonSchema.Net 9.3.0 or later, which, together with
+  JsonPointer.Net 7.x and Json.More.Net 3.x, is distributed under the json-everything Open Source Maintenance Fee
+  (OSMF) EULA adopted on 2026-02-01 (license file `OSMFEULA.txt`, license acceptance required). Inside the libraries
+  only their schema validators use JsonSchema.Net; SbomMark uses only their serializers. Shipping or building against
+  such a package would place obligations on DEMA and on every consumer of the core package.
+- **Decision**:
+  1. SbomMark reads and writes CycloneDX 1.6 JSON (reading 1.4 to 1.6) and SPDX 2.3 JSON (reading 2.2 and 2.3)
+     through its own internal models. The models are authored from the specifications and the official JSON schemas:
+     CycloneDX `bom-1.6.schema.json` (CycloneDX/specification commit
+     `55343ba19dee1785acf1ce9191540d5fd7b590db`) and SPDX `schemas/spdx-schema.json` (spdx/spdx-spec tag `v2.3`).
+     They are serialized with System.Text.Json source generation.
+  2. The output is byte-identical to the output of the library implementation, and every schema-valid document reads
+     to the same model with the same diagnostics. Golden files generated on the library implementation prove it on
+     `net481`, `net10.0` and `net11.0`.
+  3. Members that the models do not type are retained (with their raw JSON) for the preservation work of PR 4 (D21).
+  4. Internal format adapters behind a registry are the extension point for new serializations (CycloneDX XML, SPDX
+     3.0.1 JSON-LD later): a new serialization is one adapter over the same neutral model. Reading needs no public API
+     change; writing needs one additive `SbomFormat` member. This decision changes no public API.
+  5. No project, including the tests, references a package under a fee agreement or a EULA. Schema conformance is
+     proven in process by NJsonSchema (MIT) against vendored copies of the official schemas, and in CI by pyspdxtools,
+     Python jsonschema and sbomqs. A license allow-list check guards the shipped dependency closure.
+- **Alternatives considered**:
+  1. Pin CycloneDX.Core and CycloneDX.Spdx 11.0.0 with the last MIT versions of json-everything (JsonSchema.Net 8.0.5,
+     JsonPointer.Net 6.0.1, Json.More.Net 2.2.0). Rejected: it freezes specification tracking and security fixes on an
+     old line and keeps the dependency that caused the problem.
+  2. Accept the EULA. Rejected: it places obligations on DEMA and on every consumer of the core package.
+- **Consequences**:
+  - No CycloneDX XML or protobuf support comes from a library; XML becomes an adapter when it is needed.
+  - SbomMark tracks specification updates itself: reading CycloneDX 1.7 (D24) extends the own model.
+  - SbomMark owns the format types and their tests (unit tests, golden files and schema validation).
+  - Fewer dependencies: the Tool no longer bundles eight third-party assemblies, and the `netstandard2.0` closure is
+    System.Text.Json and its compatibility packages only (D9).
+  - Simpler third-party notices (D25).
+  - Unknown members and the raw JSON are available for the PR 4 round trip (D21).
+  - The intended deviations from the library behavior concern schema-invalid input only (numeric enumeration values
+    are rejected; invalid content inside sections that SbomMark only counts is accepted; the SBM1003 detail names
+    SbomMark's own types) and are documented in the Formats design.
 
 ## Review Disposition
 
