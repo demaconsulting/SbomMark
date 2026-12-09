@@ -29,7 +29,9 @@ Pack: ... GenerateNuspec (PackTask writes the .nuspec and the .nupkg)
                              (WriteLinesToFile with WriteOnlyWhenDifferent)
     SbomMarkTask             dotnet exec tools/net10.0/DemaConsulting.SbomMark.Tool.dll generate @rsp
                              for each non-symbol .nupkg: lock, copy to a temporary file, generate,
-                             embed, replace
+                             embed (SBOMs, and the notices when requested), replace
+    Reports                  when SbomMarkReportFile or SbomMarkNoticesFile is set, the tool's report command
+                             writes the dependency report and the third-party notices from the SBOM
     Touch stamp
 ```
 
@@ -42,8 +44,8 @@ payload of a `NuspecFile` pack. The target condition is
 - **Pack output authority**: the packages come only from the pack output items that NuGet reports. There is no guessed
   path; a missing item fails with SBM5001.
 - **Incremental build**: the inputs are the `.nupkg` files, the assets files, the decoration file, the settings file
-  and the task and tool assemblies. The outputs are the stamp, plus the sidecar files when they are enabled. The stamp
-  is touched after the replace.
+  and the task and tool assemblies. The outputs are the stamp, plus the sidecar, report and notices files when they are
+  enabled. The stamp is touched after the replace.
 - **Multiple artifacts** (decision D19): the RID-specific tool packages (`{id}.{rid}`) are bound to `{tfm}/{rid}` by
   matching the RIDs in `ToolPackageRuntimeIdentifiers`. This binding is unverified and is tested in PR 6.
 - **Coexistence with `Microsoft.Sbom.Targets`**: SbomMark runs after its target (SBM5002) and keeps its
@@ -61,7 +63,8 @@ layout test together):
 - `buildCommon/`: `DemaConsulting.SbomMark.MSBuild.targets`, the shared targets.
 - `tasks/netstandard2.0/`: `DemaConsulting.SbomMark.MSBuild.dll`, the task assembly.
 - `tools/net10.0/`: a framework-dependent publish of the tool, with the core library and its dependencies.
-- `THIRD-PARTY-NOTICES.txt` (decision D25).
+- `_manifest/notices/THIRD-PARTY-NOTICES.md`: the third-party notices, generated from the package's own SBOM and
+  embedded by SbomMark itself (decisions D25 and D16); there is no hand-written notices file.
 - `_manifest/`: the SBOMs of the package itself (dogfooding, decision D16).
 
 The package has no `lib/` folder and no NuGet dependencies, so nothing from it is compiled against or flows to the
@@ -90,8 +93,9 @@ packages its consumers publish.
 
 - *Type*: Files inside the produced `.nupkg`.
 - *Role*: Provider.
-- *Contract*: `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`, written
-  atomically; optional byte copies in `SbomMarkSidecarDirectory`.
+- *Contract*: `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`, and the
+  notices entry `_manifest/notices/THIRD-PARTY-NOTICES.md` when `SbomMarkEmbedNotices` is `true`, written
+  atomically; optional byte copies of the SBOMs in `SbomMarkSidecarDirectory`.
 - *Constraints*: Other `_manifest/` entries are kept, symbol packages are never modified, and a signed package is
   refused (SBM5007).
 
@@ -123,7 +127,19 @@ packages its consumers publish.
 - `SbomMarkNamespaceBaseUri`: defaults to `SbomGenerationNamespaceBaseUri`, then `https://spdx.org/spdxdocs`; the
   fleet sets a DEMA base (decision D8).
 - `SbomMarkRandomIdentity`: `false` (decision D8).
-- `SbomMarkIncludeBuildDependencies`: `false` (decision D6).
+- `SbomMarkIncludeBuildDependencies`: `true` (decision D6). Build-time and development-only components (analyzers,
+  SourceLink, build tools) are in the SBOM, classified as build scope; `false` leaves them out.
+- `SbomMarkReportFile`: none; when set, the dependency report is written there during the build, so that the
+  documentation build can include it (decision D25).
+- `SbomMarkReportDepth`: `1`; `SbomMarkReportGrouping`: `none` (or `license`, `supplier`);
+  `SbomMarkReportThirdPartyOnly`: `false`.
+- `SbomMarkReportDependencies`: `direct` (or `all`); the report lists direct dependencies only by default.
+- `SbomMarkReportIncludeBuildDependencies`: `false`; `true` lists the build-time and development-only components in a
+  separate section of the report. It is independent of `SbomMarkIncludeBuildDependencies`, which decides what the SBOM
+  holds.
+- `SbomMarkNoticesFile`: none; when set, the third-party notices are written there during the build.
+- `SbomMarkEmbedNotices`: `false`; `true` embeds the notices into the package as
+  `_manifest/notices/THIRD-PARTY-NOTICES.md` (decision D25).
 - `SbomMarkConcludeFromDeclared`: `false` (decision D23).
 - `SbomMarkConformance`: `bsi-tr-03183-2`; a `;`-separated list or `none` (decision D22).
 - `SbomMarkSidecarDirectory`: none; byte copies of the embedded SBOMs without the package hash (decision D19).

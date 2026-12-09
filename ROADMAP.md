@@ -51,32 +51,45 @@ Notes:
 
 ---
 
-## Phase 4: Generation and MSBuild
+## Phase 4: Generation, Reports and MSBuild
 
-### PR 5: Generation and `sbommark generate`
+The fleet documentation needs the generated dependency lists and notices early, so the Markdown report and the notices
+arrive with generation (PR 5) and the MSBuild integration (PR 6), not with the late CLI work.
+
+### PR 5: Generation, `sbommark generate` and `sbommark report`
 
 - The generation subsystem: payload reading with path safety, content sniffing, restore graph binding, package
   metadata, license resolution, supplier and manufacturer, dependency classification, timestamps and creation info.
+- The SBOM captures all dependencies: direct and transitive, shipped, bundled through project references, and
+  build-time or development-only, each classified (shipped or build-only). Including build-time components is an
+  option (default include). Every shipped binary maps to a component.
+- The Reporting subsystem: the Markdown dependency report (direct-only by default, with an option for direct and
+  transitive; build-time components off by default, listed in a separate section when asked) and the version-free
+  third-party notices, from the public API (`SbomDocument`) and the `report` command.
 - The public generator API (`SbomGenerator`, `SbomGenerationOptions`).
-- The tool command `generate` for a `.nupkg` (loose files), response files, MSBuild diagnostics, the standard DEMA
-  features and the first self-validation tests.
-- `THIRD-PARTY-NOTICES.txt` in the tool package.
-- Requirements introduced: Core generation (nupkg SBOM, payload hashes and scope, offline, dependency classification,
-  NTIA elements, completeness, input authority, concluded license basis, BSI field population); the Generation
-  subsystem and generator inputs; the tool `generate`, self-validation, MSBuild diagnostic format and response file
-  requirements, and the Commands requirements for generate and diagnostics.
+- The tool commands `generate` for a `.nupkg` (loose files) and `report`, response files, MSBuild diagnostics, the
+  standard DEMA features and the first self-validation tests.
+- Requirements introduced: Core generation (nupkg SBOM, payload hashes and scope, offline, dependency classification
+  and complete dependency capture, binary attribution, NTIA elements, completeness, input authority, concluded license
+  basis, BSI field population); the Generation subsystem and generator inputs; the dependency report and third-party
+  notices requirements and the Reporting subsystem; the tool `generate`, `report`, self-validation, MSBuild diagnostic
+  format and response file requirements, and the Commands requirements for generate, report and diagnostics.
 
-### PR 6: MSBuild embedding
+### PR 6: MSBuild embedding and generated documents
 
 - Atomic, lock-protected embedding into the produced `.nupkg`, and `generate --embed`.
 - The MSBuild package: targets, the task that runs the bundled tool out of process, pack output authority,
-  incremental build, migration and BSI properties, sidecar copies and third-party notices.
+  incremental build, migration and BSI properties, and sidecar copies.
+- Generation of the dependency report and the third-party notices during the build (MSBuild properties and CLI
+  options), so that the documentation build and the package can include them, and embedding of the notices into the
+  package (`_manifest/notices/THIRD-PARTY-NOTICES.md`). The packages of SbomMark itself ship generated notices
+  instead of a hand-written file.
 - Package tests against a local feed, including signing and verification after embedding, and consumption by a
   restoring project.
 - Requirements introduced: Core embedding and the Packaging subsystem; the MSBuild requirements (generate on pack,
   project styles, pack output authority, migration properties, BSI inputs, diagnostics, incremental build, signing
-  compatibility, no dependency flow, third-party notices) with the third-party notices quality root. The scaffold
-  package layout requirement is revised here.
+  compatibility, no dependency flow, generated reports and notices) with the third-party notices quality root. The
+  scaffold package layout requirement is revised here.
 
 ### PR 7: Decoration
 
@@ -99,15 +112,14 @@ Notes:
 - Requirements introduced: BSI conformance at generation and the check profiles; the Conformance subsystem; the MSBuild
   conformance diagnostics requirement; the tool `check` requirements.
 
-### PR 9: `report`, `verify` and `extract`, then the pilot alpha
+### PR 9: `verify`, `extract` and folder generation, then the pilot alpha
 
-- Markdown evidence reports with a heading depth.
 - Verifying a package payload against its embedded SBOM, and extracting sidecar SBOMs that carry the package hash.
 - Folder and project generation.
 - Alpha gate: the CI validators and the post-embedding package-consumption tests are green on Windows and Linux, then
   `0.1.0-alpha.1` is published for the pilots.
-- Requirements introduced: folder SBOM generation, sidecar extraction, package verification and the Markdown report;
-  the Reporting subsystem; the tool `report`, `verify` and `extract` requirements.
+- Requirements introduced: folder SBOM generation, sidecar extraction and package verification; the tool `verify` and
+  `extract` requirements.
 
 ---
 

@@ -26,8 +26,10 @@ standards fidelity).
   diagnostic).
 - **D5** (Revised): License from `licenseUrl` or a license file. NuGet's expression URL is declared; other table URLs
   are concluded; license files carry their text and a content-hashed `LicenseRef`.
-- **D6** (Revised): Classifying dependencies. Classify by shipping evidence (flows, bundled, compiled in), not by
-  `PrivateAssets` alone; build-only dependencies are excluded by default; Build maps to `BUILD_TOOL_OF`.
+- **D6** (**Approved (owner)**): Capturing and classifying all dependencies. The SBOM records every dependency (direct
+  and transitive, shipped, bundled and build-only) by default; each is classified from shipping evidence, so consumers
+  can tell shipped from build-only; including build-time components is configurable (default include); Build maps to
+  `BUILD_TOOL_OF`; every shipped binary maps to a component.
 - **D7** (Revised): Timestamp source. `SbomMarkTimestamp`, then NuGet `DeterministicTimestamp`, then
   `SOURCE_DATE_EPOCH`, then now; zip entry times are copied from NuGet's own entries.
 - **D8** (**Approved (owner)**, details Revised): SBOM identity (CycloneDX `serialNumber`, SPDX namespace). UUIDv5 over
@@ -51,7 +53,8 @@ standards fidelity).
   alpha after the CLI is complete.
 - **D18** (Proposed): CLI exit codes. 0 pass; 1 error or failed gate; 2 unknown help topic.
 - **D19** (Proposed; new, was blocking): Artifact lifecycle. Failure-atomic replace; exclusive lock; SbomMark owns
-  exactly two entries; no `.snupkg` changes; artifact-hash sidecars only after final signing.
+exactly two entries (plus the notices entry when requested, D25); no `.snupkg` changes; artifact-hash sidecars only
+after final signing.
 - **D20** (Proposed; new, was blocking): Input authority and completeness. One authoritative source per fact; explicit
   TFM/RID binding per assets file; cross-check against the nuspec; unknown and known-empty graphs are distinct.
 - **D21** (Proposed; new, was blocking): Revision and preservation. Defined origin and revision states; upgrades and
@@ -62,8 +65,11 @@ standards fidelity).
   third-party packages by default; set from decorations, the URL table, first-party subjects, or an explicit opt-in that
   copies declared with provenance.
 - **D24** (Proposed; new): CycloneDX 1.7 input. Read 1.7; write 1.6 only, with warnings for 1.7-only data.
-- **D25** (Proposed; new): Third-party notices. Ship `THIRD-PARTY-NOTICES.txt` in the Tool and MSBuild packages,
-  generated and checked from the SBOM.
+- **D25** (**Approved (owner)**; details Proposed): Markdown reports and third-party notices generated from the SBOM.
+  Never hand-maintain dependency lists, versions or notices. A dependency report (name, version, license, supplier and
+  purl, with grouping and filtering) and third-party notices (names, licenses and the required texts, without
+  versions) are generated from the SBOM by the CLI `report` command and by MSBuild at build time; the notices can be
+  embedded in the package.
 - **D26** (Proposed; new): SBOM signing. No signing in 0.x: embedded SBOMs rely on the NuGet package signature;
   sidecars on release attestations; JSF is revisited later.
 - **D27** (Proposed; new): Identifier normalization and uniqueness. Canonicalize purls per type; deduplicate NuGet ids
@@ -152,28 +158,46 @@ standards fidelity).
 - **Why**: SPDX 7.15: the declared license must originate from the authors. The license text is available offline. BSI
   6.1 expects `LicenseRef-<entity>-...`.
 
-### D6. Classifying dependencies
+### D6. Capturing and classifying all dependencies
 
-- **Status**: Revised (the review disagreed).
+- **Status**: **Approved (owner)** (revised direction of 2026-12-09: nothing is omitted).
+- **Owner decision**: The SBOM captures **all** dependencies: direct and transitive, shipped and runtime, bundled
+  through `ProjectReference`s, **and** build-time and development-only items (analyzers, SourceLink, build tools).
+  Nothing is left out. Every component is classified, so that consumers can tell shipped from build-only.
 - **Finding**: `PrivateAssets="All"` controls NuGet dependency **flow**, not whether code ships. Source-only packages
   (Polyfill), bundled tool dependencies and weavers put third-party code into the shipped payload. BSI 3.2.7 counts
-  embedded code as a dependency.
-- **Recommendation**: Classify each restore-graph package from **evidence**:
+  embedded code as a dependency. The ApiMark 0.6.1 finding shows the cost of missing it: Microsoft's tool missed
+  Antlr4, FileSystemGlobbing and Mono.Cecil, which were bundled into the package through `ProjectReference`s.
+- **Classification**: Each restore-graph package, including those reached through project references, is classified
+  from **evidence**:
   1. **Flows**: not `suppressParent: All` gives Runtime.
   2. **Bundled**: one of its asset files (listed in the assets `libraries[].files`, read from the package folder) has
      the same SHA-256 as a payload file. The result is Runtime plus *contains* (that payload file moves under the
      package component).
   3. **Compiled in**: the assets target lists `contentFiles` with `buildAction: Compile`. The result is Runtime plus
      the property `sbommark:linkage=embedded-source`.
-  4. **Otherwise build-only** (analyzers, SourceLink, MSBuild-only packages): **excluded by default**, listed by name
-     in one information diagnostic (SBM3013). They stay referenceable by purl from decorations, which can promote a
-     source generator or weaver that SbomMark cannot detect. `SbomMarkIncludeBuildDependencies=true` lists them with
-     Build scope.
-- **Mapping**: Build maps to CycloneDX `scope: excluded` plus `sbommark:dependencyScope=build`, and to SPDX
-  **`BUILD_TOOL_OF`** (clause 11: `BUILD_DEPENDENCY_OF` means Maven compile scope, which ships). Development maps to
+  4. **Otherwise build or development only** (analyzers, SourceLink, MSBuild-only packages, test frameworks): the
+     component is recorded by default, with Build scope (or Development scope for development-only items).
+     Decorations can reclassify a component that SbomMark cannot detect, such as a source generator or weaver that
+     ships its output.
+- **Configurable (owner refinement)**: Whether build and development components are included in the SBOM is an
+  option. **Default: include** (the owner wants all dependencies), classified as above. A project that wants a
+  shipped-only SBOM turns it off: MSBuild property `SbomMarkIncludeBuildDependencies` (default `true`), CLI option
+  `--build-dependencies include|exclude` (default `include`), and `IncludeBuildDependencies` in the generation
+  options (default `true`). When it is off, the excluded packages are named in one information diagnostic (SBM3013).
+  The Markdown report has its own, independent options (D25).
+- **Mapping**: Shipped runtime components map to CycloneDX `scope: required` and SPDX `DEPENDS_ON`. Build and
+  development components map to CycloneDX `scope: excluded` plus `sbommark:dependencyScope=build` or `development`,
+  and to SPDX **`BUILD_TOOL_OF`** (clause 11: `BUILD_DEPENDENCY_OF` means Maven compile scope, which ships) or
   `DEV_DEPENDENCY_OF`.
+- **Direct and transitive**: Whether a component is a direct or a transitive dependency of the subject is kept
+  internally and derived from the dependency graph (a component is direct when the subject depends on or contains it).
+  It is not written as a new field, so it also works for SBOMs from other tools. The dependency report uses it (D25).
+- **Payload attribution**: Every binary shipped in the package payload must map to an SBOM component: a dependency
+  component that contains it, or the subject for the project's own assemblies. A binary that cannot be attributed
+  gives the warning SBM3016. A requirement and a test (an ApiMark-shaped fixture with bundled assemblies) prove it.
 - **Why**: Evidence-based classification is exact for the bundled and compiled-in cases. It never silently
-  under-reports what it can detect, and it is honest (with an information diagnostic) about what it cannot.
+  under-reports, and consumers get the complete graph with an honest shipped or build-only label for each component.
 
 ### D7. Timestamp source
 
@@ -277,7 +301,8 @@ standards fidelity).
   included.
 - **Rejected (SBM3012, error)**: rooted paths, `..` segments, drive letters, NUL or control characters, and
   **case-only collisions**, which extract ambiguously on case-insensitive file systems.
-- **Ownership**: SbomMark owns exactly its two manifest entries (D19).
+- **Ownership**: SbomMark owns exactly its two manifest entries, and the embedded notices entry when requested (D19,
+  D25).
 
 ### D13. Diagnostic code format
 
@@ -322,11 +347,11 @@ standards fidelity).
 - **Recommendation**: Nine SbomMark PRs (see ROADMAP.md at the repository root):
   1. PR 3, Core native dual-format.
   2. PR 4, Core foreign round trip and revision.
-  3. PR 5, Generation and a minimal `generate` CLI.
-  4. PR 6, MSBuild embedding.
+  3. PR 5, Generation, a `generate` CLI, and the Markdown dependency report and notices (`report`).
+  4. PR 6, MSBuild embedding, and the generation of the report and notices during the build.
   5. PR 7, Decoration.
   6. PR 8, Conformance and `check`.
-  7. PR 9, `report`, `verify` and `extract` (**then the pilot alpha**).
+  7. PR 9, `verify`, `extract` and folder generation (**then the pilot alpha**).
   8. PR 10, MSI, verified against the actual installed bytes.
   9. PR 11, beta.
 - **Pilot**: There are also three pilot PRs in fleet repositories, between the alpha and the beta. The pilot alpha
@@ -349,8 +374,8 @@ standards fidelity).
   gives SBM5009 (error, "package is in use"). Two projects that write the same output path are a user error and fail
   the same way.
 - **Ownership**: SbomMark owns exactly `_manifest/cyclonedx_1.6/manifest.cdx.json` and
-  `_manifest/spdx_2.3/manifest.spdx.json`, and replaces them on every run. Other `_manifest/**` entries are kept
-  (SBM5006).
+  `_manifest/spdx_2.3/manifest.spdx.json`, plus `_manifest/notices/THIRD-PARTY-NOTICES.md` when notices are embedded
+  (D25), and replaces them on every run. Other `_manifest/**` entries are kept (SBM5006).
 - **Multiple artifacts**: Every non-symbol `.nupkg` in the pack output items is processed independently, with its own
   nuspec identity (for example the RID-specific tool packages `{id}.{rid}`, bound to the assets target `{tfm}/{rid}`,
   D20).
@@ -488,14 +513,52 @@ standards fidelity).
   1.7-only data (for example Streebog hashes, `expressionDetails`) is reported with SBM2006. Writing 1.7 is a later
   decision.
 
-### D25. Third-party notices
+### D25. Markdown reports and third-party notices generated from the SBOM
 
-- **Status**: Proposed (new; review finding M4).
-- **Recommendation**: The Tool and MSBuild packages redistribute CycloneDX.Core and CycloneDX.Spdx (Apache-2.0, with an
-  upstream `NOTICE`), protobuf-net, JsonSchema.Net, Humanizer.Core, YamlDotNet and others. Ship
-  `THIRD-PARTY-NOTICES.txt` in both packages, containing the license texts and any upstream `NOTICE` content
-  (Apache-2.0 section 4(d); the MIT notice requirement). A CI check compares it with the components of SbomMark's own
-  SBOM, so a new dependency without a notice fails the build.
+- **Status**: **Approved (owner)** (new direction of 2026-12-09); details Proposed. Originally review finding M4.
+- **Owner decision**: SbomMark produces Markdown from an SBOM for inclusion in documentation, so that DEMA never
+  hand-maintains dependency lists, versions or third-party notices again. A hand-written notices file with versions was
+  invalidated by the next Dependabot bump, and an SBOM is always current. Two documents are generated, both from the
+  CLI (`report`) and from MSBuild during the build, so that the documentation build and the package can include them:
+  - **Dependency report**: a Markdown table of components with name, version, license, supplier and purl, with options
+    for the heading depth, grouping (by license or supplier) and filtering. It is suitable for OTS design documents,
+    user guides and release notes. Two independent options control what is listed (details below).
+  - **Third-party notices**: the names, licenses and required notice or license texts of the redistributed components,
+    **without versions**, referring to the embedded SBOMs for the exact versions. Because the document has no
+    versions, a dependency update does not invalidate it.
+- **Why**: The Tool and MSBuild packages redistribute CycloneDX.Core and CycloneDX.Spdx (Apache-2.0, with an upstream
+  `NOTICE`), protobuf-net, JsonSchema.Net, Humanizer.Core, YamlDotNet and others. Apache-2.0 section 4(d) and the MIT
+  notice requirement need the license texts and any upstream `NOTICE` content to travel with the redistribution.
+- **Report options (owner refinement; explicit and documented in the API, the MSBuild properties and the CLI)**:
+  1. **Direct or transitive**: `Dependencies` lists direct dependencies only (`direct`) or direct and transitive
+     dependencies (`all`). **Recommended default: `direct`**, because the report in a design document or user guide
+     should name the dependencies that people chose; the complete list is always in the SBOM, and `all` is one option
+     away. Whether a dependency is direct comes from the dependency graph (D6).
+  2. **Build and development components**: `IncludeBuildDependencies` lists the build-time and development-only
+     components (analyzers, SourceLink, build tools) **in a separate section** after the shipped components.
+     **Recommended default: off**, so the default report lists what ships. This is independent of the option that
+     decides whether the SBOM contains them (D6, default include), so one SBOM can serve both kinds of report.
+  3. The options are independent: for example `all` with build components listed gives the full graph in two sections.
+  4. The third-party notices ignore these options: they always cover every redistributed component, direct and
+     transitive, because redistributed code needs its notice whatever its depth.
+- **Proposed details**:
+  1. The report generator is a Core capability (the Reporting subsystem) with a public entry point on `SbomDocument`
+     that takes an options object. The CLI `report` command, the MSBuild generation and other embedders all use it.
+  2. The notice and license texts come from the SBOM itself: the generator records the text of each package's license
+     file and any `NOTICE` file that the package folder holds (offline), and the notices generator adds the standard
+     text of an SPDX-listed license when no package text exists. The notices therefore need no network access.
+  3. MSBuild writes both documents to configured files during the build (so the documentation build can include them)
+     and, when requested, embeds the notices into the package as the entry
+     `_manifest/notices/THIRD-PARTY-NOTICES.md` (an owned entry, see D19). The packages of SbomMark itself do so.
+  4. The notices cover the components that the package redistributes (those it contains, plus embedded source), not
+     the packages it merely declares as NuGet dependencies, and exclude first-party components (the subject and the
+     components of the SBOM author organization, D23). The `ThirdPartyOnly` report filter uses the same
+     classification.
+  5. A CI check of SbomMark verifies that the package notices were generated from the package SBOM, so a new
+     dependency without a notice cannot ship.
+- **Phasing**: The report generator and the CLI `report` command arrive with generation (PR 5), because the fleet
+  documentation needs them early; the MSBuild generation and the embedded notices arrive with the MSBuild embedding
+  (PR 6).
 
 ### D26. SBOM signing
 
@@ -715,7 +778,7 @@ rejected. Each entry lists the finding, its disposition and where it was address
   - Disposition: Accepted
   - How: D24
 - **M4**: notices.
-  - Disposition: Accepted
+  - Disposition: Accepted; extended by the owner (generated notices and dependency report)
   - How: D25
 - **M5**: compiled-in private packages.
   - Disposition: Accepted

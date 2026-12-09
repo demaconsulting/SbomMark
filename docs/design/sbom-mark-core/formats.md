@@ -82,7 +82,7 @@ model is fixed at 2.3. Invalid JSON, a non-SBOM document and an unsupported vers
 - **FileName and Classification** map to the `properties` `bsi:component:filename`, `bsi:component:executable`,
   `bsi:component:archive` and `bsi:component:structured` (literals per the BSI CycloneDX property taxonomy, confirmed
   in PR 3). They are always written [D22].
-- **Properties** map to `properties[]`.
+- **Properties** map to `properties[]`. **NoticeText** maps to the property `sbommark:noticeText` (D25).
 - **FileEntry** maps to a component with `type: file`, `name` = Path, `version` = the container version plus
   `sbommark:versionSource=container`, supplier and manufacturer = the container's, `hashes`, and the bsi properties.
   File kinds are dropped with SBM2015.
@@ -166,7 +166,8 @@ model is fixed at 2.3. Invalid JSON, a non-SBOM document and an unsupported vers
   `licenseComments` [D5, D23].
 - **Purl and Cpe** map to `externalRefs` (PACKAGE-MANAGER purl, and SECURITY cpe23Type).
 - **Kind** maps to `primaryPackagePurpose`; kinds that exist only in CycloneDX 1.6 become OTHER plus SBM2018.
-- **Properties and Classification** map to `comment` as sorted `name=value` lines.
+- **Properties and Classification** map to `comment` as sorted `name=value` lines. **NoticeText** maps to
+  `attributionTexts` (D25).
 - **contains (C to files)** maps to `hasFiles`, `filesAnalyzed: true` and a `packageVerificationCode` (optional in 2.3;
   emitted). A file without SHA-1 gives SBM2011 and SBM2012.
 - **A component without files** gets `filesAnalyzed: false` and no verification code.

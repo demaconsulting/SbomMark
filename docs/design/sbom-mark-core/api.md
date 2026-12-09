@@ -62,7 +62,8 @@ public sealed class SbomDocument
     public IReadOnlyList<SbomDiagnostic> Save(string path, SbomFormat format);
     public IReadOnlyList<SbomDiagnostic> Apply(SbomDecoration decoration);          // PR 7
     public IReadOnlyList<SbomDiagnostic> Check(SbomCheckOptions options);           // PR 8
-    public void WriteMarkdownReport(TextWriter writer, SbomReportOptions options);  // PR 9
+    public void WriteDependencyReport(TextWriter writer, SbomReportOptions options);   // PR 5 [D25]
+    public void WriteThirdPartyNotices(TextWriter writer, SbomNoticesOptions options);  // PR 5 [D25]
 }
 
 public sealed class ComponentInfo
@@ -89,7 +90,7 @@ public sealed class SbomGenerationOptions                                       
     public string? AuthorEmail { get; init; }
     public Uri? ManufacturerUrl { get; init; }
     public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
-    public bool IncludeBuildDependencies { get; init; }
+    public bool IncludeBuildDependencies { get; init; } = true;   // build/dev components in the SBOM [D6]
     public bool ConcludeFromDeclared { get; init; }       // [D23]
     public DateTimeOffset? Timestamp { get; init; }       // null: DeterministicTimestamp / SOURCE_DATE_EPOCH / now
     public string? DeterministicTimestamp { get; init; }  // NuGet's property value, passed by MSBuild [D7]
@@ -128,10 +129,10 @@ public sealed class SbomDecoration                                              
 
 public static class NupkgSbom
 {
-    // PR 6; atomic [D19]
+    // PR 6; atomic [D19]; the options choose the formats and the optional notices entry [D25]
     public static IReadOnlyList<SbomDiagnostic> Embed(string packagePath, SbomDocument document,
-        IReadOnlyList<SbomFormat> formats);
-    // PR 9
+        SbomEmbedOptions options);
+    // PR 5 (needed by `report` for a package input)
     public static SbomDocument? ReadEmbedded(string packagePath);
     // PR 9
     public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath);
@@ -140,13 +141,35 @@ public static class NupkgSbom
         IReadOnlyList<SbomFormat> formats);
 }
 
+public sealed class SbomEmbedOptions                                                // PR 6
+{
+    public IReadOnlyList<SbomFormat> Formats { get; init; } = [SbomFormat.CycloneDx, SbomFormat.Spdx];
+    public SbomNoticesOptions? Notices { get; init; }     // not null: also embed the third-party notices [D25]
+}
+
 public sealed class SbomCheckOptions                                                // PR 8
 {
     public IReadOnlyList<string> Profiles { get; init; } = [];
     public string? LicensePolicyPath { get; init; }
 }
 
-public sealed class SbomReportOptions                                               // PR 9
+public enum SbomReportGrouping { None = 0, License = 1, Supplier = 2 }
+
+public enum SbomReportDependencies { Direct = 0, All = 1 }
+
+public sealed class SbomReportOptions                                               // PR 5 [D25]
+{
+    public int Depth { get; init; } = 1;                  // heading depth of the report
+    public string? Title { get; init; }
+    public SbomReportGrouping GroupBy { get; init; }
+    public bool ThirdPartyOnly { get; init; }             // excludes the subject and first-party components
+    // direct dependencies only (default) or direct and transitive
+    public SbomReportDependencies Dependencies { get; init; } = SbomReportDependencies.Direct;
+    // lists build and development components in a separate section (default false)
+    public bool IncludeBuildDependencies { get; init; }
+}
+
+public sealed class SbomNoticesOptions                                              // PR 5 [D25]
 {
     public int Depth { get; init; } = 1;
     public string? Title { get; init; }
@@ -176,7 +199,7 @@ The rules for the public API:
   generated document has no source format (`Format` is null) until it is saved, and a loaded document keeps its
   source family, version and identity [D21]. `Save` canonicalizes the model, derives the identity, and calls the
   Formats writers; the returned diagnostics report the data dropped for the target format. `Apply`, `Check` and
-  `WriteMarkdownReport` forward to Decoration, Conformance and Reporting.
+  `WriteDependencyReport` and `WriteThirdPartyNotices` forward to Decoration, Conformance and Reporting.
 - **ComponentInfo**: a read-only projection of one component (name, version, supplier, purl, cpe, license, and the
   dependency references). It exposes no internal model type.
 - **SbomGenerator**: the entry point of generation. `Generate` validates the options, runs the Generation engine on the
@@ -185,8 +208,8 @@ The rules for the public API:
   creator, dependency, timestamp, identity and conformance settings.
 - **SbomDecoration**: the parsed decoration file. `Load` and `Parse` call the Decoration reader, substitute the
   variables, and fail with the SBM4001 to SBM4009 diagnostics. `SchemaVersion` reports the schema version.
-- **NupkgSbom**: the static package operations. `Embed` writes both SBOMs atomically; `ReadEmbedded`, `Verify` and
-  `Extract` read, check and extract the embedded SBOMs. All forward to Packaging.
+- **NupkgSbom**: the static package operations. `Embed` writes both SBOMs, and optionally the notices, atomically;
+  `ReadEmbedded`, `Verify` and `Extract` read, check and extract the embedded SBOMs. All forward to Packaging.
 - **SbomDiagnostic and SbomException**: the coded finding (`Code`, `Severity`, `Message`, `Location`) and the exception
   that carries a list of findings. The catalog below defines the codes. The internal Diagnostics unit creates the
   findings and aggregates conformance findings (one finding per failed rule, with a count and up to five names).
@@ -248,9 +271,10 @@ The generation codes (3xxx):
 - **SBM3010** (warning): subject license not declared.
 - **SBM3011** (error): invalid namespace base (including a query or fragment).
 - **SBM3012** (error): unsafe or case-colliding payload path [D12].
-- **SBM3013** (info): build-only packages excluded (names listed) [D6].
+- **SBM3013** (info): build-only packages left out because `IncludeBuildDependencies` is off (names listed) [D6].
 - **SBM3014** (warning): assets graph does not match the packed nuspec (stale or hand-written) [D20].
 - **SBM3015** (warning): license file text not found.
+- **SBM3016** (warning): a shipped binary cannot be attributed to a component (it is recorded under the subject) [D6].
 
 The decoration codes (4xxx, errors unless noted):
 

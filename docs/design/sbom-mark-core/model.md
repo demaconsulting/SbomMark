@@ -95,6 +95,7 @@ Component
   Distribution  : DistributionRef? { Url: Uri?; Hashes: HashSet }   BSI deployable form          [D22]
   SourceRepository : Uri?          nuspec repository url -> externalReferences vcs
   Homepage?, Description?, Copyright?
+  NoticeText?   : string?            the package's NOTICE file text, recorded offline for the notices [D25]
   FileName      : string?          bsi:component:filename / SPDX packageFileName
   Classification: BsiClass { Executable: bool?; Archive: bool?; Structured: bool? }
   DeclaredLicense  : LicenseValue
@@ -145,6 +146,11 @@ The relationship set has three neutral kinds:
   - *Runtime*: the dependency ships and is used.
   - *Development*: the dependency is used for development or test only.
   - *Build*: the dependency is used to build or package and does not ship.
+
+Every dependency of the restore graph is a component with one of these scopes (decision D6): the SBOM records shipped
+and build-only dependencies alike, and the scope tells them apart. **Direct or transitive** is not stored: a
+component is *direct* when the subject depends on it or contains it, and *transitive* otherwise. It is derived from the
+graph, so it also works for SBOMs from other tools, and the dependency report uses it (decision D25).
 
 **Completeness** [D20] is attached to components:
 

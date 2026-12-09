@@ -25,10 +25,10 @@ Local items:
 - **SbomMarkCore**: system design of the core library, with its subsystems: Api (the public API and the diagnostic
   catalog), Model (the internal neutral SBOM model), Formats (the CycloneDX and SPDX adapters), Generation (the SBOM
   generator), Decoration (the decoration engine), Packaging (embedding in and verifying `.nupkg` files), Conformance
-  (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown evidence). The classes
-  that each subsystem will contain are planned units, described inside the subsystem design until the implementing
-  pull requests give them their own documents. The placeholder unit `SbomMarkLibrary` of the scaffold stays until
-  the core library implementation replaces it.
+  (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown dependency report and
+  third-party notices). The classes that each subsystem will contain are planned units, described inside the subsystem
+  design until the implementing pull requests give them their own documents. The placeholder unit `SbomMarkLibrary` of
+  the scaffold stays until the core library implementation replaces it.
 - **SbomMarkMsbuild**: system and unit design of the MSBuild extension.
 - **SbomMarkTool**: system, subsystem, and unit design of the command-line tool, including the planned Commands
   subsystem.

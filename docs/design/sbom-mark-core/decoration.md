@@ -121,9 +121,10 @@ reference forms.
 3. Apply the `files` globs. The globs are case-sensitive, and the matched payload files move from the subject to the
    component. A component with `files` also gets *contains* from the subject. A glob that matches no file gives
    SBM4008.
-4. Apply the overrides. An override that matches nothing gives SBM4007. A `purl` match also matches the build-only
-   candidates that generation excluded, so a decoration can promote a source generator or weaver that SbomMark cannot
-   detect [D6].
+4. Apply the overrides. An override that matches nothing gives SBM4007. A `purl` match also matches build-only
+   components, and an override can reclassify a component, so a decoration can promote a source generator or weaver
+   that SbomMark cannot detect to shipped [D6]. When `IncludeBuildDependencies` is off, a `purl` match still reaches
+   the build-only packages that generation left out.
 5. Add the relationships.
 
 The operation is idempotent. Provenance of a concluded license that a decoration sets is `decoration`, and a
@@ -215,5 +216,6 @@ The units are planned and get their own design files in PR 7.
   result against the embedded JSON Schema, canonicalizes purls per type [D27], and produces an `SbomDecoration`. It
   reports SBM4001 to SBM4005 and SBM4009 with file, line and column.
 - **DecorationEngine**: applies a parsed decoration to a model in the order of *Semantics*: components, `files` globs,
-  overrides (including excluded build-only candidates), and relationships. It sets the provenance `decoration` and the
+  overrides (including reclassification and build-only candidates), and relationships. It sets the provenance
+  `decoration` and the
   completeness, keeps the operation idempotent, and reports SBM4006 to SBM4008.

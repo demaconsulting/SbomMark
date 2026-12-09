@@ -10,7 +10,7 @@ not structure: callers see a small public API (documents, generation, decoration
 neutral SBOM model and the CycloneDX and SPDX format adapters stay internal. The library reads and writes SBOMs in
 both formats, generates an SBOM from a produced NuGet package and its restore graph, decorates SBOMs with facts that
 the build cannot know, embeds SBOMs into a package atomically, checks SBOMs against conformance profiles, and renders
-a Markdown report.
+a Markdown dependency report and the third-party notices from the SBOM.
 
 This document describes the designed state of the system. The design decisions behind it are recorded in the Design
 Decisions document (decisions are cited as [D1] to [D27]). The delivery order is in the roadmap; the PR numbers used
@@ -31,7 +31,7 @@ gets its own unit design document in the PR that implements it.
 - **Decoration**: the decoration file reader and the decoration engine. See *Decoration Design*.
 - **Packaging**: atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging Design*.
 - **Conformance**: the rule engine, the NTIA, CISA and BSI profiles, and the license policy. See *Conformance Design*.
-- **Reporting**: the Markdown report. See *Reporting Design*.
+- **Reporting**: the Markdown dependency report and the third-party notices. See *Reporting Design*.
 - **SbomMarkLibrary** (placeholder unit): the scaffold type that reports the library version. It stays a top-level unit
   of the system until the core library PR replaces it. See *SbomMarkLibrary Design*.
 
@@ -52,8 +52,10 @@ changes the targets to the designed set.
 - **Guardrails**: SbomMarkTool and SbomMarkMsbuild use only the public API of SbomMarkCore. `InternalsVisibleTo` names
   only the Core test project. The public API analyzers are active, and the API is preview (everything stays
   Unshipped) until 1.0 [D15].
-- **Third-party notices** [D25]: the Tool and MSBuild packages ship a `THIRD-PARTY-NOTICES.txt` file, which a CI test
-  checks against the SBOM of SbomMark itself.
+- **Generated documentation** [D25]: dependency lists, versions and third-party notices are never hand-maintained. The
+  Reporting subsystem generates a Markdown dependency report and version-free third-party notices from the SBOM; the
+  Tool and MSBuild packages ship the generated notices (`_manifest/notices/THIRD-PARTY-NOTICES.md`), and a CI test
+  checks that they were generated from the package's own SBOM.
 
 ### Core layers
 
@@ -117,7 +119,7 @@ full sketch, the rules and the diagnostic catalog.
 
 - **SbomDocument** loads an SBOM (CycloneDX or SPDX, detected from the content), exposes a read-only view (timestamp,
   authors, subject, components) and saves it in either format. It also applies a decoration, runs conformance checks
-  and writes the Markdown report.
+  and writes the Markdown dependency report and the third-party notices (decision D25).
 - **ComponentInfo** is the read-only view of a component, with dependencies as references (safe for cyclic graphs).
 - **SbomGenerator** with **SbomGenerationOptions** generates a document from a produced package and its restore graph.
   The options are data: no MSBuild type appears in the API.

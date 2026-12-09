@@ -10,8 +10,9 @@ of SbomMarkCore, writes its results and reports the diagnostics that the API ret
 of its own, so the MSBuild extension, the tool and other embedders get the same behavior from one engine. The
 subsystem is designed here and implemented from PR 5 to PR 9 (see the roadmap).
 
-The planned units are `GenerateCommand` (PR 5; `--embed` in PR 6; folder and project in PR 9), `CheckCommand` (PR 8),
-`ReportCommand` (PR 9), `VerifyCommand` (PR 9) and `ExtractCommand` (PR 9). Until the commands are implemented, their
+The planned units are `GenerateCommand` (PR 5; `--embed`, `--embed-notices` and the report files in PR 6; folder and
+project in PR 9), `ReportCommand` (PR 5), `CheckCommand` (PR 8), `VerifyCommand` (PR 9) and `ExtractCommand` (PR 9).
+Until the commands are implemented, their
 design is documented here and the units get their own design files in the implementing PRs.
 
 ### Interfaces
@@ -26,19 +27,28 @@ decision D18: 0 pass, 1 error or failed gate, 2 unknown help topic.
   `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`,
   `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--decoration <file>` with `--var k=v`
   (repeatable), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`, `--namespace-base`,
-  `--random-identity`, `--include-build-dependencies`, `--conclude-from-declared`,
-  `--conformance <profiles>|none` and `--msbuild-diagnostics`.
-- *Stages*: `--nupkg` with loose files in PR 5, `--embed` in PR 6, `--decoration` in PR 7, `--folder` and
-  `--project` in PR 9.
+  `--random-identity`, `--build-dependencies include|exclude` (default `include`, decision D6),
+  `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
+  `--notices-file <md>` (these write the dependency report and the notices from the generated SBOM; the report options
+  of `report` below also apply, as `--report-*` options) and `--msbuild-diagnostics`.
+- *Stages*: `--nupkg` with loose files in PR 5, `--embed`, `--embed-notices`, `--report-file` and `--notices-file` in
+  PR 6, `--decoration` in PR 7, `--folder` and `--project` in PR 9.
 
 **extract**: writes the embedded SBOMs of a final, possibly signed, package as standalone files.
 
 - *Synopsis*: `sbommark extract <nupkg> --output <dir> [--format ...] [--checksums]`.
 - *Behavior*: adds the SHA-512 of the package as the distribution hash, as a revision (decision D19).
 
-**report**: writes Markdown evidence.
+**report**: writes Markdown for inclusion in documentation: the dependency report, or the third-party notices
+(decision D25; PR 5).
 
-- *Synopsis*: `sbommark report <sbom|nupkg> [--output <md>] [--depth n] [--title t]`.
+- *Synopsis*: `sbommark report <sbom|nupkg> [--output <md>] [--depth n] [--title t]
+  [--group none|license|supplier] [--third-party-only] [--dependencies direct|all] [--build-dependencies]`, and
+  `sbommark report <sbom|nupkg> --notices [--output <md>] [--depth n] [--title t]`.
+- *Defaults*: the report lists direct dependencies only (`--dependencies direct`) and no build-time or
+  development-only components. `--dependencies all` adds the transitive components, and `--build-dependencies` lists
+  the build-time and development-only components in a separate section. The notices ignore these options and always
+  cover every redistributed component, without versions.
 
 **verify**: compares the payload of a package with its embedded SBOM.
 

@@ -47,7 +47,7 @@ normalization).
     subject creator values;
   - `Assets`: a list of `SbomAssetsBinding` (an assets file, its target frameworks and an optional runtime
     identifier);
-  - `IncludeBuildDependencies` and `ConcludeFromDeclared` [D6, D23];
+  - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
   - `Timestamp` and `DeterministicTimestamp`: see *Timestamp*;
   - `NamespaceBase` and `RandomIdentity` [D8];
   - `ConformanceProfiles`: default `bsi-tr-03183-2`, or none [D22];
@@ -62,8 +62,10 @@ complete catalog.
   namespace base, including a query or fragment) and SBM3012 (unsafe or case-colliding payload path).
 - *Warnings*: SBM3003 (package not in the local package folders), SBM3004 (license unresolved), SBM3006 (supplier
   missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not
-  declared), SBM3014 (assets graph does not match the packed nuspec) and SBM3015 (license file text not found).
-- *Information*: SBM3005 (license mapped from a known URL) and SBM3013 (build-only packages excluded, names listed).
+  declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found) and
+  SBM3016 (a shipped binary cannot be attributed to a component).
+- *Information*: SBM3005 (license mapped from a known URL) and SBM3013 (build-only packages left out because
+  `IncludeBuildDependencies` is off, names listed).
 
 **Model consumption**: The subsystem produces the internal model described in *Model Design* and calls the internal
 entry points of the *Decoration* and *Conformance* subsystems and the identity and canonical-ordering functions of the
@@ -119,15 +121,25 @@ entry points of the *Decoration* and *Conformance* subsystems and the identity a
      get concluded = declared, with the provenance `first-party`.
 6. **Supplier and manufacturer** [D11]: the supplier is `Organization: {authors}` with `Source=Inferred`; the
    manufacturer is `{authors, projectUrl, else the repository url}`.
-7. **Classification** [D6] (`DependencyClassifier`):
+7. **Classification** [D6] (`DependencyClassifier`): every restore-graph package is recorded and classified from
+   evidence:
    - packages that flow are Runtime;
    - bundled packages (an asset file's SHA-256 equals a payload file's SHA-256) are Runtime, and that payload file
      moves to *contains* from the package;
    - compiled-in packages (contentFiles with `buildAction: Compile`) are Runtime with the property
      `sbommark:linkage=embedded-source`;
-   - all others are build-only: they are excluded and listed in SBM3013 (information), unless
-     `IncludeBuildDependencies` is set, which lists them with Build scope. Excluded candidates stay referenceable by
-     purl from the decoration.
+   - all others are build-time or development-only: they are recorded with Build scope (Development for
+     development-only items) when `IncludeBuildDependencies` is on, which is the default. When it is off, they are
+     left out and named in one information diagnostic (SBM3013). Decorations can reclassify a component;
+   - packages reached through project references are part of the same graph, so assemblies bundled through
+     `ProjectReference`s are classified like any other package (the ApiMark 0.6.1 finding);
+   - whether a component is direct or transitive follows from the graph (the subject depends on it) and is not stored.
+   The notice texts are collected here too: the text of each package's license file and of its `NOTICE` file, read
+   offline from the package folder, are recorded with the component for the third-party notices (D25).
+   **Payload attribution** [D6]: after the classification, every binary of the payload is mapped to a component: a
+   bundled package that contains it, or the subject when it is one of the project's own assemblies (the assemblies of
+   the packaged project and of its project references). A binary that is neither gives SBM3016 and stays under the
+   subject.
 8. **Subject**:
    - the id and version come from the nuspec;
    - the kind comes from the caller;
@@ -264,7 +276,8 @@ The units are planned and get their own design files in PR 5.
   the content-hashed `LicenseRef` identifier and the concluded-license provenance. It reports SBM1104, SBM3004,
   SBM3005, SBM3010 and SBM3015. Severity is fixed: unresolved is always a warning and mapped is always information.
 - **DependencyClassifier**: applies the evidence rules of step 7 (flow, bundled-file hash match, compiled-in content
-  files, else build-only) and reports SBM3013.
+  files, else build-only), records every package, attributes every shipped binary to a component, and reports SBM3013
+  and SBM3016.
 - **GenerationEngine**: runs the pipeline, builds the subject and creation info, sets the completeness defaults,
   applies the decoration, canonicalizes the model, derives the identity, runs the conformance profiles and returns the
   document and the diagnostics.

@@ -25,8 +25,9 @@ and the zip entry part of D7 (determinism).
 
 - *Type*: In-process .NET static method of the public API (PR 6).
 - *Role*: Provider.
-- *Contract*: Accepts the package path, an `SbomDocument` and the list of `SbomFormat` values to write. Writes the
-  document in each format as an owned manifest entry, replacing the previous owned entries, and returns the
+- *Contract*: Accepts the package path, an `SbomDocument` and an `SbomEmbedOptions` (the `SbomFormat` values to write,
+  and optionally `SbomNoticesOptions` to also embed the third-party notices, decision D25). Writes the document in
+  each format, and the notices, as owned entries, replacing the previous owned entries, and returns the
   diagnostics. The replacement is atomic (see *Atomic embed*).
 - *Constraints*: Reports SBM5006 (foreign `_manifest/` entries kept), SBM5007 (signed package, an error), SBM5009
   (package in use, an error) and SBM5010 (stale temporary file removed, information). On any error the original
@@ -69,10 +70,11 @@ The embedded SBOMs use the layout that Microsoft's tooling established, with tru
 ```text
 _manifest/cyclonedx_1.6/manifest.cdx.json      owned by SbomMark
 _manifest/spdx_2.3/manifest.spdx.json          owned by SbomMark
+_manifest/notices/THIRD-PARTY-NOTICES.md       owned by SbomMark, only when notices are embedded [D25]
 ```
 
 - The folder name keeps the `{format}_{version}` convention, and the file names follow the format conventions
-  (`*.cdx.json`, `*.spdx.json`).
+  (`*.cdx.json`, `*.spdx.json`). The notices are Markdown generated from the same SBOM (see *Reporting Design*).
 - Microsoft's `spdx_2.2/` folder is not written. Existing foreign `_manifest/**` entries are kept (SBM5006).
 - There are no `.sha256` files inside the package. Only a NuGet package signature provides integrity; the zip CRC-32
   detects corruption, not tampering.
@@ -94,7 +96,8 @@ _manifest/spdx_2.3/manifest.spdx.json          owned by SbomMark
   gives SBM5009 ("package is in use"). Two projects that write the same output path are a user error and fail the
   same way.
 - *Ownership*: SbomMark owns exactly `_manifest/cyclonedx_1.6/manifest.cdx.json` and
-  `_manifest/spdx_2.3/manifest.spdx.json` and replaces them on every run. Other `_manifest/**` entries are kept
+  `_manifest/spdx_2.3/manifest.spdx.json`, plus `_manifest/notices/THIRD-PARTY-NOTICES.md` when notices are embedded,
+  and replaces them on every run. Other `_manifest/**` entries are kept
   (SBM5006).
 - *Multiple artifacts*: the caller processes every non-symbol `.nupkg` in the pack output independently, each with its
   own nuspec identity (for example the RID-specific tool packages `{id}.{rid}`, bound to the assets target

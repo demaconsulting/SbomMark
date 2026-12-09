@@ -4,55 +4,112 @@
 
 ### Overview
 
-The `Reporting` subsystem renders an SBOM as a Markdown evidence report. The heading depth of the report is
-configurable, so that the report can be included in a larger document. In the PandocTool pilot, `report` replaces the
-`sbom_summary.md` step.
+The `Reporting` subsystem renders an SBOM as Markdown for inclusion in documentation (decision D25, an owner
+decision). DEMA never hand-maintains dependency lists, versions or third-party notices: they are generated from the
+SBOM, so they cannot go stale when a dependency is updated. The subsystem produces two documents:
+
+- the **dependency report**, a table of components with name, version, license, supplier and purl, for OTS design
+  documents, user guides and release notes;
+- the **third-party notices**, the names, licenses and required notice or license texts of the redistributed
+  components, **without versions**, which refer to the embedded SBOMs for the exact versions.
+
+Both are available from the public API of the core library, from the `report` command of the tool, and from the MSBuild
+extension, which generates them during the build so that the documentation build and the package can include them. In
+the PandocTool pilot, `report` replaces the `sbom_summary.md` step.
 
 The subsystem is planned to hold one unit, `MarkdownReporter`, documented under *Units* below until the implementing
-pull request (PR 9) adds a design file. The subsystem is delivered in PR 9 together with `verify` and `extract`. This
-document records only what the plan fixes; the rest of the layout is designed in PR 9.
+pull request (PR 5) adds a design file. The subsystem is delivered in PR 5 with generation, because the fleet
+documentation needs it early; the MSBuild generation and the embedded notices follow in PR 6.
 
 ### Interfaces
 
-**SbomDocument.WriteMarkdownReport**: Writes the report.
+**SbomDocument.WriteDependencyReport**: Writes the dependency report.
 
-- *Type*: In-process .NET instance method of the public API (PR 9).
+- *Type*: In-process .NET instance method of the public API (PR 5).
 - *Role*: Provider.
 - *Contract*: Accepts a `TextWriter` and an `SbomReportOptions`, and writes the Markdown report to the writer. The
-  options are `Depth` (an integer, default 1; the heading depth offset) and `Title` (an optional string). Backs
-  `sbommark report <sbom|nupkg> [--output <md>] [--depth n] [--title t]`, where an input `.nupkg` is read through
+  options are explicit and documented (decision D25):
+  - `Depth`: an integer, default 1; the heading depth;
+  - `Title`: an optional string;
+  - `GroupBy`: none (default), license or supplier;
+  - `ThirdPartyOnly`: default false; excludes the subject and first-party components;
+  - `Dependencies`: `Direct` (the default) lists direct dependencies only, `All` lists direct and transitive
+    dependencies;
+  - `IncludeBuildDependencies`: default false; when true, build-time and development-only components are listed in a
+    separate section after the shipped components.
+
+  Backs `sbommark report <sbom|nupkg> [--output <md>] [--depth n] [--title t] [--group none|license|supplier]
+  [--third-party-only] [--dependencies direct|all] [--build-dependencies]`, where an input `.nupkg` is read through
   `NupkgSbom.ReadEmbedded` (see *Packaging Design*).
 - *Constraints*: Does not modify the document.
 
+**SbomDocument.WriteThirdPartyNotices**: Writes the third-party notices.
+
+- *Type*: In-process .NET instance method of the public API (PR 5).
+- *Role*: Provider.
+- *Contract*: Accepts a `TextWriter` and an `SbomNoticesOptions` (`Depth`, `Title`), and writes the notices. Backs
+  `sbommark report <sbom|nupkg> --notices [--output <md>] [--depth n] [--title t]`. The package embedding
+  (`NupkgSbom.Embed` with notices, PR 6) uses the same generator.
+- *Constraints*: Does not modify the document. The output contains no component versions.
+
 ### Design
 
-#### Sections
+#### Dependency report
 
-The report has these sections:
+The report has a title and a summary, then a section of the shipped components, and, when asked, a second section of
+the build and development components. Each section is one table (or one table per group). Each row is a component,
+with the columns name, version, license, supplier and purl, and the table shows the SPDX license expression as given
+by the document. The rows are sorted by name and then by version (ordinal order), and the groups by their key, so the
+report
+is deterministic and its golden files are stable.
 
-- *Summary*
-- *Subject*
-- *Components*
-- *Licenses*
-- *Completeness*
-- *Tools*
+- *Dependencies*: `Direct` (the default) lists the components that the subject depends on or contains directly, which
+  is what a design document or user guide should name. `All` also lists the transitive components. Direct or
+  transitive is derived from the dependency graph (decision D6), so it also works for SBOMs from other tools.
+- *Build and development components*: by default the report lists what ships (the runtime and embedded components).
+  With `IncludeBuildDependencies` the components of Build or Development scope are listed in a separate section,
+  titled for build-time and development-only dependencies, after the shipped section. The option is independent of
+  `Dependencies`, and of the generation option that decides whether the SBOM contains such components at all (a
+  report cannot list what the SBOM does not hold).
+- *Grouping*: `GroupBy` splits each section into tables by license expression or by supplier. Each group heading is
+  one level below the section heading. No grouping gives one table per section.
+- *Filtering*: `ThirdPartyOnly` excludes the subject and the first-party components (the components whose supplier is
+  the SBOM author organization, decision D23).
+- *Completeness*: the summary states the component count and notes the components whose dependencies are unknown, as
+  the completeness data of the document gives them.
 
-The plan also calls for a BSI summary within the completeness part of the report. The content of each section, the
-section order within the document, and the form of the BSI summary are designed in PR 9.
+#### Third-party notices
+
+The notices are generated for the components that the package redistributes: the components that it contains (bundled
+packages and embedded source), direct and transitive, whatever the report options say. Components that the package
+only declares as NuGet dependencies, build-time and development components, and first-party components are not
+listed. A package that redistributes nothing gets a notices document that says so.
+
+- one entry per component, by name, with its license expression and its copyright statement when the SBOM has one,
+  and **no version** (a Dependabot update does not change the document);
+- one section per distinct license text. A license text is the extracted text of a `LicenseRef-` license (a license
+  file that the package carried), or the standard text of an SPDX-listed license when the SBOM holds no package
+  text. Each text is written once, followed by the list of components that use it;
+- the upstream `NOTICE` text of a component when the SBOM has one (Apache-2.0 section 4(d)).
+
+The document states, near its top, that the exact versions are in the SBOMs embedded in the package
+(`_manifest/`). Generation records the license file text and the `NOTICE` text of each package offline from the
+package folder (see *Generation Design*), so the notices need no network access.
 
 #### Heading depth
 
-`Depth` is an offset that applies to all headings of the report, so that the report can be nested in a larger
-document. The `--depth` option of the command is the same offset.
+`Depth` is the heading depth of the document title, and all other headings are relative to it, so the generated
+Markdown can be nested in a larger document. The `--depth` option of the command is the same value.
 
 #### Format checks
 
-The report is a Markdown document, and its golden files are linted in the tests with the repository's LintMark
-configuration (PR 9).
+Both documents are Markdown that follows the repository's LintMark rules (lines of at most 120 characters where the
+content allows, blank lines around headings and lists, no trailing whitespace). Their golden files are linted in the
+tests with the repository's LintMark configuration (PR 5).
 
 #### Units
 
-The unit is planned and gets its own design file in PR 9.
+The unit is planned and gets its own design file in PR 5.
 
-- **MarkdownReporter**: renders the model of a document as the Markdown sections above, with the heading depth offset
-  and the optional title.
+- **MarkdownReporter**: renders the model of a document as the dependency report and as the third-party notices, with
+  the heading depth, grouping, dependency scope and filters above.
