@@ -224,7 +224,7 @@ standards fidelity).
 - **Status**: **Approved (owner)**.
 - **Owner decision**: Core targets **`netstandard2.0;net10.0;net11.0`**, assuming the CycloneDX libraries support
   `netstandard2.0`.
-- **Verified (experiment E16)**: `CycloneDX.Core` and `CycloneDX.Spdx` 12.1.2 ship `lib/netstandard2.0`, `lib/net8.0`
+- **Verified (experiment E16)**: `CycloneDX.Core` and `CycloneDX.Spdx` ship `lib/netstandard2.0`, `lib/net8.0`
   and `lib/net10.0` (no `net11.0`; `net11.0` resolves to the `net10.0` assets). A probe project with
   `netstandard2.0;net10.0;net11.0` that references both libraries and YamlDotNet builds with 0 warnings, using
   `IncrementalHash`, `ZipArchive` and the YamlDotNet node model. **No gap.**

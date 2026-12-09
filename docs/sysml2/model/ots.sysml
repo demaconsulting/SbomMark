@@ -28,7 +28,7 @@ package OtsDependencies {
     }
 
     part def Polyfill {
-        doc /* OTS: Polyfill, compile-time language support for the netstandard2.0 build of SbomMarkCore. */
+        doc /* OTS: Polyfill, source-only language support compiled into the netstandard2.0 assembly of SbomMarkCore. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/polyfill.md");

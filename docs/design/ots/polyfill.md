@@ -16,6 +16,8 @@ language level for all target frameworks.
 
 ### Integration Pattern
 
-The core library references the package as a private, source-only dependency, so the polyfills are compiled into the
-`netstandard2.0` assembly and nothing of the package flows to the consumers of the core library. It has no run-time
-presence on `net10.0` and `net11.0`. The package is pinned in the project file.
+The core library references the package as a private, source-only dependency. Its source is compiled into the
+`netstandard2.0` assembly, so the package ships as embedded code (decision D6): it stays a runtime OTS item of
+SbomMarkCore, appears in the SBOM and in the third-party notices, and nothing of the package flows to the consumers of
+the core library as a dependency. There is no separate assembly and no effect on `net10.0` and `net11.0`. The package
+is pinned in the project file.

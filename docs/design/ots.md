@@ -11,13 +11,15 @@ scope; only how this project integrates and uses each item is documented.
 
 ## Runtime OTS Items
 
-Runtime OTS items are linked into the shipped packages. They are parts of the systems in
-`docs/sysml2/model/ots.sysml`, and each unit or subsystem that uses one declares a dependency on it:
+Runtime OTS items are linked into, or compiled into, the shipped packages. They are parts of the systems in
+`docs/sysml2/model/ots.sysml`, and each unit that uses one declares a dependency on it (subsystems are containers and
+declare none):
 
 - CycloneDX.Core (*cyclonedx-core.md*) — CycloneDX model, serializer and validator, used by the Formats subsystem
 - CycloneDX.Spdx (*cyclonedx-spdx.md*) — SPDX 2.3 model and serializer, used by the Formats subsystem
 - YamlDotNet (*yamldotnet.md*) — YAML node model, used by the Decoration and Conformance subsystems
-- Polyfill (*polyfill.md*) — compile-time language support for the `netstandard2.0` build of SbomMarkCore
+- Polyfill (*polyfill.md*) — source-only language support compiled into the `netstandard2.0` assembly of SbomMarkCore,
+  so it ships as embedded code
 - HelpCards (*help-cards.md*) — built-in help library, used by `HelpCommand`
 - TestResults (*test-results.md*) — test-results serialization library, used by `Validation`
 

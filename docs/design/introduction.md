@@ -76,7 +76,8 @@ below by SysML2Tools as part of the build pipeline. AI agents should query the S
 directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
 elsewhere in this document. The systems capture the shipped runtime composition only: their
 subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): CycloneDX.Core,
-CycloneDX.Spdx, YamlDotNet and Polyfill in SbomMarkCore, and HelpCards and TestResults in SbomMarkTool.
+CycloneDX.Spdx, YamlDotNet and Polyfill (source compiled into the `netstandard2.0` assembly) in SbomMarkCore, and
+HelpCards and TestResults in SbomMarkTool.
 The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
 `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
 
