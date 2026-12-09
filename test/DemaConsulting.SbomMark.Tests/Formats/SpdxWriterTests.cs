@@ -252,7 +252,12 @@ public class SpdxWriterTests
     ///     Proves that extra originators are reported as SBM2010.
     /// </summary>
     [Fact]
-    public void SpdxWriter_Write_ExtraOriginators_WarnsSbm2010() => AssertDrop("SBM2010", "pkg:nuget/other.package@1.0.0");
+    public void SpdxWriter_Write_ExtraOriginators_WarnsSbm2010()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2010 warning names
+        // the package with extra originators
+        AssertDrop("SBM2010", "pkg:nuget/other.package@1.0.0");
+    }
 
     /// <summary>
     ///     Proves that a file without SHA-1 is dropped (SBM2011) and its container loses filesAnalyzed (SBM2012).
@@ -291,7 +296,12 @@ public class SpdxWriterTests
     ///     SBM2001 and SBM2006.
     /// </summary>
     [Fact]
-    public void SpdxWriter_Write_UnsupportedHash_WarnsSbm2009() => AssertDrop("SBM2009", "hash algorithms (1 occurrence(s))");
+    public void SpdxWriter_Write_UnsupportedHash_WarnsSbm2009()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2009 warning names
+        // the unsupported hash algorithms with their count
+        AssertDrop("SBM2009", "hash algorithms (1 occurrence(s))");
+    }
 
     /// <summary>
     ///     Writes the every-drop model and checks one warning.

@@ -209,62 +209,111 @@ public class CycloneDxWriterTests
     ///     Proves that relationship comments are reported as SBM2002 with their count.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_RelationshipComment_WarnsSbm2002WithCount() =>
+    public void CycloneDxWriter_Write_RelationshipComment_WarnsSbm2002WithCount()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2002 warning names
+        // the relationship comment count
         AssertDrop("SBM2002", "1 occurrence(s)");
+    }
 
     /// <summary>
     ///     Proves that two licenses that cannot share the licenses array are reported as SBM2003.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_TwoCompoundLicenses_WarnsSbm2003() => AssertDrop("SBM2003", "pkg:nuget/demo.drops@3.0.0");
+    public void CycloneDxWriter_Write_TwoCompoundLicenses_WarnsSbm2003()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2003 warning names
+        // the package with two compound licenses
+        AssertDrop("SBM2003", "pkg:nuget/demo.drops@3.0.0");
+    }
 
     /// <summary>
     ///     Proves that the text of a license reference inside a compound expression is reported as SBM2004.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_LicenseRefInCompound_WarnsSbm2004() => AssertDrop("SBM2004", "LicenseRef-Drops");
+    public void CycloneDxWriter_Write_LicenseRefInCompound_WarnsSbm2004()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2004 warning names
+        // the license reference in the compound expression
+        AssertDrop("SBM2004", "LicenseRef-Drops");
+    }
 
     /// <summary>
     ///     Proves that extra described elements are reported as SBM2005.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_ExtraDescribed_WarnsSbm2005() => AssertDrop("SBM2005", "pkg:nuget/other.package@1.0.0");
+    public void CycloneDxWriter_Write_ExtraDescribed_WarnsSbm2005()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2005 warning names
+        // the extra described element
+        AssertDrop("SBM2005", "pkg:nuget/other.package@1.0.0");
+    }
 
     /// <summary>
     ///     Proves that unmapped source data is reported as SBM2006 per category with its count.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_UnmappedSourceData_WarnsSbm2006() => AssertDrop("SBM2006", "annotations (2 occurrence(s))");
+    public void CycloneDxWriter_Write_UnmappedSourceData_WarnsSbm2006()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2006 warning names
+        // the unmapped annotations with their count
+        AssertDrop("SBM2006", "annotations (2 occurrence(s))");
+    }
 
     /// <summary>
     ///     Proves that a file with two containers is reported as SBM2007.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_TwoContainers_WarnsSbm2007() => AssertDrop("SBM2007", "file:lib/shared.dll");
+    public void CycloneDxWriter_Write_TwoContainers_WarnsSbm2007()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2007 warning names
+        // the file with two containers
+        AssertDrop("SBM2007", "file:lib/shared.dll");
+    }
 
     /// <summary>
     ///     Proves that a component reached with two scopes is reported as SBM2008.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_MixedScopes_WarnsSbm2008() => AssertDrop("SBM2008", "pkg:nuget/other.package@1.0.0");
+    public void CycloneDxWriter_Write_MixedScopes_WarnsSbm2008()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2008 warning names
+        // the component reached with two scopes
+        AssertDrop("SBM2008", "pkg:nuget/other.package@1.0.0");
+    }
 
     /// <summary>
     ///     Proves that extra creating organizations are reported as SBM2013.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_ExtraOrganizations_WarnsSbm2013() => AssertDrop("SBM2013", "Second Organization");
+    public void CycloneDxWriter_Write_ExtraOrganizations_WarnsSbm2013()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2013 warning names
+        // the extra creating organization
+        AssertDrop("SBM2013", "Second Organization");
+    }
 
     /// <summary>
     ///     Proves that the creation comment is reported as SBM2014.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_CreationComment_WarnsSbm2014() => AssertDrop("SBM2014", "1 occurrence(s)");
+    public void CycloneDxWriter_Write_CreationComment_WarnsSbm2014()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2014 warning names
+        // the creation comment count
+        AssertDrop("SBM2014", "1 occurrence(s)");
+    }
 
     /// <summary>
     ///     Proves that file kinds are reported as SBM2015.
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_FileKinds_WarnsSbm2015() => AssertDrop("SBM2015", "lib/shared.dll");
+    public void CycloneDxWriter_Write_FileKinds_WarnsSbm2015()
+    {
+        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2015 warning names
+        // the file with file kinds
+        AssertDrop("SBM2015", "lib/shared.dll");
+    }
 
     /// <summary>
     ///     Writes the every-drop model and checks one warning.
