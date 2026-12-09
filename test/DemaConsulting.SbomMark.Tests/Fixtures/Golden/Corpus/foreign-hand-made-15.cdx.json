@@ -1,0 +1,141 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:5c1f4a7e-2b8d-4c3e-8f9a-1b2c3d4e5f15",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2025-06-07T08:09:10Z",
+    "lifecycles": [
+      {
+        "phase": "build"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "manufacturer": {
+            "name": "Modern Vendor"
+          },
+          "name": "modern-generator",
+          "version": "5.0.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Modern.Lib@2.0.0",
+      "supplier": {
+        "name": "Modern Supplier",
+        "url": [
+          "https://modern.example.com"
+        ]
+      },
+      "name": "Modern.Lib",
+      "version": "2.0.0",
+      "purl": "pkg:nuget/Modern.Lib@2.0.0",
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "file:lib/net10.0/Modern.Lib.dll",
+          "supplier": {
+            "name": "Modern Supplier",
+            "url": [
+              "https://modern.example.com"
+            ]
+          },
+          "name": "lib/net10.0/Modern.Lib.dll",
+          "version": "2.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "a9993e364706816aba3e25717850c26c9cd0d89d"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "Modern.Lib.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        }
+      ]
+    },
+    "supplier": {
+      "name": "Modern Supplier",
+      "url": [
+        "https://modern.example.com"
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Build.Tool@3.0.0",
+      "name": "Build.Tool",
+      "version": "3.0.0",
+      "scope": "excluded",
+      "purl": "pkg:nuget/Build.Tool@3.0.0",
+      "properties": [
+        {
+          "name": "sbommark:dependencyScope",
+          "value": "build"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Bundled.Dep@1.0.0",
+      "name": "Bundled.Dep",
+      "version": "1.0.0",
+      "scope": "required",
+      "purl": "pkg:nuget/Bundled.Dep@1.0.0",
+      "properties": [
+        {
+          "name": "sbommark:containedBy",
+          "value": "pkg:nuget/Modern.Lib@2.0.0"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:nuget/Build.Tool@3.0.0"
+    },
+    {
+      "ref": "pkg:nuget/Bundled.Dep@1.0.0"
+    },
+    {
+      "ref": "pkg:nuget/Modern.Lib@2.0.0",
+      "dependsOn": [
+        "pkg:nuget/Build.Tool@3.0.0",
+        "pkg:nuget/Bundled.Dep@1.0.0"
+      ]
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "complete",
+      "assemblies": [
+        "pkg:nuget/Modern.Lib@2.0.0"
+      ]
+    },
+    {
+      "aggregate": "complete",
+      "dependencies": [
+        "pkg:nuget/Bundled.Dep@1.0.0"
+      ]
+    },
+    {
+      "aggregate": "unknown",
+      "dependencies": [
+        "pkg:nuget/Build.Tool@3.0.0",
+        "pkg:nuget/Modern.Lib@2.0.0"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+save SBM1103 Info An SPDX 2.2 source was written as SPDX 2.3: 1 occurrence(s)
+save SBM2006 Warning Source data that the model does not carry was dropped: package details (2 occurrence(s))

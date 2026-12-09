@@ -1,0 +1,803 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "2026-11-23T02:55:22Z",
+    "creators": [
+      "Organization: DemaConsulting",
+      "Tool: DemaConsulting.SpdxTool-2.10.1\u002B0178daf80008dcdca11866edb94be5a6c563f714",
+      "Tool: Microsoft.SBOMTool-4.1.13"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "name": "DemaConsulting.PandocTool 3.14.0",
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://DemaConsulting.com/PandocTool/DemaConsulting.PandocTool/3.14.0/2zu2i6zrx0Kb7Y5641AvqA",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-DemaConsulting-DotnetToolWrapper",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:swid/DemaConsulting/demaconsulting.com/DemaConsulting.DotnetToolWrapper@1.4.0?tag_id=e7ea7985-8d73-4fba-915c-8fcb96c3b696",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "DemaConsulting.DotnetToolWrapper",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "Organization: DemaConsulting",
+      "versionInfo": "1.4.0"
+    },
+    {
+      "SPDXID": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:swid/DemaConsulting/demaconsulting.com/DemaConsulting.PandocTool@3.14.0?tag_id=b1854761-19b0-491e-bd4d-f43bb547428e",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": true,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "DemaConsulting.PandocTool",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "ae8af8106920a46fb60604df8b2ee966d403e00d"
+      },
+      "primaryPackagePurpose": "LIBRARY",
+      "hasFiles": [
+        "SPDXRef-File--DemaConsulting.PandocTool.csproj-43648D1C85988F7909B357EE9A6CC6DC0969D060",
+        "SPDXRef-File--DemaConsulting.PandocTool.nuspec-5F6EB0E84C23D90871F1F306B9BE15B958F70C1C",
+        "SPDXRef-File--docs-COPYING.rtf-35FED6D6C93BD70AC327E3985556040F3CFD7D9C",
+        "SPDXRef-File--docs-COPYRIGHT.txt-AF4A49B9F8F603D3E4F5573C6382F5BA74777646",
+        "SPDXRef-File--docs-MANUAL.html-6F33694BFE8391BB16FAAEAD9932AF9989728AF0",
+        "SPDXRef-File--linux-x64-pandoc-E0E4A2943CB4C57AE658C48DC7C74F364E823994",
+        "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.deps.json-0781D87CFF8990E2D8DB697A796DF47C9B340B53",
+        "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.dll-67B4ED9EFA3E71A714C93155701E399DCD4C27AA",
+        "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-6DE87CF3375A530EB7A11B4D1307719A5C786220",
+        "SPDXRef-File--tools-net10.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+        "SPDXRef-File--tools-net10.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+        "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.deps.json-F27AEF6F76C23D4477F4DCD2AB8FED976D889BFA",
+        "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.dll-B2015FD6A3AEC131A0BC717DCCEF52884960399C",
+        "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-E772F83E2DA431DE225503375DC957B185DEE44E",
+        "SPDXRef-File--tools-net11.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+        "SPDXRef-File--tools-net11.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+        "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.deps.json-E480ADB56653A35CC9B3ADC54358902333403AF6",
+        "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.dll-6AA0575705E19AFABC0DDFCF62621482C8961D7B",
+        "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-3C2C1EC39E5FFEDCD20EC7B78A3D38825CF0F0B5",
+        "SPDXRef-File--tools-net8.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+        "SPDXRef-File--tools-net8.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+        "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.deps.json-361803B9AE593F922B0E5C9ED71B0103139E4790",
+        "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.dll-57F804F5DBA1EACB20F817C71E20B285E2E2B8E2",
+        "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-B6E10AF08355D2DEB472A6159A61DF7AD1365E5A",
+        "SPDXRef-File--tools-net9.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+        "SPDXRef-File--tools-net9.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+        "SPDXRef-File--win-x64-pandoc.exe-C580B190F0F8BEB3605B6034E1451BE15280C67B"
+      ],
+      "supplier": "Organization: DemaConsulting",
+      "versionInfo": "3.14.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-DotNet-11.0.100",
+      "copyrightText": "Copyright (c) .NET Foundation and Contributors",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "homepage": "https://dotnet.microsoft.com/",
+      "licenseComments": "Concluded license taken from the source document.\nsbommark:licenseProvenance=source",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "name": ".NET SDK",
+      "originator": "Organization: .NET Foundation",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "Organization: Microsoft Corporation",
+      "versionInfo": "11.0.100"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-FE1212D52B63F5188FEA3799BD64D5A3529ECA2274E92C7C8FF3F77DEEF9D83C",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/SonarAnalyzer.CSharp@10.37.0.15768",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "SonarAnalyzer.CSharp",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "10.37.0.15768"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-FE2F20E868BF863F81881DE1BE1C4CA6B392AC41707BA8C14EC0CBDC6DC6690C",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Microsoft.CodeAnalysis.NetAnalyzers@11.0.100",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "Microsoft.CodeAnalysis.NetAnalyzers",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "11.0.100"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Pandoc-3.14",
+      "copyrightText": "Copyright (C) 2006-2024 John MacFarlane \u003Cjgm at berkeley dot edu\u003E",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:github/jgm/pandoc@3.14",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "homepage": "https://pandoc.org/",
+      "licenseComments": "Concluded license taken from the source document.\nsbommark:licenseProvenance=source",
+      "licenseConcluded": "GPL-2.0-only",
+      "licenseDeclared": "GPL-2.0-only",
+      "name": "Pandoc",
+      "packageFileName": "NOASSERTION",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "3.14"
+    }
+  ],
+  "files": [
+    {
+      "SPDXID": "SPDXRef-File--DemaConsulting.PandocTool.csproj-43648D1C85988F7909B357EE9A6CC6DC0969D060",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "43648d1c85988f7909b357ee9a6cc6dc0969d060"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "bace2986d42275dbb516b734ca4d1ec87078bc4a819d771a555c63697ed76094"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./DemaConsulting.PandocTool.csproj",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--DemaConsulting.PandocTool.nuspec-5F6EB0E84C23D90871F1F306B9BE15B958F70C1C",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "5f6eb0e84c23d90871f1f306b9be15b958f70c1c"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "fd790d7f7e6f5a8036cdae7147509b912e3b9a3f3282b08fc8255f337cd53f5a"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./DemaConsulting.PandocTool.nuspec",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--docs-COPYING.rtf-35FED6D6C93BD70AC327E3985556040F3CFD7D9C",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "35fed6d6c93bd70ac327e3985556040f3cfd7d9c"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "b2e44b72220d84e7ec7d5c7ed2b76e42b2c239ae1f179a2a2a9a34d1e40f315e"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./docs/COPYING.rtf",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--docs-COPYRIGHT.txt-AF4A49B9F8F603D3E4F5573C6382F5BA74777646",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "af4a49b9f8f603d3e4f5573c6382f5ba74777646"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "43575d901fd50cc06f49042b82f114667a82c17d63b429e99635ae9430c977c4"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./docs/COPYRIGHT.txt",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--docs-MANUAL.html-6F33694BFE8391BB16FAAEAD9932AF9989728AF0",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "6f33694bfe8391bb16faaead9932af9989728af0"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "6b9df18b08173fda03aa3552f85141f1bd725438bcf5ed0af71750427a649f66"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./docs/MANUAL.html",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--linux-x64-pandoc-E0E4A2943CB4C57AE658C48DC7C74F364E823994",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "e0e4a2943cb4c57ae658c48dc7c74f364e823994"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "c6049d8f9f0bb8131d139193683bc91985a50e8fc57e05de865f010647a9d899"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./linux-x64/pandoc",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.deps.json-0781D87CFF8990E2D8DB697A796DF47C9B340B53",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "0781d87cff8990e2d8db697a796df47c9b340b53"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "24a6452ce340ebd95b5252e206434c70ad9a8921702df3fbdd0b649e43b02349"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.dll-67B4ED9EFA3E71A714C93155701E399DCD4C27AA",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "67b4ed9efa3e71a714c93155701e399dcd4c27aa"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "3a4b94d0d8ec4f4262261715ce061d7b3977abe7e294236ca5671f8ba34bb0ba"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/DemaConsulting.DotnetToolWrapper.dll",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-6DE87CF3375A530EB7A11B4D1307719A5C786220",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "6de87cf3375a530eb7a11b4d1307719a5c786220"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "9950d4583cfc9a106857c0d5b8a75b53e8774852b57b80bc3823a74d44a4d87f"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net10.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "76deaa993539eb2f8ec61b4d1957215a9367ab75"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "57df628b8eaf62564c2998f67718d121249499e80ec20afdd61e243aa85d7e63"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/DotnetToolSettings.xml",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net10.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "02a4e095af168cb311614363ad69ced8bc00a653"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ef5745983e8795cbadb655cae4de582e98157bc92d6ecc5d49a5e6b997ee4678"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/DotnetToolWrapper.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.deps.json-F27AEF6F76C23D4477F4DCD2AB8FED976D889BFA",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "f27aef6f76c23d4477f4dcd2ab8fed976d889bfa"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "2342b8905f16b80591e98b6cc1a61ba0307f6b63528dd4c9ff090c79ef756c03"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net11.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.dll-B2015FD6A3AEC131A0BC717DCCEF52884960399C",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "b2015fd6a3aec131a0bc717dccef52884960399c"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "55986e1309709ca1e07009845a800d8db9fcda769b22939d3af87f682db1bc2c"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net11.0/any/DemaConsulting.DotnetToolWrapper.dll",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-E772F83E2DA431DE225503375DC957B185DEE44E",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "e772f83e2da431de225503375dc957b185dee44e"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "8c019e2c7c9acc0440d8b263897f7b0079b1c6895307921604be20e732900366"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net11.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net11.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "76deaa993539eb2f8ec61b4d1957215a9367ab75"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "57df628b8eaf62564c2998f67718d121249499e80ec20afdd61e243aa85d7e63"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net11.0/any/DotnetToolSettings.xml",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net11.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "02a4e095af168cb311614363ad69ced8bc00a653"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ef5745983e8795cbadb655cae4de582e98157bc92d6ecc5d49a5e6b997ee4678"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net11.0/any/DotnetToolWrapper.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.deps.json-E480ADB56653A35CC9B3ADC54358902333403AF6",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "e480adb56653a35cc9b3adc54358902333403af6"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "1a142b03c9d4055248b3a8a36ef2873dbb2d81a91b5fead7b68c0d31ed276205"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net8.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.dll-6AA0575705E19AFABC0DDFCF62621482C8961D7B",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "6aa0575705e19afabc0ddfcf62621482c8961d7b"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "c7ba729819ddbcfb6ded9da69909eafbf3f4b8f851b4eda5667a8f6f8a3f4574"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net8.0/any/DemaConsulting.DotnetToolWrapper.dll",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-3C2C1EC39E5FFEDCD20EC7B78A3D38825CF0F0B5",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "3c2c1ec39e5ffedcd20ec7b78a3d38825cf0f0b5"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "97c9700542b659150b230c3578b29530fd76ab01ec66a92cd16945e0245713df"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net8.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net8.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "76deaa993539eb2f8ec61b4d1957215a9367ab75"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "57df628b8eaf62564c2998f67718d121249499e80ec20afdd61e243aa85d7e63"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net8.0/any/DotnetToolSettings.xml",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net8.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "02a4e095af168cb311614363ad69ced8bc00a653"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ef5745983e8795cbadb655cae4de582e98157bc92d6ecc5d49a5e6b997ee4678"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net8.0/any/DotnetToolWrapper.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.deps.json-361803B9AE593F922B0E5C9ED71B0103139E4790",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "361803b9ae593f922b0e5c9ed71b0103139e4790"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "e6ede0cffc7f76119315609cd64091a8effcfef27698f2847ea42fe68f496bb2"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net9.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.dll-57F804F5DBA1EACB20F817C71E20B285E2E2B8E2",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "57f804f5dba1eacb20f817c71e20b285e2e2b8e2"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "5ef30e016edb1a7465d1c8874a5b2014126e220d06453ce3e3a134532491686e"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net9.0/any/DemaConsulting.DotnetToolWrapper.dll",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-B6E10AF08355D2DEB472A6159A61DF7AD1365E5A",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "b6e10af08355d2deb472a6159a61df7ad1365e5a"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4719954ee973dde9617a64d30002c1df89df2f75ab40e6b01db8b3126388ce5f"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net9.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net9.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "76deaa993539eb2f8ec61b4d1957215a9367ab75"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "57df628b8eaf62564c2998f67718d121249499e80ec20afdd61e243aa85d7e63"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net9.0/any/DotnetToolSettings.xml",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--tools-net9.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "02a4e095af168cb311614363ad69ced8bc00a653"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ef5745983e8795cbadb655cae4de582e98157bc92d6ecc5d49a5e6b997ee4678"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net9.0/any/DotnetToolWrapper.json",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File--win-x64-pandoc.exe-C580B190F0F8BEB3605B6034E1451BE15280C67B",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "c580b190f0f8beb3605b6034e1451be15280c67b"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "81b551129ae36faa420e07223390252547af92e00e2cc570bc57fee61ccbc623"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./win-x64/pandoc.exe",
+      "licenseConcluded": "NOASSERTION"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-DemaConsulting-PandocTool-3.14.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-DotnetToolWrapper",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-FE1212D52B63F5188FEA3799BD64D5A3529ECA2274E92C7C8FF3F77DEEF9D83C"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-DotnetToolWrapper",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-FE2F20E868BF863F81881DE1BE1C4CA6B392AC41707BA8C14EC0CBDC6DC6690C"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DotNet-11.0.100",
+      "comment": "Dotnet SDK 11.0.100 used to build DemaConsulting.DotnetToolWrapper",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-DemaConsulting-DotnetToolWrapper"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "comment": "DotnetToolWrapper embedded into DemaConsulting.PandocTool",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-DemaConsulting-DotnetToolWrapper"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--DemaConsulting.PandocTool.csproj-43648D1C85988F7909B357EE9A6CC6DC0969D060"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--DemaConsulting.PandocTool.nuspec-5F6EB0E84C23D90871F1F306B9BE15B958F70C1C"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--docs-COPYING.rtf-35FED6D6C93BD70AC327E3985556040F3CFD7D9C"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--docs-COPYRIGHT.txt-AF4A49B9F8F603D3E4F5573C6382F5BA74777646"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--docs-MANUAL.html-6F33694BFE8391BB16FAAEAD9932AF9989728AF0"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--linux-x64-pandoc-E0E4A2943CB4C57AE658C48DC7C74F364E823994"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.deps.json-0781D87CFF8990E2D8DB697A796DF47C9B340B53"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.dll-67B4ED9EFA3E71A714C93155701E399DCD4C27AA"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-6DE87CF3375A530EB7A11B4D1307719A5C786220"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net10.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net10.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.deps.json-F27AEF6F76C23D4477F4DCD2AB8FED976D889BFA"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.dll-B2015FD6A3AEC131A0BC717DCCEF52884960399C"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-E772F83E2DA431DE225503375DC957B185DEE44E"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net11.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net11.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.deps.json-E480ADB56653A35CC9B3ADC54358902333403AF6"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.dll-6AA0575705E19AFABC0DDFCF62621482C8961D7B"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-3C2C1EC39E5FFEDCD20EC7B78A3D38825CF0F0B5"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net8.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net8.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.deps.json-361803B9AE593F922B0E5C9ED71B0103139E4790"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.dll-57F804F5DBA1EACB20F817C71E20B285E2E2B8E2"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-B6E10AF08355D2DEB472A6159A61DF7AD1365E5A"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net9.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--tools-net9.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File--win-x64-pandoc.exe-C580B190F0F8BEB3605B6034E1451BE15280C67B"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "comment": "Pandoc 3.14 embedded into DemaConsulting.PandocTool",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-Pandoc-3.14"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DotNet-11.0.100",
+      "comment": "DotNet 11.0.100 used to package DemaConsulting.PandocTool",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-DemaConsulting-PandocTool-3.14.0"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-DotnetToolWrapper",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DotNet-11.0.100",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-FE1212D52B63F5188FEA3799BD64D5A3529ECA2274E92C7C8FF3F77DEEF9D83C",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-FE2F20E868BF863F81881DE1BE1C4CA6B392AC41707BA8C14EC0CBDC6DC6690C",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Pandoc-3.14",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    }
+  ]
+}

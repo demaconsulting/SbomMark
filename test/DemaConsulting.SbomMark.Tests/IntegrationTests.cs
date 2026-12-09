@@ -283,6 +283,47 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Proves that the output and the diagnostics of every corpus document (the corpus models and the re-saved
+    ///     foreign fixtures) match the committed golden files on every operating system and target framework.
+    /// </summary>
+    /// <remarks>
+    ///     The golden files under <c>Fixtures/Golden/Corpus</c> were generated with the CycloneDX library implementation
+    ///     of the formats, so they prove that SbomMark's own format types write the same bytes and diagnostics.
+    /// </remarks>
+    [Fact]
+    public void SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes()
+    {
+        foreach (var (format, extension) in new[] { (SbomFormat.CycloneDx, ".cdx"), (SbomFormat.Spdx, ".spdx") })
+        {
+            foreach (var (name, document) in CorpusDocuments())
+            {
+                // Arrange: the committed bytes and diagnostics of the case
+                var expectedBytes = File.ReadAllBytes(Fixture("Golden", "Corpus", name + extension + ".json"));
+                var expectedDiagnostics = File.ReadAllText(Fixture("Golden", "Corpus", name + extension + ".diagnostics.txt"))
+                    .Replace("\r\n", "\n");
+
+                // Act: save the document
+                var (bytes, diagnostics) = Save(document, format);
+
+                // Assert: the bytes and the load and save diagnostics match exactly
+                Assert.True(expectedBytes.SequenceEqual(bytes), $"{name}{extension}.json differs from the golden file");
+                Assert.Equal(expectedDiagnostics, DescribeDiagnostics(document.LoadDiagnostics, diagnostics));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Describes the load and save diagnostics of a document as the text of a golden diagnostics file.
+    /// </summary>
+    /// <param name="load">The load diagnostics.</param>
+    /// <param name="save">The save diagnostics.</param>
+    /// <returns>One line per diagnostic (<c>load</c> or <c>save</c>, code, severity and message), each ending in LF.</returns>
+    internal static string DescribeDiagnostics(IEnumerable<SbomDiagnostic> load, IEnumerable<SbomDiagnostic> save) =>
+        string.Concat(
+            load.Select(d => $"load {d.Code} {d.Severity} {d.Message}\n")
+                .Concat(save.Select(d => $"save {d.Code} {d.Severity} {d.Message}\n")));
+
+    /// <summary>
     ///     Proves that a generated package document gets the serial number and namespace derived from the artifact
     ///     type and the package identity (decision D8), shared by both formats.
     /// </summary>

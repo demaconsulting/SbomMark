@@ -32,6 +32,10 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
 - Duplicate SPDXIDs (SBM1102) and dangling references (SBM1101) are reported, and the model stays consistent.
 - Annotations, unsupported checksum algorithms and unmapped relationship types are counted.
 - The comment lines and the provenance line written by the SPDX writer are read back into fields.
+- Enumerated values are read in any letter case, checksum algorithms and external reference categories with a hyphen
+  or an underscore, and a creation time with an offset as UTC in whole seconds; unknown members are ignored without a
+  diagnostic; enumerated values outside the specification fail the read with a `JsonException`; the reviews of an SPDX
+  2.2 document are counted.
 
 #### Test Scenarios
 
@@ -81,3 +85,32 @@ This scenario is tested by `SpdxReader_Read_DanglingRelationship_WarnsSbm1101`.
 `sbommark:custom=value` is read; the component is executable, has the platform kind, the source repository, an
 inferred supplier and the declared-copy provenance, and keeps `sbommark:custom` in `Properties`. This scenario is
 tested by `SpdxReader_Read_WriterComments_RestoreFields`.
+
+**SpdxReader_Read_ReferenceCategoryHyphenOrUnderscore_Accepted**: Two packages with purl references of the categories
+`PACKAGE_MANAGER` and `PACKAGE-MANAGER` are read; both purls are read. This scenario is tested by
+`SpdxReader_Read_ReferenceCategoryHyphenOrUnderscore_Accepted`.
+
+**SpdxReader_Read_ChecksumAlgorithmSpellings_Mapped**: A package with the checksum algorithms `SHA3-256`, `sha256`,
+`BLAKE2b_256` and `ADLER32` is read; the first three are mapped, and `ADLER32` counts as an unsupported hash
+algorithm. This scenario is tested by `SpdxReader_Read_ChecksumAlgorithmSpellings_Mapped`.
+
+**SpdxReader_Read_CreatedWithOffset_UtcWholeSeconds**: The creation time `2025-01-02T03:04:05.678+02:00` is read as
+`2025-01-02T01:04:05Z`. This scenario is tested by `SpdxReader_Read_CreatedWithOffset_UtcWholeSeconds`.
+
+**SpdxReader_Read_EnumeratedValuesAnyCase_Mapped**: The purpose `application`, the file type `binary` and the
+relationship type `depends_on` are read as the application kind, the binary file kind and a runtime dependency. This
+scenario is tested by `SpdxReader_Read_EnumeratedValuesAnyCase_Mapped`.
+
+**SpdxReader_Read_UnknownEnumeratedValue_ThrowsJsonException**: A package with the purpose `GADGET`, the checksum
+algorithm `SHA999` or the reference category `ELSEWHERE`, or a relationship of the type `DESCRIBES_SOMETHING`, fails the
+read with a `JsonException`. This scenario is tested by `SpdxReader_Read_UnknownEnumeratedValue_ThrowsJsonException`.
+
+**SpdxReader_Read_UnknownFileType_ThrowsJsonException**: A file with the type `HOLOGRAM` fails the read with a
+`JsonException`. This scenario is tested by `SpdxReader_Read_UnknownFileType_ThrowsJsonException`.
+
+**SpdxReader_Read_Spdx22Reviews_CountedUnmapped**: An SPDX 2.2 document with one review is read; `UnmappedCounts` holds
+1 for `reviews`. This scenario is tested by `SpdxReader_Read_Spdx22Reviews_CountedUnmapped`.
+
+**SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic**: A document with unknown members at the top level, in the
+creation information and in a package is read; the package exists, and there are no diagnostics and no unmapped
+counts. This scenario is tested by `SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic`.

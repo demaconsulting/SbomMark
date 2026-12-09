@@ -1,0 +1,990 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:7145b45a-e70e-5500-8dba-d54f54f72529",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-06T23:06:43Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "Microsoft.SBOMTool",
+          "version": "4.1.13"
+        }
+      ]
+    },
+    "component": {
+      "type": "library",
+      "bom-ref": "SPDXRef-RootPackage",
+      "supplier": {
+        "name": "DEMA Consulting"
+      },
+      "name": "DemaConsulting.ReqStream",
+      "version": "1.0.0",
+      "purl": "pkg:swid/DEMA%20Consulting/spdx.org/DemaConsulting.ReqStream@1.0.0?tag_id=22c69a50-367d-4d53-8db3-6e2deb818f67",
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File---Content-Types-.xml-1670C9BF68E82B65914668ED7E9AF9DB7032F4F3",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "[Content_Types].xml",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "1670c9bf68e82b65914668ed7e9af9db7032f4f3"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "fda8a256c988d507db8c9709eda58541a738ccfd05858ea7ebe8b2c89243c495"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "[Content_Types].xml"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File---rels-.rels-6A0D1ECAA129E080C053B71B7AD1828B81F59D0A",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "_rels/.rels",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "6a0d1ecaa129e080c053b71b7ad1828b81f59d0a"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "e9fa3b2135c1f6bee8e5c41ef043b7d5d2d25d6278a0821a0f86835616a959e6"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": ".rels"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--DemaConsulting.ReqStream.nuspec-0FA49D54E9E78966B7BCAC450A61B4A3E616F752",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "DemaConsulting.ReqStream.nuspec",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "0fa49d54e9e78966b7bcac450a61b4a3e616f752"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "da80c839b95094420d5b20e263f29ee4136711bab60f575e36666367f8f095ee"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.nuspec"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--Icon.png-5183E32EF47712ADAF41C078995D1D18796B67C3",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "Icon.png",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "5183e32ef47712adaf41c078995d1d18796b67c3"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "2d1a363487d8c73f72b9bd2a48d88c2810b4c59ad098fb208a7015ce8f8875b1"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "Icon.png"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--README.md-C1326B90EEC07F48083525C0B15F872190070B35",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "README.md",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "c1326b90eec07f48083525c0b15f872190070b35"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "917b27ef6e9e9ad95c6ed8a1d5e4fbbae5f5e1f2980e7fc119f734150240cf7f"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "README.md"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--package-services-metadata-core-properties-nuget.psmdcp-266A0F63AFBD2695D4C0CF71BF457651374EA69E",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "package/services/metadata/core-properties/nuget.psmdcp",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "266a0f63afbd2695d4c0cf71bf457651374ea69e"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "7cce1690376c45912294ae2584e2dbc30f53533797f5e45f7833dbb010add3ae"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "nuget.psmdcp"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.HelpCards.dll-D9F7BB4C4675D9624489BB72F624FF6FBE987A9E",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.HelpCards.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "d9f7bb4c4675d9624489bb72f624ff6fbe987a9e"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "d3500402d35c12a57c25c38163f7f2907f431a77af295c59ace9aaf0020a39d6"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.HelpCards.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.deps.json-472F4C206FFC86415AEC9ABC85553D38E559D27E",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.ReqStream.deps.json",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "472f4c206ffc86415aec9abc85553d38e559d27e"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "f88998ffefc8a534dbb07f577e41acaa13625e4c641353ea377817f08e2ff67c"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.deps.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.dll-FAE6A5E6EA412D9F13E61AAF46C752B5C2F0B31E",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.ReqStream.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "fae6a5e6ea412d9f13e61aaf46c752b5c2f0b31e"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "04d71f15b3be35c558612439a5225262af7a303391ba8f875df5904cadebf143"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.pdb-A99CF262BE67DD8763231406C29A1CB0180BA185",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.ReqStream.pdb",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "a99cf262be67dd8763231406c29a1cb0180ba185"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "324af257fa40e98089fa1cc706fc4fbc8f3a733212dd15f20e219ef5dc7b6831"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.pdb"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.runtimeconfig.json-F306FCF2D5DE36987A4026BA30230F8D87E1D668",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.ReqStream.runtimeconfig.json",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "f306fcf2d5de36987a4026ba30230f8d87e1d668"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "c09ecda9d5c97c9bcd45028dd5d1106f331ee2ddcfe036717fe46e930c40bdce"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.runtimeconfig.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.xml-08C2AAA6B9491E56E002219C96AB1EFBF545AF1C",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.ReqStream.xml",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "08c2aaa6b9491e56e002219c96ab1efbf545af1c"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "2c3170ce0af45bc82db58ef2879f2be477a57ed2c782bf15e472f0af0a04acae"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.xml"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.TestResults.dll-B0E1B383DD14615546A7CAB3BAAFBCCF7BD13F0A",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.TestResults.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "b0e1b383dd14615546a7cab3baafbccf7bd13f0a"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "748f1e85ee6476d9f331e92d68ec1b1c9ba3974e003f252eedade2de1d3b286f"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.TestResults.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DotnetToolSettings.xml-EBDD2093E56D8E3A7CA1E48C5D80AB2D4AD168D1",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/DotnetToolSettings.xml",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "ebdd2093e56d8e3a7ca1e48c5d80ab2d4ad168d1"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "a1d284eb6a7d1cc914d8b81eae68b510a29e13f1f97ca115dc93d194facca94a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolSettings.xml"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-Microsoft.Extensions.FileSystemGlobbing.dll-C656C76BBB626629ED12378B45B2A13B5F7DB4E6",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/Microsoft.Extensions.FileSystemGlobbing.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "c656c76bbb626629ed12378b45b2a13b5f7db4e6"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "fbaeef3e8988c18bed5fee14179fa983233f8504f73e27156be4ea7146b96a75"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "Microsoft.Extensions.FileSystemGlobbing.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-YamlDotNet.dll-5AD5F8B22D2C04A9C859A1D063860553DAC258FF",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net10.0/any/YamlDotNet.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "5ad5f8b22d2c04a9c859a1d063860553dac258ff"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "d618138109a40e4a7250e49e2abad8c450e3636bee18d7499ab231e37fa9150a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "YamlDotNet.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.HelpCards.dll-8F8E55E17B72B8B53704DF4185D6479EE33F60F5",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.HelpCards.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "8f8e55e17b72b8b53704df4185d6479ee33f60f5"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "ffd633aaeb4c50399a30b2bb4a7fb79dd15715489db2570cd37bd9310ebebeef"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.HelpCards.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.deps.json-F44FE7B89D238E246D4480C339F8153F3FEE4B9F",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.ReqStream.deps.json",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "f44fe7b89d238e246d4480c339f8153f3fee4b9f"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "b19dbd114c5e04a02394d59411b14e5033ab831f9a2f00cd0d50ca72f21d7026"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.deps.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.dll-F54E65D9FBE3F573DA27C0911FA5F5A997402BC5",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.ReqStream.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "f54e65d9fbe3f573da27c0911fa5f5a997402bc5"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "5efe825fa49d9c75967f7f662501b86a1638efc9394b5c493327955c8beed6e0"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.pdb-9493CF712218EE23580A5763332A8C21854AED1B",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.ReqStream.pdb",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "9493cf712218ee23580a5763332a8c21854aed1b"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "99bc5e2b4d2ca07c8ba114e6e8fabd3f6c271ed86a9d4c2fa33a38b26883a1cb"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.pdb"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.runtimeconfig.json-855E7C26C180FFD901A16F65E508E68FE062E649",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.ReqStream.runtimeconfig.json",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "855e7c26c180ffd901a16f65e508e68fe062e649"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "c63fe7e2dd59d835c7a6401e4c4743f36a59838c1216792c580aa766d7d1086e"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.runtimeconfig.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.xml-2F7A580BD298DC45BDA7DB00EDC0FCFCB12609A8",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.ReqStream.xml",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "2f7a580bd298dc45bda7db00edc0fcfcb12609a8"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "20e61a063e6837b050e3aa0c3b58fc68212c98ed365d1b02423913d7dbefbc38"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.ReqStream.xml"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.TestResults.dll-B0E1B383DD14615546A7CAB3BAAFBCCF7BD13F0A",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.TestResults.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "b0e1b383dd14615546a7cab3baafbccf7bd13f0a"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "748f1e85ee6476d9f331e92d68ec1b1c9ba3974e003f252eedade2de1d3b286f"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.TestResults.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DotnetToolSettings.xml-EBDD2093E56D8E3A7CA1E48C5D80AB2D4AD168D1",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/DotnetToolSettings.xml",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "ebdd2093e56d8e3a7ca1e48c5d80ab2d4ad168d1"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "a1d284eb6a7d1cc914d8b81eae68b510a29e13f1f97ca115dc93d194facca94a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolSettings.xml"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-Microsoft.Extensions.FileSystemGlobbing.dll-C656C76BBB626629ED12378B45B2A13B5F7DB4E6",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/Microsoft.Extensions.FileSystemGlobbing.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "c656c76bbb626629ed12378b45b2a13b5f7db4e6"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "fbaeef3e8988c18bed5fee14179fa983233f8504f73e27156be4ea7146b96a75"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "Microsoft.Extensions.FileSystemGlobbing.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-YamlDotNet.dll-5AD5F8B22D2C04A9C859A1D063860553DAC258FF",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "name": "tools/net11.0/any/YamlDotNet.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "5ad5f8b22d2c04a9c859a1d063860553dac258ff"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "d618138109a40e4a7250e49e2abad8c450e3636bee18d7499ab231e37fa9150a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "YamlDotNet.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        }
+      ]
+    },
+    "manufacturer": {
+      "name": "DEMA Consulting"
+    },
+    "supplier": {
+      "name": "DEMA Consulting"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-082A1232506CC6E0986CBF1E10D343D410A673155927484825A82F2644E903C6",
+      "name": "Microsoft.SourceLink.Common",
+      "version": "10.0.403",
+      "scope": "required",
+      "purl": "pkg:nuget/Microsoft.SourceLink.Common@10.0.403"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-0F9F836BB11F81A3DAFFBC95EB2BC119ECCE33C9294E733337B9886A80CD0186",
+      "name": "Microsoft.CodeAnalysis.NetAnalyzers",
+      "version": "10.0.403",
+      "scope": "required",
+      "purl": "pkg:nuget/Microsoft.CodeAnalysis.NetAnalyzers@10.0.403"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-2478172CFE0CA271150C1C7BBFE46E8C51ADA55E09338429B053C78C9A2F1F60",
+      "name": "YamlDotNet",
+      "version": "18.1.0",
+      "scope": "required",
+      "purl": "pkg:nuget/YamlDotNet@18.1.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-2E4E901FD75CBF003F37B5E8EA0614EFA1BC6516260E3B267D48783703C7CC5B",
+      "supplier": {
+        "name": "DEMA Consulting"
+      },
+      "name": "DemaConsulting.ReqStream",
+      "version": "2.0.0",
+      "scope": "required",
+      "purl": "pkg:nuget/DemaConsulting.ReqStream@2.0.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-3FB9F8D831E6EFD69EE4F8FF67621F7C79D4A721D18D6DB18E2EC297BAA4093B",
+      "name": "Microsoft.SourceLink.GitHub",
+      "version": "10.0.403",
+      "scope": "required",
+      "purl": "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.403"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-459988929A3292351AD00F0C8E7309F37A70C829F119F4E87F3793EF4AC7BD74",
+      "name": "Microsoft.Build.Tasks.Git",
+      "version": "10.0.403",
+      "scope": "required",
+      "purl": "pkg:nuget/Microsoft.Build.Tasks.Git@10.0.403"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-45DEA26E44372C1FCFD9A27E4B1E48546CCA1AFE605168BE303996EFA19EA618",
+      "name": "DemaConsulting.HelpCards",
+      "version": "0.1.0",
+      "scope": "required",
+      "purl": "pkg:nuget/DemaConsulting.HelpCards@0.1.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-55479D0EB1D35E00F6F08649B33AFBA799A66C920CF9D478CBA7720C4DC01F22",
+      "name": "Microsoft.Extensions.FileSystemGlobbing",
+      "version": "10.0.14",
+      "scope": "required",
+      "purl": "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@10.0.14"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-5CFAF758251544F3D02308AC6AAD1425219C3664A4283FF465CE70300A3F5EB3",
+      "name": "SonarAnalyzer.CSharp",
+      "version": "10.35.0.4138",
+      "scope": "required",
+      "purl": "pkg:nuget/SonarAnalyzer.CSharp@10.35.0.4138"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-5F0428F65010CDEFA35A6087FC409ED3BD3B664FD4CE69FA58E0A53757863DEB",
+      "name": "System.IO.Hashing",
+      "version": "10.0.14",
+      "scope": "required",
+      "purl": "pkg:nuget/System.IO.Hashing@10.0.14"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-942F50C0172270D3639034FA6C077D17F16F1C57E6634ADBBD2F1A4549465151",
+      "name": "DemaConsulting.TestResults",
+      "version": "1.10.0",
+      "scope": "required",
+      "purl": "pkg:nuget/DemaConsulting.TestResults@1.10.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-D8691005170A5157D27479097B1F6872FEDE598BBD27C414C680415F90082ED6",
+      "name": "Microsoft.Sbom.Targets",
+      "version": "4.1.13",
+      "scope": "required",
+      "purl": "pkg:nuget/Microsoft.Sbom.Targets@4.1.13"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-F5D52F73672A14D38015F6807F9363DCDD07AE210303B63B721AED0589A51ACE",
+      "name": "Polyfill",
+      "version": "11.4.5",
+      "scope": "required",
+      "purl": "pkg:nuget/Polyfill@11.4.5"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "SPDXRef-Package-082A1232506CC6E0986CBF1E10D343D410A673155927484825A82F2644E903C6"
+    },
+    {
+      "ref": "SPDXRef-Package-0F9F836BB11F81A3DAFFBC95EB2BC119ECCE33C9294E733337B9886A80CD0186"
+    },
+    {
+      "ref": "SPDXRef-Package-2478172CFE0CA271150C1C7BBFE46E8C51ADA55E09338429B053C78C9A2F1F60"
+    },
+    {
+      "ref": "SPDXRef-Package-2E4E901FD75CBF003F37B5E8EA0614EFA1BC6516260E3B267D48783703C7CC5B"
+    },
+    {
+      "ref": "SPDXRef-Package-3FB9F8D831E6EFD69EE4F8FF67621F7C79D4A721D18D6DB18E2EC297BAA4093B",
+      "dependsOn": [
+        "SPDXRef-Package-082A1232506CC6E0986CBF1E10D343D410A673155927484825A82F2644E903C6",
+        "SPDXRef-Package-459988929A3292351AD00F0C8E7309F37A70C829F119F4E87F3793EF4AC7BD74",
+        "SPDXRef-Package-5F0428F65010CDEFA35A6087FC409ED3BD3B664FD4CE69FA58E0A53757863DEB"
+      ]
+    },
+    {
+      "ref": "SPDXRef-Package-459988929A3292351AD00F0C8E7309F37A70C829F119F4E87F3793EF4AC7BD74",
+      "dependsOn": [
+        "SPDXRef-Package-5F0428F65010CDEFA35A6087FC409ED3BD3B664FD4CE69FA58E0A53757863DEB"
+      ]
+    },
+    {
+      "ref": "SPDXRef-Package-45DEA26E44372C1FCFD9A27E4B1E48546CCA1AFE605168BE303996EFA19EA618"
+    },
+    {
+      "ref": "SPDXRef-Package-55479D0EB1D35E00F6F08649B33AFBA799A66C920CF9D478CBA7720C4DC01F22"
+    },
+    {
+      "ref": "SPDXRef-Package-5CFAF758251544F3D02308AC6AAD1425219C3664A4283FF465CE70300A3F5EB3"
+    },
+    {
+      "ref": "SPDXRef-Package-5F0428F65010CDEFA35A6087FC409ED3BD3B664FD4CE69FA58E0A53757863DEB"
+    },
+    {
+      "ref": "SPDXRef-Package-942F50C0172270D3639034FA6C077D17F16F1C57E6634ADBBD2F1A4549465151"
+    },
+    {
+      "ref": "SPDXRef-Package-D8691005170A5157D27479097B1F6872FEDE598BBD27C414C680415F90082ED6"
+    },
+    {
+      "ref": "SPDXRef-Package-F5D52F73672A14D38015F6807F9363DCDD07AE210303B63B721AED0589A51ACE"
+    },
+    {
+      "ref": "SPDXRef-RootPackage",
+      "dependsOn": [
+        "SPDXRef-Package-0F9F836BB11F81A3DAFFBC95EB2BC119ECCE33C9294E733337B9886A80CD0186",
+        "SPDXRef-Package-2478172CFE0CA271150C1C7BBFE46E8C51ADA55E09338429B053C78C9A2F1F60",
+        "SPDXRef-Package-2E4E901FD75CBF003F37B5E8EA0614EFA1BC6516260E3B267D48783703C7CC5B",
+        "SPDXRef-Package-3FB9F8D831E6EFD69EE4F8FF67621F7C79D4A721D18D6DB18E2EC297BAA4093B",
+        "SPDXRef-Package-45DEA26E44372C1FCFD9A27E4B1E48546CCA1AFE605168BE303996EFA19EA618",
+        "SPDXRef-Package-55479D0EB1D35E00F6F08649B33AFBA799A66C920CF9D478CBA7720C4DC01F22",
+        "SPDXRef-Package-5CFAF758251544F3D02308AC6AAD1425219C3664A4283FF465CE70300A3F5EB3",
+        "SPDXRef-Package-942F50C0172270D3639034FA6C077D17F16F1C57E6634ADBBD2F1A4549465151",
+        "SPDXRef-Package-D8691005170A5157D27479097B1F6872FEDE598BBD27C414C680415F90082ED6",
+        "SPDXRef-Package-F5D52F73672A14D38015F6807F9363DCDD07AE210303B63B721AED0589A51ACE"
+      ]
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "unknown",
+      "assemblies": [
+        "SPDXRef-RootPackage"
+      ]
+    },
+    {
+      "aggregate": "unknown",
+      "dependencies": [
+        "SPDXRef-Package-082A1232506CC6E0986CBF1E10D343D410A673155927484825A82F2644E903C6",
+        "SPDXRef-Package-0F9F836BB11F81A3DAFFBC95EB2BC119ECCE33C9294E733337B9886A80CD0186",
+        "SPDXRef-Package-2478172CFE0CA271150C1C7BBFE46E8C51ADA55E09338429B053C78C9A2F1F60",
+        "SPDXRef-Package-2E4E901FD75CBF003F37B5E8EA0614EFA1BC6516260E3B267D48783703C7CC5B",
+        "SPDXRef-Package-3FB9F8D831E6EFD69EE4F8FF67621F7C79D4A721D18D6DB18E2EC297BAA4093B",
+        "SPDXRef-Package-459988929A3292351AD00F0C8E7309F37A70C829F119F4E87F3793EF4AC7BD74",
+        "SPDXRef-Package-45DEA26E44372C1FCFD9A27E4B1E48546CCA1AFE605168BE303996EFA19EA618",
+        "SPDXRef-Package-55479D0EB1D35E00F6F08649B33AFBA799A66C920CF9D478CBA7720C4DC01F22",
+        "SPDXRef-Package-5CFAF758251544F3D02308AC6AAD1425219C3664A4283FF465CE70300A3F5EB3",
+        "SPDXRef-Package-5F0428F65010CDEFA35A6087FC409ED3BD3B664FD4CE69FA58E0A53757863DEB",
+        "SPDXRef-Package-942F50C0172270D3639034FA6C077D17F16F1C57E6634ADBBD2F1A4549465151",
+        "SPDXRef-Package-D8691005170A5157D27479097B1F6872FEDE598BBD27C414C680415F90082ED6",
+        "SPDXRef-Package-F5D52F73672A14D38015F6807F9363DCDD07AE210303B63B721AED0589A51ACE",
+        "SPDXRef-RootPackage"
+      ]
+    }
+  ]
+}

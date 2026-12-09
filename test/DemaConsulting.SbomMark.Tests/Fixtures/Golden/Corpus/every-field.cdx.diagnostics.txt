@@ -1,0 +1,4 @@
+save SBM2002 Warning Relationship comments were dropped; CycloneDX has no field for them: 2 occurrence(s)
+save SBM2003 Warning Declared licenses were dropped under the CycloneDX one-expression rule; the concluded license is kept: 1 occurrence(s), for example pkg:nuget/every.hash@2.0.0
+save SBM2014 Warning The creation comment was dropped; CycloneDX has no field for it: 1 occurrence(s)
+save SBM2015 Warning File types were dropped; CycloneDX has no field for them: 8 occurrence(s), for example content/Application.bin, content/Archive.bin, content/Binary.bin, content/Documentation.bin, content/Image.bin

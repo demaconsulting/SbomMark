@@ -1,0 +1,252 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:3790a6dd-754e-5de9-83c2-50d3853cf5bf",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2025-01-02T03:04:05Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "example-tool",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    "authors": [
+      {
+        "name": "John Smith"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "SPDXRef-Package-app",
+      "supplier": {
+        "name": "Example Org",
+        "contact": [
+          {
+            "email": "sbom@example.com"
+          }
+        ]
+      },
+      "name": "Example.App",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        },
+        {
+          "license": {
+            "id": "MIT",
+            "properties": [
+              {
+                "name": "sbommark:licenseProvenance",
+                "value": "source"
+              }
+            ],
+            "acknowledgement": "concluded"
+          }
+        }
+      ],
+      "copyright": "Copyright Example Org",
+      "purl": "pkg:nuget/Example.App@1.0.0",
+      "properties": [
+        {
+          "name": "bsi:component:effectiveLicence",
+          "value": "MIT"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File-app",
+          "supplier": {
+            "name": "Example Org",
+            "contact": [
+              {
+                "email": "sbom@example.com"
+              }
+            ]
+          },
+          "name": "bin/Example.App.dll",
+          "version": "1.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "a9993e364706816aba3e25717850c26c9cd0d89d"
+            }
+          ],
+          "licenses": [
+            {
+              "license": {
+                "id": "MIT",
+                "acknowledgement": "concluded"
+              }
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "Example.App.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        }
+      ]
+    },
+    "manufacturer": {
+      "name": "Example Org",
+      "contact": [
+        {
+          "email": "sbom@example.com"
+        }
+      ]
+    },
+    "supplier": {
+      "name": "Example Org",
+      "contact": [
+        {
+          "email": "sbom@example.com"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-build-tool",
+      "name": "Example.BuildTool",
+      "version": "4.0.0",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "sbommark:dependencyScope",
+          "value": "build"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-devtool",
+      "name": "Example.DevTool",
+      "version": "3.0.0",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "sbommark:dependencyScope",
+          "value": "development"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-runtime",
+      "supplier": {
+        "name": "Jane Roe",
+        "contact": [
+          {
+            "email": "jane@example.com"
+          }
+        ]
+      },
+      "name": "Example.Runtime",
+      "version": "2.0.0",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ee26b0dd4af7e749aa1a8ee3c10ae9923f618980772e473f8819a5d4940e0db27ac185f8a0e1d5f84f88bc887fd67b143732c304cc5fa9ad8e6f57f50028a8ff"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-Runtime",
+            "text": {
+              "contentType": "text/plain",
+              "content": "The Example Runtime may be redistributed with applications."
+            },
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "purl": "pkg:nuget/Example.Runtime@2.0.0",
+      "externalReferences": [
+        {
+          "url": "https://example.com/runtime-2.0.0.nupkg",
+          "type": "distribution"
+        }
+      ],
+      "properties": [
+        {
+          "name": "sbommark:supplierKind",
+          "value": "person"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "SPDXRef-Package-app",
+      "dependsOn": [
+        "SPDXRef-Package-build-tool",
+        "SPDXRef-Package-devtool",
+        "SPDXRef-Package-runtime"
+      ]
+    },
+    {
+      "ref": "SPDXRef-Package-build-tool"
+    },
+    {
+      "ref": "SPDXRef-Package-devtool"
+    },
+    {
+      "ref": "SPDXRef-Package-runtime"
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "complete",
+      "dependencies": [
+        "SPDXRef-Package-app",
+        "SPDXRef-Package-build-tool",
+        "SPDXRef-Package-runtime"
+      ]
+    },
+    {
+      "aggregate": "unknown",
+      "assemblies": [
+        "SPDXRef-Package-app"
+      ]
+    },
+    {
+      "aggregate": "unknown",
+      "dependencies": [
+        "SPDXRef-Package-devtool"
+      ]
+    }
+  ]
+}

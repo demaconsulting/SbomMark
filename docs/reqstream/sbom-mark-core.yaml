@@ -127,7 +127,9 @@ sections:
           operating system.
         tags: [system]
         justification: |
-          Reproducible builds need reproducible SBOMs, and identical bytes make diffs between releases meaningful.
+          Reproducible builds need reproducible SBOMs, and identical bytes make diffs between releases meaningful. The
+          committed golden files also pin the output bytes and diagnostics of every corpus document across changes of
+          the implementation of the formats (decision D29).
         children:
           - SbomMarkCore-Model-CanonicalOrder
           - SbomMarkCore-Formats-StableBytes
@@ -137,6 +139,15 @@ sections:
           - windows@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
           - ubuntu@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
           - macos@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
+          - net481@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
+          - net10.0@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
+          - net11.0@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
+          - windows@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
+          - ubuntu@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
+          - macos@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
+          - net481@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
+          - net10.0@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
+          - net11.0@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
 
       - id: SbomMarkCore-System-PackageIdentity
         title: >-

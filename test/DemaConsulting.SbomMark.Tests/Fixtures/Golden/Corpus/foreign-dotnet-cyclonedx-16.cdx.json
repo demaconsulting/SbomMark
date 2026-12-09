@@ -1,0 +1,244 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-09T02:52:04Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "CycloneDX module for .NET",
+          "version": "6.3.2.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "x@1",
+      "supplier": {
+        "name": "DEMA Consulting"
+      },
+      "name": "x",
+      "version": "1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "url": "https://github.com/demaconsulting/HelpCards",
+          "type": "vcs"
+        }
+      ]
+    },
+    "manufacturer": {
+      "name": "DEMA Consulting"
+    },
+    "supplier": {
+      "name": "DEMA Consulting"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Build.Tasks.Git@10.0.403",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.Build.Tasks.Git",
+      "version": "10.0.403",
+      "description": "MSBuild tasks providing git repository information.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "548fd0c805d28a20333e6880ebbf43f72cae0f361773f9175ed76ffcd8d50dbbc4278b6c7ccdae267134acc0e405ba603c1c2e59d3e028e061945a2bd9b8b3cc"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.Build.Tasks.Git@10.0.403",
+      "externalReferences": [
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "website"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.SourceLink.Common@10.0.403",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.SourceLink.Common",
+      "version": "10.0.403",
+      "description": "MSBuild tasks providing source control information.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f0c98ca44f81523090e137921e85c21437f58396f8a03d4c9a9ddf591da826b9e49146773ffca5fcff44e05a9bd401cad9226cd439566aae41f36a90addb7870"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.SourceLink.Common@10.0.403",
+      "externalReferences": [
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "website"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.403",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "Microsoft.SourceLink.GitHub",
+      "version": "10.0.403",
+      "description": "Generates source link for GitHub repositories.",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "86431b826a89de42af0f48364bc0ccde528aaa746c4d8c30a8ce817e616c7257944841659582c57e3109c594d716d2efb515e63401d71d2de1569075ef6e8cc4"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.403",
+      "externalReferences": [
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "website"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.IO.Hashing@10.0.14",
+      "authors": [
+        {
+          "name": "Microsoft"
+        }
+      ],
+      "name": "System.IO.Hashing",
+      "version": "10.0.14",
+      "description": "Provides non-cryptographic hash algorithms, such as CRC-32.\n\nCommonly Used Types:\nSystem.IO.Hashing.Crc32\nSystem.IO.Hashing.XxHash32",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e29aef5a5aa53b44751ed20d560f3c4d53d3f313ad4cc73823e56b90b15b75005bdc49104002eaa72170356e6fd4506e5cc8a7f51c13dc50a29a203faf726532"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "copyright": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "purl": "pkg:nuget/System.IO.Hashing@10.0.14",
+      "externalReferences": [
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "vcs"
+        },
+        {
+          "url": "https://dot.net/",
+          "type": "website"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:nuget/Microsoft.Build.Tasks.Git@10.0.403",
+      "dependsOn": [
+        "pkg:nuget/System.IO.Hashing@10.0.14"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.SourceLink.Common@10.0.403"
+    },
+    {
+      "ref": "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.403",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.Build.Tasks.Git@10.0.403",
+        "pkg:nuget/Microsoft.SourceLink.Common@10.0.403",
+        "pkg:nuget/System.IO.Hashing@10.0.14"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/System.IO.Hashing@10.0.14"
+    },
+    {
+      "ref": "x@1",
+      "dependsOn": [
+        "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.403"
+      ]
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "unknown",
+      "dependencies": [
+        "pkg:nuget/Microsoft.Build.Tasks.Git@10.0.403",
+        "pkg:nuget/Microsoft.SourceLink.Common@10.0.403",
+        "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.403",
+        "pkg:nuget/System.IO.Hashing@10.0.14",
+        "x@1"
+      ]
+    }
+  ]
+}

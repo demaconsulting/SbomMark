@@ -217,4 +217,169 @@ public class SpdxReaderTests
         Assert.Equal(LicenseProvenance.DeclaredCopy, component.ConcludedProvenance);
         Assert.Equal("value", component.Properties["sbommark:custom"]);
     }
+
+    /// <summary>
+    ///     Proves that the external reference category is accepted with a hyphen or an underscore.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_ReferenceCategoryHyphenOrUnderscore_Accepted()
+    {
+        // Arrange: one purl reference spelled with an underscore and one with a hyphen
+        var json = SpdxDocument(
+            SpdxPackage("A", ",\"externalRefs\":[{\"referenceCategory\":\"PACKAGE_MANAGER\",\"referenceType\":\"purl\",\"referenceLocator\":\"pkg:nuget/A@1.0\"}]") +
+            "," +
+            SpdxPackage("B", ",\"externalRefs\":[{\"referenceCategory\":\"PACKAGE-MANAGER\",\"referenceType\":\"purl\",\"referenceLocator\":\"pkg:nuget/B@1.0\"}]"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "A"));
+
+        // Act: read the document
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: both purls are read
+        Assert.Equal("pkg:nuget/A@1.0", model.Components["SPDXRef-A"].Purl);
+        Assert.Equal("pkg:nuget/B@1.0", model.Components["SPDXRef-B"].Purl);
+    }
+
+    /// <summary>
+    ///     Proves that checksum algorithms are read in any letter case and with a hyphen or an underscore.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_ChecksumAlgorithmSpellings_Mapped()
+    {
+        // Arrange: algorithms in the specification spelling, in lowercase and with an underscore
+        var json = SpdxDocument(
+            SpdxPackage(
+                "A",
+                ",\"checksums\":[" +
+                "{\"algorithm\":\"SHA3-256\",\"checksumValue\":\"36f028580bb02cc8272a9a020f4200e346e276ae664e45ee80745574e2f5ab80\"}," +
+                "{\"algorithm\":\"sha256\",\"checksumValue\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\"}," +
+                "{\"algorithm\":\"BLAKE2b_256\",\"checksumValue\":\"928b20366943e2afd11ebc0eae2e53a93bf177a4fcf35bcc64d503704e65e202\"}," +
+                "{\"algorithm\":\"ADLER32\",\"checksumValue\":\"045d01c1\"}]"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "A"));
+
+        // Act: read the document
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: the neutral algorithms are mapped and ADLER32 is counted
+        var hashes = model.Components["SPDXRef-A"].Hashes;
+        Assert.NotNull(hashes[HashAlgorithmId.Sha3_256]);
+        Assert.NotNull(hashes[HashAlgorithmId.Sha256]);
+        Assert.NotNull(hashes[HashAlgorithmId.Blake2b256]);
+        Assert.Equal(1, model.UnmappedCounts[FormatText.HashAlgorithms]);
+    }
+
+    /// <summary>
+    ///     Proves that a creation time with an offset is read as UTC in whole seconds.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_CreatedWithOffset_UtcWholeSeconds()
+    {
+        // Arrange: a creation time two hours ahead of UTC with milliseconds
+        var json = SpdxDocument(SpdxPackage("A"), SpdxRelationship("DOCUMENT", "DESCRIBES", "A"))
+            .Replace("2025-01-01T00:00:00Z", "2025-01-02T03:04:05.678+02:00");
+
+        // Act: read the document
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: the timestamp is UTC in whole seconds
+        Assert.Equal(new DateTimeOffset(2025, 1, 2, 1, 4, 5, TimeSpan.Zero), model.Timestamp);
+    }
+
+    /// <summary>
+    ///     Proves that enumerated values are read in any letter case.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_EnumeratedValuesAnyCase_Mapped()
+    {
+        // Arrange: a lowercase purpose, file type and relationship type
+        var json = SpdxDocument(
+            SpdxPackage("A", ",\"primaryPackagePurpose\":\"application\"") + "," + SpdxPackage("B"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "A") + "," + SpdxRelationship("A", "depends_on", "B"),
+            "{\"SPDXID\":\"SPDXRef-F\",\"fileName\":\"./f.bin\",\"fileTypes\":[\"binary\"]," +
+            "\"checksums\":[{\"algorithm\":\"SHA1\",\"checksumValue\":\"a9993e364706816aba3e25717850c26c9cd0d89d\"}]}");
+
+        // Act: read the document
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: the values are mapped as their specification spelling would be
+        Assert.Equal(ComponentKind.Application, model.Components["SPDXRef-A"].Kind);
+        Assert.Contains(FileKind.Binary, model.Files["SPDXRef-F"].Kinds);
+        Assert.Contains(new Relationship("SPDXRef-A", RelationshipKind.DependsOn, DependencyScope.Runtime, "SPDXRef-B"), model.Relationships);
+    }
+
+    /// <summary>
+    ///     Proves that an enumerated value outside the specification does not match the format.
+    /// </summary>
+    /// <param name="packageMember">The JSON of a package member with the invalid value, or empty.</param>
+    /// <param name="relationshipType">The relationship type of the DESCRIBES relationship.</param>
+    [Theory]
+    [InlineData(",\"primaryPackagePurpose\":\"GADGET\"", "DESCRIBES")]
+    [InlineData(",\"checksums\":[{\"algorithm\":\"SHA999\",\"checksumValue\":\"00\"}]", "DESCRIBES")]
+    [InlineData(",\"externalRefs\":[{\"referenceCategory\":\"ELSEWHERE\",\"referenceType\":\"purl\",\"referenceLocator\":\"x\"}]", "DESCRIBES")]
+    [InlineData("", "DESCRIBES_SOMETHING")]
+    public void SpdxReader_Read_UnknownEnumeratedValue_ThrowsJsonException(string packageMember, string relationshipType)
+    {
+        // Arrange: a document with the invalid value
+        var json = SpdxDocument(SpdxPackage("A", packageMember), SpdxRelationship("DOCUMENT", relationshipType, "A"));
+
+        // Act / Assert: the document does not match the format
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => ReadSpdx(json));
+    }
+
+    /// <summary>
+    ///     Proves that an unknown file type does not match the format.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_UnknownFileType_ThrowsJsonException()
+    {
+        // Arrange: a file with an invalid file type
+        var json = SpdxDocument(
+            SpdxPackage("A"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "A"),
+            "{\"SPDXID\":\"SPDXRef-F\",\"fileName\":\"./f.bin\",\"fileTypes\":[\"HOLOGRAM\"]}");
+
+        // Act / Assert: the document does not match the format
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => ReadSpdx(json));
+    }
+
+    /// <summary>
+    ///     Proves that the reviews of an SPDX 2.2 document are counted as unmapped data.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_Spdx22Reviews_CountedUnmapped()
+    {
+        // Arrange: an SPDX 2.2 document with one review
+        var json = SpdxDocument(
+                SpdxPackage("A"),
+                SpdxRelationship("DOCUMENT", "DESCRIBES", "A"),
+                extra: "\"revieweds\":[{\"reviewDate\":\"2020-01-01T00:00:00Z\",\"reviewer\":\"Person: R\"}],")
+            .Replace("SPDX-2.3", "SPDX-2.2");
+
+        // Act: read the document as SPDX 2.2
+        var (model, _) = ReadSpdx(json, "2.2");
+
+        // Assert: the review is counted
+        Assert.Equal(1, model.UnmappedCounts["reviews"]);
+    }
+
+    /// <summary>
+    ///     Proves that members that the reader does not know are ignored without a diagnostic.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic()
+    {
+        // Arrange: unknown members at the top level, in the creation information and in a package
+        var json = SpdxDocument(
+                SpdxPackage("A", ",\"x-package\":{\"deep\":[1]}"),
+                SpdxRelationship("DOCUMENT", "DESCRIBES", "A"),
+                extra: "\"x-top\":\"t\",")
+            .Replace("\"creators\":", "\"x-creation\":null,\"creators\":");
+
+        // Act: read the document
+        var (model, diagnostics) = ReadSpdx(json);
+
+        // Assert: the package is read and nothing is reported or counted
+        Assert.Equal(["SPDXRef-A"], model.Components.Keys);
+        Assert.Empty(diagnostics);
+        Assert.Empty(model.UnmappedCounts);
+    }
 }

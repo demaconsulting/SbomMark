@@ -8,14 +8,19 @@ Model and Formats subsystems; nothing is mocked. Their inputs are:
 
 - **The corpus models** (`Corpus/CorpusModels.cs`): internal model builders for the cases `minimal`, `full-package` (a
   BSI-attributed package with nested files, three hashes, scopes, completeness statements, license references with
-  text and non-ASCII strings), `every-drop` (every kind of data that a format cannot carry) and `cycle` (a cyclic
-  dependency graph). They are wrapped as generated documents by the test support, because the public API has no
-  generation yet.
+  text and non-ASCII strings), `every-drop` (every kind of data that a format cannot carry), `cycle` (a cyclic
+  dependency graph), `every-field` (every field that the writers emit: every component and file kind, every hash
+  algorithm that both validators accept, every license form and provenance, every scope and completeness value) and
+  `escaping` (strings with every character class that JSON escaping treats specially). They are wrapped as generated
+  documents by the test support, because the public API has no generation yet.
 - **The foreign fixtures** (`Fixtures/Foreign`): SBOMs written by other tools: a Microsoft SBOM tool SPDX 2.2 manifest,
   an SpdxTool-decorated SPDX document, an annotated SPDX 2.3 document, hand-made CycloneDX 1.4 and 1.5 documents, and
   a dotnet-CycloneDX 1.6 document.
 - **The unsupported fixtures** (`Fixtures/Unsupported`): CycloneDX 1.3 and 1.7 and SPDX 3.0 documents.
-- **The golden files** (`Fixtures/Golden`): the committed CycloneDX and SPDX bytes of the `full-package` model.
+- **The golden files** (`Fixtures/Golden`): the committed CycloneDX and SPDX bytes of the `full-package` model, and in
+  `Fixtures/Golden/Corpus` the bytes and the load and save diagnostics of every corpus document in both formats. The
+  corpus golden files were generated with the CycloneDX library implementation of the formats, before SbomMark's own
+  format types replaced it (decision D29), so they prove that the output did not change.
 - **The official schemas** (`Fixtures/Schemas`): vendored, byte-identical copies of the official CycloneDX 1.6 and SPDX
   2.3 JSON schemas, with their sources, versions, SHA-256 values and licenses in the README of the folder.
 
@@ -102,6 +107,11 @@ format and give identical bytes. This scenario is tested by `SbomMarkCore_Save_S
 **SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes**: The full-package document is saved in both formats, and the
 bytes match the committed golden files exactly; the test runs on Windows, Linux and macOS and on every target
 framework. This scenario is tested by `SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes`.
+
+**SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes**: Every corpus model and every foreign fixture is saved in
+both formats, and the bytes and the load and save diagnostics (code, severity and message) match the committed files
+in `Fixtures/Golden/Corpus` exactly; the test runs on Windows, Linux and macOS and on `net481`, `net10.0` and
+`net11.0`. This scenario is tested by `SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes`.
 
 **SbomMarkCore_Save_GeneratedPackageModel_IdentityFromArtifactAndPackage**: The generated full-package document is saved
 in both formats; the CycloneDX serial number is `urn:uuid:` with the UUIDv5 derived from the artifact type `nupkg` and

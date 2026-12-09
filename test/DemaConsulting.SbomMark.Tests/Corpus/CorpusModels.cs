@@ -31,7 +31,8 @@ namespace DemaConsulting.SbomMark.Tests.Corpus;
 ///     Each builder returns a new model, so tests share no state. The models cover the mapping rows of the Formats
 ///     design: BSI attributes, nested files with three hashes, a bundled component, the three dependency scopes,
 ///     known-empty and unknown completeness, license references with text, compound expressions, non-ASCII text and
-///     a dependency cycle.
+///     a dependency cycle. The <c>every-field</c> and <c>escaping</c> cases pin every JSON property and enumerated
+///     value that the writers emit and the JSON escaping of hostile strings in the golden files.
 /// </remarks>
 internal static class CorpusModels
 {
@@ -49,7 +50,17 @@ internal static class CorpusModels
         ("full-package", FullPackage),
         ("every-drop", EveryDropKind),
         ("cycle", Cycle),
+        ("every-field", EveryField),
+        ("escaping", Escaping),
     ];
+
+    /// <summary>
+    ///     A string with every character class that JSON escaping treats specially: non-ASCII letters, the HTML-sensitive
+    ///     characters, a quote, a backslash, control characters, a non-breaking space, a line separator, a character
+    ///     outside the Basic Multilingual Plane, CJK text, a tab and a CRLF line break.
+    /// </summary>
+    public const string HostileText =
+        "Zürich +<>&'\"\\ \u0001 \u007F \u00A0 \u2028 \U0001F600 東京\tcolumn\r\nline";
 
     /// <summary>
     ///     Builds the smallest generated model: a package subject with its creator and tool.
@@ -195,6 +206,174 @@ internal static class CorpusModels
         Depend(model, b.Key, a.Key, DependencyScope.Runtime);
         return model;
     }
+
+    /// <summary>
+    ///     Builds a model that sets every field that one of the writers emits, so that the golden files pin the name,
+    ///     order and spelling of every JSON property and enumerated value the writers produce.
+    /// </summary>
+    /// <returns>The model.</returns>
+    public static SbomModel EveryField()
+    {
+        var model = NewGenerated("Demo.Every.Field", "5.0.0");
+        model.Name = "Demo EveryField document";
+        model.Creation.Lifecycle = SbomMark.Model.LifecyclePhase.PreBuild;
+        model.Creation.Comment = "A creation comment of the every-field case.";
+        model.Creation.Persons.Add(new Party { Kind = PartyKind.Person, Name = "Jane Author", Email = "jane@example.com" });
+        model.Creation.Persons.Add(new Party { Kind = PartyKind.Person, Name = "John Author" });
+        model.Creation.Tools.Add(new ToolInfo { Name = "Plain.Tool" });
+
+        // The subject: group, CPE 2.3, a person supplier, a manufacturer with URL and email, an originator, a notice,
+        // a source repository, a homepage and a distribution address that are not web (HTTP) addresses, a custom
+        // property, the NONE declared license and a decorated license reference with its text as the concluded license
+        var subject = model.Subject!;
+        subject.Group = "Demo.Group";
+        subject.Description = "The subject of the every-field case.";
+        subject.Copyright = "Copyright Every Field Inc.";
+        subject.Cpe = "cpe:2.3:a:demo:every_field:5.0.0:*:*:*:*:*:*:*";
+        subject.Supplier = new Party { Kind = PartyKind.Person, Name = "Sam Supplier", Email = "sam@example.com" };
+        subject.Manufacturer = new Party
+        {
+            Name = "Every Field Inc.",
+            Url = "https://every-field.example.com",
+            Email = "contact@every-field.example.com",
+        };
+        subject.Originators.Add(new Party { Kind = PartyKind.Person, Name = "Olivia Originator", Email = "olivia@example.com" });
+        subject.NoticeText = "Every Field NOTICE text.";
+        subject.SourceRepository = "https://github.com/demo/every-field.git";
+        subject.Homepage = "ftp://every-field.example.com/home";
+        subject.Distribution = new DistributionRef { Url = "ftp://every-field.example.com/demo.every.field.5.0.0.nupkg" };
+        subject.Distribution.Hashes.Add(HashAlgorithmId.Sha512, Digest("every-field-nupkg", 64));
+        subject.FileName = "demo.every.field.5.0.0.nupkg";
+        subject.Classification.Executable = true;
+        subject.Classification.Archive = false;
+        subject.Classification.Structured = false;
+        subject.Properties["custom:property"] = "custom value";
+        subject.DeclaredLicense = LicenseValue.None;
+        subject.ConcludedLicense = LicenseValue.Parse("LicenseRef-EveryField");
+        subject.ConcludedProvenance = LicenseProvenance.Decoration;
+        subject.DependencyCompleteness = Completeness.Incomplete;
+        subject.ContentCompleteness = Completeness.Incomplete;
+        model.ExtractedLicenses["LicenseRef-EveryField"] = new ExtractedLicense
+        {
+            Id = "LicenseRef-EveryField",
+            Name = "Every Field License",
+            Text = "The every-field license text.",
+        };
+        model.ExtractedLicenses["LicenseRef-EveryField"].SeeAlso.Add("https://every-field.example.com/license");
+
+        // One component of every kind, each with a runtime dependency edge from the subject
+        foreach (var kind in Enum.GetValues(typeof(ComponentKind)).Cast<ComponentKind>())
+        {
+            var component = AddPackage(model, "Kind." + kind, "1.0.0", "Kind Supplier");
+            component.Kind = kind;
+            Depend(model, subject.Key, component.Key, DependencyScope.Runtime);
+        }
+
+        // A component with every hash algorithm except BLAKE3, a CPE 2.2, a concluded expression with its provenance
+        // and a distribution reference without an address (its hashes become component hashes)
+        var hashed = AddPackage(model, "Every.Hash", "2.0.0", "Hash Supplier");
+        foreach (var algorithm in Enum.GetValues(typeof(HashAlgorithmId)).Cast<HashAlgorithmId>()
+                     .Where(a => a != HashAlgorithmId.Blake3))
+        {
+            // BLAKE3 is left out: the CycloneDX 1.6 schema allows at most 128 hexadecimal digits and pyspdxtools
+            // requires at least 256, so no BLAKE3 value is valid in both corpus outputs
+            hashed.Hashes.Add(algorithm, Digest("every-hash-" + algorithm, DigestBytes(algorithm)));
+        }
+
+        hashed.Cpe = "cpe:/a:demo:every_hash:2.0.0";
+        hashed.DeclaredLicense = LicenseValue.Parse("Apache-2.0 WITH LLVM-exception");
+        hashed.ConcludedLicense = LicenseValue.Parse("MIT AND BSD-3-Clause");
+        hashed.ConcludedProvenance = LicenseProvenance.UrlTable;
+        hashed.Distribution = new DistributionRef();
+        hashed.Distribution.Hashes.Add(HashAlgorithmId.Sha256, Digest("every-hash-distribution", 32));
+        hashed.DependencyCompleteness = Completeness.Complete;
+        hashed.ContentCompleteness = Completeness.Complete;
+        Depend(model, subject.Key, hashed.Key, DependencyScope.Development, "a development edge with a comment");
+
+        // A component without a purl, a declared-copy conclusion, a build edge and unknown completeness of its content
+        var plain = new SbomMark.Model.Component
+        {
+            Key = "component:Plain.Component@3.0.0",
+            Name = "Plain.Component",
+            Version = "3.0.0",
+            Supplier = new Party { Name = "Plain Supplier", Url = "https://plain.example.com" },
+            DeclaredLicense = LicenseValue.Parse("MIT"),
+            ConcludedLicense = LicenseValue.Parse("MIT"),
+            ConcludedProvenance = LicenseProvenance.DeclaredCopy,
+        };
+        model.Components[plain.Key] = plain;
+        Depend(model, subject.Key, plain.Key, DependencyScope.Build);
+
+        // A bundled component with a file of every kind, a source-provenance conclusion and unknown dependencies
+        var bundled = AddPackage(model, "Every.Bundled", "4.0.0", "Bundled Supplier");
+        bundled.Manufacturer = new Party { Name = "Bundled Maker" };
+        bundled.ConcludedLicense = LicenseValue.Parse("MIT");
+        bundled.ConcludedProvenance = LicenseProvenance.Source;
+        bundled.ContentCompleteness = Completeness.Unknown;
+        model.Relationships.Add(new Relationship(subject.Key, RelationshipKind.Contains, null, bundled.Key, "bundled"));
+        foreach (var fileKind in Enum.GetValues(typeof(FileKind)).Cast<FileKind>())
+        {
+            var file = AddFile(model, bundled.Key, "content/" + fileKind + ".bin", "every-file-" + fileKind, fileKind, fileKind == FileKind.Binary);
+            file.Copyright = "Copyright File Authors";
+            file.ConcludedLicense = LicenseValue.Parse("MIT");
+        }
+
+        return model;
+    }
+
+    /// <summary>
+    ///     Builds a model whose strings hold every character class that JSON escaping treats specially, so that the
+    ///     golden files pin the escaping of the writers on every target framework.
+    /// </summary>
+    /// <returns>The model.</returns>
+    public static SbomModel Escaping()
+    {
+        var model = NewGenerated("Demo.Escaping", "1.0.0");
+        model.Creation.Context = "Context " + HostileText;
+        model.Creation.Persons.Add(new Party { Kind = PartyKind.Person, Name = "Zoë 東京 \U0001F600 O'Brien & \"Sons\" <x>" });
+
+        // The subject carries the hostile text in its free-text fields and a property
+        var subject = model.Subject!;
+        subject.Description = "Description " + HostileText;
+        subject.Copyright = "Copyright " + HostileText;
+        subject.NoticeText = "Notice " + HostileText;
+        subject.Properties["custom:hostile"] = "Value " + HostileText;
+        subject.DeclaredLicense = LicenseValue.Parse("LicenseRef-Escaping");
+        model.ExtractedLicenses["LicenseRef-Escaping"] = new ExtractedLicense
+        {
+            Id = "LicenseRef-Escaping",
+            Name = "Escaping License",
+            Text = "License " + HostileText,
+        };
+
+        // A component whose key and name contain '+' (escaped by the default JSON encoder) and a supplier with
+        // non-ASCII text
+        var plus = new SbomMark.Model.Component
+        {
+            Key = "component:Escape+Plus@1.0.0+build",
+            Name = "Escape+Plus",
+            Version = "1.0.0+build",
+            Supplier = new Party { Name = "Zürich <Tools> & \"Partners\"" },
+            Description = "An empty-looking description: ''",
+        };
+        model.Components[plus.Key] = plus;
+        Depend(model, subject.Key, plus.Key, DependencyScope.Runtime, "Comment " + HostileText);
+        return model;
+    }
+
+    /// <summary>
+    ///     Gets the digest length in bytes of a hash algorithm, for fixed test digests.
+    /// </summary>
+    /// <param name="algorithm">The algorithm.</param>
+    /// <returns>The length in bytes.</returns>
+    private static int DigestBytes(HashAlgorithmId algorithm) => algorithm switch
+    {
+        HashAlgorithmId.Md5 => 16,
+        HashAlgorithmId.Sha1 => 20,
+        HashAlgorithmId.Sha384 or HashAlgorithmId.Sha3_384 or HashAlgorithmId.Blake2b384 => 48,
+        HashAlgorithmId.Sha512 or HashAlgorithmId.Sha3_512 or HashAlgorithmId.Blake2b512 => 64,
+        _ => 32,
+    };
 
     /// <summary>
     ///     Creates a generated package model with a subject, a creator organization and a tool.

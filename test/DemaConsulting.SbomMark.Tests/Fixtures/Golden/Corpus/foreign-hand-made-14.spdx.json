@@ -1,0 +1,113 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "2025-03-04T05:06:07Z",
+    "creators": [
+      "Person: Jane Doe (jane@example.com)",
+      "Tool: legacy-generator-2.1.0"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "name": "Legacy.App 4.0.0",
+  "dataLicense": "CC0-1.0",
+  "hasExtractedLicensingInfos": [
+    {
+      "licenseId": "LicenseRef-Custom-Legacy-License",
+      "extractedText": "You may use this library in legacy applications.",
+      "name": "Custom Legacy License"
+    }
+  ],
+  "documentNamespace": "https://spdx.org/spdxdocs/Legacy.App-4.0.0-0d6ab3e6-5b3a-4d8e-9a43-0c2d9b4f1a14",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-Legacy.App-4.0.0-5e74958e",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Legacy.App@4.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "name": "Legacy.App",
+      "originator": "Organization: Legacy Authors",
+      "primaryPackagePurpose": "APPLICATION",
+      "supplier": "NOASSERTION",
+      "versionInfo": "4.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Legacy.BadLicense-0.1.0-d57e873d",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "Legacy.BadLicense",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.1.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Legacy.Lib-1.2.0-ee1e8dd6",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Legacy.Lib@1.2.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "LicenseRef-Custom-Legacy-License",
+      "name": "Legacy.Lib",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "Organization: Library Supplier",
+      "versionInfo": "1.2.0"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Legacy.App-4.0.0-5e74958e"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Legacy.App-4.0.0-5e74958e",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Legacy.BadLicense-0.1.0-d57e873d"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Legacy.App-4.0.0-5e74958e",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Legacy.Lib-1.2.0-ee1e8dd6"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Legacy.App-4.0.0-5e74958e",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Legacy.BadLicense-0.1.0-d57e873d",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Legacy.Lib-1.2.0-ee1e8dd6",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    }
+  ]
+}

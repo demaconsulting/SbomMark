@@ -236,4 +236,178 @@ public class CycloneDxReaderTests
         Assert.Equal("NOTICE", component.NoticeText);
         Assert.Equal("kept", component.Properties["custom:property"]);
     }
+
+    /// <summary>
+    ///     Proves that the metadata tools are read both as the legacy array of CycloneDX 1.4 and as the object of
+    ///     CycloneDX 1.5 and later, and that tool services are counted as unmapped data.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ToolsArrayAndObject_BothMapped()
+    {
+        // Arrange: a 1.4 document with the legacy array and a 1.6 document with the object form and a service
+        const string legacy = """
+            {"bomFormat":"CycloneDX","specVersion":"1.4","metadata":{"tools":[
+              {"vendor":"Array Vendor","name":"array-tool","version":"1.0"}]}}
+            """;
+        const string modern = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","metadata":{"tools":{
+              "components":[{"type":"application","name":"object-tool","version":"2.0","manufacturer":{"name":"Object Maker"}}],
+              "services":[{"name":"tool-service"}]}}}
+            """;
+
+        // Act: read both documents
+        var (fromArray, _) = ReadCycloneDx(legacy, "1.4");
+        var (fromObject, _) = ReadCycloneDx(modern);
+
+        // Assert: both tool shapes are mapped and the service is counted
+        var arrayTool = Assert.Single(fromArray.Creation.Tools);
+        Assert.Equal(("array-tool", "1.0", "Array Vendor"), (arrayTool.Name, arrayTool.Version, arrayTool.Vendor));
+        var objectTool = Assert.Single(fromObject.Creation.Tools);
+        Assert.Equal(("object-tool", "2.0", "Object Maker"), (objectTool.Name, objectTool.Version, objectTool.Vendor));
+        Assert.Equal(1, fromObject.UnmappedCounts["tool services"]);
+    }
+
+    /// <summary>
+    ///     Proves that metadata tools that are neither an array nor an object do not match the format.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ToolsOfWrongShape_ThrowsJsonException()
+    {
+        // Arrange: tools given as a string
+        const string json = """{"bomFormat":"CycloneDX","specVersion":"1.6","metadata":{"tools":"a tool"}}""";
+
+        // Act / Assert: the document does not match the format
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => ReadCycloneDx(json));
+    }
+
+    /// <summary>
+    ///     Proves that a timestamp with an offset and fractional seconds is read as UTC in whole seconds.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_TimestampWithOffset_UtcWholeSeconds()
+    {
+        // Arrange: a timestamp two hours ahead of UTC with milliseconds
+        const string json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","metadata":{"timestamp":"2025-01-02T03:04:05.678+02:00"}}
+            """;
+
+        // Act: read the document
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: the timestamp is UTC in whole seconds
+        Assert.Equal(new DateTimeOffset(2025, 1, 2, 1, 4, 5, TimeSpan.Zero), model.Timestamp);
+    }
+
+    /// <summary>
+    ///     Proves that a timestamp that is not a date and time fails the read with a format error.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_InvalidTimestamp_ThrowsFormatException()
+    {
+        // Arrange: a timestamp that is not a date
+        const string json = """{"bomFormat":"CycloneDX","specVersion":"1.6","metadata":{"timestamp":"not a date"}}""";
+
+        // Act / Assert: the read fails
+        Assert.Throws<FormatException>(() => ReadCycloneDx(json));
+    }
+
+    /// <summary>
+    ///     Proves that enumerated values are read in any letter case and with a hyphen or an underscore, and that a
+    ///     component without a type reads as a library.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_EnumeratedValuesAnyCase_Mapped()
+    {
+        // Arrange: enumerated values in unusual letter case and separators
+        const string json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6",
+             "metadata":{"lifecycles":[{"phase":"Post_Build"}]},
+             "components":[
+               {"type":"OPERATING-SYSTEM","bom-ref":"os","name":"OS","scope":"EXCLUDED",
+                "hashes":[{"alg":"sha-256","content":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},
+                          {"alg":"SHA3_512","content":"9ece086e9bac491fac5c1d1046ca11d737b92a2b2ebd93f005d7b710110c0a678288166e7fbe796883a4f2e9b3ca9f484f521d0ce464345cc1aec96779149c14"},
+                          {"alg":"Streebog-256","content":"00"}],
+                "externalReferences":[{"type":"VCS","url":"https://example.com/os.git"},{"type":"Build_Meta","url":"https://example.com/meta"}],
+                "licenses":[{"license":{"id":"MIT","acknowledgement":"CONCLUDED"}}]},
+               {"bom-ref":"untyped","name":"Untyped"}],
+             "compositions":[{"aggregate":"COMPLETE","assemblies":["os"]},
+                             {"aggregate":"incomplete_first_party_only","dependencies":["os"]},
+                             {"aggregate":"Not_Specified","assemblies":["untyped"]}]}
+            """;
+
+        // Act: read the document
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: every value is mapped as its specification spelling would be
+        var os = model.Components["os"];
+        Assert.Equal(SbomMark.Model.LifecyclePhase.PostBuild, model.Creation.Lifecycle);
+        Assert.Equal(ComponentKind.OperatingSystem, os.Kind);
+        Assert.Equal("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", os.Hashes[HashAlgorithmId.Sha256]);
+        Assert.NotNull(os.Hashes[HashAlgorithmId.Sha3_512]);
+        Assert.Equal(1, model.UnmappedCounts["hash algorithms"]);
+        Assert.Equal("https://example.com/os.git", os.SourceRepository);
+        Assert.Equal(1, model.UnmappedCounts["external references"]);
+        Assert.Equal("MIT", os.ConcludedLicense.ToString());
+        Assert.Equal(Completeness.Complete, os.ContentCompleteness);
+        Assert.Equal(Completeness.Incomplete, os.DependencyCompleteness);
+        Assert.Equal(ComponentKind.Library, model.Components["untyped"].Kind);
+        Assert.Equal(Completeness.Unknown, model.Components["untyped"].ContentCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that an enumerated value outside the specification does not match the format.
+    /// </summary>
+    /// <param name="member">The JSON of a component member with the invalid value.</param>
+    [Theory]
+    [InlineData("\"type\":\"gadget\"")]
+    [InlineData("\"scope\":\"sometimes\"")]
+    [InlineData("\"hashes\":[{\"alg\":\"SHA-999\",\"content\":\"00\"}]")]
+    [InlineData("\"externalReferences\":[{\"type\":\"homepage\",\"url\":\"https://example.com\"}]")]
+    [InlineData("\"licenses\":[{\"license\":{\"id\":\"MIT\",\"acknowledgement\":\"assumed\"}}]")]
+    public void CycloneDxReader_Read_UnknownEnumeratedValue_ThrowsJsonException(string member)
+    {
+        // Arrange: a component with the invalid value
+        var json = "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[{\"name\":\"A\"," + member + "}]}";
+
+        // Act / Assert: the document does not match the format
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => ReadCycloneDx(json));
+    }
+
+    /// <summary>
+    ///     Proves that an unknown composition aggregate and an unknown lifecycle phase do not match the format.
+    /// </summary>
+    /// <param name="member">The JSON of a document member with the invalid value.</param>
+    [Theory]
+    [InlineData("\"compositions\":[{\"aggregate\":\"partial\"}]")]
+    [InlineData("\"metadata\":{\"lifecycles\":[{\"phase\":\"never\"}]}")]
+    public void CycloneDxReader_Read_UnknownDocumentEnumeratedValue_ThrowsJsonException(string member)
+    {
+        // Arrange: a document with the invalid value
+        var json = "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\"," + member + "}";
+
+        // Act / Assert: the document does not match the format
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => ReadCycloneDx(json));
+    }
+
+    /// <summary>
+    ///     Proves that members that the reader does not know are ignored without a diagnostic.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic()
+    {
+        // Arrange: unknown members at the top level, in the metadata and in a nested component
+        const string json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","x-top":{"a":[1,2]},
+             "metadata":{"x-meta":"m","component":{"type":"library","bom-ref":"s","name":"S","x-component":true,
+               "components":[{"type":"library","bom-ref":"n","name":"N","x-nested":null}]}}}
+            """;
+
+        // Act: read the document
+        var (model, diagnostics) = ReadCycloneDx(json);
+
+        // Assert: the components are read and nothing is reported or counted
+        Assert.Equal(["n", "s"], model.Components.Keys);
+        Assert.Empty(diagnostics);
+        Assert.Empty(model.UnmappedCounts);
+    }
 }

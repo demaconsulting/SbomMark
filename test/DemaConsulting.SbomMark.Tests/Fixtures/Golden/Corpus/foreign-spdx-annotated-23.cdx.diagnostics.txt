@@ -1,0 +1,6 @@
+load SBM1101 Warning Dangling references were dropped: 1 occurrence(s), for example SPDXRef-Package-missing
+save SBM2001 Warning Relationship types that the model cannot represent were dropped: relationship types (1 occurrence(s))
+save SBM2002 Warning Relationship comments were dropped; CycloneDX has no field for them: 1 occurrence(s)
+save SBM2006 Warning Source data that the model does not carry was dropped: annotations (2 occurrence(s))
+save SBM2009 Warning Hash algorithms that the target format does not support were dropped: hash algorithms (1 occurrence(s))
+save SBM2015 Warning File types were dropped; CycloneDX has no field for them: 1 occurrence(s), for example bin/Example.App.dll

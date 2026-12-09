@@ -83,6 +83,7 @@ sections:
             children:
               - SbomMarkCore-CycloneDxReader-Read
               - SbomMarkCore-CycloneDxReader-Unmapped
+              - SbomMarkCore-CycloneDxReader-Values
             tests:
               - FormatsSubsystem_ReadCycloneDx_AssemblyComposition_MappedToContains
               - FormatsSubsystem_ReadCycloneDx_LegacyToolsAndManufacture_Mapped
@@ -99,6 +100,7 @@ sections:
               - SbomMarkCore-SpdxReader-Read
               - SbomMarkCore-SpdxReader-Relationships
               - SbomMarkCore-SpdxReader-Unmapped
+              - SbomMarkCore-SpdxReader-Values
             tests:
               - FormatsSubsystem_ReadSpdx_DependsOnNone_KnownEmpty
               - FormatsSubsystem_ReadSpdx_BuildToolOf_BuildScope

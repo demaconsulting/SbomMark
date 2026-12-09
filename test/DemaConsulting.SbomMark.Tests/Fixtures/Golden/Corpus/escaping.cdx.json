@@ -1,0 +1,118 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:e29315d7-97e5-5936-abba-5a3c93aa23fe",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-01T12:00:00Z",
+    "lifecycles": [
+      {
+        "phase": "post-build"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "manufacturer": {
+            "name": "DEMA Consulting"
+          },
+          "name": "SbomMark",
+          "version": "0.0.0"
+        }
+      ]
+    },
+    "authors": [
+      {
+        "name": "Zo\u00EB \u6771\u4EAC \uD83D\uDE00 O\u0027Brien \u0026 \u0022Sons\u0022 \u003Cx\u003E"
+      }
+    ],
+    "component": {
+      "type": "library",
+      "bom-ref": "pkg:nuget/demo.escaping@1.0.0",
+      "supplier": {
+        "name": "DEMA Consulting"
+      },
+      "name": "Demo.Escaping",
+      "version": "1.0.0",
+      "description": "Description Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline",
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-Escaping",
+            "text": {
+              "contentType": "text/plain",
+              "content": "License Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline"
+            },
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "copyright": "Copyright Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline",
+      "purl": "pkg:nuget/Demo.Escaping@1.0.0",
+      "properties": [
+        {
+          "name": "custom:hostile",
+          "value": "Value Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline"
+        },
+        {
+          "name": "sbommark:noticeText",
+          "value": "Notice Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline"
+        }
+      ]
+    },
+    "manufacturer": {
+      "name": "DEMA Consulting",
+      "url": [
+        "https://www.demaconsulting.com"
+      ],
+      "contact": [
+        {
+          "email": "sbom@demaconsulting.com"
+        }
+      ]
+    },
+    "supplier": {
+      "name": "DEMA Consulting"
+    },
+    "properties": [
+      {
+        "name": "sbommark:generationContext",
+        "value": "Context Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "component:Escape\u002BPlus@1.0.0\u002Bbuild",
+      "supplier": {
+        "name": "Z\u00FCrich \u003CTools\u003E \u0026 \u0022Partners\u0022"
+      },
+      "name": "Escape\u002BPlus",
+      "version": "1.0.0\u002Bbuild",
+      "description": "An empty-looking description: \u0027\u0027",
+      "scope": "required"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "component:Escape\u002BPlus@1.0.0\u002Bbuild"
+    },
+    {
+      "ref": "pkg:nuget/demo.escaping@1.0.0",
+      "dependsOn": [
+        "component:Escape\u002BPlus@1.0.0\u002Bbuild"
+      ]
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "unknown",
+      "dependencies": [
+        "component:Escape\u002BPlus@1.0.0\u002Bbuild",
+        "pkg:nuget/demo.escaping@1.0.0"
+      ]
+    }
+  ]
+}

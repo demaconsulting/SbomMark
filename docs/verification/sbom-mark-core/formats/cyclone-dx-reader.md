@@ -34,6 +34,10 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
 - Dangling references (SBM1101), duplicate `bom-ref` values (SBM1102) and invalid license expressions (SBM1104) are
   reported, and the model stays consistent.
 - Unmapped data is counted, and the BSI and SbomMark properties written by the writer are read back into fields.
+- The metadata tools are read as an array or an object; enumerated values are read in any letter case and with a
+  hyphen or an underscore; a timestamp with an offset is read as UTC in whole seconds; unknown members are ignored
+  without a diagnostic; tools of another shape and enumerated values outside the specification fail the read with a
+  `JsonException`, and a timestamp that is not a date with a `FormatException`.
 
 #### Test Scenarios
 
@@ -87,3 +91,38 @@ classification properties, `sbommark:kind=archive`, `sbommark:supplierSource=inf
 custom property is read; the file name, the classification (not executable, archive, structured), the archive kind,
 the inferred supplier and the notice text are set, and the custom property is kept in `Properties`. This scenario is
 tested by `CycloneDxReader_Read_BsiAndSbomMarkProperties_RestoreFields`.
+
+**CycloneDxReader_Read_ToolsArrayAndObject_BothMapped**: A CycloneDX 1.4 document with the legacy tools array and a
+CycloneDX 1.6 document with the tools object (a component with a manufacturer, and a service) are read; each gives its
+tool with name, version and vendor, and the service is counted as `tool services`. This scenario is tested by
+`CycloneDxReader_Read_ToolsArrayAndObject_BothMapped`.
+
+**CycloneDxReader_Read_ToolsOfWrongShape_ThrowsJsonException**: A document whose tools are a string fails the read with
+a `JsonException`. This scenario is tested by `CycloneDxReader_Read_ToolsOfWrongShape_ThrowsJsonException`.
+
+**CycloneDxReader_Read_TimestampWithOffset_UtcWholeSeconds**: The timestamp `2025-01-02T03:04:05.678+02:00` is read as
+`2025-01-02T01:04:05Z`. This scenario is tested by `CycloneDxReader_Read_TimestampWithOffset_UtcWholeSeconds`.
+
+**CycloneDxReader_Read_InvalidTimestamp_ThrowsFormatException**: A timestamp that is not a date fails the read with a
+`FormatException` (which the document API reports as SBM9001). This scenario is tested by
+`CycloneDxReader_Read_InvalidTimestamp_ThrowsFormatException`.
+
+**CycloneDxReader_Read_EnumeratedValuesAnyCase_Mapped**: A document with the lifecycle phase `Post_Build`, the type
+`OPERATING-SYSTEM`, the scope `EXCLUDED`, the hash algorithms `sha-256`, `SHA3_512` and `Streebog-256`, the reference
+types `VCS` and `Build_Meta`, the acknowledgement `CONCLUDED`, the aggregates `COMPLETE`,
+`incomplete_first_party_only` and `Not_Specified`, and a component without a type is read; each value maps as its
+specification spelling would, Streebog counts as an unsupported hash algorithm, the build-meta reference counts as
+unmapped, and the component without a type is a library. This scenario is tested by
+`CycloneDxReader_Read_EnumeratedValuesAnyCase_Mapped`.
+
+**CycloneDxReader_Read_UnknownEnumeratedValue_ThrowsJsonException**: A component with the type `gadget`, the scope
+`sometimes`, the hash algorithm `SHA-999`, the reference type `homepage` or the acknowledgement `assumed` fails the read
+with a `JsonException`. This scenario is tested by `CycloneDxReader_Read_UnknownEnumeratedValue_ThrowsJsonException`.
+
+**CycloneDxReader_Read_UnknownDocumentEnumeratedValue_ThrowsJsonException**: A document with the composition aggregate
+`partial` or the lifecycle phase `never` fails the read with a `JsonException`. This scenario is tested by
+`CycloneDxReader_Read_UnknownDocumentEnumeratedValue_ThrowsJsonException`.
+
+**CycloneDxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic**: A document with unknown members at the top level, in
+the metadata, in the subject and in a nested component is read; both components exist, and there are no diagnostics
+and no unmapped counts. This scenario is tested by `CycloneDxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic`.

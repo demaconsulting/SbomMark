@@ -56,3 +56,22 @@ sections:
                   The counts let every save report what it cannot write, so no data is dropped silently.
                 tests:
                   - SpdxReader_Read_Annotations_CountedUnmapped
+                  - SpdxReader_Read_Spdx22Reviews_CountedUnmapped
+
+              - id: SbomMarkCore-SpdxReader-Values
+                title: >-
+                  The SpdxReader class shall accept enumerated values in any letter case, checksum algorithms and
+                  external reference categories with a hyphen or an underscore, creation times with an offset (read as
+                  UTC in whole seconds), and members it does not read; and shall reject enumerated values outside the
+                  specification as not matching the format.
+                justification: |
+                  SBOMs from other tools vary in letter case, separators and time zone; reading them alike keeps the
+                  model the same, while values outside the specification cannot be mapped and must not be guessed.
+                tests:
+                  - SpdxReader_Read_ReferenceCategoryHyphenOrUnderscore_Accepted
+                  - SpdxReader_Read_ChecksumAlgorithmSpellings_Mapped
+                  - SpdxReader_Read_CreatedWithOffset_UtcWholeSeconds
+                  - SpdxReader_Read_EnumeratedValuesAnyCase_Mapped
+                  - SpdxReader_Read_UnknownEnumeratedValue_ThrowsJsonException
+                  - SpdxReader_Read_UnknownFileType_ThrowsJsonException
+                  - SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic
