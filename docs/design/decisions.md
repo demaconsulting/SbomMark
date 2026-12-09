@@ -451,6 +451,11 @@ after final signing.
 - **Signatures**: A CycloneDX `signature` (JSF) on a loaded document is kept only on a no-op save. On any revision it
   is **removed**, with SBM2017 (warning, "signature invalidated by modification"). SPDX 2.3 has no embedded signature.
   NuGet package signatures: D19 (refuse).
+- **Interim rule in PR 3**: Until this decision is implemented (PR 4), loaded documents follow the interim identity
+  rule documented in the Model design (`SbomIdentity.ForLoaded`). A same-family save keeps the source identity, also
+  across a version upgrade (1.4 or 1.5 to 1.6, 2.2 to 2.3), which only reports SBM1105 or SBM1103. A cross-family save
+  derives the identity from the source identity. This rule differs from the revision identity above, and PR 4
+  replaces it.
 
 ### D22. BSI TR-03183-2 v2.1.0 population and conformance
 
@@ -490,6 +495,11 @@ after final signing.
     (SBM72xx), so the output is not flooded. Users can escalate with `WarningsAsErrors`.
   - **`check` profile**: `bsi-tr-03183-2` (the same rules), plus NTIA 2021 and CISA 2025 (draft). Rule tables, with TR
     clause references, are confirmed in PR 8 with DocDown.
+- **Confirmed in PR 3**: The property literals come from the BSI CycloneDX property taxonomy (v0.1.2):
+  `bsi:component:filename`, `bsi:component:executable` (`executable`, `non-executable`), `bsi:component:archive`
+  (`archive`, `no archive`), `bsi:component:structured` (`structured`, `unstructured`) and
+  `bsi:component:effectiveLicence`. `effectiveLicence` is written with the concluded expression only when one exists
+  (D23); it is never derived from the declared license.
 
 ### D23. Concluded (distribution) license
 
