@@ -5,6 +5,8 @@ package SbomMarkCore_FormatsSubsystem {
     public import SbomMarkCore_SpdxWriter::*;
     public import SbomMarkCore_SpdxReader::*;
     public import SbomMarkCore_JsonOutput::*;
+    public import SbomMarkCore_CycloneDxJsonModel::*;
+    public import SbomMarkCore_SpdxJsonModel::*;
     private import SoftwareItemMetadata::*;
 
     part def FormatsSubsystem {
@@ -23,5 +25,7 @@ package SbomMarkCore_FormatsSubsystem {
         part spdxWriter : SpdxWriter;
         part spdxReader : SpdxReader;
         part jsonOutput : JsonOutput;
+        part cycloneDxJsonModel : CycloneDxJsonModel;
+        part spdxJsonModel : SpdxJsonModel;
     }
 }

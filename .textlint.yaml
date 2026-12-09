@@ -86,6 +86,9 @@ words:
   - mscorlib
   - pypi
   - swid
+  # Values of the CycloneDX external reference type enumeration (penetration test report, plan of action and milestones)
+  - pentest
+  - poam
   # The json-everything Open Source Maintenance Fee and its license file name (decision D29)
   - osmf
   - osmfeula

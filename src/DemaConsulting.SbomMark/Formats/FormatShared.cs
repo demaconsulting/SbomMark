@@ -19,6 +19,9 @@
 // SOFTWARE.
 
 
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace DemaConsulting.SbomMark.Formats;
 
 /// <summary>
@@ -268,5 +271,133 @@ internal sealed class KeyAllocator(DiagnosticList diagnostics, string separator)
     {
         key = null;
         return reference != null && _byReference.TryGetValue(reference, out key);
+    }
+}
+
+/// <summary>
+///     Reads and writes a JSON string whose value is one of the enumerated values of a format specification, keeping
+///     the value as its canonical specification spelling.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The format models keep enumerated values as strings, so the writers emit exactly the specification text and
+///         the readers map one canonical spelling. A read value matches a specification value ignoring the letter case
+///         and, when the specification allows both spellings, treating a hyphen and an underscore as equal; the
+///         canonical spelling is returned. A value outside the specification, or a JSON token that is not a string,
+///         does not match the format and throws a <see cref="JsonException"/> without a message, so that the
+///         serializer adds the JSON path and position (the document API reports it as SBM1003). A JSON null is left to
+///         the serializer, which reads it as an absent value. Writing writes the value unchanged.
+///     </para>
+///     <para>
+///         Each enumeration has a small sealed subclass with a parameterless constructor, so that a
+///         <see cref="JsonConverterAttribute"/> can name it and the source generator can create it. Instances are
+///         immutable and thread-safe.
+///     </para>
+/// </remarks>
+internal abstract class EnumeratedStringConverter : JsonConverter<string>
+{
+    /// <summary>
+    ///     The canonical values by their normalized spelling.
+    /// </summary>
+    private readonly Dictionary<string, string> _canonical;
+
+    /// <summary>
+    ///     Whether a hyphen and an underscore are treated as equal.
+    /// </summary>
+    private readonly bool _hyphenEqualsUnderscore;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="EnumeratedStringConverter"/> class.
+    /// </summary>
+    /// <param name="values">The canonical values of the enumeration, as the specification spells them.</param>
+    /// <param name="hyphenEqualsUnderscore">True to read a hyphen and an underscore as the same character.</param>
+    protected EnumeratedStringConverter(IEnumerable<string> values, bool hyphenEqualsUnderscore)
+    {
+        _hyphenEqualsUnderscore = hyphenEqualsUnderscore;
+        _canonical = values.ToDictionary(Normalize, v => v, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    ///     Gets the canonical spelling of a value.
+    /// </summary>
+    /// <param name="value">The value as read.</param>
+    /// <param name="canonical">The canonical spelling when the value is one of the enumerated values.</param>
+    /// <returns>True when the value is one of the enumerated values.</returns>
+    public bool TryCanonicalize(string value, out string canonical)
+    {
+        if (_canonical.TryGetValue(Normalize(value), out var found))
+        {
+            canonical = found;
+            return true;
+        }
+
+        canonical = string.Empty;
+        return false;
+    }
+
+    /// <inheritdoc/>
+    /// <exception cref="JsonException">Thrown when the token is not a string or not an enumerated value.</exception>
+    public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.String && TryCanonicalize(reader.GetString()!, out var canonical)
+            ? canonical
+            : throw new JsonException();
+
+    /// <inheritdoc/>
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value);
+
+    /// <summary>
+    ///     Normalizes a spelling for comparison: invariant upper case, and underscores for hyphens when they are equal.
+    /// </summary>
+    /// <param name="value">The spelling.</param>
+    /// <returns>The normalized spelling.</returns>
+    private string Normalize(string value)
+    {
+        var upper = value.ToUpperInvariant();
+        return _hyphenEqualsUnderscore ? upper.Replace('-', '_') : upper;
+    }
+}
+
+/// <summary>
+///     Reads and writes a JSON array of enumerated values with an <see cref="EnumeratedStringConverter"/> for the
+///     elements.
+/// </summary>
+/// <remarks>
+///     A converter attribute on a list property applies to the list, so this class applies the element converter to
+///     every element. A token that is not an array, or an element that the element converter rejects (including a
+///     JSON null element), throws a <see cref="JsonException"/>. Instances are immutable and thread-safe.
+/// </remarks>
+/// <param name="element">The converter of the elements.</param>
+internal abstract class EnumeratedStringListConverter(EnumeratedStringConverter element) : JsonConverter<List<string>>
+{
+    /// <inheritdoc/>
+    /// <exception cref="JsonException">Thrown when the token is not an array or an element is not valid.</exception>
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            throw new JsonException();
+        }
+
+        // Read the elements up to the end of the array; each element must be an enumerated value
+        var values = new List<string>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            values.Add(element.Read(ref reader, typeof(string), options));
+        }
+
+        return values;
+    }
+
+    /// <inheritdoc/>
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var item in value)
+        {
+            writer.WriteStringValue(item);
+        }
+
+        writer.WriteEndArray();
     }
 }

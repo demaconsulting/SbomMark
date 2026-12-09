@@ -122,7 +122,8 @@ Implemented units (each with its own unit design document):
 - **Model**: SbomModel (with its data types Component, FileEntry, Relationship, Party and Completeness), ContentHashes
   (with HashAlgorithmId), LicenseExpression (with LicenseValue), SpdxLicenseList, PackageUrl, SbomIdentity (with the
   `Uuid5` helper) and ModelOrdering.
-- **Formats**: FormatDetector, CycloneDxWriter, CycloneDxReader, SpdxWriter, SpdxReader and JsonOutput.
+- **Formats**: FormatDetector, CycloneDxWriter, CycloneDxReader, SpdxWriter, SpdxReader, JsonOutput, CycloneDxJsonModel
+  and SpdxJsonModel.
 - **SbomMarkLibrary**: the scaffold placeholder unit.
 
 Planned units (described inside their subsystem design):

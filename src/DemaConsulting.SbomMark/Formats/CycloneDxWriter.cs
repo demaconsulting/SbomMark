@@ -23,8 +23,8 @@ using CycloneDX;
 using CycloneDX.Json;
 using CycloneDX.Models;
 using DemaConsulting.SbomMark.Model;
-using CdxComponent = CycloneDX.Models.Component;
 using CdxHashAlgorithm = CycloneDX.Models.Hash.HashAlgorithm;
+using LibraryComponent = CycloneDX.Models.Component;
 using ModelComponent = DemaConsulting.SbomMark.Model.Component;
 using ModelLifecyclePhase = DemaConsulting.SbomMark.Model.LifecyclePhase;
 
@@ -118,9 +118,9 @@ internal static class CycloneDxWriter
         {
             metadata.Tools = new ToolChoices
             {
-                Components = creation.Tools.Select(t => new CdxComponent
+                Components = creation.Tools.Select(t => new LibraryComponent
                 {
-                    Type = CdxComponent.Classification.Application,
+                    Type = LibraryComponent.Classification.Application,
                     Name = t.Name,
                     Version = t.Version,
                     Manufacturer = t.Vendor == null ? null : new OrganizationalEntity { Name = t.Vendor },
@@ -173,14 +173,14 @@ internal static class CycloneDxWriter
     /// <param name="graph">The relationship index.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The CycloneDX component.</returns>
-    private static CdxComponent WriteComponent(
+    private static LibraryComponent WriteComponent(
         SbomModel model,
         ModelComponent component,
         Graph graph,
         DiagnosticList diagnostics)
     {
         var properties = new List<Property>();
-        var result = new CdxComponent
+        var result = new LibraryComponent
         {
             Type = MapKind(component.Kind, properties),
             BomRef = component.Key,
@@ -272,7 +272,7 @@ internal static class CycloneDxWriter
     /// <param name="container">The container, or null.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The CycloneDX component.</returns>
-    private static CdxComponent WriteFile(
+    private static LibraryComponent WriteFile(
         SbomModel model,
         FileEntry file,
         ModelComponent? container,
@@ -292,9 +292,9 @@ internal static class CycloneDxWriter
         }
 
         var license = LicenseEntry(model, file.ConcludedLicense, LicenseAcknowledgementEnumeration.Concluded, null, diagnostics);
-        return new CdxComponent
+        return new LibraryComponent
         {
-            Type = CdxComponent.Classification.File,
+            Type = LibraryComponent.Classification.File,
             BomRef = file.Key,
             Name = file.Path,
             Version = container?.Version,
@@ -497,7 +497,7 @@ internal static class CycloneDxWriter
     /// <param name="key">The component key.</param>
     /// <param name="graph">The relationship index.</param>
     /// <param name="properties">The component properties.</param>
-    private static void AddScope(CdxComponent component, string key, Graph graph, List<Property> properties)
+    private static void AddScope(LibraryComponent component, string key, Graph graph, List<Property> properties)
     {
         if (!graph.IncomingScopes.TryGetValue(key, out var scopes))
         {
@@ -511,11 +511,11 @@ internal static class CycloneDxWriter
 
         if (scopes.Contains(DependencyScope.Runtime))
         {
-            component.Scope = CdxComponent.ComponentScope.Required;
+            component.Scope = LibraryComponent.ComponentScope.Required;
             return;
         }
 
-        component.Scope = CdxComponent.ComponentScope.Excluded;
+        component.Scope = LibraryComponent.ComponentScope.Excluded;
         properties.Add(Prop(
             PropertyNames.DependencyScope,
             scopes.Contains(DependencyScope.Build) ? "build" : "development"));
@@ -556,32 +556,32 @@ internal static class CycloneDxWriter
     /// <param name="kind">The model kind.</param>
     /// <param name="properties">The properties.</param>
     /// <returns>The CycloneDX type.</returns>
-    private static CdxComponent.Classification MapKind(ComponentKind kind, List<Property> properties)
+    private static LibraryComponent.Classification MapKind(ComponentKind kind, List<Property> properties)
     {
         switch (kind)
         {
             case ComponentKind.Archive:
                 properties.Add(Prop(PropertyNames.Kind, "archive"));
-                return CdxComponent.Classification.Library;
+                return LibraryComponent.Classification.Library;
             case ComponentKind.Other:
                 properties.Add(Prop(PropertyNames.Kind, "other"));
-                return CdxComponent.Classification.Library;
+                return LibraryComponent.Classification.Library;
             default:
                 return kind switch
                 {
-                    ComponentKind.Application => CdxComponent.Classification.Application,
-                    ComponentKind.Framework => CdxComponent.Classification.Framework,
-                    ComponentKind.Container => CdxComponent.Classification.Container,
-                    ComponentKind.OperatingSystem => CdxComponent.Classification.Operating_System,
-                    ComponentKind.Device => CdxComponent.Classification.Device,
-                    ComponentKind.DeviceDriver => CdxComponent.Classification.Device_Driver,
-                    ComponentKind.Firmware => CdxComponent.Classification.Firmware,
-                    ComponentKind.Platform => CdxComponent.Classification.Platform,
-                    ComponentKind.MachineLearningModel => CdxComponent.Classification.Machine_Learning_Model,
-                    ComponentKind.Data => CdxComponent.Classification.Data,
-                    ComponentKind.CryptographicAsset => CdxComponent.Classification.Cryptographic_Asset,
-                    ComponentKind.File => CdxComponent.Classification.File,
-                    _ => CdxComponent.Classification.Library,
+                    ComponentKind.Application => LibraryComponent.Classification.Application,
+                    ComponentKind.Framework => LibraryComponent.Classification.Framework,
+                    ComponentKind.Container => LibraryComponent.Classification.Container,
+                    ComponentKind.OperatingSystem => LibraryComponent.Classification.Operating_System,
+                    ComponentKind.Device => LibraryComponent.Classification.Device,
+                    ComponentKind.DeviceDriver => LibraryComponent.Classification.Device_Driver,
+                    ComponentKind.Firmware => LibraryComponent.Classification.Firmware,
+                    ComponentKind.Platform => LibraryComponent.Classification.Platform,
+                    ComponentKind.MachineLearningModel => LibraryComponent.Classification.Machine_Learning_Model,
+                    ComponentKind.Data => LibraryComponent.Classification.Data,
+                    ComponentKind.CryptographicAsset => LibraryComponent.Classification.Cryptographic_Asset,
+                    ComponentKind.File => LibraryComponent.Classification.File,
+                    _ => LibraryComponent.Classification.Library,
                 };
         }
     }

@@ -1,0 +1,67 @@
+---
+# Software Unit Requirements for the CycloneDxJsonModel Unit
+#
+# The CycloneDxJsonModel unit is SbomMark's own data types of CycloneDX JSON (decision D29), authored from the official
+# CycloneDX 1.6 JSON schema, with their source-generated serialization context and value converters.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        sections:
+          - title: CycloneDxJsonModel Unit Requirements
+            requirements:
+              - id: SbomMarkCore-CycloneDxJsonModel-Write
+                title: >-
+                  The CycloneDxJsonModel unit shall write CycloneDX JSON with the property names of the CycloneDX 1.6
+                  schema in the schema's order, `bomFormat` first, members without a value omitted, empty strings kept,
+                  two-space indentation, non-ASCII and HTML-sensitive characters escaped as upper-case `\uXXXX`, and
+                  the timestamp as UTC whole seconds with the `Z` suffix.
+                justification: |
+                  The writers must produce valid CycloneDX 1.6 whose bytes stay identical across implementations and
+                  target frameworks (decision D29), so the name, order, omission and escaping of every written member is
+                  fixed by the data types.
+                tests:
+                  - CycloneDxJsonModel_Serialize_FullDocument_SpecificationNamesAndOrder
+                  - CycloneDxJsonModel_Serialize_HostileText_DefaultEscaping
+                  - CycloneDxJsonModel_Timestamp_OffsetReadAsUtcAndWrittenWithZ
+                  - CycloneDxJsonModel_WrittenProperties_AllPinnedByGoldenFiles
+
+              - id: SbomMarkCore-CycloneDxJsonModel-Read
+                title: >-
+                  The CycloneDxJsonModel unit shall read CycloneDX 1.4 to 1.6 JSON, including the legacy tools array of
+                  1.4 and the tools object of 1.5 and later, timestamps with an offset as UTC, and the sections that
+                  SbomMark only counts whatever their content; and shall reject tools of another shape as not matching
+                  the format.
+                justification: |
+                  Documents of every supported CycloneDX version must read into the same data, so that the reader maps
+                  one shape, and counted sections must not fail a read because of content that SbomMark does not use.
+                tests:
+                  - CycloneDxJsonModel_Deserialize_ToolsArrayAndObject_BothRead
+                  - CycloneDxJsonModel_Deserialize_ToolsString_ThrowsJsonException
+                  - CycloneDxJsonModel_Timestamp_OffsetReadAsUtcAndWrittenWithZ
+                  - CycloneDxJsonModel_Deserialize_CountedSections_KeptAsRawJson
+                  - CycloneDxJsonModel_Deserialize_NullSections_Absent
+
+              - id: SbomMarkCore-CycloneDxJsonModel-Enumerations
+                title: >-
+                  The CycloneDxJsonModel unit shall read the enumerated values of the CycloneDX 1.6 schema in any letter
+                  case (and, except for composition aggregates, with a hyphen or an underscore) as their specification
+                  spelling, and shall reject any other value, including a value that is not a string, as not matching
+                  the format.
+                justification: |
+                  Other tools vary the letter case and separators of enumerated values; reading them as one spelling
+                  keeps the mapping simple, while unknown values cannot be mapped and must not be guessed.
+                tests:
+                  - CycloneDxJsonModel_Deserialize_EnumeratedValues_Canonicalized
+                  - CycloneDxJsonModel_Deserialize_InvalidEnumeratedValue_ThrowsJsonException
+
+              - id: SbomMarkCore-CycloneDxJsonModel-UnknownMembers
+                title: >-
+                  The CycloneDxJsonModel unit shall keep every member that its types do not declare, at every level,
+                  with its raw JSON, and write kept members back.
+                justification: |
+                  The round trip of decision D21 must preserve data that SbomMark does not model, so the data types
+                  keep it instead of dropping it.
+                tests:
+                  - CycloneDxJsonModel_Deserialize_UnknownMembers_KeptWithRawJson

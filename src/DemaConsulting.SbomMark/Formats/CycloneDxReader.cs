@@ -23,8 +23,8 @@ using System.Text;
 using CycloneDX.Json;
 using CycloneDX.Models;
 using DemaConsulting.SbomMark.Model;
-using CdxComponent = CycloneDX.Models.Component;
 using CdxHashAlgorithm = CycloneDX.Models.Hash.HashAlgorithm;
+using LibraryComponent = CycloneDX.Models.Component;
 using ModelComponent = DemaConsulting.SbomMark.Model.Component;
 using ModelLifecyclePhase = DemaConsulting.SbomMark.Model.LifecyclePhase;
 
@@ -283,15 +283,15 @@ internal static class CycloneDxReader
         /// <param name="parentKey">The key of the nesting component, or null at top level.</param>
         /// <param name="subjectKey">The subject key, which contains top-level files; or null.</param>
         /// <returns>The key of the element.</returns>
-        public string ReadTree(CdxComponent component, string? parentKey, string? subjectKey)
+        public string ReadTree(LibraryComponent component, string? parentKey, string? subjectKey)
         {
-            var fallback = (component.Type == CdxComponent.Classification.File ? "file:" : "component:") +
+            var fallback = (component.Type == LibraryComponent.Classification.File ? "file:" : "component:") +
                            component.Name + (component.Version == null ? string.Empty : "@" + component.Version);
             var key = _keys.Allocate(component.BomRef, fallback);
 
             // Files belong to their nesting component, or to the subject at top level
             var container = parentKey ?? subjectKey;
-            if (component.Type == CdxComponent.Classification.File)
+            if (component.Type == LibraryComponent.Classification.File)
             {
                 ReadFile(component, key);
                 if (container != null)
@@ -401,7 +401,7 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
         /// <param name="key">The allocated key.</param>
-        private void ReadComponent(CdxComponent source, string key)
+        private void ReadComponent(LibraryComponent source, string key)
         {
             var component = new ModelComponent
             {
@@ -439,7 +439,7 @@ internal static class CycloneDxReader
             var development = component.Properties.TryGetValue(PropertyNames.DependencyScope, out var text) &&
                               text == "development";
             var excludedScope = development ? DependencyScope.Development : DependencyScope.Build;
-            _scopes[key] = source.Scope == CdxComponent.ComponentScope.Excluded ? excludedScope : DependencyScope.Runtime;
+            _scopes[key] = source.Scope == LibraryComponent.ComponentScope.Excluded ? excludedScope : DependencyScope.Runtime;
             component.Properties.Remove(PropertyNames.DependencyScope);
 
             CountComponentUnmapped(source);
@@ -450,7 +450,7 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
         /// <param name="key">The allocated key.</param>
-        private void ReadFile(CdxComponent source, string key)
+        private void ReadFile(LibraryComponent source, string key)
         {
             var path = source.Name ?? string.Empty;
             path = (path.StartsWith("./", StringComparison.Ordinal) ? path.Substring(2) : path).TrimStart('/');
@@ -483,7 +483,7 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
         /// <param name="component">The model component.</param>
-        private void ReadProperties(CdxComponent source, ModelComponent component)
+        private void ReadProperties(LibraryComponent source, ModelComponent component)
         {
             foreach (var property in source.Properties ?? [])
             {
@@ -733,7 +733,7 @@ internal static class CycloneDxReader
         ///     Counts the component data that the model has no field for.
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
-        private void CountComponentUnmapped(CdxComponent source)
+        private void CountComponentUnmapped(LibraryComponent source)
         {
             _model.CountUnmapped("pedigree", source.Pedigree == null ? 0 : 1);
             _model.CountUnmapped("evidence", source.Evidence == null ? 0 : 1);
@@ -799,20 +799,20 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="type">The CycloneDX type.</param>
         /// <returns>The model kind.</returns>
-        private static ComponentKind MapKind(CdxComponent.Classification type) => type switch
+        private static ComponentKind MapKind(LibraryComponent.Classification type) => type switch
         {
-            CdxComponent.Classification.Application => ComponentKind.Application,
-            CdxComponent.Classification.Framework => ComponentKind.Framework,
-            CdxComponent.Classification.Container => ComponentKind.Container,
-            CdxComponent.Classification.Operating_System => ComponentKind.OperatingSystem,
-            CdxComponent.Classification.Device => ComponentKind.Device,
-            CdxComponent.Classification.Device_Driver => ComponentKind.DeviceDriver,
-            CdxComponent.Classification.Firmware => ComponentKind.Firmware,
-            CdxComponent.Classification.Platform => ComponentKind.Platform,
-            CdxComponent.Classification.Machine_Learning_Model => ComponentKind.MachineLearningModel,
-            CdxComponent.Classification.Data => ComponentKind.Data,
-            CdxComponent.Classification.Cryptographic_Asset => ComponentKind.CryptographicAsset,
-            CdxComponent.Classification.File => ComponentKind.File,
+            LibraryComponent.Classification.Application => ComponentKind.Application,
+            LibraryComponent.Classification.Framework => ComponentKind.Framework,
+            LibraryComponent.Classification.Container => ComponentKind.Container,
+            LibraryComponent.Classification.Operating_System => ComponentKind.OperatingSystem,
+            LibraryComponent.Classification.Device => ComponentKind.Device,
+            LibraryComponent.Classification.Device_Driver => ComponentKind.DeviceDriver,
+            LibraryComponent.Classification.Firmware => ComponentKind.Firmware,
+            LibraryComponent.Classification.Platform => ComponentKind.Platform,
+            LibraryComponent.Classification.Machine_Learning_Model => ComponentKind.MachineLearningModel,
+            LibraryComponent.Classification.Data => ComponentKind.Data,
+            LibraryComponent.Classification.Cryptographic_Asset => ComponentKind.CryptographicAsset,
+            LibraryComponent.Classification.File => ComponentKind.File,
             _ => ComponentKind.Library,
         };
 

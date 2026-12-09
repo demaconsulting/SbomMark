@@ -384,6 +384,38 @@ reviews:
       - "src/DemaConsulting.SbomMark/Formats/JsonOutput.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/JsonOutputTests.cs"
 
+  - id: SbomMarkCore-Formats-CycloneDxJsonModel
+    title: Review that SbomMarkCore Formats CycloneDxJsonModel Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/cyclone-dx-json-model.yaml"
+      - "docs/design/sbom-mark-core/formats/cyclone-dx-json-model.md"
+      - "docs/verification/sbom-mark-core/formats/cyclone-dx-json-model.md"
+      - "src/DemaConsulting.SbomMark/Formats/CycloneDxJsonModel.cs"
+      - "src/DemaConsulting.SbomMark/Formats/CycloneDxJsonContext.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/CycloneDxJsonModelTests.cs"
+
+  - id: SbomMarkCore-Formats-SpdxJsonModel
+    title: Review that SbomMarkCore Formats SpdxJsonModel Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/spdx-json-model.yaml"
+      - "docs/design/sbom-mark-core/formats/spdx-json-model.md"
+      - "docs/verification/sbom-mark-core/formats/spdx-json-model.md"
+      - "src/DemaConsulting.SbomMark/Formats/SpdxJsonModel.cs"
+      - "src/DemaConsulting.SbomMark/Formats/SpdxJsonContext.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxJsonModelTests.cs"
+
   - id: SbomMarkCore-Generation
     title: Review that SbomMarkCore Generation Satisfies Subsystem Requirements
     context:

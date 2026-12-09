@@ -26,6 +26,7 @@ sections:
               - SbomMarkCore-CycloneDxWriter-Components
               - SbomMarkCore-CycloneDxWriter-Licenses
               - SbomMarkCore-CycloneDxWriter-Relationships
+              - SbomMarkCore-CycloneDxJsonModel-Write
             tests:
               - FormatsSubsystem_WriteCycloneDx_FullPackage_NestsFilesUnderContainer
               - FormatsSubsystem_WriteCycloneDx_BundledComponent_TopLevelWithAssembly
@@ -46,6 +47,7 @@ sections:
               - SbomMarkCore-SpdxWriter-Document
               - SbomMarkCore-SpdxWriter-Packages
               - SbomMarkCore-SpdxWriter-Relationships
+              - SbomMarkCore-SpdxJsonModel-Write
             tests:
               - FormatsSubsystem_WriteSpdx_Describes_NoDocumentDescribes
               - FormatsSubsystem_WriteSpdx_Scopes_MapToRelationshipTypes
@@ -84,6 +86,9 @@ sections:
               - SbomMarkCore-CycloneDxReader-Read
               - SbomMarkCore-CycloneDxReader-Unmapped
               - SbomMarkCore-CycloneDxReader-Values
+              - SbomMarkCore-CycloneDxJsonModel-Read
+              - SbomMarkCore-CycloneDxJsonModel-Enumerations
+              - SbomMarkCore-CycloneDxJsonModel-UnknownMembers
             tests:
               - FormatsSubsystem_ReadCycloneDx_AssemblyComposition_MappedToContains
               - FormatsSubsystem_ReadCycloneDx_LegacyToolsAndManufacture_Mapped
@@ -101,6 +106,9 @@ sections:
               - SbomMarkCore-SpdxReader-Relationships
               - SbomMarkCore-SpdxReader-Unmapped
               - SbomMarkCore-SpdxReader-Values
+              - SbomMarkCore-SpdxJsonModel-Read
+              - SbomMarkCore-SpdxJsonModel-Enumerations
+              - SbomMarkCore-SpdxJsonModel-UnknownMembers
             tests:
               - FormatsSubsystem_ReadSpdx_DependsOnNone_KnownEmpty
               - FormatsSubsystem_ReadSpdx_BuildToolOf_BuildScope

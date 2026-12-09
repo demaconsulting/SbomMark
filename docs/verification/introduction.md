@@ -39,6 +39,8 @@ This document covers the verification design for the following software items:
     - **SpdxWriter** — SPDX 2.3 writer
     - **SpdxReader** — SPDX 2.2 and 2.3 reader
     - **JsonOutput** — deterministic JSON bytes
+    - **CycloneDxJsonModel** — SbomMark's own CycloneDX JSON data types
+    - **SpdxJsonModel** — SbomMark's own SPDX JSON data types
 - **SbomMarkMsbuild** — system and unit verification:
   - **SbomMarkTask** — MSBuild task run during `dotnet pack`
 - **SbomMarkTool** — system, subsystem, and unit verification:

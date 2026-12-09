@@ -11,11 +11,11 @@ same model; no format is converted into the other. CycloneDX 1.7 input is design
 then it is rejected with SBM1004.
 
 Only this subsystem references CycloneDX.Core and CycloneDX.Spdx. This document describes the designed state of the
-subsystem for all PRs. The six units are implemented and have their own unit design documents: *FormatDetector
-Design*, *CycloneDxWriter Design*, *CycloneDxReader Design*, *SpdxWriter Design*, *SpdxReader Design* and
-*JsonOutput Design*. The parts that later PRs add are marked here: the CycloneDX 1.7 reader, the extension bag with
-the restore of foreign data, and the signature handling arrive with PR 4 [D21, D24]; the projection for Conformance
-arrives with the Conformance subsystem.
+subsystem for all PRs. The eight units are implemented and have their own unit design documents: *FormatDetector
+Design*, *CycloneDxWriter Design*, *CycloneDxReader Design*, *SpdxWriter Design*, *SpdxReader Design*, *JsonOutput
+Design*, *CycloneDxJsonModel Design* and *SpdxJsonModel Design*. The parts that later PRs add are marked here: the
+CycloneDX 1.7 reader, the extension bag with the restore of foreign data, and the signature handling arrive with PR 4
+[D21, D24]; the projection for Conformance arrives with the Conformance subsystem.
 
 ### Interfaces
 
@@ -316,3 +316,7 @@ From PR 4 the writers use the extension bag of the Model subsystem for round tri
 - **SpdxWriter**: writes the model as SPDX 2.3 that passes the official validator (see *SpdxWriter Design*).
 - **SpdxReader**: reads SPDX 2.2 and 2.3 into the model (see *SpdxReader Design*).
 - **JsonOutput**: normalizes the text of the format libraries to deterministic bytes (see *JsonOutput Design*).
+- **CycloneDxJsonModel**: SbomMark's own CycloneDX JSON data types, authored from the official CycloneDX 1.6 schema,
+  with their source-generated serialization context [D29] (see *CycloneDxJsonModel Design*).
+- **SpdxJsonModel**: SbomMark's own SPDX JSON data types, authored from the official SPDX 2.3 schema, with their
+  source-generated serialization context [D29] (see *SpdxJsonModel Design*).
