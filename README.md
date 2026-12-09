@@ -41,7 +41,8 @@ SbomMark provides:
 - 🔁 **Deterministic Output**: The same content gives byte-identical SBOMs on every operating system
 - 🏗️ **SBOMs at Pack Time** (*planned*): Reference the MSBuild package and `dotnet pack` generates and embeds the SBOMs
 - 🧭 **Standard Options**: Handles `--version`, `--help`, `--silent`, `--log`, and `--depth` out of the box
-- 💡 **Built-in Help**: `sbommark help` serves help cards with runnable examples, searchable with `help --search`
+- 💡 **Built-in Help**: `sbommark help` serves help cards with runnable examples
+- 🔍 **Help Search**: Finds topics with `help --search` and prints one example with `--example`
 - 🤖 **AI Agent Friendly**: `help --json` returns any help answer as JSON
 - ✅ **Self-Validation**: Built-in tests show that the installed tool works
 - 📊 **TRX and JUnit Results**: Saves validation results for CI test reports with `--results`
