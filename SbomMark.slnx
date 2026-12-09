@@ -9,5 +9,6 @@
     <Project Path="test/DemaConsulting.SbomMark.MSBuild.PackageTests/DemaConsulting.SbomMark.MSBuild.PackageTests.csproj" />
     <Project Path="test/DemaConsulting.SbomMark.MSBuild.Tests/DemaConsulting.SbomMark.MSBuild.Tests.csproj" />
     <Project Path="test/DemaConsulting.SbomMark.Tool.Tests/DemaConsulting.SbomMark.Tool.Tests.csproj" />
+    <Project Path="test/OtsSoftwareTests/OtsSoftwareTests.csproj" />
   </Folder>
 </Solution>
