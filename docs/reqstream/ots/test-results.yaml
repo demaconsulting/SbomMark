@@ -9,7 +9,7 @@ sections:
     sections:
       - title: TestResults Requirements
         requirements:
-          - id: Template-OTS-TestResults-Trx
+          - id: SbomMark-OTS-TestResults-Trx
             title: TestResults shall serialize a collection of test results to TRX format.
             justification: |
               Self-validation results written with '--validate --results <file>.trx' are consumed by
@@ -18,9 +18,9 @@ sections:
             tags: [ots]
             tests:
               - Validation_Run_WithTrxResultsFile_WritesTrxFile
-              - TemplateDotNetTool_ValidateWithTrxResults_Requested_GeneratesTrxFile
+              - SbomMarkTool_ValidateWithTrxResults_Requested_GeneratesTrxFile
 
-          - id: Template-OTS-TestResults-JUnit
+          - id: SbomMark-OTS-TestResults-JUnit
             title: TestResults shall serialize a collection of test results to JUnit XML format.
             justification: |
               Self-validation results written with '--validate --results <file>.xml' are consumed by
@@ -29,4 +29,4 @@ sections:
             tags: [ots]
             tests:
               - Validation_Run_WithXmlResultsFile_WritesXmlFile
-              - TemplateDotNetTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile
+              - SbomMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile

@@ -25,7 +25,7 @@ finding.
 
 **Expected**: No finding is reported.
 
-**Requirement coverage**: `Template-OTS-LintMark-Lint`.
+**Requirement coverage**: `SbomMark-OTS-LintMark-Lint`.
 
 #### LintMark_ViolationsReported
 
@@ -33,7 +33,7 @@ finding.
 
 **Expected**: The violations are reported.
 
-**Requirement coverage**: `Template-OTS-LintMark-Lint`.
+**Requirement coverage**: `SbomMark-OTS-LintMark-Lint`.
 
 #### LintMark_ConfigurationHonored
 
@@ -41,7 +41,7 @@ finding.
 
 **Expected**: The settings of the configuration file apply.
 
-**Requirement coverage**: `Template-OTS-LintMark-Lint`.
+**Requirement coverage**: `SbomMark-OTS-LintMark-Lint`.
 
 #### LintMark_FixRewritesToCanonicalForm
 
@@ -49,4 +49,4 @@ finding.
 
 **Expected**: The file is rewritten to the canonical form.
 
-**Requirement coverage**: `Template-OTS-LintMark-Fix`.
+**Requirement coverage**: `SbomMark-OTS-LintMark-Fix`.

@@ -1,33 +1,40 @@
 # Project Overview
 
-> **Downstream customization required**: Replace the `TODO` values below with
-> values specific to the target repository. These values are the canonical source
-> for project-wide template placeholders used throughout the repository.
-
-- **project-name**: TODO — repository/project name (e.g., `ReqStream`)
-- **organization**: TODO — organization name for document authorship (e.g., `DEMA Consulting`)
-- **project-tagline**: TODO — document subtitle; 4–8 words, noun phrase, no period
-  (e.g., `Requirements traceability for .NET projects`)
-- **description**: TODO — full project description, may be multiple sentences
-- **languages**: TODO — programming languages used (e.g., `C#`, `C++`)
-- **technologies**: TODO — key technologies and frameworks (e.g., `.NET`, `CMake`)
-- **packages**: NuGet package `DemaConsulting.TemplateDotNetTool` (a .NET tool, `PackAsTool`); tool command
-  `templatetool`
-- **dotnet**: targets `net10.0` and `net11.0` (`RollForward` `LatestMajor`); users need .NET 10 or later
-- **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`), multi-targeted `net10.0` and
-  `net11.0`, in `test/DemaConsulting.TemplateDotNetTool.Tests/`; main files `IntegrationTests.cs` (system tests),
-  `Cli/CliSubsystemTests.cs`, `SelfTest/SelfTestSubsystemTests.cs`, `Utilities/UtilitiesSubsystemTests.cs`
-  (subsystem tests), and `ProgramTests.cs`, `Cli/ContextTests.cs`, `Cli/HelpCommandTests.cs`,
-  `SelfTest/ValidationTests.cs`, `Utilities/PathHelpersTests.cs` (unit tests)
-- **naming**: requirement IDs `Template-{Item}-{Feature}` (e.g., `Template-System-Version`,
-  `Template-Cli-Log`, `Template-Context-InvalidArgs`, `Template-OTS-HelpCards-Testing`); test names
-  `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix `TemplateDotNetTool` (system),
-  `{Subsystem}Subsystem` (e.g., `CliSubsystem`), or the class name (unit, e.g., `Context`)
+- **project-name**: SbomMark
+- **organization**: DEMA Consulting
+- **project-tagline**: SBOM generation for .NET builds
+- **description**: SbomMark generates CycloneDX and SPDX software bills of materials during .NET builds and embeds
+  them in NuGet packages and installers. A core library, an MSBuild extension and a command-line tool share one
+  engine.
+- **languages**: C#
+- **technologies**: .NET, MSBuild, CycloneDX, SPDX
+- **packages**: `DemaConsulting.SbomMark` (core library, `src/DemaConsulting.SbomMark`);
+  `DemaConsulting.SbomMark.MSBuild` (MSBuild extension, `src/DemaConsulting.SbomMark.MSBuild`, a `DevelopmentDependency`
+  with props and targets in `build/` and `buildTransitive/` and the task assemblies in `tools/netstandard2.0/`);
+  `DemaConsulting.SbomMark.Tool` (.NET tool, `src/DemaConsulting.SbomMark.Tool`, command `sbommark`). The MSBuild
+  extension and the tool use only the public API of the core library (no `InternalsVisibleTo`);
+  `Microsoft.CodeAnalysis.PublicApiAnalyzers` tracks it in `src/DemaConsulting.SbomMark/PublicAPI.Shipped.txt` and
+  `PublicAPI.Unshipped.txt`
+- **dotnet**: core library `netstandard2.0`, `net8.0`, `net9.0`, `net10.0`, and `net11.0`; MSBuild task
+  `netstandard2.0` (MSBuild 17.8 or later); tool `net10.0` and `net11.0` (`RollForward` `LatestMajor`), so tool
+  users need .NET 10 or later
+- **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`): `test/DemaConsulting.SbomMark.Tests/`
+  (`net481` on Windows, `net8.0` to `net11.0`), `test/DemaConsulting.SbomMark.MSBuild.Tests/` and
+  `test/DemaConsulting.SbomMark.Tool.Tests/` (`net10.0` and `net11.0`), and
+  `test/DemaConsulting.SbomMark.MSBuild.PackageTests/` (`net10.0`), which packs the sample projects under `Fixtures/`
+  against the packed MSBuild extension (`build.ps1` packs it into `test/packages/` first); in the tool tests,
+  `IntegrationTests.cs` holds the system tests, `{Subsystem}/{Subsystem}SubsystemTests.cs` the subsystem tests, and
+  `{Subsystem}/{Unit}Tests.cs` and `ProgramTests.cs` the unit tests
+- **naming**: project, assembly, and root namespace names match the package IDs (`DemaConsulting.SbomMark`,
+  `DemaConsulting.SbomMark.MSBuild`, `DemaConsulting.SbomMark.Tool`; test projects add `.Tests`); systems
+  `SbomMarkCore`, `SbomMarkMsbuild`, and `SbomMarkTool` (docs folders `sbom-mark-core`, `sbom-mark-msbuild`,
+  `sbom-mark-tool`); requirement IDs `{SystemName}-{Item}-{Feature}` (e.g., `SbomMarkTool-System-Version`,
+  `SbomMarkTool-Cli-Log`, `SbomMarkCore-SbomMarkLibrary-Version`) and `SbomMark-OTS-{Tool}-{Feature}` for OTS items;
+  review-set IDs `{SystemName}-{Item}`; test names `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix
+  `{SystemName}` (system, e.g., `SbomMarkTool`), `{Subsystem}Subsystem` (e.g., `CliSubsystem`), or the class name (unit,
+  e.g., `Context`)
 
 # Project Structure
-
-> **Downstream customization required**: Replace `{project}` and
-> `{test-project}` with the actual source and test project folder names.
 
 ```text
 ├── docs/
@@ -44,9 +51,14 @@
 │   └── verification/
 ├── scripts/
 ├── src/
-│   └── {project}/
+│   ├── DemaConsulting.SbomMark/
+│   ├── DemaConsulting.SbomMark.MSBuild/
+│   └── DemaConsulting.SbomMark.Tool/
 └── test/
-    └── {test-project}/
+    ├── DemaConsulting.SbomMark.Tests/
+    ├── DemaConsulting.SbomMark.MSBuild.PackageTests/
+    ├── DemaConsulting.SbomMark.MSBuild.Tests/
+    └── DemaConsulting.SbomMark.Tool.Tests/
 ```
 
 # Language and Spelling (ALL Agents)

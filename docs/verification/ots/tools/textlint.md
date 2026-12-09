@@ -22,7 +22,7 @@ then runs `lint.ps1 -All`, which spell-checks the repository and fails the build
 
 **Expected**: No issue is reported.
 
-**Requirement coverage**: `Template-OTS-TextLint-SpellCheck`.
+**Requirement coverage**: `SbomMark-OTS-TextLint-SpellCheck`.
 
 #### TextLintTool_CheckMisspelling
 
@@ -30,7 +30,7 @@ then runs `lint.ps1 -All`, which spell-checks the repository and fails the build
 
 **Expected**: The misspelled word is reported.
 
-**Requirement coverage**: `Template-OTS-TextLint-SpellCheck`.
+**Requirement coverage**: `SbomMark-OTS-TextLint-SpellCheck`.
 
 #### TextLintTool_CheckSettingsFile
 
@@ -38,7 +38,7 @@ then runs `lint.ps1 -All`, which spell-checks the repository and fails the build
 
 **Expected**: The settings of the file apply.
 
-**Requirement coverage**: `Template-OTS-TextLint-SpellCheck`.
+**Requirement coverage**: `SbomMark-OTS-TextLint-SpellCheck`.
 
 #### TextLintTool_CheckTechnicalTerms
 
@@ -46,4 +46,4 @@ then runs `lint.ps1 -All`, which spell-checks the repository and fails the build
 
 **Expected**: The dictionary words are accepted.
 
-**Requirement coverage**: `Template-OTS-TextLint-SpellCheck`.
+**Requirement coverage**: `SbomMark-OTS-TextLint-SpellCheck`.

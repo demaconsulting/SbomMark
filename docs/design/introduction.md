@@ -1,13 +1,18 @@
 # Introduction
 
-This document provides the detailed design for the Template DotNet Tool, a .NET command-line
-application demonstrating best practices for DEMA Consulting DotNet Tools. It covers local
-software items (systems, subsystems, and units) and the OTS software items they consume.
+This document provides the detailed design for SbomMark, which generates CycloneDX and SPDX software
+bills of materials during .NET builds and embeds them in NuGet packages and installers. SbomMark is
+structured as three systems that share one engine: SbomMarkCore (the core library, package
+`DemaConsulting.SbomMark`), SbomMarkMsbuild (the MSBuild extension, package
+`DemaConsulting.SbomMark.MSBuild`), and SbomMarkTool (the command-line tool, package
+`DemaConsulting.SbomMark.Tool`). SbomMarkMsbuild and SbomMarkTool call SbomMarkCore through its public
+API only. The document covers local software items (systems, subsystems, and units) and the OTS software
+items they consume.
 
 ## Purpose
 
 The purpose of this document is to describe the internal design of each software unit that
-comprises the Template DotNet Tool. It captures data models, algorithms, key methods, and
+comprises SbomMark. It captures data models, algorithms, key methods, and
 inter-unit interactions at a level of detail sufficient for formal code review, compliance
 verification, and future maintenance. A reviewer should be able to understand how each item
 satisfies its requirements without reading source code. The document does not restate
@@ -17,7 +22,9 @@ requirements; it explains how they are realized.
 
 Local items:
 
-- **TemplateDotNetTool**: system, subsystem, and unit design for all local components.
+- **SbomMarkCore**: system and unit design of the core library.
+- **SbomMarkMsbuild**: system and unit design of the MSBuild extension.
+- **SbomMarkTool**: system, subsystem, and unit design of the command-line tool.
 
 OTS items:
 
@@ -50,8 +57,9 @@ The following topics are out of scope:
 The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to the diagram
 below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
 directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
-elsewhere in this document. The system captures the shipped runtime composition only: its
-subsystems, units, and the runtime OTS libraries HelpCards and TestResults (`docs/sysml2/model/ots.sysml`).
+elsewhere in this document. The systems capture the shipped runtime composition only: their
+subsystems, units, and the runtime OTS libraries HelpCards and TestResults of SbomMarkTool
+(`docs/sysml2/model/ots.sysml`).
 The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
 `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
 
@@ -67,7 +75,12 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 ## Folder Layout
 
 - **src/** - source files and projects
-  - **DemaConsulting.TemplateDotNetTool/** - main application source
+  - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
+    declarations of its public API
+  - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source
+    - **build/** - props and targets packed into `build/` of the package
+    - **buildTransitive/** - props and targets packed into `buildTransitive/`, which import those of `build/`
+  - **DemaConsulting.SbomMark.Tool/** - command-line tool source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
@@ -90,8 +103,9 @@ Local software items have corresponding artifacts in parallel directory trees:
 - Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case)
 - Design docs: `docs/design/{system}/.../{item}.md` (kebab-case)
 - Verification design: `docs/verification/{system}/.../{item}.md` (kebab-case)
-- Source code: `src/{System}/.../{Item}.cs` (PascalCase for C#)
-- Tests: `test/{System}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
+- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#), where `{Project}` is `DemaConsulting.SbomMark`
+  (SbomMarkCore), `DemaConsulting.SbomMark.MSBuild` (SbomMarkMsbuild), or `DemaConsulting.SbomMark.Tool` (SbomMarkTool)
+- Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 
 OTS items have integration/usage design documentation parallel to system folders:
 
@@ -104,5 +118,5 @@ Review-sets: defined in `.reviewmark.yaml`
 
 ## References
 
-- Template DotNet Tool User Guide
-- Template DotNet Tool Repository (<https://github.com/demaconsulting/TemplateDotNetTool>)
+- SbomMark User Guide
+- SbomMark Repository (<https://github.com/demaconsulting/SbomMark>)

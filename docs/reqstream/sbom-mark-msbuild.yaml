@@ -1,0 +1,49 @@
+---
+# SbomMarkMsbuild System-Level Requirements
+#
+# PURPOSE:
+# - Define what the MSBuild extension (package DemaConsulting.SbomMark.MSBuild) provides to the projects that
+#   reference it
+# - Scaffold: SBOM generation and embedding are added with the MSBuild implementation; these requirements cover the
+#   package layout and the pack hook
+# - System requirements are verified by the package tests, which pack a sample project that consumes the packed
+#   extension, and by the FileAssert checks of the package
+
+sections:
+  - title: SbomMarkMsbuild Requirements
+    requirements:
+      - id: SbomMarkMsbuild-System-Package
+        title: >-
+          SbomMarkMsbuild shall be delivered as the DemaConsulting.SbomMark.MSBuild development-dependency package,
+          with its props and targets in build/ and buildTransitive/ and its task assemblies in tools/netstandard2.0/.
+        tags: [system]
+        justification: |
+          A development dependency is used only while building, so it never becomes a dependency of the packages
+          that its consumers publish. The props and targets in build/ and buildTransitive/ reach both the projects
+          that reference the package and the projects that reference them. Task assemblies outside lib/ are not
+          compiled against by the consumer, and netstandard2.0 loads in both the .NET Framework MSBuild of Visual
+          Studio and the .NET SDK MSBuild.
+        tests:
+          - SbomMarkMsbuild_Package_Layout
+          - SbomMarkMsbuild_NuGetPackage_TransitiveConsumer_RunsSbomMarkTask
+
+      - id: SbomMarkMsbuild-System-PackHook
+        title: >-
+          SbomMarkMsbuild shall run the SbomMark task when a project that references the package is packed.
+        tags: [system]
+        justification: |
+          SBOMs are embedded in the package that dotnet pack produces, so the task must run as part of packing,
+          before the package manifest is generated, with no further setup than the package reference.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-Report
+        tests:
+          - SbomMarkMsbuild_NuGetPackage_PackProject_RunsSbomMarkTask
+
+      - id: SbomMarkMsbuild-System-Disable
+        title: SbomMarkMsbuild shall not run the SbomMark task when the SbomMarkEnabled property is false.
+        tags: [system]
+        justification: |
+          A project that references the package, directly or through a shared build file, must be able to turn
+          SBOM generation off without removing the reference.
+        tests:
+          - SbomMarkMsbuild_NuGetPackage_SbomMarkDisabled_SkipsSbomMarkTask

@@ -1,13 +1,13 @@
 ---
-title: Template DotNet Tool User Guide
-subtitle: A .NET Reference Implementation for CLI Tools
+title: SbomMark User Guide
+subtitle: SBOM generation for .NET builds
 author: DEMA Consulting
-description: A .NET Reference Implementation for CLI Tools
+description: User Guide for SbomMark, SBOM generation for .NET builds
 lang: en-US
 keywords:
-  - Template DotNet Tool
+  - SbomMark
   - .NET
-  - Command-Line Tool
+  - SBOM
   - Documentation
-  - Best Practices
+  - CycloneDX
 ---

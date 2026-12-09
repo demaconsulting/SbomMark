@@ -1,11 +1,12 @@
 # Introduction
 
-This document provides the verification design for the Template DotNet Tool, a .NET command-line
-application demonstrating best practices for DEMA Consulting DotNet Tools.
+This document provides the verification design for SbomMark, which generates CycloneDX and SPDX
+software bills of materials during .NET builds. SbomMark is structured as three systems: SbomMarkCore
+(the core library), SbomMarkMsbuild (the MSBuild extension), and SbomMarkTool (the command-line tool).
 
 ## Purpose
 
-The purpose of this document is to describe how each requirement for the Template DotNet Tool is
+The purpose of this document is to describe how each requirement for SbomMark is
 verified. For every software item — system, subsystem, and unit — this document names the
 verification approach, identifies the test scenarios (including boundary conditions and error
 paths), describes what is mocked or stubbed, and maps each requirement to at least one named
@@ -17,7 +18,11 @@ This document covers the verification design for the following software items:
 
 **Local items:**
 
-- **TemplateDotNetTool** — system, subsystem, and unit verification:
+- **SbomMarkCore** — system and unit verification:
+  - **SbomMarkLibrary** — placeholder public type reporting the library version
+- **SbomMarkMsbuild** — system and unit verification:
+  - **SbomMarkTask** — MSBuild task run during `dotnet pack`
+- **SbomMarkTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem
     - **Context** — argument parser and I/O owner
@@ -62,7 +67,10 @@ The test folder structure mirrors the source subsystem breakdown:
 
 ```text
 test/
-└── DemaConsulting.TemplateDotNetTool.Tests/  — unit and integration tests
+├── DemaConsulting.SbomMark.Tests/            — SbomMarkCore unit tests
+├── DemaConsulting.SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)
+├── DemaConsulting.SbomMark.MSBuild.Tests/         — SbomMarkMsbuild unit tests
+└── DemaConsulting.SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests
 ```
 
 ## Companion Artifact Structure
@@ -72,8 +80,9 @@ In-house items have corresponding artifacts in parallel directory trees:
 - Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case)
 - Design docs: `docs/design/{system}/.../{item}.md` (kebab-case)
 - Verification design: `docs/verification/{system}/.../{item}.md` (kebab-case)
-- Source code: `src/{System}/.../{Item}.cs` (PascalCase for C#)
-- Tests: `test/{System}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
+- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#), where `{Project}` is `DemaConsulting.SbomMark`
+  (SbomMarkCore), `DemaConsulting.SbomMark.MSBuild` (SbomMarkMsbuild), or `DemaConsulting.SbomMark.Tool` (SbomMarkTool)
+- Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 
 OTS items have parallel artifacts in:
 
@@ -85,5 +94,5 @@ Review-sets: defined in `.reviewmark.yaml`
 
 ## References
 
-- Template DotNet Tool Software Design Document
-- Template DotNet Tool releases (<https://github.com/demaconsulting/TemplateDotNetTool/releases>)
+- SbomMark Software Design Document
+- SbomMark releases (<https://github.com/demaconsulting/SbomMark/releases>)

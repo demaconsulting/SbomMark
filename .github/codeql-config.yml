@@ -1,7 +1,7 @@
 ---
-# CodeQL configuration for Template DotNet Tool
+# CodeQL configuration for SbomMark
 #
 # Do not scope query filters by path: GitHub ignores file-level scoping, so such a filter disables
 # the query for the whole repository.
 
-name: "Template DotNet Tool CodeQL Config"
+name: "SbomMark CodeQL Config"

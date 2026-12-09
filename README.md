@@ -1,4 +1,4 @@
-# ![TemplateDotNetTool: Starter template for .NET command-line tools][hero]
+# ![SbomMark: SBOM generation for .NET builds][hero]
 
 [![GitHub forks][badge-forks]][link-forks]
 [![GitHub stars][badge-stars]][link-stars]
@@ -17,8 +17,11 @@
      Keep the Features bullets to 8-15 one-line user-visible capabilities, keep this README short, and put
      reference material (options, formats, sample reports) in the user guide, linked from Learn More. -->
 
-DEMA Consulting template project for DotNet Tools, demonstrating best practices for building command-line
-tools with .NET.
+SbomMark generates CycloneDX and SPDX software bills of materials (SBOMs) during .NET builds and embeds them in NuGet
+packages and installers. A core library, an MSBuild extension and a command-line tool share one engine.
+
+> **Early development.** The three packages are scaffolded, but SBOM generation is not implemented yet. The features
+> below marked *planned* are the agreed direction, not current behavior.
 
 The diagram below is a placeholder workflow diagram: replace its TODO boxes (in `docs/images/workflow.svg`,
 then re-render `docs/images/workflow.png`) to show how users prepare inputs, run your tool, get its outputs,
@@ -29,10 +32,14 @@ its outputs, and use them][workflow]
 
 ## Features
 
-Template DotNet Tool provides:
+SbomMark provides:
 
+- 📦 **Three Packages, One Engine**: `DemaConsulting.SbomMark` (core library), `DemaConsulting.SbomMark.MSBuild`
+  (MSBuild extension), and `DemaConsulting.SbomMark.Tool` (the `sbommark` command)
+- 🧾 **CycloneDX and SPDX** (*planned*): Generates CycloneDX 1.6 and SPDX 2.3 JSON natively from one model
+- 🏗️ **SBOMs at Pack Time** (*planned*): Reference the MSBuild package and `dotnet pack` embeds the SBOMs
 - 🧭 **Standard Options**: Handles `--version`, `--help`, `--silent`, `--log`, and `--depth` out of the box
-- 💡 **Built-in Help**: `templatetool help` serves help cards with runnable examples
+- 💡 **Built-in Help**: `sbommark help` serves help cards with runnable examples
 - 🔍 **Help Search**: Finds topics with `help --search` and prints one example with `--example`
 - 🤖 **AI Agent Friendly**: `help --json` returns any help answer as JSON
 - ✅ **Self-Validation**: Built-in tests show that the installed tool works
@@ -45,29 +52,35 @@ Template DotNet Tool provides:
 
 ## Installation
 
-Requires the .NET 10 SDK or later. Install the tool globally using the .NET CLI:
+The command-line tool requires the .NET 10 SDK or later. Install it globally using the .NET CLI:
 
 ```bash
-dotnet tool install -g DemaConsulting.TemplateDotNetTool
+dotnet tool install -g DemaConsulting.SbomMark.Tool
+```
+
+The MSBuild extension is a development dependency: reference it from the project whose package needs SBOMs.
+
+```bash
+dotnet add package DemaConsulting.SbomMark.MSBuild
 ```
 
 ## Getting Started
 
 ```bash
 # Display the banner, the version, or the usage
-templatetool
-templatetool --version
-templatetool --help
+sbommark
+sbommark --version
+sbommark --help
 
 # List the built-in help topics, then read one
-templatetool help
-templatetool help getting-started
+sbommark help
+sbommark help getting-started
 
 # Run the self-validation tests and save the results for a CI test report
-templatetool --validate --results results.trx
+sbommark --validate --results results.trx
 
 # Run quietly and keep the output in a log file
-templatetool --silent --log output.log
+sbommark --silent --log output.log
 ```
 
 The exit code is `0` on success and non-zero for an unknown argument or a failed validation, so the tool works as a CI
@@ -90,8 +103,8 @@ Run the built-in validation tests, and optionally save the results as TRX (`.trx
 the `--version` and `--help` output, so a passing run is evidence that the installed tool works:
 
 ```bash
-templatetool --validate
-templatetool --validate --results results.trx
+sbommark --validate
+sbommark --validate --results results.trx
 ```
 
 ## Documentation
@@ -117,35 +130,35 @@ Copyright (c) DEMA Consulting. Licensed under the MIT License. See [LICENSE][lin
 By contributing to this project, you agree that your contributions will be licensed under the MIT License.
 
 <!-- Image References -->
-[hero]: https://raw.githubusercontent.com/demaconsulting/TemplateDotNetTool/main/docs/images/hero.png
-[workflow]: https://raw.githubusercontent.com/demaconsulting/TemplateDotNetTool/main/docs/images/workflow.png
+[hero]: https://raw.githubusercontent.com/demaconsulting/SbomMark/main/docs/images/hero.png
+[workflow]: https://raw.githubusercontent.com/demaconsulting/SbomMark/main/docs/images/workflow.png
 
 <!-- Badge References -->
-[badge-forks]: https://img.shields.io/github/forks/demaconsulting/TemplateDotNetTool?style=plastic
-[badge-stars]: https://img.shields.io/github/stars/demaconsulting/TemplateDotNetTool?style=plastic
-[badge-contributors]: https://img.shields.io/github/contributors/demaconsulting/TemplateDotNetTool?style=plastic
-[badge-license]: https://img.shields.io/github/license/demaconsulting/TemplateDotNetTool?style=plastic
-[badge-build]: https://img.shields.io/github/actions/workflow/status/demaconsulting/TemplateDotNetTool/build_on_push.yaml?style=plastic
-[badge-quality]: https://sonarcloud.io/api/project_badges/measure?project=demaconsulting_TemplateDotNetTool&metric=alert_status
-[badge-security]: https://sonarcloud.io/api/project_badges/measure?project=demaconsulting_TemplateDotNetTool&metric=security_rating
-[badge-nuget]: https://img.shields.io/nuget/v/DemaConsulting.TemplateDotNetTool?style=plastic
+[badge-forks]: https://img.shields.io/github/forks/demaconsulting/SbomMark?style=plastic
+[badge-stars]: https://img.shields.io/github/stars/demaconsulting/SbomMark?style=plastic
+[badge-contributors]: https://img.shields.io/github/contributors/demaconsulting/SbomMark?style=plastic
+[badge-license]: https://img.shields.io/github/license/demaconsulting/SbomMark?style=plastic
+[badge-build]: https://img.shields.io/github/actions/workflow/status/demaconsulting/SbomMark/build_on_push.yaml?style=plastic
+[badge-quality]: https://sonarcloud.io/api/project_badges/measure?project=demaconsulting_SbomMark&metric=alert_status
+[badge-security]: https://sonarcloud.io/api/project_badges/measure?project=demaconsulting_SbomMark&metric=security_rating
+[badge-nuget]: https://img.shields.io/nuget/v/DemaConsulting.SbomMark.Tool?style=plastic
 
 <!-- Link References -->
-[link-forks]: https://github.com/demaconsulting/TemplateDotNetTool/network/members
-[link-stars]: https://github.com/demaconsulting/TemplateDotNetTool/stargazers
-[link-contributors]: https://github.com/demaconsulting/TemplateDotNetTool/graphs/contributors
-[link-license]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/LICENSE
-[link-build]: https://github.com/demaconsulting/TemplateDotNetTool/actions/workflows/build_on_push.yaml
-[link-quality]: https://sonarcloud.io/dashboard?id=demaconsulting_TemplateDotNetTool
-[link-security]: https://sonarcloud.io/dashboard?id=demaconsulting_TemplateDotNetTool
-[link-nuget]: https://www.nuget.org/packages/DemaConsulting.TemplateDotNetTool
-[link-contributing]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/CONTRIBUTING.md
+[link-forks]: https://github.com/demaconsulting/SbomMark/network/members
+[link-stars]: https://github.com/demaconsulting/SbomMark/stargazers
+[link-contributors]: https://github.com/demaconsulting/SbomMark/graphs/contributors
+[link-license]: https://github.com/demaconsulting/SbomMark/blob/main/LICENSE
+[link-build]: https://github.com/demaconsulting/SbomMark/actions/workflows/build_on_push.yaml
+[link-quality]: https://sonarcloud.io/dashboard?id=demaconsulting_SbomMark
+[link-security]: https://sonarcloud.io/dashboard?id=demaconsulting_SbomMark
+[link-nuget]: https://www.nuget.org/packages/DemaConsulting.SbomMark.Tool
+[link-contributing]: https://github.com/demaconsulting/SbomMark/blob/main/CONTRIBUTING.md
 [link-continuous-compliance]: https://github.com/demaconsulting/ContinuousCompliance
-[link-guide]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/docs/user_guide/introduction.md
-[link-guide-options]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/docs/user_guide/introduction.md#command-line-options
-[link-guide-help]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/docs/user_guide/introduction.md#built-in-help
-[link-guide-validation]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/docs/user_guide/introduction.md#self-validation
-[link-guide-silent]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/docs/user_guide/introduction.md#silent-mode
-[link-guide-logging]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/docs/user_guide/introduction.md#logging
-[link-guide-errors]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/docs/user_guide/introduction.md#error-handling
-[link-guide-examples]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/docs/user_guide/introduction.md#examples
+[link-guide]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md
+[link-guide-options]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#command-line-options
+[link-guide-help]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#built-in-help
+[link-guide-validation]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#self-validation
+[link-guide-silent]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#silent-mode
+[link-guide-logging]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#logging
+[link-guide-errors]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#error-handling
+[link-guide-examples]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#examples

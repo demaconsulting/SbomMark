@@ -10,9 +10,9 @@
 #   pwsh ./build.ps1 -All                      Full local build and all tests
 #   pwsh ./build.ps1 -Changed [-Base <ref>]    Only the test projects affected by the changes since <ref>
 #                                              (default origin/main, else main) plus uncommitted changes
-#   pwsh ./build.ps1 -Project DemaConsulting.TemplateDotNetTool.Tests
+#   pwsh ./build.ps1 -Project DemaConsulting.SbomMark.Tool.Tests
 #                                              Only the test projects affected by the named projects (full or short
-#                                              names: Tests finds DemaConsulting.TemplateDotNetTool.Tests, Core is the
+#                                              names: Tests finds DemaConsulting.SbomMark.Tool.Tests, Core is the
 #                                              core library; -Help lists this repository's names)
 #   pwsh ./build.ps1 -Changed -Property Version=0.0.0-run.123
 #                                              Forward MSBuild properties (-p:Name=Value) to every dotnet build and
@@ -46,10 +46,11 @@
 #   the standard test suite (agents rely on that), and never remove or weaken a test step to make
 #   it pass.
 #
-#   When creating a new tool from this template, the project names need no edit: Get-ProjectGraph
-#   scans the .csproj files under the $ProjectRoots folders. Add a $RuntimeReads entry for each
-#   repository file a test reads at run time, and put any extra build, packaging, or test steps at
-#   the [PROJECT-SPECIFIC] points.
+#   SbomMark specifics: DemaConsulting.SbomMark.MSBuild.PackageTests consume the packed DemaConsulting.SbomMark.MSBuild
+#   package, which bundles the MSBuild task and the core library, so a change to any project under src/
+#   also selects them and packs DemaConsulting.SbomMark.MSBuild into test/packages first. The sample projects under
+#   test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures are inputs of the package tests, not part of the project
+#   graph.
 
 param(
     # Full local build and all tests.
@@ -78,7 +79,7 @@ Import-Module (Join-Path $PSScriptRoot 'scripts/ProjectScripts.psm1') -Force
 
 # [PROJECT-SPECIFIC] Repository files that tests read at run time (through the repository root, not through a
 # project item), mapped to the test project that reads them. Keep in step with the tests. Example:
-#   '^docs/user_guide/tool\.md$' = 'DemaConsulting.TemplateDotNetTool.Tests'
+#   '^docs/user_guide/tool\.md$' = 'DemaConsulting.SbomMark.Tool.Tests'
 $RuntimeReads = [ordered]@{}
 
 # [PROJECT-SPECIFIC] Short -Project names that no resolution rule can derive (exact name, unique dot-segment suffix,
@@ -86,9 +87,13 @@ $RuntimeReads = [ordered]@{}
 #   $ProjectAliases = @{ Ots = 'OtsSoftwareTests'; App = 'DemaConsulting.Foo' }
 $ProjectAliases = @{}
 
-# [PROJECT-SPECIFIC] Folders scanned for projects. List every root once here when projects live outside src/, test/,
-# and tools/ (for example demo, samples, benchmarks); leave out folders of fixture projects that are test inputs.
-$ProjectRoots = @('src', 'test', 'tools')
+# [PROJECT-SPECIFIC] Folders scanned for projects. The sample projects under test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures
+# are inputs of the package tests, so that folder is left out of the scan and its project is added to the graph by
+# hand (see Get-SbomMarkProjectGraph).
+$packageTestsDir = 'test/DemaConsulting.SbomMark.MSBuild.PackageTests'
+$packageTests = 'DemaConsulting.SbomMark.MSBuild.PackageTests'
+$ProjectRoots = @('src', 'tools') + @(Get-ChildItem test -Directory -ErrorAction SilentlyContinue |
+        Where-Object { "test/$($_.Name)" -ne $packageTestsDir } | ForEach-Object { "test/$($_.Name)" })
 
 # Test platform: global.json selects Microsoft.Testing.Platform with "test": { "runner": "Microsoft.Testing.Platform" };
 # otherwise VSTest is used. The platform decides the 'dotnet test' arguments (see Invoke-DotnetTest).
@@ -112,6 +117,38 @@ function Invoke-DotnetTest {
     }
 }
 
+# [PROJECT-SPECIFIC] The project graph of $ProjectRoots plus the package tests project, which is added with its known
+# shape (no project references and no linked files) because its folder is not scanned.
+function Get-SbomMarkProjectGraph {
+    $graph = Get-ProjectGraph -Root $ProjectRoots
+    $graph[$packageTests] = [pscustomobject]@{
+        Name       = $packageTests
+        Path       = "$packageTestsDir/$packageTests.csproj"
+        Directory  = $packageTestsDir
+        References = @()
+        Links      = @()
+    }
+    return $graph
+}
+
+# [PROJECT-SPECIFIC] The package tests consume the packed DemaConsulting.SbomMark.MSBuild package; pack it into test/packages and
+# expose that folder to the tests.
+function Invoke-PackageBuild {
+    param([switch]$NoBuild)
+
+    Write-Host "Packing DemaConsulting.SbomMark.MSBuild..."
+    $packagesDir = Join-Path $PSScriptRoot 'test/packages'
+    Remove-Item (Join-Path $packagesDir 'DemaConsulting.SbomMark.MSBuild.*') -ErrorAction SilentlyContinue
+    $packArgs = @('--configuration', 'Release', '--output', $packagesDir)
+    if ($NoBuild) { $packArgs += '--no-build' }
+    dotnet pack src/DemaConsulting.SbomMark.MSBuild/DemaConsulting.SbomMark.MSBuild.csproj @packArgs @PropertyArgs
+    $packed = $LASTEXITCODE -eq 0
+
+    # Expose the packages directory to the package tests
+    $env:SBOMMARK_TEST_PACKAGES_DIR = $packagesDir
+    return $packed
+}
+
 # ==============================================================================
 # USAGE AND SCOPE VALIDATION
 # ==============================================================================
@@ -129,8 +166,8 @@ function Show-Usage {
             '-Help'                  = 'Print this text and exit 0.'
         }) `
         -ChecksLabel 'Projects and aliases (-Project names; short names such as Core or Tests also work)' `
-        -Checks @(try { Get-ProjectNameList (Get-ProjectGraph -Root $ProjectRoots) $ProjectAliases } catch { }) `
-        -Examples @('-Changed', '-Project DemaConsulting.TemplateDotNetTool', '-Changed -DryRun', '-Changed -Property Version=0.0.0-run.123', '-All')
+        -Checks @(try { Get-ProjectNameList (Get-SbomMarkProjectGraph) $ProjectAliases } catch { }) `
+        -Examples @('-Changed', '-Project DemaConsulting.SbomMark.Tool', '-Changed -DryRun', '-Changed -Property Version=0.0.0-run.123', '-All')
 }
 
 if ($Help) { Show-Usage; exit 0 }
@@ -161,7 +198,7 @@ $buildError = $false
 
 $scoped = $false
 if (-not $All) {
-    $graph = Get-ProjectGraph -Root $ProjectRoots
+    $graph = Get-SbomMarkProjectGraph
     $selected = [System.Collections.Generic.HashSet[string]]::new()
     $fullReason = $null
 
@@ -196,6 +233,12 @@ if (-not $All) {
     } else {
         Expand-ReferencingProjects -Graph $graph -Selected $selected
 
+        # [PROJECT-SPECIFIC] The package tests consume the packed package, which bundles the MSBuild task and the
+        # core library, so a change to any selected src/ project selects them too
+        if (@($graph.Values | Where-Object { $selected.Contains($_.Name) -and $_.Directory -like 'src/*' }).Count -gt 0) {
+            [void]$selected.Add($packageTests)
+        }
+
         # Test projects are built and tested; other leaf projects (tools/) are built only
         $tests = @($graph.Values | Where-Object { $selected.Contains($_.Name) -and $_.Directory -like 'test/*' })
         $tools = @($graph.Values | Where-Object { $selected.Contains($_.Name) -and $_.Directory -like 'tools/*' })
@@ -222,6 +265,13 @@ if (-not $All) {
             Write-Host "Building $($entry.Name)..."
             dotnet build $entry.Path --configuration Release @PropertyArgs
             if ($LASTEXITCODE -ne 0) { $buildError = $true }
+        }
+
+        if (-not $buildError) {
+            # [PROJECT-SPECIFIC] Pack DemaConsulting.SbomMark.MSBuild before the package tests run
+            if ($tests | Where-Object { $_.Name -eq $packageTests }) {
+                if (-not (Invoke-PackageBuild)) { $buildError = $true }
+            }
         }
 
         if (-not $buildError) {
@@ -255,6 +305,11 @@ if (-not $scoped) {
         if ($LASTEXITCODE -ne 0) { $buildError = $true; $failedStep = 'build' }
     }
 
+    # [PROJECT-SPECIFIC] Pack DemaConsulting.SbomMark.MSBuild for the package tests (the tests read test/packages)
+    if (-not $buildError) {
+        if (-not (Invoke-PackageBuild -NoBuild)) { $buildError = $true; $failedStep = 'pack' }
+    }
+
     if (-not $buildError) {
         Write-Host "Running tests..."
         Invoke-DotnetTest
@@ -262,11 +317,8 @@ if (-not $scoped) {
     } elseif ($failedStep -eq 'restore') {
         Write-Host "Skipping build and tests: restore failed."
     } else {
-        Write-Host "Skipping tests: the build failed."
+        Write-Host "Skipping tests: the $failedStep failed."
     }
-
-    # [PROJECT-SPECIFIC] Add additional build steps here (e.g., packaging, publishing).
-    # Guard steps that depend on the build with: if (-not $buildError) { ... }
 }
 
 if (-not $buildError) {

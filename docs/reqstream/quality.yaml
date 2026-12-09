@@ -1,5 +1,5 @@
 ---
-# Quality/process requirements grouping TemplateDotNetTool's use of off-the-shelf
+# Quality/process requirements grouping SbomMark's use of off-the-shelf
 # (OTS) process tooling. These requirements exist so that OTS-derived requirements
 # (which describe capabilities the repository's build/quality pipeline relies on
 # from third-party tools, not user-visible tool functionality) are not reported
@@ -16,8 +16,8 @@ sections:
           to the quality root so they participate in orphan detection without being
           falsely reported as disconnected from tool functionality.
         children:
-          - Template-OTS-xUnit-Execute
-          - Template-OTS-xUnit-Report
+          - SbomMark-OTS-xUnit-Execute
+          - SbomMark-OTS-xUnit-Report
 
       - id: Quality-BuildIntegrity
         title: >-
@@ -31,8 +31,8 @@ sections:
           orphan detection without being falsely reported as disconnected from
           tool functionality.
         children:
-          - Template-OTS-BuildMark
-          - Template-OTS-VersionMark
+          - SbomMark-OTS-BuildMark
+          - SbomMark-OTS-VersionMark
 
       - id: Quality-StaticAnalysis
         title: >-
@@ -47,10 +47,10 @@ sections:
           detection without being falsely reported as disconnected from tool
           functionality.
         children:
-          - Template-OTS-SarifMark
-          - Template-OTS-SarifMark-Enforcement
-          - Template-OTS-SonarMark
-          - Template-OTS-SonarScanner-Analysis
+          - SbomMark-OTS-SarifMark
+          - SbomMark-OTS-SarifMark-Enforcement
+          - SbomMark-OTS-SonarMark
+          - SbomMark-OTS-SonarScanner-Analysis
 
       - id: Quality-PeerReview
         title: The repository shall rely on ReviewMark to enforce peer-review tracking and reporting.
@@ -61,10 +61,10 @@ sections:
           requirements to the quality root so they participate in orphan detection
           without being falsely reported as disconnected from tool functionality.
         children:
-          - Template-OTS-ReviewMark
-          - Template-OTS-ReviewMark-Enforce
-          - Template-OTS-ReviewMark-Elaborate
-          - Template-OTS-ReviewMark-Lint
+          - SbomMark-OTS-ReviewMark
+          - SbomMark-OTS-ReviewMark-Enforce
+          - SbomMark-OTS-ReviewMark-Elaborate
+          - SbomMark-OTS-ReviewMark-Lint
 
       - id: Quality-DocumentationGeneration
         title: >-
@@ -78,9 +78,9 @@ sections:
           orphan detection without being falsely reported as disconnected from tool
           functionality.
         children:
-          - Template-OTS-Pandoc
-          - Template-OTS-WeasyPrint
-          - Template-OTS-CanvasNet-PandocFilter
+          - SbomMark-OTS-Pandoc
+          - SbomMark-OTS-WeasyPrint
+          - SbomMark-OTS-CanvasNet-PandocFilter
 
       - id: Quality-RequirementsTraceability
         title: >-
@@ -94,8 +94,8 @@ sections:
           root so they participate in orphan detection without being falsely
           reported as disconnected from tool functionality.
         children:
-          - Template-OTS-ReqStream
-          - Template-OTS-FileAssert
+          - SbomMark-OTS-ReqStream
+          - SbomMark-OTS-FileAssert
 
       - id: Quality-SoftwareStructureModeling
         title: The repository shall rely on SysML2Tools to lint and render software-structure models.
@@ -107,8 +107,8 @@ sections:
           detection without being falsely reported as disconnected from tool
           functionality.
         children:
-          - Template-OTS-SysML2Tools-Lint
-          - Template-OTS-SysML2Tools-Render
+          - SbomMark-OTS-SysML2Tools-Lint
+          - SbomMark-OTS-SysML2Tools-Render
 
       - id: Quality-Linting
         title: >-
@@ -128,8 +128,8 @@ sections:
           requirements to the quality root so they participate in orphan detection
           without being falsely reported as disconnected from tool functionality.
         children:
-          - Template-OTS-YamlLint-Lint
-          - Template-OTS-YamlLint-Fix
-          - Template-OTS-LintMark-Lint
-          - Template-OTS-LintMark-Fix
-          - Template-OTS-TextLint-SpellCheck
+          - SbomMark-OTS-YamlLint-Lint
+          - SbomMark-OTS-YamlLint-Fix
+          - SbomMark-OTS-LintMark-Lint
+          - SbomMark-OTS-LintMark-Fix
+          - SbomMark-OTS-TextLint-SpellCheck

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Transitive fixture: a library that references the SbomMark MSBuild extension and, unlike a normal
+       development-dependency reference, lets its buildTransitive assets flow to the projects that reference it
+       (NuGet's usual default for PrivateAssets). The tests replace the 0.0.0 version with the version of the
+       package under test. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="contentfiles;analyzers;build" />
+  </ItemGroup>
+
+</Project>

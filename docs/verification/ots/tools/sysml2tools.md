@@ -23,20 +23,19 @@ assertions on its actual pipeline output:
   `render` commands work correctly in isolation, but does not prove they were actually invoked
   successfully against this project's real model.
 - **Lint pipeline evidence**: `lint.ps1` runs `dotnet sysml2tools lint --strict-unresolved 'docs/sysml2/**/*.sysml'`
-  against the actual TemplateDotNetTool model and fails the build on any syntax or reference error.
+  against the actual SbomMark model and fails the build on any syntax or reference error.
   A build failure here is direct evidence that lint did not pass against the real model; a
   successful build is direct evidence that it did.
-- **Render pipeline evidence**: The build-docs job runs `dotnet sysml2tools render` to produce one
-  SVG file per declared view under `docs/design/generated/`, immediately before Pandoc compiles
-  `docs/design/*.md` (which embed those SVG files by filename) and WeasyPrint renders the result to
-  PDF. A missing SVG does **not** fail the Pandoc/WeasyPrint build - the compiled HTML/PDF simply
-  omits the diagram silently - so a successful Pandoc/WeasyPrint build is not sufficient evidence
-  that render succeeded. Instead, `SysML2Tools_DesignDiagramsSvg` is a FileAssert test that runs
-  immediately after the render step and directly asserts that each expected SVG file
-  (`SoftwareStructureView.svg`, `TemplateDotNetToolView.svg`, `CliView.svg`, `SelfTestView.svg`,
+- **Render pipeline evidence**: The build-docs job runs `dotnet sysml2tools render` to produce one SVG file per declared
+  view under `docs/design/generated/`, immediately before Pandoc compiles `docs/design/*.md` (which embed those SVG
+  files by filename) and WeasyPrint renders the result to PDF. A missing SVG does **not** fail the Pandoc/WeasyPrint
+  build - the compiled HTML/PDF simply omits the diagram silently - so a successful Pandoc/WeasyPrint build is not
+  sufficient evidence that render succeeded. Instead, `SysML2Tools_DesignDiagramsSvg` is a FileAssert test that runs
+  immediately after the render step and directly asserts that each expected SVG file (`SoftwareStructureView.svg`,
+  `SbomMarkCoreView.svg`, `SbomMarkMsbuildView.svg`, `SbomMarkToolView.svg`, `CliView.svg`, `SelfTestView.svg`,
   `UtilitiesView.svg`, `ToolchainView.svg`) exists in `docs/design/generated/`, has a non-trivial size, and is
-  well-formed XML with an `<svg>` root element. This is the only evidence that render actually
-  produced the required diagrams against the real model.
+  well-formed XML with an `<svg>` root element. This is the only evidence that render actually produced the required
+  diagrams against the real model.
 
 ### Test Scenarios
 
@@ -48,7 +47,7 @@ and a known-bad model fixture as part of its built-in self-test suite.
 **Expected**: Exits 0 with no reported syntax or reference errors for the valid fixture, and
 correctly reports an error for the invalid fixture.
 
-**Requirement coverage**: `Template-OTS-SysML2Tools-Lint`.
+**Requirement coverage**: `SbomMark-OTS-SysML2Tools-Lint`.
 
 #### SysML2Tools_RenderSvgSelfTest
 
@@ -57,7 +56,7 @@ against a known-good model fixture as part of its built-in self-test suite.
 
 **Expected**: Exits 0 and produces a non-empty SVG file for the fixture's declared view.
 
-**Requirement coverage**: `Template-OTS-SysML2Tools-Render`.
+**Requirement coverage**: `SbomMark-OTS-SysML2Tools-Render`.
 
 #### SysML2Tools_DesignDiagramsSvg
 
@@ -69,7 +68,7 @@ element.
 **Expected**: FileAssert exits 0, proving render produced every declared view's diagram against the
 real model - not just the self-test's fixture.
 
-**Requirement coverage**: `Template-OTS-SysML2Tools-Render`.
+**Requirement coverage**: `SbomMark-OTS-SysML2Tools-Render`.
 
 ### Acceptance Criteria
 

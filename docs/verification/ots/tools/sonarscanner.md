@@ -23,4 +23,4 @@ SonarCloud.
 
 **Expected**: Exactly one file exists and it contains `ceTaskId=`.
 
-**Requirement coverage**: `Template-OTS-SonarScanner-Analysis`.
+**Requirement coverage**: `SbomMark-OTS-SonarScanner-Analysis`.

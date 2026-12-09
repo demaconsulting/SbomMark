@@ -5,7 +5,7 @@ Requirements for this OTS item are defined in the TestResults OTS Software Requi
 
 ### Required Functionality
 
-TestResults (`Template-OTS-TestResults-Trx` and `Template-OTS-TestResults-JUnit`) shall serialize
+TestResults (`SbomMark-OTS-TestResults-Trx` and `SbomMark-OTS-TestResults-JUnit`) shall serialize
 the self-validation results of the tool to TRX and JUnit XML files.
 
 ### Verification Approach
@@ -18,8 +18,8 @@ check the files it writes, in-process and through the built tool. The package is
 
 **TRX Results**: A self-validation run with a `.trx` results path writes a TRX test run. This
 scenario is tested by `Validation_Run_WithTrxResultsFile_WritesTrxFile` and
-`TemplateDotNetTool_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
+`SbomMarkTool_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
 
 **JUnit Results**: A self-validation run with a `.xml` results path writes a JUnit document. This
 scenario is tested by `Validation_Run_WithXmlResultsFile_WritesXmlFile` and
-`TemplateDotNetTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.
+`SbomMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.

@@ -8,7 +8,7 @@ sections:
     sections:
       - title: YamlLint Requirements
         requirements:
-          - id: Template-OTS-YamlLint-Lint
+          - id: SbomMark-OTS-YamlLint-Lint
             title: YamlLint shall report YAML files that violate the rules configured in .yamllint.yaml.
             justification: |
               DemaConsulting.YamlLint.Tool checks every YAML file of the repository (workflows,
@@ -20,7 +20,7 @@ sections:
               - YamlLintTool_LintAcceptsCleanFile
               - YamlLintTool_LintHonorsConfiguration
 
-          - id: Template-OTS-YamlLint-Fix
+          - id: SbomMark-OTS-YamlLint-Fix
             title: YamlLint shall repair fixable YAML formatting problems in place.
             justification: |
               fix.ps1, run locally by developers before submitting a change (CI does not run it),

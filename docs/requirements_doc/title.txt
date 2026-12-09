@@ -1,13 +1,13 @@
 ---
-title: Template DotNet Tool Requirements
-subtitle: Requirements Specification for the Template DotNet Tool
+title: SbomMark Requirements
+subtitle: Requirements Specification for SbomMark
 author: DEMA Consulting
-description: Requirements Specification for the Template DotNet Tool
+description: Requirements Specification for SbomMark
 lang: en-US
 keywords:
-  - Template DotNet Tool
+  - SbomMark
   - Requirements
   - Specification
   - .NET
-  - Command-Line Tool
+  - SBOM
 ---

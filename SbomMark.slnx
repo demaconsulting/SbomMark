@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj" />
+    <Project Path="src/DemaConsulting.SbomMark.MSBuild/DemaConsulting.SbomMark.MSBuild.csproj" />
+    <Project Path="src/DemaConsulting.SbomMark.Tool/DemaConsulting.SbomMark.Tool.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/DemaConsulting.SbomMark.Tests/DemaConsulting.SbomMark.Tests.csproj" />
+    <Project Path="test/DemaConsulting.SbomMark.MSBuild.PackageTests/DemaConsulting.SbomMark.MSBuild.PackageTests.csproj" />
+    <Project Path="test/DemaConsulting.SbomMark.MSBuild.Tests/DemaConsulting.SbomMark.MSBuild.Tests.csproj" />
+    <Project Path="test/DemaConsulting.SbomMark.Tool.Tests/DemaConsulting.SbomMark.Tool.Tests.csproj" />
+  </Folder>
+</Solution>

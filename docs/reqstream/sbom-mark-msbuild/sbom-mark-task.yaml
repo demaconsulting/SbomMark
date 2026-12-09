@@ -1,0 +1,20 @@
+---
+# Software Unit Requirements for the SbomMarkTask Class
+#
+# The SbomMarkTask class is the MSBuild task that generates the SBOMs of a project during dotnet pack. In the
+# scaffold it reports that SBOM generation is not implemented yet.
+
+sections:
+  - title: SbomMarkMsbuild Requirements
+    sections:
+      - title: SbomMarkTask Unit Requirements
+        requirements:
+          - id: SbomMarkMsbuild-SbomMarkTask-Report
+            title: >-
+              The SbomMarkTask class shall report, with the core library version, that SBOM generation for the
+              project is not implemented yet, and succeed.
+            justification: |
+              Until SBOM generation is implemented, the task must not fail the build of a project that references the
+              package, and the build log must show that the task ran and which core library it used.
+            tests:
+              - SbomMarkTask_Execute_ProjectNameSet_ReportsNotImplemented

@@ -8,7 +8,7 @@ sections:
     sections:
       - title: ReqStream Requirements
         requirements:
-          - id: Template-OTS-ReqStream
+          - id: SbomMark-OTS-ReqStream
             title: >-
               ReqStream shall enforce that every requirement is linked to passing test evidence and is
               reachable from a root requirement.
