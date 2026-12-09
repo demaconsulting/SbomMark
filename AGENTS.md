@@ -11,17 +11,17 @@
 - **description**: TODO — full project description, may be multiple sentences
 - **languages**: TODO — programming languages used (e.g., `C#`, `C++`)
 - **technologies**: TODO — key technologies and frameworks (e.g., `.NET`, `CMake`)
-- **packages**: NuGet package `DemaConsulting.TemplateDotNetTool` (a .NET tool, `PackAsTool`); tool command
-  `templatetool`
+- **packages**: NuGet package `DemaConsulting.SbomMark.Tool` (a .NET tool, `PackAsTool`); tool command
+  `sbommark`
 - **dotnet**: targets `net10.0` and `net11.0` (`RollForward` `LatestMajor`); users need .NET 10 or later
 - **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`), multi-targeted `net10.0` and
-  `net11.0`, in `test/DemaConsulting.TemplateDotNetTool.Tests/`; main files `IntegrationTests.cs` (system tests),
+  `net11.0`, in `test/SbomMark.Tool.Tests/`; main files `IntegrationTests.cs` (system tests),
   `Cli/CliSubsystemTests.cs`, `SelfTest/SelfTestSubsystemTests.cs`, `Utilities/UtilitiesSubsystemTests.cs`
   (subsystem tests), and `ProgramTests.cs`, `Cli/ContextTests.cs`, `Cli/HelpCommandTests.cs`,
   `SelfTest/ValidationTests.cs`, `Utilities/PathHelpersTests.cs` (unit tests)
-- **naming**: requirement IDs `Template-{Item}-{Feature}` (e.g., `Template-System-Version`,
-  `Template-Cli-Log`, `Template-Context-InvalidArgs`, `Template-OTS-HelpCards-Testing`); test names
-  `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix `TemplateDotNetTool` (system),
+- **naming**: requirement IDs `SbomMarkTool-{Item}-{Feature}` (e.g., `SbomMarkTool-System-Version`,
+  `SbomMarkTool-Cli-Log`, `SbomMarkTool-Context-InvalidArgs`, `SbomMark-OTS-HelpCards-Testing`); test names
+  `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix `SbomMark` (system),
   `{Subsystem}Subsystem` (e.g., `CliSubsystem`), or the class name (unit, e.g., `Context`)
 
 # Project Structure

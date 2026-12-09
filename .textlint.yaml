@@ -59,7 +59,7 @@ words:
   - slnx
   - snupkg
   - sonarscanner
-  - templatetool
+  - sbommark
   - thirdparty
   - unidirectionality
   - venv

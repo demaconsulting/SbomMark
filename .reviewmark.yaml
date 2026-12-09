@@ -26,7 +26,7 @@ needs-review:
 # and an index.json before enforcement (--enforce flag) can be enabled in the pipeline.
 evidence-source:
   type: url
-  location: https://raw.githubusercontent.com/demaconsulting/TemplateDotNetTool/reviews/index.json
+  location: https://raw.githubusercontent.com/demaconsulting/SbomMark/reviews/index.json
 
 # Context included for all reviews.
 context:
@@ -46,7 +46,7 @@ reviews:
 
   # Decomposition Review (only one per repository)
   - id: Decomposition
-    title: Review that TemplateDotNetTool Decomposition Addresses the Stated Purpose
+    title: Review that SbomMark Decomposition Addresses the Stated Purpose
     context:
       - README.md
       - "docs/user_guide/**/*.md"
@@ -56,142 +56,142 @@ reviews:
       - docs/design/introduction.md
       - "docs/sysml2/**/*.sysml"
 
-  # TemplateTool - Specials
-  - id: TemplateTool-Architecture
-    title: Review that TemplateDotNetTool Architecture Satisfies Requirements
+  # SbomMarkTool - Specials
+  - id: SbomMarkTool-Architecture
+    title: Review that SbomMarkTool Architecture Satisfies Requirements
     context:
       - README.md
       - "docs/user_guide/**/*.md"
     paths:
-      - "docs/reqstream/template-dot-net-tool.yaml"
+      - "docs/reqstream/sbom-mark-tool.yaml"
       - "docs/design/introduction.md"
-      - "docs/design/template-dot-net-tool.md"
+      - "docs/design/sbom-mark-tool.md"
       - "docs/verification/introduction.md"
-      - "docs/verification/template-dot-net-tool.md"
+      - "docs/verification/sbom-mark-tool.md"
       - "test/**/IntegrationTests.cs"
 
-  - id: TemplateTool-Design
-    title: Review that TemplateDotNetTool Design is Consistent and Complete
+  - id: SbomMarkTool-Design
+    title: Review that SbomMarkTool Design is Consistent and Complete
     context:
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/reqstream/sbom-mark-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/platform-requirements.yaml"
+      - "docs/reqstream/sbom-mark-tool/platform-requirements.yaml"
       - "docs/design/introduction.md"
-      - "docs/design/template-dot-net-tool/**/*.md"
+      - "docs/design/sbom-mark-tool/**/*.md"
       - "docs/design/ots.md"
       - "docs/verification/ots.md"
 
-  - id: TemplateTool-AllRequirements
-    title: Review that All TemplateDotNetTool Requirements are Complete
+  - id: SbomMarkTool-AllRequirements
+    title: Review that All SbomMarkTool Requirements are Complete
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/**/*.yaml"
+      - "docs/reqstream/sbom-mark-tool/**/*.yaml"
 
-  # TemplateTool - Program
-  - id: TemplateTool-Program
-    title: Review that TemplateDotNetTool Program Implementation is Correct
+  # SbomMarkTool - Program
+  - id: SbomMarkTool-Program
+    title: Review that SbomMarkTool Program Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/program.yaml"
-      - "docs/design/template-dot-net-tool/program.md"
-      - "docs/verification/template-dot-net-tool/program.md"
+      - "docs/reqstream/sbom-mark-tool/program.yaml"
+      - "docs/design/sbom-mark-tool/program.md"
+      - "docs/verification/sbom-mark-tool/program.md"
       - "src/**/Program.cs"
       - "test/**/ProgramTests.cs"
 
-  # TemplateTool - Cli
-  - id: TemplateTool-Cli
-    title: Review that TemplateDotNetTool Cli Satisfies Subsystem Requirements
+  # SbomMarkTool - Cli
+  - id: SbomMarkTool-Cli
+    title: Review that SbomMarkTool Cli Satisfies Subsystem Requirements
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/cli.yaml"
-      - "docs/design/template-dot-net-tool/cli.md"
-      - "docs/verification/template-dot-net-tool/cli.md"
+      - "docs/reqstream/sbom-mark-tool/cli.yaml"
+      - "docs/design/sbom-mark-tool/cli.md"
+      - "docs/verification/sbom-mark-tool/cli.md"
       - "test/**/Cli/CliSubsystemTests.cs"
 
-  - id: TemplateTool-Cli-Context
-    title: Review that TemplateDotNetTool Cli Context Implementation is Correct
+  - id: SbomMarkTool-Cli-Context
+    title: Review that SbomMarkTool Cli Context Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
-      - docs/design/template-dot-net-tool/cli.md
-      - docs/reqstream/template-dot-net-tool/cli.yaml
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/cli.md
+      - docs/reqstream/sbom-mark-tool/cli.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/cli/context.yaml"
-      - "docs/design/template-dot-net-tool/cli/context.md"
-      - "docs/verification/template-dot-net-tool/cli/context.md"
+      - "docs/reqstream/sbom-mark-tool/cli/context.yaml"
+      - "docs/design/sbom-mark-tool/cli/context.md"
+      - "docs/verification/sbom-mark-tool/cli/context.md"
       - "src/**/Cli/Context.cs"
       - "test/**/Cli/ContextTests.cs"
 
-  - id: TemplateTool-Cli-HelpCommand
-    title: Review that TemplateDotNetTool Cli HelpCommand Implementation is Correct
+  - id: SbomMarkTool-Cli-HelpCommand
+    title: Review that SbomMarkTool Cli HelpCommand Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
-      - docs/design/template-dot-net-tool/cli.md
-      - docs/reqstream/template-dot-net-tool/cli.yaml
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/cli.md
+      - docs/reqstream/sbom-mark-tool/cli.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/cli/help-command.yaml"
-      - "docs/design/template-dot-net-tool/cli/help-command.md"
-      - "docs/verification/template-dot-net-tool/cli/help-command.md"
+      - "docs/reqstream/sbom-mark-tool/cli/help-command.yaml"
+      - "docs/design/sbom-mark-tool/cli/help-command.md"
+      - "docs/verification/sbom-mark-tool/cli/help-command.md"
       - "src/**/Cli/HelpCommand.cs"
       - "src/**/Help/**"
       - "test/**/Cli/HelpCommandTests.cs"
 
-  # TemplateTool - SelfTest
-  - id: TemplateTool-SelfTest
-    title: Review that TemplateDotNetTool SelfTest Satisfies Subsystem Requirements
+  # SbomMarkTool - SelfTest
+  - id: SbomMarkTool-SelfTest
+    title: Review that SbomMarkTool SelfTest Satisfies Subsystem Requirements
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/self-test.yaml"
-      - "docs/design/template-dot-net-tool/self-test.md"
-      - "docs/verification/template-dot-net-tool/self-test.md"
+      - "docs/reqstream/sbom-mark-tool/self-test.yaml"
+      - "docs/design/sbom-mark-tool/self-test.md"
+      - "docs/verification/sbom-mark-tool/self-test.md"
       - "test/**/SelfTest/SelfTestSubsystemTests.cs"
 
-  - id: TemplateTool-SelfTest-Validation
-    title: Review that TemplateDotNetTool SelfTest Validation Implementation is Correct
+  - id: SbomMarkTool-SelfTest-Validation
+    title: Review that SbomMarkTool SelfTest Validation Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
-      - docs/design/template-dot-net-tool/self-test.md
-      - docs/reqstream/template-dot-net-tool/self-test.yaml
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/self-test.md
+      - docs/reqstream/sbom-mark-tool/self-test.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/self-test/validation.yaml"
-      - "docs/design/template-dot-net-tool/self-test/validation.md"
-      - "docs/verification/template-dot-net-tool/self-test/validation.md"
+      - "docs/reqstream/sbom-mark-tool/self-test/validation.yaml"
+      - "docs/design/sbom-mark-tool/self-test/validation.md"
+      - "docs/verification/sbom-mark-tool/self-test/validation.md"
       - "src/**/SelfTest/Validation.cs"
       - "test/**/SelfTest/ValidationTests.cs"
 
-  # TemplateTool - Utilities
-  - id: TemplateTool-Utilities
-    title: Review that TemplateDotNetTool Utilities Satisfies Subsystem Requirements
+  # SbomMarkTool - Utilities
+  - id: SbomMarkTool-Utilities
+    title: Review that SbomMarkTool Utilities Satisfies Subsystem Requirements
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/utilities.yaml"
-      - "docs/design/template-dot-net-tool/utilities.md"
-      - "docs/verification/template-dot-net-tool/utilities.md"
+      - "docs/reqstream/sbom-mark-tool/utilities.yaml"
+      - "docs/design/sbom-mark-tool/utilities.md"
+      - "docs/verification/sbom-mark-tool/utilities.md"
       - "test/**/Utilities/UtilitiesSubsystemTests.cs"
 
-  - id: TemplateTool-Utilities-PathHelpers
-    title: Review that TemplateDotNetTool Utilities PathHelpers Implementation is Correct
+  - id: SbomMarkTool-Utilities-PathHelpers
+    title: Review that SbomMarkTool Utilities PathHelpers Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
-      - docs/design/template-dot-net-tool/utilities.md
-      - docs/reqstream/template-dot-net-tool/utilities.yaml
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/utilities.md
+      - docs/reqstream/sbom-mark-tool/utilities.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/utilities/path-helpers.yaml"
-      - "docs/design/template-dot-net-tool/utilities/path-helpers.md"
-      - "docs/verification/template-dot-net-tool/utilities/path-helpers.md"
+      - "docs/reqstream/sbom-mark-tool/utilities/path-helpers.yaml"
+      - "docs/design/sbom-mark-tool/utilities/path-helpers.md"
+      - "docs/verification/sbom-mark-tool/utilities/path-helpers.md"
       - "src/**/Utilities/PathHelpers.cs"
       - "test/**/Utilities/PathHelpersTests.cs"
 

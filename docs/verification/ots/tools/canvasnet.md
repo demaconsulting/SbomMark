@@ -22,7 +22,7 @@ checks each generated document.
 
 **Expected**: The diagram blocks of the document are rendered.
 
-**Requirement coverage**: `Template-OTS-CanvasNet-PandocFilter`.
+**Requirement coverage**: `SbomMark-OTS-CanvasNet-PandocFilter`.
 
 #### CanvasNetTool_RenderMermaid
 
@@ -30,7 +30,7 @@ checks each generated document.
 
 **Expected**: The diagram is rendered.
 
-**Requirement coverage**: `Template-OTS-CanvasNet-PandocFilter`.
+**Requirement coverage**: `SbomMark-OTS-CanvasNet-PandocFilter`.
 
 #### CanvasNetTool_RenderSvg
 
@@ -38,4 +38,4 @@ checks each generated document.
 
 **Expected**: A valid SVG is written.
 
-**Requirement coverage**: `Template-OTS-CanvasNet-PandocFilter`.
+**Requirement coverage**: `SbomMark-OTS-CanvasNet-PandocFilter`.

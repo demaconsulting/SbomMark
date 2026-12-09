@@ -8,7 +8,7 @@ its outputs, and use them](workflow.svg)
 
 ## Purpose
 
-Template DotNet Tool is a demonstration project that showcases best practices for DEMA
+SbomMark is a demonstration project that showcases best practices for DEMA
 Consulting DotNet Tools.
 
 ## Scope
@@ -17,7 +17,7 @@ This user guide covers:
 
 - Installation instructions
 - Usage examples for common tasks
-- The built-in `templatetool help` command
+- The built-in `sbommark help` command
 - Command-line options reference
 - Practical examples for various scenarios
 
@@ -43,7 +43,7 @@ compliance evidence is generated automatically on every CI run.
 Install the tool globally using the .NET CLI:
 
 ```bash
-dotnet tool install -g DemaConsulting.TemplateDotNetTool
+dotnet tool install -g DemaConsulting.SbomMark.Tool
 ```
 
 # Usage
@@ -53,7 +53,7 @@ dotnet tool install -g DemaConsulting.TemplateDotNetTool
 Display the tool version:
 
 ```bash
-templatetool --version
+sbommark --version
 ```
 
 ## Default Behavior
@@ -61,7 +61,7 @@ templatetool --version
 When invoked with no arguments, the tool displays the banner and copyright notice:
 
 ```bash
-templatetool
+sbommark
 ```
 
 ## Display Help
@@ -69,7 +69,7 @@ templatetool
 Display usage information:
 
 ```bash
-templatetool --help
+sbommark --help
 ```
 
 The usage information ends with a pointer to the built-in help.
@@ -80,8 +80,8 @@ The `help` command prints help topics that explain each task with worked example
 for AI agents that have only the installed tool. List the topics, then print one with its examples:
 
 ```bash
-templatetool help
-templatetool help getting-started
+sbommark help
+sbommark help getting-started
 ```
 
 Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and
@@ -91,7 +91,7 @@ code 2 after printing a hint for an unknown topic or a wrong help argument.
 
 ## Self-Validation
 
-Self-validation produces a report demonstrating that Template DotNet Tool is functioning
+Self-validation produces a report demonstrating that SbomMark is functioning
 correctly. This is useful in regulated industries where tool validation evidence is required.
 
 ### Running Validation
@@ -99,13 +99,13 @@ correctly. This is useful in regulated industries where tool validation evidence
 To perform self-validation:
 
 ```bash
-templatetool --validate
+sbommark --validate
 ```
 
 To save validation results to a file:
 
 ```bash
-templatetool --validate --results results.trx
+sbommark --validate --results results.trx
 ```
 
 The `--result` option is an accepted alias for `--results`.
@@ -123,7 +123,7 @@ This is useful when embedding the validation report into a larger markdown docum
 
 ```bash
 # Embed validation at heading level 2
-templatetool --validate --depth 2
+sbommark --validate --depth 2
 ```
 
 ### Validation Report
@@ -134,7 +134,7 @@ The validation report contains the tool version, machine name, operating system 
 Example validation report:
 
 ```text
-# DEMA Consulting Template DotNet Tool
+# DEMA Consulting SbomMark
 
 | Information         | Value                                              |
 | :------------------ | :------------------------------------------------- |
@@ -144,8 +144,8 @@ Example validation report:
 | DotNet Runtime      | .NET 10.0.0                                        |
 | Time Stamp          | 2024-01-15 10:30:00 UTC                            |
 
-✓ TemplateTool_VersionDisplay - Passed
-✓ TemplateTool_HelpDisplay - Passed
+✓ SbomMarkTool_VersionDisplay - Passed
+✓ SbomMarkTool_HelpDisplay - Passed
 
 Total Tests: 2
 Passed: 2
@@ -156,15 +156,15 @@ Failed: 0
 
 Each test proves specific functionality works correctly:
 
-- **`TemplateTool_VersionDisplay`** - `--version` outputs a valid version string.
-- **`TemplateTool_HelpDisplay`** - `--help` outputs usage and options information.
+- **`SbomMarkTool_VersionDisplay`** - `--version` outputs a valid version string.
+- **`SbomMarkTool_HelpDisplay`** - `--help` outputs usage and options information.
 
 ## Silent Mode
 
 Suppress console output:
 
 ```bash
-templatetool --silent
+sbommark --silent
 ```
 
 ## Logging
@@ -172,7 +172,7 @@ templatetool --silent
 Write output to a log file:
 
 ```bash
-templatetool --log output.log
+sbommark --log output.log
 ```
 
 The folder of the log file is created when it does not exist, for example with
@@ -212,19 +212,19 @@ The following command-line options are supported:
 ## Example 1: Basic Usage
 
 ```bash
-templatetool
+sbommark
 ```
 
 ## Example 2: Self-Validation with Results
 
 ```bash
-templatetool --validate --results validation-results.trx
+sbommark --validate --results validation-results.trx
 ```
 
 ## Example 3: Silent Mode with Logging
 
 ```bash
-templatetool --silent --log tool-output.log
+sbommark --silent --log tool-output.log
 ```
 
 ## References

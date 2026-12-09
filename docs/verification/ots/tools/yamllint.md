@@ -25,7 +25,7 @@ any reported problem.
 
 **Expected**: Both problems are reported and the tool exits 1.
 
-**Requirement coverage**: `Template-OTS-YamlLint-Lint`.
+**Requirement coverage**: `SbomMark-OTS-YamlLint-Lint`.
 
 #### YamlLintTool_LintAcceptsCleanFile
 
@@ -33,7 +33,7 @@ any reported problem.
 
 **Expected**: No output and exit code 0.
 
-**Requirement coverage**: `Template-OTS-YamlLint-Lint`.
+**Requirement coverage**: `SbomMark-OTS-YamlLint-Lint`.
 
 #### YamlLintTool_LintHonorsConfiguration
 
@@ -41,7 +41,7 @@ any reported problem.
 
 **Expected**: The configured levels apply (exit code 2 under `--strict`).
 
-**Requirement coverage**: `Template-OTS-YamlLint-Lint`.
+**Requirement coverage**: `SbomMark-OTS-YamlLint-Lint`.
 
 #### YamlLintTool_FixRepairsProblems
 
@@ -49,4 +49,4 @@ any reported problem.
 
 **Expected**: Both problems are repaired and the file then lints clean.
 
-**Requirement coverage**: `Template-OTS-YamlLint-Fix`.
+**Requirement coverage**: `SbomMark-OTS-YamlLint-Fix`.

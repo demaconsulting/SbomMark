@@ -6,7 +6,7 @@ This document describes the integration and usage design for the `HelpCards` OTS
 ### Purpose
 
 HelpCards provides the built-in help of the tool. It turns Markdown help cards embedded in the
-tool assembly into a validated catalog, serves `templatetool help` from that catalog for people
+tool assembly into a validated catalog, serves `sbommark help` from that catalog for people
 and AI agents, and supplies the test helpers that prove the cards are valid and that their
 examples work. Like the other DEMA Consulting tools that this repository uses, it is produced by
 another repository and is treated as an OTS item.
@@ -35,6 +35,6 @@ reference embeds cards; the test project receives the test helpers through its p
 the tool. The package is stable, so the project file pins its exact version; upgrading it requires
 re-running the help tests and a review of this design.
 
-The root topic index prints the header `Help topics (templatetool help <topic>):` followed by one
+The root topic index prints the header `Help topics (sbommark help <topic>):` followed by one
 `id  description` row per root topic, so the help tests assert the header and match each root
-topic id at the start of a row, not a `templatetool help <id>` line.
+topic id at the start of a row, not a `sbommark help <id>` line.

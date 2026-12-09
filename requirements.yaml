@@ -8,16 +8,16 @@
 root-tags: [system, quality]
 includes:
   - docs/reqstream/quality.yaml
-  - docs/reqstream/template-dot-net-tool.yaml
-  - docs/reqstream/template-dot-net-tool/program.yaml
-  - docs/reqstream/template-dot-net-tool/cli.yaml
-  - docs/reqstream/template-dot-net-tool/cli/context.yaml
-  - docs/reqstream/template-dot-net-tool/cli/help-command.yaml
-  - docs/reqstream/template-dot-net-tool/self-test.yaml
-  - docs/reqstream/template-dot-net-tool/self-test/validation.yaml
-  - docs/reqstream/template-dot-net-tool/utilities.yaml
-  - docs/reqstream/template-dot-net-tool/utilities/path-helpers.yaml
-  - docs/reqstream/template-dot-net-tool/platform-requirements.yaml
+  - docs/reqstream/sbom-mark-tool.yaml
+  - docs/reqstream/sbom-mark-tool/program.yaml
+  - docs/reqstream/sbom-mark-tool/cli.yaml
+  - docs/reqstream/sbom-mark-tool/cli/context.yaml
+  - docs/reqstream/sbom-mark-tool/cli/help-command.yaml
+  - docs/reqstream/sbom-mark-tool/self-test.yaml
+  - docs/reqstream/sbom-mark-tool/self-test/validation.yaml
+  - docs/reqstream/sbom-mark-tool/utilities.yaml
+  - docs/reqstream/sbom-mark-tool/utilities/path-helpers.yaml
+  - docs/reqstream/sbom-mark-tool/platform-requirements.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/tools/xunit.yaml

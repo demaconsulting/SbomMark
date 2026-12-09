@@ -1,11 +1,11 @@
 ---
-title: Template DotNet Tool Review Report
-subtitle: File Review Report for the Template DotNet Tool
+title: SbomMark Review Report
+subtitle: File Review Report for the SbomMark
 author: DEMA Consulting
-description: File Review Report for the Template DotNet Tool
+description: File Review Report for the SbomMark
 lang: en-US
 keywords:
-  - Template DotNet Tool
+  - SbomMark
   - Review Report
   - File Reviews
   - .NET
