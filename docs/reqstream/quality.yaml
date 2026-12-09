@@ -141,11 +141,12 @@ sections:
         tags: [quality]
         justification: |
           SBOMs that pass only the checks of the library that wrote them can still be rejected by recipients. An
-          independent SPDX validator, an independent engine applying the official CycloneDX schema, and a downstream
-          consumer of the CycloneDX output give evidence that recipients can use the documents. This grouping
-          requirement links the OTS requirements of these tools to the quality root so they participate in orphan
-          detection.
+          independent SPDX validator, independent engines applying the official CycloneDX and SPDX schemas (in process
+          on every target framework, and in CI), and a downstream consumer of the CycloneDX output give evidence that
+          recipients can use the documents. This grouping requirement links the OTS requirements of these tools to the
+          quality root so they participate in orphan detection.
         children:
           - SbomMark-OTS-SpdxTools-Validate
           - SbomMark-OTS-PythonJsonSchema-Validate
+          - SbomMark-OTS-NJsonSchema-Validate
           - SbomMark-OTS-Sbomqs-Consume

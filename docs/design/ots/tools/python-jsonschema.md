@@ -5,10 +5,10 @@ The Python `jsonschema` package is a JSON Schema validation engine. SbomMark use
 
 ### Purpose
 
-The schema embedded in the CycloneDX library is the one the writer was developed against, so a check with that
-library alone is not independent. The Python `jsonschema` package applies the official CycloneDX 1.6 schema files,
-taken from the CycloneDX specification repository, with an independent engine, so it is the independent schema gate
-for the CycloneDX output.
+The in-process schema tests (NJsonSchema) run in the same .NET test process as the writer. The Python `jsonschema`
+package applies the official CycloneDX 1.6 schema files, taken from the CycloneDX specification repository, again with
+an engine in a separate runtime and with its own format checks, so it is the second, independent schema gate for the
+CycloneDX output.
 
 ### Features Used
 

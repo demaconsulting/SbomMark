@@ -38,6 +38,8 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 - CanvasNet (*canvasnet.md*) — diagram rendering tool run as a Pandoc filter
 - FileAssert (*fileassert.md*) — document assertion tool
 - LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
+- NJsonSchema (*njsonschema.md*) — JSON Schema engine that validates the written CycloneDX and SPDX documents in process
+  against the vendored official schemas (test only)
 - Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool
 - PythonJsonSchema (*python-jsonschema.md*) — the Python `jsonschema` package, which applies the official CycloneDX
   1.6 schema to the generated CycloneDX documents

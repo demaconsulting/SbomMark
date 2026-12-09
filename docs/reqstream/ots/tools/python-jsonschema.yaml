@@ -16,8 +16,9 @@ sections:
               The Python jsonschema package shall validate JSON documents against the official CycloneDX 1.6 schema and
               its referenced schemas, offline, and report every violation.
             justification: |
-              The schema embedded in the CycloneDX library is the one the writer was developed against, so an
-              independent engine applies the official schema files to the output.
+              The in-process schema tests run in the same .NET test process as the writer, so a second engine in a
+              separate runtime applies the official schema files again to the exported documents, with its own format
+              checks.
             tags: [ots]
             tests:
               - PythonJsonSchema_Corpus_Validated

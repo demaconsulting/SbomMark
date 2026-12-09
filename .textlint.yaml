@@ -89,6 +89,8 @@ words:
   # The json-everything Open Source Maintenance Fee and its license file name (decision D29)
   - osmf
   - osmfeula
+  # The test-only JSON Schema engine (package NJsonSchema; its artifact files are named njsonschema)
+  - njsonschema
   # Members of the CycloneDX.Spdx object model (SpdxDocument.Revieweds, ExtractedLicensingInfo.SeeAlsos)
   - Revieweds
   - Alsos

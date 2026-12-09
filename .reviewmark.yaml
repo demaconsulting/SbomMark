@@ -656,6 +656,13 @@ reviews:
       - "docs/design/ots/tools/python-jsonschema.md"
       - "docs/verification/ots/tools/python-jsonschema.md"
 
+  - id: OTS-NJsonSchema
+    title: Review that NJsonSchema Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/njsonschema.yaml"
+      - "docs/design/ots/tools/njsonschema.md"
+      - "docs/verification/ots/tools/njsonschema.md"
+
   - id: OTS-BuildMark
     title: Review that BuildMark Provides Required Functionality
     paths:

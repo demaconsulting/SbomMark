@@ -61,6 +61,7 @@ input-files:
   - docs/verification/ots/test-results.md
   - docs/verification/ots/tools/pandoc.md
   - docs/verification/ots/tools/python-jsonschema.md
+  - docs/verification/ots/tools/njsonschema.md
   - docs/verification/ots/tools/reqstream.md
   - docs/verification/ots/tools/reviewmark.md
   - docs/verification/ots/tools/sarifmark.md

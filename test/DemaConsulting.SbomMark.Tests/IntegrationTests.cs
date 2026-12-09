@@ -48,11 +48,12 @@ public class IntegrationTests
 
     /// <summary>
     ///     Proves that the CycloneDX output of every corpus document and every re-saved foreign SBOM is valid against
-    ///     the official CycloneDX 1.6 schema (embedded in CycloneDX.Core), and exports the corpus for the CI
-    ///     validators.
+    ///     the official CycloneDX 1.6 schema (vendored under <c>Fixtures/Schemas</c>), that the schema rejects a
+    ///     document with an unknown component type, and exports the corpus for the CI validators.
     /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public void SbomMarkCore_Save_CycloneDx_PassesOfficialSchema()
+    public async Task SbomMarkCore_Save_CycloneDx_PassesOfficialSchema()
     {
         foreach (var (name, document) in CorpusDocuments())
         {
@@ -61,19 +62,24 @@ public class IntegrationTests
             Export(name, document);
 
             // Assert: the official 1.6 schema accepts the output
-            var result = CycloneDX.Json.Validator.Validate(
-                System.Text.Encoding.UTF8.GetString(bytes),
-                CycloneDX.SpecificationVersion.v1_6);
-            Assert.True(result.Valid, $"{name}: {string.Join("; ", result.Messages ?? [])}");
+            var violations = await OfficialSchemas.ValidateCycloneDxAsync(System.Text.Encoding.UTF8.GetString(bytes));
+            Assert.True(violations.Count == 0, $"{name}: {string.Join("; ", violations)}");
         }
+
+        // Assert: the negative control, a component of an unknown type, is rejected, so the schema is applied
+        var control = System.Text.Encoding.UTF8.GetString(Save(Document(CorpusModels.FullPackage()), SbomFormat.CycloneDx).Bytes)
+            .Replace("\"type\": \"library\"", "\"type\": \"gadget\"");
+        Assert.NotEmpty(await OfficialSchemas.ValidateCycloneDxAsync(control));
     }
 
     /// <summary>
-    ///     Proves that the SPDX output of every corpus document and every re-saved foreign SBOM passes the SPDX 2.3
-    ///     JSON schema and the semantic rules that the official SPDX validator checks.
+    ///     Proves that the SPDX output of every corpus document and every re-saved foreign SBOM passes the official
+    ///     SPDX 2.3 JSON schema (vendored under <c>Fixtures/Schemas</c>) and the semantic rules that the official SPDX
+    ///     validator checks, and that the schema rejects a document without its SPDX version.
     /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public void SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules()
+    public async Task SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules()
     {
         foreach (var (name, document) in CorpusDocuments())
         {
@@ -82,10 +88,15 @@ public class IntegrationTests
             var text = System.Text.Encoding.UTF8.GetString(bytes);
 
             // Assert: the schema accepts the output and the semantic rules hold
-            var result = CycloneDX.Spdx.Validation.JsonValidator.Validate(text);
-            Assert.True(result.Valid, $"{name}: {string.Join("; ", result.Messages ?? [])}");
+            var violations = await OfficialSchemas.ValidateSpdxAsync(text);
+            Assert.True(violations.Count == 0, $"{name}: {string.Join("; ", violations)}");
             AssertSpdxSemantics(name, JsonDocument.Parse(text).RootElement);
         }
+
+        // Assert: the negative control, a document without its SPDX version, is rejected, so the schema is applied
+        var control = System.Text.Encoding.UTF8.GetString(Save(Document(CorpusModels.FullPackage()), SbomFormat.Spdx).Bytes)
+            .Replace("\"spdxVersion\": \"SPDX-2.3\",", string.Empty);
+        Assert.NotEmpty(await OfficialSchemas.ValidateSpdxAsync(control));
     }
 
     /// <summary>

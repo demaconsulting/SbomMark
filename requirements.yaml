@@ -65,3 +65,4 @@ includes:
   - docs/reqstream/ots/tools/spdx-tools.yaml
   - docs/reqstream/ots/tools/sbomqs.yaml
   - docs/reqstream/ots/tools/python-jsonschema.yaml
+  - docs/reqstream/ots/tools/njsonschema.yaml

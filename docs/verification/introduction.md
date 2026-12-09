@@ -60,6 +60,7 @@ This document covers the verification design for the following software items:
 - **FileAssert** — document assertion tool
 - **HelpCards** — built-in help library
 - **LintMark** — Markdown lint and auto-fix tool
+- **NJsonSchema** — JSON Schema engine that validates the written SBOMs in process against the official schemas
 - **Pandoc** — Markdown-to-HTML conversion tool
 - **Polyfill** — source-only language support for the `netstandard2.0` build
 - **PythonJsonSchema** — the Python `jsonschema` package, which applies the official CycloneDX 1.6 schema
@@ -82,7 +83,8 @@ The runtime OTS libraries of the core library (CycloneDX.Core, CycloneDX.Spdx an
 integration tests in `test/OtsSoftwareTests/`, including a `net481` leg on Windows; those of the tool (HelpCards and
 TestResults) by the tests of the tool. The SBOM validators (SpdxTools, PythonJsonSchema and Sbomqs) are verified by
 the evidence of their CI run: FileAssert checks the logs that `build.ps1 -Validators` writes, including the rejection
-of negative controls.
+of negative controls. NJsonSchema is verified by the core library schema system tests that use it, which contain
+negative controls, on every target framework.
 
 The following topics are out of scope:
 

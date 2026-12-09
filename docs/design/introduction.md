@@ -44,6 +44,7 @@ OTS items:
 - **FileAssert**: integration and usage design.
 - **HelpCards**: integration and usage design.
 - **LintMark**: integration and usage design.
+- **NJsonSchema**: integration and usage design of the test-only JSON Schema engine.
 - **Pandoc**: integration and usage design.
 - **Polyfill**: integration and usage design.
 - **PythonJsonSchema**: integration and usage design of the Python `jsonschema` package.

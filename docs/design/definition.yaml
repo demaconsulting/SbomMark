@@ -71,6 +71,7 @@ input-files:
   - docs/design/ots/test-results.md
   - docs/design/ots/tools/pandoc.md
   - docs/design/ots/tools/python-jsonschema.md
+  - docs/design/ots/tools/njsonschema.md
   - docs/design/ots/tools/reqstream.md
   - docs/design/ots/tools/reviewmark.md
   - docs/design/ots/tools/sarifmark.md

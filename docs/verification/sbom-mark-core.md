@@ -16,10 +16,14 @@ Model and Formats subsystems; nothing is mocked. Their inputs are:
   a dotnet-CycloneDX 1.6 document.
 - **The unsupported fixtures** (`Fixtures/Unsupported`): CycloneDX 1.3 and 1.7 and SPDX 3.0 documents.
 - **The golden files** (`Fixtures/Golden`): the committed CycloneDX and SPDX bytes of the `full-package` model.
+- **The official schemas** (`Fixtures/Schemas`): vendored, byte-identical copies of the official CycloneDX 1.6 and SPDX
+  2.3 JSON schemas, with their sources, versions, SHA-256 values and licenses in the README of the folder.
 
-In-process, every written CycloneDX document is validated against the CycloneDX 1.6 schema embedded in CycloneDX.Core,
-and every written SPDX document against the SPDX 2.3 schema of CycloneDX.Spdx and the semantic rules that the official
-SPDX validator checks. Independent validators then check the same documents: with the opt-in `build.ps1 -Validators`
+In-process, every written CycloneDX document is validated against the official CycloneDX 1.6 schema, and every written
+SPDX document against the official SPDX 2.3 schema and the semantic rules that the official SPDX validator checks; the
+schemas are applied by NJsonSchema, a JSON Schema engine independent of the writers, offline from the vendored files,
+and each schema test also checks that a negative control is rejected. Independent validators then check the same
+documents: with the opt-in `build.ps1 -Validators`
 switch, the system tests export the corpus (every corpus model and every re-saved foreign fixture, in both formats, for
 every target framework) to `artifacts/corpus/{tfm}/`, and `pyspdxtools`, the official CycloneDX 1.6 schema applied by
 the Python `jsonschema` package, and sbomqs check every document, reject negative controls, and the script compares
@@ -57,14 +61,15 @@ and checks its target frameworks, its dependencies, its third-party notices, its
 ## Test Scenarios
 
 **SbomMarkCore_Save_CycloneDx_PassesOfficialSchema**: Every corpus model and every foreign fixture is saved as
-CycloneDX, and each output is valid against the CycloneDX 1.6 schema embedded in CycloneDX.Core. When
-`SBOMMARK_CORPUS_DIR` is set, the test also exports the corpus for the validators. This scenario is tested by
-`SbomMarkCore_Save_CycloneDx_PassesOfficialSchema`.
+CycloneDX, and each output is valid against the official CycloneDX 1.6 schema; a copy of the full-package output with
+an unknown component type is rejected. When `SBOMMARK_CORPUS_DIR` is set, the test also exports the corpus for the
+validators. This scenario is tested by `SbomMarkCore_Save_CycloneDx_PassesOfficialSchema`.
 
 **SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules**: Every corpus model and every foreign fixture is saved as SPDX,
-and each output passes the SPDX 2.3 schema and the semantic rules of the official validator: a SHA-1 on every file,
-`filesAnalyzed` exactly when the package lists files and a verification code only then, prefixed suppliers, creators,
-a DESCRIBES relationship, a whole-second timestamp, and text for every `LicenseRef-`. This scenario is tested by
+and each output passes the official SPDX 2.3 schema and the semantic rules of the official validator: a SHA-1 on every
+file, `filesAnalyzed` exactly when the package lists files and a verification code only then, prefixed suppliers,
+creators, a DESCRIBES relationship, a whole-second timestamp, and text for every `LicenseRef-`; a copy of the
+full-package output without `spdxVersion` is rejected. This scenario is tested by
 `SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules`.
 
 **SbomMarkCore_Save_BothFormats_SameNtiaContent**: The full-package document is saved in both formats and each file is
