@@ -151,6 +151,9 @@ tests:
               text:
                 - contains: "CycloneDX"
                 - contains: "Apache License"
+                # Every code fence of the notices is a bare closing fence or an opening ```text fence, so a mistyped
+                # fence (such as ```n) cannot hide the sections that follow it inside a code block.
+                - does-not-contain-regex: '(?m)^```(?!text\r?$)\S'
             - pattern: "README.md"
               min: 1
               max: 1

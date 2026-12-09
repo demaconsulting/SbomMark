@@ -58,7 +58,8 @@ The license file of protobuf-net states its copyright as follows:
 
 ```text
 This .NET implementation is Copyright 2008 onwards Marc Gravell
-```n
+```
+
 ## Apache License 2.0
 
 Applies to CycloneDX.Core, CycloneDX.Spdx, protobuf-net and protobuf-net.Core.
