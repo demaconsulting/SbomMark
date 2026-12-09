@@ -1,10 +1,13 @@
 ---
 # FileAssert document validation tests for SbomMark.
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
-# Tags: sonarscanner, build-notes, code-quality, code-review, design, verification, user-guide, requirements.
+# Tags: sonarscanner, package, build-notes, code-quality, code-review, design, verification, user-guide,
+# requirements.
 #
 # NOTE: the sonarscanner test runs in the build job after the SonarScanner 'end' step and
 # provides the OTS evidence for SonarScanner, which has no self-validation.
+# NOTE: the package tests run in the build job after 'dotnet pack' and check the layout of the
+# three packages; they are the evidence for the package requirements of the three systems.
 # NOTE: build-notes through user-guide tests provide OTS evidence for Pandoc and WeasyPrint
 # and run before ReqStream. The requirements tests run after ReqStream and validate the
 # final outputs, but do not contribute to OTS requirements evidence.
@@ -21,6 +24,118 @@ tests:
         count: 1
         text:
           - contains: "ceTaskId="
+
+  # --- PACKAGES ---
+
+  - name: SbomMarkCore_Package_Layout
+    description: "The DemaConsulting.SbomMark package holds the core library for every target framework"
+    tags: [package]
+    files:
+      - pattern: "src/SbomMark.Core/bin/Release/*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "lib/netstandard2.0/SbomMark.Core.dll"
+              min: 1
+              max: 1
+            - pattern: "lib/net8.0/SbomMark.Core.dll"
+              min: 1
+              max: 1
+            - pattern: "lib/net9.0/SbomMark.Core.dll"
+              min: 1
+              max: 1
+            - pattern: "lib/net10.0/SbomMark.Core.dll"
+              min: 1
+              max: 1
+            - pattern: "lib/net11.0/SbomMark.Core.dll"
+              min: 1
+              max: 1
+            - pattern: "README.md"
+              min: 1
+              max: 1
+            - pattern: "_manifest/spdx_2.2/manifest.spdx.json"
+              min: 1
+              max: 1
+
+  - name: SbomMarkMsbuild_Package_Layout
+    description: "The DemaConsulting.SbomMark.MSBuild package is a development dependency with its MSBuild files"
+    tags: [package]
+    files:
+      - pattern: "src/SbomMark.MSBuild/bin/Release/*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "DemaConsulting.SbomMark.MSBuild.nuspec"
+              min: 1
+              max: 1
+              text:
+                - contains: "<developmentDependency>true</developmentDependency>"
+                - does-not-contain: "<dependencies>"
+            - pattern: "build/DemaConsulting.SbomMark.MSBuild.props"
+              min: 1
+              max: 1
+            - pattern: "build/DemaConsulting.SbomMark.MSBuild.targets"
+              min: 1
+              max: 1
+              text:
+                - contains: "tools\\netstandard2.0\\SbomMark.MSBuild.dll"
+            - pattern: "buildTransitive/DemaConsulting.SbomMark.MSBuild.props"
+              min: 1
+              max: 1
+            - pattern: "buildTransitive/DemaConsulting.SbomMark.MSBuild.targets"
+              min: 1
+              max: 1
+            - pattern: "tools/netstandard2.0/SbomMark.MSBuild.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/netstandard2.0/SbomMark.Core.dll"
+              min: 1
+              max: 1
+            - pattern: "lib/**"
+              max: 0
+            - pattern: "README.md"
+              min: 1
+              max: 1
+            - pattern: "_manifest/spdx_2.2/manifest.spdx.json"
+              min: 1
+              max: 1
+
+  - name: SbomMarkTool_Package_Layout
+    description: "The DemaConsulting.SbomMark.Tool package is a .NET tool bundling the core library"
+    tags: [package]
+    files:
+      - pattern: "src/SbomMark.Tool/bin/Release/*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "DemaConsulting.SbomMark.Tool.nuspec"
+              min: 1
+              max: 1
+              text:
+                - contains: "<packageType name=\"DotnetTool\" />"
+            - pattern: "tools/net10.0/any/DotnetToolSettings.xml"
+              min: 1
+              max: 1
+              text:
+                - contains: "<Command Name=\"sbommark\""
+            - pattern: "tools/net10.0/any/SbomMark.Tool.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net10.0/any/SbomMark.Core.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net11.0/any/SbomMark.Tool.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net11.0/any/SbomMark.Core.dll"
+              min: 1
+              max: 1
+            - pattern: "README.md"
+              min: 1
+              max: 1
+            - pattern: "_manifest/spdx_2.2/manifest.spdx.json"
+              min: 1
+              max: 1
 
   # --- BUILD NOTES ---
 
@@ -161,6 +276,18 @@ tests:
     tags: [design]
     files:
       - pattern: "docs/design/generated/SoftwareStructureView.svg"
+        count: 1
+        min-size: 100
+        xml:
+          - query: "//*[local-name()='svg']"
+            count: 1
+      - pattern: "docs/design/generated/SbomMarkCoreView.svg"
+        count: 1
+        min-size: 100
+        xml:
+          - query: "//*[local-name()='svg']"
+            count: 1
+      - pattern: "docs/design/generated/SbomMarkMsbuildView.svg"
         count: 1
         min-size: 100
         xml:

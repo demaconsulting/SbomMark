@@ -8,12 +8,13 @@ package SbomMarkTool {
 
     doc
     /*
-     * SbomMark is a template .NET command-line application demonstrating
-     * DemaConsulting's compliance/documentation tooling conventions.
+     * SbomMarkTool is the command-line tool (package DemaConsulting.SbomMark.Tool, command sbommark). It is
+     * organized into three subsystems (Cli, SelfTest, and Utilities) and one top-level unit (Program), and calls
+     * SbomMarkCore through its public API.
      */
 
     part def SbomMarkToolSystem {
-        doc /* The SbomMark system as a whole. */
+        doc /* The SbomMarkTool system as a whole. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/SbomMark.Tool.Tests/IntegrationTests.cs");

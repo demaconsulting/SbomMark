@@ -1,13 +1,13 @@
 ---
 title: SbomMark Software Design Document
-subtitle: A .NET Reference Implementation for CLI Tools
+subtitle: SBOM generation for .NET builds
 author: DEMA Consulting
-description: Detailed design document for the SbomMark
+description: Detailed design document for SbomMark
 lang: en-US
 keywords:
   - SbomMark
   - .NET
-  - Command-Line Tool
+  - SBOM
   - Design
   - Software Design Document
 ---

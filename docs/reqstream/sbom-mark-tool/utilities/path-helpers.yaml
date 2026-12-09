@@ -6,7 +6,7 @@
 # or absolute paths when a relative path is expected.
 
 sections:
-  - title: SbomMark Requirements
+  - title: SbomMarkTool Requirements
     sections:
       - title: Utilities Subsystem Requirements
         sections:

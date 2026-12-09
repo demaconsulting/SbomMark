@@ -2,13 +2,13 @@
 # Cli Subsystem Requirements
 #
 # PURPOSE:
-# - Define requirements for the SbomMark Cli subsystem
+# - Define requirements for the SbomMarkTool Cli subsystem
 # - The Cli subsystem spans Context.cs (command-line argument parsing and I/O) and
 #   HelpCommand.cs (the built-in help command)
 # - Subsystem requirements describe the externally visible command-line interface behavior
 
 sections:
-  - title: SbomMark Requirements
+  - title: SbomMarkTool Requirements
     sections:
       - title: Cli Subsystem Requirements
         requirements:

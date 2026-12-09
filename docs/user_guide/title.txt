@@ -1,13 +1,13 @@
 ---
 title: SbomMark User Guide
-subtitle: A .NET Reference Implementation for CLI Tools
+subtitle: SBOM generation for .NET builds
 author: DEMA Consulting
-description: A .NET Reference Implementation for CLI Tools
+description: SBOM generation for .NET builds
 lang: en-US
 keywords:
   - SbomMark
   - .NET
-  - Command-Line Tool
+  - SBOM
   - Documentation
-  - Best Practices
+  - SBOM
 ---

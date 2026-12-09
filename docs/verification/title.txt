@@ -1,13 +1,13 @@
 ---
 title: SbomMark Verification Design Document
-subtitle: A .NET Reference Implementation for CLI Tools
+subtitle: SBOM generation for .NET builds
 author: DEMA Consulting
-description: Verification design document for the SbomMark
+description: Verification design document for SbomMark
 lang: en-US
 keywords:
   - SbomMark
   - .NET
-  - Command-Line Tool
+  - SBOM
   - Verification
   - Verification Design Document
 ---

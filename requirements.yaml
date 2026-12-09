@@ -8,6 +8,10 @@
 root-tags: [system, quality]
 includes:
   - docs/reqstream/quality.yaml
+  - docs/reqstream/sbom-mark-core.yaml
+  - docs/reqstream/sbom-mark-core/sbom-mark-library.yaml
+  - docs/reqstream/sbom-mark-msbuild.yaml
+  - docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml
   - docs/reqstream/sbom-mark-tool.yaml
   - docs/reqstream/sbom-mark-tool/program.yaml
   - docs/reqstream/sbom-mark-tool/cli.yaml

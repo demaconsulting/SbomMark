@@ -1,0 +1,18 @@
+---
+# Software Unit Requirements for the SbomMarkLibrary Class
+#
+# The SbomMarkLibrary class is the scaffold's placeholder public type of the core library. It reports the version
+# of the library until the SBOM API replaces it.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: SbomMarkLibrary Unit Requirements
+        requirements:
+          - id: SbomMarkCore-SbomMarkLibrary-Version
+            title: The SbomMarkLibrary class shall report the informational version of the core library.
+            justification: |
+              Callers such as the MSBuild extension and the tool report which core library they run, so a build log
+              or a support request names the engine version.
+            tests:
+              - SbomMarkLibrary_Version_Read_ReturnsAssemblyVersion

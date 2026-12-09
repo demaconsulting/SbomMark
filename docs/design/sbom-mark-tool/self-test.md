@@ -4,7 +4,7 @@
 
 ### Overview
 
-The `SelfTest` subsystem provides the self-validation framework for the SbomMark.
+The `SelfTest` subsystem provides the self-validation framework for SbomMarkTool.
 It is invoked when the user passes `--validate` on the command line. The subsystem runs a
 built-in suite of tests that exercise the tool's own capabilities, prints a pass/fail summary,
 and optionally writes the results to a TRX or JUnit XML file for CI/CD integration. The

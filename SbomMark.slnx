@@ -1,8 +1,13 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/SbomMark.Core/SbomMark.Core.csproj" />
+    <Project Path="src/SbomMark.MSBuild/SbomMark.MSBuild.csproj" />
     <Project Path="src/SbomMark.Tool/SbomMark.Tool.csproj" />
   </Folder>
   <Folder Name="/test/">
+    <Project Path="test/SbomMark.Core.Tests/SbomMark.Core.Tests.csproj" />
+    <Project Path="test/SbomMark.MSBuild.PackageTests/SbomMark.MSBuild.PackageTests.csproj" />
+    <Project Path="test/SbomMark.MSBuild.Tests/SbomMark.MSBuild.Tests.csproj" />
     <Project Path="test/SbomMark.Tool.Tests/SbomMark.Tool.Tests.csproj" />
   </Folder>
 </Solution>

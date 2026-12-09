@@ -1,6 +1,8 @@
 ---
 resource-path:
   - docs/verification
+  - docs/verification/sbom-mark-core
+  - docs/verification/sbom-mark-msbuild
   - docs/verification/sbom-mark-tool
   - docs/verification/sbom-mark-tool/cli
   - docs/verification/sbom-mark-tool/self-test
@@ -12,6 +14,10 @@ resource-path:
 input-files:
   - docs/verification/title.txt
   - docs/verification/introduction.md
+  - docs/verification/sbom-mark-core.md
+  - docs/verification/sbom-mark-core/sbom-mark-library.md
+  - docs/verification/sbom-mark-msbuild.md
+  - docs/verification/sbom-mark-msbuild/sbom-mark-task.md
   - docs/verification/sbom-mark-tool.md
   - docs/verification/sbom-mark-tool/program.md
   - docs/verification/sbom-mark-tool/cli.md

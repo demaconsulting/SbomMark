@@ -1,8 +1,8 @@
 ---
 title: SbomMark Review Plan
-subtitle: File Review Plan for the SbomMark
+subtitle: File Review Plan for SbomMark
 author: DEMA Consulting
-description: File Review Plan for the SbomMark
+description: File Review Plan for SbomMark
 lang: en-US
 keywords:
   - SbomMark

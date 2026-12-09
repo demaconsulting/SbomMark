@@ -1,0 +1,135 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- netstandard2.0 loads in both the .NET Framework MSBuild of Visual Studio and the .NET SDK MSBuild -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SbomMark.MSBuild</AssemblyName>
+    <RootNamespace>SbomMark.MSBuild</RootNamespace>
+
+    <!-- NuGet Package Configuration -->
+    <PackageId>DemaConsulting.SbomMark.MSBuild</PackageId>
+    <Version>0.0.0</Version>
+    <Authors>DEMA Consulting</Authors>
+    <Company>DEMA Consulting</Company>
+    <Description>MSBuild extension of SbomMark: generates CycloneDX and SPDX software bills of materials during dotnet pack and embeds them in the package.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/demaconsulting/SbomMark</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/demaconsulting/SbomMark</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>Icon.png</PackageIcon>
+    <PackageTags>sbom;cyclonedx;spdx;msbuild;nuget;supply-chain</PackageTags>
+    <Copyright>Copyright DEMA Consulting</Copyright>
+    <Title>SbomMark MSBuild</Title>
+    <Product>DemaConsulting.SbomMark.MSBuild</Product>
+
+    <!-- Build-time package: consumers get PrivateAssets="all" automatically, so it never flows to their consumers -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+
+    <!-- The task assembly and its dependencies are packed into tools/netstandard2.0/ rather than lib/ -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+
+    <!-- The MSBuild host provides Microsoft.Build.* at run time and the core library is bundled under tools/,
+         so no NuGet dependency flows to consumers -->
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+
+    <!-- NU5100: the task assembly is deliberately outside lib/; NU5128: the package has no lib/ by design -->
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+
+    <!-- Collect the task assembly after the build, while NuGet gathers the package files of the framework -->
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackTaskAssembly</TargetsForTfmSpecificContentInPackage>
+
+    <!-- Symbol Configuration: a symbol package holds only symbols of lib/ assemblies, which this package has none
+         of, so the symbols are embedded in the task assembly instead -->
+    <DebugType>embedded</DebugType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- Code Quality Configuration -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+
+    <!-- Polyfill Configuration -->
+    <PolyArgumentExceptions>true</PolyArgumentExceptions>
+
+    <!-- SBOM Configuration -->
+    <GenerateSBOM>true</GenerateSBOM>
+    <SBOMPackageName>$(PackageId)</SBOMPackageName>
+    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
+    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+  </PropertyGroup>
+
+  <!-- Runtime Dependencies -->
+  <ItemGroup>
+    <!-- The MSBuild host provides these assemblies at run time; compile-only references keep them out of the
+         output. 17.8 is the oldest MSBuild the task supports (Visual Studio 2022 17.8, .NET 8 SDK). -->
+    <PackageReference Include="Microsoft.Build.Framework" Version="17.8.43" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="17.8.43" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <!-- Build Tool Dependencies -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+    <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- Implicit Usings -->
+  <ItemGroup>
+    <Using Include="Polyfills" />
+  </ItemGroup>
+
+  <!-- Code Analysis Dependencies -->
+  <ItemGroup>
+    <!-- Analyzer packages use child-element form to configure both PrivateAssets and IncludeAssets:
+         - PrivateAssets="all" prevents these build-time analyzers from becoming transitive dependencies
+           in packages that consume this extension.
+         - IncludeAssets lists all asset types (including 'analyzers' and 'buildtransitive') to ensure
+           Roslyn analyzers and MSBuild targets are fully activated during the build. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.403">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.35.0.4138">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Project References: the task uses only the public API of the core library (no InternalsVisibleTo) -->
+  <ItemGroup>
+    <ProjectReference Include="..\SbomMark.Core\SbomMark.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SbomMark.MSBuild.Tests" />
+  </ItemGroup>
+
+  <!-- Package content: the props and targets in build/ (direct consumers) and buildTransitive/ (projects that
+       reference a consumer), plus the readme and icon -->
+  <ItemGroup>
+    <None Include="build\DemaConsulting.SbomMark.MSBuild.props" Pack="true" PackagePath="build\" />
+    <None Include="build\DemaConsulting.SbomMark.MSBuild.targets" Pack="true" PackagePath="build\" />
+    <None Include="buildTransitive\DemaConsulting.SbomMark.MSBuild.props" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="buildTransitive\DemaConsulting.SbomMark.MSBuild.targets" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <!-- Pack the task assembly and the assemblies it loads (the core library) into tools/netstandard2.0/. The target
+       runs after the build (or, when the package is packed without building, after an earlier build), so the
+       output folder is complete; Microsoft.Build.* are compile-only references, so they are not in it. -->
+  <Target Name="PackTaskAssembly">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(OutDir)*.dll" PackagePath="tools/netstandard2.0/" />
+    </ItemGroup>
+  </Target>
+
+</Project>

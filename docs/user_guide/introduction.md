@@ -8,8 +8,16 @@ its outputs, and use them](workflow.svg)
 
 ## Purpose
 
-SbomMark is a demonstration project that showcases best practices for DEMA
-Consulting DotNet Tools.
+SbomMark generates CycloneDX and SPDX software bills of materials (SBOMs) during .NET builds and embeds
+them in NuGet packages and installers. It is delivered as three packages that share one engine:
+
+- **DemaConsulting.SbomMark**: the core library, for tools that embed SBOM generation.
+- **DemaConsulting.SbomMark.MSBuild**: the MSBuild extension, which generates the SBOMs of a project
+  during `dotnet pack`.
+- **DemaConsulting.SbomMark.Tool**: the command-line tool, `sbommark`.
+
+SbomMark is in early development: the packages are scaffolded and SBOM generation is not implemented
+yet. This guide describes the command-line tool as it is today.
 
 ## Scope
 
@@ -23,7 +31,7 @@ This user guide covers:
 
 # Continuous Compliance
 
-This template follows the
+SbomMark follows the
 [Continuous Compliance](https://github.com/demaconsulting/ContinuousCompliance) methodology, which ensures
 compliance evidence is generated automatically on every CI run.
 
@@ -58,7 +66,8 @@ sbommark --version
 
 ## Default Behavior
 
-When invoked with no arguments, the tool displays the banner and copyright notice:
+When invoked with no arguments, the tool displays the banner and copyright notice, then the version of the
+core library it uses and a note that SBOM generation is not implemented yet:
 
 ```bash
 sbommark

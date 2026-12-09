@@ -15,6 +15,9 @@ needs-review:
   - "docs/user_guide/**/*.md"     # User guide documentation
   - "docs/sysml2/**/*.sysml"      # SysML2 architecture model
   - "src/**/Help/**"              # Built-in help cards
+  - "src/**/PublicAPI.*.txt"      # Public API declarations of the core library
+  - "src/**/build/**"             # MSBuild props and targets packed into build/
+  - "src/**/buildTransitive/**"   # MSBuild props and targets packed into buildTransitive/
   - "!**/obj/**"                  # Exclude build output
   - "!**/bin/**"                  # Exclude build output
   - "!node_modules/**"            # Exclude npm dependencies
@@ -56,6 +59,62 @@ reviews:
       - docs/design/introduction.md
       - "docs/sysml2/**/*.sysml"
 
+  # SbomMarkCore - Specials
+  - id: SbomMarkCore-Architecture
+    title: Review that SbomMarkCore Architecture Satisfies Requirements
+    context:
+      - README.md
+      - "docs/user_guide/**/*.md"
+    paths:
+      - "docs/reqstream/sbom-mark-core.yaml"
+      - "docs/design/introduction.md"
+      - "docs/design/sbom-mark-core.md"
+      - "docs/verification/introduction.md"
+      - "docs/verification/sbom-mark-core.md"
+      - "src/SbomMark.Core/PublicAPI.*.txt"
+
+  # SbomMarkCore - SbomMarkLibrary
+  - id: SbomMarkCore-SbomMarkLibrary
+    title: Review that SbomMarkCore SbomMarkLibrary Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/sbom-mark-library.yaml"
+      - "docs/design/sbom-mark-core/sbom-mark-library.md"
+      - "docs/verification/sbom-mark-core/sbom-mark-library.md"
+      - "src/SbomMark.Core/SbomMarkLibrary.cs"
+      - "test/SbomMark.Core.Tests/SbomMarkLibraryTests.cs"
+
+  # SbomMarkMsbuild - Specials
+  - id: SbomMarkMsbuild-Architecture
+    title: Review that SbomMarkMsbuild Architecture Satisfies Requirements
+    context:
+      - README.md
+      - "docs/user_guide/**/*.md"
+    paths:
+      - "docs/reqstream/sbom-mark-msbuild.yaml"
+      - "docs/design/introduction.md"
+      - "docs/design/sbom-mark-msbuild.md"
+      - "docs/verification/introduction.md"
+      - "docs/verification/sbom-mark-msbuild.md"
+      - "src/SbomMark.MSBuild/build/**"
+      - "src/SbomMark.MSBuild/buildTransitive/**"
+      - "test/SbomMark.MSBuild.PackageTests/**/*.cs"
+
+  # SbomMarkMsbuild - SbomMarkTask
+  - id: SbomMarkMsbuild-SbomMarkTask
+    title: Review that SbomMarkMsbuild SbomMarkTask Implementation is Correct
+    context:
+      - docs/design/sbom-mark-msbuild.md
+      - docs/reqstream/sbom-mark-msbuild.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml"
+      - "docs/design/sbom-mark-msbuild/sbom-mark-task.md"
+      - "docs/verification/sbom-mark-msbuild/sbom-mark-task.md"
+      - "src/SbomMark.MSBuild/SbomMarkTask.cs"
+      - "test/SbomMark.MSBuild.Tests/SbomMarkTaskTests.cs"
+
   # SbomMarkTool - Specials
   - id: SbomMarkTool-Architecture
     title: Review that SbomMarkTool Architecture Satisfies Requirements
@@ -69,6 +128,8 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/sbom-mark-tool.md"
       - "test/**/IntegrationTests.cs"
+      - "test/SbomMark.Tool.Tests/Runner.cs"
+      - "test/SbomMark.Tool.Tests/AssemblyInfo.cs"
 
   - id: SbomMarkTool-Design
     title: Review that SbomMarkTool Design is Consistent and Complete

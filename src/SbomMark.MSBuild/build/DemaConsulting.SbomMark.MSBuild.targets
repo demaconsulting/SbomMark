@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    DemaConsulting.SbomMark.MSBuild targets, imported after the project body.
+
+    The task assembly and the SbomMark core library are packed in tools/netstandard2.0/, which loads in both the
+    .NET Framework MSBuild of Visual Studio and the .NET SDK MSBuild.
+  -->
+  <UsingTask TaskName="SbomMark.MSBuild.SbomMarkTask"
+             AssemblyFile="$(MSBuildThisFileDirectory)..\tools\netstandard2.0\SbomMark.MSBuild.dll" />
+
+  <!--
+    Runs before the NuGet package manifest is generated, so the SBOMs can be added to the package.
+    Scaffold: the task reports that SBOM generation is not implemented yet and changes nothing.
+  -->
+  <Target Name="SbomMarkGenerateSbom"
+          BeforeTargets="GenerateNuspec"
+          Condition="'$(SbomMarkEnabled)' == 'true'">
+    <SbomMarkTask ProjectName="$(MSBuildProjectName)" />
+  </Target>
+</Project>

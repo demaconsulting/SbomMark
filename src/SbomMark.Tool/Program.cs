@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Reflection;
+using SbomMark.Core;
 using SbomMark.Tool.Cli;
 using SbomMark.Tool.SelfTest;
 
@@ -203,12 +204,14 @@ internal static class Program
     /// <summary>
     ///     Runs the main tool logic.
     /// </summary>
+    /// <remarks>
+    ///     Scaffold: the SBOM commands are not implemented yet, so the tool reports the version of the
+    ///     core library it uses and says so.
+    /// </remarks>
     /// <param name="context">The context containing command line arguments and program state.</param>
     private static void RunToolLogic(Context context)
     {
-        context.WriteLine("SbomMark - Demo Functionality");
-        context.WriteLine("This is a template project demonstrating best practices.");
-        context.WriteLine("");
-        context.WriteLine("Replace this with your actual tool implementation.");
+        context.WriteLine($"SbomMark core library version {SbomMarkLibrary.Version}");
+        context.WriteLine("SBOM generation is not implemented yet.");
     }
 }

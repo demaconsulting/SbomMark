@@ -1,8 +1,8 @@
 ---
 title: SbomMark Trace Matrix
-subtitle: Requirements Traceability Matrix for the SbomMark
+subtitle: Requirements Traceability Matrix for SbomMark
 author: DEMA Consulting
-description: Requirements Traceability Matrix for the SbomMark
+description: Requirements Traceability Matrix for SbomMark
 lang: en-US
 keywords:
   - SbomMark

@@ -1,4 +1,4 @@
-# ![SbomMark: Starter template for .NET command-line tools][hero]
+# ![SbomMark: SBOM generation for .NET builds][hero]
 
 [![GitHub forks][badge-forks]][link-forks]
 [![GitHub stars][badge-stars]][link-stars]
@@ -17,8 +17,11 @@
      Keep the Features bullets to 8-15 one-line user-visible capabilities, keep this README short, and put
      reference material (options, formats, sample reports) in the user guide, linked from Learn More. -->
 
-DEMA Consulting template project for DotNet Tools, demonstrating best practices for building command-line
-tools with .NET.
+SbomMark generates CycloneDX and SPDX software bills of materials (SBOMs) during .NET builds and embeds them in NuGet
+packages and installers. A core library, an MSBuild extension and a command-line tool share one engine.
+
+> **Early development.** The three packages are scaffolded, but SBOM generation is not implemented yet. The features
+> below marked *planned* are the agreed direction, not current behavior.
 
 The diagram below is a placeholder workflow diagram: replace its TODO boxes (in `docs/images/workflow.svg`,
 then re-render `docs/images/workflow.png`) to show how users prepare inputs, run your tool, get its outputs,
@@ -31,6 +34,10 @@ its outputs, and use them][workflow]
 
 SbomMark provides:
 
+- 📦 **Three Packages, One Engine**: `DemaConsulting.SbomMark` (core library), `DemaConsulting.SbomMark.MSBuild`
+  (MSBuild extension), and `DemaConsulting.SbomMark.Tool` (the `sbommark` command)
+- 🧾 **CycloneDX and SPDX** (*planned*): Generates CycloneDX 1.6 and SPDX 2.3 JSON natively from one model
+- 🏗️ **SBOMs at Pack Time** (*planned*): Reference the MSBuild package and `dotnet pack` embeds the SBOMs
 - 🧭 **Standard Options**: Handles `--version`, `--help`, `--silent`, `--log`, and `--depth` out of the box
 - 💡 **Built-in Help**: `sbommark help` serves help cards with runnable examples
 - 🔍 **Help Search**: Finds topics with `help --search` and prints one example with `--example`
@@ -45,10 +52,16 @@ SbomMark provides:
 
 ## Installation
 
-Requires the .NET 10 SDK or later. Install the tool globally using the .NET CLI:
+The command-line tool requires the .NET 10 SDK or later. Install it globally using the .NET CLI:
 
 ```bash
 dotnet tool install -g DemaConsulting.SbomMark.Tool
+```
+
+The MSBuild extension is a development dependency: reference it from the project whose package needs SBOMs.
+
+```bash
+dotnet add package DemaConsulting.SbomMark.MSBuild
 ```
 
 ## Getting Started

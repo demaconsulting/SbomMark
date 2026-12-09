@@ -1,0 +1,23 @@
+package SbomMarkMsbuild {
+    public import SbomMarkMsbuild_SbomMarkTask::*;
+    private import SoftwareItemMetadata::*;
+
+    doc
+    /*
+     * SbomMarkMsbuild is the MSBuild extension (package DemaConsulting.SbomMark.MSBuild): a single-unit system whose
+     * SbomMarkTask runs during dotnet pack and calls SbomMarkCore through its public API.
+     */
+
+    part def SbomMarkMsbuildSystem {
+        doc /* The SbomMarkMsbuild system as a whole. */
+
+        metadata info : SoftwareInfo {
+            testFiles = ("test/SbomMark.MSBuild.PackageTests/PackageIntegrationTests.cs");
+            designFiles = ("docs/design/sbom-mark-msbuild.md");
+            verificationFiles = ("docs/verification/sbom-mark-msbuild.md");
+            requirementFiles = ("docs/reqstream/sbom-mark-msbuild.yaml");
+        }
+
+        part sbomMarkTask : SbomMarkTask;
+    }
+}

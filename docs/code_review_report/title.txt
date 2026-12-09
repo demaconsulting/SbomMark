@@ -1,8 +1,8 @@
 ---
 title: SbomMark Review Report
-subtitle: File Review Report for the SbomMark
+subtitle: File Review Report for SbomMark
 author: DEMA Consulting
-description: File Review Report for the SbomMark
+description: File Review Report for SbomMark
 lang: en-US
 keywords:
   - SbomMark

@@ -5,7 +5,7 @@
 # embedded in the tool assembly. It is the only unit that uses the HelpCards library.
 
 sections:
-  - title: SbomMark Requirements
+  - title: SbomMarkTool Requirements
     sections:
       - title: Cli Subsystem Requirements
         sections:

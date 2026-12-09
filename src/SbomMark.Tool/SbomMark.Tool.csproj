@@ -15,15 +15,16 @@
     <Version>0.0.0</Version>
     <Authors>DEMA Consulting</Authors>
     <Company>DEMA Consulting</Company>
-    <Description>Template project for DEMA Consulting DotNet Tools</Description>
+    <Description>Command-line tool of SbomMark: generates, reports on, and checks CycloneDX and SPDX software bills of materials for .NET builds.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/demaconsulting/SbomMark</PackageProjectUrl>
     <RepositoryUrl>https://github.com/demaconsulting/SbomMark</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>Icon.png</PackageIcon>
-    <PackageTags>template;dotnet-tool</PackageTags>
+    <PackageTags>sbom;cyclonedx;spdx;nuget;supply-chain;dotnet-tool</PackageTags>
     <Copyright>Copyright DEMA Consulting</Copyright>
-    <Title>SbomMark</Title>
+    <Title>SbomMark Tool</Title>
     <Product>DemaConsulting.SbomMark.Tool</Product>
 
     <!-- Symbol Package Configuration -->
@@ -80,6 +81,11 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <!-- Project References: the tool uses only the public API of the core library (no InternalsVisibleTo) -->
+  <ItemGroup>
+    <ProjectReference Include="..\SbomMark.Core\SbomMark.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

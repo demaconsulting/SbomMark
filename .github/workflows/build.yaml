@@ -124,10 +124,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The core library tests also run on .NET 8 and .NET 9 (and on .NET Framework on Windows)
       - name: Setup dotnet
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
+            8.x
+            9.x
             10.x
             11.x
 
@@ -194,9 +197,22 @@ jobs:
           --configuration Release
           --property:Version="$VERSION"
 
+      # The package tests consume the packed MSBuild extension, so the packages are created before the tests
+      - name: Create Packages
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: >
+          dotnet pack
+          --no-build
+          --no-restore
+          --configuration Release
+          --property:PackageVersion="$VERSION"
+
       - name: Test
         env:
           VERSION: ${{ inputs.version }}
+          SBOMMARK_TEST_PACKAGES_DIR: ${{ github.workspace }}/src/SbomMark.MSBuild/bin/Release
         shell: bash
         run: >
           dotnet test
@@ -225,16 +241,18 @@ jobs:
           --results artifacts/fileassert-sonarscanner-${{ matrix.os }}.trx
           sonarscanner
 
-      - name: Create Dotnet Tool
-        env:
-          VERSION: ${{ inputs.version }}
-        shell: bash
+      # FileAssert checks the layout of the three packages (evidence for the package requirements)
+      - name: Assert packages with FileAssert
         run: >
-          dotnet pack
-          --no-build
-          --no-restore
-          --configuration Release
-          --property:PackageVersion="$VERSION"
+          dotnet fileassert
+          --results artifacts/fileassert-package-${{ matrix.os }}.trx
+          package
+
+      - name: Collect packages
+        shell: bash
+        run: |
+          mkdir -p packages
+          cp src/*/bin/Release/*.nupkg src/*/bin/Release/*.snupkg packages/
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
@@ -251,8 +269,8 @@ jobs:
         with:
           name: packages-${{ matrix.os }}
           path: |
-            src/SbomMark.Tool/bin/Release/*.nupkg
-            src/SbomMark.Tool/bin/Release/*.snupkg
+            packages/*.nupkg
+            packages/*.snupkg
 
   # Runs CodeQL security and quality analysis, gathering results to include
   # in the code quality report.

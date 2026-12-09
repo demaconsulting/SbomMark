@@ -1,13 +1,13 @@
 ---
 title: SbomMark Requirements
-subtitle: Requirements Specification for the SbomMark
+subtitle: Requirements Specification for SbomMark
 author: DEMA Consulting
-description: Requirements Specification for the SbomMark
+description: Requirements Specification for SbomMark
 lang: en-US
 keywords:
   - SbomMark
   - Requirements
   - Specification
   - .NET
-  - Command-Line Tool
+  - SBOM
 ---

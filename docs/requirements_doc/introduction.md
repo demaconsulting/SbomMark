@@ -4,14 +4,16 @@ This document contains the requirements for the SbomMark project.
 
 ## Purpose
 
-SbomMark is a reference implementation demonstrating best practices for DEMA Consulting
-.NET command-line tools. It provides a standardized approach to command-line argument parsing,
-self-validation, and comprehensive documentation generation.
+SbomMark generates CycloneDX and SPDX software bills of materials during .NET builds and embeds them in
+NuGet packages and installers. A core library (SbomMarkCore), an MSBuild extension (SbomMarkMsbuild), and
+a command-line tool (SbomMarkTool) share one engine.
 
 ## Scope
 
 This requirements document covers:
 
+- Delivery of the core library, the MSBuild extension, and the command-line tool packages
+- The MSBuild pack hook of the MSBuild extension
 - Command-line interface and options
 - Self-validation framework
 - Test result output formats

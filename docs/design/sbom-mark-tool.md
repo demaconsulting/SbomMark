@@ -1,12 +1,13 @@
-# SbomMark
+# SbomMarkTool
 
-![SbomMark Structure](SbomMarkToolView.svg)
+![SbomMarkTool Structure](SbomMarkToolView.svg)
 
 ## Architecture
 
-The SbomMark is a command-line application built on .NET. It is structured as one
-system containing one top-level unit (`Program`) and three subsystems (`Cli`, `SelfTest`,
-`Utilities`):
+SbomMarkTool is the command-line tool of SbomMark, delivered as the `DemaConsulting.SbomMark.Tool` .NET
+tool package with the command `sbommark`. It is structured as one system containing one top-level unit
+(`Program`) and three subsystems (`Cli`, `SelfTest`, `Utilities`). The SBOM commands are not
+implemented yet: the main function reports the SbomMarkCore version it uses.
 
 ```mermaid
 flowchart TD
@@ -106,6 +107,8 @@ use `PathHelpers` to create the folder of an output file before writing it.
 
 ## Dependencies
 
+- **SbomMarkCore**: the core library, used through its public API only (no `InternalsVisibleTo`);
+  `Program` reads `SbomMarkLibrary.Version`. The tool package bundles it.
 - **DemaConsulting.TestResults**: provides `TestResults`, `TestResult`, and `TestOutcome` for
   accumulating self-validation results, and `TrxSerializer` and `JUnitSerializer`
   (`DemaConsulting.TestResults.IO`) for writing results files (see *TestResults*, the OTS

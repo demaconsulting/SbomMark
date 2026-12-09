@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    DemaConsulting.SbomMark.MSBuild properties, imported before the project body so a project can override them.
+
+    SbomMarkEnabled: set to 'false' to turn SbomMark off for a project (default 'true').
+  -->
+  <PropertyGroup>
+    <SbomMarkEnabled Condition="'$(SbomMarkEnabled)' == ''">true</SbomMarkEnabled>
+  </PropertyGroup>
+</Project>

@@ -16,7 +16,7 @@
 #   dotnet11.x@TestName   - proves the self-validation test ran with .NET 11.x runtime
 
 sections:
-  - title: SbomMark Requirements
+  - title: SbomMarkTool Requirements
     requirements:
       - id: SbomMarkTool-Platform-Windows
         title: The tool shall execute successfully on Windows platforms.

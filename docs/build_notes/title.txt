@@ -2,7 +2,7 @@
 title: SbomMark
 subtitle: Build Notes
 author: DEMA Consulting
-description: Build notes for the SbomMark reference implementation
+description: Build notes for SbomMark
 lang: en-US
 keywords:
   - SbomMark

@@ -6,7 +6,7 @@
 # the tool's internal logic.
 
 sections:
-  - title: SbomMark Requirements
+  - title: SbomMarkTool Requirements
     sections:
       - title: Cli Subsystem Requirements
         sections:

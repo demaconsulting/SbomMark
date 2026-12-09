@@ -2,13 +2,13 @@
 # SelfTest Subsystem Requirements
 #
 # PURPOSE:
-# - Define requirements for the SbomMark SelfTest subsystem
+# - Define requirements for the SbomMarkTool SelfTest subsystem
 # - The SelfTest subsystem spans Validation.cs (self-validation test execution)
 # - Subsystem requirements describe the self-validation mechanism for tool qualification
 #   in regulated environments
 
 sections:
-  - title: SbomMark Requirements
+  - title: SbomMarkTool Requirements
     sections:
       - title: SelfTest Subsystem Requirements
         requirements:

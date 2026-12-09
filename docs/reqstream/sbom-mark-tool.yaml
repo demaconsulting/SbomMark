@@ -1,5 +1,5 @@
 ---
-# SbomMark System-Level Requirements
+# SbomMarkTool System-Level Requirements
 #
 # PURPOSE:
 # - Define system-level requirements describing what end-users need the tool to provide
@@ -8,8 +8,20 @@
 #   published dotnet DLL end-to-end
 
 sections:
-  - title: SbomMark Requirements
+  - title: SbomMarkTool Requirements
     requirements:
+      - id: SbomMarkTool-System-Package
+        title: >-
+          The tool shall be delivered as the DemaConsulting.SbomMark.Tool .NET tool package, with the command
+          sbommark, for .NET 10 and .NET 11.
+        tags: [system]
+        justification: |
+          Users install the tool with 'dotnet tool install', globally or in the tool manifest of a repository, and
+          run it as sbommark on the .NET runtime they have. The package bundles the core library, so the tool needs
+          no other package at run time.
+        tests:
+          - SbomMarkTool_Package_Layout
+
       - id: SbomMarkTool-System-Version
         title: The tool shall display version information when the version flag is provided.
         tags: [system]

@@ -1,4 +1,4 @@
-# SbomMark
+# SbomMarkTool
 
 ## Verification Approach
 
@@ -36,6 +36,11 @@ combinations. Temporary files and directories are created and cleaned up within 
 - Every command example in the help cards gives the exit code and output that its card states.
 
 ## Test Scenarios
+
+**SbomMarkTool_Package_Layout**: FileAssert opens the packed `DemaConsulting.SbomMark.Tool` package in the CI
+build job and checks that it is a .NET tool package with the tool and the bundled core library for .NET 10 and
+.NET 11, its readme, and an SPDX SBOM under `_manifest/`. This scenario is tested by the FileAssert test
+`SbomMarkTool_Package_Layout` in `.fileassert.yaml`.
 
 **SbomMarkTool_VersionFlag_Provided_OutputsVersion**: The `--version` flag is passed as
 the sole argument; the tool outputs the version string and exits with code 0. This scenario is

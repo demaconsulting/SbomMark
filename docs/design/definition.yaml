@@ -2,6 +2,8 @@
 resource-path:
   - docs/design
   - docs/design/generated
+  - docs/design/sbom-mark-core
+  - docs/design/sbom-mark-msbuild
   - docs/design/sbom-mark-tool
   - docs/design/sbom-mark-tool/cli
   - docs/design/sbom-mark-tool/self-test
@@ -15,6 +17,10 @@ embed-resources: true
 input-files:
   - docs/design/title.txt
   - docs/design/introduction.md
+  - docs/design/sbom-mark-core.md
+  - docs/design/sbom-mark-core/sbom-mark-library.md
+  - docs/design/sbom-mark-msbuild.md
+  - docs/design/sbom-mark-msbuild/sbom-mark-task.md
   - docs/design/sbom-mark-tool.md
   - docs/design/sbom-mark-tool/program.md
   - docs/design/sbom-mark-tool/cli.md

@@ -4,7 +4,7 @@
 
 ### Purpose
 
-`Program` is the entry point and execution orchestrator for the SbomMark. Its single
+`Program` is the entry point and execution orchestrator for SbomMarkTool. Its single
 responsibility is to hand the `help` command to `HelpCommand`, otherwise create a `Context`
 from the command-line arguments, dispatch to the appropriate handler based on the parsed flags,
 and return the exit code.
@@ -71,8 +71,8 @@ table to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to t
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
 
-**RunToolLogic**: Placeholder for main tool logic; writes a demo message to `context`.
-Downstream projects replace this method body with actual tool behavior.
+**RunToolLogic**: Placeholder for the SBOM commands; writes the SbomMarkCore version, read from
+`SbomMarkLibrary.Version`, and a line saying that SBOM generation is not implemented yet to `context`.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
@@ -91,6 +91,7 @@ propagate to `Main`.
 
 - **HelpCommand** — `Program.Main` offers the arguments to `HelpCommand.Default.TryRun` before
   the options are parsed, and `PrintHelp` writes `HelpCommand.Default.Footer`.
+- **SbomMarkLibrary** (SbomMarkCore) — `RunToolLogic` reads `SbomMarkLibrary.Version`.
 - **Context** — `Program` reads parsed flags from `Context` and calls `Context.WriteLine` and
   `Context.WriteError` for all output.
 - **Validation** — `Program.Run` calls `Validation.Run(context)` when the `--validate` flag is

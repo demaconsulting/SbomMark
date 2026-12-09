@@ -2,12 +2,12 @@
 # Utilities Subsystem Requirements
 #
 # PURPOSE:
-# - Define requirements for the SbomMark Utilities subsystem
+# - Define requirements for the SbomMarkTool Utilities subsystem
 # - The Utilities subsystem spans PathHelpers.cs (safe path-combination utilities)
 # - Subsystem requirements describe the shared utility behavior available to all other subsystems
 
 sections:
-  - title: SbomMark Requirements
+  - title: SbomMarkTool Requirements
     sections:
       - title: Utilities Subsystem Requirements
         requirements:

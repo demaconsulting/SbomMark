@@ -4,7 +4,7 @@
 
 ### Overview
 
-The `Utilities` subsystem provides shared utility functions for the SbomMark. It
+The `Utilities` subsystem provides shared utility functions for SbomMarkTool. It
 supplies reusable, independently testable helpers consumed by other subsystems. Its primary
 responsibility is safe file-path manipulation, protecting callers from path-traversal
 vulnerabilities when constructing paths from caller-supplied inputs. The `Utilities` subsystem
