@@ -145,6 +145,10 @@ internal static class ModelOrdering
     /// <summary>
     ///     Trims the document-level values and orders the creators by name.
     /// </summary>
+    /// <remarks>
+    ///     The first organization is the SBOM creator (the CycloneDX metadata manufacturer, the BSI SBOM creator), a
+    ///     designation and not an order, so it stays first and only the other organizations are ordered.
+    /// </remarks>
     /// <param name="model">The model.</param>
     private static void TrimDocument(SbomModel model)
     {
@@ -152,8 +156,8 @@ internal static class ModelOrdering
         var creation = model.Creation;
         creation.Context = Clean(creation.Context);
         creation.Comment = Clean(creation.Comment);
-        SortParties(creation.Organizations);
-        SortParties(creation.Persons);
+        SortParties(creation.Organizations, keepFirst: true);
+        SortParties(creation.Persons, keepFirst: false);
 
         // Tools by name, then version
         foreach (var tool in creation.Tools)
@@ -217,17 +221,29 @@ internal static class ModelOrdering
     ///     Trims the parties of a list, removes unnamed ones and orders the rest by name.
     /// </summary>
     /// <param name="parties">The list, changed in place.</param>
-    private static void SortParties(List<Party> parties)
+    /// <param name="keepFirst">
+    ///     True to keep the first named party in front (a designated primary party) and order only the others.
+    /// </param>
+    private static void SortParties(List<Party> parties, bool keepFirst)
     {
+        // Clean the parties and drop the unnamed ones, keeping the input order for now
         var cleaned = parties
             .Select(CleanParty)
             .Where(p => p != null)
             .Select(p => p!)
-            .OrderBy(p => p.Name, StringComparer.Ordinal)
-            .ThenBy(p => p.Email, StringComparer.Ordinal)
+            .ToList();
+
+        // Order the parties after the kept primary by name, then email
+        var skip = keepFirst ? 1 : 0;
+        var ordered = cleaned
+            .Take(skip)
+            .Concat(cleaned
+                .Skip(skip)
+                .OrderBy(p => p.Name, StringComparer.Ordinal)
+                .ThenBy(p => p.Email, StringComparer.Ordinal))
             .ToList();
         parties.Clear();
-        parties.AddRange(cleaned);
+        parties.AddRange(ordered);
     }
 
     /// <summary>

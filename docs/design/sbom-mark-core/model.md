@@ -256,7 +256,8 @@ derives the identity of a loaded document from its source identity. It is supers
 - relationships by (From, Kind, Scope, To, Comment), with exact duplicates removed;
 - hashes by algorithm (`ContentHashes` enumerates in the `HashAlgorithmId` order);
 - properties and extracted licenses by name (ordinal sorted dictionaries);
-- creators: organizations and persons (separate lists) by name, then email; tools by name, then version;
+- creators: the first organization (the SBOM creator) stays first, the other organizations and the persons
+  (separate lists) by name, then email; tools by name, then version;
 - described keys in their order with repetitions removed, so the subject stays first;
 - compositions by (aggregate, kind); the model holds no compositions, the CycloneDX writer derives them from the
   completeness values (see *Formats Design*).

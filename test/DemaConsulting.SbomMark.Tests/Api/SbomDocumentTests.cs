@@ -176,6 +176,26 @@ public class SbomDocumentTests
     }
 
     /// <summary>
+    ///     Proves that the first organization creator of an SPDX source stays the SBOM creator when the document is
+    ///     saved as CycloneDX, even when another organization sorts before it.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Save_SpdxCreatorsZetaThenAlpha_ZetaIsCycloneDxManufacturer()
+    {
+        // Arrange: the annotated SPDX fixture with the creators Zeta Org, then Alpha Org, in front of its own
+        var text = File.ReadAllText(Fixture("Foreign", "spdx-annotated-23.spdx.json"));
+        text = text.Replace("\"creators\": [", "\"creators\": [ \"Organization: Zeta Org\", \"Organization: Alpha Org\",");
+        var document = Load(Encoding.UTF8.GetBytes(text));
+
+        // Act: save it as CycloneDX
+        var root = JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+
+        // Assert: Zeta Org is the metadata manufacturer (the BSI SBOM creator) and the first author
+        Assert.Equal("Zeta Org", Text(root.GetProperty("metadata").GetProperty("manufacturer"), "name"));
+        Assert.Equal("Zeta Org", document.Authors[0]);
+    }
+
+    /// <summary>
     ///     Proves that the components of a loaded document are all listed, including the subject.
     /// </summary>
     [Fact]

@@ -14,7 +14,8 @@ sections:
                 title: >-
                   The ModelOrdering class shall put a model into one canonical form whatever the input order and machine
                   culture: trimmed values with blank values removed, ordinal order of elements, relationships, creators
-                  and tools, and no duplicate relationships; applying it again shall change nothing.
+                  (keeping the first organization, the SBOM creator, first) and tools, and no duplicate relationships;
+                  applying it again shall change nothing.
                 justification: |
                   Byte-identical output needs a canonical form that depends only on the content.
                 tests:

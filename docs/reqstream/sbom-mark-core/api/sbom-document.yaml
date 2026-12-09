@@ -38,6 +38,7 @@ sections:
                   - SbomDocument_Save_ToPath_CreatesFile
                   - SbomDocument_Save_UndefinedFormat_ThrowsArgumentOutOfRange
                   - SbomDocument_Save_OlderSourceVersion_UpgradeInformation
+                  - SbomDocument_Save_SpdxCreatorsZetaThenAlpha_ZetaIsCycloneDxManufacturer
 
               - id: SbomMarkCore-SbomDocument-View
                 title: >-

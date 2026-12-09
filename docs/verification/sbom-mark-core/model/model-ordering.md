@@ -14,8 +14,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- Two models with the same content in different list orders get the same relationship and creator order, and the
-  relationships are in the order of `RelationshipComparer`.
+- Two models with the same content in different list orders get the same relationship and creator order, the first
+  organization (the SBOM creator) stays first, and the relationships are in the order of `RelationshipComparer`.
 - NuGet components whose purls differ only in letter case are merged into the component with the ordinal-first key,
   and their references are redirected.
 - Padded values are trimmed, blank values become null, and blank properties are removed.
@@ -24,8 +24,9 @@ N/A - standard test environment.
 #### Test Scenarios
 
 **ModelOrdering_Canonicalize_ShuffledInput_SameOrder**: Two full package models are built; the second has its
-relationships reversed and an extra organization inserted first, the first has the same organization appended; after
-canonicalization both have the same relationships and organization order, and the relationships are sorted by
+relationships reversed, the first gets the further organizations `Zulu Org` then `Another Org` and the second the same
+two in the opposite order; after canonicalization both have the same relationships and the organization order
+`DEMA Consulting` (the SBOM creator, kept first), `Another Org`, `Zulu Org`, and the relationships are sorted by
 `RelationshipComparer`. This scenario is tested by `ModelOrdering_Canonicalize_ShuffledInput_SameOrder`.
 
 **ModelOrdering_Canonicalize_NuGetCaseVariants_Merged**: A model holds `YamlDotNet` and `yamldotnet` with the keys

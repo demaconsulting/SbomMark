@@ -35,9 +35,11 @@ The unit has no other state. The canonical order of the other collections comes 
 The steps are:
 
 1. **Document values**: the document name, the creation context and the creation comment are cleaned (see `Clean`).
-   The organizations and the persons are cleaned, parties without a name are removed, and each list is ordered by
-   name, then email. The tools are trimmed, tools without a name are removed, and the rest are ordered by name, then
-   version.
+   The organizations and the persons are cleaned and parties without a name are removed. The first organization is
+   the SBOM creator (the CycloneDX metadata manufacturer and BSI SBOM creator, see *SbomModel Design*), a designation
+   rather than an order, so it stays first and only the other organizations are ordered by name, then email; the
+   persons are all ordered by name, then email. The tools are trimmed, tools without a name are removed, and the rest
+   are ordered by name, then version.
 2. **Component values**: the name is trimmed; the group, version, CPE, source repository, home page, description,
    copyright, notice text, file name and distribution URL are cleaned; the supplier and the manufacturer are cleaned
    and become null when they have no name; originators without a name are removed while the order of the others is

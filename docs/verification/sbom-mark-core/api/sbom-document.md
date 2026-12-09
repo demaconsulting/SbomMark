@@ -23,6 +23,7 @@ that write files use unique names in the temporary folder and delete them afterw
 - A document saves as SPDX 2.3 to a stream that stays open, and as CycloneDX 1.6 to a file path.
 - An undefined format value is rejected with `ArgumentOutOfRangeException` before anything is written.
 - A same-family save of an SPDX 2.2 or a CycloneDX 1.4 source gives the information diagnostic SBM1103 or SBM1105.
+- An SPDX source saved as CycloneDX keeps its first organization creator as the SBOM creator.
 - The view lists every component including the subject, and the authors are the organization and person creators.
 - A generated document has no format, no format version and no load diagnostics.
 - Problems found while reading are reported in `LoadDiagnostics`.
@@ -60,6 +61,12 @@ format value 99; `ArgumentOutOfRangeException` is thrown and the stream stays em
 saved as SPDX and the CycloneDX 1.4 fixture `hand-made-14.cdx.json` is saved as CycloneDX; the first save returns one
 SBM1103 and the second one SBM1105, both with information severity. This scenario is tested by
 `SbomDocument_Save_OlderSourceVersion_UpgradeInformation`.
+
+**SbomDocument_Save_SpdxCreatorsZetaThenAlpha_ZetaIsCycloneDxManufacturer**: The SPDX 2.3 fixture
+`spdx-annotated-23.spdx.json` is loaded with the organization creators `Zeta Org` then `Alpha Org` placed in front of
+its own creators, and saved as CycloneDX; `metadata.manufacturer` (the BSI SBOM creator) is `Zeta Org`, not the
+alphabetically first `Alpha Org`, and `Zeta Org` is the first author. This scenario is tested by
+`SbomDocument_Save_SpdxCreatorsZetaThenAlpha_ZetaIsCycloneDxManufacturer`.
 
 **SbomDocument_Components_LoadedDocument_ListsEveryComponent**: The SPDX 2.3 fixture `spdx-annotated-23.spdx.json` is
 loaded; `Components` holds the four packages `Example.App`, `Example.BuildTool`, `Example.DevTool` and

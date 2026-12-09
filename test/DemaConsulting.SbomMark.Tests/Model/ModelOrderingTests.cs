@@ -30,24 +30,28 @@ namespace DemaConsulting.SbomMark.Tests.Model;
 public class ModelOrderingTests
 {
     /// <summary>
-    ///     Proves that relationships, creators and tools end in the same order whatever the input order.
+    ///     Proves that relationships and creators end in the same order whatever the input order, with the first
+    ///     organization (the SBOM creator) kept first.
     /// </summary>
     [Fact]
     public void ModelOrdering_Canonicalize_ShuffledInput_SameOrder()
     {
-        // Arrange: the same model built twice, the second with reversed lists
+        // Arrange: the same model built twice, the second with reversed relationships and further organizations
         var first = CorpusModels.FullPackage();
         var second = CorpusModels.FullPackage();
         second.Relationships.Reverse();
-        second.Creation.Organizations.Insert(0, new Party { Name = "Another Org" });
+        first.Creation.Organizations.Add(new Party { Name = "Zulu Org" });
         first.Creation.Organizations.Add(new Party { Name = "Another Org" });
+        second.Creation.Organizations.Add(new Party { Name = "Another Org" });
+        second.Creation.Organizations.Add(new Party { Name = "Zulu Org" });
 
         // Act: canonicalize both
         ModelOrdering.Canonicalize(first);
         ModelOrdering.Canonicalize(second);
 
-        // Assert: the same relationship and creator order
+        // Assert: the same relationship and creator order, the SBOM creator first and the others by name
         Assert.Equal(first.Relationships, second.Relationships);
+        Assert.Equal(["DEMA Consulting", "Another Org", "Zulu Org"], first.Creation.Organizations.Select(o => o.Name));
         Assert.Equal(first.Creation.Organizations.Select(o => o.Name), second.Creation.Organizations.Select(o => o.Name));
         Assert.Equal(first.Relationships.OrderBy(r => r, ModelOrdering.RelationshipComparer), first.Relationships);
     }
