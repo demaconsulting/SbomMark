@@ -1,0 +1,621 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using System.Reflection;
+using System.Text.Json;
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
+using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
+
+namespace DemaConsulting.SbomMark.Tests;
+
+/// <summary>
+///     System tests of SbomMarkCore: the behavior of the library through its public API, on the corpus models and
+///     on SBOMs written by other tools.
+/// </summary>
+public class IntegrationTests
+{
+    /// <summary>
+    ///     The foreign fixtures that the library loads and saves again.
+    /// </summary>
+    public static readonly string[] ForeignFixtures =
+    [
+        "microsoft-reqstream.spdx.json",
+        "spdxtool-pandoc.spdx.json",
+        "spdx-annotated-23.spdx.json",
+        "hand-made-14.cdx.json",
+        "hand-made-15.cdx.json",
+        "dotnet-cyclonedx-16.cdx.json",
+    ];
+
+    /// <summary>
+    ///     Proves that the CycloneDX output of every corpus document and every re-saved foreign SBOM is valid against
+    ///     the official CycloneDX 1.6 schema (embedded in CycloneDX.Core), and exports the corpus for the CI
+    ///     validators.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_CycloneDx_PassesOfficialSchema()
+    {
+        foreach (var (name, document) in CorpusDocuments())
+        {
+            // Arrange / Act: save the document as CycloneDX and export the corpus
+            var (bytes, _) = Save(document, SbomFormat.CycloneDx);
+            Export(name, document);
+
+            // Assert: the official 1.6 schema accepts the output
+            var result = CycloneDX.Json.Validator.Validate(
+                System.Text.Encoding.UTF8.GetString(bytes),
+                CycloneDX.SpecificationVersion.v1_6);
+            Assert.True(result.Valid, $"{name}: {string.Join("; ", result.Messages ?? [])}");
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the SPDX output of every corpus document and every re-saved foreign SBOM passes the SPDX 2.3
+    ///     JSON schema and the semantic rules that the official SPDX validator checks.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules()
+    {
+        foreach (var (name, document) in CorpusDocuments())
+        {
+            // Arrange / Act: save the document as SPDX
+            var (bytes, _) = Save(document, SbomFormat.Spdx);
+            var text = System.Text.Encoding.UTF8.GetString(bytes);
+
+            // Assert: the schema accepts the output and the semantic rules hold
+            var result = CycloneDX.Spdx.Validation.JsonValidator.Validate(text);
+            Assert.True(result.Valid, $"{name}: {string.Join("; ", result.Messages ?? [])}");
+            AssertSpdxSemantics(name, JsonDocument.Parse(text).RootElement);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that both formats written from one document carry the same components, versions, identifiers,
+    ///     hashes, licenses, suppliers, dependency relationships and completeness statements.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_BothFormats_SameNtiaContent()
+    {
+        // Arrange: the full package document
+        var document = Document(CorpusModels.FullPackage());
+
+        // Act: save it in both formats and load each file back
+        var fromCycloneDx = Load(Save(document, SbomFormat.CycloneDx).Bytes).Model;
+        var fromSpdx = Load(Save(document, SbomFormat.Spdx).Bytes).Model;
+
+        // Assert: the content of each component, matched by purl, is the same in both files
+        var cdx = fromCycloneDx.Components.Values.ToDictionary(c => c.Purl!);
+        var spdx = fromSpdx.Components.Values.ToDictionary(c => c.Purl!);
+        Assert.Equal(cdx.Keys.OrderBy(k => k, StringComparer.Ordinal), spdx.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        foreach (var purl in cdx.Keys)
+        {
+            var a = cdx[purl];
+            var b = spdx[purl];
+            Assert.Equal(a.Name, b.Name);
+            Assert.Equal(a.Version, b.Version);
+            Assert.Equal(a.Cpe, b.Cpe);
+            Assert.Equal(a.Supplier?.Name, b.Supplier?.Name);
+            Assert.Equal(a.Hashes.ToList(), b.Hashes.ToList());
+            Assert.Equal(a.DeclaredLicense, b.DeclaredLicense);
+            Assert.Equal(a.ConcludedLicense, b.ConcludedLicense);
+            Assert.Equal(a.DependencyCompleteness, b.DependencyCompleteness);
+            Assert.Equal(Dependencies(fromCycloneDx, a), Dependencies(fromSpdx, b));
+        }
+
+        // Assert: the files carry the same hashes
+        Assert.Equal(
+            fromCycloneDx.Files.Values.Select(f => (f.Path, string.Join(",", f.Hashes))).OrderBy(x => x.Path, StringComparer.Ordinal),
+            fromSpdx.Files.Values.Select(f => (f.Path, string.Join(",", f.Hashes))).OrderBy(x => x.Path, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a Microsoft SBOM tool SPDX 2.2 manifest loads with its packages, files and creators.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Load_MicrosoftSpdx22Manifest_Succeeds()
+    {
+        // Act: load the manifest
+        var document = SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json"));
+
+        // Assert: SPDX 2.2 with its subject, components and authors
+        Assert.Equal(SbomFormat.Spdx, document.Format);
+        Assert.Equal("2.2", document.FormatVersion);
+        Assert.NotNull(document.Subject);
+        Assert.Equal(14, document.Components.Count);
+        Assert.Contains("DEMA Consulting", document.Authors);
+        Assert.NotNull(document.Timestamp);
+    }
+
+    /// <summary>
+    ///     Proves that CycloneDX 1.4, 1.5 and 1.6 documents load with their versions, subjects and components.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Load_CycloneDx14To16_Succeeds()
+    {
+        foreach (var (file, version) in new[]
+                 {
+                     ("hand-made-14.cdx.json", "1.4"),
+                     ("hand-made-15.cdx.json", "1.5"),
+                     ("dotnet-cyclonedx-16.cdx.json", "1.6"),
+                 })
+        {
+            // Act: load the document
+            var document = SbomDocument.Load(Fixture("Foreign", file));
+
+            // Assert: CycloneDX of the expected version, with a subject and components
+            Assert.Equal(SbomFormat.CycloneDx, document.Format);
+            Assert.Equal(version, document.FormatVersion);
+            Assert.NotNull(document.Subject);
+            Assert.NotEmpty(document.Components);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an SpdxTool-decorated SBOM, which the official validator rejects as written, loads and saves
+    ///     as valid SPDX.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Load_SpdxToolDecoratedSbom_Succeeds()
+    {
+        // Act: load the decorated SBOM and save it again
+        var document = SbomDocument.Load(Fixture("Foreign", "spdxtool-pandoc.spdx.json"));
+        var (bytes, _) = Save(document, SbomFormat.Spdx);
+
+        // Assert: the content loaded, and the saved file satisfies the semantic rules
+        Assert.Equal(SbomFormat.Spdx, document.Format);
+        Assert.Equal(6, document.Components.Count);
+        AssertSpdxSemantics("spdxtool-pandoc", JsonDocument.Parse(bytes).RootElement);
+    }
+
+    /// <summary>
+    ///     Proves that a document of an unsupported format or version is rejected with SBM1004 naming the detected
+    ///     format and version.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Load_UnsupportedVersion_ReportsFormatAndVersion()
+    {
+        foreach (var (file, expected) in new[]
+                 {
+                     ("cyclonedx-13.cdx.json", "CycloneDX 1.3"),
+                     ("cyclonedx-17.cdx.json", "CycloneDX 1.7"),
+                     ("spdx-30.spdx.json", "SPDX 3.0.1"),
+                 })
+        {
+            // Act: load the unsupported document
+            var exception = Assert.Throws<SbomException>(() => SbomDocument.Load(Fixture("Unsupported", file)));
+
+            // Assert: SBM1004 names the detected format and version
+            var diagnostic = Assert.Single(exception.Diagnostics);
+            Assert.Equal("SBM1004", diagnostic.Code);
+            Assert.Equal(SbomSeverity.Error, diagnostic.Severity);
+            Assert.Contains(expected, diagnostic.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that SPDX annotations, which CycloneDX cannot carry, are reported as SBM2006 with their count when
+    ///     the document is saved as CycloneDX.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_SpdxAnnotationsToCycloneDx_WarnsSbm2006()
+    {
+        // Arrange: an SPDX document with two annotations
+        var document = SbomDocument.Load(Fixture("Foreign", "spdx-annotated-23.spdx.json"));
+
+        // Act: save it as CycloneDX
+        var (_, diagnostics) = Save(document, SbomFormat.CycloneDx);
+
+        // Assert: one SBM2006 warning names the annotations and their count
+        var warning = Assert.Single(diagnostics, d => d.Code == "SBM2006" && d.Message.Contains("annotations"));
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("2 occurrence(s)", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that saving the same document twice gives identical bytes in both formats.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_SameDocumentTwice_IdenticalBytes()
+    {
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            // Arrange: two documents built from the same content
+            var first = Document(CorpusModels.FullPackage());
+            var second = Document(CorpusModels.FullPackage());
+
+            // Act: save both
+            var a = Save(first, format).Bytes;
+            var b = Save(second, format).Bytes;
+
+            // Assert: the bytes are identical
+            Assert.Equal(a, b);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the output of the golden model matches the committed bytes on every operating system and target
+    ///     framework.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes()
+    {
+        foreach (var (format, extension) in new[] { (SbomFormat.CycloneDx, ".cdx.json"), (SbomFormat.Spdx, ".spdx.json") })
+        {
+            // Arrange: the committed golden file
+            var expected = File.ReadAllBytes(Fixture("Golden", "full-package" + extension));
+
+            // Act: save the golden model
+            var actual = Save(Document(CorpusModels.FullPackage()), format).Bytes;
+
+            // Assert: the bytes match exactly
+            Assert.True(expected.SequenceEqual(actual), $"full-package{extension} differs from the golden file");
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a generated package document gets the serial number and namespace derived from the artifact
+    ///     type and the package identity (decision D8), shared by both formats.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_GeneratedPackageModel_IdentityFromArtifactAndPackage()
+    {
+        // Arrange: the derivation of decision D8 for DemaConsulting.Sample 1.2.3
+        var uuid = Uuid5.Create(
+            "8353effb-aadd-4ae3-96fd-7d19cf1ad532",
+            "sbommark-identity/1\nnupkg\npkg:nuget/demaconsulting.sample@1.2.3");
+
+        // Act: save the generated package document in both formats
+        var cdx = SaveJson(CorpusModels.FullPackage(), SbomFormat.CycloneDx).Root;
+        var spdx = SaveJson(CorpusModels.FullPackage(), SbomFormat.Spdx).Root;
+
+        // Assert: the serial number and the namespace carry the same derived UUID
+        Assert.Equal("urn:uuid:" + uuid, Text(cdx, "serialNumber"));
+        Assert.Equal(1, cdx.GetProperty("version").GetInt32());
+        Assert.Equal($"https://spdx.org/spdxdocs/DemaConsulting.Sample-1.2.3-{uuid}", Text(spdx, "documentNamespace"));
+    }
+
+    /// <summary>
+    ///     Proves that another package version gives another identity.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_DifferentPackageVersion_DifferentIdentity()
+    {
+        // Act: save two versions of the same package
+        var first = SaveJson(CorpusModels.Minimal("1.0.0"), SbomFormat.CycloneDx).Root;
+        var second = SaveJson(CorpusModels.Minimal("1.0.1"), SbomFormat.CycloneDx).Root;
+
+        // Assert: the serial numbers differ
+        Assert.NotEqual(Text(first, "serialNumber"), Text(second, "serialNumber"));
+    }
+
+    /// <summary>
+    ///     Proves that the random-identity opt-in gives a new random serial number on every save.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_RandomIdentityRequested_DiffersPerSave()
+    {
+        // Arrange: a generated document that requests random identifiers
+        var model = CorpusModels.Minimal("1.0.0");
+        model.RandomIdentity = true;
+        var document = Document(model);
+
+        // Act: save it twice
+        var first = JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var second = JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+
+        // Assert: the serial numbers differ and are version 4 UUIDs
+        Assert.NotEqual(Text(first, "serialNumber"), Text(second, "serialNumber"));
+        Assert.Equal('4', Text(first, "serialNumber")![23]);
+    }
+
+    /// <summary>
+    ///     Proves that the CycloneDX output of a BSI-attributed document carries the BSI TR-03183-2 fields: the SBOM
+    ///     creator with a URL and email, the component creator, the file name and classification, the deployable
+    ///     hash and URI, the source URI, the licenses, the completeness statements and the timestamp.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Save_BsiAttributedModel_CycloneDxCarriesBsiFields()
+    {
+        // Act: save the BSI-attributed package as CycloneDX
+        var root = SaveJson(CorpusModels.FullPackage(), SbomFormat.CycloneDx).Root;
+        var metadata = root.GetProperty("metadata");
+        var subject = metadata.GetProperty("component");
+        var yaml = CdxComponent(root, "pkg:nuget/yamldotnet@16.3.0");
+
+        // Assert: the SBOM creator with URL and email, and the timestamp
+        Assert.Equal("https://www.demaconsulting.com", Array(metadata.GetProperty("manufacturer"), "url").Single().GetString());
+        Assert.Equal("sbom@demaconsulting.com", Text(Array(metadata.GetProperty("manufacturer"), "contact").Single(), "email"));
+        Assert.Equal("2026-12-01T12:00:00Z", Text(metadata, "timestamp"));
+
+        // Assert: the component creator, file name, classification and licenses of the subject
+        Assert.Equal("https://www.demaconsulting.com", Array(subject.GetProperty("manufacturer"), "url").Single().GetString());
+        Assert.Equal(["demaconsulting.sample.1.2.3.nupkg"], Properties(subject, "bsi:component:filename"));
+        Assert.Equal(["non-executable"], Properties(subject, "bsi:component:executable"));
+        Assert.Equal(["archive"], Properties(subject, "bsi:component:archive"));
+        Assert.Equal(["structured"], Properties(subject, "bsi:component:structured"));
+        Assert.Equal(["MIT"], Properties(subject, "bsi:component:effectiveLicence"));
+        Assert.Contains(Array(subject, "licenses"), l => Text(l.GetProperty("license"), "acknowledgement") == "concluded");
+
+        // Assert: the deployable hash and URI, and the source URI
+        var distribution = Array(yaml, "externalReferences").Single(r => Text(r, "type") == "distribution");
+        Assert.Equal("SHA-512", Text(Array(distribution, "hashes").Single(), "alg"));
+        Assert.Contains(Array(subject, "externalReferences"), r => Text(r, "type") == "vcs");
+
+        // Assert: the completeness statements
+        Assert.Contains(Array(root, "compositions"), c => Text(c, "aggregate") == "complete");
+    }
+
+    /// <summary>
+    ///     Proves that a loaded SPDX document exposes the NTIA minimum elements.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Load_Spdx_ExposesNtiaElements()
+    {
+        // Act: load the annotated SPDX document
+        var document = SbomDocument.Load(Fixture("Foreign", "spdx-annotated-23.spdx.json"));
+
+        // Assert: format, timestamp, authors, subject and the component elements
+        Assert.Equal(SbomFormat.Spdx, document.Format);
+        Assert.Equal("2.3", document.FormatVersion);
+        Assert.Equal(new DateTimeOffset(2025, 1, 2, 3, 4, 5, TimeSpan.Zero), document.Timestamp);
+        Assert.Equal(["Example Org", "John Smith"], document.Authors);
+        var subject = Assert.IsType<ComponentInfo>(document.Subject);
+        Assert.Equal("Example.App", subject.Name);
+        Assert.Equal("1.0.0", subject.Version);
+        Assert.Equal("Example Org", subject.Supplier);
+        Assert.Equal("pkg:nuget/Example.App@1.0.0", subject.Purl);
+        Assert.Equal("MIT", subject.License);
+        Assert.Equal(
+            ["Example.BuildTool", "Example.DevTool", "Example.Runtime"],
+            subject.DependsOn.Select(d => d.Name).OrderBy(n => n, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a loaded CycloneDX document exposes the NTIA minimum elements.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Load_CycloneDx_ExposesNtiaElements()
+    {
+        // Act: load the CycloneDX 1.4 document
+        var document = SbomDocument.Load(Fixture("Foreign", "hand-made-14.cdx.json"));
+
+        // Assert: format, timestamp, authors, subject and the component elements
+        Assert.Equal(SbomFormat.CycloneDx, document.Format);
+        Assert.Equal("1.4", document.FormatVersion);
+        Assert.Equal(new DateTimeOffset(2025, 3, 4, 5, 6, 7, TimeSpan.Zero), document.Timestamp);
+        Assert.Equal(["Jane Doe"], document.Authors);
+        var subject = Assert.IsType<ComponentInfo>(document.Subject);
+        Assert.Equal("Legacy.App", subject.Name);
+        Assert.Equal("4.0.0", subject.Version);
+        Assert.Equal("pkg:nuget/Legacy.App@4.0.0", subject.Purl);
+        Assert.Equal("Apache-2.0", subject.License);
+        var library = Assert.Single(subject.DependsOn, d => d.Name == "Legacy.Lib");
+        Assert.Equal("Library Supplier", library.Supplier);
+        Assert.Equal("1.2.0", library.Version);
+    }
+
+    /// <summary>
+    ///     Proves that no exported type of the core library exposes a type of a third-party library in its signatures.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_PublicApi_AllExportedTypes_ReferenceNoThirdPartyTypes()
+    {
+        // Arrange: the exported types of the core library
+        var assembly = typeof(SbomDocument).Assembly;
+
+        // Act: collect every type that appears in a public or protected signature
+        var referenced = assembly.GetExportedTypes().SelectMany(SignatureTypes).ToList();
+
+        // Assert: every referenced type comes from the core library or the framework
+        var offending = referenced
+            .Where(t => t.Assembly != assembly && !IsFrameworkAssembly(t.Assembly))
+            .Select(t => t.FullName)
+            .Distinct()
+            .ToList();
+        Assert.Empty(offending);
+        Assert.NotEmpty(referenced);
+    }
+
+    /// <summary>
+    ///     Proves that a document saved to a stream and loaded from a stream keeps its content.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_SaveLoad_Stream_RoundTripsContent()
+    {
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            // Arrange: the full package document
+            var document = Document(CorpusModels.FullPackage());
+
+            // Act: save it to a stream and load it back
+            using var stream = new MemoryStream();
+            document.Save(stream, format);
+            stream.Position = 0;
+            var loaded = SbomDocument.Load(stream);
+
+            // Assert: the format, the subject and the components came back
+            Assert.Equal(format, loaded.Format);
+            Assert.Equal("DemaConsulting.Sample", loaded.Subject?.Name);
+            Assert.Equal(
+                document.Components.Select(c => c.Purl).OrderBy(p => p, StringComparer.Ordinal),
+                loaded.Components.Select(c => c.Purl).OrderBy(p => p, StringComparer.Ordinal));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a document saved to a file and loaded from the file keeps its content.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_SaveLoad_FilePath_RoundTripsContent()
+    {
+        // Arrange: the full package document and a temporary file
+        var document = Document(CorpusModels.FullPackage());
+        var path = Path.Combine(Path.GetTempPath(), $"sbommark-{Guid.NewGuid():N}.json");
+        try
+        {
+            // Act: save it to the file and load it back
+            document.Save(path, SbomFormat.Spdx);
+            var loaded = SbomDocument.Load(path);
+
+            // Assert: the subject and the components came back
+            Assert.Equal("DemaConsulting.Sample", loaded.Subject?.Name);
+            Assert.Equal(document.Components.Count, loaded.Components.Count);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    ///     Gets the corpus documents: every corpus model and every foreign fixture.
+    /// </summary>
+    /// <returns>The case names and documents.</returns>
+    internal static IEnumerable<(string Name, SbomDocument Document)> CorpusDocuments() =>
+        CorpusModels.Cases.Select(c => (c.Name, Document(c.Build())))
+            .Concat(ForeignFixtures.Select(f =>
+                ("foreign-" + f.Substring(0, f.IndexOf('.')), SbomDocument.Load(Fixture("Foreign", f)))));
+
+    /// <summary>
+    ///     Checks the SPDX 2.3 semantic rules that the official validator checks.
+    /// </summary>
+    /// <param name="name">The case name, for messages.</param>
+    /// <param name="root">The SPDX document.</param>
+    internal static void AssertSpdxSemantics(string name, JsonElement root)
+    {
+        // Every file has a SHA-1
+        var files = Array(root, "files").ToList();
+        Assert.All(files, f => Assert.Contains(Array(f, "checksums"), c => Text(c, "algorithm") == "SHA1"));
+
+        // filesAnalyzed is true exactly when the package lists files, and only then has a verification code
+        foreach (var package in Array(root, "packages"))
+        {
+            var analyzed = package.TryGetProperty("filesAnalyzed", out var value) && value.GetBoolean();
+            var hasFiles = Array(package, "hasFiles").Any();
+            Assert.True(analyzed == hasFiles, $"{name}: {Text(package, "SPDXID")} filesAnalyzed does not match hasFiles");
+            Assert.True(
+                analyzed == package.TryGetProperty("packageVerificationCode", out _),
+                $"{name}: {Text(package, "SPDXID")} verification code does not match filesAnalyzed");
+
+            // Suppliers are prefixed
+            var supplier = Text(package, "supplier");
+            Assert.True(
+                supplier is null or "NOASSERTION" || supplier.StartsWith("Organization: ", StringComparison.Ordinal) ||
+                supplier.StartsWith("Person: ", StringComparison.Ordinal),
+                $"{name}: supplier '{supplier}' is not prefixed");
+        }
+
+        // Creators, a DESCRIBES relationship and a whole-second timestamp
+        var creation = root.GetProperty("creationInfo");
+        Assert.NotEmpty(Array(creation, "creators"));
+        Assert.NotEmpty(SpdxRelationships(root, "SPDXRef-DOCUMENT", "DESCRIBES", null));
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", Text(creation, "created"));
+
+        // Every license reference has an extracted-licensing entry with text
+        var extracted = Array(root, "hasExtractedLicensingInfos")
+            .ToDictionary(e => Text(e, "licenseId")!, e => Text(e, "extractedText"));
+        var used = Array(root, "packages").Concat(files)
+            .SelectMany(e => new[] { Text(e, "licenseDeclared"), Text(e, "licenseConcluded") })
+            .Where(l => l != null)
+            .SelectMany(l => System.Text.RegularExpressions.Regex.Matches(l!, @"LicenseRef-[A-Za-z0-9.\-]+").Cast<System.Text.RegularExpressions.Match>())
+            .Select(m => m.Value)
+            .Distinct();
+        Assert.All(used, r => Assert.False(string.IsNullOrEmpty(extracted.GetValueOrDefault(r)), $"{name}: {r} has no text"));
+    }
+
+    /// <summary>
+    ///     Gets the dependency purls of a component: depends-on and contained components.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="component">The component.</param>
+    /// <returns>The ordered purls.</returns>
+    private static List<string?> Dependencies(SbomModel model, SbomMark.Model.Component component) =>
+        model.Relationships
+            .Where(r => r.From == component.Key && model.Components.ContainsKey(r.To))
+            .Select(r => model.Components[r.To].Purl)
+            .Distinct()
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>
+    ///     Enumerates the types that appear in the public and protected signatures of a type.
+    /// </summary>
+    /// <param name="type">The exported type.</param>
+    /// <returns>The referenced types, with generic arguments and element types expanded.</returns>
+    private static IEnumerable<Type> SignatureTypes(Type type)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
+                                   BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var direct = new List<Type>();
+        if (type.BaseType != null)
+        {
+            direct.Add(type.BaseType);
+        }
+
+        direct.AddRange(type.GetInterfaces());
+        foreach (var member in type.GetMembers(flags))
+        {
+            switch (member)
+            {
+                case MethodBase method when method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly:
+                    direct.AddRange(method.GetParameters().Select(p => p.ParameterType));
+                    if (method is MethodInfo info)
+                    {
+                        direct.Add(info.ReturnType);
+                    }
+
+                    break;
+                case FieldInfo field when field.IsPublic || field.IsFamily:
+                    direct.Add(field.FieldType);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        return direct.SelectMany(Expand);
+
+        // Expand arrays, references and generic arguments
+        static IEnumerable<Type> Expand(Type t)
+        {
+            if (t.HasElementType)
+            {
+                return Expand(t.GetElementType()!);
+            }
+
+            return t.IsGenericType ? new[] { t }.Concat(t.GetGenericArguments().SelectMany(Expand)) : [t];
+        }
+    }
+
+    /// <summary>
+    ///     Checks whether an assembly belongs to the .NET framework.
+    /// </summary>
+    /// <param name="assembly">The assembly.</param>
+    /// <returns>True for the base class library assemblies.</returns>
+    private static bool IsFrameworkAssembly(Assembly assembly)
+    {
+        var name = assembly.GetName().Name ?? string.Empty;
+        return name is "mscorlib" or "netstandard" or "System" or "System.Private.CoreLib" ||
+               name.StartsWith("System.", StringComparison.Ordinal) ||
+               name.StartsWith("Microsoft.", StringComparison.Ordinal);
+    }
+}

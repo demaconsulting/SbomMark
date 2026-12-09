@@ -1,0 +1,235 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using System.Text;
+using System.Text.Json;
+using DemaConsulting.SbomMark.Tests.Corpus;
+using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
+
+namespace DemaConsulting.SbomMark.Tests.Api;
+
+/// <summary>
+///     Unit tests for the <see cref="SbomDocument"/> class.
+/// </summary>
+public class SbomDocumentTests
+{
+    /// <summary>
+    ///     Proves that a CycloneDX document loads from a stream, and that the stream is left open.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Load_CycloneDxStream_ReturnsDocument()
+    {
+        // Arrange: a stream over the dotnet-CycloneDX fixture
+        using var stream = File.OpenRead(Fixture("Foreign", "dotnet-cyclonedx-16.cdx.json"));
+
+        // Act: load the document
+        var document = SbomDocument.Load(stream);
+
+        // Assert: the format, the version, the subject, and the open stream
+        Assert.Equal(SbomFormat.CycloneDx, document.Format);
+        Assert.Equal("1.6", document.FormatVersion);
+        Assert.Equal("x", document.Subject?.Name);
+        Assert.True(stream.CanRead);
+    }
+
+    /// <summary>
+    ///     Proves that a missing file is reported as SBM1001 with its path.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Load_MissingFile_ThrowsSbm1001()
+    {
+        // Arrange: a path that does not exist
+        var path = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.json");
+
+        // Act: load the document
+        var exception = Assert.Throws<SbomException>(() => SbomDocument.Load(path));
+
+        // Assert: SBM1001 with the path as location
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM1001", diagnostic.Code);
+        Assert.Equal(path, diagnostic.Location);
+    }
+
+    /// <summary>
+    ///     Proves that content that is not JSON is reported as SBM1002.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Load_NotJson_ThrowsSbm1002()
+    {
+        // Act: load the tag-value fixture
+        var exception = Assert.Throws<SbomException>(() => SbomDocument.Load(Fixture("Unsupported", "not-json.txt")));
+
+        // Assert: SBM1002
+        Assert.Equal("SBM1002", exception.Diagnostics[0].Code);
+    }
+
+    /// <summary>
+    ///     Proves that an SBOM whose JSON does not match the format's object model is reported as SBM1003.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Load_SchemaMismatch_ThrowsSbm1003()
+    {
+        // Arrange: a CycloneDX document whose components are not an array
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(
+            "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":\"oops\"}"));
+
+        // Act: load the document
+        var exception = Assert.Throws<SbomException>(() => SbomDocument.Load(stream));
+
+        // Assert: SBM1003
+        Assert.Equal("SBM1003", exception.Diagnostics[0].Code);
+    }
+
+    /// <summary>
+    ///     Proves that a document saves as SPDX 2.3 to a stream that stays open.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Save_SpdxToStream_WritesSpdx23()
+    {
+        // Arrange: a loaded CycloneDX document and a stream
+        var document = SbomDocument.Load(Fixture("Foreign", "dotnet-cyclonedx-16.cdx.json"));
+        using var stream = new MemoryStream();
+
+        // Act: save it as SPDX
+        document.Save(stream, SbomFormat.Spdx);
+
+        // Assert: SPDX 2.3 in the stream, which stays open
+        var root = JsonDocument.Parse(stream.ToArray()).RootElement;
+        Assert.Equal("SPDX-2.3", Text(root, "spdxVersion"));
+        Assert.True(stream.CanWrite);
+    }
+
+    /// <summary>
+    ///     Proves that a document saves to a file path.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Save_ToPath_CreatesFile()
+    {
+        // Arrange: a document and a temporary path
+        var document = Document(CorpusModels.Minimal("1.0.0"));
+        var path = Path.Combine(Path.GetTempPath(), $"sbommark-{Guid.NewGuid():N}.cdx.json");
+        try
+        {
+            // Act: save it to the path
+            document.Save(path, SbomFormat.CycloneDx);
+
+            // Assert: the file holds CycloneDX 1.6
+            Assert.Equal("1.6", Text(JsonDocument.Parse(File.ReadAllBytes(path)).RootElement, "specVersion"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an undefined format value is rejected.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Save_UndefinedFormat_ThrowsArgumentOutOfRange()
+    {
+        // Arrange: a document and a stream
+        var document = Document(CorpusModels.Minimal("1.0.0"));
+        using var stream = new MemoryStream();
+
+        // Act / Assert: an undefined format is rejected and nothing is written
+        Assert.Throws<ArgumentOutOfRangeException>(() => document.Save(stream, (SbomFormat)99));
+        Assert.Equal(0, stream.Length);
+    }
+
+    /// <summary>
+    ///     Proves that an SPDX 2.2 source saved as SPDX gives SBM1103 and a CycloneDX 1.4 source saved as CycloneDX
+    ///     gives SBM1105, both information diagnostics.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Save_OlderSourceVersion_UpgradeInformation()
+    {
+        // Arrange: an SPDX 2.2 and a CycloneDX 1.4 document
+        var spdx = SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json"));
+        var cdx = SbomDocument.Load(Fixture("Foreign", "hand-made-14.cdx.json"));
+
+        // Act: save each in its own family
+        var spdxDiagnostics = Save(spdx, SbomFormat.Spdx).Diagnostics;
+        var cdxDiagnostics = Save(cdx, SbomFormat.CycloneDx).Diagnostics;
+
+        // Assert: the information diagnostics
+        Assert.Equal(SbomSeverity.Info, Assert.Single(spdxDiagnostics, d => d.Code == "SBM1103").Severity);
+        Assert.Equal(SbomSeverity.Info, Assert.Single(cdxDiagnostics, d => d.Code == "SBM1105").Severity);
+    }
+
+    /// <summary>
+    ///     Proves that the components of a loaded document are all listed, including the subject.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Components_LoadedDocument_ListsEveryComponent()
+    {
+        // Act: load the annotated SPDX document
+        var document = SbomDocument.Load(Fixture("Foreign", "spdx-annotated-23.spdx.json"));
+
+        // Assert: the four packages, the subject among them
+        Assert.Equal(
+            ["Example.App", "Example.BuildTool", "Example.DevTool", "Example.Runtime"],
+            document.Components.Select(c => c.Name).OrderBy(n => n, StringComparer.Ordinal));
+        Assert.Contains(document.Subject, document.Components);
+    }
+
+    /// <summary>
+    ///     Proves that the authors of a loaded SPDX document are its organization and person creators.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Authors_LoadedSpdx_ListsCreators()
+    {
+        // Act: load the annotated SPDX document
+        var document = SbomDocument.Load(Fixture("Foreign", "spdx-annotated-23.spdx.json"));
+
+        // Assert: the organization, then the person; tools are not authors
+        Assert.Equal(["Example Org", "John Smith"], document.Authors);
+    }
+
+    /// <summary>
+    ///     Proves that a generated document has no source format and no load diagnostics.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Format_GeneratedDocument_IsNull()
+    {
+        // Act: wrap a generated model
+        var document = Document(CorpusModels.Minimal("1.0.0"));
+
+        // Assert: no format, no version, no load diagnostics
+        Assert.Null(document.Format);
+        Assert.Null(document.FormatVersion);
+        Assert.Empty(document.LoadDiagnostics);
+        Assert.Equal(CorpusModels.Timestamp, document.Timestamp);
+    }
+
+    /// <summary>
+    ///     Proves that the load diagnostics of a document report the problems found while reading.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_LoadDiagnostics_InvalidLicense_Reported()
+    {
+        // Act: load the CycloneDX 1.4 document with an invalid license and a dangling reference
+        var document = SbomDocument.Load(Fixture("Foreign", "hand-made-14.cdx.json"));
+
+        // Assert: the warning is in the load diagnostics
+        Assert.Contains(document.LoadDiagnostics, d => d.Code == "SBM1104");
+    }
+}

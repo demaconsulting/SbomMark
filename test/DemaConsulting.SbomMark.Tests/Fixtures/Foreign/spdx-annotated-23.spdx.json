@@ -1,0 +1,174 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "Annotated Sample",
+  "documentNamespace": "https://example.com/spdx/annotated-sample-1",
+  "creationInfo": {
+    "created": "2025-01-02T03:04:05Z",
+    "creators": [
+      "Organization: Example Org (sbom@example.com)",
+      "Person: John Smith",
+      "Tool: example-tool-1.0.0"
+    ]
+  },
+  "documentDescribes": [
+    "SPDXRef-Package-app"
+  ],
+  "annotations": [
+    {
+      "annotationDate": "2025-01-02T03:04:05Z",
+      "annotationType": "REVIEW",
+      "annotator": "Person: Reviewer",
+      "comment": "Reviewed."
+    },
+    {
+      "annotationDate": "2025-01-02T03:04:05Z",
+      "annotationType": "OTHER",
+      "annotator": "Tool: annotator",
+      "comment": "Annotated."
+    }
+  ],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-app",
+      "name": "Example.App",
+      "versionInfo": "1.0.0",
+      "supplier": "Organization: Example Org (sbom@example.com)",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": true,
+      "hasFiles": [
+        "SPDXRef-File-app"
+      ],
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "0000000000000000000000000000000000000000"
+      },
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright Example Org",
+      "primaryPackagePurpose": "APPLICATION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Example.App@1.0.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-runtime",
+      "name": "Example.Runtime",
+      "versionInfo": "2.0.0",
+      "supplier": "Person: Jane Roe (jane@example.com)",
+      "downloadLocation": "https://example.com/runtime-2.0.0.nupkg",
+      "filesAnalyzed": false,
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "ee26b0dd4af7e749aa1a8ee3c10ae9923f618980772e473f8819a5d4940e0db27ac185f8a0e1d5f84f88bc887fd67b143732c304cc5fa9ad8e6f57f50028a8ff"
+        },
+        {
+          "algorithm": "SHA224",
+          "checksumValue": "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "LicenseRef-Runtime",
+      "copyrightText": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Example.Runtime@2.0.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-devtool",
+      "name": "Example.DevTool",
+      "versionInfo": "3.0.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-build-tool",
+      "name": "Example.BuildTool",
+      "versionInfo": "4.0.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION"
+    }
+  ],
+  "files": [
+    {
+      "SPDXID": "SPDXRef-File-app",
+      "fileName": "./bin/Example.App.dll",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "a9993e364706816aba3e25717850c26c9cd0d89d"
+        }
+      ],
+      "fileTypes": [
+        "BINARY"
+      ],
+      "licenseConcluded": "MIT",
+      "copyrightText": "NOASSERTION"
+    }
+  ],
+  "hasExtractedLicensingInfos": [
+    {
+      "licenseId": "LicenseRef-Runtime",
+      "name": "Example Runtime License",
+      "extractedText": "The Example Runtime may be redistributed with applications."
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-app"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-app",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-runtime",
+      "comment": "loaded at startup"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-devtool",
+      "relationshipType": "DEV_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-Package-app"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-build-tool",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-Package-app"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-runtime",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-devtool",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-app",
+      "relationshipType": "GENERATED_FROM",
+      "relatedSpdxElement": "SPDXRef-Package-build-tool"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-app",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-missing"
+    }
+  ]
+}
