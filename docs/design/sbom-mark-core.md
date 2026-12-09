@@ -40,8 +40,7 @@ gets its own unit design document in the PR that implements it.
 The package `DemaConsulting.SbomMark` contains the public API, the neutral model, the format adapters, the generator,
 decoration, packaging, conformance and reporting. Its designed target frameworks are `netstandard2.0`, `net10.0` and
 `net11.0` [D9]. The Core tests run on the same frameworks and, on the Windows leg, also on `net481`, which exercises
-the `netstandard2.0` build at run time. The scaffold still multi-targets `net8.0` and `net9.0`; the core library PR
-changes the targets to the designed set.
+the `netstandard2.0` build at run time.
 
 - **Core on `netstandard2.0`**: both CycloneDX libraries ship a `netstandard2.0` build. That build brings
   System.Text.Json and about 20 compatibility packages (the consumers' cost of `netstandard2.0`). Language features
@@ -243,8 +242,7 @@ See the subsystem documents for the detail of each step.
 ## Design Constraints
 
 - **Platform**: the library targets `netstandard2.0`, `net10.0` and `net11.0` [D9] and must run on Windows, Linux and
-  macOS and in the .NET Framework MSBuild host. The scaffold still multi-targets `net8.0` and `net9.0`; the core
-  library PR changes the targets.
+  macOS and in the .NET Framework MSBuild host.
 - **Offline**: no network access in generation or in any other operation; the schemas are embedded.
 - **Determinism**: identical inputs and timestamp give byte-identical output (see *Deterministic output* in the
   *Architecture* section).

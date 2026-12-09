@@ -4,21 +4,22 @@
 # PURPOSE:
 # - Define what the core library (package DemaConsulting.SbomMark) provides to its callers: the SbomMark MSBuild
 #   extension, the SbomMark tool, and other tools that embed the engine
-# - Scaffold: the SBOM capabilities are added with the core library implementation; these requirements cover the
-#   delivery of the library and its placeholder public API
+# - PR 3 state: documents and formats are implemented (load and save of CycloneDX and SPDX through the neutral model);
+#   generation, decoration, packaging, conformance and reporting arrive in later PRs
 
 sections:
   - title: SbomMarkCore Requirements
     requirements:
       - id: SbomMarkCore-System-Package
         title: >-
-          SbomMarkCore shall be delivered as the DemaConsulting.SbomMark NuGet library for netstandard2.0 and for
-          .NET 8 or later.
+          SbomMarkCore shall be delivered as the DemaConsulting.SbomMark NuGet library for netstandard2.0, net10.0 and
+          net11.0.
         tags: [system]
         justification: |
-          The MSBuild extension loads the core library in both the .NET Framework MSBuild of Visual Studio and the
-          .NET SDK MSBuild, which netstandard2.0 serves, and other tools embed the engine through the same package.
-          The .NET 8 and later builds let modern callers use the library without the compatibility layer.
+          Tools that embed the engine include .NET Framework hosts, which the netstandard2.0 build serves, while the
+          net10.0 and net11.0 builds let current callers use the library without the compatibility layer. The MSBuild
+          extension runs the engine out of process, so it does not constrain the set. The target set is fixed by an
+          owner decision (decision D9, see the Design Decisions document).
         children:
           - SbomMarkCore-SbomMarkLibrary-Version
         tests:

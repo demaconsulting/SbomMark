@@ -124,13 +124,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The core library tests also run on .NET 8 and .NET 9 (and on .NET Framework on Windows)
+      # The core library tests run on .NET 10 and .NET 11 (and on .NET Framework on Windows, which exercises the
+      # netstandard2.0 build)
       - name: Setup dotnet
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
-            8.x
-            9.x
             10.x
             11.x
 

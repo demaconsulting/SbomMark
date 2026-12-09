@@ -15,11 +15,11 @@
   extension and the tool use only the public API of the core library (no `InternalsVisibleTo`);
   `Microsoft.CodeAnalysis.PublicApiAnalyzers` tracks it in `src/DemaConsulting.SbomMark/PublicAPI.Shipped.txt` and
   `PublicAPI.Unshipped.txt`
-- **dotnet**: core library `netstandard2.0`, `net8.0`, `net9.0`, `net10.0`, and `net11.0`; MSBuild task
+- **dotnet**: core library `netstandard2.0`, `net10.0`, and `net11.0`; MSBuild task
   `netstandard2.0` (MSBuild 17.8 or later); tool `net10.0` and `net11.0` (`RollForward` `LatestMajor`), so tool
   users need .NET 10 or later
 - **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`): `test/DemaConsulting.SbomMark.Tests/`
-  (`net481` on Windows, `net8.0` to `net11.0`), `test/DemaConsulting.SbomMark.MSBuild.Tests/` and
+  (`net481` on Windows, `net10.0` and `net11.0`), `test/DemaConsulting.SbomMark.MSBuild.Tests/` and
   `test/DemaConsulting.SbomMark.Tool.Tests/` (`net10.0` and `net11.0`), and
   `test/DemaConsulting.SbomMark.MSBuild.PackageTests/` (`net10.0`), which packs the sample projects under `Fixtures/`
   against the packed MSBuild extension (`build.ps1` packs it into `test/packages/` first); in the tool tests,

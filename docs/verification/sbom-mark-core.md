@@ -11,12 +11,12 @@ tests of its units, which run on every target framework of the test project.
 
 The FileAssert package check runs in the CI build job on Windows, Linux, and macOS, after `dotnet pack`.
 The unit tests run on .NET Framework 4.8.1 (Windows only, which exercises the `netstandard2.0` build),
-.NET 8, .NET 9, .NET 10, and .NET 11.
+.NET 10, and .NET 11.
 
 ## Acceptance Criteria
 
-- The package holds `DemaConsulting.SbomMark.dll` under `lib/` for `netstandard2.0`, `net8.0`, `net9.0`, `net10.0`,
-  and `net11.0`.
+- The package holds `DemaConsulting.SbomMark.dll` under `lib/` for `netstandard2.0`, `net10.0`, and `net11.0`,
+  and no other target framework.
 - The package holds its readme and an SPDX SBOM under `_manifest/`.
 - All unit tests pass on every target framework.
 
