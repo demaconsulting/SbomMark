@@ -1,3 +1,0 @@
-#nullable enable
-SbomMark.Core.SbomMarkLibrary
-static SbomMark.Core.SbomMarkLibrary.Version.get -> string!

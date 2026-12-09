@@ -71,7 +71,7 @@ reviews:
       - "docs/design/sbom-mark-core.md"
       - "docs/verification/introduction.md"
       - "docs/verification/sbom-mark-core.md"
-      - "src/SbomMark.Core/PublicAPI.*.txt"
+      - "src/DemaConsulting.SbomMark/PublicAPI.*.txt"
 
   # SbomMarkCore - SbomMarkLibrary
   - id: SbomMarkCore-SbomMarkLibrary
@@ -83,8 +83,8 @@ reviews:
       - "docs/reqstream/sbom-mark-core/sbom-mark-library.yaml"
       - "docs/design/sbom-mark-core/sbom-mark-library.md"
       - "docs/verification/sbom-mark-core/sbom-mark-library.md"
-      - "src/SbomMark.Core/SbomMarkLibrary.cs"
-      - "test/SbomMark.Core.Tests/SbomMarkLibraryTests.cs"
+      - "src/DemaConsulting.SbomMark/SbomMarkLibrary.cs"
+      - "test/DemaConsulting.SbomMark.Tests/SbomMarkLibraryTests.cs"
 
   # SbomMarkMsbuild - Specials
   - id: SbomMarkMsbuild-Architecture
@@ -98,9 +98,9 @@ reviews:
       - "docs/design/sbom-mark-msbuild.md"
       - "docs/verification/introduction.md"
       - "docs/verification/sbom-mark-msbuild.md"
-      - "src/SbomMark.MSBuild/build/**"
-      - "src/SbomMark.MSBuild/buildTransitive/**"
-      - "test/SbomMark.MSBuild.PackageTests/**/*.cs"
+      - "src/DemaConsulting.SbomMark.MSBuild/build/**"
+      - "src/DemaConsulting.SbomMark.MSBuild/buildTransitive/**"
+      - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/**/*.cs"
 
   # SbomMarkMsbuild - SbomMarkTask
   - id: SbomMarkMsbuild-SbomMarkTask
@@ -112,8 +112,8 @@ reviews:
       - "docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml"
       - "docs/design/sbom-mark-msbuild/sbom-mark-task.md"
       - "docs/verification/sbom-mark-msbuild/sbom-mark-task.md"
-      - "src/SbomMark.MSBuild/SbomMarkTask.cs"
-      - "test/SbomMark.MSBuild.Tests/SbomMarkTaskTests.cs"
+      - "src/DemaConsulting.SbomMark.MSBuild/SbomMarkTask.cs"
+      - "test/DemaConsulting.SbomMark.MSBuild.Tests/SbomMarkTaskTests.cs"
 
   # SbomMarkTool - Specials
   - id: SbomMarkTool-Architecture
@@ -128,8 +128,8 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/sbom-mark-tool.md"
       - "test/**/IntegrationTests.cs"
-      - "test/SbomMark.Tool.Tests/Runner.cs"
-      - "test/SbomMark.Tool.Tests/AssemblyInfo.cs"
+      - "test/DemaConsulting.SbomMark.Tool.Tests/Runner.cs"
+      - "test/DemaConsulting.SbomMark.Tool.Tests/AssemblyInfo.cs"
 
   - id: SbomMarkTool-Design
     title: Review that SbomMarkTool Design is Consistent and Complete

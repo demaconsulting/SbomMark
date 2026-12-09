@@ -15,7 +15,7 @@ The unit tests run on .NET Framework 4.8.1 (Windows only, which exercises the `n
 
 ## Acceptance Criteria
 
-- The package holds `SbomMark.Core.dll` under `lib/` for `netstandard2.0`, `net8.0`, `net9.0`, `net10.0`,
+- The package holds `DemaConsulting.SbomMark.dll` under `lib/` for `netstandard2.0`, `net8.0`, `net9.0`, `net10.0`,
   and `net11.0`.
 - The package holds its readme and an SPDX SBOM under `_manifest/`.
 - All unit tests pass on every target framework.

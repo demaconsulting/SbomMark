@@ -16,8 +16,8 @@ The package is a development dependency with this layout:
 | `build/DemaConsulting.SbomMark.MSBuild.targets` | The `UsingTask` and the pack hook |
 | `buildTransitive/DemaConsulting.SbomMark.MSBuild.props` | Imports the props of `build/` |
 | `buildTransitive/DemaConsulting.SbomMark.MSBuild.targets` | Imports the targets of `build/` |
-| `tools/netstandard2.0/SbomMark.MSBuild.dll` | The task assembly |
-| `tools/netstandard2.0/SbomMark.Core.dll` | The core library the task loads |
+| `tools/netstandard2.0/DemaConsulting.SbomMark.MSBuild.dll` | The task assembly |
+| `tools/netstandard2.0/DemaConsulting.SbomMark.dll` | The core library the task loads |
 
 The package has no `lib/` folder and no NuGet dependencies, so nothing from it is compiled against or
 flows to the packages its consumers publish.

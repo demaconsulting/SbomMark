@@ -7,7 +7,7 @@ package SbomMarkTool_CliSubsystem {
         doc /* Command-line argument parsing, output-channel management, exit-code tracking, and the built-in help command. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/SbomMark.Tool.Tests/Cli/CliSubsystemTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/Cli/CliSubsystemTests.cs");
             designFiles = ("docs/design/sbom-mark-tool/cli.md");
             verificationFiles = ("docs/verification/sbom-mark-tool/cli.md");
             requirementFiles = ("docs/reqstream/sbom-mark-tool/cli.yaml");

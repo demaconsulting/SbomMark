@@ -31,23 +31,23 @@ tests:
     description: "The DemaConsulting.SbomMark package holds the core library for every target framework"
     tags: [package]
     files:
-      - pattern: "src/SbomMark.Core/bin/Release/*.nupkg"
+      - pattern: "src/DemaConsulting.SbomMark/bin/Release/*.nupkg"
         count: 1
         zip:
           files:
-            - pattern: "lib/netstandard2.0/SbomMark.Core.dll"
+            - pattern: "lib/netstandard2.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
-            - pattern: "lib/net8.0/SbomMark.Core.dll"
+            - pattern: "lib/net8.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
-            - pattern: "lib/net9.0/SbomMark.Core.dll"
+            - pattern: "lib/net9.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
-            - pattern: "lib/net10.0/SbomMark.Core.dll"
+            - pattern: "lib/net10.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
-            - pattern: "lib/net11.0/SbomMark.Core.dll"
+            - pattern: "lib/net11.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
             - pattern: "README.md"
@@ -61,7 +61,7 @@ tests:
     description: "The DemaConsulting.SbomMark.MSBuild package is a development dependency with its MSBuild files"
     tags: [package]
     files:
-      - pattern: "src/SbomMark.MSBuild/bin/Release/*.nupkg"
+      - pattern: "src/DemaConsulting.SbomMark.MSBuild/bin/Release/*.nupkg"
         count: 1
         zip:
           files:
@@ -78,17 +78,17 @@ tests:
               min: 1
               max: 1
               text:
-                - contains: "tools\\netstandard2.0\\SbomMark.MSBuild.dll"
+                - contains: "tools\\netstandard2.0\\DemaConsulting.SbomMark.MSBuild.dll"
             - pattern: "buildTransitive/DemaConsulting.SbomMark.MSBuild.props"
               min: 1
               max: 1
             - pattern: "buildTransitive/DemaConsulting.SbomMark.MSBuild.targets"
               min: 1
               max: 1
-            - pattern: "tools/netstandard2.0/SbomMark.MSBuild.dll"
+            - pattern: "tools/netstandard2.0/DemaConsulting.SbomMark.MSBuild.dll"
               min: 1
               max: 1
-            - pattern: "tools/netstandard2.0/SbomMark.Core.dll"
+            - pattern: "tools/netstandard2.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
             - pattern: "lib/**"
@@ -104,7 +104,7 @@ tests:
     description: "The DemaConsulting.SbomMark.Tool package is a .NET tool bundling the core library"
     tags: [package]
     files:
-      - pattern: "src/SbomMark.Tool/bin/Release/*.nupkg"
+      - pattern: "src/DemaConsulting.SbomMark.Tool/bin/Release/*.nupkg"
         count: 1
         zip:
           files:
@@ -118,16 +118,16 @@ tests:
               max: 1
               text:
                 - contains: "<Command Name=\"sbommark\""
-            - pattern: "tools/net10.0/any/SbomMark.Tool.dll"
+            - pattern: "tools/net10.0/any/DemaConsulting.SbomMark.Tool.dll"
               min: 1
               max: 1
-            - pattern: "tools/net10.0/any/SbomMark.Core.dll"
+            - pattern: "tools/net10.0/any/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
-            - pattern: "tools/net11.0/any/SbomMark.Tool.dll"
+            - pattern: "tools/net11.0/any/DemaConsulting.SbomMark.Tool.dll"
               min: 1
               max: 1
-            - pattern: "tools/net11.0/any/SbomMark.Core.dll"
+            - pattern: "tools/net11.0/any/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
             - pattern: "README.md"

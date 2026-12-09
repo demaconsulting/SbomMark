@@ -28,7 +28,7 @@
       "args": [
         "run",
         "--project",
-        "${workspaceFolder}/src/SbomMark.Tool",
+        "${workspaceFolder}/src/DemaConsulting.SbomMark.Tool",
         "--configuration",
         "Release",
         "--framework",

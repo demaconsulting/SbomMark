@@ -212,7 +212,7 @@ jobs:
       - name: Test
         env:
           VERSION: ${{ inputs.version }}
-          SBOMMARK_TEST_PACKAGES_DIR: ${{ github.workspace }}/src/SbomMark.MSBuild/bin/Release
+          SBOMMARK_TEST_PACKAGES_DIR: ${{ github.workspace }}/src/DemaConsulting.SbomMark.MSBuild/bin/Release
         shell: bash
         run: >
           dotnet test

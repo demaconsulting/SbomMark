@@ -67,10 +67,10 @@ The test folder structure mirrors the source subsystem breakdown:
 
 ```text
 test/
-├── SbomMark.Core.Tests/            — SbomMarkCore unit tests
-├── SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)
-├── SbomMark.MSBuild.Tests/         — SbomMarkMsbuild unit tests
-└── SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests
+├── DemaConsulting.SbomMark.Tests/            — SbomMarkCore unit tests
+├── DemaConsulting.SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)
+├── DemaConsulting.SbomMark.MSBuild.Tests/         — SbomMarkMsbuild unit tests
+└── DemaConsulting.SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests
 ```
 
 ## Companion Artifact Structure
@@ -80,8 +80,9 @@ In-house items have corresponding artifacts in parallel directory trees:
 - Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case)
 - Design docs: `docs/design/{system}/.../{item}.md` (kebab-case)
 - Verification design: `docs/verification/{system}/.../{item}.md` (kebab-case)
-- Source code: `src/SbomMark.{System}/.../{Item}.cs` (PascalCase for C#)
-- Tests: `test/SbomMark.{System}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
+- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#), where `{Project}` is `DemaConsulting.SbomMark`
+  (SbomMarkCore), `DemaConsulting.SbomMark.MSBuild` (SbomMarkMsbuild), or `DemaConsulting.SbomMark.Tool` (SbomMarkTool)
+- Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 
 OTS items have parallel artifacts in:
 

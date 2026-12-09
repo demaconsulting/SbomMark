@@ -27,7 +27,7 @@ source reads nothing.
 **_cli**: `HelpCli` — the command-line helper of HelpCards, created from `CreateOptions`. It is
 immutable and keeps no state between calls.
 
-**Help cards**: the Markdown files under `src/SbomMark.Tool/Help/`, embedded by
+**Help cards**: the Markdown files under `src/DemaConsulting.SbomMark.Tool/Help/`, embedded by
 the HelpCards build targets. The rules for writing them are in the *Help Cards* section of
 `CONTRIBUTING.md`.
 

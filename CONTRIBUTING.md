@@ -80,8 +80,8 @@ We follow a standard GitHub workflow for contributions:
    dotnet test --configuration Release
    ```
 
-   The package tests in `test/SbomMark.MSBuild.PackageTests/` consume the packed MSBuild extension and are
-   skipped when it has not been packed. `pwsh ./build.ps1 -All` packs it into `test/packages/` and runs every test.
+   The package tests in `test/DemaConsulting.SbomMark.MSBuild.PackageTests/` consume the packed MSBuild extension and
+   are skipped when it has not been packed. `pwsh ./build.ps1 -All` packs it into `test/packages/` and runs every test.
 
 ## Coding Standards
 
@@ -95,12 +95,12 @@ We follow a standard GitHub workflow for contributions:
 
 ### Public API
 
-The core library (`src/SbomMark.Core`) is the engine that the MSBuild extension, the tool, and other tools share.
-Keep its public API minimal: expose capabilities, not structure, and keep the SBOM model and the format adapters
+The core library (`src/DemaConsulting.SbomMark`) is the engine that the MSBuild extension, the tool, and other tools
+share. Keep its public API minimal: expose capabilities, not structure, and keep the SBOM model and the format adapters
 internal. The MSBuild extension and the tool use only the public API; do not add `InternalsVisibleTo` for them.
 
-`Microsoft.CodeAnalysis.PublicApiAnalyzers` fails the build when a public member is not declared. Add every new
-public member to `src/SbomMark.Core/PublicAPI.Unshipped.txt` (the analyzer's code fix writes the entry); the entries
+`Microsoft.CodeAnalysis.PublicApiAnalyzers` fails the build when a public member is not declared. Add every new public
+member to `src/DemaConsulting.SbomMark/PublicAPI.Unshipped.txt` (the analyzer's code fix writes the entry); the entries
 move to `PublicAPI.Shipped.txt` when a release ships. The API is a preview until version 1.0.
 
 ### Code Style
@@ -181,7 +181,7 @@ dotnet test --collect "XPlat Code Coverage"
 
 ```bash
 # Run self-validation tests
-dotnet run --project src/SbomMark.Tool \
+dotnet run --project src/DemaConsulting.SbomMark.Tool \
   --configuration Release --framework net10.0 --no-build -- --validate
 ```
 
@@ -213,7 +213,7 @@ spell-checking failure. Doing so defeats the purpose of spell-checking and reduc
 ### Help Cards
 
 The built-in help (`sbommark help`) is served from Markdown help cards in
-`src/SbomMark.Tool/Help/`, which the DemaConsulting.HelpCards package embeds in the tool
+`src/DemaConsulting.SbomMark.Tool/Help/`, which the DemaConsulting.HelpCards package embeds in the tool
 assembly. `Cli/HelpCommand.cs` is the only code that uses the package.
 
 - **One file per topic.** The path below `Help/`, without `.md`, is the card id. `_source.md` names the source

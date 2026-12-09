@@ -75,12 +75,12 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 ## Folder Layout
 
 - **src/** - source files and projects
-  - **SbomMark.Core/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
+  - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
     declarations of its public API
-  - **SbomMark.MSBuild/** - MSBuild task source
+  - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source
     - **build/** - props and targets packed into `build/` of the package
     - **buildTransitive/** - props and targets packed into `buildTransitive/`, which import those of `build/`
-  - **SbomMark.Tool/** - command-line tool source
+  - **DemaConsulting.SbomMark.Tool/** - command-line tool source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
@@ -103,8 +103,9 @@ Local software items have corresponding artifacts in parallel directory trees:
 - Requirements: `docs/reqstream/{system}/.../{item}.yaml` (kebab-case)
 - Design docs: `docs/design/{system}/.../{item}.md` (kebab-case)
 - Verification design: `docs/verification/{system}/.../{item}.md` (kebab-case)
-- Source code: `src/SbomMark.{System}/.../{Item}.cs` (PascalCase for C#)
-- Tests: `test/SbomMark.{System}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
+- Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#), where `{Project}` is `DemaConsulting.SbomMark`
+  (SbomMarkCore), `DemaConsulting.SbomMark.MSBuild` (SbomMarkMsbuild), or `DemaConsulting.SbomMark.Tool` (SbomMarkTool)
+- Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 
 OTS items have integration/usage design documentation parallel to system folders:
 

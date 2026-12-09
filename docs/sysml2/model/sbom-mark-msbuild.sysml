@@ -12,7 +12,7 @@ package SbomMarkMsbuild {
         doc /* The SbomMarkMsbuild system as a whole. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/SbomMark.MSBuild.PackageTests/PackageIntegrationTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.MSBuild.PackageTests/PackageIntegrationTests.cs");
             designFiles = ("docs/design/sbom-mark-msbuild.md");
             verificationFiles = ("docs/verification/sbom-mark-msbuild.md");
             requirementFiles = ("docs/reqstream/sbom-mark-msbuild.yaml");

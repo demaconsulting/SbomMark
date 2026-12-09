@@ -10,9 +10,9 @@
 #   pwsh ./build.ps1 -All                      Full local build and all tests
 #   pwsh ./build.ps1 -Changed [-Base <ref>]    Only the test projects affected by the changes since <ref>
 #                                              (default origin/main, else main) plus uncommitted changes
-#   pwsh ./build.ps1 -Project SbomMark.Tool.Tests
+#   pwsh ./build.ps1 -Project DemaConsulting.SbomMark.Tool.Tests
 #                                              Only the test projects affected by the named projects (full or short
-#                                              names: Tests finds SbomMark.Tool.Tests, Core is the
+#                                              names: Tests finds DemaConsulting.SbomMark.Tool.Tests, Core is the
 #                                              core library; -Help lists this repository's names)
 #   pwsh ./build.ps1 -Changed -Property Version=0.0.0-run.123
 #                                              Forward MSBuild properties (-p:Name=Value) to every dotnet build and
@@ -46,10 +46,10 @@
 #   the standard test suite (agents rely on that), and never remove or weaken a test step to make
 #   it pass.
 #
-#   SbomMark specifics: SbomMark.MSBuild.PackageTests consume the packed DemaConsulting.SbomMark.MSBuild
+#   SbomMark specifics: DemaConsulting.SbomMark.MSBuild.PackageTests consume the packed DemaConsulting.SbomMark.MSBuild
 #   package, which bundles the MSBuild task and the core library, so a change to any project under src/
-#   also selects them and packs SbomMark.MSBuild into test/packages first. The sample projects under
-#   test/SbomMark.MSBuild.PackageTests/Fixtures are inputs of the package tests, not part of the project
+#   also selects them and packs DemaConsulting.SbomMark.MSBuild into test/packages first. The sample projects under
+#   test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures are inputs of the package tests, not part of the project
 #   graph.
 
 param(
@@ -79,7 +79,7 @@ Import-Module (Join-Path $PSScriptRoot 'scripts/ProjectScripts.psm1') -Force
 
 # [PROJECT-SPECIFIC] Repository files that tests read at run time (through the repository root, not through a
 # project item), mapped to the test project that reads them. Keep in step with the tests. Example:
-#   '^docs/user_guide/tool\.md$' = 'SbomMark.Tool.Tests'
+#   '^docs/user_guide/tool\.md$' = 'DemaConsulting.SbomMark.Tool.Tests'
 $RuntimeReads = [ordered]@{}
 
 # [PROJECT-SPECIFIC] Short -Project names that no resolution rule can derive (exact name, unique dot-segment suffix,
@@ -87,11 +87,11 @@ $RuntimeReads = [ordered]@{}
 #   $ProjectAliases = @{ Ots = 'OtsSoftwareTests'; App = 'DemaConsulting.Foo' }
 $ProjectAliases = @{}
 
-# [PROJECT-SPECIFIC] Folders scanned for projects. The sample projects under test/SbomMark.MSBuild.PackageTests/Fixtures
+# [PROJECT-SPECIFIC] Folders scanned for projects. The sample projects under test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures
 # are inputs of the package tests, so that folder is left out of the scan and its project is added to the graph by
 # hand (see Get-SbomMarkProjectGraph).
-$packageTestsDir = 'test/SbomMark.MSBuild.PackageTests'
-$packageTests = 'SbomMark.MSBuild.PackageTests'
+$packageTestsDir = 'test/DemaConsulting.SbomMark.MSBuild.PackageTests'
+$packageTests = 'DemaConsulting.SbomMark.MSBuild.PackageTests'
 $ProjectRoots = @('src', 'tools') + @(Get-ChildItem test -Directory -ErrorAction SilentlyContinue |
         Where-Object { "test/$($_.Name)" -ne $packageTestsDir } | ForEach-Object { "test/$($_.Name)" })
 
@@ -131,17 +131,17 @@ function Get-SbomMarkProjectGraph {
     return $graph
 }
 
-# [PROJECT-SPECIFIC] The package tests consume the packed SbomMark.MSBuild package; pack it into test/packages and
+# [PROJECT-SPECIFIC] The package tests consume the packed DemaConsulting.SbomMark.MSBuild package; pack it into test/packages and
 # expose that folder to the tests.
 function Invoke-PackageBuild {
     param([switch]$NoBuild)
 
-    Write-Host "Packing SbomMark.MSBuild..."
+    Write-Host "Packing DemaConsulting.SbomMark.MSBuild..."
     $packagesDir = Join-Path $PSScriptRoot 'test/packages'
     Remove-Item (Join-Path $packagesDir 'DemaConsulting.SbomMark.MSBuild.*') -ErrorAction SilentlyContinue
     $packArgs = @('--configuration', 'Release', '--output', $packagesDir)
     if ($NoBuild) { $packArgs += '--no-build' }
-    dotnet pack src/SbomMark.MSBuild/SbomMark.MSBuild.csproj @packArgs @PropertyArgs
+    dotnet pack src/DemaConsulting.SbomMark.MSBuild/DemaConsulting.SbomMark.MSBuild.csproj @packArgs @PropertyArgs
     $packed = $LASTEXITCODE -eq 0
 
     # Expose the packages directory to the package tests
@@ -167,7 +167,7 @@ function Show-Usage {
         }) `
         -ChecksLabel 'Projects and aliases (-Project names; short names such as Core or Tests also work)' `
         -Checks @(try { Get-ProjectNameList (Get-SbomMarkProjectGraph) $ProjectAliases } catch { }) `
-        -Examples @('-Changed', '-Project SbomMark.Tool', '-Changed -DryRun', '-Changed -Property Version=0.0.0-run.123', '-All')
+        -Examples @('-Changed', '-Project DemaConsulting.SbomMark.Tool', '-Changed -DryRun', '-Changed -Property Version=0.0.0-run.123', '-All')
 }
 
 if ($Help) { Show-Usage; exit 0 }
@@ -268,7 +268,7 @@ if (-not $All) {
         }
 
         if (-not $buildError) {
-            # [PROJECT-SPECIFIC] Pack SbomMark.MSBuild before the package tests run
+            # [PROJECT-SPECIFIC] Pack DemaConsulting.SbomMark.MSBuild before the package tests run
             if ($tests | Where-Object { $_.Name -eq $packageTests }) {
                 if (-not (Invoke-PackageBuild)) { $buildError = $true }
             }
@@ -305,7 +305,7 @@ if (-not $scoped) {
         if ($LASTEXITCODE -ne 0) { $buildError = $true; $failedStep = 'build' }
     }
 
-    # [PROJECT-SPECIFIC] Pack SbomMark.MSBuild for the package tests (the tests read test/packages)
+    # [PROJECT-SPECIFIC] Pack DemaConsulting.SbomMark.MSBuild for the package tests (the tests read test/packages)
     if (-not $buildError) {
         if (-not (Invoke-PackageBuild -NoBuild)) { $buildError = $true; $failedStep = 'pack' }
     }

@@ -8,27 +8,31 @@
   engine.
 - **languages**: C#
 - **technologies**: .NET, MSBuild, CycloneDX, SPDX
-- **packages**: `DemaConsulting.SbomMark` (core library, `src/SbomMark.Core`); `DemaConsulting.SbomMark.MSBuild`
-  (MSBuild extension, `src/SbomMark.MSBuild`, a `DevelopmentDependency` with props and targets in `build/` and
-  `buildTransitive/` and the task assemblies in `tools/netstandard2.0/`); `DemaConsulting.SbomMark.Tool` (.NET tool,
-  `src/SbomMark.Tool`, command `sbommark`). The MSBuild extension and the tool use only the public API of the core
-  library (no `InternalsVisibleTo`); `Microsoft.CodeAnalysis.PublicApiAnalyzers` tracks it in
-  `src/SbomMark.Core/PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
+- **packages**: `DemaConsulting.SbomMark` (core library, `src/DemaConsulting.SbomMark`);
+  `DemaConsulting.SbomMark.MSBuild` (MSBuild extension, `src/DemaConsulting.SbomMark.MSBuild`, a `DevelopmentDependency`
+  with props and targets in `build/` and `buildTransitive/` and the task assemblies in `tools/netstandard2.0/`);
+  `DemaConsulting.SbomMark.Tool` (.NET tool, `src/DemaConsulting.SbomMark.Tool`, command `sbommark`). The MSBuild
+  extension and the tool use only the public API of the core library (no `InternalsVisibleTo`);
+  `Microsoft.CodeAnalysis.PublicApiAnalyzers` tracks it in `src/DemaConsulting.SbomMark/PublicAPI.Shipped.txt` and
+  `PublicAPI.Unshipped.txt`
 - **dotnet**: core library `netstandard2.0`, `net8.0`, `net9.0`, `net10.0`, and `net11.0`; MSBuild task
   `netstandard2.0` (MSBuild 17.8 or later); tool `net10.0` and `net11.0` (`RollForward` `LatestMajor`), so tool
   users need .NET 10 or later
-- **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`): `test/SbomMark.Core.Tests/`
-  (`net481` on Windows, `net8.0` to `net11.0`), `test/SbomMark.MSBuild.Tests/` and `test/SbomMark.Tool.Tests/`
-  (`net10.0` and `net11.0`), and `test/SbomMark.MSBuild.PackageTests/` (`net10.0`), which packs the sample projects
-  under `Fixtures/` against the packed MSBuild extension (`build.ps1` packs it into `test/packages/` first); in the
-  tool tests, `IntegrationTests.cs` holds the system tests, `{Subsystem}/{Subsystem}SubsystemTests.cs` the subsystem
-  tests, and `{Subsystem}/{Unit}Tests.cs` and `ProgramTests.cs` the unit tests
-- **naming**: systems `SbomMarkCore`, `SbomMarkMsbuild`, and `SbomMarkTool` (docs folders `sbom-mark-core`,
-  `sbom-mark-msbuild`, `sbom-mark-tool`); requirement IDs `{SystemName}-{Item}-{Feature}` (e.g.,
-  `SbomMarkTool-System-Version`, `SbomMarkTool-Cli-Log`, `SbomMarkCore-SbomMarkLibrary-Version`) and
-  `SbomMark-OTS-{Tool}-{Feature}` for OTS items; review-set IDs `{SystemName}-{Item}`; test names
-  `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix `{SystemName}` (system, e.g.,
-  `SbomMarkTool`), `{Subsystem}Subsystem` (e.g., `CliSubsystem`), or the class name (unit, e.g., `Context`)
+- **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`): `test/DemaConsulting.SbomMark.Tests/`
+  (`net481` on Windows, `net8.0` to `net11.0`), `test/DemaConsulting.SbomMark.MSBuild.Tests/` and
+  `test/DemaConsulting.SbomMark.Tool.Tests/` (`net10.0` and `net11.0`), and
+  `test/DemaConsulting.SbomMark.MSBuild.PackageTests/` (`net10.0`), which packs the sample projects under `Fixtures/`
+  against the packed MSBuild extension (`build.ps1` packs it into `test/packages/` first); in the tool tests,
+  `IntegrationTests.cs` holds the system tests, `{Subsystem}/{Subsystem}SubsystemTests.cs` the subsystem tests, and
+  `{Subsystem}/{Unit}Tests.cs` and `ProgramTests.cs` the unit tests
+- **naming**: project, assembly, and root namespace names match the package IDs (`DemaConsulting.SbomMark`,
+  `DemaConsulting.SbomMark.MSBuild`, `DemaConsulting.SbomMark.Tool`; test projects add `.Tests`); systems
+  `SbomMarkCore`, `SbomMarkMsbuild`, and `SbomMarkTool` (docs folders `sbom-mark-core`, `sbom-mark-msbuild`,
+  `sbom-mark-tool`); requirement IDs `{SystemName}-{Item}-{Feature}` (e.g., `SbomMarkTool-System-Version`,
+  `SbomMarkTool-Cli-Log`, `SbomMarkCore-SbomMarkLibrary-Version`) and `SbomMark-OTS-{Tool}-{Feature}` for OTS items;
+  review-set IDs `{SystemName}-{Item}`; test names `{Prefix}_{Functionality}_{Scenario}_{ExpectedBehavior}` with prefix
+  `{SystemName}` (system, e.g., `SbomMarkTool`), `{Subsystem}Subsystem` (e.g., `CliSubsystem`), or the class name (unit,
+  e.g., `Context`)
 
 # Project Structure
 
@@ -47,14 +51,14 @@
 │   └── verification/
 ├── scripts/
 ├── src/
-│   ├── SbomMark.Core/
-│   ├── SbomMark.MSBuild/
-│   └── SbomMark.Tool/
+│   ├── DemaConsulting.SbomMark/
+│   ├── DemaConsulting.SbomMark.MSBuild/
+│   └── DemaConsulting.SbomMark.Tool/
 └── test/
-    ├── SbomMark.Core.Tests/
-    ├── SbomMark.MSBuild.PackageTests/
-    ├── SbomMark.MSBuild.Tests/
-    └── SbomMark.Tool.Tests/
+    ├── DemaConsulting.SbomMark.Tests/
+    ├── DemaConsulting.SbomMark.MSBuild.PackageTests/
+    ├── DemaConsulting.SbomMark.MSBuild.Tests/
+    └── DemaConsulting.SbomMark.Tool.Tests/
 ```
 
 # Language and Spelling (ALL Agents)
