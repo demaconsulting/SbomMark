@@ -8,7 +8,10 @@ directly to exercise `AssignIds`. The helper `FormatsTestSupport.WriteSpdx` cano
 a fixed identity and parses the output; the JSON helpers of the corpus `TestSupport` class find packages, files and
 relationships. `VerificationCode` is used as the oracle for the package verification code. The real Model types and the
 real CycloneDX.Spdx library are used; no mocking or test doubles are required. Checking the output with the official
-SPDX validator is outside the scope of these unit tests.
+SPDX validator is outside the scope of these unit tests. The shared helpers of `FormatShared.cs` that the unit uses
+(`PropertyNames` and `FormatText`) are verified through these unit tests: for example
+`SpdxWriter_Write_Package_SupplierLicensesRefsAndPurpose` checks the license provenance comment, and
+`SpdxWriter_Write_UnsupportedHash_WarnsSbm2009` the report of unmapped data.
 
 #### Test Environment
 

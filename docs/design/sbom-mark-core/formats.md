@@ -49,8 +49,11 @@ information diagnostics (SBM1103, SBM1105) (see *Api Design*).
 
 #### Shared helpers
 
-`FormatShared.cs` holds three helpers that the readers and writers share. They are internal to the subsystem and are
-not units of their own:
+`FormatShared.cs` holds three helpers that the readers and writers share. They are not units of their own;
+instead, `FormatShared.cs` is part of the source of the four reader and writer units that use it (CycloneDxWriter,
+CycloneDxReader, SpdxWriter and SpdxReader) and is reviewed with them.
+
+The helpers are:
 
 - **PropertyNames**: the property names and values that the readers and writers exchange through CycloneDX properties
   and SPDX comment lines, so that writer and reader agree. The `bsi:component:*` names and values are the literals of

@@ -13,7 +13,7 @@ package SbomMarkCore_SpdxReader {
         doc /* Reads SPDX 2.2 and 2.3 JSON into the neutral model, mapping the relationship types onto scopes and completeness. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Formats/SpdxReader.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Formats/SpdxReader.cs", "src/DemaConsulting.SbomMark/Formats/FormatShared.cs");
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Formats/SpdxReaderTests.cs");
             designFiles = ("docs/design/sbom-mark-core/formats/spdx-reader.md");
             verificationFiles = ("docs/verification/sbom-mark-core/formats/spdx-reader.md");

@@ -12,7 +12,8 @@ completeness [D20], and the `name=value` comment lines and the provenance line t
 into model fields. Data that the model has no field for is counted per category in `SbomModel.UnmappedCounts`, the
 precursor of the extension bag that arrives with PR 4 [D21].
 
-The unit is in `SpdxReader.cs`. It holds the private nested class `ReadContext`, the state of one read.
+The unit is in `SpdxReader.cs`. It holds the private nested class `ReadContext`, the state of one read. The unit also
+includes the shared helpers in `FormatShared.cs` (see *Formats Design*).
 
 #### Data Model
 

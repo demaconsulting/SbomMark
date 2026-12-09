@@ -2,14 +2,17 @@
 
 #### Verification Approach
 
-`CycloneDxWriter` is verified with unit tests defined in `CycloneDxWriterTests.cs`. The tests build internal models
-with the shared test corpus `CorpusModels` (`FullPackage`, a BSI-attributed package with nested files, a bundled
-component, the three dependency scopes and every completeness state; `EveryDropKind`, a model that holds every kind of
-data a writer must drop; and `Minimal` with added packages). The helper `FormatsTestSupport.WriteCycloneDx`
-canonicalizes the model, calls `Write` with a fixed identity, so that the tests do not depend on the identity
-derivation, and parses the output; the JSON helpers of the corpus `TestSupport` class find components, properties and
-array entries. The real Model types and the real CycloneDX.Core library are used; no mocking or test doubles are
-required.
+`CycloneDxWriter` is verified with unit tests defined in `CycloneDxWriterTests.cs`. The tests build internal models with
+the shared test corpus `CorpusModels` (`FullPackage`, a BSI-attributed package with nested files, a bundled component,
+the three dependency scopes and every completeness state; `EveryDropKind`, a model that holds every kind of data a
+writer must drop; and `Minimal` with added packages). The helper `FormatsTestSupport.WriteCycloneDx` canonicalizes the
+model, calls `Write` with a fixed identity, so that the tests do not depend on the identity derivation, and parses the
+output; the JSON helpers of the corpus `TestSupport` class find components, properties and array entries. The real Model
+types and the real CycloneDX.Core library are used; no mocking or test doubles are required. The shared helpers of
+`FormatShared.cs` that the unit uses (`PropertyNames` and `FormatText`) are verified through these unit tests: for
+example `CycloneDxWriter_Write_File_NestedWithContainerVersionAndBsiProperties` checks the property literals,
+`CycloneDxWriter_Write_Licenses_AcknowledgedEntriesAndLicenseRefText` the license provenance text, and
+`CycloneDxWriter_Write_UnmappedSourceData_WarnsSbm2006` the report of unmapped data.
 
 #### Test Environment
 

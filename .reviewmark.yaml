@@ -141,7 +141,6 @@ reviews:
       - "docs/design/sbom-mark-core/formats.md"
       - "docs/verification/sbom-mark-core/formats.md"
       - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsSubsystemTests.cs"
-      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsTestSupport.cs"
 
   # SbomMarkCore - Units of the implemented subsystems
@@ -323,6 +322,7 @@ reviews:
       - "docs/design/sbom-mark-core/formats/cyclone-dx-writer.md"
       - "docs/verification/sbom-mark-core/formats/cyclone-dx-writer.md"
       - "src/DemaConsulting.SbomMark/Formats/CycloneDxWriter.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/CycloneDxWriterTests.cs"
 
   - id: SbomMarkCore-Formats-CycloneDxReader
@@ -337,6 +337,7 @@ reviews:
       - "docs/design/sbom-mark-core/formats/cyclone-dx-reader.md"
       - "docs/verification/sbom-mark-core/formats/cyclone-dx-reader.md"
       - "src/DemaConsulting.SbomMark/Formats/CycloneDxReader.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/CycloneDxReaderTests.cs"
 
   - id: SbomMarkCore-Formats-SpdxWriter
@@ -351,6 +352,7 @@ reviews:
       - "docs/design/sbom-mark-core/formats/spdx-writer.md"
       - "docs/verification/sbom-mark-core/formats/spdx-writer.md"
       - "src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs"
 
   - id: SbomMarkCore-Formats-SpdxReader
@@ -365,6 +367,7 @@ reviews:
       - "docs/design/sbom-mark-core/formats/spdx-reader.md"
       - "docs/verification/sbom-mark-core/formats/spdx-reader.md"
       - "src/DemaConsulting.SbomMark/Formats/SpdxReader.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxReaderTests.cs"
 
   - id: SbomMarkCore-Formats-JsonOutput

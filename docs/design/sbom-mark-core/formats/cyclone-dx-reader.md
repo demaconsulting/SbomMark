@@ -12,7 +12,8 @@ acknowledgment and provenance [D23], and the BSI properties fill the BSI fields 
 for is counted per category in `SbomModel.UnmappedCounts`, the precursor of the extension bag that arrives with PR 4
 [D21].
 
-The unit is in `CycloneDxReader.cs`. It holds the private nested class `ReadContext`, the state of one read.
+The unit is in `CycloneDxReader.cs`. It holds the private nested class `ReadContext`, the state of one read. The unit
+also includes the shared helpers in `FormatShared.cs` (see *Formats Design*).
 
 #### Data Model
 

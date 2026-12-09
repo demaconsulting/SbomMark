@@ -2,15 +2,18 @@
 
 #### Verification Approach
 
-`CycloneDxReader` is verified with unit tests defined in `CycloneDxReaderTests.cs`. The tests read the hand-made
-foreign fixtures `Fixtures/Foreign/hand-made-14.cdx.json` (CycloneDX 1.4: the legacy tools array, the deprecated
-`manufacture` and `author` fields, a named license with text, a lowercase listed id and an invalid license expression)
-and `Fixtures/Foreign/hand-made-15.cdx.json` (CycloneDX 1.5: a nested file, a bundled component with the
-`sbommark:containedBy` hint and an assembly composition, an excluded build tool, a service and a dependency on a
-missing package), and small inline CycloneDX 1.6 documents that isolate one rule. The helper
-`FormatsTestSupport.ReadCycloneDx` wraps the text in a `DetectedFormat` of the given version and calls `Read` directly,
-so the tests do not depend on `FormatDetector`. The real Model types and the real CycloneDX.Core library are used; no
-mocking or test doubles are required.
+`CycloneDxReader` is verified with unit tests defined in `CycloneDxReaderTests.cs`. The tests read the hand-made foreign
+fixtures `Fixtures/Foreign/hand-made-14.cdx.json` (CycloneDX 1.4: the legacy tools array, the deprecated `manufacture`
+and `author` fields, a named license with text, a lowercase listed id and an invalid license expression) and
+`Fixtures/Foreign/hand-made-15.cdx.json` (CycloneDX 1.5: a nested file, a bundled component with the
+`sbommark:containedBy` hint and an assembly composition, an excluded build tool, a service and a dependency on a missing
+package), and small inline CycloneDX 1.6 documents that isolate one rule. The helper `FormatsTestSupport.ReadCycloneDx`
+wraps the text in a `DetectedFormat` of the given version and calls `Read` directly, so the tests do not depend on
+`FormatDetector`. The real Model types and the real CycloneDX.Core library are used; no mocking or test doubles are
+required. The shared helpers of `FormatShared.cs` that the unit uses (`PropertyNames`, `FormatText` and `KeyAllocator`)
+are verified through these unit tests: for example `CycloneDxReader_Read_DuplicateBomRef_WarnsSbm1102Renamed` checks the
+key allocation, `CycloneDxReader_Read_ConcludedLicense_ProvenanceRecorded` the license provenance text, and
+`CycloneDxReader_Read_InvalidLicense_WarnsSbm1104NoAssertion` the license parsing.
 
 #### Test Environment
 

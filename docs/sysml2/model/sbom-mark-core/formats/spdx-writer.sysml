@@ -13,7 +13,7 @@ package SbomMarkCore_SpdxWriter {
         doc /* Writes the neutral model as SPDX 2.3 JSON natively through the CycloneDX.Spdx model, satisfying the SPDX semantic rules. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs", "src/DemaConsulting.SbomMark/Formats/FormatShared.cs");
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs");
             designFiles = ("docs/design/sbom-mark-core/formats/spdx-writer.md");
             verificationFiles = ("docs/verification/sbom-mark-core/formats/spdx-writer.md");

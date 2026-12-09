@@ -12,7 +12,7 @@ properties [D22], completeness becomes compositions [D20], and every piece of da
 reported as one coded warning with a count.
 
 The unit is in `CycloneDxWriter.cs`. It holds the private nested class `Graph`, an index of the model relationships
-built once per write.
+built once per write. The unit also includes the shared helpers in `FormatShared.cs` (see *Formats Design*).
 
 #### Data Model
 
