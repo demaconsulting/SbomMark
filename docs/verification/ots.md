@@ -7,15 +7,20 @@ used by the SbomMark.
 
 Each OTS item is verified according to its category:
 
-- **Runtime OTS items** ship with the tool and are verified by its integration tests
+- **Runtime OTS items** ship in the packages and are verified by integration tests: the libraries of the core library
+  by the tests in `test/OtsSoftwareTests/`, which run on `net481` (Windows only), `net10.0` and `net11.0`, and the
+  libraries of the tool by the tests of the tool
 - **OTS tools** never ship and are verified by the evidence they produce in CI: their own
   self-validation results (where the tool supports `--validate`), FileAssert assertions on the
-  documents they produce, or, for a test framework such as xUnit, the test run itself
+  documents or logs they produce, or, for a test framework such as xUnit, the test run itself
 
 Internal OTS design is out of scope; only integration and usage evidence is documented.
 
 ## Runtime OTS Items
 
+- CycloneDX.Core (*cyclonedx-core.md*) — CycloneDX model, serializer and validator library
+- CycloneDX.Spdx (*cyclonedx-spdx.md*) — SPDX 2.3 model and serializer library
+- Polyfill (*polyfill.md*) — source-only language support for the `netstandard2.0` build
 - HelpCards (*help-cards.md*) — built-in help library
 - TestResults (*test-results.md*) — test-results serialization library
 
@@ -28,11 +33,15 @@ The verification evidence of the OTS tools is in `ots/tools/`:
 - FileAssert (*fileassert.md*) — document assertion tool
 - LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
 - Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool
+- PythonJsonSchema (*python-jsonschema.md*) — the Python `jsonschema` package, which applies the official CycloneDX 1.6
+  schema
 - ReqStream (*reqstream.md*) — requirements traceability tool
 - ReviewMark (*reviewmark.md*) — file review enforcement tool
 - SarifMark (*sarifmark.md*) — SARIF report conversion tool
+- Sbomqs (*sbomqs.md*) — SBOM quality scoring tool, a downstream consumer of the CycloneDX output
 - SonarMark (*sonarmark.md*) — SonarCloud quality report tool
 - SonarScanner (*sonarscanner.md*) — SonarCloud static-analysis submission tool
+- SpdxTools (*spdx-tools.md*) — SPDX validator (`pyspdxtools`)
 - SysML2Tools (*sysml2tools.md*) — architecture model validation and diagram rendering tool
 - TextLint (*textlint.md*) — spell-checking tool
 - VersionMark (*versionmark.md*) — tool-version documentation tool

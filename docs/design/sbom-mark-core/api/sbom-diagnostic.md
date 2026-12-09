@@ -1,0 +1,153 @@
+### SbomDiagnostic
+
+![Api Structure](ApiView.svg)
+
+#### Purpose
+
+`SbomDiagnostic` is the coded finding of an SbomMark operation. The unit's single responsibility is to define, create
+and carry the findings: operations that find non-fatal problems return a list of diagnostics, and an `SbomException`
+carries them when an operation cannot produce a result, so callers report the same codes either way. Each code has one
+fixed severity, so callers can filter and escalate by code.
+
+The unit is made of tightly coupled types in four files:
+
+- `SbomDiagnostic.cs` — the public sealed class `SbomDiagnostic`.
+- `SbomException.cs` — the public sealed exception `SbomException`.
+- `SbomFormat.cs` — the public enumerations `SbomFormat` and `SbomSeverity`.
+- `DiagnosticCatalog.cs` — the internal static class `DiagnosticCatalog` (the codes with their severity and title)
+  and the internal sealed class `DiagnosticList` (the collector that aggregates findings).
+
+#### Data Model
+
+**SbomFormat** (public enumeration): `CycloneDx = 1` (written as CycloneDX 1.6) and `Spdx = 2` (written as SPDX 2.3).
+The version written is fixed per family, so the enumeration names only the family.
+
+**SbomSeverity** (public enumeration): `Info = 0` (nothing was lost; an MSBuild message), `Warning = 1` (the
+operation completed, but data was dropped or changed) and `Error = 2` (the operation could not produce a result).
+
+**SbomDiagnostic** (public, immutable, thread-safe; internal constructor, so callers receive diagnostics but cannot
+create them):
+
+- `Code`: `string` — `SBM` followed by four digits [D13].
+- `Severity`: `SbomSeverity` — the fixed severity of the code.
+- `Message`: `string` — the human-readable message, which names counts and examples where data was dropped.
+- `Location`: `string?` — the file, element or other location the finding refers to, or null.
+
+**SbomException** (public, derived from `Exception`):
+
+- `Diagnostics`: `IReadOnlyList<SbomDiagnostic>` — the diagnostics that explain the failure; at least one when the
+  library throws it, empty only when a caller created the exception with a standard constructor.
+
+**DiagnosticCatalog** (internal, static, stateless and thread-safe):
+
+- `Entries`: `SortedDictionary<string, (SbomSeverity Severity, string Title)>` (private, ordinal) — the single place
+  where a code gets its severity and title, so no caller can raise a code with another severity.
+
+**DiagnosticList** (internal; not thread-safe, each operation uses its own list):
+
+- `_entries`: `List<Entry>` (private) — the aggregated findings in order of first occurrence. An `Entry` holds the
+  `Code`, the `Subject` (what was affected, for example a data category, or null), the `Count` of occurrences and up
+  to `MaxExamples` (5) distinct example element names.
+- `IsEmpty`: `bool` (derived) — true when no finding was added.
+
+**Catalog entries**: the codes implemented in `DiagnosticCatalog`, with their fixed severities and titles, are:
+
+- **SBM1001** (error): The SBOM file was not found.
+- **SBM1002** (error): The input is not valid JSON.
+- **SBM1003** (error): The input is not an SBOM.
+- **SBM1004** (error): The SBOM format or version is not supported.
+- **SBM1101** (warning): Dangling references were dropped.
+- **SBM1102** (warning): Duplicate element references were renamed.
+- **SBM1103** (info): An SPDX 2.2 source was written as SPDX 2.3.
+- **SBM1104** (warning): Invalid license expressions were replaced by NOASSERTION.
+- **SBM1105** (info): A CycloneDX 1.4 or 1.5 source was written as CycloneDX 1.6.
+- **SBM2001** (warning): Relationship types that the model cannot represent were dropped.
+- **SBM2002** (warning): Relationship comments were dropped; CycloneDX has no field for them.
+- **SBM2003** (warning): Declared licenses were dropped under the CycloneDX one-expression rule; the concluded license
+  is kept.
+- **SBM2004** (warning): LicenseRef texts inside compound expressions were dropped.
+- **SBM2005** (warning): Extra described elements are not marked as described in CycloneDX.
+- **SBM2006** (warning): Source data that the model does not carry was dropped.
+- **SBM2007** (warning): Files with more than one container were nested under the first one.
+- **SBM2008** (warning): Mixed dependency scopes were collapsed to one scope per component.
+- **SBM2009** (warning): Hash algorithms that the target format does not support were dropped.
+- **SBM2010** (warning): Extra originators were dropped; SPDX holds one originator.
+- **SBM2011** (warning): Files without a SHA-1 hash were dropped; SPDX requires one.
+- **SBM2012** (warning): Packages were written with `filesAnalyzed` false; their file containment is not written.
+- **SBM2013** (warning): Extra creating organizations were dropped; CycloneDX holds one.
+- **SBM2014** (warning): The creation comment was dropped; CycloneDX has no field for it.
+- **SBM2015** (warning): File types were dropped; CycloneDX has no field for them.
+- **SBM2018** (warning): Component kinds that SPDX cannot represent were written as `primaryPackagePurpose` OTHER.
+- **SBM9001** (error): An internal error occurred.
+
+The remaining codes of the designed catalog (see *Api Design*) are added with the PRs that raise them.
+
+#### Key Methods
+
+**DiagnosticCatalog.Create**: Creates a diagnostic for a single finding.
+
+- *Parameters*: `string code` — a catalog code; `string? detail` — a detail appended to the title, or null;
+  `string? location` — the location, or null.
+- *Returns*: `SbomDiagnostic` with the code's fixed severity.
+- *Preconditions*: `code` is in the catalog.
+- *Postconditions*: The message is `Title: detail`, or `Title.` when the detail is null.
+
+**DiagnosticCatalog.Exception**: Creates the `SbomException` that carries one diagnostic of an error code, created as
+by `Create`, with an optional inner exception.
+
+**DiagnosticCatalog.SeverityOf** and **TitleOf**: Return the fixed severity and the title of a code. **Codes** lists
+the codes in ordinal order.
+
+**DiagnosticList.Add(code, subject, count, example)**: Adds occurrences of a finding.
+
+- *Parameters*: `string code` — a catalog code; `string? subject` — what was affected, or null; `int count` — the
+  number of occurrences; `string? example` — an affected element to name, or null.
+- *Returns*: `void`.
+- *Preconditions*: `code` is in the catalog.
+- *Postconditions*: The entry of (`code`, `subject`) is created on first use; its count is increased by `count`; the
+  example is recorded when it is not null, not yet recorded, and fewer than five examples are recorded.
+
+A count of zero or less is ignored. The code is validated against the catalog on every effective call, so that a
+wrong code fails where it is raised rather than when the diagnostics are created.
+
+**DiagnosticList.Add(code, example)**: Adds one occurrence without a subject; same as `Add(code, null, 1, example)`.
+
+**DiagnosticList.ToList**: Creates the diagnostics.
+
+- *Returns*: `IReadOnlyList<SbomDiagnostic>` — one diagnostic per (code, subject), ordered by code and then subject
+  (ordinal), without a location.
+
+Each message is `Title: detail`, where the detail is `{count} occurrence(s)` without a subject or
+`{subject} ({count} occurrence(s))` with one, followed by `, for example {examples}` (comma-separated) when examples
+were recorded. For example: `Source data that the model does not carry was dropped: services (3 occurrence(s))`.
+
+**SbomDiagnostic.ToString**: Formats the diagnostic as `CODE: message`, followed by ` (location)` when there is a
+location, for example `SBM1101: Dangling references were dropped: ref (file.json)`.
+
+**SbomException constructors**:
+
+- `SbomException()` — the message `An SbomMark operation failed.` and no diagnostics.
+- `SbomException(string message)` and `SbomException(string message, Exception innerException)` — the standard
+  exception constructors, with no diagnostics.
+- `SbomException(IReadOnlyList<SbomDiagnostic> diagnostics, Exception? innerException)` (internal) — the constructor
+  that the library uses; the message is the formatted first diagnostic (`diagnostics[0].ToString()`), or the default
+  message when the list is empty.
+
+#### Error Handling
+
+- `DiagnosticCatalog.Create`, `Exception`, `SeverityOf`, `TitleOf` and `DiagnosticList.Add` throw `ArgumentException`
+  ("The diagnostic code '{code}' is not in the catalog.") for a code that is not in the catalog. This is a programming
+  error of the library and propagates; callers that wrap exceptions turn it into SBM9001.
+- The other members perform no operation that can fail.
+
+#### Dependencies
+
+- **.NET BCL** — `Exception`, `SortedDictionary`, `List`, `StringComparer.Ordinal` and `CultureInfo.InvariantCulture`
+  (the messages are culture-invariant).
+
+#### Callers
+
+- **SbomDocument** — creates the load and save lists, throws the catalog exceptions, and returns the diagnostics.
+- **Formats** — `FormatDetector` throws SBM1002 to SBM1004; the readers and writers add their findings to the
+  `DiagnosticList` of the operation (see *Formats Design*).
+- **External callers** — receive `SbomDiagnostic` lists and catch `SbomException`.

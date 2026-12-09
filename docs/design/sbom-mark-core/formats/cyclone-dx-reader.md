@@ -1,0 +1,172 @@
+### CycloneDxReader
+
+![Formats Structure](FormatsView.svg)
+
+#### Purpose
+
+`CycloneDxReader` reads a CycloneDX 1.4, 1.5 or 1.6 JSON document into the neutral model. The document is
+deserialized with CycloneDX.Core and mapped onto the model: the metadata component is the subject, nested `file`
+components become files of their parent, other nested components are contained by their parent, bundled top-level
+components are recognized by the containment rule of [D14], compositions give completeness [D20], licenses keep their
+acknowledgment and provenance [D23], and the BSI properties fill the BSI fields [D22]. Data that the model has no field
+for is counted per category in `SbomModel.UnmappedCounts`, the precursor of the extension bag that arrives with PR 4
+[D21].
+
+The unit is in `CycloneDxReader.cs`. It holds the private nested class `ReadContext`, the state of one read.
+
+#### Data Model
+
+The reader is a stateless static class and is thread-safe; each read creates its own `ReadContext`:
+
+- `_model`: `SbomModel` — the model under construction, with `Origin = Loaded`, `SourceFormat` from the detection and
+  `SourceIdentity` = the source `serialNumber` and `version`.
+- `_diagnostics`: `DiagnosticList` — the load diagnostics.
+- `_keys`: `KeyAllocator` — allocates the element keys with the separator `#` (see *Formats Design*).
+- `_containedByHints`: `Dictionary<string, HashSet<string>>` — the container keys that each component names in its
+  `sbommark:containedBy` properties.
+- `_scopes`: `Dictionary<string, DependencyScope>` — the scope that dependency edges to each component get, from its
+  CycloneDX `scope` and its `sbommark:dependencyScope` property.
+- `_assemblies`: `HashSet<string>` — the keys listed in any `assemblies` composition.
+
+The returned model is not yet canonical; the caller canonicalizes it.
+
+#### Key Methods
+
+**Read**: Reads a detected CycloneDX document.
+
+- *Parameters*: `DetectedFormat detected` — the detected format (CycloneDX 1.4 to 1.6) and the JSON text;
+  `DiagnosticList diagnostics` — the list that receives the load diagnostics.
+- *Returns*: `SbomModel` — the loaded model.
+- *Preconditions*: Both arguments are not null; the format was detected by `FormatDetector`.
+- *Postconditions*: Every reference in the model resolves; unmapped data is counted in `UnmappedCounts`.
+
+The read order matters and is fixed: the subject tree (`metadata.component` and its nested components), then the
+top-level `components`, then the metadata, then all `compositions` (they decide how dependency edges read), then all
+`dependencies`, and last the document-level unmapped data.
+
+##### Elements and keys
+
+- **Keys**: the key of an element is its `bom-ref` verbatim [D21]. An element without a `bom-ref` gets
+  `component:{name}@{version}` or `file:{name}@{version}` (without `@{version}` when there is no version). A repeated
+  `bom-ref` is renamed `{bom-ref}#2`, `#3` and so on, reported as SBM1102, and references to it resolve to the first
+  element [D27].
+- **Subject**: `metadata.component` becomes the subject and the only described key.
+- **Nesting**: a nested `file` component becomes a `FileEntry` contained by its parent; a nested component of any other
+  type becomes a component contained by its parent. A top-level `file` component is contained by the subject.
+  Elements nested in a file belong to the file's container.
+- **Files**: the path is the `name` without a leading `./` or `/`; the hashes, `copyright`, the first license entry
+  (as the concluded license) and the BSI classification properties are read. The version, supplier, manufacturer,
+  `bsi:component:filename` and `sbommark:versionSource` of a file are derived on write and are not read; other file
+  properties are counted as `file properties`.
+
+##### Metadata
+
+Each item names the CycloneDX data and the model field that receives it:
+
+- `metadata.timestamp`: `Timestamp` in UTC whole seconds.
+- `metadata.lifecycles`: `Creation.Lifecycle` = the first phase.
+- `metadata.tools` (legacy array, CycloneDX 1.4): `Creation.Tools` (name, version, vendor).
+- `metadata.tools.components` (1.5 and later): `Creation.Tools`; the vendor is the manufacturer name, else the supplier
+  name, else the group.
+- `metadata.tools.services`: counted as `tool services`.
+- `metadata.manufacturer`: `Creation.Organizations`.
+- `metadata.authors`: `Creation.Persons` (name, or the email when the name is missing).
+- `metadata.manufacture` (deprecated): the subject's `Manufacturer` when unset.
+- `metadata.supplier`: the subject's `Supplier` when unset.
+- `metadata.properties` `sbommark:generationContext`: `Creation.Context`; other metadata properties are counted.
+- `metadata.licenses`: counted as `metadata licenses`.
+
+The deprecated `manufacture` field and the deprecated component `author` text are read on purpose; the reads are
+wrapped in a `CS0618` warning suppression.
+
+##### Components
+
+Each item names the CycloneDX data and the model field that receives it:
+
+- `type`: `Kind` (every 1.6 type; unknown types read as `Library`).
+- `group`, `name`, `version`, `description`, `copyright`, `purl`, `cpe`: the same-named fields.
+- `supplier`, `manufacturer`: `Supplier`, `Manufacturer` (organizations; name, first URL, first email).
+- `authors`: `Originators` (persons).
+- `author` (deprecated text): one organization originator when there are no `authors`.
+- `hashes`: `Hashes`; algorithms outside the neutral set count as `hash algorithms`, invalid values as `invalid hashes`.
+- `externalReferences` `distribution`, `vcs`, `website`: `Distribution` (URL and hashes), `SourceRepository`, `Homepage`
+  (the first of each type); other references are counted.
+- `bsi:component:filename`: `FileName`.
+- `bsi:component:executable`, `archive`, `structured`: `Classification` (true for `executable`, `archive` and
+  `structured`).
+- `bsi:component:effectiveLicence`: not read; it is derived from the concluded license on write.
+- `sbommark:kind`: `Kind` = `Archive` for `archive`, else `Other`.
+- `sbommark:supplierSource`, `sbommark:supplierKind`: `Supplier.Source`, `Supplier.Kind` (when there is a supplier).
+- `sbommark:licenseProvenance`: `ConcludedProvenance`.
+- `sbommark:noticeText`: `NoticeText`.
+- `sbommark:containedBy`: a containment hint (see below).
+- `scope` and `sbommark:dependencyScope`: the scope of edges to the component: `excluded` gives `Development` when the
+  property is `development`, else `Build`; any other scope gives `Runtime`.
+- Other properties: `Properties`; a repeated name keeps the first value and counts as `repeated properties`.
+
+`pedigree`, `evidence`, `releaseNotes`, `modelCard`, `cryptoProperties`, `data`, `swid`, `signature` and `publisher`
+are counted per category.
+
+##### Licenses
+
+- An entry's acknowledgment is the `acknowledgement` of its license object or expression; an entry without one
+  (CycloneDX before 1.6) counts as declared.
+- A license `id` and an `expression` are parsed as SPDX license expressions. A named license whose name is `NONE`,
+  `NOASSERTION` or a `LicenseRef-` identifier is parsed as such; a single `LicenseRef-` records its text as an
+  extracted license.
+- Any other named license becomes `LicenseRef-{sanitized name}`, where every character other than a letter, a digit,
+  `.` or `-` becomes `-`, with an extracted license that keeps the original name and the text. A text with the
+  encoding `base64` is decoded as UTF-8; other texts are kept as written.
+- Several entries of one acknowledgment are joined with AND, because each of them applies; NOASSERTION entries are
+  skipped, and a set without an expression is NONE when any entry is NONE, else NOASSERTION.
+- The provenance comes from `license.properties[{sbommark:licenseProvenance}]` of a concluded license object, or from
+  the component property of the same name. A concluded expression without a provenance gets `Source`, because it was
+  concluded by the source document; a concluded license that is not an expression has no provenance.
+- An invalid expression becomes NOASSERTION with SBM1104 naming the element.
+
+##### Relationships and completeness
+
+- **Compositions** are read before the dependencies. `complete` gives `Complete`, `unknown` and `not_specified` give
+  `Unknown`, and every other aggregate gives `Incomplete`. `assemblies` set the content completeness of the listed
+  components and add them to `_assemblies`; `dependencies` set their dependency completeness. Unlisted components keep
+  `Unknown`. Vulnerability compositions are counted.
+- **Containment of top-level components** [D14]: the writer places a bundled component at top level, lists it in its
+  container's `dependsOn`, lists the container in an `assemblies` composition and marks the component with
+  `sbommark:containedBy={container}`. The reader realizes the D14 rule by reversing exactly this: a dependency edge
+  A to B reads as *contains* A to B plus *depends-on* A to B with the `Runtime` scope when A is listed in an assembly
+  composition and B carries `sbommark:containedBy=A`. Both conditions are required, so an ordinary dependency of an
+  assembly is not mistaken for content.
+- **Other dependency edges** read as *depends-on* with the scope recorded for the target (`Runtime` when the target has
+  none).
+- An edge from or to a file is counted as `file dependencies`; `provides` entries are counted as
+  `provides relationships`.
+- A reference that names no element is dropped with SBM1101 naming the reference.
+
+##### Document-level unmapped data
+
+`services`, `vulnerabilities`, `annotations`, `formulation`, `declarations`, `definitions`, the document `signature`,
+the document `externalReferences`, the document `properties` and `citations` are counted per category. They are
+reported on save as SBM2006 (see *Formats Design*).
+
+#### Error Handling
+
+- `Read` throws `ArgumentNullException` when an argument is null.
+- The library throws `System.Text.Json.JsonException` when the JSON does not match the CycloneDX object model;
+  `SbomDocument.Load` turns it into SBM1003. Any other unexpected exception, such as a `FormatException` for an
+  invalid `base64` license text, is wrapped in SBM9001 by `SbomDocument.Load` (see *Api Design*).
+- Mapping problems never fail the read: dangling references give SBM1101, duplicate `bom-ref` values SBM1102 and
+  invalid license expressions SBM1104, all warnings; unmapped data is counted.
+
+#### Dependencies
+
+- **Model** — `SbomModel`, `Component`, `FileEntry`, `Party`, `LicenseValue`, `LicenseExpression` and `ContentHashes`
+  (see *Model Design*).
+- **Formats** — `DetectedFormat` from `FormatDetector`, and the shared helpers `PropertyNames`, `FormatText` and
+  `KeyAllocator` (see *Formats Design*).
+- **Api** — `DiagnosticList` for the load diagnostics (see *Api Design*).
+- **CycloneDX.Core** — the `CycloneDX.Models` object model and `CycloneDX.Json.Serializer` (see *CycloneDX.Core
+  Design*).
+
+#### Callers
+
+- **Api** — `SbomDocument.Load` calls `Read` for a CycloneDX document (see *Api Design*).

@@ -11,6 +11,7 @@ package OtsTools {
         part fileAssert : FileAssert;
         part lintMark : LintMark;
         part pandoc : Pandoc;
+        part pythonJsonSchema : PythonJsonSchema;
         part reqStream : ReqStream;
         part reviewMark : ReviewMark;
         part sarifMark : SarifMark;
@@ -76,6 +77,16 @@ package OtsTools {
         }
     }
 
+    part def PythonJsonSchema {
+        doc /* OTS tool: the Python jsonschema package, which applies the official CycloneDX 1.6 schema to the generated CycloneDX documents. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/python-jsonschema.md");
+            verificationFiles = ("docs/verification/ots/tools/python-jsonschema.md");
+            requirementFiles = ("docs/reqstream/ots/tools/python-jsonschema.yaml");
+        }
+    }
+
     part def ReqStream {
         doc /* OTS tool: DemaConsulting.ReqStream, requirements traceability tool. */
 
@@ -131,6 +142,8 @@ package OtsTools {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/tools/sbomqs.md");
+            verificationFiles = ("docs/verification/ots/tools/sbomqs.md");
+            requirementFiles = ("docs/reqstream/ots/tools/sbomqs.yaml");
         }
     }
 
@@ -139,6 +152,8 @@ package OtsTools {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/tools/spdx-tools.md");
+            verificationFiles = ("docs/verification/ots/tools/spdx-tools.md");
+            requirementFiles = ("docs/reqstream/ots/tools/spdx-tools.yaml");
         }
     }
 

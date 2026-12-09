@@ -17,11 +17,15 @@ declare none):
 
 - CycloneDX.Core (*cyclonedx-core.md*) — CycloneDX model, serializer and validator, used by the Formats subsystem
 - CycloneDX.Spdx (*cyclonedx-spdx.md*) — SPDX 2.3 model and serializer, used by the Formats subsystem
-- YamlDotNet (*yamldotnet.md*) — YAML node model, used by the Decoration and Conformance subsystems
-- Polyfill (*polyfill.md*) — source-only language support compiled into the `netstandard2.0` assembly of SbomMarkCore,
-  so it ships as embedded code
+- YamlDotNet (*yamldotnet.md*) — YAML node model, designed for the Decoration and Conformance subsystems (not yet
+  referenced)
+- Polyfill (*polyfill.md*) — source-only language support compiled into the core library assembly for
+  `netstandard2.0`, so it ships as embedded code
 - HelpCards (*help-cards.md*) — built-in help library, used by `HelpCommand`
 - TestResults (*test-results.md*) — test-results serialization library, used by `Validation`
+
+The packages acknowledge the third-party material they embed or redistribute in `THIRD-PARTY-NOTICES.md`, a
+hand-written, version-free file packed at the root of every package until generated notices replace it (decision D25).
 
 ## OTS Tools
 
@@ -35,10 +39,12 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 - FileAssert (*fileassert.md*) — document assertion tool
 - LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
 - Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool
-- Sbomqs (*sbomqs.md*) — SBOM quality scoring tool, a downstream consumer of the generated CycloneDX documents
+- PythonJsonSchema (*python-jsonschema.md*) — the Python `jsonschema` package, which applies the official CycloneDX
+  1.6 schema to the generated CycloneDX documents
 - ReqStream (*reqstream.md*) — requirements traceability tool
 - ReviewMark (*reviewmark.md*) — file review enforcement tool
 - SarifMark (*sarifmark.md*) — SARIF report conversion tool
+- Sbomqs (*sbomqs.md*) — SBOM quality scoring tool, a downstream consumer of the generated CycloneDX documents
 - SonarMark (*sonarmark.md*) — SonarCloud quality report tool
 - SonarScanner (*sonarscanner.md*) — SonarCloud static-analysis submission tool
 - SpdxTools (*spdx-tools.md*) — SPDX validator (`pyspdxtools`) for the generated SPDX documents
@@ -48,6 +54,10 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 - WeasyPrint (*weasyprint.md*) — HTML-to-PDF conversion tool
 - xUnit (*xunit.md*) — unit-testing framework
 - YamlLint (*yamllint.md*) — YAML lint and auto-fix tool
+
+The three SBOM validators (PythonJsonSchema, Sbomqs and SpdxTools) run through the opt-in `build.ps1 -Validators`
+switch over the corpus that the core library tests export; CI runs it in the Ubuntu build job, and FileAssert checks
+their logs as evidence.
 
 ## References
 

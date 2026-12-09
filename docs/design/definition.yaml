@@ -3,6 +3,9 @@ resource-path:
   - docs/design
   - docs/design/generated
   - docs/design/sbom-mark-core
+  - docs/design/sbom-mark-core/api
+  - docs/design/sbom-mark-core/model
+  - docs/design/sbom-mark-core/formats
   - docs/design/sbom-mark-msbuild
   - docs/design/sbom-mark-tool
   - docs/design/sbom-mark-tool/cli
@@ -20,8 +23,24 @@ input-files:
   - docs/design/sbom-mark-core.md
   - docs/design/sbom-mark-core/sbom-mark-library.md
   - docs/design/sbom-mark-core/api.md
+  - docs/design/sbom-mark-core/api/sbom-document.md
+  - docs/design/sbom-mark-core/api/component-info.md
+  - docs/design/sbom-mark-core/api/sbom-diagnostic.md
   - docs/design/sbom-mark-core/model.md
+  - docs/design/sbom-mark-core/model/sbom-model.md
+  - docs/design/sbom-mark-core/model/content-hashes.md
+  - docs/design/sbom-mark-core/model/license-expression.md
+  - docs/design/sbom-mark-core/model/spdx-license-list.md
+  - docs/design/sbom-mark-core/model/package-url.md
+  - docs/design/sbom-mark-core/model/sbom-identity.md
+  - docs/design/sbom-mark-core/model/model-ordering.md
   - docs/design/sbom-mark-core/formats.md
+  - docs/design/sbom-mark-core/formats/format-detector.md
+  - docs/design/sbom-mark-core/formats/cyclone-dx-writer.md
+  - docs/design/sbom-mark-core/formats/cyclone-dx-reader.md
+  - docs/design/sbom-mark-core/formats/spdx-writer.md
+  - docs/design/sbom-mark-core/formats/spdx-reader.md
+  - docs/design/sbom-mark-core/formats/json-output.md
   - docs/design/sbom-mark-core/generation.md
   - docs/design/sbom-mark-core/decoration.md
   - docs/design/sbom-mark-core/packaging.md
@@ -51,10 +70,11 @@ input-files:
   - docs/design/ots/help-cards.md
   - docs/design/ots/test-results.md
   - docs/design/ots/tools/pandoc.md
-  - docs/design/ots/tools/sbomqs.md
+  - docs/design/ots/tools/python-jsonschema.md
   - docs/design/ots/tools/reqstream.md
   - docs/design/ots/tools/reviewmark.md
   - docs/design/ots/tools/sarifmark.md
+  - docs/design/ots/tools/sbomqs.md
   - docs/design/ots/tools/sonarmark.md
   - docs/design/ots/tools/sonarscanner.md
   - docs/design/ots/tools/spdx-tools.md
