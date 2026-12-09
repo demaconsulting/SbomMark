@@ -415,7 +415,7 @@ tests:
             - field: "Author"
               contains: "DEMA Consulting"
             - field: "Subject"
-              contains: "Reference Implementation"
+              contains: "User Guide"
           pages:
             min: 3
           text:

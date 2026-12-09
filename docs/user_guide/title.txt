@@ -2,12 +2,12 @@
 title: SbomMark User Guide
 subtitle: SBOM generation for .NET builds
 author: DEMA Consulting
-description: SBOM generation for .NET builds
+description: User Guide for SbomMark, SBOM generation for .NET builds
 lang: en-US
 keywords:
   - SbomMark
   - .NET
   - SBOM
   - Documentation
-  - SBOM
+  - CycloneDX
 ---
