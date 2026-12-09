@@ -64,7 +64,7 @@ public class SpdxLicenseListTests
     ///     Proves that a deprecated identifier is found and flagged.
     /// </summary>
     [Fact]
-    public void SpdxLicenseList_Deprecated_FlagReported()
+    public void SpdxLicenseList_TryGetLicense_DeprecatedId_ReportsDeprecated()
     {
         // Act: look up a deprecated identifier
         var found = SpdxLicenseList.TryGetLicense("GPL-2.0", out _, out var deprecated);

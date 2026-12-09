@@ -38,7 +38,7 @@ public class FormatsSubsystemTests
     ///     Proves that files are nested under their container in CycloneDX.
     /// </summary>
     [Fact]
-    public void FormatsSubsystem_WriteCycloneDx_FilesNestedUnderContainer()
+    public void FormatsSubsystem_WriteCycloneDx_FullPackage_NestsFilesUnderContainer()
     {
         // Act: write the full package
         var root = Write(CorpusModels.FullPackage(), FormatFamily.CycloneDx).Root;

@@ -76,8 +76,8 @@ foreign keys `ref-a` and `ref-b` and the purls of `Example.Json` and `example.js
 canonicalized; its purl becomes `pkg:github/example/project@v2.0`. This scenario is tested by
 `ModelSubsystem_Purl_GithubMixedCase_Lowercased`.
 
-**ModelSubsystem_Types_ReferenceNoThirdPartyTypes**: The types of the `DemaConsulting.SbomMark.Model` namespace are
-inspected by reflection, collecting the assemblies of every field, property, method parameter and return type and of
-their generic arguments; the namespace has types, no assembly name starts with `CycloneDX`, and every assembly is the
-core library or a .NET framework assembly (`mscorlib`, `netstandard`, `System` or `System.*`). This scenario is tested
-by `ModelSubsystem_Types_ReferenceNoThirdPartyTypes`.
+**ModelSubsystem_Types_AllSignatures_ReferenceNoThirdPartyTypes**: The types of the `DemaConsulting.SbomMark.Model`
+namespace are inspected by reflection, collecting the assemblies of every field, property, method parameter and return
+type and of their generic arguments; the namespace has types, no assembly name starts with `CycloneDX`, and every
+assembly is the core library or a .NET framework assembly (`mscorlib`, `netstandard`, `System` or `System.*`). This
+scenario is tested by `ModelSubsystem_Types_AllSignatures_ReferenceNoThirdPartyTypes`.

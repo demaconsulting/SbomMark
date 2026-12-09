@@ -20,7 +20,7 @@ sections:
                   the concluded one where a conclusion exists (decision D23).
                 tests:
                   - ComponentInfo_Properties_LoadedComponent_MatchModel
-                  - ComponentInfo_License_ConcludedPreferredOverDeclared
+                  - ComponentInfo_License_ConcludedAndDeclared_ReturnsConcluded
                   - ComponentInfo_License_NoAssertion_IsNull
                   - ComponentInfo_License_None_IsNoneText
 

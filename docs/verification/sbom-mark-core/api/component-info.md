@@ -27,9 +27,9 @@ N/A - standard test environment.
 supplier, purl and CPE; the properties hold the same values, `ToString` returns `Name 1.0`, and `DependsOn` is empty.
 This scenario is tested by `ComponentInfo_Properties_LoadedComponent_MatchModel`.
 
-**ComponentInfo_License_ConcludedPreferredOverDeclared**: A view is created from a component with the declared license
-`MIT OR Apache-2.0` and the concluded license `MIT`; `License` is `MIT`. This scenario is tested by
-`ComponentInfo_License_ConcludedPreferredOverDeclared`.
+**ComponentInfo_License_ConcludedAndDeclared_ReturnsConcluded**: A view is created from a component with the declared
+license `MIT OR Apache-2.0` and the concluded license `MIT`; `License` is `MIT`. This scenario is tested by
+`ComponentInfo_License_ConcludedAndDeclared_ReturnsConcluded`.
 
 **ComponentInfo_License_NoAssertion_IsNull**: Views are created from a component without any license and from a
 component with only the declared license `MIT`; the first `License` is null and the second is `MIT`. This scenario is

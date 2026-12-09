@@ -62,7 +62,7 @@ public class ComponentInfoTests
     ///     Proves that the concluded license is preferred over the declared one.
     /// </summary>
     [Fact]
-    public void ComponentInfo_License_ConcludedPreferredOverDeclared()
+    public void ComponentInfo_License_ConcludedAndDeclared_ReturnsConcluded()
     {
         // Arrange: a component with both licenses
         var component = new Component

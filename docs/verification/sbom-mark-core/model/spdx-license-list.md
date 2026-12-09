@@ -28,8 +28,9 @@ tested by `SpdxLicenseList_TryGetLicense_MixedCase_ReturnsCanonicalId`.
 found with the canonical spelling `Classpath-exception-2.0`, while the license identifier `MIT` is not found in the
 exception table. This scenario is tested by `SpdxLicenseList_TryGetException_KnownException_Found`.
 
-**SpdxLicenseList_Deprecated_FlagReported**: The deprecated identifier `GPL-2.0` is looked up as a license; it is
-found and reported as deprecated. This scenario is tested by `SpdxLicenseList_Deprecated_FlagReported`.
+**SpdxLicenseList_TryGetLicense_DeprecatedId_ReportsDeprecated**: The deprecated identifier `GPL-2.0` is looked up as a
+license; it is found and reported as deprecated. This scenario is tested by
+`SpdxLicenseList_TryGetLicense_DeprecatedId_ReportsDeprecated`.
 
 **SpdxLicenseList_Version_EmbeddedList_Reported**: `Version`, `LicenseCount` and `ExceptionCount` are read; they equal
 the SPDX License List version recorded in the data file header (the version used by the CycloneDX library schema) and

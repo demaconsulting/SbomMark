@@ -27,7 +27,7 @@ sections:
               - SbomMarkCore-CycloneDxWriter-Licenses
               - SbomMarkCore-CycloneDxWriter-Relationships
             tests:
-              - FormatsSubsystem_WriteCycloneDx_FilesNestedUnderContainer
+              - FormatsSubsystem_WriteCycloneDx_FullPackage_NestsFilesUnderContainer
               - FormatsSubsystem_WriteCycloneDx_BundledComponent_TopLevelWithAssembly
               - FormatsSubsystem_WriteCycloneDx_Licenses_AcknowledgedWithConcludedPreferred
               - FormatsSubsystem_WriteCycloneDx_Completeness_Compositions

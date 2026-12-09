@@ -239,7 +239,7 @@ public class ModelSubsystemTests
     ///     Proves the architecture rule that the Model subsystem references no third-party library.
     /// </summary>
     [Fact]
-    public void ModelSubsystem_Types_ReferenceNoThirdPartyTypes()
+    public void ModelSubsystem_Types_AllSignatures_ReferenceNoThirdPartyTypes()
     {
         // Arrange: the types of the Model namespace
         var assembly = typeof(SbomModel).Assembly;

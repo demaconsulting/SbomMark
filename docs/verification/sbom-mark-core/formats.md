@@ -51,9 +51,10 @@ operating system of the CI build. No other setup is required.
 
 ### Test Scenarios
 
-**FormatsSubsystem_WriteCycloneDx_FilesNestedUnderContainer**: The full package model is written as CycloneDX; the
-bundled component's single file `tools/bundled/bundled-tool.exe` is nested in it, and the metadata component holds the
-subject's three files. This scenario is tested by `FormatsSubsystem_WriteCycloneDx_FilesNestedUnderContainer`.
+**FormatsSubsystem_WriteCycloneDx_FullPackage_NestsFilesUnderContainer**: The full package model is written as
+CycloneDX; the bundled component's single file `tools/bundled/bundled-tool.exe` is nested in it, and the metadata
+component holds the subject's three files. This scenario is tested by
+`FormatsSubsystem_WriteCycloneDx_FullPackage_NestsFilesUnderContainer`.
 
 **FormatsSubsystem_WriteCycloneDx_BundledComponent_TopLevelWithAssembly**: The full package model is written as
 CycloneDX; `Bundled.Tool` is a top-level component, the subject's dependency entry lists it, and an `assemblies`
