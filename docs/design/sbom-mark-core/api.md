@@ -1,0 +1,302 @@
+## Api
+
+![Api Structure](ApiView.svg)
+
+### Overview
+
+The `Api` subsystem is the public surface of SbomMarkCore. It is the only part of the library that SbomMarkMsbuild,
+SbomMarkTool and other callers see. It exposes capabilities (load, save, generate, decorate, check, report, embed,
+verify, extract) and hides the internal structure: the neutral model, the format adapters and the engines stay
+internal, so files, hashes and format library types never become public.
+
+The subsystem owns the public types, the rules for evolving them, and the diagnostic catalog. It does no format
+work itself: each public member forwards to the Model, Formats, Generation, Decoration, Packaging, Conformance or
+Reporting subsystem. The subsystem is designed to contain these units, which are planned and are documented in this
+document until the implementing PRs give each one its own unit design document:
+
+- `SbomDocument`
+- `ComponentInfo`
+- `SbomGenerator` (with `SbomGenerationResult`)
+- `SbomGenerationOptions` (with `SbomAssetsBinding`)
+- `SbomDecoration`
+- `NupkgSbom`
+- `SbomDiagnostic` and `SbomException` (with the enumerations `SbomSeverity`, `SbomFormat` and `SbomComponentKind`)
+
+### Interfaces
+
+The public API sketch follows. The PR comments name the SbomMark PR that adds the member; the other members arrive in
+the core library PR (PR 3 and PR 4 for documents and formats, PR 5 for generation).
+
+```csharp
+namespace DemaConsulting.SbomMark;
+
+public enum SbomFormat { CycloneDx = 1, Spdx = 2 }
+public enum SbomSeverity { Info = 0, Warning = 1, Error = 2 }
+public enum SbomComponentKind { Library = 0, Application = 1, Framework = 2, Other = 3 }
+
+public sealed class SbomDiagnostic
+{
+    public string Code { get; }
+    public SbomSeverity Severity { get; }
+    public string Message { get; }
+    public string? Location { get; }
+}
+
+public sealed class SbomException : Exception
+{
+    public IReadOnlyList<SbomDiagnostic> Diagnostics { get; }
+}
+
+public sealed class SbomDocument
+{
+    public static SbomDocument Load(string path);
+    public static SbomDocument Load(Stream stream);
+    public SbomFormat? Format { get; }                       // null for generated documents [D21]
+    public string? FormatVersion { get; }
+    public DateTimeOffset? Timestamp { get; }
+    public IReadOnlyList<string> Authors { get; }
+    public ComponentInfo? Subject { get; }
+    public IReadOnlyList<ComponentInfo> Components { get; }
+    public IReadOnlyList<SbomDiagnostic> LoadDiagnostics { get; }
+    public IReadOnlyList<SbomDiagnostic> Save(Stream stream, SbomFormat format);
+    public IReadOnlyList<SbomDiagnostic> Save(string path, SbomFormat format);
+    public IReadOnlyList<SbomDiagnostic> Apply(SbomDecoration decoration);          // PR 7
+    public IReadOnlyList<SbomDiagnostic> Check(SbomCheckOptions options);           // PR 8
+    public void WriteMarkdownReport(TextWriter writer, SbomReportOptions options);  // PR 9
+}
+
+public sealed class ComponentInfo
+{
+    public string Name { get; }
+    public string? Version { get; }
+    public string? Supplier { get; }
+    public string? Purl { get; }
+    public string? Cpe { get; }
+    public string? License { get; }
+    public IReadOnlyList<ComponentInfo> DependsOn { get; }
+}
+
+public sealed class SbomGenerationOptions                                           // PR 5
+{
+    public string? PackagePath { get; init; }             // .nupkg: identity from its nuspec [D10]
+    public string? PayloadDirectory { get; init; }        // PR 9
+    public string? SubjectName { get; init; }             // folder/MSI only; ignored (cross-checked) for packages
+    public string? SubjectVersion { get; init; }
+    public SbomComponentKind SubjectKind { get; init; }
+    public string? Supplier { get; init; }
+    public string? Author { get; init; }
+    public Uri? AuthorUrl { get; init; }
+    public string? AuthorEmail { get; init; }
+    public Uri? ManufacturerUrl { get; init; }
+    public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
+    public bool IncludeBuildDependencies { get; init; }
+    public bool ConcludeFromDeclared { get; init; }       // [D23]
+    public DateTimeOffset? Timestamp { get; init; }       // null: DeterministicTimestamp / SOURCE_DATE_EPOCH / now
+    public string? DeterministicTimestamp { get; init; }  // NuGet's property value, passed by MSBuild [D7]
+    public Uri? NamespaceBase { get; init; }
+    public bool RandomIdentity { get; init; }             // [D8]
+    public IReadOnlyList<string> ConformanceProfiles { get; init; } = ["bsi-tr-03183-2"];   // [D22]
+    public SbomDecoration? Decoration { get; init; }      // PR 7
+}
+
+public sealed class SbomAssetsBinding
+{
+    public required string AssetsFile { get; init; }
+    public IReadOnlyList<string> TargetFrameworks { get; init; } = [];
+    public string? RuntimeIdentifier { get; init; }
+}
+
+public sealed class SbomGenerationResult
+{
+    public SbomDocument Document { get; }
+    public IReadOnlyList<SbomDiagnostic> Diagnostics { get; }
+}
+
+public static class SbomGenerator
+{
+    public static SbomGenerationResult Generate(SbomGenerationOptions options);
+}
+
+public sealed class SbomDecoration                                                  // PR 7
+{
+    public static SbomDecoration Load(string path);
+    public static SbomDecoration Load(string path, IReadOnlyDictionary<string, string> variables);
+    public static SbomDecoration Parse(string content, string sourceName,
+        IReadOnlyDictionary<string, string> variables);
+    public int SchemaVersion { get; }
+}
+
+public static class NupkgSbom
+{
+    // PR 6; atomic [D19]
+    public static IReadOnlyList<SbomDiagnostic> Embed(string packagePath, SbomDocument document,
+        IReadOnlyList<SbomFormat> formats);
+    // PR 9
+    public static SbomDocument? ReadEmbedded(string packagePath);
+    // PR 9
+    public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath);
+    // PR 9; adds the artifact SHA-512 (a revision) [D19]
+    public static IReadOnlyList<SbomDiagnostic> Extract(string packagePath, string outputDirectory,
+        IReadOnlyList<SbomFormat> formats);
+}
+
+public sealed class SbomCheckOptions                                                // PR 8
+{
+    public IReadOnlyList<string> Profiles { get; init; } = [];
+    public string? LicensePolicyPath { get; init; }
+}
+
+public sealed class SbomReportOptions                                               // PR 9
+{
+    public int Depth { get; init; } = 1;
+    public string? Title { get; init; }
+}
+```
+
+The rules for the public API:
+
+- There are no optional parameters; options objects carry growth (analyzer rules RS0026 and RS0027).
+- `required` and `init` on `netstandard2.0` come from the Polyfill package.
+- The PublicApiAnalyzers rules RS0016, RS0017, RS0026, RS0027, RS0036 and RS0037 are errors. Everything stays in the
+  Unshipped API file until 1.0 [D15].
+- Verify, report, check and extract are Core capabilities, so files and hashes never become public.
+- ApiMark documents the API.
+- A document is created by `Load` or by `SbomGenerator.Generate`. Operations that find non-fatal problems return
+  their diagnostics; `SbomException` carries diagnostics when an operation cannot produce a result. Every code has a
+  fixed severity.
+- Dependencies are exposed as references to `ComponentInfo` objects, so cyclic graphs are safe to traverse.
+- Generator inputs are data: no MSBuild type appears in the API.
+- The format of a loaded SBOM is detected from the JSON content, not from the file name.
+
+### Design
+
+#### Units
+
+- **SbomDocument**: the loaded or generated SBOM. It wraps the internal model and keeps the origin state: a
+  generated document has no source format (`Format` is null) until it is saved, and a loaded document keeps its
+  source family, version and identity [D21]. `Save` canonicalizes the model, derives the identity, and calls the
+  Formats writers; the returned diagnostics report the data dropped for the target format. `Apply`, `Check` and
+  `WriteMarkdownReport` forward to Decoration, Conformance and Reporting.
+- **ComponentInfo**: a read-only projection of one component (name, version, supplier, purl, cpe, license, and the
+  dependency references). It exposes no internal model type.
+- **SbomGenerator**: the entry point of generation. `Generate` validates the options, runs the Generation engine on the
+  inputs, and returns the document and the diagnostics.
+- **SbomGenerationOptions**: the options data object (with `SbomAssetsBinding`). It holds the artifact, subject,
+  creator, dependency, timestamp, identity and conformance settings.
+- **SbomDecoration**: the parsed decoration file. `Load` and `Parse` call the Decoration reader, substitute the
+  variables, and fail with the SBM4001 to SBM4009 diagnostics. `SchemaVersion` reports the schema version.
+- **NupkgSbom**: the static package operations. `Embed` writes both SBOMs atomically; `ReadEmbedded`, `Verify` and
+  `Extract` read, check and extract the embedded SBOMs. All forward to Packaging.
+- **SbomDiagnostic and SbomException**: the coded finding (`Code`, `Severity`, `Message`, `Location`) and the exception
+  that carries a list of findings. The catalog below defines the codes. The internal Diagnostics unit creates the
+  findings and aggregates conformance findings (one finding per failed rule, with a count and up to five names).
+
+#### Collaboration
+
+`SbomDocument` calls Formats (load and save), Decoration, Conformance and Reporting. `SbomGenerator` calls Generation.
+`SbomDecoration` calls Decoration. `NupkgSbom` calls Packaging. All units return `SbomDiagnostic` lists.
+
+#### Diagnostic Catalog
+
+The format is `SBM` plus four digits [D13], with a fixed severity per code. An information finding is an MSBuild
+message. The numbering is grouped: 1xxx input, 2xxx conversion, 3xxx generation, 4xxx decoration, 5xxx MSBuild and
+packaging, 6xxx verification, 7xxx conformance, 9xxx internal.
+
+The input and loading codes (1xxx):
+
+- **SBM1001 to SBM1004** (error): not found; invalid JSON; not an SBOM; unsupported format or version.
+- **SBM1101** (warning): dangling reference dropped.
+- **SBM1102** (warning): duplicate `bom-ref` or SPDXID in the input; the later one is renamed [D27].
+- **SBM1103** (info): SPDX 2.2 source written as 2.3 (revision).
+- **SBM1104** (warning): invalid license expression; the license becomes NOASSERTION.
+- **SBM1105** (info): CycloneDX 1.4 or 1.5 source written as 1.6 (revision).
+- **SBM1106** (info): CycloneDX 1.7 source written as 1.6 (revision) [D24].
+
+The conversion and writing codes (2xxx):
+
+- **SBM2001** (warning): relationship types not representable.
+- **SBM2002** (warning): relationship comments dropped (CycloneDX).
+- **SBM2003** (warning): a license expression dropped under the CycloneDX one-expression rule (the concluded
+  expression is kept).
+- **SBM2004** (warning): LicenseRef text inside a compound expression dropped (CycloneDX).
+- **SBM2005** (warning): extra described elements (CycloneDX).
+- **SBM2006** (warning): source-family data dropped (category and count).
+- **SBM2007** (warning): element with more than one container.
+- **SBM2008** (warning): mixed dependency scopes collapsed (CycloneDX).
+- **SBM2009** (warning): hash algorithm not supported by the target format.
+- **SBM2010** (warning): extra originators dropped (SPDX).
+- **SBM2011** (warning): file without SHA-1 dropped (SPDX).
+- **SBM2012** (warning): `filesAnalyzed` false (SPDX).
+- **SBM2013** (warning): extra creating organizations (CycloneDX).
+- **SBM2014** (warning): creation comment dropped (CycloneDX).
+- **SBM2015** (warning): file types dropped (CycloneDX).
+- **SBM2016** (warning): restored relationship to a removed element dropped.
+- **SBM2017** (warning): signature removed because the document was revised [D21].
+- **SBM2018** (warning): component kind not representable in SPDX `primaryPackagePurpose`; written as OTHER.
+
+The generation codes (3xxx):
+
+- **SBM3001** (error): assets file missing or unsupported.
+- **SBM3002** (error): binding missing, or the TFM or RID is not in the assets file [D20].
+- **SBM3003** (warning): package not in the local package folders; NOASSERTION metadata.
+- **SBM3004** (warning): license unresolved (unknown URL).
+- **SBM3005** (info): license mapped from a known URL (concluded or declared per [D5]).
+- **SBM3006** (warning): supplier missing, or equal to the assembly name or the package id [D10].
+- **SBM3007** (error): payload source missing.
+- **SBM3008** (warning): payload source empty.
+- **SBM3009** (error): invalid timestamp.
+- **SBM3010** (warning): subject license not declared.
+- **SBM3011** (error): invalid namespace base (including a query or fragment).
+- **SBM3012** (error): unsafe or case-colliding payload path [D12].
+- **SBM3013** (info): build-only packages excluded (names listed) [D6].
+- **SBM3014** (warning): assets graph does not match the packed nuspec (stale or hand-written) [D20].
+- **SBM3015** (warning): license file text not found.
+
+The decoration codes (4xxx, errors unless noted):
+
+- **SBM4001**: decoration file not found or invalid YAML.
+- **SBM4002**: schema version.
+- **SBM4003**: unknown key or forbidden YAML construct.
+- **SBM4004**: undefined variable.
+- **SBM4005**: unknown reference.
+- **SBM4006**: duplicate.
+- **SBM4007** (warning): unmatched override.
+- **SBM4008** (warning): unmatched glob.
+- **SBM4009**: invalid value or non-canonical purl.
+
+The MSBuild and packaging codes (5xxx):
+
+- **SBM5001** (error): no `.nupkg` in the pack output items (no guessed path).
+- **SBM5002** (warning): `Microsoft.Sbom.Targets` is also active.
+- **SBM5003** (warning): legacy or project identity property conflicts with the nuspec; the nuspec wins.
+- **SBM5004** (error): `dotnet` not found.
+- **SBM5005** (error): tool failed.
+- **SBM5006** (warning): foreign `_manifest/` entries kept.
+- **SBM5007** (error): signed package; embed before signing.
+- **SBM5009** (error): package in use (lock not acquired) [D19].
+- **SBM5010** (info): stale temporary file removed.
+
+The verification codes (6xxx):
+
+- **SBM6001 to SBM6005** (error): verify findings: no SBOM; hash mismatch; extra file; missing file; the CycloneDX and
+  SPDX files disagree.
+
+The conformance codes (7xxx, severity per rule):
+
+- **SBM70xx**, NTIA 2021: 7001 supplier; 7002 name; 7003 version; 7004 unique identifier; 7005 dependency
+  relationship; 7006 author; 7007 timestamp; 7008 known unknowns.
+- **SBM71xx**, CISA 2025 (draft): 7101 hash; 7102 license; 7103 tool name; 7104 generation context.
+- **SBM72xx**, BSI TR-03183-2 v2.1.0 (CycloneDX only): 7201 SBOM creator email or URL; 7202 timestamp; 7203 component
+  creator email or URL; 7204 name and version; 7205 filename; 7206 dependency and containment completeness; 7207
+  distribution (concluded) license; 7208 SHA-512 of the deployable component; 7209 executable, archive and structured;
+  7210 format or version not accepted (SPDX 2.x, CycloneDX before 1.6); 7211 vulnerability data present (MUST NOT);
+  7212 source URI (if it exists); 7213 deployable URI (if it exists). Clause references are added in PR 8.
+- **SBM73xx**: license policy.
+
+The internal code (9xxx):
+
+- **SBM9001** (error): internal error.
+
+**Aggregation at generation** [D22]: conformance produces one diagnostic per failed rule, aggregated, with the count and
+up to five component names. For example: "SBM7207: 14 components have no distribution (concluded) license: YamlDotNet,
+... - set SbomMarkConcludeFromDeclared or decorate".

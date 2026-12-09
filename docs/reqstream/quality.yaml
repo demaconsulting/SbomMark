@@ -133,3 +133,26 @@ sections:
           - SbomMark-OTS-LintMark-Lint
           - SbomMark-OTS-LintMark-Fix
           - SbomMark-OTS-TextLint-SpellCheck
+
+      - id: Quality-SbomValidation
+        title: >-
+          The repository shall validate the SBOMs that SbomMark generates with an independent validator and a
+          downstream consumer.
+        tags: [quality]
+        justification: |
+          SBOMs that pass only the checks of the library that wrote them can still be rejected by recipients. An
+          independent SPDX validator and a downstream consumer of the CycloneDX output give evidence that recipients
+          can use the documents. This grouping requirement links the OTS requirements of both to the quality root so
+          they participate in orphan detection.
+        children:
+          - SbomMark-OTS-SpdxTools-Validate
+          - SbomMark-OTS-Sbomqs-Consume
+
+      - id: Quality-ThirdPartyNotices
+        title: The repository shall attribute the third-party components that its packages redistribute.
+        tags: [quality]
+        justification: |
+          The packages redistribute libraries whose licenses (Apache-2.0 section 4(d), MIT) require attribution, so a
+          notice file must cover every redistributed component (decision D25).
+        children:
+          - SbomMarkMsbuild-System-ThirdPartyNotices

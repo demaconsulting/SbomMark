@@ -1,6 +1,7 @@
 package SbomMarkTool {
     public import SbomMarkTool_Program::*;
     public import SbomMarkTool_CliSubsystem::*;
+    public import SbomMarkTool_CommandsSubsystem::*;
     public import SbomMarkTool_SelfTestSubsystem::*;
     public import SbomMarkTool_UtilitiesSubsystem::*;
     private import SoftwareItemMetadata::*;
@@ -9,8 +10,8 @@ package SbomMarkTool {
     doc
     /*
      * SbomMarkTool is the command-line tool (package DemaConsulting.SbomMark.Tool, command sbommark). It is
-     * organized into three subsystems (Cli, SelfTest, and Utilities) and one top-level unit (Program), and calls
-     * SbomMarkCore through its public API.
+     * organized into four subsystems (Cli, Commands, SelfTest, and Utilities) and one top-level unit (Program),
+     * and calls SbomMarkCore through its public API.
      */
 
     part def SbomMarkToolSystem {
@@ -25,6 +26,7 @@ package SbomMarkTool {
 
         part program : Program;
         part cli : CliSubsystem;
+        part commands : CommandsSubsystem;
         part selfTest : SelfTestSubsystem;
         part utilities : UtilitiesSubsystem;
         part helpCards : HelpCards;

@@ -4,8 +4,9 @@
 # PURPOSE:
 # - Define what the MSBuild extension (package DemaConsulting.SbomMark.MSBuild) provides to the projects that
 #   reference it
-# - Scaffold: SBOM generation and embedding are added with the MSBuild implementation; these requirements cover the
-#   package layout and the pack hook
+# - Scaffold requirements (System-Package, System-PackHook, System-Disable) describe the delivered scaffold; the
+#   MSBuild implementation (PR 6) revises them together with the package layout
+# - Planned requirements (SBOM generation and embedding) are implemented in the PRs named per requirement
 # - System requirements are verified by the package tests, which pack a sample project that consumes the packed
 #   extension, and by the FileAssert checks of the package
 
@@ -47,3 +48,159 @@ sections:
           SBOM generation off without removing the reference.
         tests:
           - SbomMarkMsbuild_NuGetPackage_SbomMarkDisabled_SkipsSbomMarkTask
+
+      # ---- Planned: SBOM generation and embedding (PR 6 to PR 11) ----
+      # The requirements below are implemented in the PRs named per requirement; test links are added then.
+      # The scaffold requirements above stay until the MSBuild implementation revises them (the package layout
+      # changes with the out-of-process tool, see the SbomMarkMsbuild design).
+
+      - id: SbomMarkMsbuild-System-GenerateOnPack
+        # Planned PR: 6
+        # Planned verification: System: SbomMarkMsbuild_Pack_LibraryProject_EmbedsBothSboms
+        title: >-
+          Referencing the package shall make dotnet pack embed CycloneDX 1.6 and SPDX 2.3 SBOMs that describe each
+          produced package.
+        tags: [system]
+        justification: |
+          Embedding the SBOMs in the package that ships is the core purpose of SbomMark, and the only setup a
+          project needs is the package reference.
+
+      - id: SbomMarkMsbuild-System-SupportProjectStyles
+        # Planned PR: 6
+        # Planned verification: System: one package test per style
+        title: >-
+          SbomMarkMsbuild shall support single-target projects, multi-target projects, PackAsTool projects
+          (including RID-specific tool packages), NuspecFile packs, GeneratePackageOnBuild and the --no-build
+          option.
+        tags: [system]
+        justification: |
+          The fleet packs libraries, tools and repackaged third-party tools in all of these styles, and an SBOM that
+          works for only some of them would force per-project workarounds.
+
+      - id: SbomMarkMsbuild-System-PackOutputAuthority
+        # Planned PR: 6 (decision D2)
+        # Planned verification: System: SbomMarkMsbuild_Pack_NuspecPropertiesVersion_EmbedsIntoReportedFile
+        title: >-
+          SbomMarkMsbuild shall embed SBOMs only into the packages that NuGet reports as pack outputs, and shall fail
+          when none is reported.
+        tags: [system]
+        justification: |
+          NuspecFile packs take the id and version from the nuspec and its properties, so a guessed package path
+          would embed into the wrong file or none. A loud failure is better than a silent miss.
+
+      - id: SbomMarkMsbuild-System-MigrationProperties
+        # Planned PR: 6 (decision D10)
+        # Planned verification: System: SbomMarkMsbuild_Pack_LegacyVersionDiffers_WarnsNuspecWins,
+        #   SbomMarkMsbuild_Pack_GenerateSbomFalse_NoManifest
+        title: >-
+          SbomMarkMsbuild shall honor GenerateSBOM=false and the supplier properties of Microsoft.Sbom.Targets, and
+          shall cross-check the legacy name and version properties against the nuspec and warn on a conflict.
+        tags: [system]
+        justification: |
+          Projects migrate from Microsoft.Sbom.Targets by swapping the package reference. Microsoft's GenerateSBOM
+          defaults to false while SbomMark generates whenever it is referenced; the difference is documented. The
+          nuspec is the authoritative identity, so a conflicting legacy value is reported instead of silently
+          resolved.
+
+      - id: SbomMarkMsbuild-System-BsiInputs
+        # Planned PR: 6 (decision D22)
+        # Planned verification: System: SbomMarkMsbuild_Pack_Defaults_AuthorUrlFromProjectUrl
+        title: >-
+          SbomMarkMsbuild shall expose the SBOM author, author URL and email, the manufacturer URL, and the
+          conclude-from-declared and conformance settings, with defaults from the project URL and the repository
+          URL.
+        tags: [system]
+        justification: |
+          BSI TR-03183-2 needs a creator contact for the SBOM and for the component. Defaults from the project
+          metadata make the common case work without configuration.
+
+      - id: SbomMarkMsbuild-System-ConformanceDiagnostics
+        # Planned PR: 8
+        # Planned verification: System: SbomMarkMsbuild_Pack_BsiFindings_WarningsInLog
+        title: >-
+          SbomMarkMsbuild shall surface the generation-time conformance findings as MSBuild warnings with SBM
+          codes.
+        tags: [system]
+        justification: |
+          Missing information must be visible in the build that can fix it, and MSBuild warnings can be escalated
+          or suppressed with the usual project settings.
+
+      - id: SbomMarkMsbuild-System-DecorationFile
+        # Planned PR: 7
+        # Planned verification: System: SbomMarkMsbuild_Pack_PandocStyleDecoration_PandocListed
+        title: >-
+          SbomMarkMsbuild shall apply the decoration file named by SbomMarkDecorationFile, with the variables given
+          in SbomMarkVariables.
+        tags: [system]
+        justification: |
+          Repackaged tools bundle third-party binaries that the restore graph cannot see. The decoration file
+          declares them, and variables keep the file free of release versions.
+
+      - id: SbomMarkMsbuild-System-Diagnostics
+        # Planned PR: 6
+        # Planned verification: System: SbomMarkMsbuild_Pack_UnresolvedLicense_WarningSbm3004InLog
+        title: SbomMarkMsbuild shall report diagnostics as MSBuild warnings and errors with codes.
+        tags: [system]
+        justification: |
+          Build logs and warning-control settings (NoWarn, WarningsAsErrors) work on MSBuild codes, so every
+          diagnostic needs one.
+
+      - id: SbomMarkMsbuild-System-Incremental
+        # Planned PR: 6 (decisions D2 and D7)
+        # Planned verification: System: SbomMarkMsbuild_Pack_Twice_SecondRunSkipped,
+        #   SbomMarkMsbuild_Pack_SourceDateEpochChanged_Regenerates
+        title: >-
+          A repeated pack with unchanged inputs, including the environment and the configuration, shall neither
+          regenerate nor rewrite the SBOMs, and any input change shall regenerate them.
+        tags: [system]
+        justification: |
+          Unchanged packages should stay byte-identical and builds fast, while a changed timestamp source or
+          setting must never leave a stale SBOM.
+
+      - id: SbomMarkMsbuild-System-SigningCompatible
+        # Planned PR: 6 (decision D2)
+        # Planned verification: System: SbomMarkMsbuild_Pack_ThenSignAndVerify_Succeeds
+        title: >-
+          A package with SBOMs embedded by SbomMark shall be signable and verifiable with the NuGet tooling.
+        tags: [system]
+        justification: |
+          Only a NuGet package signature gives embedded SBOMs integrity, so embedding must leave a package that can
+          be signed afterwards.
+
+      - id: SbomMarkMsbuild-System-NoDependencyFlow
+        # Planned PR: 6
+        # Planned verification: System: SbomMarkMsbuild_Pack_ConsumerNuspec_HasNoSbomMarkDependency
+        title: The package shall add no NuGet dependency to the consumers of the packages that reference it.
+        tags: [system]
+        justification: |
+          SbomMark is a build-time tool, so it must never become a dependency of the packages it is used on.
+
+      - id: SbomMarkMsbuild-System-ThirdPartyNotices
+        # Planned PR: 6 (decision D25)
+        # Planned verification: System: SbomMarkMsbuild_Package_NoticesCoverOwnSbomComponents
+        title: >-
+          The MSBuild and Tool packages shall ship third-party notices that cover every redistributed component.
+        tags: [system]
+        justification: |
+          The packages redistribute libraries whose licenses (Apache-2.0 section 4(d), MIT) require attribution.
+
+      - id: SbomMarkMsbuild-System-Dogfood
+        # Planned PR: 11 (decision D16)
+        # Planned verification: release CI check SbomMarkMsbuild_OwnPackages_ContainSbomMarkManifests
+        title: >-
+          The released packages of SbomMark shall carry SBOMs generated by the pinned released SbomMark.
+        tags: [system]
+        justification: |
+          A tool that produces SBOMs should demonstrate it on its own packages, and pinning a released version
+          makes the build reproducible.
+
+      - id: SbomMarkMsbuild-System-GenerateForMsi
+        # Planned PR: 10
+        # Planned verification: System: windows@SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall
+        title: >-
+          For WiX projects, SbomMarkMsbuild shall write CycloneDX and SPDX SBOMs next to the MSI whose file hashes are
+          those of the installed bytes, and optionally install them, and shall label any fallback evidence as such.
+        tags: [system]
+        justification: |
+          Installers are the second artifact type of the fleet. Hashes of anything other than the installed bytes
+          would be misleading evidence, so a fallback must say what it is.

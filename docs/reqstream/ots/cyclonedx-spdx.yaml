@@ -1,0 +1,23 @@
+---
+# CycloneDX.Spdx OTS Software Requirements
+#
+# Requirements for the CycloneDX.Spdx library, whose SPDX 2.3 model the format adapters of SbomMarkCore use to
+# read and write SPDX documents. The conversion package CycloneDX.Spdx.Interop is not used.
+#
+# Planned: the library is added with the core library implementation (PR 3); test links are added then.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: CycloneDxSpdx Requirements
+        requirements:
+          - id: SbomMark-OTS-CycloneDxSpdx-Model23
+            # Planned PR: 3
+            # Planned verification: OTS test
+            title: >-
+              CycloneDX.Spdx shall serialize and deserialize SPDX 2.3 documents, and read SPDX 2.2 documents, with
+              their checksums, relationships, creators and suppliers.
+            justification: |
+              SPDX is written natively from the neutral model through the SPDX model of the library, never by
+              converting CycloneDX, so the model must carry every field that the writer maps.
+            tags: [ots]

@@ -22,30 +22,47 @@ requirements; it explains how they are realized.
 
 Local items:
 
-- **SbomMarkCore**: system and unit design of the core library.
+- **SbomMarkCore**: system design of the core library, with its subsystems: Api (the public API and the diagnostic
+  catalog), Model (the internal neutral SBOM model), Formats (the CycloneDX and SPDX adapters), Generation (the SBOM
+  generator), Decoration (the decoration engine), Packaging (embedding in and verifying `.nupkg` files), Conformance
+  (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown evidence). The classes
+  that each subsystem will contain are planned units, described inside the subsystem design until the implementing
+  pull requests give them their own documents. The placeholder unit `SbomMarkLibrary` of the scaffold stays until
+  the core library implementation replaces it.
 - **SbomMarkMsbuild**: system and unit design of the MSBuild extension.
-- **SbomMarkTool**: system, subsystem, and unit design of the command-line tool.
+- **SbomMarkTool**: system, subsystem, and unit design of the command-line tool, including the planned Commands
+  subsystem.
 
 OTS items:
 
 - **BuildMark**: integration and usage design.
 - **CanvasNet**: integration and usage design.
+- **CycloneDX.Core**: integration and usage design.
+- **CycloneDX.Spdx**: integration and usage design.
 - **FileAssert**: integration and usage design.
 - **HelpCards**: integration and usage design.
 - **LintMark**: integration and usage design.
 - **Pandoc**: integration and usage design.
+- **Polyfill**: integration and usage design.
 - **ReqStream**: integration and usage design.
 - **ReviewMark**: integration and usage design.
 - **SarifMark**: integration and usage design.
+- **Sbomqs**: integration and usage design.
 - **SonarMark**: integration and usage design.
 - **SonarScanner**: integration and usage design.
+- **SpdxTools**: integration and usage design.
 - **SysML2Tools**: integration and usage design.
 - **TestResults**: integration and usage design.
 - **TextLint**: integration and usage design.
 - **VersionMark**: integration and usage design.
 - **WeasyPrint**: integration and usage design.
 - **xUnit**: integration and usage design.
+- **YamlDotNet**: integration and usage design.
 - **YamlLint**: integration and usage design.
+
+The design decisions that fix the contracts of SbomMark (file paths, formats, property names, identity and defaults)
+are recorded in the *Design Decisions* chapter at the end of this document. Decisions with the status Proposed or
+Revised await the owner's sign-off.
 
 The following topics are out of scope:
 
@@ -58,8 +75,8 @@ The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to
 below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
 directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
 elsewhere in this document. The systems capture the shipped runtime composition only: their
-subsystems, units, and the runtime OTS libraries HelpCards and TestResults of SbomMarkTool
-(`docs/sysml2/model/ots.sysml`).
+subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): CycloneDX.Core,
+CycloneDX.Spdx, YamlDotNet and Polyfill in SbomMarkCore, and HelpCards and TestResults in SbomMarkTool.
 The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
 `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
 
@@ -76,12 +93,14 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 
 - **src/** - source files and projects
   - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
-    declarations of its public API
+    declarations of its public API; one folder per subsystem (`Api`, `Model`, `Formats`, `Generation`, `Decoration`,
+    `Packaging`, `Conformance`, `Reporting`) is added by the implementing pull requests
   - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source
     - **build/** - props and targets packed into `build/` of the package
     - **buildTransitive/** - props and targets packed into `buildTransitive/`, which import those of `build/`
   - **DemaConsulting.SbomMark.Tool/** - command-line tool source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
+    - **Commands/** - SBOM commands subsystem (planned)
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
@@ -115,6 +134,10 @@ OTS items have integration/usage design documentation parallel to system folders
 - OTS tools use the same paths under an `ots/tools/` subfolder
 
 Review-sets: defined in `.reviewmark.yaml`
+
+Subsystems and units that are designed but not yet implemented (the eight subsystems of SbomMarkCore and the Commands
+subsystem of SbomMarkTool) have requirements and design documents now; their verification design, source, tests and
+unit documents are added by the implementing pull requests listed in `ROADMAP.md`.
 
 ## References
 

@@ -4,8 +4,12 @@
 # PURPOSE:
 # - Define what the core library (package DemaConsulting.SbomMark) provides to its callers: the SbomMark MSBuild
 #   extension, the SbomMark tool, and other tools that embed the engine
-# - Scaffold: the SBOM capabilities are added with the core library implementation; these requirements cover the
-#   delivery of the library and its placeholder public API
+# - Cover the delivery of the library and its SBOM capabilities: formats and documents, generation, BSI TR-03183-2,
+#   decoration, the public API, and packaging, evidence and policy
+# - The SbomMarkLibrary placeholder unit stays until the core library implementation replaces it
+# - Planned: functionality is implemented in the PRs named per requirement (# Planned PR); test links are added
+#   then (# Planned verification names the proposed tests)
+# - Requirements fixed by an owner decision say so in their justification
 
 sections:
   - title: SbomMarkCore Requirements
@@ -23,3 +27,496 @@ sections:
           - SbomMarkCore-SbomMarkLibrary-Version
         tests:
           - SbomMarkCore_Package_Layout
+
+      # ---- Formats and documents (PR 3, PR 4) ----
+
+      - id: SbomMarkCore-System-WriteCycloneDx
+        # Planned PR: 3
+        # Planned verification: System, Validator: SbomMarkCore_Save_CycloneDx_PassesOfficialSchema (corpus)
+        title: >-
+          The library shall write SBOMs as CycloneDX 1.6 JSON that is valid against the official CycloneDX 1.6 JSON
+          schema.
+        tags: [system]
+        justification: |
+          CycloneDX 1.6 is a format version that BSI TR-03183-2 v2.1.0 accepts ("CycloneDX, version 1.6 or higher"),
+          and NTIA and CISA accept it too. BSI conformance additionally needs the fields described under BSI
+          TR-03183-2. The EU CRA prescribes no format.
+        children:
+          - SbomMarkCore-Formats-CycloneDxMapping
+          - SbomMarkCore-Formats-UniqueReferences
+          - SbomMark-OTS-CycloneDxCore-SerializeValidate
+
+      - id: SbomMarkCore-System-WriteSpdx
+        # Planned PR: 3
+        # Planned verification: Validator: SbomMarkCore_Save_Spdx_PassesPyspdxtools
+        title: The library shall write SBOMs as SPDX 2.3 JSON that passes the official SPDX validator.
+        tags: [system]
+        justification: |
+          Existing SPDX 2.x consumers need SPDX output, and SPDX converted from other tools is invalid. SPDX 2.3 is
+          not BSI-conformant (BSI requires SPDX 3.0.1 or later), and the documentation says so.
+        children:
+          - SbomMarkCore-Formats-SpdxMapping
+          - SbomMarkCore-Formats-SpdxValidity
+          - SbomMarkCore-Formats-UniqueReferences
+          - SbomMark-OTS-CycloneDxSpdx-Model23
+
+      - id: SbomMarkCore-System-NativeFormats
+        # Planned PR: 3
+        # Planned verification: System: SbomMarkCore_Save_BothFormats_SameNtiaContent
+        title: >-
+          Both formats written from one document shall list the same components, versions, identifiers, hashes,
+          licenses, suppliers, dependency relationships and completeness statements, each produced directly from the
+          document's content.
+        tags: [system]
+        justification: |
+          Conversion between the formats loses relationships, suppliers and creators, and recipients compare the
+          pair, so each format is produced natively from the same content.
+        children:
+          - SbomMarkCore-Model-RelationshipSet
+          - SbomMarkCore-Model-LicenseExpressions
+          - SbomMarkCore-Model-UniqueIdentifiers
+
+      - id: SbomMarkCore-System-ReadForeignSboms
+        # Planned PR: 3 (CycloneDX 1.7 in PR 4)
+        # Planned verification: System: SbomMarkCore_Load_MicrosoftSpdx22Manifest_Succeeds,
+        #   SbomMarkCore_Load_CycloneDx14To17_Succeeds, SbomMarkCore_Load_SpdxToolDecoratedSbom_Succeeds
+        title: >-
+          The library shall load CycloneDX 1.4 to 1.7 JSON and SPDX 2.2 and 2.3 JSON, detecting the format from the
+          content.
+        tags: [system]
+        justification: |
+          The report, check, verify and decorate operations work on SBOMs from other tools, including Microsoft's
+          SPDX 2.2 manifests and the CycloneDX 1.7 default output of dotnet-CycloneDX. Format detection from the
+          content follows decision D24 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Api-DetectFormat
+          - SbomMarkCore-Formats-ReadCycloneDx
+          - SbomMarkCore-Formats-ReadSpdx
+
+      - id: SbomMarkCore-System-RejectUnsupportedInput
+        # Planned PR: 3
+        # Planned verification: System: SbomMarkCore_Load_UnsupportedVersion_ReportsFormatAndVersion
+        title: >-
+          The library shall reject a document whose format or version it does not support (for example CycloneDX 1.3
+          or SPDX 3.0), naming the detected format and version.
+        tags: [system]
+        justification: |
+          A partial read of an unsupported document would drop data silently, so the library refuses it and tells the
+          caller which format and version it found.
+        children:
+          - SbomMarkCore-Api-Diagnostics
+
+      - id: SbomMarkCore-System-ReportDroppedData
+        # Planned PR: 3
+        # Planned verification: System: SbomMarkCore_Save_SpdxAnnotationsToCycloneDx_WarnsSbm2006
+        title: >-
+          When a document holds data that the target format cannot represent, the library shall report each kind of
+          dropped data as a coded warning with a count, and never drop data silently.
+        tags: [system]
+        justification: |
+          Silent loss was the defect of the CycloneDX CLI convert command and of the library's earlier downgrade
+          path (evidence E7 in the research). Coded warnings with counts let callers see and act on every loss.
+        children:
+          - SbomMarkCore-Api-Diagnostics
+          - SbomMarkCore-Formats-DroppedDataWarnings
+
+      - id: SbomMarkCore-System-SameFormatRoundTrip
+        # Planned PR: 4
+        # Planned verification: System: SbomMarkCore_RoundTrip_CycloneDx16_PreservesServicesAndProperties,
+        #   SbomMarkCore_RoundTrip_Spdx23_PreservesAnnotationsAndRelationshipTypes
+        title: >-
+          When a loaded document is saved in its own format family, the library shall keep the data that the model
+          does not represent, as far as the target version allows.
+        tags: [system]
+        justification: |
+          Decorating a foreign SBOM must not strip untouched content.
+        children:
+          - SbomMarkCore-Model-ExtensionBag
+          - SbomMarkCore-Formats-KeepSourceRelationshipType
+
+      - id: SbomMarkCore-System-RevisionIdentity
+        # Planned PR: 4
+        # Planned verification: System: SbomMarkCore_Revise_Spdx_NewDeterministicNamespace,
+        #   SbomMarkCore_NoOpSave_KeepsIdentity, SbomMarkCore_Revise_CycloneDx_VersionIncremented
+        title: >-
+          When a loaded document is revised (decorated, version-upgraded, hash-added or otherwise changed), the
+          library shall keep the CycloneDX serial number and increment its version. It shall assign a new SPDX
+          document namespace that is derived deterministically from the source namespace and the revised content. It
+          shall keep the identity when the document is saved unchanged in its own format.
+        tags: [system]
+        justification: |
+          CycloneDX versioning semantics and SPDX 2.3 clause 6.5 define how a revised document identifies itself.
+          The identity rule follows decision D21 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Model-RevisionDigest
+          - SbomMarkCore-Formats-VersionUpgrades
+
+      - id: SbomMarkCore-System-InvalidateSignatures
+        # Planned PR: 4
+        # Planned verification: System: SbomMarkCore_Revise_SignedCycloneDx_SignatureRemovedWithWarning
+        title: >-
+          When a document with an embedded signature is revised, the library shall remove the signature and warn.
+        tags: [system]
+        justification: |
+          A signature over changed content is false evidence. The rule follows decision D21 (see the Design
+          Decisions document).
+
+      - id: SbomMarkCore-System-Deterministic
+        # Planned PR: 3 for documents, 5 for generation
+        # Planned verification: System: SbomMarkCore_Save_SameDocumentTwice_IdenticalBytes,
+        #   SbomMarkCore_Generate_SameInputs_IdenticalBytes,
+        #   SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms (Windows and Linux legs)
+        title: >-
+          The library shall produce byte-identical SBOM files for identical inputs and timestamp on every supported
+          operating system.
+        tags: [system]
+        justification: |
+          Reproducible builds need reproducible SBOMs, and identical bytes make diffs between releases meaningful.
+        children:
+          - SbomMarkCore-Model-CanonicalOrder
+          - SbomMarkCore-Formats-StableBytes
+          - SbomMarkCore-Generation-Timestamp
+          - SbomMarkCore-Packaging-Deterministic
+
+      - id: SbomMarkCore-System-PackageIdentity
+        # Planned PR: 3 (packages in PR 5)
+        # Planned verification: System: SbomMarkCore_Generate_SameIdVersion_SameSerialAndNamespaceUuid,
+        #   SbomMarkCore_Generate_DifferentVersion_DifferentSerial, SbomMarkCore_Generate_RandomIdentity_DiffersPerRun
+        title: >-
+          For a generated SBOM, the library shall derive the CycloneDX serial number and the SPDX document namespace
+          deterministically from the artifact type and the package identity, including its version. A caller opt-in
+          shall request random identifiers.
+        tags: [system]
+        justification: |
+          Reproducible output needs stable identifiers, and a published package id and version is immutable. This
+          deliberately deviates from the CycloneDX recommendation of a unique serial number per generated BOM, and the
+          user guide states the deviation. Fixed by an owner decision (decision D8, see the Design Decisions
+          document).
+
+      # ---- Generation (PR 5) ----
+
+      - id: SbomMarkCore-System-GenerateNupkgSbom
+        # Planned PR: 5
+        # Planned verification: System: SbomMarkCore_Generate_Package_DescribesSubjectFilesAndDependencies,
+        #   SbomMarkCore_Generate_PackageVersionFromNuspec_NotProjectVersion
+        title: >-
+          The library shall generate an SBOM that describes a NuGet package from the produced package file, its
+          restore data and the caller options, and shall take the package identity from the package's own `.nuspec`.
+        tags: [system]
+        justification: |
+          This is the core purpose of the library. The produced nuspec is authoritative for `NuspecFile` packs and for
+          versions passed at pack time, which avoids the "SBOM says 1.0.0" defect seen in the fleet (evidence E15 in
+          the research). The rule follows decision D10 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Api-GeneratorInputsAreData
+          - SbomMarkCore-Generation-RestoreGraph
+          - SbomMarkCore-Generation-PackageMetadata
+
+      - id: SbomMarkCore-System-GenerateFolderSbom
+        # Planned PR: 9
+        # Planned verification: System: SbomMarkCore_Generate_PublishFolder_ListsDepsJsonPackages
+        title: >-
+          The library shall generate an SBOM for a folder of files, taking components from the `*.deps.json` files in
+          the folder.
+        tags: [system]
+        justification: |
+          Installers and publish folders carry no package file, so their dependencies are read from the `*.deps.json`
+          files that describe them.
+
+      - id: SbomMarkCore-System-HashPayloadFiles
+        # Planned PR: 5
+        # Planned verification: System: SbomMarkCore_Generate_Package_EveryFileHasSha1Sha256Sha512
+        title: The library shall record SHA-1, SHA-256 and SHA-512 hashes for every payload file.
+        tags: [system]
+        justification: |
+          SPDX 2.x requires a SHA-1 on every file, and SHA-256 is the common consumer check. SHA-512 serves BSI, whose
+          SHA-512 requirement concerns the deployable component (satisfied by the BSI field requirement, not by file
+          hashes alone).
+
+      - id: SbomMarkCore-System-PayloadScope
+        # Planned PR: 5
+        # Planned verification: System: SbomMarkCore_Generate_Package_ExcludesOpcPartsAndManifest,
+        #   SbomMarkCore_Generate_CaseCollidingEntries_Rejected
+        title: >-
+          The library shall treat as payload every entry of the package except the OPC parts, the signature,
+          `_manifest/**` and directory entries (matched case-insensitively). It shall reject unsafe paths and paths
+          that differ only by case.
+        tags: [system]
+        justification: |
+          The excluded parts are packer bookkeeping, and ambiguous paths extract differently per file system. The
+          rule follows decision D12 (see the Design Decisions document).
+
+      - id: SbomMarkCore-System-Offline
+        # Planned PR: 5
+        # Planned verification: System: SbomMarkCore_Generate_NoNetwork_Succeeds
+        title: The library shall generate SBOMs without network access.
+        tags: [system]
+        justification: |
+          Builds run in restricted and reproducible environments, and all data needed for the SBOM is available from
+          the package, its restore data and the local package folders.
+
+      - id: SbomMarkCore-System-ClassifyDependencies
+        # Planned PR: 5
+        # Planned verification: System: SbomMarkCore_Generate_PrivateSourceOnlyPackage_ListedAsEmbedded,
+        #   SbomMarkCore_Generate_BundledToolDependency_ContainsMatchedFile,
+        #   SbomMarkCore_Generate_AnalyzerPackage_Excluded,
+        #   SbomMarkCore_Generate_IncludeBuildDependencies_ListedAsBuildTool
+        title: >-
+          The library shall list as runtime dependencies the packages that flow to consumers, are bundled in the
+          payload, or are compiled into it. By default it shall exclude packages for which none of these holds, naming
+          them in an information diagnostic. If the caller asks for it, it shall list those packages as build
+          dependencies.
+        tags: [system]
+        justification: |
+          `PrivateAssets` controls dependency flow, not shipping. Source-only and bundled packages ship (BSI 3.2.7
+          counts embedded code), while build tools do not ship. The rule follows decision D6 (see the Design
+          Decisions document).
+        children:
+          - SbomMarkCore-Generation-Classification
+          - SbomMarkCore-Decoration-ExcludedCandidates
+
+      - id: SbomMarkCore-System-NtiaMinimumElements
+        # Planned PR: 5
+        # Planned verification: System: SbomMarkCore_Generate_Package_PassesNtiaProfile
+        title: >-
+          The generated SBOM shall contain the NTIA 2021 minimum elements for every component, including file
+          components (whose supplier and version come from their container). It shall explicitly state known unknowns.
+        tags: [system]
+        justification: |
+          The NTIA "Data Fields" minimum elements and the NTIA practice "Known Unknowns" define what a baseline SBOM
+          contains.
+        children:
+          - SbomMarkCore-Generation-SupplierManufacturer
+          - SbomMarkCore-Generation-CreationInfo
+
+      - id: SbomMarkCore-System-Completeness
+        # Planned PR: 5
+        # Planned verification: System: SbomMarkCore_Generate_LeafPackage_KnownEmptyInBothFormats,
+        #   SbomMarkCore_Generate_UnmatchedNuspecDependency_UnknownInBothFormats
+        title: >-
+          The library shall state, for each component, whether its dependencies and its contents are complete,
+          incomplete or unknown, and shall distinguish a known-empty dependency set from an unknown one in both
+          formats.
+        tags: [system]
+        justification: |
+          BSI requires the completeness of dependencies to be indicated, and NTIA requires known unknowns. The rule
+          follows decision D20 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Model-Completeness
+
+      - id: SbomMarkCore-System-InputAuthority
+        # Planned PR: 5
+        # Planned verification: System: SbomMarkCore_Generate_StaleAssets_WarnsSbm3014,
+        #   SbomMarkCore_Generate_UnboundExtraAssets_ErrorSbm3002
+        title: >-
+          The library shall take each fact from its authoritative input (payload and file names from the artifact,
+          identity and declared license from its nuspec, the graph from explicitly bound assets files), and shall warn
+          when the restore graph does not match the packed nuspec's dependencies.
+        tags: [system]
+        justification: |
+          A stale restore or a hand-written nuspec must not produce a confident but wrong graph. The rule follows
+          decision D20 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Generation-AssetsBinding
+          - SbomMarkCore-Generation-NuspecCrossCheck
+
+      # ---- BSI TR-03183-2 (PR 3 writers, PR 5 population, PR 8 check) ----
+
+      - id: SbomMarkCore-System-BsiFields
+        # Planned PR: 3 and 5
+        # Planned verification: System: SbomMarkCore_Generate_Package_CycloneDxCarriesBsiFields (field-by-field);
+        #   Validator: the official schema accepts the BSI placements
+        title: >-
+          In CycloneDX output, the library shall populate every BSI TR-03183-2 v2.1.0 field that it can derive from
+          its inputs: the SBOM creator with an email or URL; the component creator (manufacturer) with an email or
+          URL; name and version; the file name; the executable, archive and structured properties; the SHA-512 of the
+          deployable component, with its URI where it can be derived; the source code URI; the original (declared)
+          and distribution (concluded) licenses where they have a basis; dependency and containment relationships
+          with completeness statements; and the timestamp.
+        tags: [system]
+        justification: |
+          BSI is the de facto baseline for the EU CRA, and all of this data is available offline. Fixed by an owner
+          decision (decision D22; the license basis follows decision D23, see the Design Decisions document).
+        children:
+          - SbomMarkCore-Model-BsiAttributes
+          - SbomMarkCore-Generation-CreationInfo
+
+      - id: SbomMarkCore-System-BsiConformanceAtGeneration
+        # Planned PR: 8
+        # Planned verification: System: SbomMarkCore_Generate_ThirdPartyWithoutConcluded_WarnsSbm7207Once
+        title: >-
+          During generation, the library shall evaluate the BSI TR-03183-2 v2.1.0 rules on the CycloneDX output and
+          report each failed rule as one warning, with the number of affected components and examples.
+        tags: [system]
+        justification: |
+          Missing information must be visible in the build that can fix it, without flooding the log. Fixed by an
+          owner decision (decision D22, see the Design Decisions document).
+        children:
+          - SbomMarkCore-Conformance-BsiRules
+          - SbomMarkCore-Conformance-Aggregation
+
+      - id: SbomMarkCore-System-ConcludedLicenseBasis
+        # Planned PR: 5
+        # Planned verification: System: SbomMarkCore_Generate_ThirdPartyDefault_NoConcluded,
+        #   SbomMarkCore_Generate_ConcludeFromDeclared_ConcludedWithProvenance,
+        #   SbomMarkCore_Generate_Subject_ConcludedFirstParty
+        title: >-
+          The library shall record a concluded (distribution) license only when it has a basis (a decoration, the
+          curated URL table, first-party authorship, or an explicit caller opt-in that copies the declared license),
+          and shall record that basis with the license.
+        tags: [system]
+        justification: |
+          A concluded license asserts a determination (SPDX 7.13), and an assertion without a basis would mislead
+          auditors.
+          The rule follows decision D23 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Generation-LicenseResolution
+
+      # ---- Decoration (PR 7) ----
+
+      - id: SbomMarkCore-System-ApplyDecoration
+        # Planned PR: 7
+        # Planned verification: System: SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles
+        title: >-
+          The library shall apply a decoration file to an SBOM to add components (with contained files), set suppliers
+          and manufacturers, override declared and concluded licenses, state completeness, and add relationships.
+        tags: [system]
+        justification: |
+          Data that cannot be derived from the inputs, such as bundled third-party tools, must be added by a
+          reviewable decoration file instead of by editing the generated SBOM by hand.
+        children:
+          - SbomMarkCore-Decoration-Operations
+          - SbomMarkCore-Decoration-Idempotent
+          - SbomMarkCore-Decoration-UnmatchedWarnings
+
+      - id: SbomMarkCore-System-VersionedDecorationSchema
+        # Planned PR: 7
+        # Planned verification: System: SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected,
+        #   SbomMarkCore_Apply_YamlAnchor_Rejected
+        title: >-
+          The library shall accept only decoration files that declare a supported schema version, and shall interpret
+          them under a strict, unambiguous YAML profile.
+        tags: [system]
+        justification: |
+          A versioned schema lets the file format evolve, and a strict YAML profile prevents the ambiguous
+          interpretations of untyped scalars, anchors and duplicate keys. The rule follows decision D3 (see the
+          Design Decisions document).
+        children:
+          - SbomMarkCore-Decoration-StrictYaml
+          - SbomMarkCore-Decoration-Variables
+          - SbomMark-OTS-YamlDotNet-NodeModel
+
+      # ---- Public API (PR 3) ----
+
+      - id: SbomMarkCore-System-ExposeNtiaView
+        # Planned PR: 3
+        # Planned verification: System: SbomMarkCore_Load_Spdx_ExposesNtiaElements,
+        #   SbomMarkCore_Load_CycloneDx_ExposesNtiaElements
+        title: >-
+          The library shall expose read-only the format (none for a generated document), format version, timestamp,
+          authors, subject and components of an SBOM; and for each component its name, version, supplier, purl, CPE,
+          license expression and depended-on components.
+        tags: [system]
+        justification: |
+          Callers need the NTIA minimum elements of any loaded or generated SBOM without depending on a format
+          library.
+        children:
+          - SbomMarkCore-Api-ComponentGraph
+
+      - id: SbomMarkCore-System-NoLibraryTypesInApi
+        # Planned PR: 3
+        # Planned verification: System: SbomMarkCore_PublicApi_ReferencesNoThirdPartyTypes
+        title: The public API shall expose no type from third-party format libraries.
+        tags: [system]
+        justification: |
+          Exposing third-party types would tie callers to those libraries and their versions, and would leak them
+          into the MSBuild extension and the tool.
+
+      - id: SbomMarkCore-System-SaveAndLoadStreams
+        # Planned PR: 3
+        # Planned verification: System: SbomMarkCore_SaveLoad_Stream_RoundTrips
+        title: The library shall load and save SBOMs through file paths and streams.
+        tags: [system]
+        justification: |
+          Embedding tools hold SBOMs in memory, in archives and on disk, so the library accepts both paths and
+          streams.
+
+      - id: SbomMarkCore-System-TargetFrameworks
+        # Planned PR: 3
+        # Planned verification: System: SbomMarkCore_RoundTrip_OnNet481 (Windows; exercises the netstandard2.0
+        #   build), and the same suite on net10.0 and net11.0
+        title: The library shall be usable from `netstandard2.0`, `net10.0` and `net11.0` consumers.
+        tags: [system]
+        justification: |
+          The library is embedded in other tools, including .NET Framework hosts. Fixed by an owner decision
+          (decision D9, see the Design Decisions document).
+        children:
+          - SbomMark-OTS-Polyfill-Compile
+
+      # ---- Packaging, evidence and policy ----
+
+      - id: SbomMarkCore-System-EmbedInNupkg
+        # Planned PR: 6
+        # Planned verification: System: SbomMarkCore_Embed_Nupkg_OtherEntriesUnchanged,
+        #   SbomMarkCore_Embed_FailureMidWrite_OriginalIntact
+        title: >-
+          The library shall embed the SBOMs at `_manifest/cyclonedx_1.6/manifest.cdx.json` and
+          `_manifest/spdx_2.3/manifest.spdx.json`, replacing only those two entries. It shall leave every other entry
+          byte-identical and the original package untouched on failure.
+        tags: [system]
+        justification: |
+          Consumers find the SBOM in the artifact, and a failed or cancelled build must not corrupt a package. The
+          rule follows decisions D1 and D19 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Packaging-AtomicEmbed
+          - SbomMarkCore-Packaging-Ownership
+
+      - id: SbomMarkCore-System-ExtractSidecars
+        # Planned PR: 9
+        # Planned verification: System: SbomMarkCore_Extract_SignedPackage_SidecarHasArtifactSha512
+        title: >-
+          The library shall write the embedded SBOMs of a final (possibly signed) package as standalone files, adding
+          the package's SHA-512 as the deployable-component hash, as a revision.
+        tags: [system]
+        justification: |
+          BSI wants the deployable hash, which an embedded SBOM cannot contain. The rule follows decision D19 (see
+          the Design Decisions document).
+
+      - id: SbomMarkCore-System-VerifyNupkg
+        # Planned PR: 9
+        # Planned verification: System: SbomMarkCore_Verify_TamperedFile_ReportsHashMismatch
+        title: >-
+          The library shall compare a package's payload with its embedded SBOM and report every missing, extra or
+          changed file.
+        tags: [system]
+        justification: |
+          A recipient can confirm that the embedded SBOM still describes the package it ships in.
+
+      - id: SbomMarkCore-System-MarkdownReport
+        # Planned PR: 9
+        # Planned verification: System: SbomMarkCore_Report_Golden_MatchesExpected
+        title: The library shall render an SBOM as Markdown evidence at a chosen heading depth.
+        tags: [system]
+        justification: |
+          Compliance documents embed the SBOM contents as Markdown, and the heading depth lets the report nest in a
+          larger document.
+        children:
+          - SbomMarkCore-Reporting-Sections
+
+      - id: SbomMarkCore-System-CheckProfiles
+        # Planned PR: 8
+        # Planned verification: System: SbomMarkCore_Check_BsiOnSpdx23_FormatFinding,
+        #   SbomMarkCore_Check_NtiaMissingSupplier_Finding, SbomMarkCore_Check_DeniedLicense_Error
+        title: >-
+          The library shall check an SBOM against the named profiles `ntia-2021`, `cisa-2025` and `bsi-tr-03183-2`,
+          and against a license allow/deny policy, returning findings with a stable code, severity and message. The
+          BSI profile shall report SPDX 2.x input as non-conformant by format.
+        tags: [system]
+        justification: |
+          Callers gate builds on the NTIA, CISA and BSI minimum elements and on license policy, and stable finding
+          codes let them suppress or escalate individual findings. SPDX 2.x cannot satisfy BSI TR-03183-2. The BSI
+          profile is fixed by an owner decision (decision D22, see the Design Decisions document).
+        children:
+          - SbomMarkCore-Conformance-NtiaCisaRules
+          - SbomMarkCore-Conformance-LicensePolicy
+          - SbomMarkCore-Conformance-BsiRules

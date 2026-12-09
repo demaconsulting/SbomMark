@@ -57,6 +57,7 @@ reviews:
       - requirements.yaml
       - docs/reqstream/quality.yaml
       - docs/design/introduction.md
+      - docs/design/decisions.md
       - "docs/sysml2/**/*.sysml"
 
   # SbomMarkCore - Specials
@@ -85,6 +86,79 @@ reviews:
       - "docs/verification/sbom-mark-core/sbom-mark-library.md"
       - "src/DemaConsulting.SbomMark/SbomMarkLibrary.cs"
       - "test/DemaConsulting.SbomMark.Tests/SbomMarkLibraryTests.cs"
+
+  # SbomMarkCore - Subsystems (designed; verification documents, source and tests are added by the implementing PRs)
+  - id: SbomMarkCore-Api
+    title: Review that SbomMarkCore Api Satisfies Subsystem Requirements
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/api.yaml"
+      - "docs/design/sbom-mark-core/api.md"
+
+  - id: SbomMarkCore-Model
+    title: Review that SbomMarkCore Model Satisfies Subsystem Requirements
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/model.yaml"
+      - "docs/design/sbom-mark-core/model.md"
+
+  - id: SbomMarkCore-Formats
+    title: Review that SbomMarkCore Formats Satisfies Subsystem Requirements
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats.yaml"
+      - "docs/design/sbom-mark-core/formats.md"
+
+  - id: SbomMarkCore-Generation
+    title: Review that SbomMarkCore Generation Satisfies Subsystem Requirements
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation.yaml"
+      - "docs/design/sbom-mark-core/generation.md"
+
+  - id: SbomMarkCore-Decoration
+    title: Review that SbomMarkCore Decoration Satisfies Subsystem Requirements
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/decoration.yaml"
+      - "docs/design/sbom-mark-core/decoration.md"
+
+  - id: SbomMarkCore-Packaging
+    title: Review that SbomMarkCore Packaging Satisfies Subsystem Requirements
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/packaging.yaml"
+      - "docs/design/sbom-mark-core/packaging.md"
+
+  - id: SbomMarkCore-Conformance
+    title: Review that SbomMarkCore Conformance Satisfies Subsystem Requirements
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/conformance.yaml"
+      - "docs/design/sbom-mark-core/conformance.md"
+
+  - id: SbomMarkCore-Reporting
+    title: Review that SbomMarkCore Reporting Satisfies Subsystem Requirements
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/reporting.yaml"
+      - "docs/design/sbom-mark-core/reporting.md"
 
   # SbomMarkMsbuild - Specials
   - id: SbomMarkMsbuild-Architecture
@@ -204,6 +278,16 @@ reviews:
       - "src/**/Help/**"
       - "test/**/Cli/HelpCommandTests.cs"
 
+  # SbomMarkTool - Commands (designed; verification document, source and tests are added by the implementing PRs)
+  - id: SbomMarkTool-Commands
+    title: Review that SbomMarkTool Commands Satisfies Subsystem Requirements
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands.yaml"
+      - "docs/design/sbom-mark-tool/commands.md"
+
   # SbomMarkTool - SelfTest
   - id: SbomMarkTool-SelfTest
     title: Review that SbomMarkTool SelfTest Satisfies Subsystem Requirements
@@ -257,6 +341,41 @@ reviews:
       - "test/**/Utilities/PathHelpersTests.cs"
 
   # OTS Items
+  - id: OTS-CycloneDxCore
+    title: Review that CycloneDX.Core Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/cyclonedx-core.yaml"
+      - "docs/design/ots/cyclonedx-core.md"
+
+  - id: OTS-CycloneDxSpdx
+    title: Review that CycloneDX.Spdx Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/cyclonedx-spdx.yaml"
+      - "docs/design/ots/cyclonedx-spdx.md"
+
+  - id: OTS-YamlDotNet
+    title: Review that YamlDotNet Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/yamldotnet.yaml"
+      - "docs/design/ots/yamldotnet.md"
+
+  - id: OTS-Polyfill
+    title: Review that Polyfill Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/polyfill.yaml"
+      - "docs/design/ots/polyfill.md"
+
+  - id: OTS-SpdxTools
+    title: Review that spdx-tools Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/spdx-tools.yaml"
+      - "docs/design/ots/tools/spdx-tools.md"
+
+  - id: OTS-Sbomqs
+    title: Review that sbomqs Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/sbomqs.yaml"
+      - "docs/design/ots/tools/sbomqs.md"
   - id: OTS-BuildMark
     title: Review that BuildMark Provides Required Functionality
     paths:

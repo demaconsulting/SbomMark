@@ -1,0 +1,79 @@
+---
+# Decoration Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the SbomMarkCore Decoration subsystem: applying decoration files that add data to an
+#   SBOM that cannot be derived from the build inputs
+# - Subsystem requirements describe the externally visible behavior of the subsystem; units of the subsystem are
+#   documented here until the implementing PRs add unit files
+# - Planned: functionality is implemented in the PRs named per requirement (# Planned PR); test links are added
+#   then (# Planned verification names the proposed tests)
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Decoration Subsystem Requirements
+        requirements:
+          - id: SbomMarkCore-Decoration-Operations
+            # Planned PR: 7
+            # Planned verification: Subsystem: one test per operation
+            title: >-
+              The Decoration subsystem shall add components (with files and completeness), set the supplier or
+              manufacturer (or declare it unknown), override the declared and concluded licenses (with the provenance
+              decoration), and add relationships.
+            justification: |
+              These are the corrections and additions that callers need to make to a generated or foreign SBOM, such
+              as bundled third-party tools, without editing the SBOM by hand.
+
+          - id: SbomMarkCore-Decoration-StrictYaml
+            # Planned PR: 7
+            # Planned verification: Subsystem: DecorationSubsystem_VersionScalar110_StaysString,
+            #   DecorationSubsystem_DuplicateKey_Rejected
+            title: >-
+              The Decoration subsystem shall reject duplicate keys, anchors and aliases, tags, merge keys, complex keys
+              and multi-document files, shall treat untyped scalars as strings, and shall reject unknown keys and
+              invalid values, reporting the file, line and key.
+            justification: |
+              YAML features such as anchors, merge keys and implicit typing (for example, the version 1.10 read as a
+              number) make a decoration file ambiguous, so only an unambiguous subset is accepted. The rule follows
+              decision D3 (see the Design Decisions document).
+
+          - id: SbomMarkCore-Decoration-Variables
+            # Planned PR: 7
+            # Planned verification: Subsystem: DecorationSubsystem_VariableWithYamlSyntax_NotInterpretedAsStructure
+            title: >-
+              The Decoration subsystem shall substitute variables inside parsed scalar values only, and shall reject
+              undefined variables.
+            justification: |
+              Substituting after parsing prevents a variable value from changing the structure of the file, and
+              rejecting undefined variables catches typos. The rule follows decision D3 (see the Design Decisions
+              document).
+
+          - id: SbomMarkCore-Decoration-Idempotent
+            # Planned PR: 7
+            # Planned verification: Subsystem: DecorationSubsystem_ApplyTwice_SameAsOnce
+            title: >-
+              The Decoration subsystem shall give the same result when a decoration is applied twice as when it is
+              applied once.
+            justification: |
+              Builds can run again on the same output, and repeated application must not duplicate components or
+              relationships.
+
+          - id: SbomMarkCore-Decoration-UnmatchedWarnings
+            # Planned PR: 7
+            # Planned verification: Subsystem: DecorationSubsystem_FilePatternNoMatch_WarnsSbm4008
+            title: The Decoration subsystem shall warn about overrides and glob patterns that match nothing.
+            justification: |
+              An override that matches nothing usually means a stale or mistyped decoration, which the caller needs
+              to see.
+
+          - id: SbomMarkCore-Decoration-ExcludedCandidates
+            # Planned PR: 7
+            # Planned verification: Subsystem: DecorationSubsystem_PromoteExcludedSourceGenerator_Listed
+            title: >-
+              The Decoration subsystem shall allow overrides and relationships to reference build-only packages that
+              were excluded, which promotes them into the SBOM.
+            justification: |
+              Dependency classification excludes packages that do not ship by default, and a decoration is the
+              caller's way to state that such a package does ship. The rule follows decision D6 (see the Design
+              Decisions document).

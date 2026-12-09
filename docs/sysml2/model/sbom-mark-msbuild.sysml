@@ -5,7 +5,8 @@ package SbomMarkMsbuild {
     doc
     /*
      * SbomMarkMsbuild is the MSBuild extension (package DemaConsulting.SbomMark.MSBuild): a single-unit system whose
-     * SbomMarkTask runs during dotnet pack and calls SbomMarkCore through its public API.
+     * SbomMarkTask runs after dotnet pack and runs the bundled sbommark tool out of process, which calls
+     * SbomMarkCore through its public API.
      */
 
     part def SbomMarkMsbuildSystem {

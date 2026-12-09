@@ -1,0 +1,50 @@
+---
+# Api Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the SbomMarkCore Api subsystem: the public surface through which callers load, save,
+#   inspect and generate SBOMs
+# - Subsystem requirements describe the externally visible behavior of the subsystem; units of the subsystem are
+#   documented here until the implementing PRs add unit files
+# - Planned: functionality is implemented in the PRs named per requirement (# Planned PR); test links are added
+#   then (# Planned verification names the proposed tests)
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Api Subsystem Requirements
+        requirements:
+          - id: SbomMarkCore-Api-DetectFormat
+            # Planned PR: 3
+            # Planned verification: Subsystem: ApiSubsystem_Load_MisnamedCycloneDxFile_Detected
+            title: The Api subsystem shall detect the format of an SBOM from the JSON content, not from the file name.
+            justification: |
+              SBOM files are routinely named by convention or by accident, and a wrong guess would misread the
+              document. Detection from the content follows decision D24 (see the Design Decisions document).
+
+          - id: SbomMarkCore-Api-Diagnostics
+            # Planned PR: 3
+            # Planned verification: Subsystem: ApiSubsystem_Save_DroppedData_ReturnsCodedWarning
+            title: >-
+              Every Api operation that can drop, alter or reject data shall return coded diagnostics.
+            justification: |
+              Callers must be able to see, filter and act on every loss or change of data, so no operation drops data
+              silently.
+
+          - id: SbomMarkCore-Api-ComponentGraph
+            # Planned PR: 3
+            # Planned verification: Subsystem: ApiSubsystem_Components_CyclicDependencies_Exposed
+            title: The Api subsystem shall expose dependencies as references to components, safe for cyclic graphs.
+            justification: |
+              Dependency graphs from foreign SBOMs can contain cycles, and callers must be able to traverse the
+              graph without nesting copies of components.
+
+          - id: SbomMarkCore-Api-GeneratorInputsAreData
+            # Planned PR: 5
+            # Planned verification: Subsystem: ApiSubsystem_Generate_FromFixtureFiles_Succeeds
+            title: >-
+              The Api subsystem shall take only data as generator inputs (paths, streams, strings, bindings and
+              timestamps).
+            justification: |
+              Data-only inputs let the MSBuild extension, the tool and other embedding tools call the same generator
+              without sharing build-engine types, and make the generator testable from fixture files.
