@@ -1,0 +1,250 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using System.Globalization;
+
+namespace DemaConsulting.SbomMark;
+
+/// <summary>
+///     The catalog of diagnostic codes implemented so far, with their fixed severity and title.
+/// </summary>
+/// <remarks>
+///     The catalog is the single place where a code gets its severity (the Api design's Diagnostic Catalog), so no
+///     caller can raise a code with another severity. Stateless and thread-safe.
+/// </remarks>
+internal static class DiagnosticCatalog
+{
+    /// <summary>
+    ///     The entries: code to severity and title.
+    /// </summary>
+    private static readonly SortedDictionary<string, (SbomSeverity Severity, string Title)> Entries =
+        new(StringComparer.Ordinal)
+        {
+            // Input and loading (1xxx)
+            ["SBM1001"] = (SbomSeverity.Error, "The SBOM file was not found"),
+            ["SBM1002"] = (SbomSeverity.Error, "The input is not valid JSON"),
+            ["SBM1003"] = (SbomSeverity.Error, "The input is not an SBOM"),
+            ["SBM1004"] = (SbomSeverity.Error, "The SBOM format or version is not supported"),
+            ["SBM1101"] = (SbomSeverity.Warning, "Dangling references were dropped"),
+            ["SBM1102"] = (SbomSeverity.Warning, "Duplicate element references were renamed"),
+            ["SBM1103"] = (SbomSeverity.Info, "An SPDX 2.2 source was written as SPDX 2.3"),
+            ["SBM1104"] = (SbomSeverity.Warning, "Invalid license expressions were replaced by NOASSERTION"),
+            ["SBM1105"] = (SbomSeverity.Info, "A CycloneDX 1.4 or 1.5 source was written as CycloneDX 1.6"),
+
+            // Conversion and writing (2xxx)
+            ["SBM2001"] = (SbomSeverity.Warning, "Relationship types that the model cannot represent were dropped"),
+            ["SBM2002"] = (SbomSeverity.Warning, "Relationship comments were dropped; CycloneDX has no field for them"),
+            ["SBM2003"] = (SbomSeverity.Warning,
+                "Declared licenses were dropped under the CycloneDX one-expression rule; the concluded license is kept"),
+            ["SBM2004"] = (SbomSeverity.Warning, "LicenseRef texts inside compound expressions were dropped"),
+            ["SBM2005"] = (SbomSeverity.Warning, "Extra described elements are not marked as described in CycloneDX"),
+            ["SBM2006"] = (SbomSeverity.Warning, "Source data that the model does not carry was dropped"),
+            ["SBM2007"] = (SbomSeverity.Warning, "Files with more than one container were nested under the first one"),
+            ["SBM2008"] = (SbomSeverity.Warning, "Mixed dependency scopes were collapsed to one scope per component"),
+            ["SBM2009"] = (SbomSeverity.Warning, "Hash algorithms that the target format does not support were dropped"),
+            ["SBM2010"] = (SbomSeverity.Warning, "Extra originators were dropped; SPDX holds one originator"),
+            ["SBM2011"] = (SbomSeverity.Warning, "Files without a SHA-1 hash were dropped; SPDX requires one"),
+            ["SBM2012"] = (SbomSeverity.Warning,
+                "Packages were written with filesAnalyzed false; their file containment is not written"),
+            ["SBM2013"] = (SbomSeverity.Warning, "Extra creating organizations were dropped; CycloneDX holds one"),
+            ["SBM2014"] = (SbomSeverity.Warning, "The creation comment was dropped; CycloneDX has no field for it"),
+            ["SBM2015"] = (SbomSeverity.Warning, "File types were dropped; CycloneDX has no field for them"),
+            ["SBM2018"] = (SbomSeverity.Warning,
+                "Component kinds that SPDX cannot represent were written as primaryPackagePurpose OTHER"),
+
+            // Internal (9xxx)
+            ["SBM9001"] = (SbomSeverity.Error, "An internal error occurred"),
+        };
+
+    /// <summary>
+    ///     Gets the codes in the catalog, in ordinal order.
+    /// </summary>
+    public static IEnumerable<string> Codes => Entries.Keys;
+
+    /// <summary>
+    ///     Gets the fixed severity of a code.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <returns>The severity.</returns>
+    /// <exception cref="ArgumentException">Thrown when the code is not in the catalog.</exception>
+    public static SbomSeverity SeverityOf(string code) => Lookup(code).Severity;
+
+    /// <summary>
+    ///     Gets the title of a code.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <returns>The title.</returns>
+    /// <exception cref="ArgumentException">Thrown when the code is not in the catalog.</exception>
+    public static string TitleOf(string code) => Lookup(code).Title;
+
+    /// <summary>
+    ///     Creates a diagnostic for a single finding.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="detail">A detail appended to the title, or null.</param>
+    /// <param name="location">The location, or null.</param>
+    /// <returns>The diagnostic.</returns>
+    /// <exception cref="ArgumentException">Thrown when the code is not in the catalog.</exception>
+    public static SbomDiagnostic Create(string code, string? detail, string? location)
+    {
+        var (severity, title) = Lookup(code);
+        var message = detail == null ? title + "." : string.Format(CultureInfo.InvariantCulture, "{0}: {1}", title, detail);
+        return new SbomDiagnostic(code, severity, message, location);
+    }
+
+    /// <summary>
+    ///     Creates the exception that carries one error diagnostic.
+    /// </summary>
+    /// <param name="code">The code (an error code).</param>
+    /// <param name="detail">A detail appended to the title, or null.</param>
+    /// <param name="location">The location, or null.</param>
+    /// <param name="innerException">The cause, or null.</param>
+    /// <returns>The exception to throw.</returns>
+    public static SbomException Exception(string code, string? detail, string? location, Exception? innerException) =>
+        new([Create(code, detail, location)], innerException);
+
+    /// <summary>
+    ///     Looks up a catalog entry.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <returns>The entry.</returns>
+    /// <exception cref="ArgumentException">Thrown when the code is not in the catalog.</exception>
+    private static (SbomSeverity Severity, string Title) Lookup(string code) =>
+        Entries.TryGetValue(code, out var entry)
+            ? entry
+            : throw new ArgumentException($"The diagnostic code '{code}' is not in the catalog.", nameof(code));
+}
+
+/// <summary>
+///     Collects the findings of one operation and aggregates them into one diagnostic per code and subject.
+/// </summary>
+/// <remarks>
+///     A save can drop the same kind of data from hundreds of elements; reporting each would flood the build output.
+///     The list therefore counts the occurrences per (code, subject) and names up to five examples. Not thread-safe:
+///     each operation uses its own list.
+/// </remarks>
+internal sealed class DiagnosticList
+{
+    /// <summary>
+    ///     The maximum number of example element names in one message.
+    /// </summary>
+    private const int MaxExamples = 5;
+
+    /// <summary>
+    ///     The aggregated findings in order of first occurrence.
+    /// </summary>
+    private readonly List<Entry> _entries = [];
+
+    /// <summary>
+    ///     Gets whether any finding was added.
+    /// </summary>
+    public bool IsEmpty => _entries.Count == 0;
+
+    /// <summary>
+    ///     Adds occurrences of a finding.
+    /// </summary>
+    /// <param name="code">The catalog code.</param>
+    /// <param name="subject">What was affected (for example a data category), or null.</param>
+    /// <param name="count">The number of occurrences; values of zero or less are ignored.</param>
+    /// <param name="example">An affected element to name in the message, or null.</param>
+    /// <exception cref="ArgumentException">Thrown when the code is not in the catalog.</exception>
+    public void Add(string code, string? subject, int count, string? example)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        // Validate the code now, so that a typo fails where it is made
+        _ = DiagnosticCatalog.SeverityOf(code);
+
+        var entry = _entries.Find(e => e.Code == code && e.Subject == subject);
+        if (entry == null)
+        {
+            entry = new Entry(code, subject);
+            _entries.Add(entry);
+        }
+
+        entry.Count += count;
+        if (example != null && entry.Examples.Count < MaxExamples && !entry.Examples.Contains(example))
+        {
+            entry.Examples.Add(example);
+        }
+    }
+
+    /// <summary>
+    ///     Adds one occurrence of a finding.
+    /// </summary>
+    /// <param name="code">The catalog code.</param>
+    /// <param name="example">An affected element to name in the message, or null.</param>
+    public void Add(string code, string? example) => Add(code, null, 1, example);
+
+    /// <summary>
+    ///     Creates the diagnostics, ordered by code and subject.
+    /// </summary>
+    /// <returns>One diagnostic per (code, subject).</returns>
+    public IReadOnlyList<SbomDiagnostic> ToList() =>
+        _entries
+            .OrderBy(e => e.Code, StringComparer.Ordinal)
+            .ThenBy(e => e.Subject, StringComparer.Ordinal)
+            .Select(e => DiagnosticCatalog.Create(e.Code, e.Describe(), null))
+            .ToList();
+
+    /// <summary>
+    ///     One aggregated finding.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="subject">The subject, or null.</param>
+    private sealed class Entry(string code, string? subject)
+    {
+        /// <summary>
+        ///     Gets the code.
+        /// </summary>
+        public string Code { get; } = code;
+
+        /// <summary>
+        ///     Gets the subject, or null.
+        /// </summary>
+        public string? Subject { get; } = subject;
+
+        /// <summary>
+        ///     Gets or sets the number of occurrences.
+        /// </summary>
+        public int Count { get; set; }
+
+        /// <summary>
+        ///     Gets the example element names.
+        /// </summary>
+        public List<string> Examples { get; } = [];
+
+        /// <summary>
+        ///     Describes the subject, the count and the examples.
+        /// </summary>
+        /// <returns>The detail text of the message.</returns>
+        public string Describe()
+        {
+            var text = Subject == null
+                ? string.Format(CultureInfo.InvariantCulture, "{0} occurrence(s)", Count)
+                : string.Format(CultureInfo.InvariantCulture, "{0} ({1} occurrence(s))", Subject, Count);
+            return Examples.Count == 0 ? text : text + ", for example " + string.Join(", ", Examples);
+        }
+    }
+}
