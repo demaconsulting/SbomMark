@@ -1,0 +1,38 @@
+---
+# Root requirements file - includes all system, unit, platform, and OTS requirements
+#
+# root-tags identifies the tags that mark root requirements for orphan detection.
+# Any requirement not tracing (via parent/child links) to a requirement tagged with
+# one of these tags is reported as an orphan by:
+#   dotnet reqstream --requirements requirements.yaml --enforce
+root-tags: [system, quality]
+includes:
+  - docs/reqstream/quality.yaml
+  - docs/reqstream/template-dot-net-tool.yaml
+  - docs/reqstream/template-dot-net-tool/program.yaml
+  - docs/reqstream/template-dot-net-tool/cli.yaml
+  - docs/reqstream/template-dot-net-tool/cli/context.yaml
+  - docs/reqstream/template-dot-net-tool/cli/help-command.yaml
+  - docs/reqstream/template-dot-net-tool/self-test.yaml
+  - docs/reqstream/template-dot-net-tool/self-test/validation.yaml
+  - docs/reqstream/template-dot-net-tool/utilities.yaml
+  - docs/reqstream/template-dot-net-tool/utilities/path-helpers.yaml
+  - docs/reqstream/template-dot-net-tool/platform-requirements.yaml
+  - docs/reqstream/ots/help-cards.yaml
+  - docs/reqstream/ots/test-results.yaml
+  - docs/reqstream/ots/tools/xunit.yaml
+  - docs/reqstream/ots/tools/reqstream.yaml
+  - docs/reqstream/ots/tools/buildmark.yaml
+  - docs/reqstream/ots/tools/versionmark.yaml
+  - docs/reqstream/ots/tools/sarifmark.yaml
+  - docs/reqstream/ots/tools/sonarmark.yaml
+  - docs/reqstream/ots/tools/reviewmark.yaml
+  - docs/reqstream/ots/tools/pandoc.yaml
+  - docs/reqstream/ots/tools/weasyprint.yaml
+  - docs/reqstream/ots/tools/fileassert.yaml
+  - docs/reqstream/ots/tools/sysml2tools.yaml
+  - docs/reqstream/ots/tools/yamllint.yaml
+  - docs/reqstream/ots/tools/textlint.yaml
+  - docs/reqstream/ots/tools/lintmark.yaml
+  - docs/reqstream/ots/tools/canvasnet.yaml
+  - docs/reqstream/ots/tools/sonarscanner.yaml
