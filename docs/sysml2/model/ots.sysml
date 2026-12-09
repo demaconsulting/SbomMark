@@ -8,7 +8,6 @@ package OtsDependencies {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/cyclonedx-core.md");
-            requirementFiles = ("docs/reqstream/ots/cyclonedx-core.yaml");
         }
     }
 
@@ -17,7 +16,6 @@ package OtsDependencies {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/cyclonedx-spdx.md");
-            requirementFiles = ("docs/reqstream/ots/cyclonedx-spdx.yaml");
         }
     }
 
@@ -26,7 +24,6 @@ package OtsDependencies {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/yamldotnet.md");
-            requirementFiles = ("docs/reqstream/ots/yamldotnet.yaml");
         }
     }
 
@@ -35,7 +32,6 @@ package OtsDependencies {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/polyfill.md");
-            requirementFiles = ("docs/reqstream/ots/polyfill.yaml");
         }
     }
 

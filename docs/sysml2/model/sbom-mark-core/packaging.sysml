@@ -6,7 +6,6 @@ package SbomMarkCore_PackagingSubsystem {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/sbom-mark-core/packaging.md");
-            requirementFiles = ("docs/reqstream/sbom-mark-core/packaging.yaml");
         }
     }
 }

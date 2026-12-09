@@ -136,8 +136,9 @@ OTS items have integration/usage design documentation parallel to system folders
 Review-sets: defined in `.reviewmark.yaml`
 
 Subsystems and units that are designed but not yet implemented (the eight subsystems of SbomMarkCore and the Commands
-subsystem of SbomMarkTool) have requirements and design documents now; their verification design, source, tests and
-unit documents are added by the implementing pull requests listed in `ROADMAP.md`.
+subsystem of SbomMarkTool) have design documents now. Their requirements are introduced phase by phase, with the
+implementation and the tests that prove them (see the roadmap in `ROADMAP.md`, which lists the requirement groups of
+each pull request); their verification design, source, tests and unit documents arrive in the same pull requests.
 
 ## References
 

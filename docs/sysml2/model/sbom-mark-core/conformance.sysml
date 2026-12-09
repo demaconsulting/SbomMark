@@ -6,7 +6,6 @@ package SbomMarkCore_ConformanceSubsystem {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/sbom-mark-core/conformance.md");
-            requirementFiles = ("docs/reqstream/sbom-mark-core/conformance.yaml");
         }
     }
 }

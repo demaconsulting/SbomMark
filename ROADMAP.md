@@ -6,6 +6,20 @@ model updates. The roadmap carries no dates.
 
 The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbering below continues from them.
 
+## Requirements by PR
+
+PR 2 holds the design only. Each requirement is introduced in the PR that implements and tests it, so that every
+requirement links to a passing test from the day it exists: the requirements of a capability arrive together with its
+code and tests, and the requirements that the PR's design covers are listed under it below. Subsystem requirements
+decompose system requirements, and OTS requirements are linked from the requirement of the item that uses them.
+
+Notes:
+
+- The scaffold requirement `SbomMarkCore-System-Package` (`netstandard2.0` and `net8.0` or later) is left as it is
+  until PR 3 revises it with the new target frameworks.
+- The scaffold requirement `SbomMarkMsbuild-System-Package` and the other MSBuild layout requirements (task assemblies
+  in `tools/netstandard2.0/`) are left as they are until PR 6 revises them with the out-of-process tool.
+
 ---
 
 ## Phase 3: Core Library
@@ -21,6 +35,10 @@ The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbe
 - The first public API (`SbomDocument`, `ComponentInfo`, diagnostics), tracked by the public API analyzer.
 - Core targets `netstandard2.0`, `net10.0` and `net11.0`, with a `net481` test leg on Windows.
 - Validators in CI: `pyspdxtools`, the official CycloneDX 1.6 schema, and `sbomqs` as a downstream consumer.
+- Requirements introduced: Core formats and documents (write CycloneDX and SPDX, native formats, read foreign SBOMs,
+  reject unsupported input, report dropped data, deterministic documents, package identity, BSI fields in the writers,
+  public API view, streams, target frameworks); the Api, Model and Formats subsystems; the CycloneDX.Core,
+  CycloneDX.Spdx and Polyfill OTS requirements; the validator and consumer tool requirements and their quality root.
 
 ### PR 4: Foreign round trip and revision
 
@@ -28,6 +46,8 @@ The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbe
 - The canonical revision digest and the revision identity rules, including no-op saves and signature removal.
 - Version upgrades (SPDX 2.2 to 2.3, CycloneDX 1.4, 1.5 and 1.7 to 1.6) as revisions.
 - CycloneDX 1.7 reading, with 1.7-only data reported.
+- Requirements introduced: same-format round trip, revision identity and signature invalidation; the extension bag,
+  revision digest, source relationship type and version upgrade requirements of the Model and Formats subsystems.
 
 ---
 
@@ -41,6 +61,10 @@ The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbe
 - The tool command `generate` for a `.nupkg` (loose files), response files, MSBuild diagnostics, the standard DEMA
   features and the first self-validation tests.
 - `THIRD-PARTY-NOTICES.txt` in the tool package.
+- Requirements introduced: Core generation (nupkg SBOM, payload hashes and scope, offline, dependency classification,
+  NTIA elements, completeness, input authority, concluded license basis, BSI field population); the Generation
+  subsystem and generator inputs; the tool `generate`, self-validation, MSBuild diagnostic format and response file
+  requirements, and the Commands requirements for generate and diagnostics.
 
 ### PR 6: MSBuild embedding
 
@@ -49,12 +73,18 @@ The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbe
   incremental build, migration and BSI properties, sidecar copies and third-party notices.
 - Package tests against a local feed, including signing and verification after embedding, and consumption by a
   restoring project.
+- Requirements introduced: Core embedding and the Packaging subsystem; the MSBuild requirements (generate on pack,
+  project styles, pack output authority, migration properties, BSI inputs, diagnostics, incremental build, signing
+  compatibility, no dependency flow, third-party notices) with the third-party notices quality root. The scaffold
+  package layout requirement is revised here.
 
 ### PR 7: Decoration
 
 - Decoration file schema v1 with the strict YAML profile and variables.
 - The decoration engine, `SbomDocument.Apply`, the MSBuild properties and `generate --decoration`.
 - A PandocTool-shaped package test for bundled third-party binaries.
+- Requirements introduced: apply decoration and the versioned decoration schema; the Decoration subsystem; the
+  YamlDotNet OTS requirement; the MSBuild decoration file requirement.
 
 ---
 
@@ -66,6 +96,8 @@ The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbe
   and the license policy.
 - The `check` command and `SbomDocument.Check`.
 - Aggregated generation-time conformance diagnostics, surfaced as MSBuild warnings.
+- Requirements introduced: BSI conformance at generation and the check profiles; the Conformance subsystem; the MSBuild
+  conformance diagnostics requirement; the tool `check` requirements.
 
 ### PR 9: `report`, `verify` and `extract`, then the pilot alpha
 
@@ -74,6 +106,8 @@ The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbe
 - Folder and project generation.
 - Alpha gate: the CI validators and the post-embedding package-consumption tests are green on Windows and Linux, then
   `0.1.0-alpha.1` is published for the pilots.
+- Requirements introduced: folder SBOM generation, sidecar extraction, package verification and the Markdown report;
+  the Reporting subsystem; the tool `report`, `verify` and `extract` requirements.
 
 ---
 
@@ -86,6 +120,7 @@ The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbe
   install of the SBOMs.
 - Windows-only tests that compare an administrative install with the SBOM. Fallback evidence, if needed, is labeled
   as such.
+- Requirements introduced: the MSBuild requirement for MSI generation.
 
 ---
 
@@ -107,6 +142,7 @@ One pilot SBOM is also imported into Dependency-Track, and the result recorded.
 - The user guide and the migration guide (Microsoft targets, SpdxTool workflows).
 - Dogfooding: the released packages of SbomMark carry SBOMs generated by the pinned alpha.
 - API reference documentation generated by ApiMark, release notes, then the beta.
+- Requirements introduced: the MSBuild dogfooding requirement.
 
 ---
 

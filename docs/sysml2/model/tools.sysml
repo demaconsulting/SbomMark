@@ -131,7 +131,6 @@ package OtsTools {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/tools/sbomqs.md");
-            requirementFiles = ("docs/reqstream/ots/tools/sbomqs.yaml");
         }
     }
 
@@ -140,7 +139,6 @@ package OtsTools {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/tools/spdx-tools.md");
-            requirementFiles = ("docs/reqstream/ots/tools/spdx-tools.yaml");
         }
     }
 

@@ -6,7 +6,6 @@ package SbomMarkCore_FormatsSubsystem {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/sbom-mark-core/formats.md");
-            requirementFiles = ("docs/reqstream/sbom-mark-core/formats.yaml");
         }
     }
 }

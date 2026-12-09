@@ -6,7 +6,6 @@ package SbomMarkCore_GenerationSubsystem {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/sbom-mark-core/generation.md");
-            requirementFiles = ("docs/reqstream/sbom-mark-core/generation.yaml");
         }
     }
 }

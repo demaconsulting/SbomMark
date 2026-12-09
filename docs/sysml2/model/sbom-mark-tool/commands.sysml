@@ -6,7 +6,6 @@ package SbomMarkTool_CommandsSubsystem {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/sbom-mark-tool/commands.md");
-            requirementFiles = ("docs/reqstream/sbom-mark-tool/commands.yaml");
         }
     }
 }

@@ -6,7 +6,6 @@ package SbomMarkCore_ApiSubsystem {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/sbom-mark-core/api.md");
-            requirementFiles = ("docs/reqstream/sbom-mark-core/api.yaml");
         }
     }
 }

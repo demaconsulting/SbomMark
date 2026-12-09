@@ -94,7 +94,6 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
-      - "docs/reqstream/sbom-mark-core/api.yaml"
       - "docs/design/sbom-mark-core/api.md"
 
   - id: SbomMarkCore-Model
@@ -103,7 +102,6 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
-      - "docs/reqstream/sbom-mark-core/model.yaml"
       - "docs/design/sbom-mark-core/model.md"
 
   - id: SbomMarkCore-Formats
@@ -112,7 +110,6 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
-      - "docs/reqstream/sbom-mark-core/formats.yaml"
       - "docs/design/sbom-mark-core/formats.md"
 
   - id: SbomMarkCore-Generation
@@ -121,7 +118,6 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
-      - "docs/reqstream/sbom-mark-core/generation.yaml"
       - "docs/design/sbom-mark-core/generation.md"
 
   - id: SbomMarkCore-Decoration
@@ -130,7 +126,6 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
-      - "docs/reqstream/sbom-mark-core/decoration.yaml"
       - "docs/design/sbom-mark-core/decoration.md"
 
   - id: SbomMarkCore-Packaging
@@ -139,7 +134,6 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
-      - "docs/reqstream/sbom-mark-core/packaging.yaml"
       - "docs/design/sbom-mark-core/packaging.md"
 
   - id: SbomMarkCore-Conformance
@@ -148,7 +142,6 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
-      - "docs/reqstream/sbom-mark-core/conformance.yaml"
       - "docs/design/sbom-mark-core/conformance.md"
 
   - id: SbomMarkCore-Reporting
@@ -157,7 +150,6 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
-      - "docs/reqstream/sbom-mark-core/reporting.yaml"
       - "docs/design/sbom-mark-core/reporting.md"
 
   # SbomMarkMsbuild - Specials
@@ -285,7 +277,6 @@ reviews:
       - docs/design/sbom-mark-tool.md
       - docs/reqstream/sbom-mark-tool.yaml
     paths:
-      - "docs/reqstream/sbom-mark-tool/commands.yaml"
       - "docs/design/sbom-mark-tool/commands.md"
 
   # SbomMarkTool - SelfTest
@@ -344,37 +335,31 @@ reviews:
   - id: OTS-CycloneDxCore
     title: Review that CycloneDX.Core Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/cyclonedx-core.yaml"
       - "docs/design/ots/cyclonedx-core.md"
 
   - id: OTS-CycloneDxSpdx
     title: Review that CycloneDX.Spdx Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/cyclonedx-spdx.yaml"
       - "docs/design/ots/cyclonedx-spdx.md"
 
   - id: OTS-YamlDotNet
     title: Review that YamlDotNet Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/yamldotnet.yaml"
       - "docs/design/ots/yamldotnet.md"
 
   - id: OTS-Polyfill
     title: Review that Polyfill Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/polyfill.yaml"
       - "docs/design/ots/polyfill.md"
 
   - id: OTS-SpdxTools
     title: Review that spdx-tools Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/tools/spdx-tools.yaml"
       - "docs/design/ots/tools/spdx-tools.md"
 
   - id: OTS-Sbomqs
     title: Review that sbomqs Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/tools/sbomqs.yaml"
       - "docs/design/ots/tools/sbomqs.md"
   - id: OTS-BuildMark
     title: Review that BuildMark Provides Required Functionality
