@@ -64,6 +64,11 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- Test fixtures (foreign, unsupported and golden SBOM files) are read from the output folder -->
+  <ItemGroup>
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Project References -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\DemaConsulting.SbomMark\DemaConsulting.SbomMark.csproj" />

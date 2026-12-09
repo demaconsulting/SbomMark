@@ -1,0 +1,227 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+namespace DemaConsulting.SbomMark.Model;
+
+/// <summary>
+///     A component of the neutral model: a package, application, library or other unit of software.
+/// </summary>
+/// <remarks>
+///     Mutable while the model is built. The fields are the union of what CycloneDX 1.6 and SPDX 2.3 carry for a
+///     component, including the BSI TR-03183-2 attributes (decision D22), so both writers produce their format from
+///     the same content.
+/// </remarks>
+internal sealed class Component
+{
+    /// <summary>
+    ///     Gets or sets the element key, unique across components and files (decision D27).
+    /// </summary>
+    /// <remarks>
+    ///     Generated keys are the canonical purl, <c>component:{name}@{version}</c> without a purl; loaded keys are the
+    ///     source <c>bom-ref</c> or SPDXID verbatim (decision D21).
+    /// </remarks>
+    public string Key { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets or sets the component kind.
+    /// </summary>
+    public ComponentKind Kind { get; set; } = ComponentKind.Library;
+
+    /// <summary>
+    ///     Gets or sets the group (namespace) of the component, or null.
+    /// </summary>
+    public string? Group { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the component name. Never empty in a canonical model.
+    /// </summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets or sets the component version, or null when unknown.
+    /// </summary>
+    public string? Version { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the supplier, or null for NOASSERTION.
+    /// </summary>
+    public Party? Supplier { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the manufacturer (the BSI component creator), or null when unknown.
+    /// </summary>
+    public Party? Manufacturer { get; set; }
+
+    /// <summary>
+    ///     Gets the originators (authors) of the component.
+    /// </summary>
+    public List<Party> Originators { get; } = [];
+
+    /// <summary>
+    ///     Gets or sets the package URL, or null.
+    /// </summary>
+    public string? Purl { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the CPE name, or null.
+    /// </summary>
+    public string? Cpe { get; set; }
+
+    /// <summary>
+    ///     Gets the content hashes (for NuGet packages, the SHA-512 of the package file).
+    /// </summary>
+    public ContentHashes Hashes { get; } = new();
+
+    /// <summary>
+    ///     Gets or sets the deployable form (BSI), or null when unknown.
+    /// </summary>
+    public DistributionRef? Distribution { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the source code repository address, or null.
+    /// </summary>
+    public string? SourceRepository { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the home page address, or null.
+    /// </summary>
+    public string? Homepage { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the description, or null.
+    /// </summary>
+    public string? Description { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the copyright text, or null.
+    /// </summary>
+    public string? Copyright { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the text of the component's NOTICE file, or null (decision D25).
+    /// </summary>
+    public string? NoticeText { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the file name of the deployable form (BSI <c>bsi:component:filename</c>, SPDX
+    ///     <c>packageFileName</c>), or null.
+    /// </summary>
+    public string? FileName { get; set; }
+
+    /// <summary>
+    ///     Gets the BSI classification (executable, archive, structured).
+    /// </summary>
+    public BsiClass Classification { get; } = new();
+
+    /// <summary>
+    ///     Gets or sets the declared (original) license.
+    /// </summary>
+    public LicenseValue DeclaredLicense { get; set; } = LicenseValue.NoAssertion;
+
+    /// <summary>
+    ///     Gets or sets the concluded (distribution) license. It is an expression only when
+    ///     <see cref="ConcludedProvenance"/> is set (decision D23).
+    /// </summary>
+    public LicenseValue ConcludedLicense { get; set; } = LicenseValue.NoAssertion;
+
+    /// <summary>
+    ///     Gets or sets the basis of the concluded license, or null when no conclusion was made.
+    /// </summary>
+    public LicenseProvenance? ConcludedProvenance { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the component's direct depends-on set is complete (decision D20).
+    /// </summary>
+    public Completeness DependencyCompleteness { get; set; } = Completeness.Unknown;
+
+    /// <summary>
+    ///     Gets or sets whether the component's contains set is complete (decision D20).
+    /// </summary>
+    public Completeness ContentCompleteness { get; set; } = Completeness.Unknown;
+
+    /// <summary>
+    ///     Gets the additional properties (<c>sbommark:*</c> and properties read through from a source), by name.
+    /// </summary>
+    public SortedDictionary<string, string> Properties { get; } = new(StringComparer.Ordinal);
+}
+
+/// <summary>
+///     A payload file of the neutral model.
+/// </summary>
+/// <remarks>
+///     The version, supplier and manufacturer of a file are those of its container and are resolved by the writers
+///     (decision D22).
+/// </remarks>
+internal sealed class FileEntry
+{
+    /// <summary>
+    ///     Gets or sets the element key, unique across components and files.
+    /// </summary>
+    public string Key { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets or sets the package-relative path, with <c>/</c> separators and no leading <c>./</c>.
+    /// </summary>
+    public string Path { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets the content hashes (generated files: SHA-1, SHA-256 and SHA-512).
+    /// </summary>
+    public ContentHashes Hashes { get; } = new();
+
+    /// <summary>
+    ///     Gets the content kinds of the file.
+    /// </summary>
+    public SortedSet<FileKind> Kinds { get; } = [];
+
+    /// <summary>
+    ///     Gets the BSI classification.
+    /// </summary>
+    public BsiClass Classification { get; } = new();
+
+    /// <summary>
+    ///     Gets or sets the concluded license of the file.
+    /// </summary>
+    public LicenseValue ConcludedLicense { get; set; } = LicenseValue.NoAssertion;
+
+    /// <summary>
+    ///     Gets or sets the copyright text, or null.
+    /// </summary>
+    public string? Copyright { get; set; }
+}
+
+/// <summary>
+///     A contains or depends-on edge between two elements of the model.
+/// </summary>
+/// <remarks>
+///     Immutable. Relationships are compared by (From, Kind, Scope, To) for the canonical order.
+/// </remarks>
+/// <param name="From">The key of the source element.</param>
+/// <param name="Kind">The relationship kind.</param>
+/// <param name="Scope">The dependency scope; null for contains (and for depends-on of unknown scope).</param>
+/// <param name="To">The key of the target element.</param>
+/// <param name="Comment">A free-text comment, or null.</param>
+internal sealed record Relationship(
+    string From,
+    RelationshipKind Kind,
+    DependencyScope? Scope,
+    string To,
+    string? Comment = null);

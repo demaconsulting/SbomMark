@@ -1,0 +1,291 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using System.Globalization;
+using System.Reflection;
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
+
+namespace DemaConsulting.SbomMark.Tests.Model;
+
+/// <summary>
+///     Declares the collection of tests that change the current culture, which must not run in parallel.
+/// </summary>
+[CollectionDefinition(ModelSubsystemTests.CultureCollection, DisableParallelization = true)]
+public sealed class CultureCollectionDefinition;
+
+/// <summary>
+///     Subsystem tests of the Model subsystem: the neutral model, its license expressions, identifiers, identity and
+///     canonical order working together.
+/// </summary>
+[Collection(CultureCollection)]
+public class ModelSubsystemTests
+{
+    /// <summary>
+    ///     The name of the collection of tests that change the current culture.
+    /// </summary>
+    public const string CultureCollection = "Culture";
+
+    /// <summary>
+    ///     Proves that describes, contains and depends-on relationships of each scope are held through
+    ///     canonicalization.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_DependsOn_EachScope_HeldThroughCanonicalization()
+    {
+        // Arrange: the full package, with runtime, development and build dependencies and a bundled component
+        var model = CorpusModels.FullPackage();
+
+        // Act: canonicalize and validate
+        ModelOrdering.Canonicalize(model);
+        var problems = model.Validate();
+
+        // Assert: every scope and the contains edges are present, and the model is valid
+        Assert.Empty(problems);
+        Assert.Equal("pkg:nuget/demaconsulting.sample@1.2.3", Assert.Single(model.DescribedKeys));
+        foreach (var scope in new[] { DependencyScope.Runtime, DependencyScope.Development, DependencyScope.Build })
+        {
+            Assert.Contains(model.Relationships, r => r.Kind == RelationshipKind.DependsOn && r.Scope == scope);
+        }
+
+        Assert.Contains(model.Relationships, r => r.Kind == RelationshipKind.Contains && model.Components.ContainsKey(r.To));
+        Assert.Contains(model.Relationships, r => r.Kind == RelationshipKind.Contains && model.Files.ContainsKey(r.To));
+    }
+
+    /// <summary>
+    ///     Proves that known-empty, unknown and incomplete dependency sets are held as distinct statements.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_Completeness_KnownEmptyAndUnknown_HeldDistinctly()
+    {
+        // Arrange: the full package, which has each completeness state
+        var model = CorpusModels.FullPackage();
+
+        // Act: canonicalize
+        ModelOrdering.Canonicalize(model);
+
+        // Assert: known-empty (complete, no dependencies), unknown and incomplete are distinct
+        var yaml = model.Components["pkg:nuget/yamldotnet@16.3.0"];
+        var xunit = model.Components["pkg:nuget/xunit.v3@4.0.3"];
+        var bundled = model.Components["pkg:nuget/bundled.tool@2.0.0"];
+        Assert.Equal(Completeness.Complete, yaml.DependencyCompleteness);
+        Assert.DoesNotContain(model.Relationships, r => r.From == yaml.Key && r.Kind == RelationshipKind.DependsOn);
+        Assert.Equal(Completeness.Unknown, xunit.DependencyCompleteness);
+        Assert.Equal(Completeness.Incomplete, bundled.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, bundled.ContentCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that the BSI attributes (creator and manufacturer contacts, file name, classification, deployable
+    ///     reference with hashes, source repository and license provenance) are held through canonicalization.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_BsiAttributes_AllSet_HeldThroughCanonicalization()
+    {
+        // Arrange: the BSI-attributed package
+        var model = CorpusModels.FullPackage();
+
+        // Act: canonicalize
+        ModelOrdering.Canonicalize(model);
+
+        // Assert: each BSI attribute is present
+        var subject = model.Subject!;
+        var creator = model.Creation.Organizations[0];
+        Assert.Equal("https://www.demaconsulting.com", creator.Url);
+        Assert.Equal("sbom@demaconsulting.com", creator.Email);
+        Assert.Equal("https://www.demaconsulting.com", subject.Manufacturer!.Url);
+        Assert.Equal("demaconsulting.sample.1.2.3.nupkg", subject.FileName);
+        Assert.Equal((false, true, true), (subject.Classification.Executable, subject.Classification.Archive, subject.Classification.Structured));
+        Assert.Equal("https://github.com/demaconsulting/Sample.git", subject.SourceRepository);
+        Assert.Equal(LicenseProvenance.FirstParty, subject.ConcludedProvenance);
+        var yaml = model.Components["pkg:nuget/yamldotnet@16.3.0"];
+        Assert.NotNull(yaml.Distribution!.Url);
+        Assert.NotNull(yaml.Distribution.Hashes[HashAlgorithmId.Sha512]);
+        Assert.All(model.Files.Values, f => Assert.Equal(3, f.Hashes.Count));
+    }
+
+    /// <summary>
+    ///     Proves that shuffled input gives the same canonical model and the same identity.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_Order_ShuffledInput_SameOutput()
+    {
+        // Arrange: the same content with reversed relationship and tool lists
+        var first = CorpusModels.FullPackage();
+        var second = CorpusModels.FullPackage();
+        second.Relationships.Reverse();
+        second.Creation.Tools.Insert(0, new ToolInfo { Name = "Another" });
+        first.Creation.Tools.Add(new ToolInfo { Name = "Another" });
+
+        // Act: canonicalize both and derive their identities
+        ModelOrdering.Canonicalize(first);
+        ModelOrdering.Canonicalize(second);
+
+        // Assert: the same order and the same identity
+        Assert.Equal(first.Relationships, second.Relationships);
+        Assert.Equal(first.Creation.Tools.Select(t => t.Name), second.Creation.Tools.Select(t => t.Name));
+        Assert.Equal(SbomIdentity.ForGenerated(first), SbomIdentity.ForGenerated(second));
+    }
+
+    /// <summary>
+    ///     Proves that the canonical order and the identity do not depend on the machine culture (the Turkish
+    ///     culture changes the case mapping of 'i').
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_Order_TurkishCulture_SameOutput()
+    {
+        // Arrange: a model canonicalized under the invariant culture
+        var invariant = CanonicalUnder(CultureInfo.InvariantCulture);
+
+        // Act: the same model canonicalized under the Turkish culture
+        var turkish = CanonicalUnder(new CultureInfo("tr-TR"));
+
+        // Assert: the same keys, order and identity
+        Assert.Equal(invariant.Components.Keys, turkish.Components.Keys);
+        Assert.Equal(invariant.Relationships, turkish.Relationships);
+        Assert.Equal(SbomIdentity.ForGenerated(invariant), SbomIdentity.ForGenerated(turkish));
+    }
+
+    /// <summary>
+    ///     Proves that an invalid license expression is rejected by the model.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_License_InvalidExpression_Rejected()
+    {
+        // Act: parse an expression with an unknown identifier and one with a syntax error
+        var unknown = LicenseValue.TryParse("MIT AND Unknown-License-1.0", out _, out var unknownError);
+        var syntax = LicenseValue.TryParse("MIT AND (Apache-2.0", out _, out _);
+
+        // Assert: both are rejected
+        Assert.False(unknown);
+        Assert.False(syntax);
+        Assert.NotNull(unknownError);
+    }
+
+    /// <summary>
+    ///     Proves that NOASSERTION and NONE stay distinct on a component.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_License_NoAssertionAndNone_Distinct()
+    {
+        // Arrange: one component without a determination and one without a license
+        var model = CorpusModels.Minimal("1.0.0");
+        var other = CorpusModels.AddPackage(model, "Unlicensed", "1.0.0", "Someone");
+        other.DeclaredLicense = LicenseValue.Parse("NONE");
+
+        // Act: canonicalize
+        ModelOrdering.Canonicalize(model);
+
+        // Assert: the two values are kept apart
+        Assert.Equal(LicenseValueKind.NoAssertion, model.Subject!.DeclaredLicense.Kind);
+        Assert.Equal(LicenseValueKind.None, other.DeclaredLicense.Kind);
+    }
+
+    /// <summary>
+    ///     Proves that NuGet ids that differ only in case become one component.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_Canonicalize_NuGetIdCaseVariants_OneComponent()
+    {
+        // Arrange: two case variants with keys of a foreign source
+        var model = CorpusModels.Minimal("1.0.0");
+        model.Components["ref-a"] = new Component { Key = "ref-a", Name = "Example.Json", Purl = "pkg:nuget/Example.Json@13.0.3" };
+        model.Components["ref-b"] = new Component { Key = "ref-b", Name = "example.json", Purl = "pkg:nuget/example.json@13.0.3" };
+
+        // Act: canonicalize
+        ModelOrdering.Canonicalize(model);
+
+        // Assert: one Example.Json component remains
+        Assert.Single(model.Components.Values, c => c.Name.Equals("Example.Json", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///     Proves that a github purl is canonicalized to lowercase.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_Purl_GithubMixedCase_Lowercased()
+    {
+        // Arrange: a component with a mixed-case github purl
+        var model = CorpusModels.Minimal("1.0.0");
+        var tool = CorpusModels.AddPackage(model, "Tool", "1.0.0", "Someone");
+        tool.Purl = "pkg:github/Example/Project@v2.0";
+
+        // Act: canonicalize
+        ModelOrdering.Canonicalize(model);
+
+        // Assert: the purl is lowercase
+        Assert.Equal("pkg:github/example/project@v2.0", tool.Purl);
+    }
+
+    /// <summary>
+    ///     Proves the architecture rule that the Model subsystem references no third-party library.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_Types_ReferenceNoThirdPartyTypes()
+    {
+        // Arrange: the types of the Model namespace
+        var assembly = typeof(SbomModel).Assembly;
+        var types = assembly.GetTypes().Where(t => t.Namespace == typeof(SbomModel).Namespace).ToList();
+
+        // Act: collect the assemblies of every field, property and method signature type
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
+                                   BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var referenced = types.SelectMany(t =>
+                t.GetFields(flags).Select(f => f.FieldType)
+                    .Concat(t.GetProperties(flags).Select(p => p.PropertyType))
+                    .Concat(t.GetMethods(flags).SelectMany(m => m.GetParameters().Select(p => p.ParameterType).Append(m.ReturnType))))
+            .SelectMany(t => t.IsGenericType ? t.GetGenericArguments().Append(t) : [t])
+            .Select(t => t.Assembly.GetName().Name ?? string.Empty)
+            .Distinct()
+            .ToList();
+
+        // Assert: only the core library and the framework are referenced
+        Assert.NotEmpty(types);
+        Assert.DoesNotContain(referenced, n => n.StartsWith("CycloneDX", StringComparison.Ordinal));
+        Assert.All(referenced, n => Assert.True(
+            n == assembly.GetName().Name || n is "mscorlib" or "netstandard" or "System" or "System.Private.CoreLib" ||
+            n.StartsWith("System.", StringComparison.Ordinal),
+            $"The Model subsystem references {n}"));
+    }
+
+    /// <summary>
+    ///     Builds and canonicalizes a model with mixed-case names under a culture.
+    /// </summary>
+    /// <param name="culture">The culture to run under.</param>
+    /// <returns>The canonical model.</returns>
+    private static SbomModel CanonicalUnder(CultureInfo culture)
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = culture;
+            var model = CorpusModels.FullPackage();
+            CorpusModels.AddPackage(model, "Iİıi.Package", "1.0.0-BETA-i", "Iİıi");
+            CorpusModels.AddPackage(model, "IIII.Package", "1.0.0", "IIII");
+            ModelOrdering.Canonicalize(model);
+            return model;
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+}
