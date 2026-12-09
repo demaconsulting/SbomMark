@@ -6,8 +6,11 @@
 
 SbomMarkTool is the command-line tool of SbomMark, delivered as the `DemaConsulting.SbomMark.Tool` .NET
 tool package with the command `sbommark`. It is structured as one system containing one top-level unit
-(`Program`) and three subsystems (`Cli`, `SelfTest`, `Utilities`). The SBOM commands are not
-implemented yet: the main function reports the SbomMarkCore version it uses.
+(`Program`) and four subsystems (`Cli`, `Commands`, `SelfTest`, `Utilities`). `Commands` holds the SBOM
+commands (`generate`, `check`, `report`, `verify` and `extract`), each a thin caller of the public API of
+SbomMarkCore; it is designed here and implemented from PR 5 to PR 9 (see the roadmap). In the scaffold the
+main function reports the SbomMarkCore version it uses. The tool is also the engine of the MSBuild extension:
+the MSBuild package bundles it and runs it out of process.
 
 ```mermaid
 flowchart TD
@@ -15,6 +18,13 @@ flowchart TD
     subgraph Cli
         Context
         HelpCommand
+    end
+    subgraph Commands
+        Generate
+        Check
+        Report
+        Verify
+        Extract
     end
     subgraph SelfTest
         Validation
@@ -24,6 +34,7 @@ flowchart TD
     end
     Program --> HelpCommand
     Program --> Context
+    Program --> Commands
     Program --> Validation
     Validation --> Program
     Validation --> PathHelpers
@@ -32,7 +43,8 @@ flowchart TD
 
 `Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the
 `help` command from the built-in help cards; otherwise it creates a `Context` from the `Cli`
-subsystem, dispatches to `Validation` when `--validate` is passed, and returns the exit code from
+subsystem, dispatches to `Validation` when `--validate` is passed, to the `Commands` subsystem when the first
+argument names an SBOM command, and returns the exit code from
 `Context`. `Validation` calls `Program.Run` recursively to exercise the tool during self-testing,
 and uses `PathHelpers` to construct safe temporary file paths. `Context` and `Validation` both
 use `PathHelpers` to create the folder of an output file before writing it.
@@ -65,6 +77,16 @@ use `PathHelpers` to create the folder of an output file before writing it.
   catalog.
 - *Constraints*: `help` must be the first argument. It is answered before the options are parsed,
   so `--silent` and `--log` do not apply and no banner is printed.
+
+**SBOM Commands**: The SBOM commands, answered by the `Commands` subsystem (planned; PR 5 to PR 9).
+
+- *Type*: CLI.
+- *Role*: Consumer (the host environment or the MSBuild extension invokes them).
+- *Contract*: The first argument names the command; the options of each command are listed in the design of
+  the `Commands` subsystem. Exit code 0 means pass, 1 means an error or a failed gate (decision D18), and
+  diagnostics are printed with their SBM codes, optionally in the MSBuild canonical format
+  (`--msbuild-diagnostics`). Arguments may also come from a response file (`@file`).
+- *Constraints*: The commands use only the public API of SbomMarkCore, and generation needs no network access.
 
 **Standard Output**: Normal program output written to `Console.Out`.
 
@@ -108,7 +130,9 @@ use `PathHelpers` to create the folder of an output file before writing it.
 ## Dependencies
 
 - **SbomMarkCore**: the core library, used through its public API only (no `InternalsVisibleTo`);
-  `Program` reads `SbomMarkLibrary.Version`. The tool package bundles it.
+  `Program` reads `SbomMarkLibrary.Version`, and the `Commands` subsystem calls the generator, the check, the
+  report, the verify and the extract capabilities. The tool package bundles it. The MSBuild extension in turn
+  bundles this tool (see *SbomMarkMsbuild*).
 - **DemaConsulting.TestResults**: provides `TestResults`, `TestResult`, and `TestOutcome` for
   accumulating self-validation results, and `TrxSerializer` and `JUnitSerializer`
   (`DemaConsulting.TestResults.IO`) for writing results files (see *TestResults*, the OTS
@@ -137,6 +161,8 @@ N/A - not a safety-classified software item.
      - `--help` flag → `PrintHelp(context)`, which ends with the pointer to the help command,
        then return.
      - `--validate` flag → `Validation.Run(context)`.
+     - An SBOM command as the first argument → the matching unit of the `Commands` subsystem, which reports
+       its diagnostics through the `Context`.
      - No flags → `RunToolLogic(context)`.
 5. `Program.Main` returns `context.ExitCode` (0 if no errors were reported, 1 otherwise). An
    expected failure that escapes to `Program.Main` (an argument, operation, file-system, or
@@ -146,6 +172,8 @@ N/A - not a safety-classified software item.
 ## Design Constraints
 
 - Platform: multi-targets net10.0 and net11.0 framework compatibility specifications on Windows, Linux, and macOS.
+- Bundling: the MSBuild extension ships a framework-dependent publish of this tool and runs it with `dotnet`, so the
+  tool must run from a package folder and must not rely on being installed as a .NET tool.
 - Threading: single-threaded console application; no shared mutable state between invocations.
 - Immutability: `Context` properties are set once at construction via `init` accessors and are
   read-only thereafter.

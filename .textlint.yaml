@@ -45,6 +45,24 @@ enableGlobDot: true
 # Project-specific technical terms and tool names
 words:
   - Dema
+  - acknowledgement
+  - cisa
+  - cyclonedx
+  - dogfood
+  - dogfooding
+  - Farlane
+  - infile
+  - noassertion
+  - onnx
+  - opensource
+  - pyspdxtools
+  - rels
+  - sbomqs
+  - sboms
+  - spdxid
+  - spdxids
+  - streebog
+  - yamldotnet
   - distinguishability
   - demaconsulting
   - lintmark

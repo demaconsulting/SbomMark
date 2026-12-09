@@ -14,8 +14,10 @@ package OtsTools {
         part reqStream : ReqStream;
         part reviewMark : ReviewMark;
         part sarifMark : SarifMark;
+        part sbomqs : Sbomqs;
         part sonarMark : SonarMark;
         part sonarScanner : SonarScanner;
+        part spdxTools : SpdxTools;
         part sysml2Tools : SysML2Tools;
         part textLint : TextLint;
         part versionMark : VersionMark;
@@ -121,6 +123,22 @@ package OtsTools {
             designFiles = ("docs/design/ots/tools/sonarscanner.md");
             verificationFiles = ("docs/verification/ots/tools/sonarscanner.md");
             requirementFiles = ("docs/reqstream/ots/tools/sonarscanner.yaml");
+        }
+    }
+
+    part def Sbomqs {
+        doc /* OTS tool: sbomqs, SBOM quality scoring tool that consumes the generated CycloneDX documents. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/sbomqs.md");
+        }
+    }
+
+    part def SpdxTools {
+        doc /* OTS tool: spdx-tools (pyspdxtools), the official validator of the generated SPDX documents. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/spdx-tools.md");
         }
     }
 

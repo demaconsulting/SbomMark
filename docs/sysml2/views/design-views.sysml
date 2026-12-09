@@ -32,6 +32,42 @@ package SbomMarkDesignViews {
         expose CliSubsystem;
     }
 
+    view CommandsView {
+        expose CommandsSubsystem;
+    }
+
+    view ApiView {
+        expose ApiSubsystem;
+    }
+
+    view ModelView {
+        expose ModelSubsystem;
+    }
+
+    view FormatsView {
+        expose FormatsSubsystem;
+    }
+
+    view GenerationView {
+        expose GenerationSubsystem;
+    }
+
+    view DecorationView {
+        expose DecorationSubsystem;
+    }
+
+    view PackagingView {
+        expose PackagingSubsystem;
+    }
+
+    view ConformanceView {
+        expose ConformanceSubsystem;
+    }
+
+    view ReportingView {
+        expose ReportingSubsystem;
+    }
+
     view SelfTestView {
         expose SelfTestSubsystem;
     }

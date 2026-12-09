@@ -1,0 +1,221 @@
+## Decoration
+
+![Decoration Structure](DecorationView.svg)
+
+### Overview
+
+The `Decoration` subsystem applies a decoration file to an SBOM model. A decoration states what cannot be derived from
+the build inputs: bundled third-party tools such as a Pandoc binary, corrected suppliers and manufacturers,
+conclusions about licenses, and extra relationships. It works on a generated model (see *Generation Design*) and on a
+loaded foreign model alike, so the same file can correct either.
+
+The subsystem is planned to hold two units, `DecorationFileReader` and `DecorationEngine`, documented under *Units*
+below until the implementing pull request (PR 7) adds a design file per unit. The file format is decision D3: YAML 1.2
+(JSON accepted) with a strict v1 profile, identified by `schema: sbommark-decoration/1`. `Decoration` is one of the two
+subsystems that reference YamlDotNet (the other is *Conformance*, for the license policy file).
+
+### Interfaces
+
+**SbomDecoration.Load and SbomDecoration.Parse**: Read and validate a decoration.
+
+- *Type*: In-process .NET static methods of the public API (PR 7).
+- *Role*: Provider.
+- *Contract*: `Load(path)` and `Load(path, variables)` read a file; `Parse(content, sourceName, variables)` reads
+  text. The `variables` dictionary supplies values for `${name}` references. The result is an `SbomDecoration` with a
+  `SchemaVersion` property.
+- *Constraints*: Reports SBM4001 to SBM4009 with the file, line and column. The schema version must be 1 (SBM4002).
+
+**SbomDocument.Apply**: Applies a decoration to a document.
+
+- *Type*: In-process .NET instance method of the public API (PR 7).
+- *Role*: Provider.
+- *Contract*: Accepts an `SbomDecoration`, changes the document's model as described in *Semantics*, and returns the
+  diagnostics. Applying a decoration is a revision of a loaded document (see *Model Design*).
+- *Constraints*: Idempotent: applying the same decoration twice gives the same result as applying it once.
+
+**SbomGenerationOptions.Decoration**: Applies a decoration during generation.
+
+- *Type*: Public .NET options property (PR 7).
+- *Role*: Provider.
+- *Contract*: When set, step 11 of the generation pipeline applies the decoration before the model is canonicalized
+  (see *Generation Design*).
+- *Constraints*: None beyond those of `Apply`.
+
+**Decoration diagnostics**: The codes that the subsystem reports. The Api subsystem's Diagnostic Catalog holds the
+complete catalog.
+
+- SBM4001: file not found, or invalid YAML (error).
+- SBM4002: unsupported schema version (error).
+- SBM4003: unknown key, or a forbidden YAML construct (error).
+- SBM4004: undefined variable (error).
+- SBM4005: unknown reference (error).
+- SBM4006: duplicate, including a component id collision (error).
+- SBM4007: override that matches nothing (warning).
+- SBM4008: glob that matches nothing (warning).
+- SBM4009: invalid value, including a non-canonical purl (error).
+
+### Design
+
+#### Parsing profile
+
+The reader accepts a strict subset of YAML [D3]:
+
+- The input is read as a YAML 1.2 node model; JSON is accepted.
+- Every scalar is a string, except the keys that the v1 schema types as boolean (only `true` and `false`) or integer
+  (`[0-9]+`). The YAML core schema is not applied, so `version: 1.10` stays `"1.10"` and `NO` is not `false`.
+- These constructs are rejected: duplicate keys, anchors and aliases, tags, merge keys (`<<`), complex keys, and more
+  than one document.
+- `${name}` is substituted inside the parsed scalar values before schema validation, so a variable can never inject
+  structure. `$${` escapes the substitution.
+- Errors carry the file, line and column (SBM4001 to SBM4009).
+- A JSON Schema, `sbommark-decoration-1.schema.json`, is published and embedded in the library.
+
+#### Schema v1
+
+```yaml
+schema: sbommark-decoration/1
+variables: { name: value }
+components:
+  - id: <local-id>                       # [a-z0-9-]+
+    name: <string>
+    version: <string>
+    kind: <kind>                         # application | library | framework | container | operating-system
+                                         # | device | device-driver | firmware | platform | archive | data | other
+    supplier: { organization|person: <name>, email: <addr>, url: <url> } | unknown
+    manufacturer: { organization|person: <name>, email: <addr>, url: <url> }
+    originator: { … }
+    license: <SPDX expression>           # declared
+    concluded-license: <SPDX expression> # provenance "decoration"
+    license-text: <string>               # required with a LicenseRef- license
+    copyright, description, homepage, download, source: <url>
+    purl: <purl>                         # canonicalized per type [D27]
+    cpe: <CPE 2.3>
+    hashes: { sha256: <hex>, sha512: <hex> }
+    filename: <string>                   # bsi:component:filename (default: derived)
+    dependencies-complete: true|false    # default: unknown completeness [D20]
+    files: [ <glob> ]                    # payload paths this component contains
+overrides:
+  - match: { purl: <purl> } | { name: <glob>, version: <exact> }
+    supplier: { … } | unknown
+    manufacturer: { … }
+    license: <expr>
+    concluded-license: <expr>
+    dependencies-complete: true|false
+relationships:
+  - from: subject|<id>|purl:<purl>
+    type: contains|depends-on
+    scope: runtime|development|build
+    to: <subject|id|purl:purl>
+    comment: <string>
+```
+
+The file is validated against the embedded JSON Schema. In the `relationships` entries, `from` and `to` take the same
+reference forms.
+
+#### Semantics
+
+`DecorationEngine` applies a decoration in this order:
+
+1. Expand the variables.
+2. Add the components. A collision with an existing component gives SBM4006.
+3. Apply the `files` globs. The globs are case-sensitive, and the matched payload files move from the subject to the
+   component. A component with `files` also gets *contains* from the subject. A glob that matches no file gives
+   SBM4008.
+4. Apply the overrides. An override that matches nothing gives SBM4007. A `purl` match also matches build-only
+   components, and an override can reclassify a component, so a decoration can promote a source generator or weaver
+   that SbomMark cannot detect to shipped [D6]. When `IncludeBuildDependencies` is off, a `purl` match still reaches
+   the build-only packages that generation left out.
+5. Add the relationships.
+
+The operation is idempotent. Provenance of a concluded license that a decoration sets is `decoration`, and a
+`concluded-license` is the basis that D23 allows for third-party components. Components that a decoration adds have
+Unknown dependency completeness unless they declare `dependencies-complete: true` [D20]. Glob matching uses FileScope
+if it has shipped, and otherwise a matcher with the documented semantics (case-sensitive).
+
+#### PandocTool example
+
+PandocTool packs a bundled Pandoc binary with `NuspecFile`. The example describes the Pandoc binary, the wrapper that
+launches it, and the .NET SDK that packages it. In a CI build, the variables come from
+`-p:SbomMarkVariables="pandoc-version=<version>;wrapper-version=<version>;dotnet-sdk-version=<version>"`.
+
+```yaml
+schema: sbommark-decoration/1
+variables:
+  pandoc-version: "0.0.0"
+  wrapper-version: "0.0.0"
+  dotnet-sdk-version: "0.0.0"
+components:
+  - id: pandoc
+    name: Pandoc
+    version: ${pandoc-version}
+    kind: application
+    supplier: { person: John MacFarlane, url: https://pandoc.org/ }
+    manufacturer: { person: John MacFarlane, url: https://pandoc.org/ }
+    license: GPL-2.0-or-later
+    concluded-license: GPL-2.0-or-later
+    copyright: "Copyright (C) 2006-2024 John MacFarlane <jgm at berkeley dot edu>"
+    description: Universal markup converter
+    homepage: https://pandoc.org/
+    download: https://github.com/jgm/pandoc/releases/tag/${pandoc-version}
+    source: https://github.com/jgm/pandoc
+    purl: pkg:github/jgm/pandoc@${pandoc-version}
+    dependencies-complete: false
+    files: [ win-x64/**, linux-x64/** ]
+  - id: dotnet-tool-wrapper
+    name: DemaConsulting.DotnetToolWrapper
+    version: ${wrapper-version}
+    kind: application
+    supplier: { organization: DEMA Consulting, url: https://github.com/demaconsulting }
+    manufacturer:
+      organization: DEMA Consulting
+      url: https://github.com/demaconsulting/DotnetToolWrapper
+    license: MIT
+    concluded-license: MIT
+    purl: pkg:github/demaconsulting/dotnettoolwrapper@${wrapper-version}
+    dependencies-complete: true
+    files: [ "tools/*/any/DemaConsulting.DotnetToolWrapper.*" ]
+  - id: dotnet-sdk
+    name: .NET SDK
+    version: ${dotnet-sdk-version}
+    kind: application
+    supplier: { organization: Microsoft Corporation, url: https://dotnet.microsoft.com/ }
+    license: MIT
+    purl: pkg:generic/dotnet-sdk@${dotnet-sdk-version}
+relationships:
+  - from: subject
+    type: depends-on
+    scope: runtime
+    to: pandoc
+    comment: The wrapper launches the bundled Pandoc
+  - from: subject
+    type: depends-on
+    scope: build
+    to: dotnet-sdk
+    comment: Used to package DemaConsulting.PandocTool
+overrides:
+  - match: { name: "Microsoft.*" }
+    supplier: { organization: Microsoft Corporation }
+```
+
+The result in each format:
+
+- *SPDX*: Pandoc and the wrapper are packages with `hasFiles` and `CONTAINS` from the subject. Pandoc also has
+  `DEPENDS_ON` (it is not complete, so `Pandoc DEPENDS_ON NOASSERTION` is written to say that its dependencies are
+  unknown). The SDK has `BUILD_TOOL_OF`.
+- *CycloneDX*: Pandoc and the wrapper are top-level components, with their `file` components nested inside them, listed
+  in the subject's `dependsOn` and in an `assemblies` composition. Pandoc is in an `unknown` dependencies composition.
+  The SDK has `scope: excluded`.
+- Pandoc is GPL-2.0-or-later. An earlier SpdxTool workflow said GPL-2.0-only.
+
+#### Units
+
+The units are planned and get their own design files in PR 7.
+
+- **DecorationFileReader**: parses the YAML or JSON text into the node model with source marks, enforces the strict
+  profile (scalar typing, the rejected constructs), substitutes the variables inside parsed scalars, validates the
+  result against the embedded JSON Schema, canonicalizes purls per type [D27], and produces an `SbomDecoration`. It
+  reports SBM4001 to SBM4005 and SBM4009 with file, line and column.
+- **DecorationEngine**: applies a parsed decoration to a model in the order of *Semantics*: components, `files` globs,
+  overrides (including reclassification and build-only candidates), and relationships. It sets the provenance
+  `decoration` and the
+  completeness, keeps the operation idempotent, and reports SBM4006 to SBM4008.

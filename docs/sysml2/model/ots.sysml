@@ -3,6 +3,38 @@ package OtsDependencies {
 
     doc /* Off-the-shelf (OTS) runtime dependencies used by SbomMark. */
 
+    part def CycloneDxCore {
+        doc /* OTS: CycloneDX.Core, CycloneDX object model, JSON serializer and schema validator. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/cyclonedx-core.md");
+        }
+    }
+
+    part def CycloneDxSpdx {
+        doc /* OTS: CycloneDX.Spdx, SPDX 2.3 object model and JSON serializer. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/cyclonedx-spdx.md");
+        }
+    }
+
+    part def YamlDotNet {
+        doc /* OTS: YamlDotNet, YAML parser with a node model that has source marks. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/yamldotnet.md");
+        }
+    }
+
+    part def Polyfill {
+        doc /* OTS: Polyfill, source-only language support compiled into the netstandard2.0 assembly of SbomMarkCore. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/polyfill.md");
+        }
+    }
+
     part def HelpCards {
         doc /* OTS: DemaConsulting.HelpCards. */
 
