@@ -87,3 +87,18 @@ tools:
   sysml2tools:
     command: dotnet tool list
     regex: '(?i)demaconsulting\.sysml2tools\.tool\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
+
+  # spdx-tools (pyspdxtools), installed by build.ps1 -Validators into .validators/venv (Linux CI job)
+  pyspdxtools:
+    command: .validators/venv/bin/python -m pip show spdx-tools
+    regex: '(?m)^Version:\s*(?<version>\d+\.\d+\.\d+)'
+
+  # Python jsonschema, installed by build.ps1 -Validators into .validators/venv (Linux CI job)
+  jsonschema:
+    command: .validators/venv/bin/python -m pip show jsonschema
+    regex: '(?m)^Version:\s*(?<version>\d+\.\d+\.\d+)'
+
+  # sbomqs, downloaded by build.ps1 -Validators into .validators/sbomqs (Linux CI job)
+  sbomqs:
+    command: .validators/sbomqs/sbomqs version
+    regex: 'GitVersion:\s*v(?<version>\d+\.\d+\.\d+)'

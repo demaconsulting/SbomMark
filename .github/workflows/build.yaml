@@ -247,6 +247,38 @@ jobs:
           --results artifacts/fileassert-package-${{ matrix.os }}.trx
           package
 
+      # The SBOM validators run on Ubuntu only: the core library tests export the SBOM corpus, which pyspdxtools, the
+      # official CycloneDX 1.6 schema and sbomqs then check (build.ps1 -Validators). The build is incremental with the
+      # same version, so the packed packages are not changed.
+      - name: Setup Python
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Validate generated SBOMs
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: pwsh
+        run: ./build.ps1 -Project DemaConsulting.SbomMark.Tests -Validators -Property "Version=$env:VERSION"
+
+      - name: Capture validator versions
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: >
+          dotnet versionmark --capture --job-id "validators"
+          --output "artifacts/versionmark-validators.json" --
+          pyspdxtools jsonschema sbomqs
+
+      # FileAssert checks the validator logs (OTS evidence for spdx-tools, jsonschema and sbomqs)
+      - name: Assert SBOM validation with FileAssert
+        if: matrix.os == 'ubuntu-latest'
+        run: >
+          dotnet fileassert
+          --results artifacts/fileassert-validators.trx
+          validators
+
       - name: Collect packages
         shell: bash
         run: |

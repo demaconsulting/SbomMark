@@ -82,6 +82,9 @@ __pycache__/
 *$py.class
 .venv/
 
+# SBOM validator tools installed by build.ps1 -Validators
+.validators/
+
 # Generated documentation
 **/generated/
 

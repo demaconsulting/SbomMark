@@ -18,6 +18,7 @@ ignore: |
   **/.git/**
   **/node_modules/**
   **/.venv/**
+  **/.validators/**
   **/thirdparty/**
   **/third-party/**
   **/3rd-party/**

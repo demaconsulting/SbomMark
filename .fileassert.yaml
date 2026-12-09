@@ -1,13 +1,15 @@
 ---
 # FileAssert document validation tests for SbomMark.
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
-# Tags: sonarscanner, package, build-notes, code-quality, code-review, design, verification, user-guide,
+# Tags: sonarscanner, package, validators, build-notes, code-quality, code-review, design, verification, user-guide,
 # requirements.
 #
 # NOTE: the sonarscanner test runs in the build job after the SonarScanner 'end' step and
 # provides the OTS evidence for SonarScanner, which has no self-validation.
 # NOTE: the package tests run in the build job after 'dotnet pack' and check the layout of the
 # three packages; they are the evidence for the package requirements of the three systems.
+# NOTE: the validators tests run in the Ubuntu build job after 'build.ps1 -Validators' and check its logs; they are the
+# OTS evidence for spdx-tools, the Python jsonschema package and sbomqs.
 # NOTE: build-notes through user-guide tests provide OTS evidence for Pandoc and WeasyPrint
 # and run before ReqStream. The requirements tests run after ReqStream and validate the
 # final outputs, but do not contribute to OTS requirements evidence.
@@ -35,6 +37,18 @@ tests:
         count: 1
         zip:
           files:
+            - pattern: "DemaConsulting.SbomMark.nuspec"
+              min: 1
+              max: 1
+              text:
+                - contains: "id=\"CycloneDX.Core\""
+                - contains: "id=\"CycloneDX.Spdx\""
+                - does-not-contain: "Polyfill"
+            - pattern: "THIRD-PARTY-NOTICES.md"
+              min: 1
+              max: 1
+              text:
+                - contains: "Polyfill"
             - pattern: "lib/netstandard2.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
@@ -91,6 +105,9 @@ tests:
               max: 1
             - pattern: "lib/**"
               max: 0
+            - pattern: "THIRD-PARTY-NOTICES.md"
+              min: 1
+              max: 1
             - pattern: "README.md"
               min: 1
               max: 1
@@ -128,12 +145,56 @@ tests:
             - pattern: "tools/net11.0/any/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
+            - pattern: "THIRD-PARTY-NOTICES.md"
+              min: 1
+              max: 1
+              text:
+                - contains: "CycloneDX"
+                - contains: "Apache License"
             - pattern: "README.md"
               min: 1
               max: 1
             - pattern: "_manifest/spdx_2.2/manifest.spdx.json"
               min: 1
               max: 1
+
+  # --- SBOM VALIDATORS ---
+  # Evidence of 'build.ps1 -Validators': each log lists every exported corpus document and ends with its summary.
+
+  - name: SpdxTools_Corpus_Validated
+    description: "pyspdxtools validated every exported SPDX document and rejected the negative control"
+    tags: [validators]
+    files:
+      - pattern: "artifacts/validators/pyspdxtools.log"
+        count: 1
+        text:
+          - contains: "Summary: "
+          - contains: " documents checked, 0 failed"
+          - contains: "Negative control rejected"
+          - does-not-contain: "FAIL "
+
+  - name: PythonJsonSchema_Corpus_Validated
+    description: "The official CycloneDX 1.6 schema accepted every exported CycloneDX document and rejected the control"
+    tags: [validators]
+    files:
+      - pattern: "artifacts/validators/cyclonedx-schema.log"
+        count: 1
+        text:
+          - contains: "Summary: "
+          - contains: " documents checked, 0 failed"
+          - contains: "Negative control rejected"
+          - does-not-contain: "FAIL "
+
+  - name: Sbomqs_Corpus_Consumed
+    description: "sbomqs read every exported CycloneDX document as CycloneDX 1.6 with its components"
+    tags: [validators]
+    files:
+      - pattern: "artifacts/validators/sbomqs.log"
+        count: 1
+        text:
+          - contains: "Summary: "
+          - contains: " documents checked, 0 failed"
+          - does-not-contain: "FAIL "
 
   # --- BUILD NOTES ---
 
