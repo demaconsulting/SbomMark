@@ -25,6 +25,7 @@ sections:
           Studio and the .NET SDK MSBuild.
         tests:
           - SbomMarkMsbuild_Package_Layout
+          - SbomMarkMsbuild_NuGetPackage_TransitiveConsumer_RunsSbomMarkTask
 
       - id: SbomMarkMsbuild-System-PackHook
         title: >-

@@ -1,5 +1,6 @@
 package SbomMarkMsbuild_SbomMarkTask {
     private import SoftwareItemMetadata::*;
+    private import SbomMarkCore_SbomMarkLibrary::*;
 
     part def SbomMarkTask {
         doc /* MSBuild task that generates the SBOMs of a project during dotnet pack; a placeholder in the scaffold. */
@@ -12,4 +13,6 @@ package SbomMarkMsbuild_SbomMarkTask {
             requirementFiles = ("docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml");
         }
     }
+
+    dependency SbomMarkTask to SbomMarkLibrary;
 }

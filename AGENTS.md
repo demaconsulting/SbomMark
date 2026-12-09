@@ -19,7 +19,7 @@
   users need .NET 10 or later
 - **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`): `test/SbomMark.Core.Tests/`
   (`net481` on Windows, `net8.0` to `net11.0`), `test/SbomMark.MSBuild.Tests/` and `test/SbomMark.Tool.Tests/`
-  (`net10.0` and `net11.0`), and `test/SbomMark.MSBuild.PackageTests/` (`net10.0`), which packs a sample project
+  (`net10.0` and `net11.0`), and `test/SbomMark.MSBuild.PackageTests/` (`net10.0`), which packs the sample projects
   under `Fixtures/` against the packed MSBuild extension (`build.ps1` packs it into `test/packages/` first); in the
   tool tests, `IntegrationTests.cs` holds the system tests, `{Subsystem}/{Subsystem}SubsystemTests.cs` the subsystem
   tests, and `{Subsystem}/{Unit}Tests.cs` and `ProgramTests.cs` the unit tests

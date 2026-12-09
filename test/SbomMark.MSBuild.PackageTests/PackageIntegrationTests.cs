@@ -27,7 +27,8 @@ namespace SbomMark.MSBuild.PackageTests;
 ///     <c>dotnet pack</c> of a sample project.
 /// </summary>
 /// <remarks>
-///     These tests exercise the package as a consumer gets it: NuGet restores it, imports its props and targets,
+///     These tests exercise the package as a consumer gets it: NuGet restores it, imports its props and targets
+///     (from <c>build/</c> for a direct reference and from <c>buildTransitive/</c> through a project reference),
 ///     and loads the task and the core library from <c>tools/netstandard2.0/</c>. They are the only tests that
 ///     catch a wrong path inside the package.
 ///
@@ -43,7 +44,7 @@ public class PackageIntegrationTests
     private const string PackageId = "DemaConsulting.SbomMark.MSBuild";
 
     /// <summary>
-    ///     Message the placeholder task logs for the sample project.
+    ///     Message the placeholder task logs for the direct sample project.
     /// </summary>
     private const string NotImplementedMessage = "SBOM generation for 'SampleLib' is not implemented yet.";
 
@@ -56,7 +57,7 @@ public class PackageIntegrationTests
     {
         // Arrange: a copy of the sample project that references the package under test
         var packagesDir = SkipIfPackageAbsent();
-        RunInIsolation(packagesDir, workDir =>
+        RunInIsolation(packagesDir, "Direct", workDir =>
         {
             // Act: pack the sample project
             var result = RunDotnet(workDir, "pack", "SampleLib.csproj", "--configuration", "Release", "--output", "pkg");
@@ -76,7 +77,7 @@ public class PackageIntegrationTests
     {
         // Arrange: a copy of the sample project that references the package under test
         var packagesDir = SkipIfPackageAbsent();
-        RunInIsolation(packagesDir, workDir =>
+        RunInIsolation(packagesDir, "Direct", workDir =>
         {
             // Act: pack the sample project with SbomMark turned off
             var result = RunDotnet(
@@ -86,6 +87,30 @@ public class PackageIntegrationTests
             // Assert: the pack succeeds without running the task
             Assert.True(result.ExitCode == 0, $"dotnet pack failed (exit {result.ExitCode}).\n{result.Output}");
             Assert.DoesNotContain(NotImplementedMessage, result.Output);
+        });
+    }
+
+    /// <summary>
+    ///     Proves that a project that gets the package only through a project reference imports the package's
+    ///     buildTransitive props and targets, which run the SbomMark task when the project is packed.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_NuGetPackage_TransitiveConsumer_RunsSbomMarkTask()
+    {
+        // Arrange: SampleApp references SampleLib, which references the package under test
+        var packagesDir = SkipIfPackageAbsent();
+        RunInIsolation(packagesDir, "Transitive", workDir =>
+        {
+            // Act: pack SampleApp
+            var appDir = Path.Join(workDir, "SampleApp");
+            var result = RunDotnet(appDir, "pack", "SampleApp.csproj", "--configuration", "Release", "--output", "pkg");
+
+            // Assert: the pack succeeds, NuGet imported the buildTransitive targets, and the task ran for SampleApp
+            Assert.True(result.ExitCode == 0, $"dotnet pack failed (exit {result.ExitCode}).\n{result.Output}");
+            var nugetTargets = File.ReadAllText(Path.Join(appDir, "obj", "SampleApp.csproj.nuget.g.targets"));
+            Assert.Contains("buildTransitive", nugetTargets);
+            Assert.Contains("DemaConsulting.SbomMark.MSBuild.targets", nugetTargets);
+            Assert.Contains("SBOM generation for 'SampleApp' is not implemented yet.", result.Output);
         });
     }
 
@@ -134,34 +159,35 @@ public class PackageIntegrationTests
             : null;
 
     /// <summary>
-    ///     Runs an action in a new temporary folder that holds a copy of the sample project, set up to restore the
-    ///     package under test from the packages folder, and deletes the folder afterward.
+    ///     Runs an action in a new temporary folder that holds a copy of a fixture, set up to restore the package
+    ///     under test from the packages folder, and deletes the folder afterward.
     /// </summary>
     /// <param name="packagesDir">The folder that holds the package under test.</param>
+    /// <param name="fixture">The fixture folder below <c>Fixtures/</c>.</param>
     /// <param name="action">The action, given the path of the temporary folder.</param>
-    private static void RunInIsolation(string packagesDir, Action<string> action)
+    private static void RunInIsolation(string packagesDir, string fixture, Action<string> action)
     {
         var testBinDir = Path.GetDirectoryName(typeof(PackageIntegrationTests).Assembly.Location)!;
-        var fixtureDir = Path.Join(testBinDir, "Fixtures", "SampleLib");
+        var fixtureDir = Path.Join(testBinDir, "Fixtures", fixture);
         var workDir = Path.Join(Path.GetTempPath(), $"sbommark-pkg-test-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workDir);
 
         try
         {
-            foreach (var file in Directory.GetFiles(fixtureDir))
-            {
-                File.Copy(file, Path.Join(workDir, Path.GetFileName(file)));
-            }
-
-            // Reference the version of the package under test, which differs between local and CI builds
+            // Copy the fixture, referencing the version of the package under test, which differs between local
+            // and CI builds
             var packageVersion = Path.GetFileNameWithoutExtension(FindPackage(packagesDir)!)[(PackageId.Length + 1)..];
-            var projectPath = Path.Join(workDir, "SampleLib.csproj");
-            File.WriteAllText(
-                projectPath,
-                File.ReadAllText(projectPath).Replace(
-                    $"Include=\"{PackageId}\" Version=\"0.0.0\"",
-                    $"Include=\"{PackageId}\" Version=\"{packageVersion}\"",
-                    StringComparison.Ordinal));
+            foreach (var file in Directory.GetFiles(fixtureDir, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Join(workDir, Path.GetRelativePath(fixtureDir, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.WriteAllText(
+                    target,
+                    File.ReadAllText(file).Replace(
+                        $"Include=\"{PackageId}\" Version=\"0.0.0\"",
+                        $"Include=\"{PackageId}\" Version=\"{packageVersion}\"",
+                        StringComparison.Ordinal));
+            }
 
             // Restore the package under test from the packages folder, and use a private package cache so a
             // cached package of the same version cannot shadow the freshly packed one

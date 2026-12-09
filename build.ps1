@@ -48,8 +48,8 @@
 #
 #   SbomMark specifics: SbomMark.MSBuild.PackageTests consume the packed DemaConsulting.SbomMark.MSBuild
 #   package, which bundles the MSBuild task and the core library, so a change to any project under src/
-#   also selects them and packs SbomMark.MSBuild into test/packages first. The sample project under
-#   test/SbomMark.MSBuild.PackageTests/Fixtures is an input of the package tests, not part of the project
+#   also selects them and packs SbomMark.MSBuild into test/packages first. The sample projects under
+#   test/SbomMark.MSBuild.PackageTests/Fixtures are inputs of the package tests, not part of the project
 #   graph.
 
 param(
@@ -87,8 +87,8 @@ $RuntimeReads = [ordered]@{}
 #   $ProjectAliases = @{ Ots = 'OtsSoftwareTests'; App = 'DemaConsulting.Foo' }
 $ProjectAliases = @{}
 
-# [PROJECT-SPECIFIC] Folders scanned for projects. The sample project under test/SbomMark.MSBuild.PackageTests/Fixtures
-# is an input of the package tests, so that folder is left out of the scan and its project is added to the graph by
+# [PROJECT-SPECIFIC] Folders scanned for projects. The sample projects under test/SbomMark.MSBuild.PackageTests/Fixtures
+# are inputs of the package tests, so that folder is left out of the scan and its project is added to the graph by
 # hand (see Get-SbomMarkProjectGraph).
 $packageTestsDir = 'test/SbomMark.MSBuild.PackageTests'
 $packageTests = 'SbomMark.MSBuild.PackageTests'

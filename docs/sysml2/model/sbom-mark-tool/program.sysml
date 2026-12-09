@@ -1,5 +1,6 @@
 package SbomMarkTool_Program {
     private import SoftwareItemMetadata::*;
+    private import SbomMarkCore_SbomMarkLibrary::*;
 
     part def Program {
         doc /* Entry point and execution orchestrator. */
@@ -12,4 +13,6 @@ package SbomMarkTool_Program {
             requirementFiles = ("docs/reqstream/sbom-mark-tool/program.yaml");
         }
     }
+
+    dependency Program to SbomMarkLibrary;
 }

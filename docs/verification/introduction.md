@@ -68,7 +68,7 @@ The test folder structure mirrors the source subsystem breakdown:
 ```text
 test/
 ├── SbomMark.Core.Tests/            — SbomMarkCore unit tests
-├── SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample project)
+├── SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)
 ├── SbomMark.MSBuild.Tests/         — SbomMarkMsbuild unit tests
 └── SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests
 ```
