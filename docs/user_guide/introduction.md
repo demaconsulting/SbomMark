@@ -16,8 +16,9 @@ them in NuGet packages and installers. It is delivered as three packages that sh
   during `dotnet pack`.
 - **DemaConsulting.SbomMark.Tool**: the command-line tool, `sbommark`.
 
-SbomMark is in early development: the packages are scaffolded and SBOM generation is not implemented
-yet. This guide describes the command-line tool as it is today.
+SbomMark is in early development. The core library loads CycloneDX and SPDX SBOMs and saves them in either format
+(see *Core Library*); SBOM generation, the SBOMs of the MSBuild extension and the SBOM commands of the tool are not
+implemented yet. This guide describes the command-line tool and the core library as they are today.
 
 ## Scope
 
@@ -27,6 +28,7 @@ This user guide covers:
 - Usage examples for common tasks
 - The built-in `sbommark help` command
 - Command-line options reference
+- Loading and saving SBOMs with the core library
 - Practical examples for various scenarios
 
 # Continuous Compliance
@@ -215,6 +217,115 @@ The following command-line options are supported:
 | `--results <file>`, `--result <file>` | Write validation results to file (TRX or JUnit format) |
 | `--depth <#>` | Set heading depth for markdown output (default: 1) |
 | `--log <file>` | Write output to log file |
+
+# Core Library
+
+The core library, package `DemaConsulting.SbomMark`, is the engine that the tool and the MSBuild extension share, and
+other tools can embed it. It targets `netstandard2.0`, `net10.0` and `net11.0`, so it also runs on .NET Framework.
+Add it to a project with the .NET CLI:
+
+```bash
+dotnet add package DemaConsulting.SbomMark
+```
+
+## Loading and Saving SBOMs
+
+`SbomDocument.Load` reads an SBOM from a file path or a stream, and `Save` writes it to a file path or a stream in
+either format. A loaded document gives a read-only view of its format and format version, its timestamp, its authors,
+its subject (the component it describes) and its components. Each component (`ComponentInfo`) gives its name,
+version, supplier, purl, CPE, license expression and the components it depends on; dependencies are references, so
+cyclic graphs are safe to walk when the visited components are tracked.
+
+```csharp
+using DemaConsulting.SbomMark;
+
+try
+{
+    // The format is detected from the content, not from the file name
+    var document = SbomDocument.Load("manifest.spdx.json");
+    Console.WriteLine($"{document.Format} {document.FormatVersion}: {document.Subject?.Name}");
+    foreach (var component in document.Components)
+    {
+        Console.WriteLine($"{component.Name} {component.Version} {component.Purl} {component.License}");
+    }
+
+    // Save in the other format; the result names every kind of data that the format cannot carry
+    foreach (var diagnostic in document.Save("manifest.cdx.json", SbomFormat.CycloneDx))
+    {
+        Console.WriteLine(diagnostic);
+    }
+}
+catch (SbomException ex)
+{
+    // A file that cannot be loaded gives one coded error
+    foreach (var diagnostic in ex.Diagnostics)
+    {
+        Console.Error.WriteLine(diagnostic);
+    }
+}
+```
+
+`Save` to a path replaces an existing file; the folder must exist. The diagnostics of the load (for example renamed
+duplicate references) are in `LoadDiagnostics`.
+
+## Formats
+
+- **Read**: CycloneDX 1.4, 1.5 and 1.6 JSON, and SPDX 2.2 and 2.3 JSON.
+- **Written**: CycloneDX 1.6 JSON and SPDX 2.3 JSON. Each format is written directly from the document's content, so
+  both files of one document list the same components, versions, identifiers, hashes, licenses, suppliers,
+  dependencies and completeness statements; no format is converted into the other.
+- **Detection**: the format and version are detected from the content, never from the file name, so a misnamed file
+  still loads.
+- **Not supported**: CycloneDX 1.3 and earlier, SPDX 2.1 and earlier, and SPDX 3.0 are rejected with SBM1004, which
+  names the detected format and version. CycloneDX 1.7 is not read yet either: it is rejected with SBM1004 until a
+  later release adds it.
+- **SPDX 2.3 and BSI**: SPDX 2.3 does not meet BSI TR-03183-2, which requires SPDX 3.0.1 or later. Use the CycloneDX
+  output where BSI TR-03183-2 conformance is needed.
+
+## Diagnostics
+
+Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fixed severity (`Info`, `Warning` or
+`Error`), a message and, when known, a location. Its text form is `CODE: message`, followed by the location in
+parentheses. A load that fails throws an `SbomException` whose `Diagnostics` hold the error. The codes reported today:
+
+- **SBM1001 to SBM1004** (errors, thrown by `Load`): the file was not found, the input is not valid JSON, the input is
+  not an SBOM, or the format or version is not supported.
+- **SBM1101, SBM1102 and SBM1104** (warnings, in `LoadDiagnostics`): dangling references were dropped, duplicate
+  element references were renamed, or invalid license expressions were replaced by `NOASSERTION`.
+- **SBM1103 and SBM1105** (information, returned by `Save`): an SPDX 2.2 source was written as SPDX 2.3, or a
+  CycloneDX 1.4 or 1.5 source was written as CycloneDX 1.6.
+- **SBM2001 to SBM2015 and SBM2018** (warnings, returned by `Save`): one warning per kind of data that the target
+  format cannot carry, with a count. Examples are relationship types (SBM2001), source data that the model does not
+  carry (SBM2006), hash algorithms that the format does not support (SBM2009) and files without a SHA-1 in SPDX
+  (SBM2011).
+- **SBM9001** (error): an internal error.
+
+**Unmapped data is reported, not restored yet**: data of a loaded SBOM that has no place in SbomMark's model (for
+example CycloneDX services or vulnerabilities, or SPDX annotations or snippets) is counted when the file is loaded and
+reported on every save as an SBM2006 warning per kind, with the count. Nothing is dropped silently, but the data is
+not written back yet, not even to the same format; a later release keeps such data and restores it.
+
+## Deterministic Output
+
+Saving the same content gives byte-identical files on Windows, Linux and macOS and on every target framework:
+
+- The content is written in a canonical order, independent of the input order and of the current culture.
+- Files are UTF-8 without a byte order mark, with LF line endings and one final newline.
+- Timestamps are written in UTC with whole seconds; fractions of seconds of a loaded timestamp are dropped.
+
+## Document Identity
+
+The CycloneDX serial number and the SPDX document namespace identify an SBOM.
+
+- **Loaded SBOMs**: saving in the same format family keeps the source identity (the CycloneDX serial number and
+  version, or the SPDX document namespace). Saving in the other family derives the identity from the source identity,
+  so repeated saves give the same result.
+- **Generated SBOMs** (generation arrives in a later release): the serial number and the namespace are derived from the
+  artifact type and the package identity, including its version, and both files of one package share the same UUID.
+  This deliberately deviates from the CycloneDX recommendation of a unique serial number for every generated BOM: a
+  rebuild of the same package version gives the same identity, which keeps builds reproducible. A published package id
+  and version cannot be published again on nuget.org, so two different SBOMs with the same identity do not ship
+  together. An opt-in for random identifiers comes with generation.
 
 # Examples
 

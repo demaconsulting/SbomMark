@@ -20,8 +20,8 @@
 SbomMark generates CycloneDX and SPDX software bills of materials (SBOMs) during .NET builds and embeds them in NuGet
 packages and installers. A core library, an MSBuild extension and a command-line tool share one engine.
 
-> **Early development.** The three packages are scaffolded, but SBOM generation is not implemented yet. The features
-> below marked *planned* are the agreed direction, not current behavior.
+> **Early development.** The core library loads and saves CycloneDX and SPDX SBOMs, but SBOM generation is not
+> implemented yet. The features below marked *planned* are the agreed direction, not current behavior.
 
 The diagram below is a placeholder workflow diagram: replace its TODO boxes (in `docs/images/workflow.svg`,
 then re-render `docs/images/workflow.png`) to show how users prepare inputs, run your tool, get its outputs,
@@ -36,11 +36,12 @@ SbomMark provides:
 
 - 📦 **Three Packages, One Engine**: `DemaConsulting.SbomMark` (core library), `DemaConsulting.SbomMark.MSBuild`
   (MSBuild extension), and `DemaConsulting.SbomMark.Tool` (the `sbommark` command)
-- 🧾 **CycloneDX and SPDX** (*planned*): Generates CycloneDX 1.6 and SPDX 2.3 JSON natively from one model
-- 🏗️ **SBOMs at Pack Time** (*planned*): Reference the MSBuild package and `dotnet pack` embeds the SBOMs
+- 🧾 **CycloneDX and SPDX**: Writes CycloneDX 1.6 and SPDX 2.3 JSON natively from one model, never by conversion
+- 📥 **Reads Other Tools' SBOMs**: Loads CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3, detecting the format by content
+- 🔁 **Deterministic Output**: The same content gives byte-identical SBOMs on every operating system
+- 🏗️ **SBOMs at Pack Time** (*planned*): Reference the MSBuild package and `dotnet pack` generates and embeds the SBOMs
 - 🧭 **Standard Options**: Handles `--version`, `--help`, `--silent`, `--log`, and `--depth` out of the box
-- 💡 **Built-in Help**: `sbommark help` serves help cards with runnable examples
-- 🔍 **Help Search**: Finds topics with `help --search` and prints one example with `--example`
+- 💡 **Built-in Help**: `sbommark help` serves help cards with runnable examples, searchable with `help --search`
 - 🤖 **AI Agent Friendly**: `help --json` returns any help answer as JSON
 - ✅ **Self-Validation**: Built-in tests show that the installed tool works
 - 📊 **TRX and JUnit Results**: Saves validation results for CI test reports with `--results`
@@ -62,6 +63,12 @@ The MSBuild extension is a development dependency: reference it from the project
 
 ```bash
 dotnet add package DemaConsulting.SbomMark.MSBuild
+```
+
+The core library targets `netstandard2.0`, `net10.0` and `net11.0`, so it also runs on .NET Framework:
+
+```bash
+dotnet add package DemaConsulting.SbomMark
 ```
 
 ## Getting Started
@@ -86,11 +93,24 @@ sbommark --silent --log output.log
 The exit code is `0` on success and non-zero for an unknown argument or a failed validation, so the tool works as a CI
 step.
 
+With the core library, load an SBOM in either format and save it in the other:
+
+```csharp
+using DemaConsulting.SbomMark;
+
+var document = SbomDocument.Load("manifest.spdx.json");
+foreach (var diagnostic in document.Save("manifest.cdx.json", SbomFormat.CycloneDx))
+{
+    Console.WriteLine(diagnostic);
+}
+```
+
 ## Learn More
 
 The [User Guide][link-guide] covers everything else:
 
 - [Command-line options][link-guide-options]
+- [The core library: formats, diagnostics and document identity][link-guide-core]
 - [Built-in help][link-guide-help]
 - [Self-validation and the validation report][link-guide-validation]
 - [Silent mode][link-guide-silent] and [logging][link-guide-logging]
@@ -162,3 +182,4 @@ By contributing to this project, you agree that your contributions will be licen
 [link-guide-logging]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#logging
 [link-guide-errors]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#error-handling
 [link-guide-examples]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#examples
+[link-guide-core]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#core-library
