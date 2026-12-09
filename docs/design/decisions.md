@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D27. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D28. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0-beta.1` ships to the fleet. The guiding principle is **start strict
 and relax additively**. Decisions with the status Proposed or Revised await owner sign-off in the design pull request.
 
@@ -16,8 +16,9 @@ standards fidelity).
 
 ## Summary
 
-- **D1** (Revised): Manifest paths in the `.nupkg`. Use `_manifest/cyclonedx_1.6/manifest.cdx.json` and
-  `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip `.sha256`.
+- **D1** (**Approved (owner)**, rationale Revised): Manifest paths in the `.nupkg`. Use
+  `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
+  `.sha256`.
 - **D2** (Revised): Pack hook. After `Pack`, embed into the produced `.nupkg`; the pack output item is required, with no
   guessed path.
 - **D3** (Revised): Decoration file format. YAML (JSON accepted), strict v1 profile, string scalars unless the schema
@@ -37,8 +38,9 @@ standards fidelity).
   base.
 - **D9** (**Approved (owner)**): Core target frameworks. `netstandard2.0;net10.0;net11.0`; MSBuild still runs out of
   process.
-- **D10** (Revised): `Microsoft.Sbom.Targets` properties. The identity comes from the produced nuspec; legacy
-  name/version properties are only cross-checked; the supplier properties are honored.
+- **D10** (Revised): `Microsoft.Sbom.Targets` properties. The identity comes from the produced nuspec; both spellings
+  of the properties (`SbomGeneration*` and the dead `SBOMPackage*`) are accepted, the dead names with a warning, and
+  only cross-checked; the supplier properties are honored.
 - **D11** (Revised): Supplier and manufacturer of dependencies. Supplier from `authors` (marked inferred); manufacturer
   `{authors, projectUrl}`; decorations can correct either or declare it unknown.
 - **D12** (Revised): Payload entries and path safety. Exclude the OPC parts, the signature, `_manifest/**` and
@@ -61,7 +63,7 @@ after final signing.
   edits are revisions; no-op keeps the identity; foreign ids kept; signatures removed on change.
 - **D22** (**Approved (owner)**, details Proposed): BSI TR-03183-2 v2.1.0 population and conformance. Populate every
   derivable BSI field always; a BSI check at generation (warnings) and as a `check` profile; CycloneDX only.
-- **D23** (Proposed; owner to review in the design pull request): Concluded (distribution) license. Not set for
+- **D23** (**Approved (owner)**): Concluded (distribution) license. Not set for
   third-party packages by default; set from decorations, the URL table, first-party subjects, or an explicit opt-in that
   copies declared with provenance.
 - **D24** (Proposed; new): CycloneDX 1.7 input. Read 1.7; write 1.6 only, with warnings for 1.7-only data.
@@ -70,17 +72,22 @@ after final signing.
   purl, with grouping and filtering) and third-party notices (names, licenses and the required texts, without
   versions) are generated from the SBOM by the CLI `report` command and by MSBuild at build time; the notices can be
   embedded in the package.
-- **D26** (Proposed; new): SBOM signing. No signing in 0.x: embedded SBOMs rely on the NuGet package signature;
-  sidecars on release attestations; JSF is revisited later.
+- **D26** (**Approved (owner)**): SBOM signing. No signing in v1 (0.x): embedded SBOMs rely on the NuGet package
+  signature; sidecars on release attestations; JSF is revisited later.
 - **D27** (Proposed; new): Identifier normalization and uniqueness. Canonicalize purls per type; deduplicate NuGet ids
   case-insensitively; normalized versions; `repository_url` for non-nuget.org feeds; enforce unique `bom-ref` and
   SPDXID.
+- **D28** (**Approved (owner)**): Multi-project repositories and first-party components. Packable project
+  references that become package dependencies are NuGet dependency components; bundled project references are
+  contained components with their dependencies; unpublished internal projects are first-party components without a
+  NuGet purl; every package's SBOM is self-contained, with the same identity for the same component across sibling
+  SBOMs and optional deterministic cross-links.
 
 ## Decisions
 
 ### D1. Manifest paths inside the `.nupkg`
 
-- **Status**: Revised (rationale corrected).
+- **Status**: **Approved (owner)**; rationale Revised.
 - **Options**:
   1. `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`.
   2. Keep `_manifest/spdx_2.2/` (with 2.3 content).
@@ -264,13 +271,19 @@ after final signing.
 
 ### D10. `Microsoft.Sbom.Targets` migration properties
 
-- **Status**: Revised (the review disagreed).
+- **Status**: Revised (the review disagreed); extended by the verified finding below.
 - **Recommendation**: **The subject identity (id, version) comes from the produced package's `.nuspec`**
   (authoritative, and correct for `NuspecFile` and `NuspecProperties`).
   - `SBOMPackageName`, `SBOMPackageVersion`, `SbomGenerationPackageName` and `SbomGenerationPackageVersion` are only
     **cross-checked**: a value that differs from the nuspec gives SBM5003 (warning, naming both values), and the
     nuspec wins. There are no SbomMark name or version overrides for packages.
   - `SBOMPackageSupplier` and `SbomGenerationPackageSupplier` are honored as supplier overrides.
+  - **Verified finding (ApiMark PR 97)**: `Microsoft.Sbom.Targets` 4.1.13 actually reads
+    `SbomGenerationPackageName`, `SbomGenerationPackageVersion` and `SbomGenerationPackageSupplier`. The `SBOMPackage*`
+    properties that the DEMA template sets are dead: they have no effect, which caused the `1.0.0` and `0.0.0` root
+    versions in fleet SBOMs. SbomMark accepts **both spellings** (the `SbomGeneration*` names are the live ones) and
+    gives a warning (SBM5011) naming each dead `SBOMPackage*` property that a project still sets, so migrating
+    projects find and remove them.
   - `GenerateSBOM=false` disables SbomMark.
   - **Migration note**: Microsoft's `GenerateSBOM` defaults to `false`, while SbomMark generates whenever it is
     referenced. This is harmless for the fleet, which sets `true`.
@@ -480,7 +493,7 @@ after final signing.
 
 ### D23. Concluded (distribution) license
 
-- **Status**: Proposed (owner to review in the design pull request).
+- **Status**: **Approved (owner)**.
 - **Problem**: BSI requires the distribution license, mapped to CycloneDX `acknowledgement: "concluded"`. A conclusion
   asserts that the SBOM creator determined the license. SbomMark cannot honestly do that for third-party code (SPDX
   7.13: `NOASSERTION` when no conclusion was made).
@@ -562,7 +575,7 @@ after final signing.
 
 ### D26. SBOM signing
 
-- **Status**: Proposed (new; review finding M8).
+- **Status**: **Approved (owner)** (review finding M8). No SBOM signing in v1; a later option.
 - **Recommendation**: BSI section 8.1.15 says SBOMs "should" be signed. For 0.x:
   - Embedded SBOMs rely on the NuGet package signature (the nuget.org repository signature or an author signature),
     which covers every entry.
@@ -578,6 +591,56 @@ after final signing.
     added when the `.nupkg.metadata` source is not nuget.org. Invalid purls in decorations give SBM4009.
   - **`bom-ref` and SPDXID uniqueness** is enforced by the writers (the schemas do not enforce it). Duplicates in input
     give SBM1102.
+
+### D28. Multi-project repositories and first-party components
+
+- **Status**: **Approved (owner)** (new direction of 2026-12-09).
+- **Problem**: A repository such as SbomMark packs several packages from several projects that reference each other. A
+  project reference can become a NuGet dependency, can be bundled into the package, or can be an internal project that
+  is never published. Microsoft's tool treated these inconsistently (the ApiMark 0.6.1 finding), and sibling SBOMs of
+  one release must agree with each other.
+- **Packable project references that NuGet turns into package dependencies** (library to library): they are listed as
+  normal NuGet dependency components, with `pkg:nuget/<Id>@<built version>` and `DEPENDS_ON`, and their transitive
+  dependencies are included. The version recorded is the version actually built against, even when the nuspec range
+  is `>=`.
+- **Bundled project references** (tool, MSBuild and MSI packages that ship the referenced DLLs): they are listed as
+  **contained** components (SPDX `CONTAINS`, CycloneDX nested components) plus all their dependencies, marked as
+  shipped (D6).
+  - If the referenced project is also published as a package in the same release, it uses its real identity
+    (`pkg:nuget/<Id>@<version>`), so that it matches that package's own SBOM.
+  - If it is internal and never published (for example ApiMark.Core), it is a **first-party component**: supplier
+    DEMA, the repository license, the release version, and **no NuGet purl**.
+- **Self-contained SBOMs**: each package's SBOM repeats its dependencies and does not rely on sibling SBOMs.
+- **Same identity everywhere**: the same component has the same purl and `bom-ref` in all sibling SBOMs of a release.
+- **Optional cross-links**: a CycloneDX BOM-Link external reference to a sibling SBOM, and an SPDX
+  `externalDocumentRef` only when the checksum can be obtained. The targets are computed from the deterministic serial
+  number and namespace (D8), so there is no build-order dependency between packages.
+- **Provenance**: first-party components carry the property `sbommark:provenance=built-from-source` (built from source
+  in this build), so that they are not mistaken for downloaded components.
+- **Edge cases**:
+  - Projects with differing versions in one repository: each component uses the version of its own build.
+  - A bundled DLL whose target framework differs from the target framework set of the published package: the contained
+    component records the framework of the DLL that is actually shipped (`sbommark:targetFrameworks`), not the
+    published package's set.
+  - Internal non-packable projects are first-party components when bundled, and are not listed otherwise.
+  - No self-referencing entry and no `0.0.0` version: the subject never appears as its own dependency, and a component
+    without a resolvable version is reported (SBM3017) instead of being written with `0.0.0` (the ApiMark 0.6.1 defect).
+- **Worked example**: SbomMark's own three packages:
+
+  | Package | Dependency components | Contained (shipped) components |
+  | --- | --- | --- |
+  | Core | CycloneDX.Core, CycloneDX.Spdx, YamlDotNet | Polyfill (embedded source) |
+  | Tool | none from sibling packages | Core, the Core dependencies |
+  | MSBuild | none from sibling packages | Tool, Core, the Core dependencies |
+
+  Core is published as `DemaConsulting.SbomMark`, so wherever the Tool and MSBuild SBOMs contain it they use
+  `pkg:nuget/DemaConsulting.SbomMark@<version>`, the identity in the Core SBOM. The Tool project is also published,
+  so the MSBuild SBOM uses its real identity too. Each of the three SBOMs lists the third-party components that it
+  ships, so none depends on another.
+- **Verification**: a package test builds a fixture repository with a library-to-library reference, a bundled
+  published project, a bundled internal project and a bundled DLL with a different framework, and checks the
+  identities across the sibling SBOMs. SbomMark's own three packages serve as the dogfood test (D16), and the pilots
+  check the real repositories.
 
 ## Review Disposition
 

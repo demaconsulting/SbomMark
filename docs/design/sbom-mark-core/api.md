@@ -275,6 +275,7 @@ The generation codes (3xxx):
 - **SBM3014** (warning): assets graph does not match the packed nuspec (stale or hand-written) [D20].
 - **SBM3015** (warning): license file text not found.
 - **SBM3016** (warning): a shipped binary cannot be attributed to a component (it is recorded under the subject) [D6].
+- **SBM3017** (warning): a component has no resolvable version and is not written with `0.0.0` [D28].
 
 The decoration codes (4xxx, errors unless noted):
 
@@ -299,6 +300,7 @@ The MSBuild and packaging codes (5xxx):
 - **SBM5007** (error): signed package; embed before signing.
 - **SBM5009** (error): package in use (lock not acquired) [D19].
 - **SBM5010** (info): stale temporary file removed.
+- **SBM5011** (warning): a dead `SBOMPackage*` property is set; Microsoft.Sbom.Targets ignores it [D10].
 
 The verification codes (6xxx):
 

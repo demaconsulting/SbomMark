@@ -53,6 +53,7 @@ words:
   - Farlane
   - infile
   - noassertion
+  - onnx
   - opensource
   - pyspdxtools
   - rels

@@ -113,8 +113,11 @@ packages its consumers publish.
   generates whenever it is referenced (decision D10).
 - `SbomMarkEnabled`: `true` unless `GenerateSBOM` is `false`.
 - `SbomMarkFormats`: `CycloneDX;SPDX`.
-- Package identity: taken from the produced `.nuspec`. `SBOMPackageName`, `SBOMPackageVersion`,
-  `SbomGenerationPackageName` and `SbomGenerationPackageVersion` are only cross-checked (SBM5003, decision D10).
+- Package identity: taken from the produced `.nuspec`. Both spellings of the legacy properties are accepted and only
+  cross-checked (SBM5003, decision D10): `SbomGenerationPackageName`, `SbomGenerationPackageVersion` and
+  `SbomGenerationPackageSupplier` are the names that Microsoft.Sbom.Targets actually reads, while the template's
+  `SBOMPackageName`, `SBOMPackageVersion` and `SBOMPackageSupplier` are dead. A project that still sets a dead name gets
+  the warning SBM5011, because those names caused the `1.0.0` and `0.0.0` root versions in fleet SBOMs.
 - `SbomMarkSupplier`: defaults to `SbomGenerationPackageSupplier`, then `SBOMPackageSupplier`, then the nuspec
   `authors`; prefixes are parsed.
 - `SbomMarkAuthor`, `SbomMarkAuthorUrl`, `SbomMarkAuthorEmail`: the BSI SBOM creator. Defaults: the supplier;

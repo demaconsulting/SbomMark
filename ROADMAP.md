@@ -60,6 +60,8 @@ arrive with generation (PR 5) and the MSBuild integration (PR 6), not with the l
 
 - The generation subsystem: payload reading with path safety, content sniffing, restore graph binding, package
   metadata, license resolution, supplier and manufacturer, dependency classification, timestamps and creation info.
+- Multi-project repositories (decision D28): project references that become package dependencies, bundled project
+  references (published or first-party), self-contained SBOMs with the same identity across sibling packages.
 - The SBOM captures all dependencies: direct and transitive, shipped, bundled through project references, and
   build-time or development-only, each classified (shipped or build-only). Including build-time components is an
   option (default include). Every shipped binary maps to a component.
@@ -69,11 +71,12 @@ arrive with generation (PR 5) and the MSBuild integration (PR 6), not with the l
 - The public generator API (`SbomGenerator`, `SbomGenerationOptions`).
 - The tool commands `generate` for a `.nupkg` (loose files) and `report`, response files, MSBuild diagnostics, the
   standard DEMA features and the first self-validation tests.
-- Requirements introduced: Core generation (nupkg SBOM, payload hashes and scope, offline, dependency classification
-  and complete dependency capture, binary attribution, NTIA elements, completeness, input authority, concluded license
-  basis, BSI field population); the Generation subsystem and generator inputs; the dependency report and third-party
-  notices requirements and the Reporting subsystem; the tool `generate`, `report`, self-validation, MSBuild diagnostic
-  format and response file requirements, and the Commands requirements for generate, report and diagnostics.
+- Requirements introduced: Core generation (nupkg SBOM, payload hashes and scope, offline, dependency classification and
+  complete dependency capture, binary attribution, multi-project references, NTIA elements, completeness, input
+  authority, concluded license basis, BSI field population); the Generation subsystem and generator inputs; the
+  dependency report and third-party notices requirements and the Reporting subsystem; the tool `generate`, `report`,
+  self-validation, MSBuild diagnostic format and response file requirements, and the Commands requirements for generate,
+  report and diagnostics.
 
 ### PR 6: MSBuild embedding and generated documents
 
@@ -140,11 +143,20 @@ arrive with generation (PR 5) and the MSBuild integration (PR 6), not with the l
 
 ### Pilots
 
-Three small PRs in fleet repositories, on the alpha, run in parallel with PR 10:
+Small PRs in fleet repositories, on the alpha, run in parallel with PR 10. They are chosen from the fleet
+completeness audit of shipped DLLs:
 
+- ApiMark: bundled project references (the ApiMark 0.6.1 finding), internal first-party projects and several packages.
+- DocDown: a tool with bundled dependencies.
+- Speech: native ONNX Runtime and PortAudio binaries next to the managed assemblies.
 - ReqStream: a PackAsTool project with two target frameworks and legacy SBOM properties.
 - HelpCards: a multi-target library.
 - PandocTool: a `NuspecFile` pack with a bundled GPL binary, declared through a decoration file.
+
+**Rollout acceptance**: every package of the completeness audit passes the check that every shipped DLL is in the
+SBOM (the payload attribution of decision D6, and the project reference rules of decision D28). The packages are
+FileAssert, ReviewMark, SysML2Tools, CanvasNet, DocDown, Speech and ApiMark, plus the SBOMs of the repackaged tools
+(PandocTool, WeasyprintTool and DoxygenTool) and of SpdxWorkflows.
 
 One pilot SBOM is also imported into Dependency-Track, and the result recorded.
 

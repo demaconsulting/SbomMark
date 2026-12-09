@@ -63,7 +63,8 @@ complete catalog.
 - *Warnings*: SBM3003 (package not in the local package folders), SBM3004 (license unresolved), SBM3006 (supplier
   missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not
   declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found) and
-  SBM3016 (a shipped binary cannot be attributed to a component).
+  SBM3016 (a shipped binary cannot be attributed to a component) and SBM3017 (a component has no resolvable
+  version).
 - *Information*: SBM3005 (license mapped from a known URL) and SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed).
 
@@ -97,7 +98,8 @@ entry points of the *Decoration* and *Conformance* subsystems and the identity a
      `suppressParent`), and the transitive closure comes from `targets[tfm or tfm/rid]`;
    - the property `sbommark:targetFrameworks` records which bindings use each package;
    - NuGet ids are deduplicated case-insensitively, with NuGet-normalized versions [D27];
-   - project references become `pkg:nuget/{id}@{version}` components;
+   - project references are classified by what happens to them (decision D28, see *Project references* below):
+     packable ones that NuGet turns into package dependencies become `pkg:nuget/{id}@{built version}` components;
    - the graph is cross-checked against the nuspec dependency groups, and a mismatch gives SBM3014 and Unknown
      completeness for the unmatched dependency [D20].
 4. **Package metadata** (`PackageMetadataResolver`):
@@ -162,6 +164,37 @@ entry points of the *Decoration* and *Conformance* subsystems and the identity a
 
 **Offline guarantee**: Generation has no `System.Net.Http` use (an architecture test checks it), and the JSON schemas
 that the self-validation uses are embedded resources.
+
+#### Project references
+
+Decision D28 fixes how the references between the projects of one repository appear in the SBOM of each package.
+`DependencyClassifier` classifies every project reference of the packaged project, and the SBOMs of the sibling
+packages of one release agree with each other.
+
+- **Packable project reference that NuGet turns into a package dependency** (library to library): a normal NuGet
+  dependency component, `pkg:nuget/{id}@{built version}` with *depends-on* Runtime, with its transitive dependencies.
+  The version is the version actually built against, even when the nuspec range is `>=`.
+- **Bundled project reference** (the referenced DLLs ship in the package, as in tool, MSBuild and MSI packages): a
+  *contained* component (SPDX `CONTAINS`, CycloneDX nested component) with all its dependencies, marked as shipped.
+  - Published in the same release: its real identity, `pkg:nuget/{id}@{version}`, so that it matches that package's own
+    SBOM.
+  - Internal and never published: a first-party component with supplier DEMA, the repository license and the release
+    version, and **no NuGet purl**.
+- **Provenance**: a first-party component carries the property `sbommark:provenance=built-from-source`.
+- **Self-contained SBOMs**: each package's SBOM repeats its dependencies and never relies on a sibling SBOM. The same
+  component has the same purl and `bom-ref` in every sibling SBOM, because both come from the canonical identity [D27].
+- **Cross-links**: optional. A CycloneDX BOM-Link external reference to a sibling SBOM, and an SPDX
+  `externalDocumentRef` only when the checksum can be obtained. The targets are computed from the deterministic serial
+  number and namespace [D8], so the packages can be built in any order.
+- **Edge cases**: projects with differing versions in one repository use the version of their own build. A bundled
+  DLL whose target framework differs from the published package's set records the shipped framework in
+  `sbommark:targetFrameworks`. An internal non-packable project is a first-party component only when it is bundled.
+  The subject is never its own dependency, and an unresolvable version gives SBM3017, never `0.0.0`.
+- **Worked example**, the three packages of SbomMark:
+
+  - *Core*: depends on CycloneDX.Core, CycloneDX.Spdx and YamlDotNet; contains Polyfill (embedded source).
+  - *Tool*: contains Core as `pkg:nuget/DemaConsulting.SbomMark@{version}` and the Core dependencies.
+  - *MSBuild*: contains the Tool as `pkg:nuget/DemaConsulting.SbomMark.Tool@{version}`, Core and the Core dependencies.
 
 #### Input authority
 
