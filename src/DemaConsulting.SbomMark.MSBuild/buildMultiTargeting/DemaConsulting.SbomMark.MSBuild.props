@@ -1,0 +1,5 @@
+<Project>
+  <!-- The outer build of a multi-targeting project, where dotnet pack runs, gets the same properties as a single-target project -->
+  <Import Project="$(MSBuildThisFileDirectory)..\buildCommon\DemaConsulting.SbomMark.MSBuild.props"
+          Condition="'$(_SbomMarkCommonPropsImported)' != 'true'" />
+</Project>

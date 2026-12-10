@@ -26,14 +26,16 @@ Local items:
   catalog), Model (the internal neutral SBOM model), Formats (the CycloneDX and SPDX adapters), Generation (the SBOM
   generator), Decoration (the decoration engine), Packaging (embedding in and verifying `.nupkg` files), Conformance
   (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown dependency report and
-  third-party notices). Api, Model, Formats, Generation, Reporting and Decoration are implemented: their units have unit
-  design documents, and the units that later pull requests add stay described inside the subsystem design. Packaging
-  and Conformance are designed and planned: their classes are planned units, described inside the subsystem
+  third-party notices). Api, Model, Formats, Generation, Reporting and Decoration are implemented, and so is the
+  embedding unit (`NupkgEmbedder`) of Packaging: their units have unit design documents, and the units that later pull
+  requests add stay described inside the subsystem design. The verify and extract units of Packaging and Conformance
+  are designed and planned: their classes are planned units, described inside the subsystem
   design until the implementing pull requests give them their own documents. The placeholder unit `SbomMarkLibrary` of
   the scaffold stays until the core library implementation replaces it.
-- **SbomMarkMsbuild**: system and unit design of the MSBuild extension.
+- **SbomMarkMsbuild**: system and unit design of the MSBuild extension: the pack hook, the tasks that write the settings
+  and run the bundled tool out of process, and the package layout.
 - **SbomMarkTool**: system, subsystem, and unit design of the command-line tool, including the Commands
-  subsystem (its `generate` and `report` commands; the others are planned).
+  subsystem (its `generate`, with embedding, and `report` commands; the others are planned).
 
 OTS items:
 
@@ -64,7 +66,9 @@ OTS items:
 
 The third-party material that the packages embed or redistribute is acknowledged in `THIRD-PARTY-NOTICES.md` at the
 repository root, which every package carries at its root. The file is written by hand and lists no versions; it is
-interim until the Reporting subsystem generates the notices from the package's own SBOM [D25].
+interim until SbomMark generates the notices of its own packages from their SBOMs and embeds them [D16, D25], which a
+later pull request does. The generation and the embedding exist (`SbomMarkEmbedNotices`), and the package tests prove,
+on a copy of the MSBuild package, that the generated notices cover its SBOM.
 
 The design decisions that fix the contracts of SbomMark (file paths, formats, property names, identity and defaults)
 are recorded in the *Design Decisions* chapter at the end of this document. Decisions with the status Proposed or
@@ -101,7 +105,7 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 - **src/** - source files and projects
   - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
     declarations of its public API; one folder per subsystem, of which the folders of the planned subsystems
-    (`Packaging`, `Conformance`) are added by the implementing pull requests
+    (`Conformance`) are added by the implementing pull requests
     - **Api/** - public API subsystem: `SbomDocument`, `ComponentInfo`, `SbomGenerator` with its options and result
       types, `SbomDecoration`, the diagnostics and the diagnostic catalog
     - **Decoration/** - decoration subsystem: the decoration file reader, the engine, the glob matcher, and
@@ -114,12 +118,16 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
       classification and the engine
     - **Reporting/** - the Markdown dependency report and third-party notices, with `license-texts/`, the standard
       license texts embedded as resources
-  - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source
-    - **build/** - props and targets packed into `build/` of the package
-    - **buildTransitive/** - props and targets packed into `buildTransitive/`, which import those of `build/`
+    - **Packaging/** - embedding into a NuGet package (`NupkgEmbedder.cs`; its public entry point is in `Api/`)
+  - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source (`SbomMarkTask.cs` and `SbomMarkWriteSettings.cs`)
+    - **build/**, **buildMultiTargeting/** and **buildTransitive/** - props and targets packed into the folders of the
+      same names, which import the shared files of `buildCommon/`
+    - **buildCommon/** - the shared props and targets: defaults, `UsingTask` and the pack hook
+  The package also holds the task assembly in `tasks/netstandard2.0/` and the published tool in `tools/net10.0/`,
+  which the project builds into the package (see *SbomMarkMsbuild*).
   - **DemaConsulting.SbomMark.Tool/** - command-line tool source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
-    - **Commands/** - SBOM commands subsystem (`GenerateCommand.cs` and `ReportCommand.cs`)
+    - **Commands/** - SBOM commands subsystem (`GenerateCommand.cs`, including `--embed`, and `ReportCommand.cs`)
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
@@ -155,7 +163,8 @@ OTS items have integration/usage design documentation parallel to system folders
 
 Review-sets: defined in `.reviewmark.yaml`
 
-Subsystems and units that are designed but not yet implemented (the Packaging and Conformance subsystems of
+Subsystems and units that are designed but not yet implemented (the Conformance subsystem and the verify and extract
+units of the Packaging subsystem of
 SbomMarkCore, the planned units of its Api and Model subsystems, and the check, verify and extract commands of the
 Commands subsystem of SbomMarkTool) have design documents now. Their requirements are
 introduced phase by phase, with the

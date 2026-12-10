@@ -4,8 +4,10 @@
 
 #### Purpose
 
-`GenerateCommand` implements `sbommark generate`: it writes the CycloneDX and SPDX SBOMs of a `.nupkg` package. It
-is a thin caller of `SbomGenerator` and `SbomDocument` in SbomMarkCore and holds no SBOM logic of its own.
+`GenerateCommand` implements `sbommark generate`: it writes the CycloneDX and SPDX SBOMs of a `.nupkg` package, or
+embeds them into it, and writes the dependency report and the third-party notices of the package. It is a thin caller of
+`SbomGenerator`, `NupkgSbom` and `SbomDocument` in SbomMarkCore and holds no SBOM logic of its own. The MSBuild
+extension runs this command out of process.
 
 #### Data Model
 
@@ -25,7 +27,13 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   `SbomDecoration.Load(path, variables)` and passes as `SbomGenerationOptions.Decoration`; an invalid file is a
   `SbomException` that is reported through `Context.WriteFailure` before any work, and a `--variable` that is not
   `name=value`, or without `--decoration`, is an `ArgumentException`;
-- `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder).
+- `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder, or no sidecar
+  files with `--embed`);
+- `--embed` and `--embed-notices` (embed the SBOMs, and the notices, into the package; `--embed-notices` needs
+  `--embed`), `--expected-name` and `--expected-version` (the legacy identity that the nuspec is checked against);
+- `--report-file <file>` and `--notices-file <file>` (write the dependency report and the notices), the report options
+  `--report-group none|license|supplier`, `--report-dependencies direct|all`, `--report-third-party-only` and
+  `--report-build-dependencies`, and `--notices-depth <1-6>`; the global `--depth` is the heading depth of the report.
 
 #### Key Methods
 
@@ -40,8 +48,13 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   `Wrote {path}` was written per file. When the generator throws a `SbomException`, its diagnostics are
   reported through `Context.WriteFailure`, so `Context.ExitCode` is 1, and no file is written.
 
-The command reads and checks every option first, builds `SbomGenerationOptions`, calls `SbomGenerator.Generate`,
-and saves the document with `SbomDocument.Save` once per format. An `--assets` value is split at `;`: the first
+The command reads and checks every option first, builds `SbomGenerationOptions`, calls `SbomGenerator.Generate`, and
+reports the diagnostics. With `--embed` it then calls `NupkgSbom.Embed` with the formats, the notices options (depth 1,
+or the global `--depth`) and a cancellation token that Ctrl+C and SIGTERM cancel; an embedding that fails is reported
+(SBM5007 for a signed package, SBM5009 for a package in use) and ends the command, so that no sidecar file describes
+a package that was not changed. It then writes the report and the notices files from the same document (UTF-8 without a
+byte order mark, LF line endings, folders created, one `Wrote {path}` line each), and saves the document with
+`SbomDocument.Save` once per format when an output folder is given. An `--assets` value is split at `;`: the first
 part is the path, `tfm=` takes a comma-separated list and `rid=` one identifier. A value without `tfm=` gets an
 empty list of target frameworks, which the generator reports as SBM3002.
 

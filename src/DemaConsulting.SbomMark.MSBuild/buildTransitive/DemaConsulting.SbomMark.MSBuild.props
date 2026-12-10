@@ -1,4 +1,5 @@
 <Project>
   <!-- Projects that reference a consumer of DemaConsulting.SbomMark.MSBuild get the same properties as direct consumers -->
-  <Import Project="$(MSBuildThisFileDirectory)..\build\DemaConsulting.SbomMark.MSBuild.props" />
+  <Import Project="$(MSBuildThisFileDirectory)..\buildCommon\DemaConsulting.SbomMark.MSBuild.props"
+          Condition="'$(_SbomMarkCommonPropsImported)' != 'true'" />
 </Project>

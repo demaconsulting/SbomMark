@@ -143,6 +143,20 @@ internal static class DiagnosticCatalog
             ["SBM7305"] = (SbomSeverity.Error, "The license policy file is missing or invalid"),
             ["SBM7306"] = (SbomSeverity.Error, "The conformance profile is not known"),
 
+            // MSBuild and packaging (5xxx)
+            ["SBM5001"] = (SbomSeverity.Error, "The pack produced no .nupkg package"),
+            ["SBM5002"] = (SbomSeverity.Warning, "Microsoft.Sbom.Targets is also active in the project"),
+            ["SBM5003"] = (SbomSeverity.Warning,
+                "A legacy or project identity property conflicts with the package nuspec; the nuspec wins"),
+            ["SBM5004"] = (SbomSeverity.Error, "The dotnet host that runs the SbomMark tool was not found"),
+            ["SBM5005"] = (SbomSeverity.Error, "The SbomMark tool failed"),
+            ["SBM5006"] = (SbomSeverity.Warning, "Foreign _manifest/ entries were kept"),
+            ["SBM5007"] = (SbomSeverity.Error, "The package is signed; embed the SBOMs before signing"),
+            ["SBM5009"] = (SbomSeverity.Error, "The package is in use by another process"),
+            ["SBM5010"] = (SbomSeverity.Info, "A stale temporary file of an earlier run was removed"),
+            ["SBM5011"] = (SbomSeverity.Warning,
+                "A dead SBOMPackage* property is set; Microsoft.Sbom.Targets ignores it"),
+
             // Internal (9xxx)
             ["SBM9001"] = (SbomSeverity.Error, "An internal error occurred"),
         };

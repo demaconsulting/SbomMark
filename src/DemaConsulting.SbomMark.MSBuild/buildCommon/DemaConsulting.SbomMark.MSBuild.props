@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    DemaConsulting.SbomMark.MSBuild properties, imported before the project body so a project can override them.
+    Properties with defaults that depend on the project body are defaulted in the targets file instead.
+
+    SbomMarkEnabled: set to 'false' to turn SbomMark off for a project (default 'true'). GenerateSBOM=false of
+    Microsoft.Sbom.Targets turns it off too.
+  -->
+  <PropertyGroup>
+    <_SbomMarkCommonPropsImported>true</_SbomMarkCommonPropsImported>
+    <SbomMarkEnabled Condition="'$(SbomMarkEnabled)' == ''">true</SbomMarkEnabled>
+  </PropertyGroup>
+</Project>

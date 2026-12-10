@@ -32,15 +32,16 @@
     <!-- The task assembly and its dependencies are packed into tools/netstandard2.0/ rather than lib/ -->
     <IncludeBuildOutput>false</IncludeBuildOutput>
 
-    <!-- The MSBuild host provides Microsoft.Build.* at run time and the core library is bundled under tools/,
-         so no NuGet dependency flows to consumers -->
+    <!-- The MSBuild host provides Microsoft.Build.* at run time and the tool is bundled under tools/, so no NuGet
+         dependency flows to consumers -->
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
 
     <!-- NU5100: the task assembly is deliberately outside lib/; NU5128: the package has no lib/ by design -->
     <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
 
-    <!-- Collect the task assembly after the build, while NuGet gathers the package files of the framework -->
-    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackTaskAssembly</TargetsForTfmSpecificContentInPackage>
+    <!-- The task assembly goes to tasks/netstandard2.0/ and the published tool, with the core library and its
+         dependencies, to tools/net10.0/, both collected after the build while NuGet gathers the package files -->
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackTaskAssembly;PackSbomMarkTool</TargetsForTfmSpecificContentInPackage>
 
     <!-- Symbol Configuration: a symbol package holds only symbols of lib/ assemblies, which this package has none
          of, so the symbols are embedded in the task assembly instead -->
@@ -103,34 +104,55 @@
     </PackageReference>
   </ItemGroup>
 
-  <!-- Project References: the task uses only the public API of the core library (no InternalsVisibleTo) -->
+  <!-- The tool is published into the package, so it must be restored and built first. It is a project reference
+       without a reference to its output: the task never loads it, it runs it out of process (decision D9). The tool
+       targets net10.0 and net11.0, so the reference names the framework that the package bundles. -->
   <ItemGroup>
-    <ProjectReference Include="..\DemaConsulting.SbomMark\DemaConsulting.SbomMark.csproj" />
+    <ProjectReference Include="..\DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj"
+                      ReferenceOutputAssembly="false"
+                      SetTargetFramework="TargetFramework=net10.0" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.SbomMark.MSBuild.Tests" />
   </ItemGroup>
 
-  <!-- Package content: the props and targets in build/ (direct consumers) and buildTransitive/ (projects that
-       reference a consumer), plus the readme and icon -->
+  <!-- Package content: the props and targets in build/ (direct consumers), buildMultiTargeting/ (the outer build of
+       multi-targeting projects, where pack runs) and buildTransitive/ (projects that reference a consumer), the
+       shared files in buildCommon/, plus the readme and icon -->
   <ItemGroup>
-    <None Include="build\DemaConsulting.SbomMark.MSBuild.props" Pack="true" PackagePath="build\" />
-    <None Include="build\DemaConsulting.SbomMark.MSBuild.targets" Pack="true" PackagePath="build\" />
-    <None Include="buildTransitive\DemaConsulting.SbomMark.MSBuild.props" Pack="true" PackagePath="buildTransitive\" />
-    <None Include="buildTransitive\DemaConsulting.SbomMark.MSBuild.targets" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="build\*" Pack="true" PackagePath="build\" />
+    <None Include="buildMultiTargeting\*" Pack="true" PackagePath="buildMultiTargeting\" />
+    <None Include="buildTransitive\*" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="buildCommon\*" Pack="true" PackagePath="buildCommon\" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <!-- The third-party notices of the components the package embeds or redistributes (decision D25) -->
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
     <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
-  <!-- Pack the task assembly and the assemblies it loads (the core library) into tools/netstandard2.0/. The target
-       runs after the build (or, when the package is packed without building, after an earlier build), so the
-       output folder is complete; Microsoft.Build.* are compile-only references, so they are not in it. -->
+  <!-- Pack the task assembly into tasks/netstandard2.0/. The assembly references only the MSBuild assemblies, which
+       the host provides, so it is the only file there. -->
   <Target Name="PackTaskAssembly">
     <ItemGroup>
-      <TfmSpecificPackageFile Include="$(OutDir)*.dll" PackagePath="tools/netstandard2.0/" />
+      <TfmSpecificPackageFile Include="$(OutDir)$(AssemblyName).dll" PackagePath="tasks/netstandard2.0/" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Publish the tool (framework-dependent, net10.0) and pack its output into tools/net10.0/. The folder is emptied
+       first, so a file of an earlier publish cannot linger in the package. The symbols stay out: the tool's own
+       package carries them. -->
+  <Target Name="PackSbomMarkTool">
+    <PropertyGroup>
+      <_SbomMarkToolPublishDir>$(MSBuildProjectDirectory)\obj\tool-publish\</_SbomMarkToolPublishDir>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_SbomMarkToolPublishDir)" />
+    <MSBuild Projects="..\DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);TargetFramework=net10.0;PublishDir=$(_SbomMarkToolPublishDir);SelfContained=false;RuntimeIdentifier=;NoBuild=$(NoBuild)" />
+    <ItemGroup>
+      <_SbomMarkToolFile Include="$(_SbomMarkToolPublishDir)**\*" Exclude="$(_SbomMarkToolPublishDir)**\*.pdb" />
+      <TfmSpecificPackageFile Include="@(_SbomMarkToolFile)" PackagePath="tools/net10.0/%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
   </Target>
 

@@ -19,7 +19,8 @@ planned units are documented in this document until the implementing PRs give ea
 - `SbomGenerator` (implemented in PR 5, with `SbomGenerationResult`, `SbomGenerationOptions`, `SbomAssetsBinding`,
   `SbomReportOptions` with its enumerations, and `SbomNoticesOptions`; see *SbomGenerator Design*)
 - `SbomDecoration` (planned)
-- `NupkgSbom` (planned)
+- `NupkgSbom` (PR 6 implements `Embed`, with `SbomEmbedOptions`; `ReadEmbedded`, `Verify` and `Extract` are planned; see
+  *NupkgEmbedder Design* in the Packaging subsystem)
 - `SbomDiagnostic` and `SbomException` (with the enumerations `SbomSeverity` and `SbomFormat`, the internal
   `DiagnosticCatalog` and `DiagnosticList`; implemented, see *SbomDiagnostic Design*)
 
@@ -38,7 +39,10 @@ it with diagnostics. PR 5 adds `SbomGenerator`, `SbomGenerationOptions`, `SbomAs
 options of PR 5 are plain data: the subject kind is a string (`library` by default) because the neutral component kind
 stays internal, so the enumeration `SbomComponentKind` of the sketch is not added; the timestamps, the namespace base
 and the author and manufacturer URLs are strings; and the generator options hold no folder, MSI, decoration or
-conformance member yet (the sketch marks them with the PR that adds them). The placeholder class `SbomMarkLibrary` (its
+conformance member yet (the sketch marks them with the PR that adds them). PR 6 adds `NupkgSbom.Embed` with
+`SbomEmbedOptions` (the formats, the optional notices and the cancellation token, which is a member of the options so
+that the method has no optional parameter), and the two cross-check members `ExpectedName` and `ExpectedVersion` of
+`SbomGenerationOptions`. The placeholder class `SbomMarkLibrary` (its
 `Version` property) stays public for now: SbomMarkTool and SbomMarkMsbuild print its version. Every other type of the
 sketch is planned. `PublicAPI.Unshipped.txt` lists the implemented public API, so every public change shows in the
 diff [D15].
@@ -100,6 +104,8 @@ public sealed class SbomGenerationOptions                                       
     public string? PackagePath { get; init; }             // .nupkg: identity from its nuspec [D10]
     // public string? PayloadDirectory { get; init; }     // PR 9; folder and MSI subject name and version too
     public string? SubjectKind { get; init; }             // "library" (default), "application", "framework", ...
+    public string? ExpectedName { get; init; }            // cross-checked against the nuspec only, SBM5003 [D10]
+    public string? ExpectedVersion { get; init; }         // cross-checked against the nuspec only, SBM5003 [D10]
     public string? Supplier { get; init; }
     public string? Author { get; init; }
     public string? AuthorUrl { get; init; }
@@ -163,6 +169,7 @@ public sealed class SbomEmbedOptions                                            
 {
     public IReadOnlyList<SbomFormat> Formats { get; init; } = [SbomFormat.CycloneDx, SbomFormat.Spdx];
     public SbomNoticesOptions? Notices { get; init; }     // not null: also embed the third-party notices [D25]
+    public CancellationToken CancellationToken { get; init; }   // cancels before the package is replaced [D19]
 }
 
 public sealed class SbomCheckOptions                                                // PR 8
@@ -327,7 +334,9 @@ The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 - **SBM4008** (warning): unmatched glob.
 - **SBM4009**: invalid value, including an invalid purl.
 
-The MSBuild and packaging codes (5xxx):
+The MSBuild and packaging codes (5xxx), all implemented in PR 6. SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010 come
+from the core library; SBM5001, SBM5002, SBM5004, SBM5005 and SBM5011 come from the MSBuild extension, which logs them
+with the same codes (the catalog holds all of them, so there is one place for a severity):
 
 - **SBM5001** (error): no `.nupkg` in the pack output items (no guessed path).
 - **SBM5002** (warning): `Microsoft.Sbom.Targets` is also active.

@@ -10,9 +10,10 @@ embedded SBOMs as sidecar files, optionally adding the hash of the final artifac
 changes a user's build output, so its main design concern is that a failure, a cancellation or a second writer can
 never damage a package.
 
-The subsystem is planned to hold three units: `NupkgEmbedder`, `NupkgVerifier` and `NupkgExtractor`. They are
-documented under *Units* below until the implementing pull requests add a design file per unit. Embedding is delivered
-in PR 6, and verify, read-back and extract in PR 9. This document covers the library side. The MSBuild target, the
+The subsystem is planned to hold three units: `NupkgEmbedder`, `NupkgVerifier` and `NupkgExtractor`. `NupkgEmbedder`
+is implemented and has its own design file (see *NupkgEmbedder*); the other two are documented under *Units* below until
+the pull request that implements them (verify, read-back and extract, PR 9) adds a design file per unit. This document
+covers the library side. The MSBuild target, the
 `ToolTask` and the command-line commands that call the subsystem are covered by *SbomMarkMsbuild* and *SbomMarkTool*
 design documents.
 
@@ -26,9 +27,9 @@ and the zip entry part of D7 (determinism).
 - *Type*: In-process .NET static method of the public API (PR 6).
 - *Role*: Provider.
 - *Contract*: Accepts the package path, an `SbomDocument` and an `SbomEmbedOptions` (the `SbomFormat` values to write,
-  and optionally `SbomNoticesOptions` to also embed the third-party notices, decision D25). Writes the document in
-  each format, and the notices, as owned entries, replacing the previous owned entries, and returns the
-  diagnostics. The replacement is atomic (see *Atomic embed*).
+  optionally `SbomNoticesOptions` to also embed the third-party notices, decision D25, and the cancellation token).
+  Writes the document in each format, and the notices, as owned entries, replacing the previous owned entries, and
+  returns the diagnostics. The replacement is atomic (see *Atomic embed*).
 - *Constraints*: Reports SBM5006 (foreign `_manifest/` entries kept), SBM5007 (signed package, an error), SBM5009
   (package in use, an error) and SBM5010 (stale temporary file removed, information). On any error the original
   package is unchanged.
@@ -148,12 +149,12 @@ reads the final bytes, running it after signing gives a sidecar whose hash equal
 
 #### Units
 
-The units are planned and get their own design files in PR 6 (the embedder) and PR 9 (the verifier and the extractor).
+The embedder has its own design file; the verifier and the extractor are planned and get theirs in PR 9.
 
-- **NupkgEmbedder**: implements the atomic embed lifecycle (temporary file, exclusive lock, atomic replace, cleanup
-  and stale-file removal), the ownership rules for `_manifest/`, the refusal of signed packages, and the deterministic
-  entry times. It asks the *Formats* subsystem to write each requested format and reports SBM5006, SBM5007, SBM5009
-  and SBM5010.
+- **NupkgEmbedder** (implemented, see its design file): implements the atomic embed lifecycle (temporary file, exclusive
+  lock, atomic replace, cleanup and stale-file removal), the ownership rules for `_manifest/`, the refusal of signed
+  packages, and the deterministic entry times. It asks the *Formats* subsystem to write each requested format and
+  reports SBM5006, SBM5007, SBM5009 and SBM5010.
 - **NupkgVerifier**: reads the embedded SBOMs through the *Formats* subsystem, hashes the package payload, and reports
   SBM6001 to SBM6005. It also provides `ReadEmbedded`.
 - **NupkgExtractor**: reads an embedded SBOM, adds the artifact SHA-512 to the subject's distribution reference as a

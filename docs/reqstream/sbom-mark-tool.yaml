@@ -247,17 +247,18 @@ sections:
       - id: SbomMarkTool-System-Generate
         title: >-
           The tool shall write the CycloneDX and SPDX SBOMs of a .nupkg package, using its loose files and its restore
-          data, when the generate command is given.
+          data, or embed them into the package, when the generate command is given.
         tags: [system]
         justification: |
           Generation is the core purpose of SbomMark. The command gives build systems other than MSBuild, and people
-          without a build, the same engine as the MSBuild extension. The command reads a built package; generating
-          from a folder or a restored project, and embedding the SBOMs in the package, are not part of it yet.
+          without a build, the same engine as the MSBuild extension, which runs the command to embed the SBOMs. The
+          command reads a built package; generating from a folder or a restored project is not part of it yet.
         children:
           - SbomMarkTool-Commands-Generate
           - SbomMarkTool-Program-Commands
         tests:
           - SbomMarkTool_Generate_Nupkg_WritesBothFormats
+          - SbomMarkTool_Generate_Embed_EmbedsSbomsIntoPackage
 
       - id: SbomMarkTool-System-Report
         title: >-

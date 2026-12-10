@@ -37,6 +37,8 @@ sections:
                   - GenerateCommand_Run_InvalidOptionValue_ThrowsArgumentException
                   - GenerateCommand_Run_AssetsWithoutTfm_ReportsErrorAndWritesNothing
                   - GenerateCommand_Run_MissingPackage_ReportsErrorAndExitsOne
+                  - GenerateCommand_Run_EmbedNoticesWithoutEmbed_ThrowsArgumentException
+                  - GenerateCommand_Run_InvalidReportOption_ThrowsArgumentException
 
               - id: SbomMarkTool-GenerateCommand-Decoration
                 title: >-
@@ -50,3 +52,35 @@ sections:
                 tests:
                   - GenerateCommand_Run_DecorationWithVariable_AppliedToSbom
                   - GenerateCommand_Run_InvalidDecoration_ReportsErrorAndWritesNothing
+
+              - id: SbomMarkTool-GenerateCommand-Embed
+                title: >-
+                  The GenerateCommand class shall, with --embed, embed the SBOMs of the requested formats (and with
+                  --embed-notices the third-party notices) into the package through the core library, cancel the
+                  embedding on Ctrl+C and SIGTERM, report an embedding that fails with its diagnostic code and exit
+                  code 1, and write the sidecar files, when --output is given, only after the embedding succeeded.
+                justification: |
+                  The MSBuild extension runs this command out of process after the package is written, so a failed or
+                  cancelled embedding must leave the package as it was and must not leave a sidecar that describes a
+                  package that was not changed (decision D19).
+                tests:
+                  - GenerateCommand_Run_Embed_AddsSbomsToPackage
+                  - GenerateCommand_Run_EmbedWithOutput_SidecarsEqualEmbeddedSboms
+                  - GenerateCommand_Run_EmbedWithFormat_EmbedsOnlyThatFormat
+                  - GenerateCommand_Run_EmbedNotices_AddsNoticesEntry
+                  - GenerateCommand_Run_EmbedIntoSignedPackage_ReportsSbm5007AndWritesNothing
+
+              - id: SbomMarkTool-GenerateCommand-Documents
+                title: >-
+                  The GenerateCommand class shall write the Markdown dependency report to --report-file and the
+                  third-party notices to --notices-file from the generated document, with the report options of the
+                  report command and the heading depths of --depth and --notices-depth, as UTF-8 with LF line endings,
+                  and report an expected package identity that differs from the nuspec as SBM5003.
+                justification: |
+                  The documentation build and the package must include the report and the notices that the same
+                  generation produced, and a conflicting legacy name or version property is reported instead of
+                  silently resolved (decisions D10 and D25).
+                tests:
+                  - GenerateCommand_Run_ReportAndNoticesFiles_WritesDocuments
+                  - GenerateCommand_Run_ReportFileDefaults_ListsDirectDependenciesOnly
+                  - GenerateCommand_Run_ExpectedIdentityDiffers_ReportsWarningSbm5003

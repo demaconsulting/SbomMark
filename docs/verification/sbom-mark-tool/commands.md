@@ -19,6 +19,8 @@ collection.
 
 - All integration tests pass with zero failures.
 - `generate` writes the CycloneDX and the SPDX SBOM of the fixture package, and each file loads as its format.
+- `generate --embed` embeds the SBOMs into the package, and a failing embedding is an error with its code and exit
+  code 1.
 - `report` writes the dependency report and the notices, and `--depth` offsets every heading.
 - Diagnostics are written with their severity and code, in the MSBuild canonical format when requested, and an
   error diagnostic gives exit code 1.
@@ -41,6 +43,10 @@ documents whose subject is `Fixture.Lib`. This scenario is tested by
 default profile and with `--conformance none`; the first prints `warning SBM72xx` lines with the BSI clause, one per
 rule, and the second prints none. This scenario is tested by
 `CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule`.
+**CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run through `Program.Main` on
+the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that has a signature entry
+exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested by
+`CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.
 
 **CommandsSubsystem_Report_Depth_OffsetsHeadings**: `report` is run on the generated SBOM at depth 1 and at depth 3;
 the first starts with a level-1 heading, the second with a level-3 heading, and every heading of the second is the

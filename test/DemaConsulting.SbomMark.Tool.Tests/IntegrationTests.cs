@@ -739,6 +739,45 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that generate --embed through a response file, as the MSBuild task runs it, embeds the SBOMs into the
+    ///     package and writes the report and notices files, using the real tool process.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_Embed_EmbedsSbomsIntoPackage()
+    {
+        // Arrange: a response file with the settings, and the package passed on the command line
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var report = folder.Combine("docs/dependencies.md");
+        var responseFile = folder.Combine("settings.rsp");
+        File.WriteAllLines(responseFile, ["# SbomMark settings", "--timestamp", GenerationFixture.Timestamp, "--embed-notices"]);
+
+        // Act: run the tool as the MSBuild task does
+        var exitCode = Runner.Run(
+            out var text,
+            "dotnet",
+            _dllPath,
+            "generate",
+            "--nupkg",
+            fixture.Package,
+            "--embed",
+            "--msbuild-diagnostics",
+            "--assets",
+            fixture.AssetsArgument,
+            "--report-file",
+            report,
+            $"@{responseFile}");
+
+        // Assert: the package holds the SBOMs and the notices, and the report was written
+        Assert.True(exitCode == 0, text);
+        using var archive = System.IO.Compression.ZipFile.OpenRead(fixture.Package);
+        Assert.NotNull(archive.GetEntry("_manifest/cyclonedx_1.6/manifest.cdx.json"));
+        Assert.NotNull(archive.GetEntry("_manifest/spdx_2.3/manifest.spdx.json"));
+        Assert.NotNull(archive.GetEntry("_manifest/notices/THIRD-PARTY-NOTICES.md"));
+        Assert.True(File.Exists(report));
+    }
+
+    /// <summary>
     ///     Test that self-validation, which includes generation and report tests, passes every test.
     /// </summary>
     [Fact]

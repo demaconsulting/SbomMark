@@ -1,6 +1,6 @@
 ---
 title: Generate SBOMs
-summary: Write the CycloneDX and SPDX SBOMs of a .nupkg package.
+summary: Write or embed the CycloneDX and SPDX SBOMs of a .nupkg package.
 aliases:
   - sbom
   - nupkg
@@ -37,6 +37,15 @@ examples:
       {{tool}} generate --nupkg My.Tool.1.0.0.nupkg --output sbom \
         --assets "obj/project.assets.json;tfm=net10.0" \
         --decoration pandoc.decoration.yaml --variable pandoc-version=3.9
+  - name: embed
+    kind: snippet
+    language: shell
+    save-as: generate-embed.sh
+    description: Embed both SBOMs and the notices into the package, and write the dependency report.
+    content: |
+      {{tool}} generate --nupkg My.Lib.1.0.0.nupkg --embed --embed-notices \
+        --assets "obj/project.assets.json;tfm=net10.0" \
+        --report-file docs/dependencies.md
   - name: msbuild-format
     kind: command
     language: shell
@@ -60,6 +69,13 @@ without `tfm=` is an error that the tool reports with its code.
 `<package>.cdx.json` and `<package>.spdx.json`. `--format cyclonedx`,
 `spdx`, or `all` (default) chooses which are written, as [[#formats]]
 shows. The same inputs and the same time stamp give identical files.
+
+**Embedding.** `--embed` embeds the SBOMs into the package instead of writing files, as [[#embed]] shows, and
+`--embed-notices` adds the third-party notices. The package is replaced atomically under a lock, so a failure or Ctrl+C
+leaves it as it was; a signed package is refused, so embed before you sign. `--output` still writes byte copies of the
+embedded SBOMs. `--report-file` and `--notices-file` write the dependency report and the notices of the package, with
+`--report-group`, `--report-dependencies`, `--report-third-party-only`, `--report-build-dependencies`, `--depth` (the
+report) and `--notices-depth`.
 
 **Subject.** `--kind` (library, application, framework, container, file,
 or other), `--supplier`, `--author`, `--author-url`, `--author-email`,

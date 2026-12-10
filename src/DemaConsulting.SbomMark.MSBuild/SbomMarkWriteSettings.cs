@@ -1,0 +1,392 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Reflection;
+using System.Text;
+using Microsoft.Build.Framework;
+
+namespace DemaConsulting.SbomMark.MSBuild;
+
+/// <summary>
+///     MSBuild task that writes the settings file of the SbomMark tool: one command-line argument per line, in the
+///     response file format of the tool.
+/// </summary>
+/// <remarks>
+///     The file is written only when its content changes, so that its time stamp is an input of the incremental
+///     build: any changed property, a changed <c>SOURCE_DATE_EPOCH</c> or <c>DeterministicTimestamp</c> and a new
+///     tool version all change the content and so regenerate the SBOMs. The task also reports the dead
+///     <c>SBOMPackage*</c> properties (SBM5011). It does not run the tool and does not call the core library.
+/// </remarks>
+public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
+{
+    /// <summary>
+    ///     The supplier prefixes of the SPDX convention that are removed from the supplier.
+    /// </summary>
+    private static readonly string[] SupplierPrefixes = ["Organization:", "Person:"];
+
+    /// <summary>
+    ///     Gets or sets the path of the settings file to write.
+    /// </summary>
+    [Required]
+    public string SettingsFile { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets or sets the SBOM formats, <c>CycloneDX</c> and <c>SPDX</c> separated by semicolons.
+    /// </summary>
+    public string? Formats { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the supplier of the subject, with or without an <c>Organization:</c> prefix.
+    /// </summary>
+    public string? Supplier { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the name of the SBOM author organization.
+    /// </summary>
+    public string? Author { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the URL of the SBOM author.
+    /// </summary>
+    public string? AuthorUrl { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the email of the SBOM author.
+    /// </summary>
+    public string? AuthorEmail { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the URL of the manufacturer of the subject.
+    /// </summary>
+    public string? ManufacturerUrl { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the kind of the subject: <c>library</c> or <c>application</c>.
+    /// </summary>
+    public string? SubjectKind { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the explicit SBOM timestamp.
+    /// </summary>
+    public string? Timestamp { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the value of NuGet's <c>DeterministicTimestamp</c>.
+    /// </summary>
+    public string? DeterministicTimestamp { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the base address of the SPDX document namespace.
+    /// </summary>
+    public string? NamespaceBase { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether random identifiers replace the derived ones.
+    /// </summary>
+    public string? RandomIdentity { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether build-time and development-only packages are recorded; the default is <c>true</c>.
+    /// </summary>
+    public string? IncludeBuildDependencies { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the declared license is copied to the concluded license.
+    /// </summary>
+    public string? ConcludeFromDeclared { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the package ids of the projects that are published in the same release, separated by semicolons.
+    /// </summary>
+    public string? PublishedProjects { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the third-party notices are embedded into the package.
+    /// </summary>
+    public string? EmbedNotices { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the heading depth of the notices.
+    /// </summary>
+    public string? NoticesDepth { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the heading depth of the dependency report.
+    /// </summary>
+    public string? ReportDepth { get; set; }
+
+    /// <summary>
+    ///     Gets or sets how the dependency report groups its components: <c>none</c>, <c>license</c> or <c>supplier</c>.
+    /// </summary>
+    public string? ReportGrouping { get; set; }
+
+    /// <summary>
+    ///     Gets or sets which dependencies the report lists: <c>direct</c> or <c>all</c>.
+    /// </summary>
+    public string? ReportDependencies { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the report leaves out the subject and the first-party components.
+    /// </summary>
+    public string? ReportThirdPartyOnly { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the report lists the build-time components in a separate section.
+    /// </summary>
+    public string? ReportIncludeBuildDependencies { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the package id that the caller expects (a legacy name property); the nuspec wins.
+    /// </summary>
+    public string? ExpectedName { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the package version that the caller expects (a legacy version property); the nuspec wins.
+    /// </summary>
+    public string? ExpectedVersion { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the value of the dead <c>SBOMPackageName</c> property.
+    /// </summary>
+    public string? DeadPackageName { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the value of the dead <c>SBOMPackageVersion</c> property.
+    /// </summary>
+    public string? DeadPackageVersion { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the value of the dead <c>SBOMPackageSupplier</c> property.
+    /// </summary>
+    public string? DeadPackageSupplier { get; set; }
+
+    /// <summary>
+    ///     Writes the settings file and reports the dead properties.
+    /// </summary>
+    /// <returns><see langword="true"/> when the file was written or already had the content.</returns>
+    public override bool Execute()
+    {
+        ReportDeadProperties();
+
+        var content = BuildContent(Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH"));
+        try
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(SettingsFile));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            // Keep the file, and so its time stamp, when nothing changed
+            if (!File.Exists(SettingsFile) || File.ReadAllText(SettingsFile, Encoding.UTF8) != content)
+            {
+                File.WriteAllText(SettingsFile, content, new UTF8Encoding(false));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.LogError(null, "SBM5005", null, SettingsFile, 0, 0, 0, 0, "The SbomMark settings file could not be written: {0}", ex.Message);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Builds the content of the settings file.
+    /// </summary>
+    /// <param name="sourceDateEpoch">The value of the <c>SOURCE_DATE_EPOCH</c> environment variable, or null.</param>
+    /// <returns>The file content: comment lines for the inputs that are not arguments, then one argument per line.</returns>
+    internal string BuildContent(string? sourceDateEpoch)
+    {
+        var builder = new StringBuilder();
+        builder.Append("# SbomMark settings; a change regenerates the SBOMs\n");
+        builder.Append("# tool-version=").Append(ToolVersion).Append('\n');
+        builder.Append("# SOURCE_DATE_EPOCH=").Append(sourceDateEpoch).Append('\n');
+        foreach (var argument in BuildArguments())
+        {
+            builder.Append(argument).Append('\n');
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>
+    ///     Builds the command-line arguments that the settings stand for.
+    /// </summary>
+    /// <returns>The arguments, in a fixed order.</returns>
+    internal IReadOnlyList<string> BuildArguments()
+    {
+        var arguments = new List<string>();
+        Add(arguments, "--format", FormatArgument());
+        Add(arguments, "--supplier", StripSupplierPrefix(Supplier));
+        Add(arguments, "--author", Author);
+        Add(arguments, "--author-url", AuthorUrl);
+        Add(arguments, "--author-email", AuthorEmail);
+        Add(arguments, "--manufacturer-url", ManufacturerUrl);
+        Add(arguments, "--kind", SubjectKind);
+        Add(arguments, "--timestamp", Timestamp);
+        Add(arguments, "--deterministic-timestamp", DeterministicTimestamp);
+        Add(arguments, "--namespace-base", NamespaceBase);
+        Add(arguments, "--expected-name", ExpectedName);
+        Add(arguments, "--expected-version", ExpectedVersion);
+        foreach (var id in Split(PublishedProjects))
+        {
+            Add(arguments, "--published-project", id);
+        }
+
+        AddFlag(arguments, "--random-identity", IsTrue(RandomIdentity));
+        AddFlag(arguments, "--conclude-from-declared", IsTrue(ConcludeFromDeclared));
+        if (IsFalse(IncludeBuildDependencies))
+        {
+            Add(arguments, "--build-dependencies", "exclude");
+        }
+
+        AddFlag(arguments, "--embed-notices", IsTrue(EmbedNotices));
+        Add(arguments, "--notices-depth", NoticesDepth);
+        Add(arguments, "--depth", ReportDepth);
+        Add(arguments, "--report-group", ReportGrouping);
+        Add(arguments, "--report-dependencies", ReportDependencies);
+        AddFlag(arguments, "--report-third-party-only", IsTrue(ReportThirdPartyOnly));
+        AddFlag(arguments, "--report-build-dependencies", IsTrue(ReportIncludeBuildDependencies));
+        return arguments;
+    }
+
+    /// <summary>
+    ///     Gets the version of the task assembly, which is the version of the package.
+    /// </summary>
+    private static string ToolVersion =>
+        typeof(SbomMarkWriteSettings).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ??
+        "unknown";
+
+    /// <summary>
+    ///     Removes the <c>Organization:</c> or <c>Person:</c> prefix of a supplier.
+    /// </summary>
+    /// <param name="supplier">The supplier, or null.</param>
+    /// <returns>The supplier without prefix, or null.</returns>
+    internal static string? StripSupplierPrefix(string? supplier)
+    {
+        var text = supplier?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        var prefix = SupplierPrefixes.FirstOrDefault(p => text!.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        return prefix == null ? text : text!.Substring(prefix.Length).Trim();
+    }
+
+    /// <summary>
+    ///     Maps the formats property to the value of the <c>--format</c> option.
+    /// </summary>
+    /// <returns>The option value, or null for the tool default (both formats).</returns>
+    private string? FormatArgument()
+    {
+        var tokens = Split(Formats).Select(t => t.ToLowerInvariant()).Distinct().OrderBy(t => t, StringComparer.Ordinal).ToList();
+        return tokens.Count switch
+        {
+            0 => null,
+            1 => tokens[0],
+            2 when tokens[0] == "cyclonedx" && tokens[1] == "spdx" => "all",
+
+            // Anything else is passed on as written, so that the tool reports it
+            _ => string.Join(";", Split(Formats))
+        };
+    }
+
+    /// <summary>
+    ///     Logs SBM5011 for each dead <c>SBOMPackage*</c> property that the project sets.
+    /// </summary>
+    private void ReportDeadProperties()
+    {
+        foreach (var name in new[]
+                 {
+                     ("SBOMPackageName", DeadPackageName),
+                     ("SBOMPackageVersion", DeadPackageVersion),
+                     ("SBOMPackageSupplier", DeadPackageSupplier)
+                 }.Where(p => !string.IsNullOrWhiteSpace(p.Item2)).Select(p => p.Item1))
+        {
+            var live = name.Replace("SBOMPackage", "SbomGenerationPackage");
+            Log.LogWarning(
+                null,
+                "SBM5011",
+                null,
+                null,
+                0,
+                0,
+                0,
+                0,
+                "The property {0} is set but Microsoft.Sbom.Targets ignores it; the name that it reads is {1}. Remove {0}.",
+                name,
+                live);
+        }
+    }
+
+    /// <summary>
+    ///     Splits a semicolon-separated property.
+    /// </summary>
+    /// <param name="value">The property value, or null.</param>
+    /// <returns>The non-empty trimmed parts.</returns>
+    private static IEnumerable<string> Split(string? value) =>
+        (value ?? string.Empty).Split(';').Select(p => p.Trim()).Where(p => p.Length > 0);
+
+    /// <summary>
+    ///     Adds an option and its value when the value is not empty.
+    /// </summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="option">The option name.</param>
+    /// <param name="value">The value, or null.</param>
+    private static void Add(List<string> arguments, string option, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            arguments.Add(option);
+            arguments.Add(value!.Trim());
+        }
+    }
+
+    /// <summary>
+    ///     Adds a flag when it is set.
+    /// </summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="option">The option name.</param>
+    /// <param name="set">Whether the flag is set.</param>
+    private static void AddFlag(List<string> arguments, string option, bool set)
+    {
+        if (set)
+        {
+            arguments.Add(option);
+        }
+    }
+
+    /// <summary>
+    ///     Determines whether an MSBuild boolean is true.
+    /// </summary>
+    /// <param name="value">The property value.</param>
+    /// <returns><see langword="true"/> for <c>true</c> in any letter case.</returns>
+    private static bool IsTrue(string? value) => string.Equals(value?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Determines whether an MSBuild boolean is false.
+    /// </summary>
+    /// <param name="value">The property value.</param>
+    /// <returns><see langword="true"/> for <c>false</c> in any letter case; an empty value is not false.</returns>
+    private static bool IsFalse(string? value) => string.Equals(value?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+}

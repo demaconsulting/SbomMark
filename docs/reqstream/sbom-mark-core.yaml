@@ -607,3 +607,23 @@ sections:
           - SbomMarkCore_Check_BsiOnSpdx23_FormatFinding
           - SbomMarkCore_Check_NtiaMissingSupplier_Finding
           - SbomMarkCore_Check_DeniedLicense_Error
+
+      - id: SbomMarkCore-System-EmbedInNupkg
+        title: >-
+          The library shall embed the SBOMs at `_manifest/cyclonedx_1.6/manifest.cdx.json` and
+          `_manifest/spdx_2.3/manifest.spdx.json`, and the third-party notices at
+          `_manifest/notices/THIRD-PARTY-NOTICES.md` when asked, replacing only those entries. It shall leave every
+          other entry byte-identical and the original package untouched on failure.
+        tags: [system]
+        justification: |
+          Consumers find the SBOM in the artifact, and a failed or cancelled build must not corrupt a package. The
+          rule follows decisions D1, D19 and D25 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Packaging-AtomicEmbed
+          - SbomMarkCore-Packaging-Deterministic
+          - SbomMarkCore-Packaging-Ownership
+        tests:
+          - SbomMarkCore_Embed_Nupkg_OtherEntriesUnchanged
+          - SbomMarkCore_Embed_FailureMidWrite_OriginalIntact
+          - SbomMarkCore_Generate_ExpectedIdentityDiffers_WarnsNuspecWins
+          - SbomMarkCore_Generate_ExpectedIdentityMatches_NoWarning

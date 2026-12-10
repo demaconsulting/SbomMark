@@ -53,8 +53,10 @@ This document covers the verification design for the following software items:
     - **GenerationEngine** — the generation pipeline
   - **Reporting** subsystem
     - **MarkdownReporter** — dependency report and third-party notices
+  - **Packaging** subsystem
+    - **NupkgEmbedder** — atomic embedding of the SBOMs and notices into a package
 - **SbomMarkMsbuild** — system and unit verification:
-  - **SbomMarkTask** — MSBuild task run during `dotnet pack`
+  - **SbomMarkTask** — the MSBuild tasks that write the settings and run the bundled tool after `dotnet pack`
 - **SbomMarkTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem
@@ -124,7 +126,7 @@ The test folder structure mirrors the source subsystem breakdown:
 ```text
 test/
 ├── DemaConsulting.SbomMark.Tests/                 — SbomMarkCore system, subsystem and unit tests
-│   ├── Api/, Model/, Formats/, Generation/, Reporting/ — subsystem and unit tests, one folder per subsystem
+│   ├── Api/, Model/, Formats/, Generation/, Reporting/, Packaging/ — subsystem and unit tests, one folder per subsystem
 │   ├── Corpus/                                    — corpus models and shared test support
 │   └── Fixtures/                                  — foreign, unsupported, golden and report SBOM and Markdown files
 ├── DemaConsulting.SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)

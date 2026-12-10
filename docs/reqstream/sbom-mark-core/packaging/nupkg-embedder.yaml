@@ -1,0 +1,52 @@
+---
+# Software Unit Requirements for the NupkgEmbedder Unit
+#
+# The NupkgEmbedder class embeds the SBOMs and the notices into a NuGet package atomically. The public entry point
+# NupkgSbom.Embed and its options SbomEmbedOptions belong to the unit.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Packaging Subsystem Requirements
+        sections:
+          - title: NupkgEmbedder Unit Requirements
+            requirements:
+              - id: SbomMarkCore-NupkgEmbedder-AtomicReplace
+                title: >-
+                  The NupkgEmbedder class shall hold the package exclusively, write the changed copy to a temporary
+                  file in the package's directory, replace the package with the copy, delete the temporary file on
+                  failure or cancellation, report a package that another process holds as SBM5009, and remove a stale
+                  temporary file of an earlier run as SBM5010.
+                justification: |
+                  Two builds that write the same package, a full disk or a killed process must leave a package that is
+                  either the old one or the new one, never a truncated one (decision D19).
+                tests:
+                  - NupkgEmbedder_Embed_StaleTemporaryFile_RemovedWithInformation
+                  - NupkgEmbedder_Embed_NotAZipArchive_ErrorSbm3007
+                  - NupkgEmbedder_Embed_BadInput_Rejected
+
+              - id: SbomMarkCore-NupkgEmbedder-EntryTimes
+                title: >-
+                  The NupkgEmbedder class shall write the new entries with the time of the nuspec entry, rounded down
+                  to an even second and clamped to the DOS range, and shall give a repeated embedding of the same
+                  document the same package bytes.
+                justification: |
+                  A package whose bytes depend on the clock of the embedding cannot be reproduced (decision D7).
+                tests:
+                  - NupkgEmbedder_Embed_EntryTime_CopiesNuspecTimeRoundedToTwoSeconds
+                  - NupkgEmbedder_Embed_Twice_ReplacesOwnedEntries
+
+              - id: SbomMarkCore-NupkgEmbedder-OwnedEntries
+                title: >-
+                  The NupkgEmbedder class shall add the CycloneDX 1.6 and SPDX 2.3 SBOMs, and the notices when asked,
+                  at their fixed paths after the existing entries, replace the entry of the same name, keep every
+                  other entry byte for byte, and refuse a symbol package.
+                justification: |
+                  Consumers find the SBOMs at known paths (decision D1), and an entry that SbomMark does not own is
+                  not its to change (decision D19).
+                tests:
+                  - NupkgEmbedder_Embed_AddsBothSboms_KeepsOtherEntries
+                  - NupkgEmbedder_Embed_EmbeddedBytes_EqualSavedBytes
+                  - NupkgEmbedder_Embed_Notices_AddsNoticesEntry
+                  - NupkgEmbedder_Embed_OneFormat_EmbedsOnlyThatFormat
+                  - NupkgEmbedder_Embed_SymbolPackage_Refused

@@ -6,6 +6,7 @@ resource-path:
   - docs/verification/sbom-mark-core/model
   - docs/verification/sbom-mark-core/formats
   - docs/verification/sbom-mark-core/generation
+  - docs/verification/sbom-mark-core/packaging
   - docs/verification/sbom-mark-core/reporting
   - docs/verification/sbom-mark-core/decoration
   - docs/verification/sbom-mark-core/conformance
@@ -55,6 +56,8 @@ input-files:
   - docs/verification/sbom-mark-core/generation/license-resolver.md
   - docs/verification/sbom-mark-core/generation/dependency-classifier.md
   - docs/verification/sbom-mark-core/generation/generation-engine.md
+  - docs/verification/sbom-mark-core/packaging.md
+  - docs/verification/sbom-mark-core/packaging/nupkg-embedder.md
   - docs/verification/sbom-mark-core/reporting.md
   - docs/verification/sbom-mark-core/reporting/markdown-reporter.md
   - docs/verification/sbom-mark-core/decoration.md

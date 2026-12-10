@@ -1,0 +1,268 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+namespace DemaConsulting.SbomMark.MSBuild.Tests;
+
+/// <summary>
+///     Unit tests for the <see cref="SbomMarkWriteSettings"/> class.
+/// </summary>
+public class SbomMarkWriteSettingsTests
+{
+    /// <summary>
+    ///     Proves that every setting maps to its tool option, in a fixed order, one argument per element.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions()
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings
+        {
+            Formats = "SPDX;CycloneDX",
+            Supplier = "Organization: Sample Corp",
+            Author = "Author Org",
+            AuthorUrl = "https://example.org/author",
+            AuthorEmail = "sbom@example.org",
+            ManufacturerUrl = "https://example.org/maker",
+            SubjectKind = "application",
+            Timestamp = "2026-01-02T03:04:05Z",
+            DeterministicTimestamp = "1700000000",
+            NamespaceBase = "https://example.org/spdx",
+            RandomIdentity = "true",
+            IncludeBuildDependencies = "false",
+            ConcludeFromDeclared = "TRUE",
+            PublishedProjects = "Sample.Lib; Sample.Tool;",
+            EmbedNotices = "true",
+            NoticesDepth = "2",
+            ReportDepth = "3",
+            ReportGrouping = "license",
+            ReportDependencies = "all",
+            ReportThirdPartyOnly = "true",
+            ReportIncludeBuildDependencies = "true",
+            ExpectedName = "Sample.Lib",
+            ExpectedVersion = "2.0.0"
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert
+        Assert.Equal(
+            [
+                "--format", "all",
+                "--supplier", "Sample Corp",
+                "--author", "Author Org",
+                "--author-url", "https://example.org/author",
+                "--author-email", "sbom@example.org",
+                "--manufacturer-url", "https://example.org/maker",
+                "--kind", "application",
+                "--timestamp", "2026-01-02T03:04:05Z",
+                "--deterministic-timestamp", "1700000000",
+                "--namespace-base", "https://example.org/spdx",
+                "--expected-name", "Sample.Lib",
+                "--expected-version", "2.0.0",
+                "--published-project", "Sample.Lib",
+                "--published-project", "Sample.Tool",
+                "--random-identity",
+                "--conclude-from-declared",
+                "--build-dependencies", "exclude",
+                "--embed-notices",
+                "--notices-depth", "2",
+                "--depth", "3",
+                "--report-group", "license",
+                "--report-dependencies", "all",
+                "--report-third-party-only",
+                "--report-build-dependencies"
+            ],
+            arguments);
+    }
+
+    /// <summary>
+    ///     Proves that a task without settings produces no arguments, so the tool defaults apply.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments()
+    {
+        Assert.Empty(new SbomMarkWriteSettings { IncludeBuildDependencies = "true", EmbedNotices = "false" }.BuildArguments());
+    }
+
+    /// <summary>
+    ///     Proves that the formats map to the value of the <c>--format</c> option, and that an unknown format is passed
+    ///     on as written so that the tool reports it.
+    /// </summary>
+    /// <param name="formats">The formats property.</param>
+    /// <param name="expected">The option value, or null for none.</param>
+    [Theory]
+    [InlineData("CycloneDX;SPDX", "all")]
+    [InlineData("SPDX", "spdx")]
+    [InlineData("cyclonedx", "cyclonedx")]
+    [InlineData("", null)]
+    [InlineData("SPDX;Other", "SPDX;Other")]
+    public void SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption(string formats, string? expected)
+    {
+        // Act
+        var arguments = new SbomMarkWriteSettings { Formats = formats }.BuildArguments();
+
+        // Assert
+        Assert.Equal(expected == null ? [] : ["--format", expected], arguments);
+    }
+
+    /// <summary>
+    ///     Proves that the supplier prefixes of the SPDX convention are removed.
+    /// </summary>
+    /// <param name="supplier">The supplier property.</param>
+    /// <param name="expected">The supplier name.</param>
+    [Theory]
+    [InlineData("Organization: DEMA Consulting", "DEMA Consulting")]
+    [InlineData("person:Jane Doe", "Jane Doe")]
+    [InlineData("DEMA Consulting", "DEMA Consulting")]
+    [InlineData("  ", null)]
+    [InlineData(null, null)]
+    public void SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved(string? supplier, string? expected)
+    {
+        Assert.Equal(expected, SbomMarkWriteSettings.StripSupplierPrefix(supplier));
+    }
+
+    /// <summary>
+    ///     Proves that the content has comment lines for the tool version and the epoch, so that a change of either
+    ///     changes the file, and that the arguments follow one per line with LF line endings.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildContent_EpochChanged_ContentDiffers()
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings { SubjectKind = "library" };
+
+        // Act
+        var first = task.BuildContent("1700000000");
+        var second = task.BuildContent("1700000100");
+
+        // Assert
+        Assert.NotEqual(first, second);
+        Assert.Contains("# SOURCE_DATE_EPOCH=1700000000\n", first, StringComparison.Ordinal);
+        Assert.Contains("# tool-version=", first, StringComparison.Ordinal);
+        Assert.EndsWith("--kind\nlibrary\n", first, StringComparison.Ordinal);
+        Assert.DoesNotContain('\r', first);
+    }
+
+    /// <summary>
+    ///     Proves that the file is written, and left alone, with its time stamp, when the content does not change.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_Execute_UnchangedContent_KeepsFileTimeStamp()
+    {
+        // Arrange
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-settings-{Guid.NewGuid():N}");
+        try
+        {
+            var file = Path.Join(folder, "nested", "settings.rsp");
+            var engine = new RecordingBuildEngine();
+            var task = new SbomMarkWriteSettings { BuildEngine = engine, SettingsFile = file, SubjectKind = "library" };
+
+            // Act: write, age the file, write again with the same settings, then with a changed setting
+            Assert.True(task.Execute());
+            var oldTime = new DateTime(2020, 1, 2, 3, 4, 6, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(file, oldTime);
+            Assert.True(task.Execute());
+            var unchanged = File.GetLastWriteTimeUtc(file);
+            task.SubjectKind = "application";
+            Assert.True(task.Execute());
+
+            // Assert: the second write kept the time stamp and the third changed the file
+            Assert.Equal(oldTime, unchanged);
+            Assert.NotEqual(oldTime, File.GetLastWriteTimeUtc(file));
+            Assert.Contains("application", File.ReadAllText(file), StringComparison.Ordinal);
+            Assert.Empty(engine.Errors);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a settings file that cannot be written is reported as an error and fails the task.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_Execute_FileCannotBeWritten_ErrorSbm5005()
+    {
+        // Arrange: the settings file path is a folder
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-settings-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var engine = new RecordingBuildEngine();
+            var task = new SbomMarkWriteSettings { BuildEngine = engine, SettingsFile = folder };
+
+            // Act
+            var result = task.Execute();
+
+            // Assert
+            Assert.False(result);
+            Assert.Equal("SBM5005", Assert.Single(engine.Errors).Code);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that each dead <c>SBOMPackage*</c> property that is set gets a warning SBM5011 that names the live
+    ///     property, and that an empty property gets none.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_Execute_DeadProperties_WarnsSbm5011()
+    {
+        // Arrange
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-settings-{Guid.NewGuid():N}");
+        try
+        {
+            var engine = new RecordingBuildEngine();
+            var task = new SbomMarkWriteSettings
+            {
+                BuildEngine = engine,
+                SettingsFile = Path.Join(folder, "settings.rsp"),
+                DeadPackageName = "Lib",
+                DeadPackageVersion = " ",
+                DeadPackageSupplier = "Organization: DEMA Consulting"
+            };
+
+            // Act
+            Assert.True(task.Execute());
+
+            // Assert: two warnings, for the name and the supplier
+            Assert.Equal(2, engine.Warnings.Count);
+            Assert.All(engine.Warnings, warning => Assert.Equal("SBM5011", warning.Code));
+            Assert.Contains("SBOMPackageName", engine.Warnings[0].Message, StringComparison.Ordinal);
+            Assert.Contains("SbomGenerationPackageName", engine.Warnings[0].Message, StringComparison.Ordinal);
+            Assert.Contains("SbomGenerationPackageSupplier", engine.Warnings[1].Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+}

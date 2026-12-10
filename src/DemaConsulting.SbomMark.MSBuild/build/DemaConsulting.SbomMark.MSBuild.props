@@ -1,10 +1,9 @@
 <Project>
   <!--
     DemaConsulting.SbomMark.MSBuild properties, imported before the project body so a project can override them.
-
-    SbomMarkEnabled: set to 'false' to turn SbomMark off for a project (default 'true').
+    The shared file in buildCommon/ is imported once, whichever of build/, buildMultiTargeting/ and buildTransitive/
+    reaches the project first.
   -->
-  <PropertyGroup>
-    <SbomMarkEnabled Condition="'$(SbomMarkEnabled)' == ''">true</SbomMarkEnabled>
-  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)..\buildCommon\DemaConsulting.SbomMark.MSBuild.props"
+          Condition="'$(_SbomMarkCommonPropsImported)' != 'true'" />
 </Project>

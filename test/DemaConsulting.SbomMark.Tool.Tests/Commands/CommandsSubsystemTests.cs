@@ -181,6 +181,37 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate --embed embeds the SBOMs into the package through <see cref="Program.Main"/> and that an
+    ///     embedding that fails is an error with the diagnostic code and exit code 1.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        string[] embed = ["generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--timestamp", GenerationFixture.Timestamp, "--embed"];
+
+        // Act: embed into the package, then try again into a signed copy of it
+        var embedded = InProcessTool.Run(out var stdout, out _, embed);
+        var signed = folder.Combine("signed.nupkg");
+        File.Copy(fixture.Package, signed);
+        using (var archive = System.IO.Compression.ZipFile.Open(signed, System.IO.Compression.ZipArchiveMode.Update))
+        {
+            using var writer = new StreamWriter(archive.CreateEntry(".signature.p7s").Open());
+            writer.Write("signature");
+        }
+
+        var refused = InProcessTool.Run(out _, out var stderr, [.. embed[..2], signed, .. embed[3..], "--msbuild-diagnostics"]);
+
+        // Assert
+        Assert.Equal(0, embedded);
+        Assert.Contains("Embedded the SBOMs into", stdout);
+        Assert.Equal(1, refused);
+        Assert.Matches(@"(?m)^SbomMark : error SBM5007: .+$", stderr);
+    }
+
+    /// <summary>
     ///     Test that an unknown command is an error with exit code 1.
     /// </summary>
     [Fact]
