@@ -76,6 +76,9 @@
       <_SbomMarkWorkDir>$(NuspecOutputAbsolutePath)</_SbomMarkWorkDir>
       <_SbomMarkWorkDir Condition="'$(_SbomMarkWorkDir)' == ''">$(MSBuildProjectDirectory)\obj\</_SbomMarkWorkDir>
       <_SbomMarkWorkDir>$([MSBuild]::EnsureTrailingSlash('$(_SbomMarkWorkDir)'))sbommark\</_SbomMarkWorkDir>
+      <!-- A RID-specific tool packs one package per runtime identifier, in builds that may run at the same time and
+           share the obj folder, so each build keeps its own settings and stamp -->
+      <_SbomMarkWorkDir Condition="'$(RuntimeIdentifier)' != ''">$(_SbomMarkWorkDir)$(RuntimeIdentifier)\</_SbomMarkWorkDir>
       <_SbomMarkSettingsFile>$(_SbomMarkWorkDir)settings.rsp</_SbomMarkSettingsFile>
       <_SbomMarkStampFile>$(_SbomMarkWorkDir)generated.stamp</_SbomMarkStampFile>
       <_SbomMarkTargetFrameworks>$(TargetFrameworks)</_SbomMarkTargetFrameworks>

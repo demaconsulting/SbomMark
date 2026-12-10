@@ -49,7 +49,9 @@ a multi-targeting project is handled once, in the outer build where pack runs. `
   version, and is rewritten only when its content changes, so a change of any of them regenerates the SBOMs and
   nothing else does. A re-pack that NuGet skips (its own inputs and outputs are unchanged) leaves the embedded package
   in place, and the target is skipped too. The package that a re-pack writes anew is newer than the stamp, so it is
-  embedded again.
+  embedded again. The settings and the stamp live in a folder per runtime identifier, because a RID-specific tool packs
+  one package per identifier in builds that share the obj folder and may run at the same time; a shared stamp let one
+  build mark the package of another as up to date.
 - **Multiple artifacts** (decision D19): every non-symbol package is processed on its own, with the identity of its own
   nuspec. For the RID-specific tool packages (`{id}.{rid}`) the project's assets file serves all of them; binding each
   package to the assets target `{tfm}/{rid}` automatically is not done yet: extra assets files with `TargetFramework`

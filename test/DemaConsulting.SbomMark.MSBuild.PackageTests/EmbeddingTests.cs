@@ -204,6 +204,10 @@ public class EmbeddingTests
             using var cyclonedx = PackageTestHarness.CycloneDx(package);
             Assert.Equal($"SampleRidTool.{rid}", SbomJson.Text(SbomJson.Subject(cyclonedx), "name"));
             Assert.Contains($"tools/net10.0/{rid}/SampleRidTool.dll", SbomJson.FileNames(cyclonedx));
+
+            // Each runtime identifier has its own settings, because the builds share the obj folder and may run at
+            // the same time
+            Assert.True(File.Exists(workspace.PathOf($"obj/Release/sbommark/{rid}/settings.rsp")));
         }
     }
 
