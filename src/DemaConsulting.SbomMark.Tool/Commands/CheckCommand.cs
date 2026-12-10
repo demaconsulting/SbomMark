@@ -74,7 +74,7 @@ internal static class CheckCommand
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when the input is missing or an option has an invalid value.</exception>
     /// <exception cref="IOException">Thrown when the package or the report file cannot be read or written.</exception>
-    /// <exception cref="InvalidDataException">Thrown when the package is not a zip archive or holds no SBOM.</exception>
+    /// <exception cref="InvalidDataException">Thrown when the package is not a zip archive.</exception>
     public static void Run(Context context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -99,6 +99,13 @@ internal static class CheckCommand
         try
         {
             var document = Load(input);
+            if (document == null)
+            {
+                // SBM6001: the package embeds no SBOM of the family that the check applies to
+                context.WriteError($"error SBM6001: The package has no embedded CycloneDX SBOM ({Path.GetFileName(input)})");
+                return;
+            }
+
             findings = document.Check(new SbomCheckOptions { Profiles = profiles, LicensePolicyPath = policy });
         }
         catch (SbomException ex)
@@ -186,11 +193,11 @@ internal static class CheckCommand
     ///     Loads the SBOM of an input: the file itself, or the SBOM embedded in a package.
     /// </summary>
     /// <param name="input">The path of an SBOM file or a <c>.nupkg</c> package.</param>
-    /// <returns>The document.</returns>
+    /// <returns>The document, or null when the package embeds no CycloneDX SBOM.</returns>
     /// <exception cref="SbomException">Thrown when the SBOM cannot be loaded.</exception>
     /// <exception cref="IOException">Thrown when the package does not exist or cannot be read.</exception>
-    /// <exception cref="InvalidDataException">Thrown when the package is not a zip archive or holds no SBOM.</exception>
-    private static SbomDocument Load(string input)
+    /// <exception cref="InvalidDataException">Thrown when the package is not a zip archive.</exception>
+    private static SbomDocument? Load(string input)
     {
         if (!input.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
         {
@@ -202,17 +209,19 @@ internal static class CheckCommand
             throw new FileNotFoundException($"Package '{input}' was not found");
         }
 
-        // Prefer the CycloneDX SBOM, which is the one that BSI TR-03183-2 applies to, then SPDX, then any other JSON
+        // Package checks apply to the embedded CycloneDX SBOM, which is the one that BSI TR-03183-2 applies to; a
+        // package without one is reported as missing input instead of silently checking another document
         using var archive = ZipFile.OpenRead(input);
-        var candidates = archive.Entries
+        var entry = archive.Entries
             .Where(e => e.FullName.StartsWith(ManifestFolder, StringComparison.OrdinalIgnoreCase) &&
-                        e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                        e.FullName.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase))
             .OrderBy(e => e.FullName, StringComparer.Ordinal)
-            .ToList();
-        var entry = candidates.FirstOrDefault(e => e.FullName.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase)) ??
-                    candidates.FirstOrDefault(e => e.FullName.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase)) ??
-                    candidates.FirstOrDefault() ??
-                    throw new InvalidDataException($"Package '{input}' holds no SBOM in its {ManifestFolder} folder");
+            .FirstOrDefault();
+        if (entry == null)
+        {
+            return null;
+        }
+
         using var stream = entry.Open();
         return SbomDocument.Load(stream);
     }

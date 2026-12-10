@@ -252,7 +252,7 @@ source identity, the revision digest and the output version. A model is *modifie
 `ModelOrdering` puts the model in canonical form before identity derivation, conformance and writing:
 
 - components and files by key (ordinal sorted dictionaries);
-- relationships by (From, Kind, Scope, To, Comment), with exact duplicates removed;
+- relationships by (From, Kind, Scope, To, Comment, SourceType), with exact duplicates removed;
 - hashes by algorithm (`ContentHashes` enumerates in the `HashAlgorithmId` order);
 - properties and extracted licenses by name (ordinal sorted dictionaries);
 - creators: the first organization (the SBOM creator) stays first, the other organizations and the persons

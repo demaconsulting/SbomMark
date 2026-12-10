@@ -157,6 +157,25 @@ public class CheckCommandTests
     }
 
     /// <summary>
+    ///     Proves that a package without an embedded CycloneDX SBOM is reported as missing input, not checked through
+    ///     another SBOM.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_NupkgWithOnlySpdx_ReportsMissingCycloneDx()
+    {
+        // Arrange: a package that embeds only an SPDX SBOM
+        using var fixtures = new CheckFixtures();
+        var package = fixtures.WriteSpdxOnlyPackage();
+
+        // Act: check it
+        var (exitCode, _, error) = Run("check", package);
+
+        // Assert: the run fails with the coded missing-input error
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error SBM6001:", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that <c>--report</c> writes the findings as a Markdown table at the heading depth, and that the
     ///     report of a conformant SBOM says so.
     /// </summary>

@@ -20,6 +20,7 @@
 
 
 using System.Text;
+using DemaConsulting.SbomMark.Generation;
 
 namespace DemaConsulting.SbomMark.Model;
 
@@ -100,11 +101,21 @@ internal sealed class PackageUrl
     ///     Gets the identity key of the package: the canonical purl, with a NuGet name and version in lowercase.
     /// </summary>
     /// <remarks>
-    ///     NuGet ids and release labels compare case-insensitively, so the key collapses their case variants.
+    ///     NuGet ids and release labels compare case-insensitively, and NuGet versions compare by their normalized form
+    ///     (leading zeros removed, a zero fourth part and the build metadata dropped, at least three parts), so the key
+    ///     collapses these variants.
     /// </remarks>
     public string Key => string.Equals(Type, "nuget", StringComparison.Ordinal)
-        ? Render(Namespace, Name.ToLowerInvariant(), Version?.ToLowerInvariant())
+        ? Render(Namespace, Name.ToLowerInvariant(), NormalizeNuGetVersion(Version))
         : ToString();
+
+    /// <summary>
+    ///     Normalizes a NuGet version the way NuGet does for identity comparison, in lowercase.
+    /// </summary>
+    /// <param name="version">The version text, or null.</param>
+    /// <returns>The normalized lowercase version; text that is not a NuGet version is only lowercased.</returns>
+    private static string? NormalizeNuGetVersion(string? version) =>
+        version == null ? null : NuGetVersion.Normalize(version).ToLowerInvariant();
 
     /// <summary>
     ///     Parses and canonicalizes a package URL.

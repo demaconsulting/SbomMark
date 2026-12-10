@@ -95,6 +95,22 @@ public class LicenseExpressionTests
     }
 
     /// <summary>
+    ///     Proves that a deprecated identifier that itself ends in "+" is the listed identifier, not its base plus "or later".
+    /// </summary>
+    [Fact]
+    public void LicenseExpression_Parse_DeprecatedPlusIdentifier_IsListedId()
+    {
+        // Act: parse the deprecated identifiers, alone and in a compound expression
+        var single = LicenseExpression.Parse("gpl-2.0+");
+        var compound = LicenseExpression.Parse("MIT OR LGPL-2.0+");
+
+        // Assert: the deprecated identifier is a single listed identifier, written canonically
+        Assert.True(single.IsSingleListedId);
+        Assert.Equal("GPL-2.0+", single.ToString());
+        Assert.Equal("MIT OR LGPL-2.0+", compound.ToString());
+    }
+
+    /// <summary>
     ///     Proves that identifiers and operators in any letter case are written in their canonical spelling.
     /// </summary>
     [Fact]

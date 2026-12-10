@@ -28,7 +28,7 @@ using ModelLifecyclePhase = DemaConsulting.SbomMark.Model.LifecyclePhase;
 namespace DemaConsulting.SbomMark.Formats;
 
 /// <summary>
-///     Reads CycloneDX 1.4, 1.5 and 1.6 JSON into the neutral model.
+///     Reads CycloneDX 1.4, 1.5, 1.6 and 1.7 JSON into the neutral model.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -56,7 +56,7 @@ internal static class CycloneDxReader
     /// <summary>
     ///     Reads a detected CycloneDX document.
     /// </summary>
-    /// <param name="detected">The detected format (CycloneDX 1.4 to 1.6) and the JSON text. Must not be null.</param>
+    /// <param name="detected">The detected format (CycloneDX 1.4 to 1.7) and the JSON text. Must not be null.</param>
     /// <param name="diagnostics">The list that receives the load diagnostics. Must not be null.</param>
     /// <returns>The loaded model (not yet canonicalized).</returns>
     /// <exception cref="JsonException">

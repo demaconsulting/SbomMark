@@ -175,6 +175,8 @@ internal static class MarkdownReporter
     /// <returns>The block, ending with a line feed.</returns>
     internal static string Fenced(string content)
     {
+        // The output is LF-only: CRLF and bare CR in the untrusted text become LF
+        content = content.Replace("\r\n", "\n").Replace('\r', '\n');
         var longest = 0;
         var run = 0;
         foreach (var character in content)

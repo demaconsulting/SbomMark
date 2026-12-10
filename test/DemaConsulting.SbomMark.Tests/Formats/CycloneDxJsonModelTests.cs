@@ -426,43 +426,12 @@ public class CycloneDxJsonModelTests
         var golden = string.Concat(Directory.GetFiles(Fixture("Golden", "Corpus"), "*.cdx.json").Select(File.ReadAllText));
 
         // Act: collect the JSON property names of every type reachable from the document
-        var names = PropertyNames(CycloneDxJsonContext.Default, typeof(CdxBom));
+        var names = FormatsTestSupport.PropertyNames(CycloneDxJsonContext.Default, typeof(CdxBom));
 
         // Assert: every written name appears in a golden file
         var missing = names.Where(n => !ReadOnlyNames.Contains(n) && !golden.Contains($"\"{n}\":", StringComparison.Ordinal)).ToList();
         Assert.Empty(missing);
         Assert.Contains("bom-ref", names);
-    }
-
-    /// <summary>
-    ///     Collects the JSON property names of a type and of the types of its properties, recursively.
-    /// </summary>
-    /// <param name="context">The serialization context.</param>
-    /// <param name="root">The root type.</param>
-    /// <returns>The property names.</returns>
-    internal static SortedSet<string> PropertyNames(System.Text.Json.Serialization.JsonSerializerContext context, Type root)
-    {
-        var names = new SortedSet<string>(StringComparer.Ordinal);
-        var visited = new HashSet<Type>();
-        var pending = new Stack<Type>([root]);
-        while (pending.Count > 0)
-        {
-            var type = pending.Pop();
-            if (!visited.Add(type) || context.GetTypeInfo(type) is not { } info)
-            {
-                continue;
-            }
-
-            // Properties without a getter are ignored members (never written); extension data has no fixed name
-            foreach (var property in info.Properties.Where(p => p.Get != null && !p.IsExtensionData))
-            {
-                names.Add(property.Name);
-                var propertyType = property.PropertyType;
-                pending.Push(propertyType.IsGenericType ? propertyType.GetGenericArguments()[0] : propertyType);
-            }
-        }
-
-        return names;
     }
 
     /// <summary>

@@ -21,5 +21,7 @@ sections:
                 tests:
                   - PackageUrl_Parse_GithubMixedCase_Lowercased
                   - PackageUrl_Key_NuGetCaseVariants_Equal
+                  - PackageUrl_Key_NuGetEquivalentVersions_Equal
+                  - PackageUrl_Key_NuGetDistinctVersions_Differ
                   - PackageUrl_Parse_Invalid_Fails
                   - PackageUrl_Parse_QualifiersAndEncoding_Canonical

@@ -27,6 +27,7 @@ sections:
                   - CheckCommand_Run_FailOnError_WarningsPassErrorsFail
                   - CheckCommand_Run_PolicyOnly_NoDefaultProfile
                   - CheckCommand_Run_NupkgInput_ChecksEmbeddedCycloneDx
+                  - CheckCommand_Run_NupkgWithOnlySpdx_ReportsMissingCycloneDx
                   - CheckCommand_Run_ReportOption_WritesMarkdownTable
                   - CheckCommand_BuildReport_NoProfilesNoPolicyNoFindings_ReportsNone
                   - CheckCommand_BuildReport_HostileNames_StayInsideCodeSpans

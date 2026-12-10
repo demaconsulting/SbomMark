@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 
+using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Decoration;
@@ -648,14 +649,40 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     private string? Cpe(YamlMappingNode map, string where)
     {
         var text = String(map, "cpe", where);
-        if (text != null && !text.StartsWith("cpe:2.3:", StringComparison.Ordinal))
+        if (text != null && !IsCpe23(text))
         {
-            errors.Add("SBM4009", map.Find("cpe")!, $"{where}.cpe must be a CPE 2.3 name (cpe:2.3:...)");
+            errors.Add("SBM4009", map.Find("cpe")!, $"{where}.cpe must be a CPE 2.3 formatted string (cpe:2.3:part:vendor:product:version:update:edition:language:sw_edition:target_sw:target_hw:other)");
             return null;
         }
 
         return text;
     }
+
+    /// <summary>
+    ///     The attribute of a CPE 2.3 formatted string (the NIST CPE naming specification, section 6.2): the logical value <c>*</c> or
+    ///     <c>-</c>, or a string of letters, digits, <c>-</c>, <c>.</c> and <c>_</c> and of backslash-quoted punctuation,
+    ///     with at most one run of <c>?</c> or one <c>*</c> as an unquoted special character at either end.
+    /// </summary>
+    private const string CpeAttribute =
+        @"(?:(?:(?:\?*|\*?)(?:[a-zA-Z0-9\-\._]|\\[\\\*\?!""#$%&'()\+,/:;<=>@\[\]\^`\{\|}~])+(?:\?*|\*?))|[\*\-])";
+
+    /// <summary>
+    ///     The CPE 2.3 formatted string: part, five attributes, the language tag (or a logical value), four attributes.
+    /// </summary>
+    private static readonly Regex Cpe23Pattern = new(
+        @"^cpe:2\.3:[aho\*\-]" +
+        "(?::" + CpeAttribute + "){5}" +
+        @"(?::(?:[a-zA-Z]{2,3}(?:-(?:[a-zA-Z]{2}|[0-9]{3}))?|[\*\-]))" +
+        "(?::" + CpeAttribute + "){4}\\z",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    ///     Checks that a text is a CPE 2.3 formatted string, attribute by attribute.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>True when the text is a CPE 2.3 formatted string.</returns>
+    internal static bool IsCpe23(string text) => Cpe23Pattern.IsMatch(text);
 
     /// <summary>
     ///     Reads a package URL and canonicalizes it per type (decision D27).

@@ -186,6 +186,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? DecorationVariables { get; set; }
 
     /// <summary>
+    ///     Gets or sets the <c>SbomMarkDecorationVariable</c> items: the item name is the variable name and the
+    ///     <c>Value</c> metadata its value, which may contain semicolons.
+    /// </summary>
+    public ITaskItem[]? DecorationVariableItems { get; set; }
+
+    /// <summary>
     ///     Gets or sets the package id that the caller expects (a legacy name property); the nuspec wins.
     /// </summary>
     public string? ExpectedName { get; set; }
@@ -283,6 +289,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         foreach (var variable in Split(DecorationVariables))
         {
             Add(arguments, "--variable", variable);
+        }
+
+        // Item variables are passed as items, so that a semicolon in a value is not taken for a separator
+        foreach (var item in DecorationVariableItems ?? [])
+        {
+            Add(arguments, "--variable", item.ItemSpec + "=" + item.GetMetadata("Value"));
         }
 
         Add(arguments, "--expected-name", ExpectedName);

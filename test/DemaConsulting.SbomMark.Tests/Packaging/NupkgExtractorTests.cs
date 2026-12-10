@@ -56,6 +56,23 @@ public class NupkgExtractorTests
     }
 
     /// <summary>
+    ///     Proves that extraction only reads the package: its bytes are the same afterwards.
+    /// </summary>
+    [Fact]
+    public void NupkgExtractor_Extract_Package_BytesUnchanged()
+    {
+        // Arrange: the package bytes before extraction
+        using var fixture = new VerifyFixture();
+        var before = File.ReadAllBytes(fixture.Package);
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, Path.Combine(fixture.Folder, "unchanged-out"), [SbomFormat.CycloneDx]);
+
+        // Assert
+        Assert.Equal(before, File.ReadAllBytes(fixture.Package));
+    }
+
+    /// <summary>
     ///     Proves that the extracted CycloneDX document is a revision of the embedded one: the serial number stays and
     ///     the version is 2, while the SPDX document gets a new namespace.
     /// </summary>

@@ -49,6 +49,7 @@ sections:
                   - MarkdownReporter_Output_LfOnlyOneFinalNewlineRepeatable
                   - MarkdownReporter_Notices_NoticeWithCodeFence_CannotBreakOut
                   - MarkdownReporter_Fenced_FenceLongerThanAnyBacktickRun
+                  - MarkdownReporter_Fenced_CrlfAndCr_NormalizedToLf
 
               - id: SbomMarkCore-MarkdownReporter-UntrustedText
                 title: >-

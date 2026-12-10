@@ -38,7 +38,7 @@ namespace DemaConsulting.SbomMark.Model;
 internal static class ModelOrdering
 {
     /// <summary>
-    ///     Gets the ordinal comparer of relationships: (From, Kind, Scope, To, Comment).
+    ///     Gets the ordinal comparer of relationships: (From, Kind, Scope, To, Comment, SourceType).
     /// </summary>
     public static IComparer<Relationship> RelationshipComparer { get; } = Comparer<Relationship>.Create((a, b) =>
     {
@@ -58,7 +58,13 @@ internal static class ModelOrdering
             result = string.CompareOrdinal(a.To, b.To);
         }
 
-        return result == 0 ? string.CompareOrdinal(a.Comment, b.Comment) : result;
+        if (result == 0)
+        {
+            result = string.CompareOrdinal(a.Comment, b.Comment);
+        }
+
+        // The source type is part of the record's identity, so it must take part in the order too
+        return result == 0 ? string.CompareOrdinal(a.SourceType, b.SourceType) : result;
     });
 
     /// <summary>

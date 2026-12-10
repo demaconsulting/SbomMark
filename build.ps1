@@ -196,7 +196,7 @@ validator = Draft7Validator(load(names[0]), registry=registry, format_checker=Fo
 failed = 0
 for path in sys.argv[2:]:
     errors = list(validator.iter_errors(json.loads(pathlib.Path(path).read_text(encoding="utf-8"))))
-    for error in errors[:5]:
+    for error in sorted(errors, key=lambda e: [str(p) for p in e.absolute_path]):
         print(path + ": " + "/".join(str(p) for p in error.absolute_path) + ": " + error.message[:300])
     print(("FAIL " if errors else "OK ") + path)
     failed += 1 if errors else 0

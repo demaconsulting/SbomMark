@@ -20,6 +20,7 @@ sections:
                   Byte-identical output needs a canonical form that depends only on the content.
                 tests:
                   - ModelOrdering_Canonicalize_ShuffledInput_SameOrder
+                  - ModelOrdering_Canonicalize_SourceTypeOnlyDifference_SameOrder
                   - ModelOrdering_Canonicalize_WhitespaceStrings_TrimmedToNull
                   - ModelOrdering_Canonicalize_TwiceInARow_Idempotent
 

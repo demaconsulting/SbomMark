@@ -267,9 +267,12 @@ internal sealed record SbomIdentity(string? SerialNumber, int CycloneDxVersion, 
             return new SbomIdentity(null, 1, SpdxNamespaceFor(model.NamespaceBase, name, version, revisionUuid), true);
         }
 
-        // A CycloneDX source keeps its serial UUID in the derived namespace; a modified one gets a new UUID
+        // A CycloneDX source keeps its serial UUID in the derived namespace; a modified one gets a new UUID.
+        // A serial that is not a well-formed urn:uuid is treated as absent, so the deterministic fallback applies.
         const string urnPrefix = "urn:uuid:";
-        var serialUuid = source.SerialNumber != null && source.SerialNumber.StartsWith(urnPrefix, StringComparison.OrdinalIgnoreCase)
+        var serialUuid = source.SerialNumber != null &&
+                         source.SerialNumber.StartsWith(urnPrefix, StringComparison.OrdinalIgnoreCase) &&
+                         Guid.TryParseExact(source.SerialNumber.Substring(urnPrefix.Length), "D", out _)
             ? source.SerialNumber.Substring(urnPrefix.Length).ToLowerInvariant()
             : null;
         var uuid = modified

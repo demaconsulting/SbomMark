@@ -987,7 +987,7 @@ internal sealed class GenerationEngine
     ///     Decodes a base64 hash to lowercase hex.
     /// </summary>
     /// <param name="base64">The base64 text, or null.</param>
-    /// <returns>The hex text, or null when the text is missing or not base64.</returns>
+    /// <returns>The hex text, or null when the text is missing, not base64, or not 64 bytes long.</returns>
     private static string? HexOfBase64(string? base64)
     {
         if (base64 is null || base64.Trim().Length == 0)
@@ -997,7 +997,9 @@ internal sealed class GenerationEngine
 
         try
         {
-            return ContentHashes.ToHex(Convert.FromBase64String(base64));
+            // A SHA-512 value is exactly 64 bytes; any other length is malformed data and is not recorded as SHA-512
+            var bytes = Convert.FromBase64String(base64);
+            return bytes.Length == 64 ? ContentHashes.ToHex(bytes) : null;
         }
         catch (FormatException)
         {

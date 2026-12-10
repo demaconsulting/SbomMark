@@ -72,6 +72,25 @@ public class NupkgVerifierTests
     }
 
     /// <summary>
+    ///     Proves that verification only reads the package: its bytes are the same afterwards, with or without findings.
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_Verify_Package_BytesUnchanged()
+    {
+        // Arrange: a package with a changed file, so that findings are produced
+        using var fixture = new VerifyFixture();
+        fixture.Replace(fixture.SomePayloadFile, [1, 2, 3, 4]);
+        var before = File.ReadAllBytes(fixture.Package);
+
+        // Act
+        var findings = NupkgSbom.Verify(fixture.Package);
+
+        // Assert
+        Assert.NotEmpty(findings);
+        Assert.Equal(before, File.ReadAllBytes(fixture.Package));
+    }
+
+    /// <summary>
     ///     Proves that a file that the SBOM does not list is SBM6003.
     /// </summary>
     [Fact]

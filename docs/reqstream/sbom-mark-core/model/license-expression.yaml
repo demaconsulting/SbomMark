@@ -24,6 +24,7 @@ sections:
                   - LicenseExpression_Parse_UnknownId_Fails
                   - LicenseExpression_Parse_SyntaxErrors_Fail
                   - LicenseExpression_Parse_LicenseRefAndWith_Accepted
+                  - LicenseExpression_Parse_DeprecatedPlusIdentifier_IsListedId
 
               - id: SbomMarkCore-LicenseExpression-Canonical
                 title: >-
