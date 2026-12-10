@@ -57,9 +57,11 @@
     <PackageReference Include="System.Text.Json" Version="10.0.10" />
   </ItemGroup>
 
-  <!-- Embedded Resources: the SPDX License List identifiers (Model/spdx-license-list.tsv) -->
+  <!-- Embedded Resources: the SPDX License List identifiers (Model/spdx-license-list.tsv) and the JSON Schema of
+       decoration files (Decoration/sbommark-decoration-1.schema.json) -->
   <ItemGroup>
     <EmbeddedResource Include="Model\spdx-license-list.tsv" LogicalName="DemaConsulting.SbomMark.Model.spdx-license-list.tsv" />
+    <EmbeddedResource Include="Decoration\sbommark-decoration-1.schema.json" LogicalName="DemaConsulting.SbomMark.Decoration.sbommark-decoration-1.schema.json" />
   </ItemGroup>
 
   <!-- Embedded Resources: the standard texts of common SPDX-listed licenses for the third-party notices (decision D25) -->
@@ -72,6 +74,7 @@
     <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
     <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
   <!-- Implicit Usings -->

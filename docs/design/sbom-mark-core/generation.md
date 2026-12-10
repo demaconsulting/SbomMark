@@ -54,8 +54,9 @@ temporary folder (see *Generation Verification*).
   - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
   - `Timestamp` and `DeterministicTimestamp`: strings, see *Timestamp*;
   - `NamespaceBase` (a string) and `RandomIdentity` [D8].
-- *Constraints*: The options carry no folder, MSI, decoration or conformance members yet; later pull requests add
-  them (`PayloadDirectory` in PR 9, `Decoration` in PR 7, `ConformanceProfiles` in PR 8). Unknown or missing
+- *Constraints*: The options carry no folder, MSI or conformance members yet; later pull requests add
+  them (`PayloadDirectory` in PR 9, `ConformanceProfiles` in PR 8). `Decoration` (an `SbomDecoration`, PR 7) is
+  applied by `SbomGenerator` as step 11. Unknown or missing
   required values give the SBM3xxx diagnostics listed below, and an unknown subject kind is an
   `ArgumentException`.
 
@@ -79,7 +80,8 @@ complete catalog.
 - *Role*: Provider (the model) and consumer (the model types, purls, hashes and license values).
 - *Contract*: The model it returns is complete but not canonicalized, has `Origin` set to `Generated`, and carries the
   artifact type and the identity choice; the `SbomDocument` that wraps it puts it in canonical order and derives the
-  identity when it is saved [D8]. The calls into *Decoration* and *Conformance* are added with those subsystems.
+  identity when it is saved [D8]. `SbomGenerator` applies the decoration of the options to the model it returns
+  (PR 7); the call into *Conformance* is added with that subsystem.
 - *Constraints*: The subsystem never uses the CycloneDX and SPDX JSON types; only the *Formats* subsystem does.
 
 ### Design
@@ -142,7 +144,9 @@ complete catalog.
    - all others are build-time or development-only: they are recorded with Build scope when they bring build,
      buildTransitive, analyzers or tools assets, and with Development scope otherwise, when `IncludeBuildDependencies`
      is on, which is the default. When it is off, they are left out and named in one information diagnostic
-     (SBM3013). A later decoration will be able to reclassify a component;
+     (SBM3013). A decoration reclassifies a component (PR 7), and a decoration override that names a left-out package
+     by purl (or by name with a `scope`), or a relationship that names it by `purl:`, keeps that package in the SBOM so
+     that the decoration can promote it to shipped;
    - packages reached through project references are part of the same graph, so assemblies bundled through
      `ProjectReference`s are classified like any other package (the ApiMark 0.6.1 finding);
    - a project reference is a packable dependency when its id is in the nuspec dependencies, a bundled project when
@@ -173,9 +177,9 @@ complete catalog.
     bundled files) and *depends-on* along the classified graph.
 11. **Result**: the model carries the artifact type, the namespace base, the identity choice and the timestamp, and
     the components without a resolvable version are reported (SBM3017). The `SbomDocument` that wraps the model puts
-    it in canonical order, and derives the identity when it is saved (see *Identity*). Decoration (PR 7) and the
-    conformance profiles (PR 8) are applied to the document by their own pull requests; until then the returned
-    diagnostics are those of generation.
+    it in canonical order, and derives the identity when it is saved (see *Identity*). `SbomGenerator` applies the
+    decoration of the options (PR 7) to the model before the document wraps it, and adds its warnings to the returned
+    diagnostics; the conformance profiles (PR 8) are applied to the document by their own pull request.
 
 **Offline guarantee**: The core library references no `System.Net` assembly, and generation reads only files (a system
 test checks both), so a run needs no network access.

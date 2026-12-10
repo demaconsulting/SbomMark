@@ -1,0 +1,110 @@
+### DecorationFileReader
+
+#### Verification Approach
+
+`DecorationFileReader` is verified with unit tests defined in `DecorationFileReaderTests.cs`. Each test passes
+decoration text to `DecorationFileReader.Read` (or to `SbomDecoration.Parse` and `Load`, which forward to it) and
+checks the returned `DecorationData` or the diagnostics of the `SbomException`: their codes, messages and locations.
+The reader uses the real YamlDotNet parser, the real `PackageUrl`, `LicenseValue` and `ContentHashes` of the Model
+subsystem, and the real diagnostic catalog; no mocking or test doubles are required. The tests that load a file write
+it to a unique name in the temporary folder and delete it afterwards.
+
+#### Test Environment
+
+N/A - standard test environment.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- Scalars are strings: `1.10` stays `1.10`; only the plain `true` and `false` are booleans, and `NO`, `"true"`, `1`
+  and `yes` are rejected with SBM4009.
+- A duplicate key, an anchor, an alias, a tag, a merge key, a complex key, a second document and an unknown key are
+  each rejected with SBM4003 and a position; JSON is accepted.
+- A missing, unsupported or foreign `schema` is SBM4002; invalid YAML, an empty file and a missing file are SBM4001.
+- Variables are substituted in scalar values only, the caller's values win over the file's defaults, `$${` gives `${`,
+  an undefined variable is SBM4004, and a variable value is never read as YAML.
+- Invalid purls, license expressions, hashes, kinds, addresses, CPEs, globs, parties and a `LicenseRef-` license
+  without text are SBM4009; a duplicate component id is SBM4006; an unknown reference is SBM4005; purls are
+  canonicalized.
+- The embedded JSON Schema resource exists.
+
+#### Test Scenarios
+
+**DecorationFileReader_Read_VersionScalar110_StaysString**: A component with the unquoted version `1.10` is read; the
+version is `"1.10"`. This scenario is tested by `DecorationFileReader_Read_VersionScalar110_StaysString`.
+
+**DecorationFileReader_Read_BooleanKey_OnlyPlainTrueAndFalse**: `true` and `false` are read as booleans; `NO`,
+`"true"`, `1` and `yes` give one SBM4009 each. This scenario is tested by
+`DecorationFileReader_Read_BooleanKey_OnlyPlainTrueAndFalse`.
+
+**DecorationFileReader_Read_DuplicateKey_RejectedWithPosition**: A component with `name` twice gives one SBM4003 that
+says duplicate and is located at line 5, column 5 of `test.yaml`. This scenario is tested by
+`DecorationFileReader_Read_DuplicateKey_RejectedWithPosition`.
+
+**DecorationFileReader_Read_ForbiddenConstruct_RejectedSbm4003**: An anchor, an alias, a tag, a merge key, a complex
+key and a second document each give SBM4003 findings only, one of which names the construct. This scenario is tested
+by `DecorationFileReader_Read_ForbiddenConstruct_RejectedSbm4003`.
+
+**DecorationFileReader_Read_UnknownKeys_RejectedSbm4003**: An unknown key at the top level, in a component and in a
+party gives three SBM4003 findings. This scenario is tested by `DecorationFileReader_Read_UnknownKeys_RejectedSbm4003`.
+
+**DecorationFileReader_Read_Json_Accepted**: A JSON decoration with a boolean is read like the YAML form. This
+scenario is tested by `DecorationFileReader_Read_Json_Accepted`.
+
+**DecorationFileReader_Read_SchemaVersion_UnsupportedSbm4002**: A file without `schema`, with
+`sbommark-decoration/2` and with `other/1` each give one SBM4002. This scenario is tested by
+`DecorationFileReader_Read_SchemaVersion_UnsupportedSbm4002`.
+
+**SbomDecoration_Load_File_ReportsSchemaVersion**: A file with a variable default is loaded with and without the
+caller's value; `SchemaVersion` is 1, and the caller's value wins. This scenario is tested by
+`SbomDecoration_Load_File_ReportsSchemaVersion`.
+
+**DecorationFileReader_Schema_EmbeddedResource_IsVersion1**: The embedded JSON Schema resource is found and names
+`sbommark-decoration/1`. This scenario is tested by `DecorationFileReader_Schema_EmbeddedResource_IsVersion1`.
+
+**DecorationFileReader_Read_VariableWithYamlSyntax_NotInterpretedAsStructure**: A value with a newline, a mapping and
+an anchor is used as a version; one component exists and its version is the literal text. This scenario is tested by
+`DecorationFileReader_Read_VariableWithYamlSyntax_NotInterpretedAsStructure`.
+
+**DecorationFileReader_Read_Variables_UndefinedEscapedAndOpen**: An undefined variable is SBM4004 naming it at line
+5, column 14; `$${x}` is read as `${x}`; an unclosed `${x` is SBM4009. This scenario is tested by
+`DecorationFileReader_Read_Variables_UndefinedEscapedAndOpen`.
+
+**DecorationFileReader_Read_VariablesSection_ValuesAreLiteral**: A default that mentions another variable is not
+expanded again. This scenario is tested by `DecorationFileReader_Read_VariablesSection_ValuesAreLiteral`.
+
+**DecorationFileReader_Read_VariableName_AsciiOnly**: A variable named `a.b_c-1` is used; a variable named with a
+non-ASCII letter is SBM4009, as the JSON Schema says. This scenario is tested by
+`DecorationFileReader_Read_VariableName_AsciiOnly`.
+
+**DecorationFileReader_Read_InvalidValue_RejectedSbm4009**: Eleven invalid component lines (a purl, a license
+expression, a hash, a kind, an address, a CPE, two globs, a supplier, a party with two names and a `LicenseRef-` license
+without text) each give only SBM4009 findings. This scenario is tested by
+`DecorationFileReader_Read_InvalidValue_RejectedSbm4009`.
+
+**DecorationFileReader_Read_ComponentIds_SyntaxAndDuplicates**: An id with capitals and underscore and the reserved id
+`subject` give SBM4009; a repeated id gives SBM4006. This scenario is tested by
+`DecorationFileReader_Read_ComponentIds_SyntaxAndDuplicates`.
+
+**DecorationFileReader_Read_PurlsAndReferences_CanonicalAndChecked**: A GitHub purl in mixed case is lowercased;
+relationships by id and by `purl:` are read with the default scope runtime for depends-on and none for contains; a
+relationship to an undefined id is SBM4005. This scenario is tested by
+`DecorationFileReader_Read_PurlsAndReferences_CanonicalAndChecked`.
+
+**DecorationFileReader_Read_LicenseRef_NeedsText**: A `LicenseRef-` license without text, and a text without a
+`LicenseRef-`, are SBM4009; both together are read. This scenario is tested by
+`DecorationFileReader_Read_LicenseRef_NeedsText`.
+
+**DecorationFileReader_Read_Overrides_MatchAndActions**: An override by name glob, version and scope, and an override
+by purl with `supplier: unknown`, are read; an override without a match, with both a purl and a name, and with nothing
+to set are rejected. This scenario is tested by `DecorationFileReader_Read_Overrides_MatchAndActions`.
+
+**DecorationFileReader_Read_InvalidYaml_Sbm4001WithPosition**: An unclosed flow sequence is SBM4001 located in
+`test.yaml`, and an empty text and an explicit empty document (`---`) are SBM4001. This scenario is tested by
+`DecorationFileReader_Read_InvalidYaml_Sbm4001WithPosition`.
+
+**SbomDecoration_Load_MissingFile_ThrowsSbm4001**: A path that does not exist gives one SBM4001 located at the path.
+This scenario is tested by `SbomDecoration_Load_MissingFile_ThrowsSbm4001`.
+
+**SbomDecoration_Parse_NullArguments_Throw**: Null content, source name and path throw `ArgumentNullException`. This
+scenario is tested by `SbomDecoration_Parse_NullArguments_Throw`.

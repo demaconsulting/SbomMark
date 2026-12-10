@@ -1,0 +1,563 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Decoration;
+
+/// <summary>
+///     Applies a validated decoration to a neutral model.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The operations run in a fixed order: add the components, apply the <c>files</c> globs, apply the overrides,
+///         add the relationships. The checks that can fail (a component that collides with an existing one, a
+///         reference that resolves to nothing, an override license without text) run first and leave the model
+///         untouched when they fail, so a rejected decoration changes nothing.
+///     </para>
+///     <para>
+///         The operation is idempotent: a component that a decoration added is recognized by the property
+///         <see cref="IdProperty"/> and replaced in place, and relationships are added only when absent. The
+///         provenance of a concluded license that a decoration sets is <see cref="LicenseProvenance.Decoration"/>
+///         (decision D23). Stateless and thread-safe; the model is not.
+///     </para>
+/// </remarks>
+internal static class DecorationEngine
+{
+    /// <summary>
+    ///     The property that marks a component as added by the decoration component with that local id.
+    /// </summary>
+    public const string IdProperty = "sbommark:decorationId";
+
+    /// <summary>
+    ///     Applies a decoration to a model.
+    /// </summary>
+    /// <param name="model">The model; changed in place.</param>
+    /// <param name="data">The validated decoration.</param>
+    /// <param name="sourceName">The name of the decoration source, for diagnostics.</param>
+    /// <returns>The warnings: SBM4007 for unmatched overrides and SBM4008 for unmatched globs.</returns>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision and SBM4009 for an
+    ///     override license that has no text; the model is unchanged then.
+    /// </exception>
+    public static IReadOnlyList<SbomDiagnostic> Apply(SbomModel model, DecorationData data, string sourceName)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(data);
+
+        // Phase 1: plan and check, without touching the model
+        var keys = data.Components.ToDictionary(c => c.Id, KeyOf, StringComparer.Ordinal);
+        var errors = new List<SbomDiagnostic>();
+        CheckCollisions(model, data, keys, sourceName, errors);
+        CheckReferences(model, data, keys, sourceName, errors);
+        CheckOverrideLicenses(model, data, sourceName, errors);
+        if (errors.Count > 0)
+        {
+            throw new SbomException(errors, null);
+        }
+
+        // Phase 2: apply in the documented order
+        var diagnostics = new DiagnosticList();
+        foreach (var component in data.Components)
+        {
+            AddComponent(model, component, keys[component.Id]);
+        }
+
+        foreach (var component in data.Components)
+        {
+            ApplyFiles(model, component, keys[component.Id], diagnostics);
+        }
+
+        foreach (var decorationOverride in data.Overrides)
+        {
+            ApplyOverride(model, decorationOverride, diagnostics);
+        }
+
+        foreach (var relationship in data.Relationships)
+        {
+            AddRelationship(model, data, relationship, keys);
+        }
+
+        return diagnostics.ToList();
+    }
+
+    /// <summary>
+    ///     Checks whether a decoration explicitly names a NuGet package, so that generation keeps the package in the
+    ///     SBOM even when it leaves out build-only packages (decision D6).
+    /// </summary>
+    /// <remarks>
+    ///     An override names a package by its purl, or by a name (and optional version) when it sets a scope; a
+    ///     relationship names it by a <c>purl:</c> reference. An override that only changes a supplier or a license by
+    ///     a name pattern does not keep a package, so a broad pattern cannot undo the exclusion.
+    /// </remarks>
+    /// <param name="data">The decoration.</param>
+    /// <param name="id">The NuGet package id.</param>
+    /// <param name="version">The package version.</param>
+    /// <returns>True when the decoration names the package.</returns>
+    public static bool Names(DecorationData data, string id, string version)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var purl = "pkg:nuget/" + Uri.EscapeDataString(id) + "@" + Uri.EscapeDataString(version);
+        return data.Overrides.Any(o => o.MatchPurl != null
+                   ? SamePurl(purl, o.MatchPurl)
+                   : o.Scope != null && Matches(o, id, version)) ||
+               data.Relationships.SelectMany(r => new[] { r.From, r.To }).Any(r => r.Purl != null && SamePurl(purl, r.Purl));
+    }
+
+    /// <summary>
+    ///     Computes the model key of a decoration component: the identity key of its purl, or <c>component:</c> with
+    ///     the name and version (decision D27).
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <returns>The key.</returns>
+    private static string KeyOf(DecoratedComponent component)
+    {
+        if (component.Purl != null)
+        {
+            return PackageUrl.Parse(component.Purl).Key;
+        }
+
+        return component.Version == null ? "component:" + component.Name : $"component:{component.Name}@{component.Version}";
+    }
+
+    /// <summary>
+    ///     Reports the components that collide with an existing element or with each other.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    /// <param name="sourceName">The source name.</param>
+    /// <param name="errors">The errors.</param>
+    private static void CheckCollisions(
+        SbomModel model,
+        DecorationData data,
+        Dictionary<string, string> keys,
+        string sourceName,
+        List<SbomDiagnostic> errors)
+    {
+        foreach (var duplicate in keys.GroupBy(k => k.Value, StringComparer.Ordinal).Where(g => g.Count() > 1))
+        {
+            errors.Add(DiagnosticCatalog.Create(
+                "SBM4006",
+                $"the components {string.Join(", ", duplicate.Select(d => d.Key))} have the same identity {duplicate.Key}",
+                sourceName));
+        }
+
+        foreach (var component in data.Components)
+        {
+            var key = keys[component.Id];
+            var clash = model.Files.ContainsKey(key) ||
+                        (model.Components.TryGetValue(key, out var existing) && !IsAddedBy(existing, component.Id)) ||
+                        model.Components.Values.Any(other =>
+                            other.Key != key && !IsAddedBy(other, component.Id) && SamePurl(other.Purl, component.Purl));
+            if (clash)
+            {
+                errors.Add(DiagnosticCatalog.Create(
+                    "SBM4006",
+                    $"the component '{component.Id}' ({key}) collides with an element of the document",
+                    sourceName));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Reports the relationship references that resolve to nothing.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    /// <param name="sourceName">The source name.</param>
+    /// <param name="errors">The errors.</param>
+    private static void CheckReferences(
+        SbomModel model,
+        DecorationData data,
+        Dictionary<string, string> keys,
+        string sourceName,
+        List<SbomDiagnostic> errors)
+    {
+        foreach (var reference in data.Relationships.SelectMany(r => new[] { r.From, r.To })
+                     .Where(reference => Resolve(model, data, keys, reference) == null))
+        {
+            errors.Add(DiagnosticCatalog.Create(
+                "SBM4005",
+                reference.Subject
+                    ? "'subject' is used but the document has no subject"
+                    : $"'{reference}' matches no component of the document",
+                sourceName));
+        }
+    }
+
+    /// <summary>
+    ///     Reports the licenses of overrides that need a <c>LicenseRef-</c> text that the document does not have.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="sourceName">The source name.</param>
+    /// <param name="errors">The errors.</param>
+    private static void CheckOverrideLicenses(SbomModel model, DecorationData data, string sourceName, List<SbomDiagnostic> errors)
+    {
+        var known = new HashSet<string>(model.ExtractedLicenses.Keys, StringComparer.Ordinal);
+        known.UnionWith(data.Components.Where(c => c.LicenseText != null)
+            .SelectMany(c => LicenseRefs(c.License).Concat(LicenseRefs(c.ConcludedLicense))));
+        foreach (var missing in data.Overrides
+                     .SelectMany(o => LicenseRefs(o.License).Concat(LicenseRefs(o.ConcludedLicense)))
+                     .Where(id => !known.Contains(id))
+                     .Distinct(StringComparer.Ordinal))
+        {
+            errors.Add(DiagnosticCatalog.Create(
+                "SBM4009",
+                $"an override uses the license {missing}, whose text neither the document nor a decoration component supplies",
+                sourceName));
+        }
+    }
+
+    /// <summary>
+    ///     Gets the local license references of a license value.
+    /// </summary>
+    /// <param name="value">The value, or null.</param>
+    /// <returns>The references.</returns>
+    private static IEnumerable<string> LicenseRefs(LicenseValue? value) =>
+        value is { IsExpression: true } ? value.Expression!.GetLicenseRefs() : [];
+
+    /// <summary>
+    ///     Checks whether a component was added by the decoration component with a local id.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="id">The local id.</param>
+    /// <returns>True when the marker names the id.</returns>
+    private static bool IsAddedBy(Component component, string id) =>
+        component.Properties.TryGetValue(IdProperty, out var marker) && string.Equals(marker, id, StringComparison.Ordinal);
+
+    /// <summary>
+    ///     Checks whether two purl texts name the same package.
+    /// </summary>
+    /// <param name="left">The first purl, or null.</param>
+    /// <param name="right">The second purl, or null.</param>
+    /// <returns>True when both parse and their identity keys are equal.</returns>
+    private static bool SamePurl(string? left, string? right) =>
+        PackageUrl.TryParse(left, out var a) && PackageUrl.TryParse(right, out var b) &&
+        string.Equals(IdentityOf(a!), IdentityOf(b!), StringComparison.Ordinal);
+
+    /// <summary>
+    ///     Gets the identity of a purl without its qualifiers and subpath, so that a purl written without the
+    ///     <c>repository_url</c> qualifier that generation adds still names the package.
+    /// </summary>
+    /// <param name="purl">The purl.</param>
+    /// <returns>The identity text.</returns>
+    private static string IdentityOf(PackageUrl purl) => purl.Key.Split('?')[0].Split('#')[0];
+
+    /// <summary>
+    ///     Resolves a reference to an element key.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    /// <param name="reference">The reference.</param>
+    /// <returns>The key, or null when the reference matches nothing.</returns>
+    private static string? Resolve(
+        SbomModel model,
+        DecorationData data,
+        Dictionary<string, string> keys,
+        DecorationRef reference)
+    {
+        if (reference.Subject)
+        {
+            return model.Subject?.Key;
+        }
+
+        if (reference.Id != null)
+        {
+            return keys.TryGetValue(reference.Id, out var planned) ? planned : null;
+        }
+
+        var added = data.Components.FirstOrDefault(c => SamePurl(c.Purl, reference.Purl));
+        if (added != null)
+        {
+            return keys[added.Id];
+        }
+
+        return model.Components.Values.FirstOrDefault(c => SamePurl(c.Purl, reference.Purl))?.Key;
+    }
+
+    /// <summary>
+    ///     Adds a component, or replaces the one that an earlier application added.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="source">The decoration component.</param>
+    /// <param name="key">The planned key.</param>
+    private static void AddComponent(SbomModel model, DecoratedComponent source, string key)
+    {
+        var component = new Component
+        {
+            Key = key,
+            Kind = source.Kind,
+            Name = source.Name,
+            Version = source.Version,
+            Supplier = ToParty(source.Supplier?.Party),
+            Manufacturer = ToParty(source.Manufacturer),
+            Purl = source.Purl,
+            Cpe = source.Cpe,
+            SourceRepository = source.Source,
+            Homepage = source.Homepage,
+            Description = source.Description,
+            Copyright = source.Copyright,
+            FileName = source.FileName,
+            DeclaredLicense = source.License ?? LicenseValue.NoAssertion,
+            DependencyCompleteness = ToCompleteness(source.DependenciesComplete) ?? Completeness.Unknown,
+        };
+        if (source.Originator != null)
+        {
+            component.Originators.Add(ToParty(source.Originator)!);
+        }
+
+        foreach (var hash in source.Hashes)
+        {
+            component.Hashes.Add(hash.Key, hash.Value);
+        }
+
+        if (source.Download != null)
+        {
+            component.Distribution = new DistributionRef { Url = source.Download };
+        }
+
+        SetConcluded(component, source.ConcludedLicense);
+        component.Properties[IdProperty] = source.Id;
+        model.Components[key] = component;
+
+        // The text of a local license goes with the component that supplies it
+        if (source.LicenseText != null)
+        {
+            var id = LicenseRefs(source.License).Concat(LicenseRefs(source.ConcludedLicense)).First();
+            if (!model.ExtractedLicenses.TryGetValue(id, out var extracted))
+            {
+                extracted = new ExtractedLicense { Id = id };
+                model.ExtractedLicenses[id] = extracted;
+            }
+
+            extracted.Text = source.LicenseText;
+        }
+    }
+
+    /// <summary>
+    ///     Sets the concluded license of a component with the provenance of a decoration (decision D23).
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="value">The value, or null to leave the component as it is.</param>
+    private static void SetConcluded(Component component, LicenseValue? value)
+    {
+        if (value == null)
+        {
+            return;
+        }
+
+        component.ConcludedLicense = value;
+        component.ConcludedProvenance = value.Kind == LicenseValueKind.NoAssertion ? null : LicenseProvenance.Decoration;
+    }
+
+    /// <summary>
+    ///     Converts a decoration party to a model party.
+    /// </summary>
+    /// <param name="party">The party, or null.</param>
+    /// <returns>The model party, or null.</returns>
+    private static Party? ToParty(DecorationParty? party) =>
+        party == null
+            ? null
+            : new Party { Kind = party.Kind, Name = party.Name, Email = party.Email, Url = party.Url, Source = ValueSource.Decorated };
+
+    /// <summary>
+    ///     Converts a completeness statement.
+    /// </summary>
+    /// <param name="complete">True, false, or null for no statement.</param>
+    /// <returns>The completeness, or null.</returns>
+    private static Completeness? ToCompleteness(bool? complete)
+    {
+        if (complete == null)
+        {
+            return null;
+        }
+
+        return complete.Value ? Completeness.Complete : Completeness.Incomplete;
+    }
+
+    /// <summary>
+    ///     Moves the files that match the globs of a component from the subject to the component.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="component">The decoration component.</param>
+    /// <param name="key">The component key.</param>
+    /// <param name="diagnostics">The diagnostics.</param>
+    private static void ApplyFiles(SbomModel model, DecoratedComponent component, string key, DiagnosticList diagnostics)
+    {
+        if (component.Files.Count == 0)
+        {
+            return;
+        }
+
+        var subject = model.Subject?.Key;
+        if (subject != null && subject != key)
+        {
+            AddRelationship(model, new Relationship(subject, RelationshipKind.Contains, null, key));
+        }
+
+        foreach (var glob in component.Files)
+        {
+            var pattern = DecorationGlob.ToRegex(glob);
+            var matches = model.Files.Values.Where(f => pattern.IsMatch(f.Path)).Select(f => f.Key).ToList();
+            if (matches.Count == 0)
+            {
+                diagnostics.Add("SBM4008", $"{component.Id}: {glob}");
+                continue;
+            }
+
+            foreach (var file in matches)
+            {
+                if (subject != null)
+                {
+                    model.Relationships.RemoveAll(r => r.Kind == RelationshipKind.Contains && r.From == subject && r.To == file);
+                }
+
+                AddRelationship(model, new Relationship(key, RelationshipKind.Contains, null, file));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Applies one override to every component that it matches.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="decorationOverride">The override.</param>
+    /// <param name="diagnostics">The diagnostics.</param>
+    private static void ApplyOverride(SbomModel model, DecorationOverride decorationOverride, DiagnosticList diagnostics)
+    {
+        var targets = model.Components.Values.Where(c => Matches(decorationOverride, c)).ToList();
+        if (targets.Count == 0)
+        {
+            diagnostics.Add("SBM4007", decorationOverride.Describe());
+            return;
+        }
+
+        foreach (var target in targets)
+        {
+            if (decorationOverride.Supplier != null)
+            {
+                target.Supplier = ToParty(decorationOverride.Supplier.Party);
+            }
+
+            target.Manufacturer = decorationOverride.Manufacturer != null ? ToParty(decorationOverride.Manufacturer) : target.Manufacturer;
+            target.DeclaredLicense = decorationOverride.License ?? target.DeclaredLicense;
+            SetConcluded(target, decorationOverride.ConcludedLicense);
+            target.DependencyCompleteness = ToCompleteness(decorationOverride.DependenciesComplete) ?? target.DependencyCompleteness;
+            if (decorationOverride.Scope is { } scope)
+            {
+                Reclassify(model, target.Key, scope);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Checks whether an override matches a component.
+    /// </summary>
+    /// <param name="decorationOverride">The override.</param>
+    /// <param name="component">The component.</param>
+    /// <returns>True when it matches.</returns>
+    private static bool Matches(DecorationOverride decorationOverride, Component component) =>
+        decorationOverride.MatchPurl != null
+            ? SamePurl(component.Purl, decorationOverride.MatchPurl)
+            : Matches(decorationOverride, component.Name, component.Version);
+
+    /// <summary>
+    ///     Checks whether the name match of an override matches a name and a version.
+    /// </summary>
+    /// <param name="decorationOverride">The override, matched by name.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="version">The version, or null.</param>
+    /// <returns>True when it matches.</returns>
+    private static bool Matches(DecorationOverride decorationOverride, string name, string? version) =>
+        DecorationGlob.ToRegex(decorationOverride.MatchName!).IsMatch(name) &&
+        (decorationOverride.MatchVersion == null ||
+         string.Equals(version, decorationOverride.MatchVersion, StringComparison.Ordinal));
+
+    /// <summary>
+    ///     Changes the scope of every depends-on edge that points at a component; a component that nothing depends on
+    ///     gets an edge from the subject with the scope.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="key">The component key.</param>
+    /// <param name="scope">The new scope.</param>
+    private static void Reclassify(SbomModel model, string key, DependencyScope scope)
+    {
+        var found = false;
+        for (var i = 0; i < model.Relationships.Count; i++)
+        {
+            var relationship = model.Relationships[i];
+            if (relationship.Kind == RelationshipKind.DependsOn && relationship.To == key)
+            {
+                model.Relationships[i] = relationship with { Scope = scope };
+                found = true;
+            }
+        }
+
+        var subject = model.Subject?.Key;
+        if (!found && subject != null && subject != key)
+        {
+            AddRelationship(model, new Relationship(subject, RelationshipKind.DependsOn, scope, key));
+        }
+    }
+
+    /// <summary>
+    ///     Adds a decoration relationship.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="data">The decoration.</param>
+    /// <param name="relationship">The decoration relationship.</param>
+    /// <param name="keys">The planned keys by local id.</param>
+    private static void AddRelationship(
+        SbomModel model,
+        DecorationData data,
+        DecorationRelationship relationship,
+        Dictionary<string, string> keys)
+    {
+        // The references were checked before the model was changed, so both resolve
+        var from = Resolve(model, data, keys, relationship.From)!;
+        var to = Resolve(model, data, keys, relationship.To)!;
+        AddRelationship(model, new Relationship(from, relationship.Kind, relationship.Scope, to, relationship.Comment));
+    }
+
+    /// <summary>
+    ///     Adds a relationship unless the model already has the same edge; the comment of an existing edge is
+    ///     replaced.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="relationship">The relationship.</param>
+    private static void AddRelationship(SbomModel model, Relationship relationship)
+    {
+        var index = model.Relationships.FindIndex(r =>
+            r.From == relationship.From && r.Kind == relationship.Kind && r.Scope == relationship.Scope && r.To == relationship.To);
+        if (index < 0)
+        {
+            model.Relationships.Add(relationship);
+        }
+        else if (relationship.Comment != null)
+        {
+            model.Relationships[index] = model.Relationships[index] with { Comment = relationship.Comment };
+        }
+    }
+}

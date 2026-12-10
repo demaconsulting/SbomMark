@@ -8,7 +8,8 @@ used by the SbomMark.
 Each OTS item is verified according to its category:
 
 - **Runtime OTS items** ship in the packages and are verified by integration tests: the libraries of the core library
-  (Polyfill) by the tests in `test/OtsSoftwareTests/`, which run on `net481` (Windows only), `net10.0` and `net11.0`,
+  (Polyfill, YamlDotNet) by the tests in `test/OtsSoftwareTests/`, which run on `net481` (Windows only), `net10.0` and
+  `net11.0`,
   and the libraries of the tool by the tests of the tool
 - **OTS tools** never ship and are verified by the evidence they produce in CI: their own
   self-validation results (where the tool supports `--validate`), FileAssert assertions on the
@@ -19,6 +20,7 @@ Internal OTS design is out of scope; only integration and usage evidence is docu
 ## Runtime OTS Items
 
 - Polyfill (*polyfill.md*) — source-only language support for the `netstandard2.0` build
+- YamlDotNet (*yamldotnet.md*) — YAML parser of the decoration reader
 - HelpCards (*help-cards.md*) — built-in help library
 - TestResults (*test-results.md*) — test-results serialization library
 

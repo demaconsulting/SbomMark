@@ -8,6 +8,7 @@ resource-path:
   - docs/design/sbom-mark-core/formats
   - docs/design/sbom-mark-core/generation
   - docs/design/sbom-mark-core/reporting
+  - docs/design/sbom-mark-core/decoration
   - docs/design/sbom-mark-msbuild
   - docs/design/sbom-mark-tool
   - docs/design/sbom-mark-tool/cli
@@ -56,6 +57,8 @@ input-files:
   - docs/design/sbom-mark-core/generation/dependency-classifier.md
   - docs/design/sbom-mark-core/generation/generation-engine.md
   - docs/design/sbom-mark-core/decoration.md
+  - docs/design/sbom-mark-core/decoration/decoration-file-reader.md
+  - docs/design/sbom-mark-core/decoration/decoration-engine.md
   - docs/design/sbom-mark-core/packaging.md
   - docs/design/sbom-mark-core/conformance.md
   - docs/design/sbom-mark-core/reporting.md

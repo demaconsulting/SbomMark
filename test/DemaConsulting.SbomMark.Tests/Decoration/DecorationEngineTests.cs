@@ -1,0 +1,357 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using DemaConsulting.SbomMark.Decoration;
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
+
+namespace DemaConsulting.SbomMark.Tests.Decoration;
+
+/// <summary>
+///     Unit tests for the <see cref="DecorationEngine"/> and <see cref="DecorationGlob"/> classes.
+/// </summary>
+public class DecorationEngineTests
+{
+    /// <summary>
+    ///     The first line of every test decoration.
+    /// </summary>
+    private const string Header = "schema: sbommark-decoration/1\n";
+
+    /// <summary>
+    ///     Creates a generated model with a subject and two files that the subject contains.
+    /// </summary>
+    /// <returns>The model.</returns>
+    internal static SbomModel Package()
+    {
+        var model = CorpusModels.NewGenerated("Demo.Tool", "1.0.0");
+        var subject = model.Subject!.Key;
+        CorpusModels.AddFile(model, subject, "win-x64/tool.exe", "windows binary", FileKind.Binary, true);
+        CorpusModels.AddFile(model, subject, "readme.md", "readme", FileKind.Text, false);
+        return model;
+    }
+
+    /// <summary>
+    ///     Applies decoration text to a model.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="text">The decoration text after the schema line.</param>
+    /// <returns>The warnings.</returns>
+    internal static IReadOnlyList<SbomDiagnostic> Apply(SbomModel model, string text) =>
+        DecorationEngine.Apply(model, DecorationFileReader.Read(Header + text, "test.yaml", null), "test.yaml");
+
+    /// <summary>
+    ///     Proves that a decorated component is added with its values, files and completeness, and that the files
+    ///     move from the subject to it.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_Component_AddedWithFilesAndCompleteness()
+    {
+        // Arrange / Act: add a component that contains the binary
+        var model = Package();
+        var warnings = Apply(model, """
+            components:
+              - id: tool
+                name: Inner Tool
+                version: "2.0"
+                kind: application
+                supplier: { person: Jane Doe, email: jane@example.com }
+                manufacturer: { organization: Doe Inc, url: "https://example.com" }
+                license: GPL-2.0-or-later
+                concluded-license: GPL-2.0-or-later
+                purl: pkg:github/Doe/Inner@2.0
+                hashes: { sha256: "0000000000000000000000000000000000000000000000000000000000000001" }
+                dependencies-complete: false
+                files: [ "win-x64/*.exe" ]
+            """);
+
+        // Assert: no warnings, and the component holds the values
+        Assert.Empty(warnings);
+        var component = model.Components["pkg:github/doe/inner@2.0"];
+        Assert.Equal(("Inner Tool", "2.0", ComponentKind.Application), (component.Name, component.Version, component.Kind));
+        Assert.Equal(("Jane Doe", PartyKind.Person, ValueSource.Decorated), (component.Supplier!.Name, component.Supplier.Kind, component.Supplier.Source));
+        Assert.Equal("Doe Inc", component.Manufacturer!.Name);
+        Assert.Equal("GPL-2.0-or-later", component.DeclaredLicense.ToString());
+        Assert.Equal(LicenseProvenance.Decoration, component.ConcludedProvenance);
+        Assert.Equal(Completeness.Incomplete, component.DependencyCompleteness);
+        Assert.Equal("0000000000000000000000000000000000000000000000000000000000000001", component.Hashes[HashAlgorithmId.Sha256]);
+
+        // Assert: the subject contains the component, the component contains the binary, the readme stays
+        var subject = model.Subject!.Key;
+        Assert.Contains(new Relationship(subject, RelationshipKind.Contains, null, component.Key), model.Relationships);
+        Assert.Contains(new Relationship(component.Key, RelationshipKind.Contains, null, "file:win-x64/tool.exe"), model.Relationships);
+        Assert.DoesNotContain(new Relationship(subject, RelationshipKind.Contains, null, "file:win-x64/tool.exe"), model.Relationships);
+        Assert.Contains(new Relationship(subject, RelationshipKind.Contains, null, "file:readme.md"), model.Relationships);
+        Assert.Empty(model.Validate());
+    }
+
+    /// <summary>
+    ///     Proves that a component without a purl gets the key component:name@version and that a local license gets
+    ///     its text.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_ComponentWithoutPurl_KeyAndLicenseText()
+    {
+        // Act: a component with a local license
+        var model = Package();
+        Apply(model, "components:\n  - id: a\n    name: A\n    version: '1'\n    license: LicenseRef-acme\n    license-text: Acme terms\n");
+
+        // Assert: the key, and the extracted license with its text
+        Assert.True(model.Components.ContainsKey("component:A@1"));
+        Assert.Equal("Acme terms", model.ExtractedLicenses["LicenseRef-acme"].Text);
+    }
+
+    /// <summary>
+    ///     Proves that supplier and manufacturer overrides set, replace and clear the party, and that overrides match
+    ///     by purl and by name glob with an exact version.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_Overrides_SupplierLicenseCompleteness()
+    {
+        // Arrange: two NuGet packages
+        var model = Package();
+        CorpusModels.AddPackage(model, "Microsoft.Extensions.Logging", "9.0.0", "unknown org");
+        CorpusModels.AddPackage(model, "Other.Package", "1.0.0", "Other");
+
+        // Act: override by name glob and exact version, by purl, and one that matches the wrong version
+        var warnings = Apply(model, """
+            overrides:
+              - match: { name: "Microsoft.*", version: "9.0.0" }
+                supplier: { organization: Microsoft Corporation }
+                manufacturer: { organization: Microsoft Corporation }
+                dependencies-complete: true
+              - match: { purl: "pkg:nuget/other.package@1.0.0" }
+                supplier: unknown
+                concluded-license: MIT
+                license: Apache-2.0
+              - match: { name: "Microsoft.*", version: "8.0.0" }
+                supplier: unknown
+            """);
+
+        // Assert: the matched components changed, the unmatched override warns SBM4007
+        var microsoft = model.Components["pkg:nuget/microsoft.extensions.logging@9.0.0"];
+        Assert.Equal("Microsoft Corporation", microsoft.Supplier!.Name);
+        Assert.Equal("Microsoft Corporation", microsoft.Manufacturer!.Name);
+        Assert.Equal(Completeness.Complete, microsoft.DependencyCompleteness);
+        var other = model.Components["pkg:nuget/other.package@1.0.0"];
+        Assert.Null(other.Supplier);
+        Assert.Equal(("MIT", LicenseProvenance.Decoration), (other.ConcludedLicense.ToString(), other.ConcludedProvenance!.Value));
+        Assert.Equal("Apache-2.0", other.DeclaredLicense.ToString());
+        Assert.Equal("SBM4007", Assert.Single(warnings).Code);
+    }
+
+    /// <summary>
+    ///     Proves that an override with a scope promotes a build-only dependency to shipped, and gives a component that
+    ///     nothing depends on an edge from the subject.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_ScopeOverride_ReclassifiesDependency()
+    {
+        // Arrange: a source generator that is a build-only dependency, and a package nothing depends on
+        var model = Package();
+        var generator = CorpusModels.AddPackage(model, "Gen.Source", "1.0.0", "Gen");
+        CorpusModels.Depend(model, model.Subject!.Key, generator.Key, DependencyScope.Build);
+        var loose = CorpusModels.AddPackage(model, "Loose.Package", "1.0.0", "Loose");
+
+        // Act: promote the generator and ship the loose package
+        var warnings = Apply(model, """
+            overrides:
+              - match: { purl: "pkg:nuget/Gen.Source@1.0.0" }
+                scope: runtime
+              - match: { name: Loose.Package }
+                scope: development
+            """);
+
+        // Assert: the generator edge is runtime, the loose package gained a development edge
+        Assert.Empty(warnings);
+        var subject = model.Subject.Key;
+        Assert.Contains(new Relationship(subject, RelationshipKind.DependsOn, DependencyScope.Runtime, generator.Key), model.Relationships);
+        Assert.DoesNotContain(model.Relationships, r => r.To == generator.Key && r.Scope == DependencyScope.Build);
+        Assert.Contains(new Relationship(subject, RelationshipKind.DependsOn, DependencyScope.Development, loose.Key), model.Relationships);
+    }
+
+    /// <summary>
+    ///     Proves that relationships are added with their scope and comment, by subject, id and purl, and not twice.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_Relationships_ByIdAndPurl()
+    {
+        // Arrange: a package and a decorated component
+        var model = Package();
+        var package = CorpusModels.AddPackage(model, "Dep.Package", "1.0.0", "Dep");
+
+        // Act: depend on the component, and the component on the package by purl; the first twice
+        Apply(model, """
+            components:
+              - id: sdk
+                name: SDK
+                purl: pkg:generic/sdk@1
+            relationships:
+              - { from: subject, type: depends-on, scope: build, to: sdk, comment: Used to package }
+              - { from: subject, type: depends-on, scope: build, to: sdk }
+              - { from: sdk, type: depends-on, to: "purl:pkg:nuget/Dep.Package@1.0.0" }
+            """);
+
+        // Assert: one edge per relationship, the comment kept, the default scope runtime
+        var subject = model.Subject!.Key;
+        Assert.Single(model.Relationships, r => r.From == subject && r.To == "pkg:generic/sdk@1");
+        Assert.Equal("Used to package", model.Relationships.Single(r => r.To == "pkg:generic/sdk@1").Comment);
+        Assert.Contains(new Relationship("pkg:generic/sdk@1", RelationshipKind.DependsOn, DependencyScope.Runtime, package.Key), model.Relationships);
+    }
+
+    /// <summary>
+    ///     Proves that applying the same decoration twice gives the same model as once.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_Twice_SameModel()
+    {
+        // Arrange: a decoration with every operation
+        const string text = """
+            components:
+              - id: tool
+                name: Inner Tool
+                purl: pkg:github/doe/inner@2.0
+                license: LicenseRef-x
+                license-text: terms
+                concluded-license: LicenseRef-x
+                files: [ "win-x64/**" ]
+            overrides:
+              - match: { name: Demo.Tool }
+                supplier: { organization: Demo }
+            relationships:
+              - { from: subject, type: depends-on, scope: build, to: tool, comment: c }
+            """;
+        var once = Package();
+        var twice = Package();
+
+        // Act: apply once and twice, then canonicalize both
+        Apply(once, text);
+        Apply(twice, text);
+        var warnings = Apply(twice, text);
+        ModelOrdering.Canonicalize(once);
+        ModelOrdering.Canonicalize(twice);
+
+        // Assert: the same digest, no warnings the second time
+        Assert.Empty(warnings);
+        Assert.Equal(RevisionDigest.Compute(once), RevisionDigest.Compute(twice));
+    }
+
+    /// <summary>
+    ///     Proves that a glob that matches no file is SBM4008 and an override that matches nothing is SBM4007.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_NoMatch_WarnsSbm4007AndSbm4008()
+    {
+        // Act: a glob in the wrong case, and an override for an absent package
+        var model = Package();
+        var warnings = Apply(model, """
+            components:
+              - id: tool
+                name: Tool
+                files: [ "WIN-X64/**", "missing/*" ]
+            overrides:
+              - match: { name: Absent }
+                supplier: unknown
+            """);
+
+        // Assert: both warnings, with the offending pattern named
+        Assert.Equal(new[] { "SBM4007", "SBM4008" }, warnings.Select(w => w.Code).ToArray());
+        Assert.All(warnings, w => Assert.Equal(SbomSeverity.Warning, w.Severity));
+        Assert.Contains("WIN-X64/**", warnings[1].Message);
+    }
+
+    /// <summary>
+    ///     Proves that a collision with an existing component, an unknown purl reference and a subject reference in a
+    ///     document without a subject are errors that leave the model unchanged.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_Errors_LeaveModelUnchanged()
+    {
+        // Arrange: a model with a package
+        var model = Package();
+        CorpusModels.AddPackage(model, "Taken.Package", "1.0.0", "T");
+        var before = RevisionDigest.Compute(model);
+
+        // Act / Assert: a collision (SBM4006)
+        var collision = Assert.Throws<SbomException>(() => Apply(model, "components:\n  - id: x\n    name: X\n    purl: pkg:nuget/taken.PACKAGE@1.0.0\n"));
+        Assert.Equal("SBM4006", Assert.Single(collision.Diagnostics).Code);
+
+        // Act / Assert: a purl reference that matches nothing (SBM4005), together with a component that is not added
+        var reference = Assert.Throws<SbomException>(() => Apply(model, """
+            components:
+              - id: y
+                name: Y
+            relationships:
+              - { from: subject, type: depends-on, to: "purl:pkg:nuget/Nope@1" }
+            """));
+        Assert.Equal("SBM4005", Assert.Single(reference.Diagnostics).Code);
+        Assert.False(model.Components.ContainsKey("component:Y"));
+
+        // Act / Assert: an override license whose text nobody supplies (SBM4009)
+        var text = Assert.Throws<SbomException>(() => Apply(model, "overrides:\n  - match: { name: Taken.Package }\n    license: LicenseRef-none\n"));
+        Assert.Equal("SBM4009", Assert.Single(text.Diagnostics).Code);
+
+        // Assert: nothing changed
+        Assert.Equal(before, RevisionDigest.Compute(model));
+
+        // Act / Assert: no subject
+        var noSubject = new SbomModel();
+        var orphan = Assert.Throws<SbomException>(() => Apply(noSubject, "relationships:\n  - { from: subject, type: depends-on, to: 'purl:pkg:nuget/A@1' }\n"));
+        Assert.Contains(orphan.Diagnostics, d => d.Code == "SBM4005" && d.Message.Contains("no subject"));
+    }
+
+    /// <summary>
+    ///     Proves that two components of one decoration with the same purl collide.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_SameIdentityTwice_Sbm4006()
+    {
+        // Act / Assert: two ids, one purl
+        var exception = Assert.Throws<SbomException>(() => Apply(
+            Package(),
+            "components:\n  - id: a\n    name: A\n    purl: pkg:generic/x@1\n  - id: b\n    name: B\n    purl: pkg:generic/x@1\n"));
+        Assert.Equal("SBM4006", exception.Diagnostics[0].Code);
+    }
+
+    /// <summary>
+    ///     Proves the glob semantics: case-sensitive, single star within a folder, double star across folders.
+    /// </summary>
+    /// <param name="pattern">The pattern.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="expected">Whether it matches.</param>
+    [Theory]
+    [InlineData("win-x64/**", "win-x64/a/b.exe", true)]
+    [InlineData("win-x64/**", "linux-x64/a.exe", false)]
+    [InlineData("*.dll", "a.dll", true)]
+    [InlineData("*.dll", "dir/a.dll", false)]
+    [InlineData("**/a.dll", "a.dll", true)]
+    [InlineData("**/a.dll", "x/y/a.dll", true)]
+    [InlineData("tools/*/any/Wrapper.*", "tools/net10.0/any/Wrapper.dll", true)]
+    [InlineData("tools/*/any/Wrapper.*", "tools/net10.0/x/any/Wrapper.dll", false)]
+    [InlineData("a?c", "abc", true)]
+    [InlineData("a?c", "a/c", false)]
+    [InlineData("A.dll", "a.dll", false)]
+    [InlineData("a+b(1).txt", "a+b(1).txt", true)]
+    public void DecorationGlob_IsMatch_Semantics(string pattern, string text, bool expected)
+    {
+        // Act / Assert: the pattern decides
+        Assert.Equal(expected, DecorationGlob.IsMatch(pattern, text));
+    }
+}

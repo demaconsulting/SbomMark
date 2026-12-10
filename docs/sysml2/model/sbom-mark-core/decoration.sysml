@@ -1,11 +1,19 @@
 package SbomMarkCore_DecorationSubsystem {
+    public import SbomMarkCore_DecorationFileReader::*;
+    public import SbomMarkCore_DecorationEngine::*;
     private import SoftwareItemMetadata::*;
 
     part def DecorationSubsystem {
-        doc /* The decoration engine: reads the versioned decoration file under a strict YAML profile and applies its components, overrides and relationships to an SBOM. Planned units, documented in the subsystem design until implemented: DecorationFileReader, DecorationEngine. */
+        doc /* The decoration engine: reads the versioned decoration file under a strict YAML profile and applies its components, overrides and relationships to an SBOM. Implemented units: DecorationFileReader, DecorationEngine. */
 
         metadata info : SoftwareInfo {
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Decoration/DecorationSubsystemTests.cs");
             designFiles = ("docs/design/sbom-mark-core/decoration.md");
+            verificationFiles = ("docs/verification/sbom-mark-core/decoration.md");
+            requirementFiles = ("docs/reqstream/sbom-mark-core/decoration.yaml");
         }
+
+        part decorationFileReader : DecorationFileReader;
+        part decorationEngine : DecorationEngine;
     }
 }

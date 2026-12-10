@@ -60,6 +60,16 @@ internal static class GenerateCommand
         var nupkg = context.GetOption("--nupkg") ??
                     throw new ArgumentException("generate requires --nupkg <file>");
         var formats = ParseFormats(context.GetOption("--format"));
+        SbomDecoration? decoration;
+        try
+        {
+            decoration = LoadDecoration(context);
+        }
+        catch (SbomException ex)
+        {
+            context.WriteFailure(ex);
+            return;
+        }
         var options = new SbomGenerationOptions
         {
             PackagePath = nupkg,
@@ -76,7 +86,8 @@ internal static class GenerateCommand
             Timestamp = context.GetOption("--timestamp"),
             DeterministicTimestamp = context.GetOption("--deterministic-timestamp"),
             NamespaceBase = context.GetOption("--namespace-base"),
-            RandomIdentity = context.HasFlag("--random-identity")
+            RandomIdentity = context.HasFlag("--random-identity"),
+            Decoration = decoration
         };
         var outputFolder = context.GetOption("--output") ?? ".";
 
@@ -110,6 +121,38 @@ internal static class GenerateCommand
 
             context.WriteLine($"Wrote {path}");
         }
+    }
+
+    /// <summary>
+    ///     Reads the decoration file named by <c>--decoration</c>, with the <c>--variable</c> values.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    /// <returns>The decoration, or null when <c>--decoration</c> is not given.</returns>
+    /// <exception cref="ArgumentException">Thrown when <c>--variable</c> is not <c>name=value</c> or is given without a decoration.</exception>
+    /// <exception cref="SbomException">Thrown with SBM4001 to SBM4009 when the decoration file is invalid.</exception>
+    private static SbomDecoration? LoadDecoration(Context context)
+    {
+        var variables = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var text in context.GetOptions("--variable"))
+        {
+            var split = text.IndexOf('=', StringComparison.Ordinal);
+            if (split <= 0)
+            {
+                throw new ArgumentException($"--variable requires name=value, not '{text}'");
+            }
+
+            variables[text[..split].Trim()] = text[(split + 1)..];
+        }
+
+        var path = context.GetOption("--decoration");
+        if (path == null)
+        {
+            return variables.Count == 0
+                ? null
+                : throw new ArgumentException("--variable requires --decoration <file>");
+        }
+
+        return SbomDecoration.Load(path, variables);
     }
 
     /// <summary>

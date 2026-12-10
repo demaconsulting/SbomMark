@@ -95,6 +95,17 @@ internal static class DiagnosticCatalog
             ["SBM3016"] = (SbomSeverity.Warning, "Shipped binaries cannot be attributed to a component"),
             ["SBM3017"] = (SbomSeverity.Warning, "Components have no resolvable version"),
 
+            // Decoration (4xxx)
+            ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
+            ["SBM4002"] = (SbomSeverity.Error, "The decoration schema version is not supported"),
+            ["SBM4003"] = (SbomSeverity.Error, "The decoration file has an unknown key or a forbidden YAML construct"),
+            ["SBM4004"] = (SbomSeverity.Error, "A decoration variable is not defined"),
+            ["SBM4005"] = (SbomSeverity.Error, "A decoration reference matches nothing"),
+            ["SBM4006"] = (SbomSeverity.Error, "A decoration entry is a duplicate or collides with an existing element"),
+            ["SBM4007"] = (SbomSeverity.Warning, "A decoration override matched no component"),
+            ["SBM4008"] = (SbomSeverity.Warning, "A decoration file pattern matched no file"),
+            ["SBM4009"] = (SbomSeverity.Error, "A decoration value is invalid"),
+
             // Internal (9xxx)
             ["SBM9001"] = (SbomSeverity.Error, "An internal error occurred"),
         };

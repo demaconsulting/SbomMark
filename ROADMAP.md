@@ -103,6 +103,9 @@ arrive with generation (PR 5) and the MSBuild integration (PR 6), not with the l
 - A PandocTool-shaped package test for bundled third-party binaries.
 - Requirements introduced: apply decoration and the versioned decoration schema; the Decoration subsystem; the
   YamlDotNet OTS requirement; the MSBuild decoration file requirement.
+- Delivered: schema v1, the reader, the engine, `SbomDecoration`, `SbomDocument.Apply`,
+  `SbomGenerationOptions.Decoration`, `generate --decoration` with `--variable`, and the PandocTool-shaped test. The
+  MSBuild decoration properties (the MSBuild decoration file requirement) are added by the MSBuild integration (PR 6).
 
 ---
 

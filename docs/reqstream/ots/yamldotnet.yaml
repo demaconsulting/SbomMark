@@ -1,0 +1,24 @@
+---
+# YamlDotNet OTS Software Requirements
+#
+# Requirements for the YamlDotNet library, which parses decoration files for SbomMarkCore (and, later, the license
+# policy file). It ships as a package dependency of the core library. Verified by the integration tests in
+# test/OtsSoftwareTests/YamlDotNetTests.cs and by the decoration tests of the core library.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: YamlDotNet Requirements
+        requirements:
+          - id: SbomMark-OTS-YamlDotNet-NodeModel
+            title: >-
+              YamlDotNet shall parse YAML into events with source marks, and expose anchors, tags and duplicate
+              keys, so that the decoration reader can reject them.
+            justification: |
+              The strict decoration profile rejects YAML constructs that make a file ambiguous, and every error
+              reports the file, line and key. A typed deserializer would hide those constructs.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parser_Scalars_ExposeMarksAndStyle
+              - YamlDotNet_Parser_AnchorsTagsAndDuplicateKeys_Exposed
+              - YamlDotNet_Parser_DocumentsJsonAndErrors_Reported

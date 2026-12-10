@@ -1,0 +1,756 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Decoration;
+
+/// <summary>
+///     Validates the tree of a decoration file against schema v1 and turns it into <see cref="DecorationData"/>.
+/// </summary>
+/// <remarks>
+///     The rules are those of the embedded JSON Schema <c>sbommark-decoration-1.schema.json</c> plus the checks that
+///     a JSON Schema cannot express (license syntax, purl canonicalization, references between entries). Every
+///     problem is reported with its line and column and validation continues, so one run reports all of them. Not
+///     thread-safe: each validation uses its own instance.
+/// </remarks>
+/// <param name="errors">The error collector.</param>
+internal sealed class DecorationValidator(DecorationErrors errors)
+{
+    /// <summary>
+    ///     The kind names of the schema.
+    /// </summary>
+    private static readonly Dictionary<string, ComponentKind> Kinds = new(StringComparer.Ordinal)
+    {
+        ["application"] = ComponentKind.Application,
+        ["library"] = ComponentKind.Library,
+        ["framework"] = ComponentKind.Framework,
+        ["container"] = ComponentKind.Container,
+        ["operating-system"] = ComponentKind.OperatingSystem,
+        ["device"] = ComponentKind.Device,
+        ["device-driver"] = ComponentKind.DeviceDriver,
+        ["firmware"] = ComponentKind.Firmware,
+        ["platform"] = ComponentKind.Platform,
+        ["archive"] = ComponentKind.Archive,
+        ["data"] = ComponentKind.Data,
+        ["other"] = ComponentKind.Other,
+    };
+
+    /// <summary>
+    ///     The keys of the root mapping.
+    /// </summary>
+    private static readonly string[] RootKeys = ["schema", "variables", "components", "overrides", "relationships"];
+
+    /// <summary>
+    ///     The keys of a component entry.
+    /// </summary>
+    private static readonly string[] ComponentKeys =
+    [
+        "id", "name", "version", "kind", "supplier", "manufacturer", "originator", "license", "concluded-license",
+        "license-text", "copyright", "description", "homepage", "download", "source", "purl", "cpe", "hashes",
+        "filename", "dependencies-complete", "files",
+    ];
+
+    /// <summary>
+    ///     The keys of an override entry.
+    /// </summary>
+    private static readonly string[] OverrideKeys =
+        ["match", "supplier", "manufacturer", "license", "concluded-license", "dependencies-complete", "scope"];
+
+    /// <summary>
+    ///     The keys of a relationship entry.
+    /// </summary>
+    private static readonly string[] RelationshipKeys = ["from", "type", "scope", "to", "comment"];
+
+    /// <summary>
+    ///     The ids of the components of the file.
+    /// </summary>
+    private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Validates the root mapping.
+    /// </summary>
+    /// <param name="root">The root mapping, whose schema key was already checked.</param>
+    /// <returns>The data; meaningful only when no error was collected.</returns>
+    public DecorationData Validate(YamlMappingNode root)
+    {
+        var data = new DecorationData { SchemaVersion = 1 };
+        CheckKeys(root, RootKeys, "the top level");
+        foreach (var node in Items(root.Find("components"), "components"))
+        {
+            if (ReadComponent(node, data.Components.Count) is { } component)
+            {
+                data.Components.Add(component);
+            }
+        }
+
+        foreach (var node in Items(root.Find("overrides"), "overrides"))
+        {
+            if (ReadOverride(node, data.Overrides.Count) is { } decorationOverride)
+            {
+                data.Overrides.Add(decorationOverride);
+            }
+        }
+
+        foreach (var node in Items(root.Find("relationships"), "relationships"))
+        {
+            if (ReadRelationship(node, data.Relationships.Count) is { } relationship)
+            {
+                data.Relationships.Add(relationship);
+            }
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    ///     Reports the keys of a mapping that the schema does not know.
+    /// </summary>
+    /// <param name="map">The mapping.</param>
+    /// <param name="allowed">The allowed keys.</param>
+    /// <param name="where">Where the mapping is, for the message.</param>
+    private void CheckKeys(YamlMappingNode map, string[] allowed, string where)
+    {
+        foreach (var key in map.Entries.Select(e => e.Key).Where(k => !allowed.Contains(k.Value, StringComparer.Ordinal)))
+        {
+            errors.Add("SBM4003", key, $"unknown key '{key.Value}' in {where}");
+        }
+    }
+
+    /// <summary>
+    ///     Gets the items of an optional sequence.
+    /// </summary>
+    /// <param name="node">The node, or null when the key is absent.</param>
+    /// <param name="name">The key name.</param>
+    /// <returns>The items; empty when the key is absent or not a sequence (which is reported).</returns>
+    private IEnumerable<YamlNode> Items(YamlNode? node, string name)
+    {
+        switch (node)
+        {
+            case null:
+                return [];
+            case YamlSequenceNode sequence:
+                return sequence.Items;
+            default:
+                errors.Add("SBM4009", node, $"'{name}' must be a list");
+                return [];
+        }
+    }
+
+    /// <summary>
+    ///     Reads one component entry.
+    /// </summary>
+    /// <param name="node">The entry.</param>
+    /// <param name="index">The index of the entry, for messages.</param>
+    /// <returns>The component, or null when the entry is not a mapping.</returns>
+    private DecoratedComponent? ReadComponent(YamlNode node, int index)
+    {
+        var where = $"components[{index}]";
+        if (!AsMapping(node, where, out var map))
+        {
+            return null;
+        }
+
+        CheckKeys(map, ComponentKeys, where);
+        var component = new DecoratedComponent
+        {
+            Id = String(map, "id", where, required: true) ?? string.Empty,
+            Name = String(map, "name", where, required: true) ?? string.Empty,
+            Version = String(map, "version", where),
+            Kind = ReadKind(map, where),
+            Supplier = ReadSupplier(map.Find("supplier"), where + ".supplier", allowUnknown: true),
+            Manufacturer = ReadParty(map.Find("manufacturer"), where + ".manufacturer"),
+            Originator = ReadParty(map.Find("originator"), where + ".originator"),
+            Copyright = String(map, "copyright", where),
+            Description = String(map, "description", where),
+            Homepage = Url(map, "homepage", where),
+            Download = Url(map, "download", where),
+            Source = Url(map, "source", where),
+            Purl = Purl(map.Find("purl"), where + ".purl"),
+            Cpe = Cpe(map, where),
+            FileName = String(map, "filename", where),
+            DependenciesComplete = Bool(map, "dependencies-complete", where),
+        };
+        CheckId(map, component.Id, where);
+        ReadHashes(map.Find("hashes"), component, where + ".hashes");
+        ReadFiles(map.Find("files"), component, where + ".files");
+        ReadLicenses(map, component, where);
+        return component;
+    }
+
+    /// <summary>
+    ///     Checks the local id of a component: its syntax and uniqueness.
+    /// </summary>
+    /// <param name="map">The component mapping.</param>
+    /// <param name="id">The id.</param>
+    /// <param name="where">The location, for messages.</param>
+    private void CheckId(YamlMappingNode map, string id, string where)
+    {
+        if (id.Length == 0)
+        {
+            return;
+        }
+
+        var node = map.Find("id")!;
+        if (!id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-') || id == "subject")
+        {
+            errors.Add("SBM4009", node, $"{where}.id '{id}' must use only a-z, 0-9 and '-', and 'subject' is reserved");
+        }
+        else if (!_ids.Add(id))
+        {
+            errors.Add("SBM4006", node, $"the component id '{id}' is defined more than once");
+        }
+    }
+
+    /// <summary>
+    ///     Reads the declared and concluded licenses and the license text of a component.
+    /// </summary>
+    /// <param name="map">The component mapping.</param>
+    /// <param name="component">The component being filled.</param>
+    /// <param name="where">The location, for messages.</param>
+    private void ReadLicenses(YamlMappingNode map, DecoratedComponent component, string where)
+    {
+        component.License = License(map, "license", where);
+        component.ConcludedLicense = License(map, "concluded-license", where);
+        component.LicenseText = String(map, "license-text", where);
+
+        var references = new[] { component.License, component.ConcludedLicense }
+            .Where(l => l is { IsExpression: true })
+            .SelectMany(l => l!.Expression!.GetLicenseRefs())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var textNode = map.Find("license-text");
+        if (references.Count > 0 && component.LicenseText == null)
+        {
+            errors.Add("SBM4009", map, $"{where}.license-text is required with the license {string.Join(", ", references)}");
+        }
+        else if (component.LicenseText != null && references.Count != 1)
+        {
+            errors.Add("SBM4009", textNode!, $"{where}.license-text needs exactly one LicenseRef- license in license or concluded-license");
+        }
+    }
+
+    /// <summary>
+    ///     Reads the kind of a component.
+    /// </summary>
+    /// <param name="map">The component mapping.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The kind; library when absent.</returns>
+    private ComponentKind ReadKind(YamlMappingNode map, string where)
+    {
+        var text = String(map, "kind", where);
+        if (text == null)
+        {
+            return ComponentKind.Library;
+        }
+
+        if (Kinds.TryGetValue(text, out var kind))
+        {
+            return kind;
+        }
+
+        errors.Add("SBM4009", map.Find("kind")!, $"{where}.kind '{text}' is not one of {string.Join(", ", Kinds.Keys)}");
+        return ComponentKind.Library;
+    }
+
+    /// <summary>
+    ///     Reads the hashes of a component.
+    /// </summary>
+    /// <param name="node">The hashes node, or null.</param>
+    /// <param name="component">The component being filled.</param>
+    /// <param name="where">The location, for messages.</param>
+    private void ReadHashes(YamlNode? node, DecoratedComponent component, string where)
+    {
+        if (node == null)
+        {
+            return;
+        }
+
+        if (!AsMapping(node, where, out var map))
+        {
+            return;
+        }
+
+        CheckKeys(map, ["sha256", "sha512"], where);
+        foreach (var (algorithm, key) in new[] { (HashAlgorithmId.Sha256, "sha256"), (HashAlgorithmId.Sha512, "sha512") })
+        {
+            var text = String(map, key, where);
+            if (text == null)
+            {
+                continue;
+            }
+
+            var probe = new ContentHashes();
+            if (probe.TryAdd(algorithm, text))
+            {
+                component.Hashes[algorithm] = probe[algorithm]!;
+            }
+            else
+            {
+                errors.Add("SBM4009", map.Find(key)!, $"{where}.{key} is not a valid hexadecimal {key} hash");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Reads the file globs of a component.
+    /// </summary>
+    /// <param name="node">The files node, or null.</param>
+    /// <param name="component">The component being filled.</param>
+    /// <param name="where">The location, for messages.</param>
+    private void ReadFiles(YamlNode? node, DecoratedComponent component, string where)
+    {
+        foreach (var item in Items(node, where))
+        {
+            if (item is not YamlScalarNode scalar)
+            {
+                errors.Add("SBM4009", item, $"{where} entries must be strings");
+            }
+            else if (scalar.Value.Length == 0 || scalar.Value.Contains('\\') || scalar.Value.StartsWith("/", StringComparison.Ordinal))
+            {
+                errors.Add("SBM4009", scalar, $"{where} entry '{scalar.Value}' must be a relative glob with '/' separators");
+            }
+            else
+            {
+                component.Files.Add(scalar.Value);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Reads one override entry.
+    /// </summary>
+    /// <param name="node">The entry.</param>
+    /// <param name="index">The index of the entry, for messages.</param>
+    /// <returns>The override, or null when the entry is not a mapping.</returns>
+    private DecorationOverride? ReadOverride(YamlNode node, int index)
+    {
+        var where = $"overrides[{index}]";
+        if (!AsMapping(node, where, out var map))
+        {
+            return null;
+        }
+
+        CheckKeys(map, OverrideKeys, where);
+        var result = new DecorationOverride
+        {
+            Supplier = ReadSupplier(map.Find("supplier"), where + ".supplier", allowUnknown: true),
+            Manufacturer = ReadParty(map.Find("manufacturer"), where + ".manufacturer"),
+            License = License(map, "license", where),
+            ConcludedLicense = License(map, "concluded-license", where),
+            DependenciesComplete = Bool(map, "dependencies-complete", where),
+            Scope = ReadScope(map, where),
+        };
+        ReadMatch(map, result, where);
+        if (map.Entries.All(e => e.Key.Value == "match"))
+        {
+            errors.Add("SBM4009", node, $"{where} changes nothing: give at least one value to set");
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Reads the <c>match</c> of an override: a purl, or a name with an optional exact version.
+    /// </summary>
+    /// <param name="map">The override mapping.</param>
+    /// <param name="target">The override being filled.</param>
+    /// <param name="where">The location, for messages.</param>
+    private void ReadMatch(YamlMappingNode map, DecorationOverride target, string where)
+    {
+        var matchNode = map.Find("match");
+        if (matchNode == null)
+        {
+            errors.Add("SBM4009", map, $"{where}.match is required");
+            return;
+        }
+
+        if (!AsMapping(matchNode, where + ".match", out var match))
+        {
+            return;
+        }
+
+        CheckKeys(match, ["purl", "name", "version"], where + ".match");
+        target.MatchPurl = Purl(match.Find("purl"), where + ".match.purl");
+        target.MatchName = String(match, "name", where + ".match");
+        target.MatchVersion = String(match, "version", where + ".match");
+        var byPurl = match.Find("purl") != null;
+        var byName = match.Find("name") != null;
+        if (byPurl == byName || (byPurl && match.Find("version") != null))
+        {
+            errors.Add("SBM4009", matchNode, $"{where}.match must be either a purl or a name with an optional version");
+        }
+    }
+
+    /// <summary>
+    ///     Reads the dependency scope of an override.
+    /// </summary>
+    /// <param name="map">The override mapping.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The scope, or null.</returns>
+    private DependencyScope? ReadScope(YamlMappingNode map, string where)
+    {
+        var text = String(map, "scope", where);
+        return text switch
+        {
+            null => null,
+            "runtime" => DependencyScope.Runtime,
+            "development" => DependencyScope.Development,
+            "build" => DependencyScope.Build,
+            _ => ScopeError(map, where, text),
+        };
+    }
+
+    /// <summary>
+    ///     Reports an invalid scope.
+    /// </summary>
+    /// <param name="map">The mapping that holds the scope.</param>
+    /// <param name="where">The location.</param>
+    /// <param name="text">The invalid text.</param>
+    /// <returns>Always null.</returns>
+    private DependencyScope? ScopeError(YamlMappingNode map, string where, string text)
+    {
+        errors.Add("SBM4009", map.Find("scope")!, $"{where}.scope '{text}' is not one of runtime, development, build");
+        return null;
+    }
+
+    /// <summary>
+    ///     Reads one relationship entry.
+    /// </summary>
+    /// <param name="node">The entry.</param>
+    /// <param name="index">The index of the entry, for messages.</param>
+    /// <returns>The relationship, or null when the entry is invalid.</returns>
+    private DecorationRelationship? ReadRelationship(YamlNode node, int index)
+    {
+        var where = $"relationships[{index}]";
+        if (!AsMapping(node, where, out var map))
+        {
+            return null;
+        }
+
+        CheckKeys(map, RelationshipKeys, where);
+        var from = ReadRef(map, "from", where);
+        var to = ReadRef(map, "to", where);
+        var typeText = String(map, "type", where, required: true);
+        var scope = ReadScope(map, where);
+        var comment = String(map, "comment", where);
+        RelationshipKind? kind = typeText switch
+        {
+            "contains" => RelationshipKind.Contains,
+            "depends-on" => RelationshipKind.DependsOn,
+            null => null,
+            _ => KindError(map, where, typeText),
+        };
+        if (kind == RelationshipKind.Contains && scope != null)
+        {
+            errors.Add("SBM4009", map.Find("scope")!, $"{where}.scope applies only to depends-on");
+        }
+
+        if (from == null || to == null || kind == null)
+        {
+            return null;
+        }
+
+        if (kind == RelationshipKind.DependsOn)
+        {
+            scope ??= DependencyScope.Runtime;
+        }
+
+        if (from.Equals(to))
+        {
+            errors.Add("SBM4009", node, $"{where} relates an element to itself");
+        }
+
+        return new DecorationRelationship(from, kind.Value, scope, to, comment);
+    }
+
+    /// <summary>
+    ///     Reports an invalid relationship type.
+    /// </summary>
+    /// <param name="map">The relationship mapping.</param>
+    /// <param name="where">The location.</param>
+    /// <param name="text">The invalid text.</param>
+    /// <returns>Always null.</returns>
+    private RelationshipKind? KindError(YamlMappingNode map, string where, string text)
+    {
+        errors.Add("SBM4009", map.Find("type")!, $"{where}.type '{text}' is not one of contains, depends-on");
+        return null;
+    }
+
+    /// <summary>
+    ///     Reads a relationship reference: <c>subject</c>, a local component id, or <c>purl:</c> and a purl.
+    /// </summary>
+    /// <param name="map">The relationship mapping.</param>
+    /// <param name="key">The key (<c>from</c> or <c>to</c>).</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The reference, or null when it is missing or invalid.</returns>
+    private DecorationRef? ReadRef(YamlMappingNode map, string key, string where)
+    {
+        var text = String(map, key, where, required: true);
+        if (text == null)
+        {
+            return null;
+        }
+
+        var node = map.Find(key)!;
+        if (text == "subject")
+        {
+            return new DecorationRef(true, null, null);
+        }
+
+        if (text.StartsWith("purl:", StringComparison.Ordinal))
+        {
+            var purl = Purl(node, where + "." + key, text.Substring("purl:".Length));
+            return purl == null ? null : new DecorationRef(false, null, purl);
+        }
+
+        if (!_ids.Contains(text))
+        {
+            errors.Add("SBM4005", node, $"{where}.{key} '{text}' is neither 'subject', a component id of this file, nor a purl: reference");
+            return null;
+        }
+
+        return new DecorationRef(false, text, null);
+    }
+
+    /// <summary>
+    ///     Reads a supplier: a party or the word <c>unknown</c>.
+    /// </summary>
+    /// <param name="node">The node, or null.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <param name="allowUnknown">Whether the word <c>unknown</c> is allowed.</param>
+    /// <returns>The supplier decoration, or null.</returns>
+    private DecorationSupplier? ReadSupplier(YamlNode? node, string where, bool allowUnknown)
+    {
+        if (node is YamlScalarNode scalar && allowUnknown)
+        {
+            if (scalar.Value == "unknown")
+            {
+                return new DecorationSupplier(null);
+            }
+
+            errors.Add("SBM4009", scalar, $"{where} must be a party (organization or person) or 'unknown'");
+            return null;
+        }
+
+        var party = ReadParty(node, where);
+        return party == null ? null : new DecorationSupplier(party);
+    }
+
+    /// <summary>
+    ///     Reads a party: <c>organization</c> or <c>person</c>, with an optional email and URL.
+    /// </summary>
+    /// <param name="node">The node, or null.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The party, or null.</returns>
+    private DecorationParty? ReadParty(YamlNode? node, string where)
+    {
+        if (node == null || !AsMapping(node, where, out var map))
+        {
+            return null;
+        }
+
+        CheckKeys(map, ["organization", "person", "email", "url"], where);
+        var organization = String(map, "organization", where);
+        var person = String(map, "person", where);
+        if ((organization == null) == (person == null))
+        {
+            errors.Add("SBM4009", node, $"{where} must name exactly one of organization and person");
+            return null;
+        }
+
+        var email = String(map, "email", where);
+        if (email != null && !email.Contains('@'))
+        {
+            errors.Add("SBM4009", map.Find("email")!, $"{where}.email is not an email address");
+        }
+
+        return new DecorationParty(
+            organization != null ? PartyKind.Organization : PartyKind.Person,
+            organization ?? person!,
+            email,
+            Url(map, "url", where));
+    }
+
+    /// <summary>
+    ///     Reads a string value.
+    /// </summary>
+    /// <param name="map">The mapping.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <param name="required">Whether the key is required.</param>
+    /// <returns>The value, or null when absent or invalid (which is reported).</returns>
+    private string? String(YamlMappingNode map, string key, string where, bool required = false)
+    {
+        var node = map.Find(key);
+        if (node == null)
+        {
+            if (required)
+            {
+                errors.Add("SBM4009", map, $"{where}.{key} is required");
+            }
+
+            return null;
+        }
+
+        if (node is not YamlScalarNode scalar || scalar.Value.Trim().Length == 0)
+        {
+            errors.Add("SBM4009", node, $"{where}.{key} must be a non-empty string");
+            return null;
+        }
+
+        return scalar.Value;
+    }
+
+    /// <summary>
+    ///     Reads an absolute web address.
+    /// </summary>
+    /// <param name="map">The mapping.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The address, or null.</returns>
+    private string? Url(YamlMappingNode map, string key, string where)
+    {
+        var text = String(map, key, where);
+        if (text != null && (text.Any(char.IsWhiteSpace) || !Uri.TryCreate(text, UriKind.Absolute, out _)))
+        {
+            errors.Add("SBM4009", map.Find(key)!, $"{where}.{key} is not an absolute address");
+            return null;
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    ///     Reads a CPE 2.3 name.
+    /// </summary>
+    /// <param name="map">The mapping.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The CPE, or null.</returns>
+    private string? Cpe(YamlMappingNode map, string where)
+    {
+        var text = String(map, "cpe", where);
+        if (text != null && !text.StartsWith("cpe:2.3:", StringComparison.Ordinal))
+        {
+            errors.Add("SBM4009", map.Find("cpe")!, $"{where}.cpe must be a CPE 2.3 name (cpe:2.3:...)");
+            return null;
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    ///     Reads a package URL and canonicalizes it per type (decision D27).
+    /// </summary>
+    /// <param name="node">The node, or null.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <param name="text">The text, when the node is a reference with a prefix; otherwise null to use the node.</param>
+    /// <returns>The canonical purl, or null when absent or invalid (SBM4009).</returns>
+    private string? Purl(YamlNode? node, string where, string? text = null)
+    {
+        if (node == null)
+        {
+            return null;
+        }
+
+        if (node is not YamlScalarNode scalar)
+        {
+            errors.Add("SBM4009", node, $"{where} must be a string");
+            return null;
+        }
+
+        if (PackageUrl.TryParse(text ?? scalar.Value, out var purl))
+        {
+            return purl!.ToString();
+        }
+
+        errors.Add("SBM4009", scalar, $"{where} '{text ?? scalar.Value}' is not a valid package URL");
+        return null;
+    }
+
+    /// <summary>
+    ///     Reads a license expression.
+    /// </summary>
+    /// <param name="map">The mapping.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The license value, or null when absent or invalid.</returns>
+    private LicenseValue? License(YamlMappingNode map, string key, string where)
+    {
+        var text = String(map, key, where);
+        if (text == null)
+        {
+            return null;
+        }
+
+        if (LicenseValue.TryParse(text, out var value, out var problem))
+        {
+            return value;
+        }
+
+        errors.Add("SBM4009", map.Find(key)!, $"{where}.{key} is not a valid SPDX license expression: {problem}");
+        return null;
+    }
+
+    /// <summary>
+    ///     Reads a boolean: only the plain scalars <c>true</c> and <c>false</c> are accepted.
+    /// </summary>
+    /// <param name="map">The mapping.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The value, or null when absent or invalid.</returns>
+    private bool? Bool(YamlMappingNode map, string key, string where)
+    {
+        var node = map.Find(key);
+        switch (node)
+        {
+            case null:
+                return null;
+            case YamlScalarNode { IsPlain: true, Value: "true" }:
+                return true;
+            case YamlScalarNode { IsPlain: true, Value: "false" }:
+                return false;
+            default:
+                errors.Add("SBM4009", node, $"{where}.{key} must be true or false");
+                return null;
+        }
+    }
+
+    /// <summary>
+    ///     Requires a node to be a mapping.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <param name="map">The mapping when successful.</param>
+    /// <returns>True when the node is a mapping.</returns>
+    private bool AsMapping(YamlNode node, string where, out YamlMappingNode map)
+    {
+        if (node is YamlMappingNode mapping)
+        {
+            map = mapping;
+            return true;
+        }
+
+        errors.Add("SBM4009", node, $"{where} must be a mapping");
+        map = null!;
+        return false;
+    }
+}

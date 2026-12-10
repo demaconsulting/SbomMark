@@ -1,0 +1,128 @@
+---
+# Decoration Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the SbomMarkCore Decoration subsystem: applying decoration files that add data to an
+#   SBOM that cannot be derived from the build inputs
+# - Subsystem requirements describe the externally visible behavior of the subsystem; its units
+#   (DecorationFileReader and DecorationEngine) have their own files
+# - The MSBuild decoration properties are added with the MSBuild integration
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Decoration Subsystem Requirements
+        requirements:
+          - id: SbomMarkCore-Decoration-Operations
+            title: >-
+              The Decoration subsystem shall add components (with files and completeness), set the supplier or
+              manufacturer (or declare it unknown), override the declared and concluded licenses (with the provenance
+              decoration), and add relationships.
+            justification: |
+              These are the corrections and additions that callers need to make to a generated or foreign SBOM, such
+              as bundled third-party tools, without editing the SBOM by hand.
+            children:
+              - SbomMarkCore-DecorationEngine-AddComponents
+              - SbomMarkCore-DecorationEngine-Overrides
+              - SbomMarkCore-DecorationEngine-Relationships
+            tests:
+              - DecorationSubsystem_AddComponent_ValuesAndCompleteness
+              - DecorationSubsystem_Supplier_SetReplaceUnknown
+              - DecorationSubsystem_Licenses_ConcludedRecordsDecorationProvenance
+              - DecorationSubsystem_Relationship_AddedToView
+
+          - id: SbomMarkCore-Decoration-StrictYaml
+            title: >-
+              The Decoration subsystem shall reject duplicate keys, anchors and aliases, tags, merge keys, complex keys
+              and multi-document files, shall treat untyped scalars as strings, and shall reject unknown keys and
+              invalid values, reporting the file, line and key.
+            justification: |
+              YAML features such as anchors, merge keys and implicit typing (for example, the version 1.10 read as a
+              number) make a decoration file ambiguous, so only an unambiguous subset is accepted. The rule follows
+              decision D3 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-DecorationFileReader-StrictProfile
+              - SbomMarkCore-DecorationFileReader-Validation
+              - SbomMarkCore-DecorationFileReader-SchemaVersion
+            tests:
+              - DecorationSubsystem_VersionScalar110_StaysString
+              - DecorationSubsystem_DuplicateKey_Rejected
+              - DecorationSubsystem_EmbeddedJsonSchema_ValidatesDecorations
+              - DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration
+
+          - id: SbomMarkCore-Decoration-Variables
+            title: >-
+              The Decoration subsystem shall substitute variables inside parsed scalar values only, and shall reject
+              undefined variables.
+            justification: |
+              Substituting after parsing prevents a variable value from changing the structure of the file, and
+              rejecting undefined variables catches typos. The rule follows decision D3 (see the Design Decisions
+              document).
+            children:
+              - SbomMarkCore-DecorationFileReader-Variables
+            tests:
+              - DecorationSubsystem_VariableWithYamlSyntax_NotInterpretedAsStructure
+              - DecorationSubsystem_UndefinedVariable_Rejected
+
+          - id: SbomMarkCore-Decoration-Idempotent
+            title: >-
+              The Decoration subsystem shall give the same result when a decoration is applied twice as when it is
+              applied once.
+            justification: |
+              Builds can run again on the same output, and repeated application must not duplicate components or
+              relationships.
+            children:
+              - SbomMarkCore-DecorationEngine-Idempotent
+            tests:
+              - DecorationSubsystem_ApplyTwice_SameAsOnce
+
+          - id: SbomMarkCore-Decoration-UnmatchedWarnings
+            title: The Decoration subsystem shall warn about overrides and glob patterns that match nothing.
+            justification: |
+              An override that matches nothing usually means a stale or mistyped decoration, which the caller needs
+              to see.
+            children:
+              - SbomMarkCore-DecorationEngine-Unmatched
+            tests:
+              - DecorationSubsystem_FilePatternNoMatch_WarnsSbm4008
+              - DecorationSubsystem_OverrideNoMatch_WarnsSbm4007
+
+          - id: SbomMarkCore-Decoration-Atomic
+            title: >-
+              The Decoration subsystem shall reject a decoration that collides with an existing component, that has a
+              reference which matches nothing, or whose override license has no text, and shall leave the document
+              unchanged.
+            justification: |
+              A decoration that cannot be applied must not leave a half-decorated SBOM behind, and the caller must
+              learn which entry is wrong.
+            children:
+              - SbomMarkCore-DecorationEngine-Atomic
+            tests:
+              - DecorationSubsystem_CollidingDecoration_RejectedDocumentUnchanged
+
+          - id: SbomMarkCore-Decoration-Reclassify
+            title: >-
+              The Decoration subsystem shall allow overrides and relationships to reference build-only packages, also
+              those left out of the SBOM, and to reclassify a component as shipped or build-only.
+            justification: |
+              Dependency classification cannot detect every package that ships, such as a source generator or weaver
+              whose output is compiled in, and a decoration is the caller's way to state it. The rule follows decision
+              D6 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-DecorationEngine-Overrides
+            tests:
+              - DecorationSubsystem_PromoteBuildOnlySourceGenerator_Shipped
+              - DecorationGeneration_BuildDependenciesOff_PurlOverridePromotesLeftOutPackage
+              - DecorationGeneration_BuildDependenciesOff_RelationshipKeepsPackageNamePatternDoesNot
+
+          - id: SbomMarkCore-Decoration-Generation
+            title: >-
+              The Decoration subsystem shall apply the decoration of the generation options to the generated
+              document, report its warnings with the diagnostics of the generation, and fail the generation with the
+              error code when the decoration cannot be applied.
+            justification: |
+              The build generates the SBOM in one step, so a decoration file must take part in it, without a second
+              pass over the written files.
+            tests:
+              - DecorationGeneration_Generate_DecorationApplied_WarningsInResult
+              - DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006

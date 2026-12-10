@@ -37,3 +37,16 @@ sections:
                   - GenerateCommand_Run_InvalidOptionValue_ThrowsArgumentException
                   - GenerateCommand_Run_AssetsWithoutTfm_ReportsErrorAndWritesNothing
                   - GenerateCommand_Run_MissingPackage_ReportsErrorAndExitsOne
+
+              - id: SbomMarkTool-GenerateCommand-Decoration
+                title: >-
+                  The GenerateCommand class shall apply the decoration file named by --decoration, with the values of
+                  --variable name=value, to the SBOMs that it writes, report an invalid decoration file with its code
+                  and position without writing a file, and reject a malformed --variable or a --variable without
+                  --decoration.
+                justification: |
+                  Bundled third-party binaries are declared in a decoration file, and the variables give it the
+                  versions of the build (decision D3, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_DecorationWithVariable_AppliedToSbom
+                  - GenerateCommand_Run_InvalidDecoration_ReportsErrorAndWritesNothing

@@ -6,7 +6,7 @@ package SbomMarkCore_ApiSubsystem {
     private import SoftwareItemMetadata::*;
 
     part def ApiSubsystem {
-        doc /* The public API of the core library. Implemented units: SbomDocument, ComponentInfo, SbomDiagnostic (with SbomException, SbomSeverity, SbomFormat and the diagnostic catalog) and SbomGenerator (with its options, binding and result types). Planned units, documented in the subsystem design until implemented: SbomDecoration, NupkgSbom. */
+        doc /* The public API of the core library. Implemented units: SbomDocument, ComponentInfo, SbomDiagnostic (with SbomException, SbomSeverity, SbomFormat and the diagnostic catalog), SbomGenerator (with its options, binding and result types) and SbomDecoration. Planned units, documented in the subsystem design until implemented: NupkgSbom. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs");

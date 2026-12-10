@@ -115,7 +115,7 @@ public sealed class SbomGenerationOptions                                       
     public string? NamespaceBase { get; init; }
     public bool RandomIdentity { get; init; }             // [D8]
     // public IReadOnlyList<string> ConformanceProfiles { get; init; } = ["bsi-tr-03183-2"];   // PR 8 [D22]
-    // public SbomDecoration? Decoration { get; init; }   // PR 7
+    public SbomDecoration? Decoration { get; init; }      // PR 7: applied as step 11 of the pipeline
 }
 
 public sealed class SbomAssetsBinding                                               // PR 5
@@ -217,18 +217,21 @@ The rules for the public API:
   internal model and keeps the origin state: a generated document has no source format (`Format` is null) until it is
   saved, and a loaded document keeps its source family, version and identity [D21]. `Save` canonicalizes the model,
   derives the identity, and calls the Formats writers; the returned diagnostics report the data dropped for the target
-  format. `Apply` and `Check` forward to Decoration and Conformance (planned). `WriteDependencyReport` and
+  format. `Apply` (implemented in PR 7) applies a decoration through the Decoration engine and refreshes the read-only
+  view. `Check` forwards to Conformance (planned). `WriteDependencyReport` and
   `WriteThirdPartyNotices` (implemented in PR 5) check their arguments and forward to the Reporting subsystem, which
   reads the model and does not change it; they are verified with the Reporting subsystem.
 - **ComponentInfo** (implemented in PR 3; see *ComponentInfo Design*): a read-only projection of one component (name,
   version, supplier, purl, cpe, license, and the dependency references). It exposes no internal model type.
 - **SbomGenerator** (implemented in PR 5; see *SbomGenerator Design*): the entry point of generation. `Generate`
-  validates the options, runs the Generation engine on the inputs, and returns the document and the diagnostics.
+  validates the options, runs the Generation engine on the inputs, applies the decoration of the options when there is
+  one, and returns the document and the diagnostics.
 - **SbomGenerationOptions** (implemented in PR 5; documented with `SbomGenerator`): the options data object (with
-  `SbomAssetsBinding`). It holds the package, subject, creator, dependency, timestamp and identity settings; the
-  decoration and conformance settings are added with those subsystems.
-- **SbomDecoration**: the parsed decoration file. `Load` and `Parse` call the Decoration reader, substitute the
-  variables, and fail with the SBM4001 to SBM4009 diagnostics. `SchemaVersion` reports the schema version.
+  `SbomAssetsBinding`). It holds the package, subject, creator, dependency, timestamp, identity and decoration
+  settings; the conformance settings are added with that subsystem.
+- **SbomDecoration** (implemented in PR 7; see *DecorationFileReader Design*): the parsed decoration file. `Load` and
+  `Parse` call the Decoration reader, substitute the variables, and fail with the SBM4001 to SBM4006 and SBM4009
+  diagnostics. `SchemaVersion` reports the schema version.
 - **NupkgSbom**: the static package operations. `Embed` writes both SBOMs, and optionally the notices, atomically;
   `ReadEmbedded`, `Verify` and `Extract` read, check and extract the embedded SBOMs. All forward to Packaging.
 - **SbomDiagnostic and SbomException** (implemented in PR 3; see *SbomDiagnostic Design*): the coded finding (`Code`,
@@ -309,17 +312,17 @@ The generation codes (3xxx):
   subject) [D6].
 - **SBM3017** (warning) *(PR 5)*: components have no resolvable version and are not written with `0.0.0` [D28].
 
-The decoration codes (4xxx, errors unless noted):
+The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 
 - **SBM4001**: decoration file not found or invalid YAML.
 - **SBM4002**: schema version.
 - **SBM4003**: unknown key or forbidden YAML construct.
 - **SBM4004**: undefined variable.
 - **SBM4005**: unknown reference.
-- **SBM4006**: duplicate.
+- **SBM4006**: duplicate, or a component that collides with an existing element.
 - **SBM4007** (warning): unmatched override.
 - **SBM4008** (warning): unmatched glob.
-- **SBM4009**: invalid value or non-canonical purl.
+- **SBM4009**: invalid value, including an invalid purl.
 
 The MSBuild and packaging codes (5xxx):
 

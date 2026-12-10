@@ -36,15 +36,16 @@ holds only the Markdown. A command prints no banner.
 - *Synopsis*: `sbommark generate (--nupkg <file> | --folder <dir> | --project <csproj>)`, with the options
   `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`,
   `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable),
-  `--decoration <file>` with `--var k=v`
+  `--decoration <file>` with `--variable k=v`
   (repeatable), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`,
   `--deterministic-timestamp`, `--namespace-base`,
   `--random-identity`, `--build-dependencies include|exclude` (default `include`, decision D6),
   `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
   `--notices-file <md>` (these write the dependency report and the notices from the generated SBOM; the report options
   of `report` below also apply, as `--report-*` options) and `--msbuild-diagnostics`.
-- *Stages*: `--nupkg` with loose files in PR 5 (implemented), `--embed`, `--embed-notices`, `--report-file` and
-  `--notices-file` in PR 6, `--decoration` in PR 7, `--folder` and `--project` in PR 9. Until a stage is
+- *Stages*: `--nupkg` with loose files in PR 5 (implemented), `--decoration` and `--variable` in PR 7 (implemented),
+  `--embed`, `--embed-notices`, `--report-file` and `--notices-file` in PR 6, `--folder` and `--project` in PR 9.
+  Until a stage is
   implemented its options are rejected as unsupported arguments.
 - *Output*: `{output}/{package file name without .nupkg}.cdx.json` and `.spdx.json`; the default `--output` is the
   current folder. See *GenerateCommand*.

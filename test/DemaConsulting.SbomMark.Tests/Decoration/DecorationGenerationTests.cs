@@ -1,0 +1,171 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Generation;
+using static DemaConsulting.SbomMark.Tests.Generation.GenerationScenarios;
+
+namespace DemaConsulting.SbomMark.Tests.Decoration;
+
+/// <summary>
+///     Subsystem tests of decoration during generation: <see cref="SbomGenerationOptions.Decoration"/> on fixture
+///     packages, including build-only packages that generation leaves out.
+/// </summary>
+public class DecorationGenerationTests
+{
+    /// <summary>
+    ///     The first line of every test decoration.
+    /// </summary>
+    private const string Header = "schema: sbommark-decoration/1\n";
+
+    /// <summary>
+    ///     Creates generation options for the tool-like fixture, with a decoration.
+    /// </summary>
+    /// <param name="package">The package path.</param>
+    /// <param name="assets">The assets file path.</param>
+    /// <param name="decoration">The decoration text after the schema line, or null for none.</param>
+    /// <param name="includeBuild">Whether build-only packages are included.</param>
+    /// <returns>The options.</returns>
+    private static SbomGenerationOptions OptionsWith(string package, string assets, string? decoration, bool includeBuild) =>
+        new()
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            IncludeBuildDependencies = includeBuild,
+            Decoration = decoration == null ? null : SbomDecoration.Parse(Header + decoration, "gen.yaml", null),
+        };
+
+    /// <summary>
+    ///     Proves that a decoration in the generation options is applied to the generated document, with its
+    ///     warnings in the result.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_DecorationApplied_WarningsInResult()
+    {
+        // Arrange / Act: add a bundled tool, correct a supplier, and include an override that matches nothing
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var result = SbomGenerator.Generate(OptionsWith(package, assets, """
+            components:
+              - id: pandoc
+                name: Pandoc
+                version: "3.9"
+                purl: pkg:github/jgm/pandoc@3.9
+                supplier: { person: John MacFarlane }
+                license: GPL-2.0-or-later
+                concluded-license: GPL-2.0-or-later
+            relationships:
+              - { from: subject, type: depends-on, to: pandoc }
+            overrides:
+              - match: { name: Mono.Cecil }
+                supplier: { organization: Cecil Project }
+              - match: { name: Absent.Package }
+                supplier: unknown
+            """, includeBuild: true));
+
+        // Assert: the component and the corrected supplier are in the document, and the warning is reported
+        var model = ModelOf(result);
+        Assert.Equal(LicenseProvenance.Decoration, Find(model, "Pandoc").ConcludedProvenance);
+        Assert.Contains(model.Relationships, r => r.From == SubjectOf(model).Key && r.To == "pkg:github/jgm/pandoc@3.9");
+        Assert.Equal("Cecil Project", Find(model, "Mono.Cecil").Supplier!.Name);
+        Assert.Equal("Pandoc", Assert.Single(result.Document.Components, c => c.Name == "Pandoc").Name);
+        Assert.Equal("SBM4007", Assert.Single(result.Diagnostics, d => d.Code.StartsWith("SBM4", StringComparison.Ordinal)).Code);
+    }
+
+    /// <summary>
+    ///     Proves that a decoration that cannot be applied fails the generation with its error code.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006()
+    {
+        // Arrange: a decoration component with the purl of a package that the build already lists
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var mono = Find(ModelOf(SbomGenerator.Generate(Options(package, assets))), "Mono.Cecil");
+        var options = OptionsWith(
+            package,
+            assets,
+            $"components:\n  - id: dup\n    name: Dup\n    purl: pkg:nuget/Mono.Cecil@{mono.Version}\n",
+            includeBuild: true);
+
+        // Act / Assert
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(options));
+        Assert.Equal("SBM4006", Assert.Single(exception.Diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that, with build-only packages left out, an override that names one by purl keeps it and promotes it
+    ///     to shipped, while the others stay out and are named in SBM3013.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_BuildDependenciesOff_PurlOverridePromotesLeftOutPackage()
+    {
+        // Arrange: the analyzer that generation classifies as build-only
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var sonar = Find(ModelOf(SbomGenerator.Generate(Options(package, assets))), "SonarAnalyzer.CSharp");
+
+        // Act: leave build packages out, but promote the analyzer by purl
+        var result = SbomGenerator.Generate(OptionsWith(
+            package,
+            assets,
+            $"overrides:\n  - match: {{ purl: 'pkg:nuget/SonarAnalyzer.CSharp@{sonar.Version}' }}\n    scope: runtime\n",
+            includeBuild: false));
+
+        // Assert: the analyzer is shipped now, the other build tool is still left out and named
+        var model = ModelOf(result);
+        var promoted = Find(model, "SonarAnalyzer.CSharp");
+        Assert.Equal([DependencyScope.Runtime], Scopes(model, promoted));
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "Microsoft.SourceLink.GitHub");
+        var diagnostic = Assert.Single(result.Diagnostics, d => d.Code == "SBM3013");
+        Assert.Contains("Microsoft.SourceLink.GitHub", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("SonarAnalyzer.CSharp", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM4007");
+    }
+
+    /// <summary>
+    ///     Proves that a relationship that names a left-out package by purl keeps it, and that a broad name override
+    ///     without a scope does not undo the exclusion.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_BuildDependenciesOff_RelationshipKeepsPackageNamePatternDoesNot()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var link = Find(ModelOf(SbomGenerator.Generate(Options(package, assets))), "Microsoft.SourceLink.GitHub");
+
+        // Act: a supplier override by name pattern (no scope) and a relationship by purl
+        var result = SbomGenerator.Generate(OptionsWith(
+            package,
+            assets,
+            "overrides:\n  - match: { name: 'Sonar*' }\n    supplier: { organization: Sonar }\n"
+            + $"relationships:\n  - {{ from: subject, type: depends-on, scope: build, to: 'purl:pkg:nuget/Microsoft.SourceLink.GitHub@{link.Version}' }}\n",
+            includeBuild: false));
+
+        // Assert: the related package is kept, the pattern kept nothing and warns that it matched nothing
+        var model = ModelOf(result);
+        Assert.Contains(model.Components.Values, c => c.Name == "Microsoft.SourceLink.GitHub");
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "SonarAnalyzer.CSharp");
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM4007");
+    }
+}

@@ -92,6 +92,8 @@ package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. Further options:
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
 - `--published-project <id>` (repeatable) names projects that are published as packages in the same release
 - `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`
+- `--decoration <file>` applies a decoration file to the generated SBOMs, and `--variable <name>=<value>` (repeatable)
+  gives its `${name}` variables (see *Decoration* below)
 - `--timestamp`, `--deterministic-timestamp`, `--namespace-base` and `--random-identity` control the identity of the
   document; the same inputs and the same time stamp give identical files
 
@@ -321,6 +323,65 @@ catch (SbomException ex)
 `Save` to a path replaces an existing file; the folder must exist. The diagnostics of the load (for example renamed
 duplicate references) are in `LoadDiagnostics`.
 
+## Decoration
+
+A decoration file states what cannot be derived from the build inputs: a bundled third-party binary such as Pandoc,
+a corrected supplier or manufacturer, a license conclusion, or an extra relationship. `SbomDecoration.Load` reads the
+file, and `SbomDocument.Apply` applies it to a generated or a loaded document, so the same file can correct either. A
+loaded document that a decoration changes is a revision when it is saved.
+
+```csharp
+var variables = new Dictionary<string, string> { ["pandoc-version"] = "3.9" };
+var decoration = SbomDecoration.Load("pandoc.decoration.yaml", variables);
+foreach (var warning in document.Apply(decoration))
+{
+    Console.WriteLine(warning); // SBM4007: an override matched nothing, SBM4008: a pattern matched no file
+}
+```
+
+The file is YAML (JSON is accepted) under a strict profile, so that it means one thing only: every value is a string
+(the version `1.10` stays `1.10`, and only `true` and `false` are booleans); duplicate keys, anchors and aliases, tags,
+merge keys, complex keys and several documents are rejected, and so is every key that the schema does not define.
+It starts with `schema: sbommark-decoration/1`. Values may contain `${name}`, which is replaced by the variable of that
+name (the caller's value, or the default in the file's `variables` section) inside the value only; `$${` writes a
+literal `${`. A published JSON Schema, `sbommark-decoration-1.schema.json`, is embedded in the library.
+
+```yaml
+schema: sbommark-decoration/1
+variables:
+  pandoc-version: "0.0.0"
+components:
+  - id: pandoc
+    name: Pandoc
+    version: ${pandoc-version}
+    kind: application
+    supplier: { person: John MacFarlane, url: "https://pandoc.org/" }
+    license: GPL-2.0-or-later
+    concluded-license: GPL-2.0-or-later   # recorded with the provenance "decoration"
+    purl: pkg:github/jgm/pandoc@${pandoc-version}
+    dependencies-complete: false
+    files: [ "win-x64/**" ]               # payload files that Pandoc contains
+relationships:
+  - { from: subject, type: depends-on, scope: runtime, to: pandoc }
+overrides:
+  - match: { name: "Microsoft.*" }
+    supplier: { organization: Microsoft Corporation }
+  - match: { purl: "pkg:nuget/Some.SourceGenerator@1.0.0" }
+    scope: runtime                        # a build-only package that actually ships
+```
+
+Components are added with their files (matched case-sensitively; `*` stays within a folder, `**` crosses folders),
+overrides change the components they match by purl or by name glob (and optional exact version), and relationships
+join the subject, the components of the file and, by `purl:`, the components of the document. Applying the same
+decoration twice gives the same result as once, and a decoration that cannot be applied (a component that collides
+with an existing one, SBM4006; a reference that matches nothing, SBM4005) changes nothing.
+
+During generation, set `SbomGenerationOptions.Decoration` (or give `--decoration` and `--variable` to
+`sbommark generate`) so that the decoration is applied before the document is written. When build-time packages are
+left out of the SBOM, an override that names one by purl (or by name together with a `scope`), or a relationship that
+names it by `purl:`, keeps that package so that the decoration can promote it to shipped. The decoration properties of
+the MSBuild extension arrive with the MSBuild integration.
+
 ## Formats
 
 - **Read**: CycloneDX 1.4 to 1.7 JSON, and SPDX 2.2 and 2.3 JSON.
@@ -358,6 +419,9 @@ parentheses. A load that fails throws an `SbomException` whose `Diagnostics` hol
   format cannot carry, with a count. Examples are relationship types (SBM2001), source data that the model does not
   carry (SBM2006), hash algorithms that the format does not support (SBM2009) and files without a SHA-1 in SPDX
   (SBM2011). SBM2016 reports restored data whose element is gone, and SBM2017 a signature that a revision removed.
+- **SBM4001 to SBM4009** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
+  column) and by `SbomDocument.Apply`, and the warnings SBM4007 (an override matched nothing) and SBM4008 (a file
+  pattern matched nothing) that `Apply` returns. See *Decoration* below.
 - **SBM9001** (error): an internal error.
 
 **Unmapped data is restored in the same format**: data of a loaded SBOM that has no place in SbomMark's model (for

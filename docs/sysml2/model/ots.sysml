@@ -4,10 +4,12 @@ package OtsDependencies {
     doc /* Off-the-shelf (OTS) runtime dependencies used by SbomMark. */
 
     part def YamlDotNet {
-        doc /* OTS: YamlDotNet, YAML parser with a node model that has source marks. */
+        doc /* OTS: YamlDotNet, YAML parser whose parsing events carry source marks, anchors, tags and scalar styles. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/yamldotnet.md");
+            verificationFiles = ("docs/verification/ots/yamldotnet.md");
+            requirementFiles = ("docs/reqstream/ots/yamldotnet.yaml");
         }
     }
 

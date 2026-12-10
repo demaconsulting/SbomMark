@@ -52,6 +52,68 @@ public class GenerateCommandTests
     }
 
     /// <summary>
+    ///     Test that --decoration applies the decoration file, with --variable values, to the written SBOMs.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_DecorationWithVariable_AppliedToSbom()
+    {
+        // Arrange: the fixture package and a decoration file with a variable
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+        var decoration = folder.Combine("tool.decoration.yaml");
+        File.WriteAllText(
+            decoration,
+            "schema: sbommark-decoration/1\ncomponents:\n  - id: tool\n    name: Bundled Tool\n    version: ${tool-version}\n"
+            + "    purl: pkg:generic/bundled-tool@${tool-version}\nrelationships:\n  - { from: subject, type: depends-on, to: tool }\n");
+
+        // Act: generate with the decoration
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out _,
+            fixture.GenerateArguments(output, "--decoration", decoration, "--variable", "tool-version=2.5"));
+
+        // Assert: both SBOMs list the bundled tool with the variable's value as a dependency of the subject
+        Assert.Equal(0, exitCode);
+        foreach (var extension in new[] { ".cdx.json", ".spdx.json" })
+        {
+            var document = SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + extension));
+            var tool = Assert.Single(document.Components, c => c.Name == "Bundled Tool");
+            Assert.Equal("2.5", tool.Version);
+            Assert.Contains(document.Subject!.DependsOn, c => c.Name == "Bundled Tool");
+        }
+    }
+
+    /// <summary>
+    ///     Test that an invalid decoration file is reported with its code, file and position, and nothing is written.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_InvalidDecoration_ReportsErrorAndWritesNothing()
+    {
+        // Arrange: a decoration with a YAML anchor
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+        var decoration = folder.Combine("bad.decoration.yaml");
+        File.WriteAllText(decoration, "schema: sbommark-decoration/1\ncomponents:\n  - &a { id: x, name: X }\n");
+
+        // Act: generate with it, and with a --variable but no --decoration
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run, folder, out var log, fixture.GenerateArguments(output, "--decoration", decoration));
+
+        // Assert: SBM4003 with the position, exit code 1, no output
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error SBM4003:", log);
+        Assert.Contains("bad.decoration.yaml(3,", log);
+        Assert.False(Directory.Exists(output));
+        Assert.Throws<ArgumentException>(() => CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, fixture.GenerateArguments(output, "--variable", "a=b")));
+        Assert.Throws<ArgumentException>(() => CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, fixture.GenerateArguments(output, "--decoration", decoration, "--variable", "no-equals-sign")));
+    }
+
+    /// <summary>
     ///     Test that two runs with the same inputs and a fixed time stamp write identical files.
     /// </summary>
     [Fact]

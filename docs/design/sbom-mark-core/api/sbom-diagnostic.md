@@ -99,6 +99,15 @@ create them):
 - **SBM3015** (warning): License file texts were not found.
 - **SBM3016** (warning): Shipped binaries cannot be attributed to a component.
 - **SBM3017** (warning): Components have no resolvable version.
+- **SBM4001** (error): The decoration file was not found or is not valid YAML.
+- **SBM4002** (error): The decoration schema version is not supported.
+- **SBM4003** (error): The decoration file has an unknown key or a forbidden YAML construct.
+- **SBM4004** (error): A decoration variable is not defined.
+- **SBM4005** (error): A decoration reference matches nothing.
+- **SBM4006** (error): A decoration entry is a duplicate or collides with an existing element.
+- **SBM4007** (warning): A decoration override matched no component.
+- **SBM4008** (warning): A decoration file pattern matched no file.
+- **SBM4009** (error): A decoration value is invalid.
 - **SBM9001** (error): An internal error occurred.
 
 The remaining codes of the designed catalog (see *Api Design*) are added with the PRs that raise them. The generation

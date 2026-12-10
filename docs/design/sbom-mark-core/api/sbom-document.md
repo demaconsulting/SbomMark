@@ -48,9 +48,9 @@ renamed duplicates, invalid license expressions); empty for a generated document
 
 **Model**: `SbomModel` (internal) — the wrapped model, for the library's own subsystems and tests.
 
-Invariants: the view (`Authors`, `Subject`, `Components` and every `DependsOn`) is built once by the constructor and
-never changes afterwards, so it is safe to read from several threads. Concurrent saves of one instance are not
-supported, because `Save` canonicalizes the shared model.
+Invariants: the view (`Authors`, `Subject`, `Components` and every `DependsOn`) is built by the constructor and rebuilt
+only by `Apply`, so it is safe to read from several threads while no decoration is applied. Concurrent saves or
+applications on one instance are not supported, because `Save` and `Apply` change the shared model.
 
 #### Key Methods
 
@@ -148,11 +148,27 @@ The method checks its arguments and calls `MarkdownReporter.WriteDependencyRepor
 **WriteThirdPartyNotices**: Writes the version-free Markdown third-party notices of the document, in the same way, with
 an `SbomNoticesOptions` and `MarkdownReporter.WriteThirdPartyNotices`.
 
+**Apply(SbomDecoration decoration)**: Applies a decoration to the document.
+
+- *Parameters*: `SbomDecoration decoration` — the parsed decoration.
+- *Returns*: the warnings of the decoration (SBM4007 for an override that matched nothing, SBM4008 for a glob that
+  matched no file); empty when there are none.
+- *Preconditions*: `decoration` is not null.
+- *Postconditions*: The model holds the decoration in canonical order, and `Authors`, `Subject` and `Components` are
+  rebuilt from it. A loaded document whose model changed is a revision at the next save (decision D21); applying a
+  decoration that changes nothing is not.
+
+The method calls `DecorationEngine.Apply` on the model, canonicalizes the model and rebuilds the read-only view with
+the same two-phase construction as the constructor. The engine checks the decoration before it changes anything, so
+when it throws the document is unchanged.
+
 #### Error Handling
 
 - `Load` and `Save` throw `ArgumentNullException` for a null path or stream; `WriteDependencyReport` and
   `WriteThirdPartyNotices` throw it for a null writer or options, and `ArgumentOutOfRangeException` for a heading
-  depth outside 1 to 6 (nothing is written).
+  depth outside 1 to 6 (nothing is written). `Apply` throws it for a null decoration.
+- `Apply` throws `SbomException` with SBM4005, SBM4006 or SBM4009 when the decoration cannot be applied to the document
+  (the document is unchanged), and wraps any other exception as SBM9001.
 - `Save` throws `ArgumentOutOfRangeException` (parameter `format`) for a value that is not `CycloneDx` or `Spdx`, as
   `FormatRegistry.GetWriter` reports it; nothing is written.
 - `Load(string)` throws `SbomException` with SBM1001 when the file does not exist.
@@ -177,6 +193,7 @@ Design*).
 - **ComponentInfo** — the read-only component views.
 - **SbomDiagnostic** — `SbomDiagnostic`, `SbomException`, `SbomFormat`, `DiagnosticCatalog` and `DiagnosticList`.
 - **Model** — `SbomModel`, `ModelOrdering.Canonicalize` and `SbomIdentity` (see *Model Design*).
+- **Decoration** — `DecorationEngine` (see *DecorationEngine Design*).
 - **Formats** — `FormatDetector`, `FormatRegistry` (and through it the readers and writers) and `JsonOutput` (see
   *Formats Design*).
 - **Reporting** — `MarkdownReporter` for the report and the notices (see *Reporting Design*).

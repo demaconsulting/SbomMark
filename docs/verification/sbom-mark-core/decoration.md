@@ -1,0 +1,117 @@
+## Decoration
+
+### Verification Approach
+
+The `Decoration` subsystem is verified by integration tests defined in `DecorationSubsystemTests.cs`. Each test
+parses real decoration text with `SbomDecoration.Parse` and applies it with `SbomDocument.Apply` to a document built
+from the corpus model builders of the core test project (a small package with a subject and two files), so the reader,
+the engine and the Api, Model and Formats subsystems work together; the outputs are saved as CycloneDX and SPDX where
+the format matters. No mocking is applied: the subsystem has no dependency outside the library except YamlDotNet,
+which is the real parser. One test validates JSON decorations against the embedded JSON Schema with NJsonSchema, and
+one test checks that only the types of the Decoration namespace reference YamlDotNet.
+
+### Test Environment
+
+The tests run in the standard test environment of the core test project, on `net481` (Windows only), `net10.0` and
+`net11.0`. The `DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration` test reflects over the types of the compiled
+library: the base types, interfaces, fields, signatures and the member tokens of the compiled code (IL) of every type
+outside the Decoration namespace are checked for YamlDotNet types.
+
+### Acceptance Criteria
+
+- All integration tests pass with zero failures.
+- Each operation (add a component, set or clear a supplier, override and conclude licenses, add a relationship) shows
+  in the read-only view and in the saved documents, and a concluded license carries the provenance decoration in both
+  formats.
+- An unquoted version `1.10` stays `1.10`; a duplicate key is rejected with SBM4003 and its line.
+- A variable value that contains YAML syntax adds no structure; an undefined variable is SBM4004.
+- Applying a decoration twice gives byte-identical CycloneDX and SPDX output to applying it once.
+- A glob that matches no file gives SBM4008, and an override that matches nothing gives SBM4007.
+- A build-only dependency promoted by an override changes from `excluded` to `required` in CycloneDX.
+- A decoration that collides with an existing component is rejected with SBM4006 and the document is unchanged.
+- The embedded JSON Schema accepts a valid decoration and rejects an unknown key, another schema version and a
+  boolean written as text.
+- Only types of the Decoration namespace reference YamlDotNet.
+- A decoration in the generation options is applied with its warnings in the result, a colliding decoration fails the
+  generation with SBM4006, and with build-only packages left out a purl override or a `purl:` relationship keeps the
+  package it names (shipped after a `scope` override) while a name pattern without a scope keeps nothing.
+
+### Test Scenarios
+
+**DecorationSubsystem_AddComponent_ValuesAndCompleteness**: A component with a purl, supplier, manufacturer and
+`dependencies-complete: true` is added; the view lists it with its supplier, and the model holds the completeness and
+the manufacturer. This scenario is tested by `DecorationSubsystem_AddComponent_ValuesAndCompleteness`.
+
+**DecorationSubsystem_Supplier_SetReplaceUnknown**: One override replaces a supplier and another declares it unknown;
+the view shows the new supplier and no supplier. This scenario is tested by
+`DecorationSubsystem_Supplier_SetReplaceUnknown`.
+
+**DecorationSubsystem_Licenses_ConcludedRecordsDecorationProvenance**: An override sets the declared and concluded
+license; the model records the provenance decoration, the CycloneDX component carries `decoration`, and the SPDX
+package names the decoration in its license comments. This scenario is tested by
+`DecorationSubsystem_Licenses_ConcludedRecordsDecorationProvenance`.
+
+**DecorationSubsystem_Relationship_AddedToView**: A *depends-on* relationship from the subject to a package by purl is
+added, and the subject's dependencies list the package. This scenario is tested by
+`DecorationSubsystem_Relationship_AddedToView`.
+
+**DecorationSubsystem_VersionScalar110_StaysString**: A component with the unquoted version `1.10` keeps the version
+`1.10`. This scenario is tested by `DecorationSubsystem_VersionScalar110_StaysString`.
+
+**DecorationSubsystem_DuplicateKey_Rejected**: A file with the key `schema` twice is rejected with SBM4003 at line 2,
+column 1. This scenario is tested by `DecorationSubsystem_DuplicateKey_Rejected`.
+
+**DecorationSubsystem_EmbeddedJsonSchema_ValidatesDecorations**: The JSON view of the PandocTool-style decoration is
+valid against the embedded schema and is read by the reader; copies with an unknown key, another schema version and a
+boolean written as text are rejected by the schema. This scenario is tested by
+`DecorationSubsystem_EmbeddedJsonSchema_ValidatesDecorations`.
+
+**DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration**: The types of the compiled library are checked for
+YamlDotNet types in their base types, fields, signatures and compiled code; the reader uses it and no type outside the
+Decoration namespace does. This scenario is tested by `DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration`.
+
+**DecorationSubsystem_VariableWithYamlSyntax_NotInterpretedAsStructure**: A variable value that would add a component
+and an anchor if it were YAML is used as a version; the component's version is the literal text and no extra component
+exists. This scenario is tested by `DecorationSubsystem_VariableWithYamlSyntax_NotInterpretedAsStructure`.
+
+**DecorationSubsystem_UndefinedVariable_Rejected**: A name that no variable defines is rejected with SBM4004. This
+scenario is tested by `DecorationSubsystem_UndefinedVariable_Rejected`.
+
+**DecorationSubsystem_ApplyTwice_SameAsOnce**: A decoration with a component, files, an override and a relationship
+is applied once to one document and twice to another; the second application returns no warning, and both documents
+save to identical bytes in both formats. This scenario is tested by `DecorationSubsystem_ApplyTwice_SameAsOnce`.
+
+**DecorationSubsystem_FilePatternNoMatch_WarnsSbm4008**: A component whose `files` pattern matches no file gives one
+SBM4008 warning. This scenario is tested by `DecorationSubsystem_FilePatternNoMatch_WarnsSbm4008`.
+
+**DecorationSubsystem_OverrideNoMatch_WarnsSbm4007**: An override for a package that is not in the document gives one
+SBM4007 warning. This scenario is tested by `DecorationSubsystem_OverrideNoMatch_WarnsSbm4007`.
+
+**DecorationSubsystem_PromoteBuildOnlySourceGenerator_Shipped**: A package that is a build dependency has the
+CycloneDX scope `excluded`; an override with `scope: runtime` promotes it, and the scope becomes `required`. This
+scenario is tested by `DecorationSubsystem_PromoteBuildOnlySourceGenerator_Shipped`.
+
+**DecorationSubsystem_CollidingDecoration_RejectedDocumentUnchanged**: A decoration with a valid extra component and
+a component that collides with an existing package is rejected with SBM4006; the extra component was not added and the
+saved SPDX bytes are unchanged. This scenario is tested by
+`DecorationSubsystem_CollidingDecoration_RejectedDocumentUnchanged`.
+
+**DecorationGeneration_Generate_DecorationApplied_WarningsInResult**: A package from the tool-like fixture is generated
+with a decoration that adds Pandoc with a GitHub purl and a concluded license, relates the subject to it, corrects the
+supplier of Mono.Cecil, and has an override for an absent package; the document holds the component with the
+provenance decoration, the relationship and the supplier, and the result carries one SBM4007 warning. This scenario is
+tested by `DecorationGeneration_Generate_DecorationApplied_WarningsInResult`.
+
+**DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006**: A decoration component with the purl of a package
+that the build lists fails the generation with one SBM4006. This scenario is tested by
+`DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006`.
+
+**DecorationGeneration_BuildDependenciesOff_PurlOverridePromotesLeftOutPackage**: With build-only packages left out, an
+override that names the analyzer by purl and sets `scope: runtime` keeps it, as a shipped package; the other build tool
+stays out and is the only package named in SBM3013, and no SBM4007 is reported. This scenario is tested by
+`DecorationGeneration_BuildDependenciesOff_PurlOverridePromotesLeftOutPackage`.
+
+**DecorationGeneration_BuildDependenciesOff_RelationshipKeepsPackageNamePatternDoesNot**: With build-only packages left
+out, a relationship to the source-link package by `purl:` keeps it, while a supplier override by the name pattern
+`Sonar*` keeps nothing and gives SBM4007. This scenario is tested by
+`DecorationGeneration_BuildDependenciesOff_RelationshipKeepsPackageNamePatternDoesNot`.

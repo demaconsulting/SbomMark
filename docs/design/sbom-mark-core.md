@@ -22,8 +22,14 @@ SPDX 2.3 natively from the neutral model. A document that is saved in its own fo
 model does not represent (the extension bag), and a revised document gets a revision identity (the revision digest).
 The library also generates the SBOM of a NuGet package (`SbomGenerator`) and renders the Markdown dependency report
 and the third-party notices (`SbomDocument.WriteDependencyReport` and `WriteThirdPartyNotices`). Their units have
-unit design documents. Decoration, Packaging and Conformance, and the planned units of Api, remain the designed
+unit design documents. Packaging and Conformance, and the planned units of Api, remain the designed
 state described here.
+
+**Implementation state (PR 7)**: the Decoration subsystem is implemented. `SbomDecoration` loads and parses a decoration
+file (schema `sbommark-decoration/1`, strict YAML profile, variables), `SbomDocument.Apply` applies it with the
+`DecorationEngine`, and `SbomGenerationOptions.Decoration` applies it during generation. YamlDotNet is referenced for
+the first time. `sbommark generate --decoration` is implemented; the MSBuild decoration properties follow with the
+MSBuild integration (PR 6).
 
 ### Subsystems
 
@@ -33,15 +39,16 @@ documented inside the design document of their subsystem, and each gets its own 
 implements it.
 
 - **Api** (implemented): the public API surface. `SbomDocument`, `ComponentInfo`, `SbomDiagnostic` (with
-  `SbomException`, `SbomSeverity`, `SbomFormat` and the internal diagnostic catalog) and `SbomGenerator` (with its
-  options, binding and result types) are implemented; `SbomDecoration` and `NupkgSbom` are planned. See *Api Design*.
+  `SbomException`, `SbomSeverity`, `SbomFormat` and the internal diagnostic catalog), `SbomGenerator` (with its
+  options, binding and result types) and `SbomDecoration` are implemented; `NupkgSbom` is planned. See *Api Design*.
 - **Model** (implemented): the internal neutral SBOM model, content hashes, license expressions with the embedded SPDX
   License List, package URLs, identity, canonical ordering, the extension bag and the revision digest. See *Model
   Design*.
 - **Formats** (implemented): format detection and the CycloneDX and SPDX readers and writers. See *Formats Design*.
 - **Generation** (implemented): payload and restore graph reading, metadata and license resolution, dependency
   classification and the generation engine. See *Generation Design*.
-- **Decoration** (planned): the decoration file reader and the decoration engine. See *Decoration Design*.
+- **Decoration** (implemented): the decoration file reader and the decoration engine, with their unit design documents.
+  See *Decoration Design*.
 - **Packaging** (planned): atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging
   Design*.
 - **Conformance** (planned): the rule engine, the NTIA, CISA and BSI profiles, and the license policy. See
@@ -138,8 +145,7 @@ Implemented units (each with its own unit design document):
 
 Planned units (described inside their subsystem design):
 
-- **Api**: SbomDecoration and NupkgSbom.
-- **Decoration**: DecorationFileReader, DecorationEngine.
+- **Api**: NupkgSbom.
 - **Packaging**: NupkgEmbedder, NupkgVerifier, NupkgExtractor.
 - **Conformance**: RuleEngine, the NTIA, CISA and BSI profiles, LicensePolicy.
 
@@ -244,8 +250,8 @@ integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platfor
   types, which read CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 and write CycloneDX 1.6 and SPDX 2.3 [D29]. It is part
   of the framework on `net10.0` and `net11.0`; the `netstandard2.0` build references the System.Text.Json package
   at a fixed version, because its escaping is part of the byte-identical output.
-- **YamlDotNet** (designed): to be used by Decoration and Conformance, with the node model with marks under the strict
-  parsing profile [D3]; it is referenced from the PR that implements Decoration.
+- **YamlDotNet**: used by Decoration (and later Conformance), with the node model with marks under the strict
+  parsing profile [D3]; it is a package dependency of the library and listed in the third-party notices.
 - **Polyfill**: used by the whole library at compile time. It provides modern language support and argument guards on
   `netstandard2.0`; its source is compiled into the assembly, and it is not a package dependency of the library.
 

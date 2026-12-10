@@ -1,0 +1,78 @@
+---
+# Software Unit Requirements for the DecorationEngine Unit
+#
+# The DecorationEngine class applies a validated decoration to the neutral model.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Decoration Subsystem Requirements
+        sections:
+          - title: DecorationEngine Unit Requirements
+            requirements:
+              - id: SbomMarkCore-DecorationEngine-AddComponents
+                title: >-
+                  The DecorationEngine class shall add the components of a decoration with their declared values,
+                  completeness and hashes, key them by purl (or name and version), move the payload files that match
+                  their case-sensitive globs from the subject to them, and give the subject a contains relationship
+                  to each.
+                justification: |
+                  Bundled third-party binaries are invisible to the restore graph, and the SBOM must show them with
+                  the files that they contain.
+                tests:
+                  - DecorationEngine_Apply_Component_AddedWithFilesAndCompleteness
+                  - DecorationEngine_Apply_ComponentWithoutPurl_KeyAndLicenseText
+
+              - id: SbomMarkCore-DecorationEngine-Overrides
+                title: >-
+                  The DecorationEngine class shall apply overrides to every component that matches by purl or by name
+                  glob and exact version: set or clear the supplier, set the manufacturer, the declared license, the
+                  concluded license (with the provenance decoration) and the completeness, and reclassify the
+                  dependency scope.
+                justification: |
+                  Corrections must reach the components that a generator or a foreign SBOM listed, and a concluded
+                  license needs a recorded basis (decision D23), a promoted build-only package needs a new scope
+                  (decision D6); see the Design Decisions document.
+                tests:
+                  - DecorationEngine_Apply_Overrides_SupplierLicenseCompleteness
+                  - DecorationEngine_Apply_ScopeOverride_ReclassifiesDependency
+
+              - id: SbomMarkCore-DecorationEngine-Relationships
+                title: >-
+                  The DecorationEngine class shall add relationships between the subject, components of the
+                  decoration and components of the document (by purl), once each, with their scope and comment.
+                justification: |
+                  A bundled tool must be related to the package that uses it, and the same edge must not appear twice.
+                tests:
+                  - DecorationEngine_Apply_Relationships_ByIdAndPurl
+
+              - id: SbomMarkCore-DecorationEngine-Idempotent
+                title: >-
+                  The DecorationEngine class shall give the same model when a decoration is applied twice as when it
+                  is applied once.
+                justification: |
+                  A decoration component carries a marker, so that a repeated application replaces it instead of
+                  colliding with it.
+                tests:
+                  - DecorationEngine_Apply_Twice_SameModel
+
+              - id: SbomMarkCore-DecorationEngine-Unmatched
+                title: >-
+                  The DecorationEngine class shall warn with SBM4007 about an override that matches no component and
+                  with SBM4008 about a glob that matches no file.
+                justification: |
+                  An unmatched pattern is usually a stale or mistyped decoration.
+                tests:
+                  - DecorationEngine_Apply_NoMatch_WarnsSbm4007AndSbm4008
+
+              - id: SbomMarkCore-DecorationEngine-Atomic
+                title: >-
+                  The DecorationEngine class shall reject a component that collides with an existing element (SBM4006),
+                  a reference that matches nothing (SBM4005) and an override license without text (SBM4009) before it
+                  changes the model, and shall match globs with the documented semantics.
+                justification: |
+                  A decoration that cannot be applied must not leave a half-decorated SBOM behind.
+                tests:
+                  - DecorationEngine_Apply_Errors_LeaveModelUnchanged
+                  - DecorationEngine_Apply_SameIdentityTwice_Sbm4006
+                  - DecorationGlob_IsMatch_Semantics
