@@ -29,8 +29,10 @@ examples:
         --supplier "My Company" --output obj/sboms
 ---
 `{{tool}} generate --msi <file>` describes a Windows Installer package ([[#msi]]). It makes the administrative image of
-the installer with `msiexec /a`, which only extracts the files without a user interface and changes nothing on the
-machine, and hashes those files, so the hashes are those of the bytes that the installer installs. `--subject-name` and
+the installer with `msiexec /a`, which extracts the files without a user interface and installs nothing on the
+machine, and hashes those files, so the hashes are those of the bytes that the installer installs. It is not a
+sandbox: custom actions of the administrative sequence of an MSI run with your rights, so use it only on an installer
+that you built or trust. `--subject-name` and
 `--subject-version` name the subject; the output files are named after the installer, `<installer>.cdx.json` and
 `.spdx.json`, and the file paths are those of the image. The deps files in the image give the components, the runtime
 packs of a self-contained application among them.

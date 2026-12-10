@@ -60,7 +60,7 @@ public sealed class SbomMarkTask : ToolTask
 
     /// <summary>
     ///     Gets or sets the payload folder that is bound into an installer that is not built yet, to write the SBOMs that
-    ///     the installer carries (fallback evidence), or empty.
+    ///     the installer carries (they describe the payload, SBM3023), or empty.
     /// </summary>
     public string? PayloadFolder { get; set; }
 

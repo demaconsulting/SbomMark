@@ -87,7 +87,7 @@ internal sealed class FolderEngine
     /// </summary>
     /// <param name="options">The generation options, with <see cref="SbomGenerationOptions.PayloadDirectory"/> set.</param>
     /// <returns>The model and the warnings of the run.</returns>
-    /// <exception cref="ArgumentException">Thrown when the subject kind is not known.</exception>
+    /// <exception cref="ArgumentException">Thrown when the subject kind or the installer evidence is not known.</exception>
     /// <exception cref="SbomException">Thrown with the error diagnostics when an input is missing or invalid.</exception>
     public static (SbomModel Model, IReadOnlyList<SbomDiagnostic> Diagnostics) Run(SbomGenerationOptions options)
     {
@@ -101,6 +101,11 @@ internal sealed class FolderEngine
     /// </summary>
     private void Execute()
     {
+        if (!Enum.IsDefined(typeof(SbomInstallerEvidence), _options.InstallerEvidence))
+        {
+            throw new ArgumentException($"Unknown installer evidence {(int)_options.InstallerEvidence}");
+        }
+
         var kind = string.IsNullOrWhiteSpace(_options.SubjectKind)
             ? ComponentKind.Application
             : GenerationEngine.ParseKind(_options.SubjectKind);

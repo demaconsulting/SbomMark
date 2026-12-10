@@ -264,6 +264,11 @@ installed SBOM are those of the installed payload files, the document says that 
 and the sidecar next to the MSI lists the installed SBOM files too. This scenario is tested by
 `SbomMarkMsbuild_BuildWixProject_InstallSboms_InstallerCarriesPayloadSboms`.
 
+**SbomMarkMsbuild_BuildWixProject_ExternalCabinet_SidecarListsOnlyInstalledFiles**: Windows only. The same installer
+with an external cabinet (`EmbedCab="no"`, which leaves `cab1.cab` next to the MSI) gets sidecars that list exactly the
+seven installed files of an independent administrative image and no cabinet. This scenario is tested by
+`SbomMarkMsbuild_BuildWixProject_ExternalCabinet_SidecarListsOnlyInstalledFiles`.
+
 **SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing**: Windows only. A project without a subject
 version fails with SBM5013; with `SbomMarkEnabled` set to `false` the MSI is built and no SBOM is written. This scenario
 is tested by `SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing`.

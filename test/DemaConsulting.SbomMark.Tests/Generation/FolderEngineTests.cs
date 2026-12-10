@@ -444,6 +444,18 @@ public class FolderEngineTests
     }
 
     /// <summary>
+    ///     Proves that an installer evidence that is not one of the defined values is rejected, so that no document has
+    ///     the identity of an MSI with the evidence of a plain folder.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_UndefinedInstallerEvidence_Rejected()
+    {
+        using var fixture = new FolderFixture();
+
+        Assert.Throws<ArgumentException>(() => SbomGenerator.Generate(fixture.Options((SbomInstallerEvidence)99)));
+    }
+
+    /// <summary>
     ///     Generates with options that must fail and returns the first error code.
     /// </summary>
     /// <param name="options">The options.</param>

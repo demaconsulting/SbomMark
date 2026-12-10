@@ -122,6 +122,30 @@ public class MsiTests
     }
 
     /// <summary>
+    ///     Proves that an installer whose cabinet is external, not embedded, gets the same result: the SBOM lists the
+    ///     installed files of an independent administrative image, and no cabinet.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildWixProject_ExternalCabinet_SidecarListsOnlyInstalledFiles()
+    {
+        // Arrange
+        SkipUnlessWindows();
+        using var workspace = PackageTestHarness.Prepare("Wix");
+
+        // Act
+        Build(workspace, FixedTimestamp, "-p:ExternalCab=true").Succeeded();
+        Assert.True(File.Exists(workspace.PathOf("bin/Release/cab1.cab")), "The cabinet is external");
+        using var image = AdminImage.Extract(workspace.PathOf("bin/Release/SampleInstaller.msi"));
+
+        // Assert
+        using var cyclonedx = JsonDocument.Parse(File.ReadAllBytes(workspace.PathOf("bin/Release/SampleInstaller.cdx.json")));
+        var listed = SbomJson.FileHashes(cyclonedx);
+        Assert.Equal(7, listed.Count);
+        Assert.DoesNotContain(listed.Keys, name => name.EndsWith(".cab", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(image.FileHashes(), listed);
+    }
+
+    /// <summary>
     ///     Proves that an installer project without a subject version fails with SBM5013, and that turning SbomMark off
     ///     writes no SBOMs.
     /// </summary>

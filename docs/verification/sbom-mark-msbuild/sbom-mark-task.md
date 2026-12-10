@@ -20,7 +20,7 @@ N/A - standard test environment. The test project references `Microsoft.Build.Fr
 - The tool arguments name the command, the package, the embedding, the assets bindings, the sidecar, report and notices
   options and the settings file, and are quoted for the command line only when needed.
 - The arguments of an installer name the MSI or the payload folder, the fallback folder and the subject, and no
-  package\n option; a task without exactly one input is SBM5005.
+  package option; a task without exactly one input is SBM5005.
 - A missing `dotnet` host is SBM5004, a tool error line without a code is SBM5005, and a failed tool without an error in
   the log is SBM5005 with its exit code.
 - The settings file has one argument per line, changes when the epoch or any setting changes, and keeps its time stamp

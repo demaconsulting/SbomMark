@@ -314,4 +314,5 @@ sections:
         tests:
           - windows@SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall
           - windows@SbomMarkMsbuild_BuildWixProject_InstallSboms_InstallerCarriesPayloadSboms
+          - windows@SbomMarkMsbuild_BuildWixProject_ExternalCabinet_SidecarListsOnlyInstalledFiles
           - windows@SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing

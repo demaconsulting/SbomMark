@@ -28,7 +28,9 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 /// </summary>
 /// <remarks>
 ///     An administrative install only extracts the files of the product into a folder tree. It runs no user interface
-///     (<c>/qn</c>), registers nothing and changes nothing on the machine, and needs no elevation. The files that it
+///     (<c>/qn</c>), installs and registers nothing and needs no elevation for the MSI of a normal product. It is not a sandbox:
+///     an MSI can carry custom actions in its administrative sequence, which run with the rights of the caller, so only
+///     an MSI that the caller built or otherwise trusts may be given to it. The files that it
 ///     writes are the bytes that a normal install writes, so hashing them proves what the MSI installs (decision D8 and
 ///     the spike of PR 10). The copy of the MSI itself, and the external cabinets that sit next to the MSI, are removed
 ///     from the image: they are the installer, not what it installs. Windows only.

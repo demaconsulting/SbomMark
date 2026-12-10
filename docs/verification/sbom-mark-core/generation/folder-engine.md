@@ -25,7 +25,7 @@ developer mode); it is not linked to a requirement.
 - A binary that nothing claims is SBM3016.
 - Two runs give identical bytes, and the CycloneDX serial number is derived from the folder identity.
 - Bad inputs are rejected with their codes, and the warnings of decision D6 and D22 appear.
-- With installer evidence, the document has the identity of an MSI and a creation context that names the evidence: the\n
+- With installer evidence, the document has the identity of an MSI and a creation context that names the evidence: the
   installed bytes, the payload that is bound into the installer, or fallback evidence, which is SBM3022.
 
 #### Test Scenarios
@@ -85,6 +85,9 @@ installer, the context says so and the message is SBM3023, not the warning of a 
 **FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence**: With the evidence of a fallback folder, the warning is
 SBM3022 and the context says that the hashes are fallback evidence, not verified against the installed bytes. This
 scenario is tested by `FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence`.
+
+**FolderEngine_Generate_UndefinedInstallerEvidence_Rejected**: An evidence value that is not defined is an
+`ArgumentException`. This scenario is tested by `FolderEngine_Generate_UndefinedInstallerEvidence_Rejected`.
 
 **FolderEngine_Generate_Symlink_NotFollowedWarnsSbm3020**: A link in the folder is not listed and is SBM3020; skipped
 where links cannot be created.

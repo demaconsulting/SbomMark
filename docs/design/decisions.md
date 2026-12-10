@@ -766,14 +766,15 @@ after final signing.
 - **Problem**: An MSI holds its files in cabinets, and a build may compress, split or sign them. A hash that is not
   that of the installed bytes is misleading evidence, and a document cannot hold its own hash or that of the installer
   that carries it.
-- **Spike** (a sample WiX 6.0.2 project of the package tests, built on Windows with `WixToolset.Sdk`, whose payload is
-  a publish-shaped folder: a deps file with a package and a `runtimepack` library, managed and native binaries, a loose
+- **Spike** (a sample WiX 6.0.2 project of the package tests, built on Windows with `WixToolset.Sdk`, whose payload is a
+  publish-shaped folder: a deps file with a package and a `runtimepack` library, managed and native binaries, a loose
   file and a nested folder): `msiexec /a SampleInstaller.msi TARGETDIR=<temp> /qn` exits 0 without elevation, writes
   every file of the File table under the directory names of the installer (`PFiles64\SampleInstaller\...`) and a copy of
-  the MSI, and installs nothing. The SHA-256 of every extracted file equals that of its source file, with an embedded
-  cabinet and with an external one (which the image does not copy). So the bytes that WiX binds are the bytes that the
-  installer installs, and the administrative image is the authority. The package tests repeat the proof on every
-  Windows build: they make their own administrative image and compare it, file by file, with both SBOMs.
+  the MSI, and installs nothing (the sample has no custom actions). The SHA-256 of every extracted file equals that of
+  its source file, with an embedded cabinet and with an external one (which the image does not copy). So the bytes that
+  WiX binds are the bytes that the installer installs, and the administrative image is the authority. The package tests
+  repeat the proof on every Windows build: they make their own administrative image and compare it, file by file, with
+  both SBOMs.
 - **Decision**:
   1. The SBOMs next to the MSI are generated after the MSI is bound, from its administrative image, with the identity
      of an MSI (D8: artifact type `msi`, `pkg:generic/{name}@{version}`), the components of the `*.deps.json` files in
@@ -796,8 +797,11 @@ after final signing.
      needs the same Windows host, still trusts the mapping of the binder, and needs cabinet extraction to prove the
      bytes, which the administrative install does.
 - **Consequences**:
-  - A build of an installer needs Windows for the full evidence; the hook runs `msiexec /a` on the build machine
-    (extraction only, no elevation, no user interface, no system change).
+  - A build of an installer needs Windows for the full evidence; the hook runs `msiexec /a` on the build machine (no
+    elevation, no user interface, no installation).
+  - `msiexec /a` is not a sandbox: an MSI can carry custom actions in its administrative sequence, which run with the
+    rights of the caller. The input is therefore trusted: the hook runs it only on the MSI that the build produced, and
+    the tool and the user guide say that `--msi` is for installers that the user built or trusts.
   - Files that an installer creates in other ways (custom actions, registry data) are not files of the image and are not
     listed.
   - An MSI with uncompressed files that sit next to it cannot be extracted without those files; it falls back.

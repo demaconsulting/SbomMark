@@ -344,9 +344,10 @@ supplier, so add them with `--decoration`. Links in the folder are not followed.
 # SBOMs of an Installer
 
 `sbommark generate --msi <file>` describes a Windows Installer package. The tool makes the administrative image of the
-installer with `msiexec /a`, which only extracts the files into a temporary folder: no user interface, nothing is
-installed or registered, no elevation is needed. The files of the image are the bytes that the installer installs, so
-the hashes of the SBOM are those:
+installer with `msiexec /a`, which extracts the files into a temporary folder: no user interface, nothing is
+installed or registered, no elevation is needed. It is not a sandbox: an MSI can carry custom actions in its
+administrative sequence, which run with your rights, so give the tool only an installer that you built or trust. The
+files of the image are the bytes that the installer installs, so the hashes of the SBOM are those:
 
 ```bash
 sbommark generate --msi bin/Release/MyApp.msi --subject-name MyApp --subject-version 1.2.3 \

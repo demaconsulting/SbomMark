@@ -7,7 +7,11 @@
            Version="1.2.3"
            UpgradeCode="6b0d5f5c-4a3e-4d63-9a3e-5a1f0b7a2c11"
            Scope="perMachine">
+    <?ifdef ExternalCab?>
+    <MediaTemplate EmbedCab="no" />
+    <?else?>
     <MediaTemplate EmbedCab="yes" />
+    <?endif?>
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="SampleInstaller">

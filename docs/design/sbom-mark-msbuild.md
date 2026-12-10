@@ -95,8 +95,11 @@ The evidence of an installer SBOM (decision D30) is the point of the hook:
   `SbomMarkMsiPayloadDirectory` is described instead and the SBOM says that its hashes are fallback evidence, not
   verified against the installed bytes (SBM3022). Without a payload folder, a build on another operating system writes
   no SBOM and warns with SBM5012.
-- **No installation**: the administrative install only extracts the files into a temporary folder. It runs without a
-  user interface, registers nothing and needs no elevation.
+- **No installation, but trusted input**: the administrative install extracts the files into a temporary folder. It
+  runs without a user interface, registers nothing and needs no elevation. It is not a sandbox: an MSI can carry custom
+  actions in its administrative sequence, which run with the rights of the build. The hook therefore runs it only on
+  the MSI that the build itself produced, and a project that sets up WiX custom actions that do more than the product
+  needs should review them as it reviews its build scripts.
 
 The hook leaves the MSI as the build wrote it and signs nothing. Sign the MSI after the build: the SBOMs are not part
 of the MSI signature, and a signature does not change the installed bytes.

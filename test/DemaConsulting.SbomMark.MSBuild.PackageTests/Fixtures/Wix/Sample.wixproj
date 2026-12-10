@@ -8,6 +8,7 @@
     <SuppressValidation>true</SuppressValidation>
     <PayloadDir>$(MSBuildProjectDirectory)\Payload</PayloadDir>
     <DefineConstants>$(DefineConstants);PayloadDir=$(PayloadDir)</DefineConstants>
+    <DefineConstants Condition="'$(ExternalCab)' == 'true'">$(DefineConstants);ExternalCab=true</DefineConstants>
 
     <!-- SbomMark: the subject of the SBOMs, and the payload that the installer harvests -->
     <SbomMarkMsiVersion>1.2.3</SbomMarkMsiVersion>
