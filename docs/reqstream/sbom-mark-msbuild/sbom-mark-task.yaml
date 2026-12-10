@@ -1,20 +1,51 @@
 ---
-# Software Unit Requirements for the SbomMarkTask Class
+# Software Unit Requirements for the SbomMarkTask and SbomMarkWriteSettings Classes
 #
-# The SbomMarkTask class is the MSBuild task that generates the SBOMs of a project during dotnet pack. In the
-# scaffold it reports that SBOM generation is not implemented yet.
+# The SbomMarkTask class is the MSBuild task that runs the bundled SbomMark tool out of process for each package that
+# dotnet pack produced. The SbomMarkWriteSettings class writes the settings file that the tool reads, and reports the
+# dead properties. Together they are the SbomMarkTask unit of the SbomMarkMsbuild system.
 
 sections:
   - title: SbomMarkMsbuild Requirements
     sections:
       - title: SbomMarkTask Unit Requirements
         requirements:
-          - id: SbomMarkMsbuild-SbomMarkTask-Report
+          - id: SbomMarkMsbuild-SbomMarkTask-RunTool
             title: >-
-              The SbomMarkTask class shall report, with the core library version, that SBOM generation for the
-              project is not implemented yet, and succeed.
+              The SbomMarkTask class shall run the bundled tool through the dotnet host with the generate command, the
+              package, the embedding, the assets bindings, the sidecar, report and notices files, the settings file and
+              the MSBuild diagnostic format, log the coded output of the tool as MSBuild warnings and errors, and
+              report a missing dotnet host as SBM5004 and a failed tool as SBM5005.
             justification: |
-              Until SBOM generation is implemented, the task must not fail the build of a project that references the
-              package, and the build log must show that the task ran and which core library it used.
+              Running the tool out of process keeps System.Text.Json and the other assemblies of the core library out
+              of Visual Studio's MSBuild (decision D9). The tool prints its diagnostics in the canonical format, so
+              they reach the build log with their codes and the usual warning controls apply.
             tests:
-              - SbomMarkTask_Execute_ProjectNameSet_ReportsNotImplemented
+              - SbomMarkTask_BuildToolArguments_AllInputsSet_GeneratesEmbedCommand
+              - SbomMarkTask_BuildToolArguments_OnlyRequiredInputs_OmitsOptionalOptions
+              - SbomMarkTask_Quote_Argument_QuotedWhenNeeded
+              - SbomMarkTask_GenerateCommandLine_PathsWithBlanks_Quoted
+              - SbomMarkTask_Execute_HostMissing_ErrorSbm5004
+              - SbomMarkTask_ResolveHost_OverrideAndEnvironment_FindsHost
+              - SbomMarkTask_TryLogToolError_ErrorLine_LogsSbm5005
+              - SbomMarkTask_ReportToolFailure_NoErrorLogged_ErrorSbm5005
+
+          - id: SbomMarkMsbuild-SbomMarkTask-WriteSettings
+            title: >-
+              The SbomMarkWriteSettings class shall write the settings of the tool one argument per line, with the
+              effective SOURCE_DATE_EPOCH and the tool version as comments, rewrite the file only when its content
+              changes, and report each dead SBOMPackage property that a project sets as SBM5011.
+            justification: |
+              The time stamp of the settings file is an input of the incremental build, so a changed property, a
+              changed time source or a new tool version must change the file, and an unchanged build must leave it
+              alone. A dead property is reported because it has no effect in Microsoft.Sbom.Targets (decision D10).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions
+              - SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions
+              - SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments
+              - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
+              - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved
+              - SbomMarkWriteSettings_BuildContent_EpochChanged_ContentDiffers
+              - SbomMarkWriteSettings_Execute_UnchangedContent_KeepsFileTimeStamp
+              - SbomMarkWriteSettings_Execute_FileCannotBeWritten_ErrorSbm5005
+              - SbomMarkWriteSettings_Execute_DeadProperties_WarnsSbm5011

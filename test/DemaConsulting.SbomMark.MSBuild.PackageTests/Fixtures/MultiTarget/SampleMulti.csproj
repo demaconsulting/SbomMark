@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Multi-targeting fixture: pack runs in the outer build, where the buildMultiTargeting targets of the package
+       apply. The tests replace the 0.0.0 version with the version of the package under test. -->
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

@@ -54,7 +54,7 @@
        format library is referenced. The version fixes the JSON escaping of the netstandard2.0 build, which the golden
        files pin on net481. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
-    <PackageReference Include="System.Text.Json" Version="10.0.10" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
   <!-- Runtime Dependencies: FileScope (MIT) confines the reads of untrusted package paths on net10.0 and net11.0, its

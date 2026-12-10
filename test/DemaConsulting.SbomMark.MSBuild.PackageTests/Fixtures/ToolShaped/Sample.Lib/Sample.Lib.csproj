@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Published library with third-party dependencies, one of which brings transitive packages of its own; the tool bundles it, and the tool SBOM must use its real
+       package identity. The tests replace the 0.0.0 version with the version of the package under test. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sample.Lib</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="9.0.0" />
+  </ItemGroup>
+
+</Project>

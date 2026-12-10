@@ -4,9 +4,12 @@
 # PURPOSE:
 # - Define what the MSBuild extension (package DemaConsulting.SbomMark.MSBuild) provides to the projects that
 #   reference it
-# - Scaffold: SBOM generation and embedding are added with the MSBuild implementation; these requirements cover the
-#   package layout and the pack hook
-# - System requirements are verified by the package tests, which pack a sample project that consumes the packed
+# - The requirements cover the package layout, the hook after dotnet pack, the embedded SBOMs and notices, the
+#   migration from Microsoft.Sbom.Targets, the generated documents and the build behavior (incremental builds,
+#   signing order)
+# - Planned requirements of later pull requests (decoration, conformance, MSI and the dogfooding of the released
+#   packages) are added with their implementing pull requests
+# - System requirements are verified by the package tests, which pack sample projects that consume the packed
 #   extension, and by the FileAssert checks of the package
 
 sections:
@@ -15,27 +18,33 @@ sections:
       - id: SbomMarkMsbuild-System-Package
         title: >-
           SbomMarkMsbuild shall be delivered as the DemaConsulting.SbomMark.MSBuild development-dependency package,
-          with its props and targets in build/ and buildTransitive/ and its task assemblies in tools/netstandard2.0/.
+          with its props and targets in build/, buildMultiTargeting/ and buildTransitive/, the shared files in
+          buildCommon/, its task assembly in tasks/netstandard2.0/ and the tool that it runs in tools/net10.0/.
         tags: [system]
         justification: |
           A development dependency is used only while building, so it never becomes a dependency of the packages
-          that its consumers publish. The props and targets in build/ and buildTransitive/ reach both the projects
-          that reference the package and the projects that reference them. Task assemblies outside lib/ are not
-          compiled against by the consumer, and netstandard2.0 loads in both the .NET Framework MSBuild of Visual
-          Studio and the .NET SDK MSBuild.
+          that its consumers publish. The props and targets in build/ and buildMultiTargeting/ reach the projects that
+          reference the package (the outer build of a multi-targeting project is where pack runs), and those in
+          buildTransitive/ reach the projects that reference them. The task assembly outside lib/ is not compiled
+          against by the consumer, and netstandard2.0 loads in both the .NET Framework MSBuild of Visual Studio and
+          the .NET SDK MSBuild. The tool, with the core library and its dependencies, is bundled and run out of
+          process, so none of those assemblies is loaded into MSBuild.
         tests:
           - SbomMarkMsbuild_Package_Layout
+          - SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout
           - SbomMarkMsbuild_NuGetPackage_TransitiveConsumer_RunsSbomMarkTask
 
       - id: SbomMarkMsbuild-System-PackHook
         title: >-
-          SbomMarkMsbuild shall run the SbomMark task when a project that references the package is packed.
+          SbomMarkMsbuild shall run the SbomMark task after the package is produced when a project that references
+          the package is packed.
         tags: [system]
         justification: |
-          SBOMs are embedded in the package that dotnet pack produces, so the task must run as part of packing,
-          before the package manifest is generated, with no further setup than the package reference.
+          SBOMs are embedded in the package that dotnet pack produces, so the task must run as part of packing, after
+          the package is written so that it describes what ships (decision D2), with no further setup than the package
+          reference.
         children:
-          - SbomMarkMsbuild-SbomMarkTask-Report
+          - SbomMarkMsbuild-SbomMarkTask-RunTool
         tests:
           - SbomMarkMsbuild_NuGetPackage_PackProject_RunsSbomMarkTask
 
@@ -47,3 +56,244 @@ sections:
           SBOM generation off without removing the reference.
         tests:
           - SbomMarkMsbuild_NuGetPackage_SbomMarkDisabled_SkipsSbomMarkTask
+
+      - id: SbomMarkMsbuild-System-GenerateOnPack
+        title: >-
+          Referencing the package shall make dotnet pack embed CycloneDX 1.6 and SPDX 2.3 SBOMs that describe each
+          produced package, and the embedded package shall remain a package that restores and builds in a consuming
+          project.
+        tags: [system]
+        justification: |
+          Embedding the SBOMs in the package that ships is the core purpose of SbomMark, and the only setup a
+          project needs is the package reference. A package that the embedding made unusable would be worse than one
+          without SBOMs.
+        tests:
+          - SbomMarkMsbuild_Pack_LibraryProject_EmbedsBothSboms
+          - SbomMarkMsbuild_Pack_EmbeddedPackage_RestoresInConsumer
+
+      - id: SbomMarkMsbuild-System-SupportProjectStyles
+        title: >-
+          SbomMarkMsbuild shall support single-target projects, multi-target projects, PackAsTool projects
+          (including RID-specific tool packages), NuspecFile packs, GeneratePackageOnBuild and the --no-build
+          option.
+        tags: [system]
+        justification: |
+          The fleet packs libraries, tools and repackaged third-party tools in all of these styles, and an SBOM that
+          works for only some of them would force per-project workarounds.
+        tests:
+          - SbomMarkMsbuild_Pack_LibraryProject_EmbedsBothSboms
+          - SbomMarkMsbuild_Pack_MultiTarget_EmbedsOneSetOfSboms
+          - SbomMarkMsbuild_Pack_PackAsTool_EmbedsSbomsOfAnApplication
+          - SbomMarkMsbuild_Pack_RidSpecificTool_EmbedsIntoEachPackage
+          - SbomMarkMsbuild_Pack_NuspecPropertiesVersion_EmbedsIntoReportedFile
+          - SbomMarkMsbuild_Pack_GeneratePackageOnBuild_EmbedsSboms
+          - SbomMarkMsbuild_Pack_NoBuild_EmbedsSboms
+
+      - id: SbomMarkMsbuild-System-PackOutputAuthority
+        title: >-
+          SbomMarkMsbuild shall embed SBOMs only into the packages that NuGet reports as pack outputs, leave symbol
+          packages untouched, and fail when no package is reported.
+        tags: [system]
+        justification: |
+          NuspecFile packs take the id and version from the nuspec and its properties, so a guessed package path
+          would embed into the wrong file or none. A loud failure is better than a silent miss, and a symbol package
+          holds only symbols, so an SBOM in it would describe nothing that ships.
+        tests:
+          - SbomMarkMsbuild_Pack_NuspecPropertiesVersion_EmbedsIntoReportedFile
+          - SbomMarkMsbuild_Pack_SymbolPackage_LeftUntouched
+          - SbomMarkMsbuild_Pack_NoPackageProduced_ErrorSbm5001
+
+      - id: SbomMarkMsbuild-System-LegacyPropertySpellings
+        title: >-
+          SbomMarkMsbuild shall accept both the SbomGenerationPackage* and the SBOMPackage* property spellings and shall
+          warn about each SBOMPackage* property that a project sets.
+        tags: [system]
+        justification: |
+          Microsoft.Sbom.Targets 4.1.13 reads only the SbomGenerationPackage* names (verified in ApiMark PR 97). The
+          template's SBOMPackage* names are dead, which caused the 1.0.0 and 0.0.0 root versions in fleet SBOMs, so a
+          migrating project must be told to remove them.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-WriteSettings
+        tests:
+          - SbomMarkMsbuild_Pack_SbomGenerationNames_Honored
+          - SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011
+
+      - id: SbomMarkMsbuild-System-MigrationProperties
+        title: >-
+          SbomMarkMsbuild shall honor GenerateSBOM=false and the supplier properties of Microsoft.Sbom.Targets, and
+          shall cross-check the legacy name and version properties against the nuspec and warn on a conflict.
+        tags: [system]
+        justification: |
+          Projects migrate from Microsoft.Sbom.Targets by swapping the package reference. Microsoft's GenerateSBOM
+          defaults to false while SbomMark generates whenever it is referenced; the difference is documented. The
+          nuspec is the authoritative identity, so a conflicting legacy value is reported instead of silently
+          resolved.
+        tests:
+          - SbomMarkMsbuild_Pack_LegacyVersionDiffers_WarnsNuspecWins
+          - SbomMarkMsbuild_Pack_GenerateSbomFalse_NoManifest
+
+      - id: SbomMarkMsbuild-System-BsiInputs
+        title: >-
+          SbomMarkMsbuild shall expose the SBOM author, author URL and email, the manufacturer URL and the
+          conclude-from-declared setting, with defaults from the project URL and the repository URL.
+        tags: [system]
+        justification: |
+          BSI TR-03183-2 needs a creator contact for the SBOM and for the component. Defaults from the project
+          metadata make the common case work without configuration. The conformance setting is added with the
+          conformance checks.
+        tests:
+          - SbomMarkMsbuild_Pack_Defaults_AuthorUrlFromProjectUrl
+
+      - id: SbomMarkMsbuild-System-Diagnostics
+        title: SbomMarkMsbuild shall report diagnostics as MSBuild warnings and errors with codes.
+        tags: [system]
+        justification: |
+          Build logs and warning-control settings (NoWarn, WarningsAsErrors) work on MSBuild codes, so every
+          diagnostic needs one.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-RunTool
+        tests:
+          - SbomMarkMsbuild_Pack_UnresolvedLicense_WarningSbm3004InLog
+
+      - id: SbomMarkMsbuild-System-Incremental
+        title: >-
+          A repeated pack with unchanged inputs, including the environment and the configuration, shall neither
+          regenerate nor rewrite the SBOMs, and any input change shall regenerate them; identical inputs shall give
+          identical SBOMs.
+        tags: [system]
+        justification: |
+          Unchanged packages should stay byte-identical and builds fast, while a changed timestamp source or
+          setting must never leave a stale SBOM.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-WriteSettings
+        tests:
+          - SbomMarkMsbuild_Pack_Twice_SecondRunSkipped
+          - SbomMarkMsbuild_Pack_SourceDateEpochChanged_Regenerates
+          - SbomMarkMsbuild_Pack_RepackedFromScratch_IdenticalSbomBytes
+
+      - id: SbomMarkMsbuild-System-SigningCompatible
+        title: >-
+          A package with SBOMs embedded by SbomMark shall be signable and verifiable with the NuGet tooling, and
+          SbomMark shall refuse a package that is already signed.
+        tags: [system]
+        justification: |
+          Only a NuGet package signature gives embedded SBOMs integrity, so embedding must leave a package that can
+          be signed afterward, and signing must come last: a signed package cannot be changed without invalidating
+          its signature.
+        tests:
+          - SbomMarkMsbuild_Pack_ThenSignAndVerify_Succeeds
+          - SbomMarkMsbuild_Pack_SignedPackage_ErrorSbm5007
+
+      - id: SbomMarkMsbuild-System-NoDependencyFlow
+        title: The package shall add no NuGet dependency to the consumers of the packages that reference it.
+        tags: [system]
+        justification: |
+          SbomMark is a build-time tool, so it must never become a dependency of the packages it is used on.
+        tests:
+          - SbomMarkMsbuild_Pack_ConsumerNuspec_HasNoSbomMarkDependency
+
+      - id: SbomMarkMsbuild-System-ThirdPartyNotices
+        title: >-
+          The third-party notices of the MSBuild and Tool packages shall be generated from the SBOM of the package,
+          without component versions, and cover every redistributed component.
+        tags: [system]
+        justification: |
+          The packages redistribute libraries whose licenses (Apache-2.0 section 4(d), MIT) require attribution. The
+          notices are generated from the package's own SBOM, so a dependency update cannot invalidate them. The
+          released packages carry the generated notices when SbomMark is applied to its own packages; until then the
+          packages carry a hand-written file, and the tests prove on a copy of the package that the generated notices
+          cover its SBOM.
+        tests:
+          - SbomMarkMsbuild_Package_NoticesCoverOwnSbomComponents
+          - SbomMarkMsbuild_Package_EmbeddedNotices_GeneratedFromPackageSbom
+
+      - id: SbomMarkMsbuild-System-GenerateDocuments
+        title: >-
+          SbomMarkMsbuild shall write the Markdown dependency report and the third-party notices to the files that
+          the project names during the build, and embed the notices into the package when asked, with properties for
+          the heading depth, the grouping, the third-party-only filter, direct or direct and transitive dependencies
+          (direct by default), and the listing of build-time components (off by default).
+        tags: [system]
+        justification: |
+          The documentation build and the package must include current dependency lists and notices without
+          hand-maintained files, so the build generates them. The report options are explicit properties with the
+          defaults of the command line.
+        tests:
+          - SbomMarkMsbuild_Pack_ReportFileSet_WritesDependencyReport
+          - SbomMarkMsbuild_Pack_NoticesFileSet_WritesNotices
+          - SbomMarkMsbuild_Pack_EmbedNotices_PackageHasNotices
+          - SbomMarkMsbuild_Pack_EmbedNoticesOff_PackageHasNoNotices
+          - SbomMarkMsbuild_Pack_ReportDefaults_DirectDependenciesOnly
+
+      - id: SbomMarkMsbuild-System-BuildDependencies
+        title: >-
+          SbomMarkMsbuild shall include the build-time and development-only dependencies in the SBOMs by default and
+          omit them when the project sets SbomMarkIncludeBuildDependencies to false.
+        tags: [system]
+        justification: |
+          The owner wants all dependencies in the SBOM by default, and a project that wants an SBOM of what ships only
+          must be able to say so (decision D6).
+        tests:
+          - SbomMarkMsbuild_Pack_Default_SbomHoldsBuildDependencies
+          - SbomMarkMsbuild_Pack_IncludeBuildDependenciesFalse_SbomOmitsThem
+
+      - id: SbomMarkMsbuild-System-BundledProjects
+        title: >-
+          SbomMarkMsbuild shall describe a package that bundles project references with the identities of the release:
+          a published project under its package identity, an internal project as a first-party component, and every
+          shipped binary under the component that brought it.
+        tags: [system]
+        justification: |
+          A repository such as SbomMark packs several packages from projects that reference each other, and the SBOMs
+          of one release must agree with each other (decision D28). The SbomMarkPublishedProjects property names the
+          projects that are published in the same release.
+        tests:
+          - SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind
+          - SbomMarkMsbuild_Pack_ToolShaped_EveryShippedDllMapsToAComponent
+          - SbomMarkMsbuild_Pack_ToolShaped_SiblingSbomsShareIdentities
+          - SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack
+
+      - id: SbomMarkMsbuild-System-FormatsAndSidecars
+        title: >-
+          SbomMarkMsbuild shall embed the SBOM formats that the SbomMarkFormats property names, and write byte copies
+          of the embedded SBOMs to the SbomMarkSidecarDirectory folder when it is set.
+        tags: [system]
+        justification: |
+          Some consumers want only one format, and release assets and archives need the SBOMs next to the package
+          (decision D19). The copies are the embedded bytes, so they carry no hash of the final artifact.
+        tests:
+          - SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNamedFormat
+          - SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms
+
+      - id: SbomMarkMsbuild-System-Decoration
+        title: >-
+          SbomMarkMsbuild shall apply the decoration file that the SbomMarkDecorationFile property names, with the
+          variables of the SbomMarkDecorationVariables property and the SbomMarkDecorationVariable items, to the
+          SBOMs that it embeds.
+        tags: [system]
+        justification: |
+          A bundled third-party binary, a corrected supplier or a license conclusion cannot be derived from the build
+          inputs (decision D6). The decoration is applied at generation, so the embedded SBOMs, the report and the
+          notices agree. The decoration file is an input of the incremental build, and an invalid file fails the pack
+          with its SBM40xx code instead of embedding an undecorated SBOM.
+        tests:
+          - SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent
+          - SbomMarkMsbuild_Pack_DecorationVariableItem_ReplacesVariable
+          - SbomMarkMsbuild_Pack_DecorationChanged_Regenerates
+          - SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode
+
+      - id: SbomMarkMsbuild-System-ConformanceDiagnostics
+        title: >-
+          SbomMarkMsbuild shall report the conformance findings of the generated SBOM as MSBuild warnings, one per
+          failed rule, for the profiles that the SbomMarkConformance property names (default bsi-tr-03183-2), and
+          none when the property is none.
+        tags: [system]
+        justification: |
+          A package that does not meet the BSI TR-03183-2 elements should say so while it is built, not when a customer
+          checks it (decision D22). Warnings do not fail the build, so a project turns them off with none or chooses
+          other profiles, and an unknown profile name fails the pack because a typo must not silently check nothing.
+        tests:
+          - SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule
+          - SbomMarkMsbuild_Pack_ConformanceNone_NoWarnings
+          - SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile
+          - SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails

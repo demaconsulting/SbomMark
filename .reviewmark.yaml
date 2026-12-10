@@ -19,6 +19,8 @@ needs-review:
   - "src/**/PublicAPI.*.txt"      # Public API declarations of the core library
   - "src/**/build/**"             # MSBuild props and targets packed into build/
   - "src/**/buildTransitive/**"   # MSBuild props and targets packed into buildTransitive/
+  - "src/**/buildMultiTargeting/**"  # MSBuild props and targets packed into buildMultiTargeting/
+  - "src/**/buildCommon/**"       # Shared MSBuild props and targets packed into buildCommon/
   - "!**/obj/**"                  # Exclude build output
   - "!**/bin/**"                  # Exclude build output
   - "!node_modules/**"            # Exclude npm dependencies
@@ -76,6 +78,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/PublicAPI.*.txt"
       - "test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingSystemTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Corpus/**/*.cs"
 
   - id: SbomMarkCore-Design
@@ -109,8 +112,8 @@ reviews:
       - "src/DemaConsulting.SbomMark/SbomMarkLibrary.cs"
       - "test/DemaConsulting.SbomMark.Tests/SbomMarkLibraryTests.cs"
 
-  # SbomMarkCore - Subsystems (Api, Model, Formats, Generation, Reporting and Decoration are implemented; the others
-  # are designed for later PRs)
+  # SbomMarkCore - Subsystems (Api, Model, Formats, Generation, Reporting, Decoration and the Packaging embedder are
+  # implemented; the others are designed for later PRs)
   - id: SbomMarkCore-Api
     title: Review that SbomMarkCore Api Satisfies Subsystem Requirements
     context:
@@ -209,6 +212,8 @@ reviews:
       - "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs"
+      - "src/DemaConsulting.SbomMark/Api/NupkgSbom.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomEmbedOptions.cs"
       - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs"
 
   - id: SbomMarkCore-Model-SbomModel
@@ -520,7 +525,11 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
+      - "docs/reqstream/sbom-mark-core/packaging.yaml"
       - "docs/design/sbom-mark-core/packaging.md"
+      - "docs/verification/sbom-mark-core/packaging.md"
+      - "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Packaging/EmbedFixture.cs"
 
   - id: SbomMarkCore-Conformance
     title: Review that SbomMarkCore Conformance Satisfies Subsystem Requirements
@@ -739,6 +748,20 @@ reviews:
       - "src/DemaConsulting.SbomMark/Reporting/StandardLicenseTexts.cs"
       - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownReporterTests.cs"
 
+  - id: SbomMarkCore-Packaging-NupkgEmbedder
+    title: Review that SbomMarkCore Packaging NupkgEmbedder Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/packaging.md
+      - docs/reqstream/sbom-mark-core/packaging.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/packaging/nupkg-embedder.yaml"
+      - "docs/design/sbom-mark-core/packaging/nupkg-embedder.md"
+      - "docs/verification/sbom-mark-core/packaging/nupkg-embedder.md"
+      - "src/DemaConsulting.SbomMark/Packaging/NupkgEmbedder.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Packaging/NupkgEmbedderTests.cs"
+
   # SbomMarkMsbuild - Specials
   - id: SbomMarkMsbuild-Architecture
     title: Review that SbomMarkMsbuild Architecture Satisfies Requirements
@@ -752,7 +775,9 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/sbom-mark-msbuild.md"
       - "src/DemaConsulting.SbomMark.MSBuild/build/**"
+      - "src/DemaConsulting.SbomMark.MSBuild/buildMultiTargeting/**"
       - "src/DemaConsulting.SbomMark.MSBuild/buildTransitive/**"
+      - "src/DemaConsulting.SbomMark.MSBuild/buildCommon/**"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/**/*.cs"
 
   # SbomMarkMsbuild - SbomMarkTask
@@ -766,7 +791,10 @@ reviews:
       - "docs/design/sbom-mark-msbuild/sbom-mark-task.md"
       - "docs/verification/sbom-mark-msbuild/sbom-mark-task.md"
       - "src/DemaConsulting.SbomMark.MSBuild/SbomMarkTask.cs"
+      - "src/DemaConsulting.SbomMark.MSBuild/SbomMarkWriteSettings.cs"
       - "test/DemaConsulting.SbomMark.MSBuild.Tests/SbomMarkTaskTests.cs"
+      - "test/DemaConsulting.SbomMark.MSBuild.Tests/SbomMarkWriteSettingsTests.cs"
+      - "test/DemaConsulting.SbomMark.MSBuild.Tests/RecordingBuildEngine.cs"
 
   # SbomMarkTool - Specials
   - id: SbomMarkTool-Architecture
@@ -883,6 +911,7 @@ reviews:
       - "docs/verification/sbom-mark-tool/commands/generate-command.md"
       - "src/**/Commands/GenerateCommand.cs"
       - "test/**/Commands/GenerateCommandTests.cs"
+      - "test/**/Commands/GenerateCommandEmbedTests.cs"
       - "test/**/Commands/GenerationFixture.cs"
 
   - id: SbomMarkTool-Commands-ReportCommand

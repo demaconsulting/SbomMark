@@ -161,7 +161,7 @@ internal static class ReportCommand
     /// <param name="value">The value, or null for the default.</param>
     /// <returns>The grouping.</returns>
     /// <exception cref="ArgumentException">Thrown when the value is not <c>none</c>, <c>license</c> or <c>supplier</c>.</exception>
-    private static SbomReportGrouping ParseGrouping(string? value) =>
+    internal static SbomReportGrouping ParseGrouping(string? value) =>
         value?.ToLowerInvariant() switch
         {
             null or "none" => SbomReportGrouping.None,
@@ -176,7 +176,7 @@ internal static class ReportCommand
     /// <param name="value">The value, or null for the default.</param>
     /// <returns>The dependencies to list.</returns>
     /// <exception cref="ArgumentException">Thrown when the value is not <c>direct</c> or <c>all</c>.</exception>
-    private static SbomReportDependencies ParseDependencies(string? value) =>
+    internal static SbomReportDependencies ParseDependencies(string? value) =>
         value?.ToLowerInvariant() switch
         {
             null or "direct" => SbomReportDependencies.Direct,

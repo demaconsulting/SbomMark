@@ -2,50 +2,241 @@
 
 ## Verification Approach
 
-System-level verification of the MSBuild extension uses the packed `DemaConsulting.SbomMark.MSBuild`
-package as a consumer gets it. The package tests in `PackageIntegrationTests.cs` copy a fixture under
-`Fixtures/` to a temporary folder, reference the package under test from a local package source with a
-private package cache, run `dotnet pack` as a separate process, and check the exit code and the build
-output. The `Direct` fixture is a library that references the package; in the `Transitive` fixture,
-`SampleApp` gets the package only through a project reference to `SampleLib`, so NuGet imports only the
-`buildTransitive/` props and targets.
-FileAssert checks the layout of the package in the CI build.
+System-level verification of the MSBuild extension uses the packed `DemaConsulting.SbomMark.MSBuild` package as a
+consumer gets it. The package tests in `test/DemaConsulting.SbomMark.MSBuild.PackageTests` copy a fixture under
+`Fixtures/` to a temporary folder, reference the package under test from a local package source, run `dotnet pack` (or
+`dotnet build`, `dotnet restore` and `dotnet nuget sign`) as separate processes, and read the packages that the pack
+wrote with `System.IO.Compression`. Nothing is mocked: the task runs in the real MSBuild, the bundled tool runs as a
+real process, and the packages are real. The test classes are `PackageIntegrationTests` (layout, hook, disable),
+`EmbeddingTests` (project styles, output authority, incremental builds, diagnostics), `MigrationTests` (property
+spellings, BSI inputs, build dependencies, formats and sidecars), `DocumentTests` (report and notices),
+`ConsumptionTests` (signing, restoring in a consumer, repacking), `MultiProjectTests` (the tool-shaped repository of
+decision D28) and `OwnPackageNoticesTests` (the notices of the package itself). The fixtures are:
 
-The package tests need the packed package: `build.ps1` and the CI build pack it first and name its folder
-in `SBOMMARK_TEST_PACKAGES_DIR`. When no package is found the tests are skipped, and a skipped test is
-not evidence for a requirement.
+- `Direct`: a library that references the package. `Transitive`: `SampleApp` gets the package only through a project
+  reference to `SampleLib`, so NuGet imports only the `buildTransitive/` props and targets.
+- `MultiTarget` (`netstandard2.0` and `net10.0`), `Tool` (`PackAsTool`), `ToolRid` (a tool with two runtime
+  identifiers), `Nuspec` (a `NuspecFile` pack whose id and version come from the nuspec and its properties) and
+  `Consumer` (a project that restores a package from the pack output).
+- `ToolShaped`: three projects of one release with the same version: `Sample.Core`, an internal library that is never
+  published; `Sample.Lib`, a published library with third-party dependencies (Newtonsoft.Json and
+  Microsoft.Extensions.Logging, which brings further packages); and `Sample.Tool`, a tool that bundles both.
+
+All fixtures reference the package with `PrivateAssets="all"`, as `dotnet add package` does for a development
+dependency. The tests that compare bytes fix the SBOM time stamp with `SbomMarkTimestamp`. FileAssert checks the layout
+of the package in the CI build.
+
+The package tests need the packed package: `build.ps1` and the CI build pack it first and name its folder in
+`SBOMMARK_TEST_PACKAGES_DIR`. When no package is found the tests are skipped, and a skipped test is not evidence for a
+requirement. All tests of a run share one NuGet package cache that is named after the hash of the package under test,
+and every test that restores a package from a pack output uses a version that no earlier run used.
 
 ## Test Environment
 
-The package tests run on .NET 10 on Windows, Linux, and macOS, and need the .NET SDK on the path. The
-sample project restores the package under test from the local folder. The FileAssert package check runs
-in the CI build job after `dotnet pack`.
+The package tests run on .NET 10 on Windows, Linux, and macOS, and need the .NET SDK and network access to nuget.org
+on the path (the fixtures restore a few packages, and the tool fixtures restore the apphost packs). The signing test
+creates a throwaway self-signed code-signing certificate. The FileAssert package check runs in the CI build job after
+`dotnet pack`.
 
 ## Acceptance Criteria
 
-- The package has `developmentDependency` set, no `lib/` folder, the props and targets in `build/` and
-  `buildTransitive/`, and the task and core library assemblies in `tools/netstandard2.0/`.
-- Packing a project that references the package succeeds and runs the SbomMark task.
-- Packing with `SbomMarkEnabled` set to `false` succeeds without running the task.
-- Packing a project that gets the package only through a project reference imports the `buildTransitive/`
-  targets and runs the task.
+- The package has `developmentDependency` set, no `lib/` folder, the props and targets in `build/`,
+  `buildMultiTargeting/` and `buildTransitive/`, the shared files in `buildCommon/`, the task assembly in
+  `tasks/netstandard2.0/` and the published tool in `tools/net10.0/`.
+- Packing a project of every supported style embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM that describe the package that
+  NuGet reports, and the embedded package restores and builds in a consuming project.
+- `SbomMarkEnabled` and `GenerateSBOM` set to `false` stop the target; a symbol package is never changed; no reported
+  package is the error SBM5001.
+- The property spellings, the dead properties, the cross-checks and the BSI inputs behave as the design says, and every
+  diagnostic reaches the build log with its code.
+- A repeated pack with unchanged inputs skips the target; a changed input regenerates the SBOMs; identical inputs give
+  identical SBOM bytes.
+- A package with embedded SBOMs can be signed and read by the NuGet tooling, and a signed package is refused.
+- The report and notices files are written as asked, with the defaults of the command line, and the notices are
+  embedded only when asked.
+- A tool-shaped repository is described by kind, with the same identities in the sibling SBOMs and every shipped binary
+  under a component.
 
 ## Test Scenarios
 
-**SbomMarkMsbuild_Package_Layout**: FileAssert opens the packed package and checks its entries and its
-manifest against the first acceptance criterion. This scenario is tested by the FileAssert test
-`SbomMarkMsbuild_Package_Layout` in `.fileassert.yaml`.
+**SbomMarkMsbuild_Package_Layout**: FileAssert opens the packed package and checks its entries and its manifest against
+the first acceptance criterion. This scenario is tested by the FileAssert test `SbomMarkMsbuild_Package_Layout` in
+`.fileassert.yaml`. **SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout** reads the same entries from the
+package that the tests use. This scenario is tested by `SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout`.
 
-**SbomMarkMsbuild_NuGetPackage_PackProject_RunsSbomMarkTask**: The sample project is packed; the pack
-exits with code 0, the output holds the task's not-implemented message for `SampleLib`, and one
-`SampleLib` package is written. This scenario is tested by
+**SbomMarkMsbuild_NuGetPackage_PackProject_RunsSbomMarkTask**: The `Direct` project is packed; the pack exits with code
+0 and the one package holds both manifest entries, which only the task writes. This scenario is tested by
 `SbomMarkMsbuild_NuGetPackage_PackProject_RunsSbomMarkTask`.
 
-**SbomMarkMsbuild_NuGetPackage_SbomMarkDisabled_SkipsSbomMarkTask**: The sample project is packed with
-`-p:SbomMarkEnabled=false`; the pack exits with code 0 and the output does not hold the task's message.
-This scenario is tested by `SbomMarkMsbuild_NuGetPackage_SbomMarkDisabled_SkipsSbomMarkTask`.
+**SbomMarkMsbuild_NuGetPackage_SbomMarkDisabled_SkipsSbomMarkTask**: The project is packed with
+`-p:SbomMarkEnabled=false`; the pack exits with code 0, the package has no `_manifest/` entry and the output holds no
+SBM code. This scenario is tested by `SbomMarkMsbuild_NuGetPackage_SbomMarkDisabled_SkipsSbomMarkTask`.
 
-**SbomMarkMsbuild_NuGetPackage_TransitiveConsumer_RunsSbomMarkTask**: `SampleApp` of the `Transitive` fixture
-is packed; the pack exits with code 0, the NuGet-generated targets of `SampleApp` import the package's
-`buildTransitive/` targets, and the output holds the task's not-implemented message for `SampleApp`. This
-scenario is tested by `SbomMarkMsbuild_NuGetPackage_TransitiveConsumer_RunsSbomMarkTask`.
+**SbomMarkMsbuild_NuGetPackage_TransitiveConsumer_RunsSbomMarkTask**: `SampleApp` of the `Transitive` fixture is packed;
+the NuGet-generated targets of `SampleApp` import the `buildTransitive/` targets of the package, and the package of
+`SampleApp` holds the SBOMs. This scenario is tested by
+`SbomMarkMsbuild_NuGetPackage_TransitiveConsumer_RunsSbomMarkTask`.
+
+**SbomMarkMsbuild_Pack_LibraryProject_EmbedsBothSboms**: `SampleLib` 1.0.0 is packed; the CycloneDX document is version
+1.6 with the subject `SampleLib` 1.0.0 and the library file, the SPDX document is `SPDX-2.3`, and the library is still
+in the package. This scenario is tested by `SbomMarkMsbuild_Pack_LibraryProject_EmbedsBothSboms`.
+
+**SbomMarkMsbuild_Pack_EmbeddedPackage_RestoresInConsumer**: The library is packed with a unique version; a consumer
+project restores it from the pack output and builds; the package folder of NuGet holds the library and both SBOMs. This
+scenario is tested by `SbomMarkMsbuild_Pack_EmbeddedPackage_RestoresInConsumer`.
+
+**SbomMarkMsbuild_Pack_MultiTarget_EmbedsOneSetOfSboms**: The multi-targeting project gives one package with the
+manifest entries once and the files of both frameworks in the SBOM. This scenario is tested by
+`SbomMarkMsbuild_Pack_MultiTarget_EmbedsOneSetOfSboms`.
+
+**SbomMarkMsbuild_Pack_PackAsTool_EmbedsSbomsOfAnApplication**: The tool project's SBOM has an application as its
+subject and lists the tool assembly under `tools/net10.0/any/`. This scenario is tested by
+`SbomMarkMsbuild_Pack_PackAsTool_EmbedsSbomsOfAnApplication`.
+
+**SbomMarkMsbuild_Pack_RidSpecificTool_EmbedsIntoEachPackage**: The tool with two runtime identifiers gives two
+packages, each with SBOMs whose subject is the package of its own identifier. This scenario is tested by
+`SbomMarkMsbuild_Pack_RidSpecificTool_EmbedsIntoEachPackage`.
+
+**SbomMarkMsbuild_Pack_GeneratePackageOnBuild_EmbedsSboms**: `dotnet build` with `GeneratePackageOnBuild` writes a
+package with the SBOMs. This scenario is tested by `SbomMarkMsbuild_Pack_GeneratePackageOnBuild_EmbedsSboms`.
+
+**SbomMarkMsbuild_Pack_NoBuild_EmbedsSboms**: `dotnet pack --no-build` after a build writes a package with the SBOMs.
+This scenario is tested by `SbomMarkMsbuild_Pack_NoBuild_EmbedsSboms`.
+
+**SbomMarkMsbuild_Pack_SymbolPackage_LeftUntouched**: With a `.snupkg`, the symbol package has no `_manifest/` entry and
+the package has. This scenario is tested by `SbomMarkMsbuild_Pack_SymbolPackage_LeftUntouched`.
+
+**SbomMarkMsbuild_Pack_NuspecPropertiesVersion_EmbedsIntoReportedFile**: The `NuspecFile` project, with the version in
+`NuspecProperties`, gives `Custom.Package.7.8.9.nupkg` and no package named after the project; the SBOM subject is
+`Custom.Package` 7.8.9. This scenario is tested by
+`SbomMarkMsbuild_Pack_NuspecPropertiesVersion_EmbedsIntoReportedFile`.
+
+**SbomMarkMsbuild_Pack_NoPackageProduced_ErrorSbm5001**: A build file deletes the package after NuGet wrote it; the pack
+fails with `error SBM5001`. This scenario is tested by `SbomMarkMsbuild_Pack_NoPackageProduced_ErrorSbm5001`.
+
+**SbomMarkMsbuild_Pack_SbomGenerationNames_Honored**: The `SbomGenerationPackage*` properties that equal the nuspec give
+no SBM5003 or SBM5011 and the supplier property wins over the authors, without its prefix. This scenario is tested by
+`SbomMarkMsbuild_Pack_SbomGenerationNames_Honored`.
+
+**SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011**: The three dead properties each give one SBM5011 warning that
+names the live property, and the supplier is still honored. This scenario is tested by
+`SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011`.
+
+**SbomMarkMsbuild_Pack_LegacyVersionDiffers_WarnsNuspecWins**: A legacy version of 9.9.9 gives SBM5003 and the SBOM has
+the nuspec version 1.0.0. This scenario is tested by `SbomMarkMsbuild_Pack_LegacyVersionDiffers_WarnsNuspecWins`.
+
+**SbomMarkMsbuild_Pack_GenerateSbomFalse_NoManifest**: `GenerateSBOM=false` gives a package without manifest entries.
+This scenario is tested by `SbomMarkMsbuild_Pack_GenerateSbomFalse_NoManifest`.
+
+**SbomMarkMsbuild_Pack_Defaults_AuthorUrlFromProjectUrl**: With only a project URL, the SBOM creator and the subject's
+manufacturer use it; with the author inputs, the creator has the given name, URL and email and the manufacturer has the
+given URL. This scenario is tested by `SbomMarkMsbuild_Pack_Defaults_AuthorUrlFromProjectUrl`.
+
+**SbomMarkMsbuild_Pack_UnresolvedLicense_WarningSbm3004InLog**: A package without a license gives `warning SBM3004` for
+the project, and `-warnaserror:SBM3004` makes the pack fail with `error SBM3004`. This scenario is tested by
+`SbomMarkMsbuild_Pack_UnresolvedLicense_WarningSbm3004InLog`.
+
+**SbomMarkMsbuild_Pack_Twice_SecondRunSkipped**: A second pack with the same inputs skips the `SbomMarkGenerate` target
+and leaves the package with the same bytes and time. This scenario is tested by
+`SbomMarkMsbuild_Pack_Twice_SecondRunSkipped`.
+
+**SbomMarkMsbuild_Pack_SourceDateEpochChanged_Regenerates**: A second pack with another `SOURCE_DATE_EPOCH` regenerates
+the SBOM with the new time, and the manifest is embedded once. This scenario is tested by
+`SbomMarkMsbuild_Pack_SourceDateEpochChanged_Regenerates`.
+
+**SbomMarkMsbuild_Pack_RepackedFromScratch_IdenticalSbomBytes**: After all build outputs are deleted, a second pack with
+the fixed time stamp embeds SBOMs with the same bytes. This scenario is tested by
+`SbomMarkMsbuild_Pack_RepackedFromScratch_IdenticalSbomBytes`.
+
+**SbomMarkMsbuild_Pack_ThenSignAndVerify_Succeeds**: The packed package is signed with a throwaway certificate; the
+package has `.signature.p7s` and the SBOMs, and `dotnet nuget verify` reads the signature with no integrity error (the
+untrusted self-signed root is the only error it may report). This scenario is tested by
+`SbomMarkMsbuild_Pack_ThenSignAndVerify_Succeeds`.
+
+**SbomMarkMsbuild_Pack_SignedPackage_ErrorSbm5007**: A pack that runs on the signed package fails with `error SBM5007`
+and leaves the signed bytes. This scenario is tested by `SbomMarkMsbuild_Pack_SignedPackage_ErrorSbm5007`.
+
+**SbomMarkMsbuild_Pack_ConsumerNuspec_HasNoSbomMarkDependency**: The nuspec of the packed library does not mention
+SbomMark. This scenario is tested by `SbomMarkMsbuild_Pack_ConsumerNuspec_HasNoSbomMarkDependency`.
+
+**SbomMarkMsbuild_Package_NoticesCoverOwnSbomComponents**: The tool of the package generates the SBOMs and the notices
+for a copy of the package itself; every shipped third-party component of the SBOM is named in the notices, none with its
+version. This scenario is tested by `SbomMarkMsbuild_Package_NoticesCoverOwnSbomComponents`.
+
+**SbomMarkMsbuild_Package_EmbeddedNotices_GeneratedFromPackageSbom**: The embedded notices equal what the `report`
+command generates from the SBOM embedded in the same copy. This scenario is tested by
+`SbomMarkMsbuild_Package_EmbeddedNotices_GeneratedFromPackageSbom`.
+
+**SbomMarkMsbuild_Pack_ReportFileSet_WritesDependencyReport**: `SbomMarkReportFile` in a folder that does not exist gets
+a level-2 report with LF line endings and no byte order mark. This scenario is tested by
+`SbomMarkMsbuild_Pack_ReportFileSet_WritesDependencyReport`.
+
+**SbomMarkMsbuild_Pack_ReportDefaults_DirectDependenciesOnly**: The default report lists the direct third-party
+dependencies and neither the packages that Microsoft.Extensions.Logging brings nor the SbomMark package; with the two
+options it lists both. This scenario is tested by `SbomMarkMsbuild_Pack_ReportDefaults_DirectDependenciesOnly`.
+
+**SbomMarkMsbuild_Pack_NoticesFileSet_WritesNotices**: `SbomMarkNoticesFile` gets notices that name Newtonsoft.Json and
+its license, without its version. This scenario is tested by `SbomMarkMsbuild_Pack_NoticesFileSet_WritesNotices`.
+
+**SbomMarkMsbuild_Pack_EmbedNotices_PackageHasNotices**: With `SbomMarkEmbedNotices`, the package holds the notices
+entry, byte-identical to the notices file of the same pack. This scenario is tested by
+`SbomMarkMsbuild_Pack_EmbedNotices_PackageHasNotices`.
+
+**SbomMarkMsbuild_Pack_EmbedNoticesOff_PackageHasNoNotices**: Without it, the package has no notices entry. This
+scenario is tested by `SbomMarkMsbuild_Pack_EmbedNoticesOff_PackageHasNoNotices`.
+
+**SbomMarkMsbuild_Pack_Default_SbomHoldsBuildDependencies**: By default the SBOM has the SbomMark package as a component
+with the scope `excluded`. This scenario is tested by `SbomMarkMsbuild_Pack_Default_SbomHoldsBuildDependencies`.
+
+**SbomMarkMsbuild_Pack_IncludeBuildDependenciesFalse_SbomOmitsThem**: With `SbomMarkIncludeBuildDependencies=false`, the
+component is in neither SBOM. This scenario is tested by
+`SbomMarkMsbuild_Pack_IncludeBuildDependenciesFalse_SbomOmitsThem`.
+
+**SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind**: The tool SBOM has `Sample.Core` without a purl,
+with its binary; `Sample.Lib` under `pkg:nuget/Sample.Lib@2.0.0`; and Newtonsoft.Json. This scenario is tested by
+`SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind`.
+
+**SbomMarkMsbuild_Pack_ToolShaped_EveryShippedDllMapsToAComponent**: Every dll of the tool package is a file of the
+SBOM, the dlls of the two projects and of Newtonsoft.Json are under their own components, and generation reported no
+unattributed binary (SBM3016). This scenario is tested by
+`SbomMarkMsbuild_Pack_ToolShaped_EveryShippedDllMapsToAComponent`.
+
+**SbomMarkMsbuild_Pack_ToolShaped_SiblingSbomsShareIdentities**: The purl and bom-ref of `Sample.Lib` are the same in
+its own SBOM and in the tool SBOM, and so are those of Newtonsoft.Json. This scenario is tested by
+`SbomMarkMsbuild_Pack_ToolShaped_SiblingSbomsShareIdentities`.
+
+**SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack**: The tool package has the tool settings and the tool assembly
+that the SDK packs. This scenario is tested by `SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack`.
+
+**SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNamedFormat**: `SbomMarkFormats=SPDX` embeds only the SPDX SBOM.
+This scenario is tested by `SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNamedFormat`.
+
+**SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms**: The sidecar folder holds both SBOMs,
+byte-identical to the embedded ones. This scenario is tested by
+`SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms`.
+
+**SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent**: The decoration file, given relative to the project
+with the variable property, adds the Pandoc component with the version of the variable. This scenario is tested by
+`SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent`.
+
+**SbomMarkMsbuild_Pack_DecorationVariableItem_ReplacesVariable**: A `SbomMarkDecorationVariable` item replaces the
+default of the file. This scenario is tested by `SbomMarkMsbuild_Pack_DecorationVariableItem_ReplacesVariable`.
+
+**SbomMarkMsbuild_Pack_DecorationChanged_Regenerates**: A changed decoration file and a changed variable each give new
+SBOMs for the same package. This scenario is tested by `SbomMarkMsbuild_Pack_DecorationChanged_Regenerates`.
+
+**SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode**: A decoration file without the schema line fails the
+pack with an `SBM40xx` error, and the package has no embedded SBOM. This scenario is tested by
+`SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode`.
+
+**SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule**: By default the pack succeeds with BSI `SBM72xx` warnings,
+one message per rule. This scenario is tested by `SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule`.
+
+**SbomMarkMsbuild_Pack_ConformanceNone_NoWarnings**: `SbomMarkConformance=none` gives no conformance warning and the
+SBOMs are embedded. This scenario is tested by `SbomMarkMsbuild_Pack_ConformanceNone_NoWarnings`.
+
+**SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile**: With `ntia-2021` no BSI warning is given. This
+scenario is tested by `SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile`.
+
+**SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails**: An unknown profile fails the pack with SBM7306. This scenario
+is tested by `SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails`.

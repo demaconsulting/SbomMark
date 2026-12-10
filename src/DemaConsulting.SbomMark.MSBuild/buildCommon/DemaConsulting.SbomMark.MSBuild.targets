@@ -1,0 +1,175 @@
+<Project>
+  <!--
+    DemaConsulting.SbomMark.MSBuild shared targets, imported after the project body by the targets files of build/,
+    buildMultiTargeting/ and buildTransitive/.
+
+    SbomMark embeds CycloneDX 1.6 and SPDX 2.3 SBOMs into the package that dotnet pack produced. The hook runs after
+    Pack and takes the packages from the pack output items of NuGet (decision D2), so it sees what really ships, for
+    every packing style. The bundled tool does the work out of process (decision D9). Sign the package after this
+    target ran: a signed package is refused (SBM5007).
+  -->
+  <PropertyGroup>
+    <_SbomMarkCommonTargetsImported>true</_SbomMarkCommonTargetsImported>
+    <_SbomMarkTaskAssembly>$(MSBuildThisFileDirectory)..\tasks\netstandard2.0\DemaConsulting.SbomMark.MSBuild.dll</_SbomMarkTaskAssembly>
+    <_SbomMarkToolAssembly>$(MSBuildThisFileDirectory)..\tools\net10.0\DemaConsulting.SbomMark.Tool.dll</_SbomMarkToolAssembly>
+  </PropertyGroup>
+
+  <UsingTask TaskName="DemaConsulting.SbomMark.MSBuild.SbomMarkWriteSettings" AssemblyFile="$(_SbomMarkTaskAssembly)" />
+  <UsingTask TaskName="DemaConsulting.SbomMark.MSBuild.SbomMarkTask" AssemblyFile="$(_SbomMarkTaskAssembly)" />
+
+  <!--
+    Defaults that depend on the project body. Properties of the project win; both spellings of the Microsoft.Sbom.Targets
+    properties are accepted (decision D10). SbomGenerationPackage* are the names that Microsoft.Sbom.Targets reads;
+    the SBOMPackage* names of the DEMA template are dead and give SBM5011.
+  -->
+  <PropertyGroup>
+    <SbomMarkFormats Condition="'$(SbomMarkFormats)' == ''">CycloneDX;SPDX</SbomMarkFormats>
+    <SbomMarkIncludeBuildDependencies Condition="'$(SbomMarkIncludeBuildDependencies)' == ''">true</SbomMarkIncludeBuildDependencies>
+    <SbomMarkSupplier Condition="'$(SbomMarkSupplier)' == ''">$(SbomGenerationPackageSupplier)</SbomMarkSupplier>
+    <SbomMarkSupplier Condition="'$(SbomMarkSupplier)' == ''">$(SBOMPackageSupplier)</SbomMarkSupplier>
+    <SbomMarkNamespaceBaseUri Condition="'$(SbomMarkNamespaceBaseUri)' == ''">$(SbomGenerationNamespaceBaseUri)</SbomMarkNamespaceBaseUri>
+    <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == '' and ('$(PackAsTool)' == 'true' or '$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">application</SbomMarkSubjectKind>
+    <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == ''">library</SbomMarkSubjectKind>
+    <SbomMarkRandomIdentity Condition="'$(SbomMarkRandomIdentity)' == ''">false</SbomMarkRandomIdentity>
+    <SbomMarkConcludeFromDeclared Condition="'$(SbomMarkConcludeFromDeclared)' == ''">false</SbomMarkConcludeFromDeclared>
+    <SbomMarkEmbedNotices Condition="'$(SbomMarkEmbedNotices)' == ''">false</SbomMarkEmbedNotices>
+    <SbomMarkReportDepth Condition="'$(SbomMarkReportDepth)' == ''">1</SbomMarkReportDepth>
+    <SbomMarkReportGrouping Condition="'$(SbomMarkReportGrouping)' == ''">none</SbomMarkReportGrouping>
+    <SbomMarkReportDependencies Condition="'$(SbomMarkReportDependencies)' == ''">direct</SbomMarkReportDependencies>
+    <SbomMarkReportThirdPartyOnly Condition="'$(SbomMarkReportThirdPartyOnly)' == ''">false</SbomMarkReportThirdPartyOnly>
+    <SbomMarkReportIncludeBuildDependencies Condition="'$(SbomMarkReportIncludeBuildDependencies)' == ''">false</SbomMarkReportIncludeBuildDependencies>
+    <SbomMarkNoticesDepth Condition="'$(SbomMarkNoticesDepth)' == ''">1</SbomMarkNoticesDepth>
+    <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
+  </PropertyGroup>
+
+  <!--
+    Runs after Pack in the build that runs Pack: the project itself, or the outer build of a multi-targeting project.
+    GenerateSBOM=false of Microsoft.Sbom.Targets turns SbomMark off too. A repeated pack with unchanged inputs skips
+    the target; any input change regenerates the SBOMs (decisions D2 and D7).
+  -->
+  <Target Name="SbomMarkGenerate"
+          AfterTargets="Pack"
+          DependsOnTargets="_SbomMarkPrepare"
+          Condition="'$(SbomMarkEnabled)' == 'true' and '$(GenerateSBOM)' != 'false' and '$(IsPackable)' != 'false' and ('$(IsCrossTargetingBuild)' == 'true' or '$(TargetFrameworks)' == '')"
+          Inputs="@(_SbomMarkInput)"
+          Outputs="@(_SbomMarkOutput)">
+    <SbomMarkTask ToolDllPath="$(_SbomMarkToolAssembly)"
+                  Package="%(_SbomMarkPackage.FullPath)"
+                  SettingsFile="$(_SbomMarkSettingsFile)"
+                  AssetsFile="$(ProjectAssetsFile)"
+                  TargetFrameworks="$(_SbomMarkTargetFrameworks)"
+                  RuntimeIdentifier="%(_SbomMarkPackage.RuntimeIdentifier)"
+                  ExtraAssets="@(SbomMarkAssetsFile)"
+                  SidecarDirectory="$(SbomMarkSidecarDirectory)"
+                  ReportFile="%(_SbomMarkPackage.ReportFile)"
+                  NoticesFile="%(_SbomMarkPackage.NoticesFile)" />
+    <Touch Files="$(_SbomMarkStampFile)" AlwaysCreate="true" />
+  </Target>
+
+  <!--
+    Finds the packages and writes the settings file. The inputs of the incremental build are the packages, the assets
+    files, the settings file (which holds every property, the environment values and the tool version) and the task and
+    tool assemblies; the outputs are the stamp and the files that the project asks for.
+  -->
+  <Target Name="_SbomMarkPrepare" DependsOnTargets="_GetOutputItemsFromPack">
+    <PropertyGroup>
+      <_SbomMarkWorkDir>$(NuspecOutputAbsolutePath)</_SbomMarkWorkDir>
+      <_SbomMarkWorkDir Condition="'$(_SbomMarkWorkDir)' == ''">$(MSBuildProjectDirectory)\obj\</_SbomMarkWorkDir>
+      <_SbomMarkWorkDir>$([MSBuild]::EnsureTrailingSlash('$(_SbomMarkWorkDir)'))sbommark\</_SbomMarkWorkDir>
+      <!-- A RID-specific tool packs one package per runtime identifier, in builds that may run at the same time and
+           share the obj folder, so each build keeps its own settings and stamp -->
+      <_SbomMarkWorkDir Condition="'$(RuntimeIdentifier)' != ''">$(_SbomMarkWorkDir)$(RuntimeIdentifier)\</_SbomMarkWorkDir>
+      <_SbomMarkSettingsFile>$(_SbomMarkWorkDir)settings.rsp</_SbomMarkSettingsFile>
+      <_SbomMarkStampFile>$(_SbomMarkWorkDir)generated.stamp</_SbomMarkStampFile>
+      <_SbomMarkTargetFrameworks>$(TargetFrameworks)</_SbomMarkTargetFrameworks>
+      <_SbomMarkTargetFrameworks Condition="'$(_SbomMarkTargetFrameworks)' == ''">$(TargetFramework)</_SbomMarkTargetFrameworks>
+      <_SbomMarkSidecarDirectory Condition="'$(SbomMarkSidecarDirectory)' != ''">$([MSBuild]::EnsureTrailingSlash('$(SbomMarkSidecarDirectory)'))</_SbomMarkSidecarDirectory>
+      <_SbomMarkPrimaryName>$(PackageId).$(PackageVersion)</_SbomMarkPrimaryName>
+      <_SbomMarkExpectedName>$(SbomGenerationPackageName)</_SbomMarkExpectedName>
+      <_SbomMarkExpectedName Condition="'$(_SbomMarkExpectedName)' == ''">$(SBOMPackageName)</_SbomMarkExpectedName>
+      <_SbomMarkExpectedVersion>$(SbomGenerationPackageVersion)</_SbomMarkExpectedVersion>
+      <_SbomMarkExpectedVersion Condition="'$(_SbomMarkExpectedVersion)' == ''">$(SBOMPackageVersion)</_SbomMarkExpectedVersion>
+    </PropertyGroup>
+
+    <!-- The packages that NuGet reports as pack outputs; symbol packages are never touched -->
+    <ItemGroup>
+      <_SbomMarkAllPackage Include="@(_OutputPackItems)"
+                           Condition="'%(Extension)' == '.nupkg' and !$([System.String]::new('%(Filename)').EndsWith('.symbols')) and Exists('%(FullPath)')" />
+    </ItemGroup>
+    <Error Code="SBM5001"
+           Text="The pack of '$(MSBuildProjectName)' reported no .nupkg package that exists, so there is nothing to embed the SBOMs into. Set SbomMarkEnabled to false to turn SbomMark off."
+           Condition="'@(_SbomMarkAllPackage)' == ''" />
+
+    <!-- The report and the notices come from the package named after the project, else from the first package -->
+    <PropertyGroup>
+      <_SbomMarkPrimaryPath>@(_SbomMarkAllPackage->WithMetadataValue('Filename', '$(_SbomMarkPrimaryName)')->'%(FullPath)')</_SbomMarkPrimaryPath>
+      <_SbomMarkPrimaryPath Condition="'$(_SbomMarkPrimaryPath)' == ''">@(_SbomMarkAllPackage->'%(FullPath)')</_SbomMarkPrimaryPath>
+      <_SbomMarkPrimaryPath>$(_SbomMarkPrimaryPath.Split(';')[0])</_SbomMarkPrimaryPath>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SbomMarkPackage Include="@(_SbomMarkAllPackage)">
+        <ReportFile Condition="'%(FullPath)' == '$(_SbomMarkPrimaryPath)'">$(SbomMarkReportFile)</ReportFile>
+        <NoticesFile Condition="'%(FullPath)' == '$(_SbomMarkPrimaryPath)'">$(SbomMarkNoticesFile)</NoticesFile>
+      </_SbomMarkPackage>
+    </ItemGroup>
+
+    <!-- Microsoft.Sbom.Targets in the same project: its entries are kept, but two generators are rarely intended -->
+    <Warning Code="SBM5002"
+             Text="Microsoft.Sbom.Targets is also referenced by '$(MSBuildProjectName)'. SbomMark runs after it and keeps its _manifest/spdx_2.2 entries; remove the Microsoft.Sbom.Targets reference when you migrate."
+             Condition="'@(PackageReference->AnyHaveMetadataValue('Identity', 'Microsoft.Sbom.Targets'))' == 'true' and '$(GenerateSBOM)' == 'true'" />
+
+    <!-- The decoration file is resolved against the project folder; its variables come from the property and the items -->
+    <PropertyGroup>
+      <_SbomMarkDecorationFile Condition="'$(SbomMarkDecorationFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkDecorationFile)'))</_SbomMarkDecorationFile>
+      <_SbomMarkDecorationVariables>$(SbomMarkDecorationVariables);@(SbomMarkDecorationVariable->'%(Identity)=%(Value)')</_SbomMarkDecorationVariables>
+    </PropertyGroup>
+
+    <SbomMarkWriteSettings SettingsFile="$(_SbomMarkSettingsFile)"
+                           Formats="$(SbomMarkFormats)"
+                           Supplier="$(SbomMarkSupplier)"
+                           Author="$(SbomMarkAuthor)"
+                           AuthorUrl="$(SbomMarkAuthorUrl)"
+                           AuthorEmail="$(SbomMarkAuthorEmail)"
+                           ManufacturerUrl="$(SbomMarkManufacturerUrl)"
+                           SubjectKind="$(SbomMarkSubjectKind)"
+                           Timestamp="$(SbomMarkTimestamp)"
+                           DeterministicTimestamp="$(DeterministicTimestamp)"
+                           NamespaceBase="$(SbomMarkNamespaceBaseUri)"
+                           RandomIdentity="$(SbomMarkRandomIdentity)"
+                           IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
+                           ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
+                           PublishedProjects="$(SbomMarkPublishedProjects)"
+                           EmbedNotices="$(SbomMarkEmbedNotices)"
+                           NoticesDepth="$(SbomMarkNoticesDepth)"
+                           ReportDepth="$(SbomMarkReportDepth)"
+                           ReportGrouping="$(SbomMarkReportGrouping)"
+                           ReportDependencies="$(SbomMarkReportDependencies)"
+                           ReportThirdPartyOnly="$(SbomMarkReportThirdPartyOnly)"
+                           ReportIncludeBuildDependencies="$(SbomMarkReportIncludeBuildDependencies)"
+                           Conformance="$(SbomMarkConformance)"
+                           DecorationFile="$(_SbomMarkDecorationFile)"
+                           DecorationVariables="$(_SbomMarkDecorationVariables)"
+                           ExpectedName="$(_SbomMarkExpectedName)"
+                           ExpectedVersion="$(_SbomMarkExpectedVersion)"
+                           DeadPackageName="$(SBOMPackageName)"
+                           DeadPackageVersion="$(SBOMPackageVersion)"
+                           DeadPackageSupplier="$(SBOMPackageSupplier)" />
+
+    <ItemGroup>
+      <_SbomMarkInput Include="@(_SbomMarkPackage)" />
+      <_SbomMarkInput Include="$(ProjectAssetsFile)" Condition="Exists('$(ProjectAssetsFile)')" />
+      <_SbomMarkInput Include="@(SbomMarkAssetsFile)" />
+      <_SbomMarkInput Include="$(_SbomMarkDecorationFile)" Condition="'$(_SbomMarkDecorationFile)' != '' and Exists('$(_SbomMarkDecorationFile)')" />
+      <_SbomMarkInput Include="$(_SbomMarkSettingsFile)" />
+      <_SbomMarkInput Include="$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)" />
+
+      <_SbomMarkOutput Include="$(_SbomMarkStampFile)" />
+      <_SbomMarkOutput Include="@(_SbomMarkPackage->'$(_SbomMarkSidecarDirectory)%(Filename).cdx.json')"
+                       Condition="'$(_SbomMarkSidecarDirectory)' != '' and $(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
+      <_SbomMarkOutput Include="@(_SbomMarkPackage->'$(_SbomMarkSidecarDirectory)%(Filename).spdx.json')"
+                       Condition="'$(_SbomMarkSidecarDirectory)' != '' and $(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+      <_SbomMarkOutput Include="$(SbomMarkReportFile)" Condition="'$(SbomMarkReportFile)' != ''" />
+      <_SbomMarkOutput Include="$(SbomMarkNoticesFile)" Condition="'$(SbomMarkNoticesFile)' != ''" />
+    </ItemGroup>
+  </Target>
+</Project>

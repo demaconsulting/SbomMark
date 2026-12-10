@@ -39,7 +39,8 @@ SbomMark provides:
 - 🧾 **CycloneDX and SPDX**: Writes CycloneDX 1.6 and SPDX 2.3 JSON natively from one model, never by conversion
 - 📥 **Reads Other Tools' SBOMs**: Loads CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3, detecting the format by content
 - 🔁 **Deterministic Output**: The same content gives byte-identical SBOMs on every operating system
-- 🏗️ **SBOMs at Pack Time** (*planned*): Reference the MSBuild package and `dotnet pack` generates and embeds the SBOMs
+- 🏗️ **SBOMs at Pack Time**: Reference the MSBuild package and `dotnet pack` generates the SBOMs and embeds them in the
+  package, with the dependency report and the third-party notices on request
 - 🧭 **Standard Options**: Handles `--version`, `--help`, `--silent`, `--log`, and `--depth` out of the box
 - 💡 **Built-in Help**: `sbommark help` serves help cards with runnable examples
 - 🔍 **Help Search**: Finds topics with `help --search` and prints one example with `--example`

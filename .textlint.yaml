@@ -96,6 +96,13 @@ words:
   - osmfeula
   # The test-only JSON Schema engine (package NJsonSchema; its artifact files are named njsonschema)
   - njsonschema
+  # Names in the package tests of the MSBuild extension: the Newtonsoft.Json package that a fixture references, the
+  # runtimeconfig.json file of a published tool, the apphost pack that a tool fixture restores, and the MSBuild switch
+  # -warnaserror that turns a warning code into an error
+  - Newtonsoft
+  - runtimeconfig
+  - apphost
+  - warnaserror
   # SPDX 2.3 JSON property names (revieweds, seeAlsos) and the members of SbomMark's SPDX JSON types that hold them
   - Revieweds
   - Alsos

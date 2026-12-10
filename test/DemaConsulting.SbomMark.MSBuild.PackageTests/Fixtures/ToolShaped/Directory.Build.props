@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- Shared settings of the tool-shaped fixture, a repository with several projects that reference each other
+       (decision D28): one internal library that is never published, one published library, and a tool that bundles
+       both. All three use the same version, as the projects of one release do. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>2.0.0</Version>
+    <Authors>Sample Authors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://example.org/toolshaped</PackageProjectUrl>
+  </PropertyGroup>
+
+</Project>

@@ -2,48 +2,69 @@
 
 ### Purpose
 
-`SbomMarkTask` is the MSBuild task that generates and embeds the SBOMs of the packages that `dotnet pack` produces.
-The designed task is a `ToolTask` that runs the bundled `sbommark` tool out of process. In the scaffold it reports that
-SBOM generation is not implemented yet, which proves that the package loads the task and the core library; PR 6 (see
-the roadmap) replaces that behavior with the design below, and revises the unit requirements with it.
+The `SbomMarkTask` unit is the pair of MSBuild tasks that generate and embed the SBOMs of the packages that
+`dotnet pack` produces. `SbomMarkWriteSettings` writes the settings file of the tool and reports the dead properties;
+`SbomMarkTask`, a `ToolTask`, runs the bundled `sbommark` tool out of process for one package. The targets in
+`buildCommon/` call them (see *SbomMarkMsbuild*); neither task references the core library.
 
 ### Data Model
 
-The scaffold task derives from `Microsoft.Build.Utilities.Task` and has one input:
+**SbomMarkWriteSettings** derives from `Microsoft.Build.Utilities.Task`. Its inputs are strings, one per SbomMark
+property, so that an empty property needs no special case:
 
-- `ProjectName` (`string`, required): the name of the project whose SBOMs are generated.
+- `SettingsFile` (required) and the settings `Formats`, `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`,
+  `ManufacturerUrl`, `SubjectKind`, `Timestamp`, `DeterministicTimestamp`, `NamespaceBase`, `RandomIdentity`,
+  `IncludeBuildDependencies`, `ConcludeFromDeclared`, `PublishedProjects`, `EmbedNotices` and `NoticesDepth`;
+- the report settings `ReportDepth`, `ReportGrouping`, `ReportDependencies`, `ReportThirdPartyOnly` and
+  `ReportIncludeBuildDependencies`;
+- the cross-check values `ExpectedName` and `ExpectedVersion`, and the dead properties `DeadPackageName`,
+  `DeadPackageVersion` and `DeadPackageSupplier`.
 
-The designed task derives from `Microsoft.Build.Utilities.ToolTask` (`netstandard2.0`). Its inputs are the path of the
-`.nupkg`, the path of the settings file, the path of the response file, and the path of the bundled tool assembly. All
-other settings reach the tool through the response file, so the task has no property per SbomMark setting.
+**SbomMarkTask** derives from `Microsoft.Build.Utilities.ToolTask` (`netstandard2.0`). Its inputs are `ToolDllPath`,
+`Package` and `SettingsFile` (required), `AssetsFile`, `TargetFrameworks`, `RuntimeIdentifier`, `ExtraAssets` (items
+with `TargetFramework` and `RuntimeIdentifier` metadata), `SidecarDirectory`, `ReportFile`, `NoticesFile` and
+`DotNetHostPath`. Everything else reaches the tool through the settings file.
 
 ### Key Methods
 
-**Execute** (scaffold): writes the message `SbomMark {version}: SBOM generation for '{project}' is not implemented
-yet.` to the build log at high importance, where `{version}` is `SbomMarkLibrary.Version`, and returns
-`true`.
+**SbomMarkWriteSettings.Execute**: reports each dead `SBOMPackage*` property that is not blank as the warning SBM5011,
+which names the property that Microsoft.Sbom.Targets does read, and writes the settings file. The file has three
+comment lines (the version of the task assembly, which is the package version, and the effective `SOURCE_DATE_EPOCH`)
+and then one command-line argument per line in a fixed order, the response file format of the tool. The file is written,
+with its folder, only when it does not exist or its content differs, so its time stamp stays an input of the incremental
+build. A file that cannot be written is the error SBM5005. `Formats` maps to `--format` (`all` for both formats, the
+single format, or the text as written when it is not a known format, which the tool then reports); a supplier loses its
+`Organization:` or `Person:` prefix; `IncludeBuildDependencies=false` becomes `--build-dependencies exclude`.
 
-**Execute** (designed): runs the tool for each non-symbol package. The tool path is `DOTNET_HOST_PATH`, otherwise
-`dotnet` on `PATH`; a missing `dotnet` is SBM5004. The arguments go in a response file, and the tool prints
-MSBuild canonical diagnostics (`--msbuild-diagnostics`), which `ToolTask` logs with their codes. A tool failure is
-SBM5005.
+**SbomMarkTask.Execute**: finds the `dotnet` host (the `DotNetHostPath` override, `DOTNET_HOST_PATH`, `DOTNET_ROOT`,
+then `PATH`); none is the error SBM5004. Otherwise it runs
+`dotnet {ToolDllPath} generate --nupkg {Package} --embed --msbuild-diagnostics --assets ... --output ... --report-file
+... --notices-file ... @{SettingsFile}`, with each argument quoted when it has blanks, quotes or semicolons. The
+`--assets` value of the project is `{AssetsFile};tfm={TargetFrameworks joined by commas}[;rid={RuntimeIdentifier}]`,
+and each extra assets item adds one with its own metadata.
 
-**Cancel** (designed): kills the process tree of the tool. The tool's temporary-file cleanup guarantees that the
-original package is intact (decision D19).
+**SbomMarkTask output handling**: the tool prints its diagnostics as `SbomMark : {severity} {code}: {message}`, which
+`ToolTask` logs as an MSBuild warning or error with the code. A line that starts with `Error:` is an error of the tool
+without a code (a bad argument, a file problem) and is logged as SBM5005. When the tool exits with a non-zero code and
+logged no error, the task logs SBM5005 with the exit code.
+
+**SbomMarkTask.Cancel**: the `ToolTask` base class ends the tool process. The tool's own cleanup of its temporary file
+cannot run then, so the next run removes it (SBM5010), and the original package is intact in every case (decision D19).
 
 ### Error Handling
 
-The scaffold task cannot fail; MSBuild reports a missing `ProjectName` before the task runs. The designed task
-reports a missing `dotnet` (SBM5004) and a failed tool run (SBM5005) as errors, and logs every diagnostic that the tool
-prints with its own code and severity. Library exceptions never reach MSBuild because the tool process isolates them.
+`SbomMarkWriteSettings` fails only when the file cannot be written. `SbomMarkTask` reports a missing `dotnet` host
+(SBM5004) and a failed tool run (SBM5005) as errors, and logs every diagnostic that the tool prints with its own code
+and severity, so the usual warning controls apply. Library exceptions never reach MSBuild because the tool process
+isolates them.
 
 ### Dependencies
 
-- `SbomMarkLibrary` (SbomMarkCore), for the core library version in the scaffold.
-- `Microsoft.Build.Utilities.Task`, for the task base class and its logging helper (the designed task uses
-  `Microsoft.Build.Utilities.ToolTask`).
-- The bundled `sbommark` tool (SbomMarkTool), in the designed task.
+- `Microsoft.Build.Utilities.Task` and `Microsoft.Build.Utilities.ToolTask`, for the base classes and the logging
+  helpers.
+- The bundled `sbommark` tool (SbomMarkTool), run through the `dotnet` host.
 
 ### Callers
 
-- The `SbomMarkGenerate` target in `DemaConsulting.SbomMark.MSBuild.targets`.
+- The targets `_SbomMarkPrepare` (the settings task) and `SbomMarkGenerate` (the tool task) in
+  `buildCommon/DemaConsulting.SbomMark.MSBuild.targets`.

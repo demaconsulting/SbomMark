@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Internal library that the tool bundles and that is never published: a first-party component of the tool SBOM
+       with no NuGet identity (decision D28) -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

@@ -16,9 +16,9 @@ package SbomMarkCore {
      * SbomMarkCore is the core library (package DemaConsulting.SbomMark): the engine that SbomMarkMsbuild and
      * SbomMarkTool share, and that other tools can embed. It exposes capabilities through a minimal public API
      * and is organized into eight subsystems (Api, Model, Formats, Generation, Decoration, Packaging,
-     * Conformance, and Reporting). Api, Model, Formats, Generation and Reporting are implemented (documents,
-     * formats, generation of the SBOM of a NuGet package, and the Markdown dependency report and notices); the
-     * others are designed for later pull requests. The scaffold's placeholder SbomMarkLibrary unit stays until the
+     * Conformance, and Reporting). Api, Model, Formats, Generation, Reporting and the embedding unit of
+     * Packaging are implemented (documents, formats, generation of the SBOM of a NuGet package, the Markdown
+     * dependency report and notices, and embedding into a package); the others are designed for later pull requests. The scaffold's placeholder SbomMarkLibrary unit stays until the
      * core library implementation replaces it.
      */
 
@@ -26,7 +26,7 @@ package SbomMarkCore {
         doc /* The SbomMarkCore system as a whole. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/CorpusModels.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/TestSupport.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/CorpusModels.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/TestSupport.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingSystemTests.cs");
             designFiles = ("docs/design/sbom-mark-core.md");
             verificationFiles = ("docs/verification/sbom-mark-core.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core.yaml");

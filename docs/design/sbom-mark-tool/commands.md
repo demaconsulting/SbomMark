@@ -8,13 +8,14 @@ The `Commands` subsystem holds the SBOM commands of the tool: `generate`, `check
 (`decorate`, `merge` and `diff` are later). Each command parses its options from the `Context`, calls the public API
 of SbomMarkCore, writes its results and reports the diagnostics that the API returns. A command contains no SBOM logic
 of its own, so the MSBuild extension, the tool and other embedders get the same behavior from one engine. The
-subsystem is implemented from PR 5 to PR 9 (see the roadmap); `generate` (for a `.nupkg`), `report` and `check` exist.
+subsystem is implemented from PR 5 to PR 9 (see the roadmap); `generate` (for a `.nupkg`, with embedding), `report`
+and `check` exist.
 
-The subsystem contains three units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5),
-`ReportCommand` (`report`, PR 5) and `CheckCommand` (`check`, PR 8; see *CheckCommand Design*), which have their own
-design files. Planned are `VerifyCommand` (PR 9) and `ExtractCommand` (PR 9), and the later stages of `generate`
-(`--embed`, `--embed-notices` and the report files in PR 6; folder and project in PR 9). Until they are implemented,
-their design is documented here and the units get their own design files in the implementing PRs.
+The subsystem contains three units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5, and the
+embedding and the report files, PR 6), `ReportCommand` (`report`, PR 5) and `CheckCommand` (`check`, PR 8; see
+*CheckCommand Design*), which have their own design files. Planned are `VerifyCommand` (PR 9) and `ExtractCommand`
+(PR 9), and the later stages of `generate` (folder and project in PR 9). Until they are implemented, their design is
+documented here and the units get their own design files in the implementing PRs.
 
 ### Interfaces
 
@@ -43,12 +44,15 @@ holds only the Markdown. A command prints no banner.
   `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
   `--notices-file <md>` (these write the dependency report and the notices from the generated SBOM; the report options
   of `report` below also apply, as `--report-*` options) and `--msbuild-diagnostics`.
-- *Stages*: `--nupkg` with loose files in PR 5 (implemented), `--decoration` and `--variable` in PR 7 (implemented),
-  `--embed`, `--embed-notices`, `--report-file` and `--notices-file` in PR 6, `--folder` and `--project` in PR 9.
-  Until a stage is
+- *Stages*: `--nupkg` with loose files in PR 5 (implemented), `--embed`, `--embed-notices`, `--report-file`,
+  `--notices-file` and the options `--report-group`, `--report-dependencies`, `--report-third-party-only`,
+  `--report-build-dependencies` and `--notices-depth` in PR 6 (implemented; the global `--depth` is the report depth,
+  and `--expected-name` and `--expected-version` carry the legacy identity that is cross-checked, SBM5003),
+  `--decoration` and `--variable` in PR 7 (implemented), `--folder` and `--project` in PR 9. Until a stage is
   implemented its options are rejected as unsupported arguments.
 - *Output*: `{output}/{package file name without .nupkg}.cdx.json` and `.spdx.json`; the default `--output` is the
-  current folder. See *GenerateCommand*.
+  current folder, and with `--embed` there are no sidecar files unless `--output` is given (they are byte copies of the
+  embedded SBOMs, written after the embedding succeeded). See *GenerateCommand*.
 
 **extract**: writes the embedded SBOMs of a final, possibly signed, package as standalone files.
 

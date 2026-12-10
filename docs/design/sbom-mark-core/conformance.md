@@ -15,8 +15,9 @@ caller supplies, and the end of the generation pipeline, which evaluates the pro
 and reports the findings as build warnings. Both use the same rules [D22]. `SbomDocument.Check` and the `check` command
 are implemented (PR 8). The generation-time call, `RuleEngine.EvaluateForGeneration`, is made by
 `SbomGenerator.Generate` after the model is complete, and its warnings are part of the diagnostics of the generation
-result, which the `generate` command prints. The MSBuild extension surfaces those diagnostics as build warnings (the
-MSBuild PR; the requirement `SbomMarkMsbuild-System-ConformanceDiagnostics` moves in with it).
+result, which the `generate` command prints. The MSBuild extension surfaces those diagnostics as build warnings, one per
+failed rule, and its `SbomMarkConformance` property chooses the profiles (requirement
+`SbomMarkMsbuild-System-ConformanceDiagnostics`).
 
 The subsystem holds these units: `RuleEngine`, the three profiles (`NtiaProfile`, `CisaProfile` and `BsiProfile`) and
 `LicensePolicy`. `Conformance` is one of the two subsystems that reference YamlDotNet (the other is *Decoration*), for

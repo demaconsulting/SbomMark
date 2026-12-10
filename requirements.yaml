@@ -52,6 +52,8 @@ includes:
   - docs/reqstream/sbom-mark-core/conformance/cisa-profile.yaml
   - docs/reqstream/sbom-mark-core/conformance/bsi-profile.yaml
   - docs/reqstream/sbom-mark-core/conformance/license-policy.yaml
+  - docs/reqstream/sbom-mark-core/packaging.yaml
+  - docs/reqstream/sbom-mark-core/packaging/nupkg-embedder.yaml
   - docs/reqstream/sbom-mark-msbuild.yaml
   - docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml
   - docs/reqstream/sbom-mark-tool.yaml

@@ -18,17 +18,21 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Runtime.InteropServices;
+using System.Text;
 using DemaConsulting.SbomMark.Tool.Cli;
 using DemaConsulting.SbomMark.Tool.Utilities;
 
 namespace DemaConsulting.SbomMark.Tool.Commands;
 
 /// <summary>
-///     The <c>generate</c> command: writes the CycloneDX and SPDX SBOMs of a <c>.nupkg</c> package.
+///     The <c>generate</c> command: writes the CycloneDX and SPDX SBOMs of a <c>.nupkg</c> package, or embeds them
+///     into it.
 /// </summary>
 /// <remarks>
-///     A thin caller of <see cref="SbomGenerator"/>: it reads the options from the <see cref="Context"/>, builds
-///     the generation options, writes the documents and reports the diagnostics. It holds no SBOM logic.
+///     A thin caller of <see cref="SbomGenerator"/> and <see cref="NupkgSbom"/>: it reads the options from the
+///     <see cref="Context"/>, builds the generation options, writes or embeds the documents and reports the
+///     diagnostics. It holds no SBOM logic.
 ///     Stateless and thread-safe.
 /// </remarks>
 internal static class GenerateCommand
@@ -75,9 +79,19 @@ internal static class GenerateCommand
             context.WriteFailure(ex);
             return;
         }
+        var embed = context.HasFlag("--embed");
+        if (context.HasFlag("--embed-notices") && !embed)
+        {
+            throw new ArgumentException("--embed-notices requires --embed");
+        }
+
+        var documents = ParseDocumentOptions(context);
+
         var options = new SbomGenerationOptions
         {
             PackagePath = nupkg,
+            ExpectedName = context.GetOption("--expected-name"),
+            ExpectedVersion = context.GetOption("--expected-version"),
             SubjectKind = context.GetOption("--kind"),
             Supplier = context.GetOption("--supplier"),
             Author = context.GetOption("--author"),
@@ -95,7 +109,7 @@ internal static class GenerateCommand
             Decoration = decoration,
             ConformanceProfiles = ParseConformance(context.GetOption("--conformance"))
         };
-        var outputFolder = context.GetOption("--output") ?? ".";
+        var outputFolder = context.GetOption("--output") ?? (embed ? null : ".");
 
         // Generate; an error diagnostic is thrown and ends the command
         SbomGenerationResult result;
@@ -114,7 +128,21 @@ internal static class GenerateCommand
             context.WriteDiagnostic(diagnostic);
         }
 
+        // Embed into the package first, so that no sidecar describes a package that was not changed
+        if (embed && !Embed(context, nupkg, result.Document, formats, documents.Notices))
+        {
+            return;
+        }
+
+        // Write the documents that the build includes, from the same document that was embedded
+        WriteDocuments(context, result.Document, documents);
+
         // Write one file per format, named after the package file
+        if (outputFolder == null)
+        {
+            return;
+        }
+
         var baseName = Path.GetFileNameWithoutExtension(nupkg);
         foreach (var format in formats)
         {
@@ -159,6 +187,158 @@ internal static class GenerateCommand
         }
 
         return SbomDecoration.Load(path, variables);
+    }
+
+    /// <summary>
+    ///     Reads and checks the options of the generated documents.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <returns>The options, checked before any work is done.</returns>
+    /// <remarks>
+    ///     The report uses the global <c>--depth</c> and the <c>--report-*</c> options, the notices, whether written to a
+    ///     file or embedded, use <c>--notices-depth</c>.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Thrown when an option has an invalid value.</exception>
+    private static DocumentOptions ParseDocumentOptions(Context context)
+    {
+        var notices = new SbomNoticesOptions { Depth = ParseDepth(context.GetOption("--notices-depth")) };
+        var report = new SbomReportOptions
+        {
+            Depth = context.HeadingDepth,
+            GroupBy = ReportCommand.ParseGrouping(context.GetOption("--report-group")),
+            ThirdPartyOnly = context.HasFlag("--report-third-party-only"),
+            Dependencies = ReportCommand.ParseDependencies(context.GetOption("--report-dependencies")),
+            IncludeBuildDependencies = context.HasFlag("--report-build-dependencies")
+        };
+        return new DocumentOptions(context.GetOption("--report-file"), context.GetOption("--notices-file"), report, notices);
+    }
+
+    /// <summary>
+    ///     Writes the dependency report and the third-party notices to the files that were asked for.
+    /// </summary>
+    /// <param name="context">The context that receives the output.</param>
+    /// <param name="document">The document of the package.</param>
+    /// <param name="documents">The checked options of the documents.</param>
+    /// <remarks>Both files are written as UTF-8 without a byte order mark and with LF line endings.</remarks>
+    private static void WriteDocuments(Context context, SbomDocument document, DocumentOptions documents)
+    {
+        if (documents.ReportFile != null)
+        {
+            WriteText(context, documents.ReportFile, writer => document.WriteDependencyReport(writer, documents.Report));
+        }
+
+        if (documents.NoticesFile != null)
+        {
+            WriteText(context, documents.NoticesFile, writer => document.WriteThirdPartyNotices(writer, documents.Notices));
+        }
+    }
+
+    /// <summary>
+    ///     The checked options of the generated documents.
+    /// </summary>
+    /// <param name="ReportFile">The report file, or null.</param>
+    /// <param name="NoticesFile">The notices file, or null.</param>
+    /// <param name="Report">The options of the report.</param>
+    /// <param name="Notices">The options of the notices.</param>
+    private sealed record DocumentOptions(string? ReportFile, string? NoticesFile, SbomReportOptions Report, SbomNoticesOptions Notices);
+
+    /// <summary>
+    ///     Writes a generated text to a file, creating its folder.
+    /// </summary>
+    /// <param name="context">The context that receives the output.</param>
+    /// <param name="path">The file path.</param>
+    /// <param name="write">Writes the text.</param>
+    private static void WriteText(Context context, string path, Action<TextWriter> write)
+    {
+        using var writer = new StringWriter { NewLine = "\n" };
+        write(writer);
+        PathHelpers.CreateParentDirectory(path);
+        File.WriteAllText(path, writer.ToString(), new UTF8Encoding(false));
+        context.WriteLine($"Wrote {path}");
+    }
+
+    /// <summary>
+    ///     Parses the value of <c>--notices-depth</c>.
+    /// </summary>
+    /// <param name="value">The value, or null for the default.</param>
+    /// <returns>The heading depth, 1 to 6.</returns>
+    /// <exception cref="ArgumentException">Thrown when the value is not an integer from 1 to 6.</exception>
+    private static int ParseDepth(string? value)
+    {
+        if (value == null)
+        {
+            return 1;
+        }
+
+        if (int.TryParse(value, out var depth) && depth is >= 1 and <= 6)
+        {
+            return depth;
+        }
+
+        throw new ArgumentException($"--notices-depth requires an integer between 1 and 6, not '{value}'");
+    }
+
+    /// <summary>
+    ///     Embeds the SBOMs, and when asked the notices, into the package.
+    /// </summary>
+    /// <param name="context">The context that holds the options and receives the output.</param>
+    /// <param name="nupkg">The package path.</param>
+    /// <param name="document">The document of the package.</param>
+    /// <param name="formats">The formats to embed.</param>
+    /// <param name="notices">The options of the notices to embed when <c>--embed-notices</c> is given.</param>
+    /// <returns><see langword="true"/> when the package was changed; otherwise <see langword="false"/>.</returns>
+    /// <remarks>
+    ///     Ctrl+C and SIGTERM cancel the embedding, which leaves the package intact and removes the temporary file
+    ///     (decision D19). A process that is killed cannot clean up, so the next run removes its leftovers.
+    /// </remarks>
+    private static bool Embed(Context context, string nupkg, SbomDocument document, SbomFormat[] formats, SbomNoticesOptions notices)
+    {
+        using var cancellation = new CancellationTokenSource();
+        ConsoleCancelEventHandler onCancelKey = (_, e) =>
+        {
+            e.Cancel = true;
+            cancellation.Cancel();
+        };
+        Console.CancelKeyPress += onCancelKey;
+        using var termination = PosixSignalRegistration.Create(PosixSignal.SIGTERM, signal =>
+        {
+            signal.Cancel = true;
+            cancellation.Cancel();
+        });
+
+        try
+        {
+            var diagnostics = NupkgSbom.Embed(
+                nupkg,
+                document,
+                new SbomEmbedOptions
+                {
+                    Formats = formats,
+                    Notices = context.HasFlag("--embed-notices") ? notices : null,
+                    CancellationToken = cancellation.Token
+                });
+            foreach (var diagnostic in diagnostics)
+            {
+                context.WriteDiagnostic(diagnostic);
+            }
+
+            context.WriteLine($"Embedded the SBOMs into {nupkg}");
+            return true;
+        }
+        catch (SbomException ex)
+        {
+            context.WriteFailure(ex);
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            context.WriteError("The embedding was cancelled; the package is unchanged.");
+            return false;
+        }
+        finally
+        {
+            Console.CancelKeyPress -= onCancelKey;
+        }
     }
 
     /// <summary>

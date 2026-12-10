@@ -19,36 +19,310 @@
 // SOFTWARE.
 
 using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
 
 namespace DemaConsulting.SbomMark.MSBuild;
 
 /// <summary>
-///     MSBuild task that generates the software bills of materials of a project during <c>dotnet pack</c>.
+///     MSBuild task that generates the SBOMs of one produced package and embeds them into it, by running the bundled
+///     SbomMark tool out of process: <c>dotnet SbomMark.Tool.dll generate --embed</c>.
 /// </summary>
 /// <remarks>
-///     This is the scaffold's placeholder task. It proves that the package loads the task and the core library
-///     from <c>tools/netstandard2.0/</c> and reports that SBOM generation is not implemented yet. It calls the
-///     core library through its public API only.
+///     The tool runs in its own process because loading System.Text.Json and its dependencies into the .NET
+///     Framework MSBuild of Visual Studio is the version conflict to avoid (decision D9). The tool prints its
+///     diagnostics in the MSBuild canonical format, which this task logs as warnings and errors with their SBM codes.
+///     Canceling the build ends the tool process; the tool's atomic embedding leaves the package intact either way
+///     (decision D19).
 /// </remarks>
-public sealed class SbomMarkTask : Microsoft.Build.Utilities.Task
+public sealed class SbomMarkTask : ToolTask
 {
     /// <summary>
-    ///     Gets or sets the name of the project whose SBOMs are generated.
+    ///     The prefix of the lines that the tool prints for an error that it did not give a code.
     /// </summary>
-    [Required]
-    public string ProjectName { get; set; } = string.Empty;
+    private const string ToolErrorPrefix = "Error:";
 
     /// <summary>
-    ///     Reports that SBOM generation for the project is not implemented yet.
+    ///     Gets or sets the path of the tool assembly, <c>DemaConsulting.SbomMark.Tool.dll</c>.
     /// </summary>
-    /// <returns><see langword="true"/>, because the placeholder task cannot fail.</returns>
+    [Required]
+    public string ToolDllPath { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets or sets the path of the package to generate the SBOMs for and embed them into.
+    /// </summary>
+    [Required]
+    public string Package { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets or sets the path of the settings file that <see cref="SbomMarkWriteSettings"/> wrote.
+    /// </summary>
+    [Required]
+    public string SettingsFile { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets or sets the path of the <c>project.assets.json</c> of the project.
+    /// </summary>
+    public string? AssetsFile { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the target frameworks that the assets file is bound to, separated by semicolons.
+    /// </summary>
+    public string? TargetFrameworks { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the runtime identifier that the assets file is bound to for this package, or empty.
+    /// </summary>
+    public string? RuntimeIdentifier { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the additional assets files; each carries <c>TargetFramework</c> and optionally
+    ///     <c>RuntimeIdentifier</c> metadata.
+    /// </summary>
+    public ITaskItem[] ExtraAssets { get; set; } = [];
+
+    /// <summary>
+    ///     Gets or sets the folder that receives byte copies of the embedded SBOMs, or empty.
+    /// </summary>
+    public string? SidecarDirectory { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the file that receives the Markdown dependency report, or empty.
+    /// </summary>
+    public string? ReportFile { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the file that receives the third-party notices, or empty.
+    /// </summary>
+    public string? NoticesFile { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the path of the <c>dotnet</c> host, or empty to find it.
+    /// </summary>
+    public string? DotNetHostPath { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the function that reads an environment variable; the tests replace it.
+    /// </summary>
+    internal Func<string, string?> GetEnvironmentVariable { get; set; } = Environment.GetEnvironmentVariable;
+
+    /// <inheritdoc />
+    protected override string ToolName => Path.DirectorySeparatorChar == '\\' ? "dotnet.exe" : "dotnet";
+
+    /// <inheritdoc />
+    protected override MessageImportance StandardOutputLoggingImportance => MessageImportance.Normal;
+
+    /// <inheritdoc />
+    protected override MessageImportance StandardErrorLoggingImportance => MessageImportance.Normal;
+
+    /// <summary>
+    ///     Runs the tool, or reports that the <c>dotnet</c> host was not found (SBM5004).
+    /// </summary>
+    /// <returns><see langword="true"/> when the tool succeeded.</returns>
     public override bool Execute()
     {
-        Log.LogMessage(
-            MessageImportance.High,
-            "SbomMark {0}: SBOM generation for '{1}' is not implemented yet.",
-            SbomMarkLibrary.Version,
-            ProjectName);
+        if (ResolveHost() == null)
+        {
+            Log.LogError(
+                null,
+                "SBM5004",
+                null,
+                null,
+                0,
+                0,
+                0,
+                0,
+                "The dotnet host that runs the SbomMark tool was not found. Install the .NET 10 runtime or set DOTNET_HOST_PATH.");
+            return false;
+        }
+
+        return base.Execute();
+    }
+
+    /// <summary>
+    ///     Builds the command line that the tool receives after the tool assembly.
+    /// </summary>
+    /// <returns>The arguments, one per element, before quoting.</returns>
+    internal IReadOnlyList<string> BuildToolArguments()
+    {
+        var arguments = new List<string> { "generate", "--nupkg", Package, "--embed", "--msbuild-diagnostics" };
+        AddAssets(arguments, AssetsFile, TargetFrameworks, RuntimeIdentifier);
+        foreach (var item in ExtraAssets)
+        {
+            AddAssets(arguments, item.ItemSpec, item.GetMetadata("TargetFramework"), item.GetMetadata("RuntimeIdentifier"));
+        }
+
+        AddOption(arguments, "--output", SidecarDirectory);
+        AddOption(arguments, "--report-file", ReportFile);
+        AddOption(arguments, "--notices-file", NoticesFile);
+        arguments.Add("@" + SettingsFile);
+        return arguments;
+    }
+
+    /// <inheritdoc />
+    protected override string GenerateFullPathToTool() => ResolveHost() ?? ToolName;
+
+    /// <inheritdoc />
+    protected override string GenerateCommandLineCommands() => CreateCommandLine();
+
+    /// <summary>
+    ///     Builds the command line that follows the <c>dotnet</c> host: the quoted tool assembly and the arguments.
+    /// </summary>
+    /// <returns>The command line.</returns>
+    internal string CreateCommandLine()
+    {
+        var builder = new CommandLineBuilder();
+        builder.AppendFileNameIfNotNull(ToolDllPath);
+        foreach (var argument in BuildToolArguments())
+        {
+            builder.AppendTextUnquoted(" ");
+            builder.AppendTextUnquoted(Quote(argument));
+        }
+
+        return builder.ToString();
+    }
+
+    /// <inheritdoc />
+    protected override void LogEventsFromTextOutput(string singleLine, MessageImportance messageImportance)
+    {
+        if (!TryLogToolError(singleLine))
+        {
+            base.LogEventsFromTextOutput(singleLine, messageImportance);
+        }
+    }
+
+    /// <summary>
+    ///     Logs a line that the tool printed for an error that it gave no code, such as a bad argument or a file
+    ///     problem, as the error SBM5005.
+    /// </summary>
+    /// <param name="line">The output line.</param>
+    /// <returns><see langword="true"/> when the line was such an error and was logged.</returns>
+    internal bool TryLogToolError(string line)
+    {
+        if (!line.StartsWith(ToolErrorPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        Log.LogError(null, "SBM5005", null, null, 0, 0, 0, 0, line.Substring(ToolErrorPrefix.Length).Trim());
         return true;
+    }
+
+    /// <inheritdoc />
+    protected override bool HandleTaskExecutionErrors() => ReportToolFailure();
+
+    /// <summary>
+    ///     Reports that the tool failed, unless the errors that it printed are in the log already.
+    /// </summary>
+    /// <returns>Always <see langword="false"/>, the result of a failed task.</returns>
+    internal bool ReportToolFailure()
+    {
+        if (!Log.HasLoggedErrors)
+        {
+            Log.LogError(null, "SBM5005", null, Package, 0, 0, 0, 0, "The SbomMark tool failed with exit code {0}.", ExitCode);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Finds the <c>dotnet</c> host: the override, <c>DOTNET_HOST_PATH</c> (set by the .NET SDK), then the
+    ///     <c>PATH</c> and <c>DOTNET_ROOT</c>.
+    /// </summary>
+    /// <returns>The path of the host, or null when none was found.</returns>
+    internal string? ResolveHost()
+    {
+        var candidates = new List<string?> { DotNetHostPath, GetEnvironmentVariable("DOTNET_HOST_PATH") };
+        var root = GetEnvironmentVariable("DOTNET_ROOT");
+        if (!string.IsNullOrEmpty(root))
+        {
+            candidates.Add(Path.Combine(root, ToolName));
+        }
+
+        candidates.AddRange(
+            (GetEnvironmentVariable("PATH") ?? string.Empty)
+            .Split(Path.PathSeparator)
+            .Where(directory => directory.Length > 0)
+            .Select(directory => Path.Combine(directory.Trim('"'), ToolName)));
+        return candidates.FirstOrDefault(path => !string.IsNullOrEmpty(path) && File.Exists(path));
+    }
+
+    /// <summary>
+    ///     Adds an <c>--assets</c> option for an assets file.
+    /// </summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="file">The assets file, or empty.</param>
+    /// <param name="targetFrameworks">The target frameworks, separated by semicolons.</param>
+    /// <param name="runtimeIdentifier">The runtime identifier, or empty.</param>
+    private static void AddAssets(List<string> arguments, string? file, string? targetFrameworks, string? runtimeIdentifier)
+    {
+        if (string.IsNullOrWhiteSpace(file))
+        {
+            return;
+        }
+
+        var frameworks = string.Join(
+            ",",
+            (targetFrameworks ?? string.Empty).Split(';', ',').Select(f => f.Trim()).Where(f => f.Length > 0));
+        var spec = file!.Trim() + (frameworks.Length > 0 ? ";tfm=" + frameworks : string.Empty);
+        if (!string.IsNullOrWhiteSpace(runtimeIdentifier))
+        {
+            spec += ";rid=" + runtimeIdentifier!.Trim();
+        }
+
+        arguments.Add("--assets");
+        arguments.Add(spec);
+    }
+
+    /// <summary>
+    ///     Adds an option and its value when the value is not empty.
+    /// </summary>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="option">The option name.</param>
+    /// <param name="value">The value, or null.</param>
+    private static void AddOption(List<string> arguments, string option, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            arguments.Add(option);
+            arguments.Add(value!.Trim());
+        }
+    }
+
+    /// <summary>
+    ///     Quotes an argument for the command line when it has blanks, quotes or semicolons.
+    /// </summary>
+    /// <param name="argument">The argument.</param>
+    /// <returns>The argument as the command line carries it.</returns>
+    internal static string Quote(string argument)
+    {
+        if (argument.Length > 0 && argument.IndexOfAny([' ', '\t', '"', ';']) < 0)
+        {
+            return argument;
+        }
+
+        // A backslash run before a quote or the end doubles, as the C runtime of the tool process expects
+        var builder = new System.Text.StringBuilder("\"");
+        var backslashes = 0;
+        foreach (var c in argument)
+        {
+            if (c == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+
+            if (c == '"')
+            {
+                builder.Append('\\', (backslashes * 2) + 1).Append('"');
+            }
+            else
+            {
+                builder.Append('\\', backslashes).Append(c);
+            }
+
+            backslashes = 0;
+        }
+
+        return builder.Append('\\', backslashes * 2).Append('"').ToString();
     }
 }

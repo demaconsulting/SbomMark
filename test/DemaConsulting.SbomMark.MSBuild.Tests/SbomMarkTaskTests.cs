@@ -18,8 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using System.Collections;
 using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
 
 namespace DemaConsulting.SbomMark.MSBuild.Tests;
 
@@ -29,83 +29,206 @@ namespace DemaConsulting.SbomMark.MSBuild.Tests;
 public class SbomMarkTaskTests
 {
     /// <summary>
-    ///     Proves that the placeholder task succeeds and reports, with the core library version, that SBOM
-    ///     generation for the project is not implemented yet.
+    ///     Proves that the tool arguments name the command, the package, the embedding, the MSBuild diagnostic format,
+    ///     every assets binding with its target frameworks and runtime identifier, the sidecar folder, the report and
+    ///     notices files, and the settings file.
     /// </summary>
     [Fact]
-    public void SbomMarkTask_Execute_ProjectNameSet_ReportsNotImplemented()
+    public void SbomMarkTask_BuildToolArguments_AllInputsSet_GeneratesEmbedCommand()
     {
-        // Arrange: a task for project "SampleLib" with a build engine that records the logged messages
+        // Arrange: a task with every input, and an extra assets file for another framework
+        var extra = new TaskItem("extra/project.assets.json");
+        extra.SetMetadata("TargetFramework", "net8.0");
+        extra.SetMetadata("RuntimeIdentifier", "linux-x64");
+        var task = new SbomMarkTask
+        {
+            Package = "pkg/Lib.1.0.0.nupkg",
+            SettingsFile = "obj/settings.rsp",
+            AssetsFile = "obj/project.assets.json",
+            TargetFrameworks = "net9.0;net10.0",
+            RuntimeIdentifier = "win-x64",
+            ExtraAssets = [extra],
+            SidecarDirectory = "sidecars",
+            ReportFile = "docs/dependencies.md",
+            NoticesFile = "docs/notices.md"
+        };
+
+        // Act
+        var arguments = task.BuildToolArguments();
+
+        // Assert
+        Assert.Equal(
+            [
+                "generate", "--nupkg", "pkg/Lib.1.0.0.nupkg", "--embed", "--msbuild-diagnostics",
+                "--assets", "obj/project.assets.json;tfm=net9.0,net10.0;rid=win-x64",
+                "--assets", "extra/project.assets.json;tfm=net8.0;rid=linux-x64",
+                "--output", "sidecars",
+                "--report-file", "docs/dependencies.md",
+                "--notices-file", "docs/notices.md",
+                "@obj/settings.rsp"
+            ],
+            arguments);
+    }
+
+    /// <summary>
+    ///     Proves that the optional inputs leave their options out.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_BuildToolArguments_OnlyRequiredInputs_OmitsOptionalOptions()
+    {
+        // Arrange
+        var task = new SbomMarkTask { Package = "Lib.nupkg", SettingsFile = "s.rsp", AssetsFile = "a.json", TargetFrameworks = "net10.0" };
+
+        // Act
+        var arguments = task.BuildToolArguments();
+
+        // Assert
+        Assert.Equal(
+            ["generate", "--nupkg", "Lib.nupkg", "--embed", "--msbuild-diagnostics", "--assets", "a.json;tfm=net10.0", "@s.rsp"],
+            arguments);
+    }
+
+    /// <summary>
+    ///     Proves that an argument with blanks, quotes or semicolons is quoted for the command line, and others are not.
+    /// </summary>
+    /// <param name="argument">The argument.</param>
+    /// <param name="expected">The argument as the command line carries it.</param>
+    [Theory]
+    [InlineData("plain", "plain")]
+    [InlineData("two words", "\"two words\"")]
+    [InlineData("a;b", "\"a;b\"")]
+    [InlineData("say \"hi\"", "\"say \\\"hi\\\"\"")]
+    [InlineData("C:\\folder with blank\\", "\"C:\\folder with blank\\\\\"")]
+    [InlineData("", "\"\"")]
+    public void SbomMarkTask_Quote_Argument_QuotedWhenNeeded(string argument, string expected)
+    {
+        Assert.Equal(expected, SbomMarkTask.Quote(argument));
+    }
+
+    /// <summary>
+    ///     Proves that a missing <c>dotnet</c> host is reported as the error SBM5004 and fails the task.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_Execute_HostMissing_ErrorSbm5004()
+    {
+        // Arrange: no override, and an environment that names no host
         var engine = new RecordingBuildEngine();
         var task = new SbomMarkTask
         {
             BuildEngine = engine,
-            ProjectName = "SampleLib"
+            ToolDllPath = "tool.dll",
+            Package = "Lib.nupkg",
+            SettingsFile = "s.rsp",
+            GetEnvironmentVariable = _ => null
         };
 
-        // Act: run the task
+        // Act
         var result = task.Execute();
 
-        // Assert: the task succeeds, logs no error, and logs the not-implemented message with the core version
-        Assert.True(result);
-        Assert.Empty(engine.Errors);
-        var message = Assert.Single(engine.Messages);
-        Assert.Equal(MessageImportance.High, message.Importance);
-        Assert.Equal(
-            $"SbomMark {SbomMarkLibrary.Version}: SBOM generation for 'SampleLib' is not implemented yet.",
-            message.Message);
+        // Assert
+        Assert.False(result);
+        var error = Assert.Single(engine.Errors);
+        Assert.Equal("SBM5004", error.Code);
     }
 
     /// <summary>
-    ///     Build engine that records the events a task logs.
+    ///     Proves that the host is found from the override first, then from <c>DOTNET_HOST_PATH</c>.
     /// </summary>
-    private sealed class RecordingBuildEngine : IBuildEngine
+    [Fact]
+    public void SbomMarkTask_ResolveHost_OverrideAndEnvironment_FindsHost()
     {
-        /// <summary>
-        ///     Gets the logged messages.
-        /// </summary>
-        public List<BuildMessageEventArgs> Messages { get; } = [];
-
-        /// <summary>
-        ///     Gets the logged errors.
-        /// </summary>
-        public List<BuildErrorEventArgs> Errors { get; } = [];
-
-        /// <inheritdoc />
-        public bool ContinueOnError => false;
-
-        /// <inheritdoc />
-        public int LineNumberOfTaskNode => 0;
-
-        /// <inheritdoc />
-        public int ColumnNumberOfTaskNode => 0;
-
-        /// <inheritdoc />
-        public string ProjectFileOfTaskNode => "SampleLib.csproj";
-
-        /// <inheritdoc />
-        public bool BuildProjectFile(
-            string projectFileName,
-            string[] targetNames,
-            IDictionary globalProperties,
-            IDictionary targetOutputs) => false;
-
-        /// <inheritdoc />
-        public void LogCustomEvent(CustomBuildEventArgs e)
+        // Arrange: two files that stand for hosts
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-host-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
         {
-            // Custom events are not used by the task
+            var first = Path.Join(folder, "first-host");
+            var second = Path.Join(folder, "second-host");
+            File.WriteAllText(first, string.Empty);
+            File.WriteAllText(second, string.Empty);
+
+            // Act and assert: the override wins over the environment, and the environment is used without an override
+            Assert.Equal(first, new SbomMarkTask { DotNetHostPath = first, GetEnvironmentVariable = _ => second }.ResolveHost());
+            Assert.Equal(second, new SbomMarkTask { GetEnvironmentVariable = name => name == "DOTNET_HOST_PATH" ? second : null }.ResolveHost());
+            Assert.Null(new SbomMarkTask { DotNetHostPath = Path.Join(folder, "missing"), GetEnvironmentVariable = _ => null }.ResolveHost());
         }
-
-        /// <inheritdoc />
-        public void LogErrorEvent(BuildErrorEventArgs e) => Errors.Add(e);
-
-        /// <inheritdoc />
-        public void LogMessageEvent(BuildMessageEventArgs e) => Messages.Add(e);
-
-        /// <inheritdoc />
-        public void LogWarningEvent(BuildWarningEventArgs e)
+        finally
         {
-            // Warnings are not used by the task
+            Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///     Proves that a line that the tool printed for an error without a code is logged as the error SBM5005, and
+    ///     that other lines are not.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_TryLogToolError_ErrorLine_LogsSbm5005()
+    {
+        // Arrange
+        var engine = new RecordingBuildEngine();
+        var task = new SbomMarkTask { BuildEngine = engine };
+
+        // Act
+        var logged = task.TryLogToolError("Error: --nupkg requires a value");
+        var ignored = task.TryLogToolError("Wrote sidecars/Lib.cdx.json");
+
+        // Assert
+        Assert.True(logged);
+        Assert.False(ignored);
+        var error = Assert.Single(engine.Errors);
+        Assert.Equal("SBM5005", error.Code);
+        Assert.Equal("--nupkg requires a value", error.Message);
+    }
+
+    /// <summary>
+    ///     Proves that a failed tool that printed no error is reported as SBM5005 with its exit code, and one that
+    ///     printed errors is not reported twice.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_ReportToolFailure_NoErrorLogged_ErrorSbm5005()
+    {
+        // Arrange
+        var silent = new RecordingBuildEngine();
+        var withError = new RecordingBuildEngine();
+        var silentTask = new SbomMarkTask { BuildEngine = silent, Package = "Lib.nupkg" };
+        var errorTask = new SbomMarkTask { BuildEngine = withError, Package = "Lib.nupkg" };
+        errorTask.Log.LogError("SBM3001", "SBM3001", null, null, 0, 0, 0, 0, "assets missing");
+
+        // Act
+        var silentResult = silentTask.ReportToolFailure();
+        var errorResult = errorTask.ReportToolFailure();
+
+        // Assert
+        Assert.False(silentResult);
+        Assert.False(errorResult);
+        Assert.Equal("SBM5005", Assert.Single(silent.Errors).Code);
+        Assert.Equal("SBM3001", Assert.Single(withError.Errors).Code);
+    }
+
+    /// <summary>
+    ///     Proves that the command line starts with the quoted tool assembly and carries the quoted arguments.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_GenerateCommandLine_PathsWithBlanks_Quoted()
+    {
+        // Arrange
+        var task = new SbomMarkTask
+        {
+            ToolDllPath = "C:\\my tools\\SbomMark.Tool.dll",
+            Package = "C:\\out dir\\Lib.1.0.0.nupkg",
+            SettingsFile = "C:\\obj dir\\settings.rsp",
+            AssetsFile = "C:\\obj dir\\project.assets.json",
+            TargetFrameworks = "net10.0"
+        };
+
+        // Act
+        // MSBuild rewrites backslashes in file names on non-Windows hosts, so the comparison ignores the separator style
+        var commandLine = task.CreateCommandLine().Replace('/', '\\');
+
+        // Assert
+        Assert.StartsWith("\"C:\\my tools\\SbomMark.Tool.dll\" generate --nupkg \"C:\\out dir\\Lib.1.0.0.nupkg\" --embed", commandLine, StringComparison.Ordinal);
+        Assert.Contains("--assets \"C:\\obj dir\\project.assets.json;tfm=net10.0\"", commandLine, StringComparison.Ordinal);
+        Assert.EndsWith("\"@C:\\obj dir\\settings.rsp\"", commandLine, StringComparison.Ordinal);
     }
 }

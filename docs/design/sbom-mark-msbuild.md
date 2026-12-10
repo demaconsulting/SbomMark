@@ -4,71 +4,83 @@
 
 ## Architecture
 
-SbomMarkMsbuild is the MSBuild extension of SbomMark, delivered as the `DemaConsulting.SbomMark.MSBuild`
-NuGet package. It is a single-unit system: `SbomMarkTask`, an MSBuild `ToolTask` that runs after `dotnet pack` has
-produced the package and runs the bundled `sbommark` tool **out of process**. The tool uses SbomMarkCore through its
-public API, so the extension and the tool share one engine.
+SbomMarkMsbuild is the MSBuild extension of SbomMark, delivered as the `DemaConsulting.SbomMark.MSBuild` NuGet
+package. It is a single-unit system: the `SbomMarkTask` unit, two MSBuild tasks (`SbomMarkWriteSettings` and
+`SbomMarkTask`) with the targets that call them. After `dotnet pack` has produced the packages, the targets write a
+settings file and run the bundled `sbommark` tool **out of process** once for each package. The tool uses SbomMarkCore
+through its public API, so the extension and the tool share one engine.
 
-Running out of process is deliberate. Loading System.Text.Json and YamlDotNet into the
-.NET Framework MSBuild of Visual Studio is the version conflict to avoid (Microsoft ships separate `net472` binaries of
-its own SBOM task for the same reason). The task assembly therefore targets `netstandard2.0`, references only the
-MSBuild assemblies, and starts the tool with `dotnet`; the tool targets `net10.0`.
-
-The scaffold implements only the placeholder behavior: the task reports that SBOM generation is not implemented yet,
-using the version of SbomMarkCore. The MSBuild implementation (PR 6, see the roadmap) replaces it with the design
-below.
+Running out of process is deliberate. Loading System.Text.Json and the other assemblies of the core library into the
+.NET Framework MSBuild of Visual Studio is the version conflict to avoid (decision D9; Microsoft ships separate
+`net472` binaries of its own SBOM task for the same reason). The task assembly therefore targets `netstandard2.0`,
+references only the MSBuild assemblies, and starts the tool with `dotnet`; the tool targets `net10.0`, so building a
+package needs a .NET 10 or later runtime.
 
 ### Pack Hook
 
 ```text
 Pack: ... GenerateNuspec (PackTask writes the .nuspec and the .nupkg)
-  AfterTargets="Pack;GenerateSbomTarget" runs SbomMarkGenerate (outer build only)
-    _SbomMarkResolveInputs   needs the .nupkg items of the pack outputs, else SBM5001
-    _SbomMarkWriteSettings   writes all SbomMark values, the effective SOURCE_DATE_EPOCH and
-                             DeterministicTimestamp and the tool version to a settings file
-                             (WriteLinesToFile with WriteOnlyWhenDifferent)
-    SbomMarkTask             dotnet exec tools/net10.0/DemaConsulting.SbomMark.Tool.dll generate @rsp
-                             for each non-symbol .nupkg: lock, copy to a temporary file, generate,
-                             embed (SBOMs, and the notices when requested), replace
-    Reports                  when SbomMarkReportFile or SbomMarkNoticesFile is set, the tool's report command
-                             writes the dependency report and the third-party notices from the SBOM
-    Touch stamp
+  AfterTargets="Pack" runs SbomMarkGenerate (the build that runs Pack: the project, or the outer build of a
+                                             multi-targeting project)
+    _SbomMarkPrepare        takes the packages from _GetOutputItemsFromPack of NuGet, else SBM5001; picks the
+                            package for the report; warns SBM5002; runs SbomMarkWriteSettings (settings.rsp)
+    SbomMarkTask            once per non-symbol .nupkg: dotnet DemaConsulting.SbomMark.Tool.dll generate --nupkg
+                            <package> --embed --assets ... @settings.rsp --msbuild-diagnostics
+                            (lock, copy to a temporary file, generate, embed, replace; report and notices files
+                            for the one package that the report comes from)
+    Touch                   the stamp file, after the replace
 ```
 
 The hook runs after the package is written, because the SBOM must describe what ships. Injecting a file before the
 nuspec is generated was rejected (decision D2): it predicts the payload instead of reading it, and cannot see the
-payload of a `NuspecFile` pack. The target condition is
-`'$(SbomMarkEnabled)' == 'true' and '$(IsPackable)' != 'false'` and either `'$(IsCrossTargetingBuild)' == 'true'` or
-`'$(TargetFrameworks)' == ''`.
+payload of a `NuspecFile` pack. The condition of the target is `SbomMarkEnabled` is `true`, `GenerateSBOM` is not
+`false`, `IsPackable` is not `false`, and either `IsCrossTargetingBuild` is `true` or `TargetFrameworks` is empty, so
+a multi-targeting project is handled once, in the outer build where pack runs. `--no-build` and
+`GeneratePackageOnBuild` need nothing more: both reach the `Pack` target.
 
-- **Pack output authority**: the packages come only from the pack output items that NuGet reports. There is no guessed
-  path; a missing item fails with SBM5001.
-- **Incremental build**: the inputs are the `.nupkg` files, the assets files, the decoration file, the settings file
-  and the task and tool assemblies. The outputs are the stamp, plus the sidecar, report and notices files when they are
-  enabled. The stamp is touched after the replace.
-- **Multiple artifacts** (decision D19): the RID-specific tool packages (`{id}.{rid}`) are bound to `{tfm}/{rid}` by
-  matching the RIDs in `ToolPackageRuntimeIdentifiers`. This binding is unverified and is tested in PR 6.
-- **Coexistence with `Microsoft.Sbom.Targets`**: SbomMark runs after its target (SBM5002) and keeps its
-  `_manifest/spdx_2.2/` entries.
+- **Pack output authority**: the packages come only from the pack output items that NuGet reports
+  (`_GetOutputItemsFromPack`, which also covers `NuspecFile` packs and their `NuspecProperties`), and only those that
+  exist. There is no guessed path; no package is SBM5001. `.snupkg` and `.symbols.nupkg` are never passed to the tool.
+- **Package for the report**: the dependency report and the notices of a project that produces several packages come
+  from the package named `$(PackageId).$(PackageVersion)`, else from the first package.
+- **Incremental build**: the inputs of the target are the packages, the assets files, the settings file and the task
+  and tool assemblies; the outputs are the stamp, plus the sidecar, report and notices files when they are enabled.
+  The settings file holds every setting, the effective `SOURCE_DATE_EPOCH` and `DeterministicTimestamp` and the tool
+  version, and is rewritten only when its content changes, so a change of any of them regenerates the SBOMs and
+  nothing else does. A re-pack that NuGet skips (its own inputs and outputs are unchanged) leaves the embedded package
+  in place, and the target is skipped too. The package that a re-pack writes anew is newer than the stamp, so it is
+  embedded again. The settings and the stamp live in a folder per runtime identifier, because a RID-specific tool packs
+  one package per identifier in builds that share the obj folder and may run at the same time; a shared stamp let one
+  build mark the package of another as up to date.
+- **Multiple artifacts** (decision D19): every non-symbol package is processed on its own, with the identity of its own
+  nuspec. For the RID-specific tool packages (`{id}.{rid}`) the project's assets file serves all of them; binding each
+  package to the assets target `{tfm}/{rid}` automatically is not done yet: extra assets files with `TargetFramework`
+  and `RuntimeIdentifier` metadata (`@(SbomMarkAssetsFile)`) can do it.
+- **Coexistence with `Microsoft.Sbom.Targets`**: SbomMark runs after `Pack` and keeps its `_manifest/spdx_2.2/`
+  entries; when the project also references `Microsoft.Sbom.Targets` and `GenerateSBOM` is `true`, SBM5002 warns.
+- **Signing order**: embed before any signing. A package that already has a signature is refused (SBM5007), so a build
+  that signs inside `Pack` would have to sign in a later target; the user guide documents the order.
 
 ### Package Layout
 
-The package is a development dependency with this layout (the scaffold keeps the task assembly in
-`tools/netstandard2.0/`; PR 6 moves it as shown, revises the requirement `SbomMarkMsbuild-System-Package` and its
-layout test together):
+The package is a development dependency with this layout:
 
-- `build/` and `buildMultiTargeting/`: `DemaConsulting.SbomMark.MSBuild.targets`, which import the targets of
-  `buildCommon/`. The matching props files hold the default values of the SbomMark properties, and the files in
-  `buildTransitive/` import those of `build/`.
-- `buildCommon/`: `DemaConsulting.SbomMark.MSBuild.targets`, the shared targets.
-- `tasks/netstandard2.0/`: `DemaConsulting.SbomMark.MSBuild.dll`, the task assembly.
-- `tools/net10.0/`: a framework-dependent publish of the tool, with the core library and its dependencies.
-- `_manifest/notices/THIRD-PARTY-NOTICES.md`: the third-party notices, generated from the package's own SBOM and
-  embedded by SbomMark itself (decisions D25 and D16); there is no hand-written notices file.
-- `_manifest/`: the SBOMs of the package itself (dogfooding, decision D16).
+- `build/` and `buildMultiTargeting/`: `DemaConsulting.SbomMark.MSBuild.props` and `.targets`, which import the shared
+  files. `buildMultiTargeting/` is the outer build of a multi-targeting project, where `dotnet pack` runs. The files in
+  `buildTransitive/` import the shared files too, for projects that reference a consumer. Each shared file is imported
+  once, guarded by a property, whichever folder reaches the project first.
+- `buildCommon/`: the shared `.props` (the default of `SbomMarkEnabled`) and `.targets` (the other defaults, the
+  `UsingTask` elements and the targets).
+- `tasks/netstandard2.0/`: `DemaConsulting.SbomMark.MSBuild.dll`, the task assembly and its only file.
+- `tools/net10.0/`: a framework-dependent publish of the tool (without symbols), with the core library and its
+  dependencies.
+- `THIRD-PARTY-NOTICES.md`: the hand-written third-party notices, until SbomMark generates the notices of its own
+  packages from their SBOMs (decisions D16 and D25; the dogfooding is a later pull request).
 
 The package has no `lib/` folder and no NuGet dependencies, so nothing from it is compiled against or flows to the
-packages its consumers publish.
+packages its consumers publish. A consumer that references it as an ordinary `PackageReference` marks it
+`PrivateAssets="all"` (as `dotnet add package` does for a development dependency), so the package never appears in
+the nuspec of the consumer.
 
 ## External Interfaces
 
@@ -85,9 +97,10 @@ packages its consumers publish.
 
 - *Type*: MSBuild properties and items.
 - *Role*: Consumer.
-- *Contract*: See *Properties* below. `SbomMarkEnabled` (default `true` unless `GenerateSBOM` is `false`); `false`
-  keeps the target from running.
-- *Constraints*: Set before the targets are imported, in the project file or a `Directory.Build.props`.
+- *Contract*: See *Properties* below. `SbomMarkEnabled` (default `true`) and `GenerateSBOM` (`false` turns SbomMark off)
+  keep the target from running.
+- *Constraints*: Set before the targets are imported, in the project file or a `Directory.Build.props`; the default of
+  every other property is applied when the targets are imported, after the project body.
 
 **Embedded SBOMs**: The result of the task.
 
@@ -99,34 +112,45 @@ packages its consumers publish.
 - *Constraints*: Other `_manifest/` entries are kept, symbol packages are never modified, and a signed package is
   refused (SBM5007).
 
+**Generated documents**: The result of the report properties.
+
+- *Type*: Markdown files.
+- *Role*: Provider.
+- *Contract*: `SbomMarkReportFile` and `SbomMarkNoticesFile`, when set, receive the dependency report and the
+  third-party notices during `dotnet pack`, so that the documentation build can include them. The SBOM that they
+  come from exists only once the package is written, so they are written by `dotnet pack` and not by `dotnet build`.
+- *Constraints*: UTF-8 without a byte order mark, LF line endings, and the folder of the file is created.
+
 **Build Log**: Messages and diagnostics the task writes.
 
 - *Type*: MSBuild log.
 - *Role*: Provider.
 - *Contract*: The tool prints diagnostics in the MSBuild canonical format with their SBM codes, which `ToolTask`
-  logs as warnings, errors and messages.
+  logs as warnings and errors; the other messages of the tool are logged as messages.
 - *Constraints*: Human-readable text.
 
 ### Properties
 
 - `GenerateSBOM`: unset by default; `false` disables SbomMark. Microsoft's default is `false`, while SbomMark
   generates whenever it is referenced (decision D10).
-- `SbomMarkEnabled`: `true` unless `GenerateSBOM` is `false`.
-- `SbomMarkFormats`: `CycloneDX;SPDX`.
+- `SbomMarkEnabled`: `true`; `false` keeps the target from running.
+- `SbomMarkFormats`: `CycloneDX;SPDX`; either one, or both, in any order.
 - Package identity: taken from the produced `.nuspec`. Both spellings of the legacy properties are accepted and only
-  cross-checked (SBM5003, decision D10): `SbomGenerationPackageName`, `SbomGenerationPackageVersion` and
-  `SbomGenerationPackageSupplier` are the names that Microsoft.Sbom.Targets actually reads, while the template's
-  `SBOMPackageName`, `SBOMPackageVersion` and `SBOMPackageSupplier` are dead. A project that still sets a dead name gets
-  the warning SBM5011, because those names caused the `1.0.0` and `0.0.0` root versions in fleet SBOMs.
+  cross-checked (SBM5003, decision D10): `SbomGenerationPackageName` and `SbomGenerationPackageVersion` are the names
+  that Microsoft.Sbom.Targets actually reads, while the template's `SBOMPackageName` and `SBOMPackageVersion` are
+  dead and are the fallback of the cross-check. A project that still sets a dead name, including
+  `SBOMPackageSupplier`, gets the warning SBM5011, because those names caused the `1.0.0` and `0.0.0` root versions
+  in fleet SBOMs.
 - `SbomMarkSupplier`: defaults to `SbomGenerationPackageSupplier`, then `SBOMPackageSupplier`, then the nuspec
-  `authors`; prefixes are parsed.
-- `SbomMarkAuthor`, `SbomMarkAuthorUrl`, `SbomMarkAuthorEmail`: the BSI SBOM creator. Defaults: the supplier;
-  `PackageProjectUrl`, then `RepositoryUrl`; none (decision D22).
-- `SbomMarkManufacturerUrl`: the BSI creator of the subject; defaults to the nuspec `projectUrl`, then the
+  `authors`; an `Organization:` or `Person:` prefix is removed.
+- `SbomMarkAuthor`, `SbomMarkAuthorUrl`, `SbomMarkAuthorEmail`: the BSI SBOM creator. Defaults: the supplier; the
+  project URL of the nuspec, then its repository URL; none (decision D22).
+- `SbomMarkManufacturerUrl`: the BSI creator of the subject; defaults to the project URL of the nuspec, then its
   repository URL.
 - `SbomMarkSubjectKind`: `application` for `PackAsTool` or an executable, otherwise `library`.
-- `SbomMarkDecorationFile`, `SbomMarkVariables`: none by default (PR 7).
-- `SbomMarkTimestamp`: none by default (decision D7).
+- `SbomMarkPublishedProjects`: the package ids of the projects that are published in the same release, separated by
+  semicolons (decision D28); a bundled project with one of these ids keeps its package identity.
+- `SbomMarkTimestamp`: none by default (decision D7); else NuGet's `DeterministicTimestamp`, then `SOURCE_DATE_EPOCH`.
 - `SbomMarkNamespaceBaseUri`: defaults to `SbomGenerationNamespaceBaseUri`, then `https://spdx.org/spdxdocs`; the
   fleet sets a DEMA base (decision D8).
 - `SbomMarkRandomIdentity`: `false` (decision D8).
@@ -141,23 +165,35 @@ packages its consumers publish.
   separate section of the report. It is independent of `SbomMarkIncludeBuildDependencies`, which decides what the SBOM
   holds.
 - `SbomMarkNoticesFile`: none; when set, the third-party notices are written there during the build.
+- `SbomMarkNoticesDepth`: `1`; the heading depth of the notices file and of the embedded notices.
 - `SbomMarkEmbedNotices`: `false`; `true` embeds the notices into the package as
   `_manifest/notices/THIRD-PARTY-NOTICES.md` (decision D25).
 - `SbomMarkConcludeFromDeclared`: `false` (decision D23).
-- `SbomMarkConformance`: `bsi-tr-03183-2`; a `;`-separated list or `none` (decision D22).
 - `SbomMarkSidecarDirectory`: none; byte copies of the embedded SBOMs without the package hash (decision D19).
-- `@(SbomMarkAssetsFile)`: defaults to `$(ProjectAssetsFile)` bound to the project target frameworks. Extra items
-  must carry `TargetFramework` metadata, and optionally `RuntimeIdentifier` (decision D20).
+- `@(SbomMarkAssetsFile)`: extra assets files; each must carry `TargetFramework` metadata, and optionally
+  `RuntimeIdentifier` (decision D20). The `project.assets.json` of the project is bound to `$(TargetFrameworks)` or
+  `$(TargetFramework)` without a declaration.
+
+- `SbomMarkConformance`: `bsi-tr-03183-2`; the conformance profiles that are evaluated on the generated SBOM,
+  separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` (decision D22). Each failed rule is
+  one MSBuild warning with its `SBM7xxx` code, which does not fail the build unless the project treats warnings as
+  errors. An unknown profile name fails the pack with SBM7306.
+- `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6). It is an input of
+  the incremental build, and an invalid file fails the pack with its `SBM40xx` code.
+- `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
+  by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
+  metadata the value), which is the form for a value that contains a semicolon.
+
+The installer properties of the design arrive with their pull request.
 
 **Migration** from `Microsoft.Sbom.Targets`: swap the `PackageReference` to `DemaConsulting.SbomMark.MSBuild`, marked
-as a development dependency. The legacy property lines may stay. The user guide documents the NU1403 hazard of a
-package that is consumed from a local feed before the SBOMs are embedded (decision D2).
+as a development dependency. The legacy property lines may stay; the build log names the dead ones. The user guide
+documents the NU1403 hazard of a package that is consumed from a local feed before the SBOMs are embedded (decision D2).
 
 ## Dependencies
 
 - **SbomMarkTool**: bundled in the package and run out of process; through it, **SbomMarkCore** is used through its
-  public API only, with no `InternalsVisibleTo`. The task itself references SbomMarkCore only for its version in the
-  scaffold.
+  public API only, with no `InternalsVisibleTo`. The task assembly itself references no SbomMark assembly.
 - **Microsoft.Build.Framework** and **Microsoft.Build.Utilities.Core**: compile-only references; the
   MSBuild host provides them at run time.
 
@@ -170,7 +206,8 @@ N/A - not a safety-classified software item.
 1. `dotnet pack` builds the project, writes the nuspec and the `.nupkg`, and reaches the end of `Pack`.
 2. `SbomMarkGenerate` runs when `SbomMarkEnabled` is `true`, resolves the pack outputs and writes the settings file.
 3. `SbomMarkTask` runs the tool once per non-symbol package. The tool generates the SBOMs from the package, the
-   assets files and the settings, embeds them and replaces the package atomically.
+   assets files and the settings, embeds them and replaces the package atomically, and writes the report and notices
+   files that the project asked for.
 4. The tool's diagnostics reach the build log as MSBuild warnings and errors with SBM codes.
 5. The stamp file is touched, so a repeated pack with unchanged inputs skips the target.
 
@@ -178,9 +215,10 @@ N/A - not a safety-classified software item.
 
 - Platform: the task targets `netstandard2.0`, which loads in both the .NET Framework MSBuild of Visual Studio and the
   .NET SDK MSBuild on Windows, Linux, and macOS. The bundled tool targets `net10.0`.
-- Packaging: the task assembly and the tool are packed from the output folders after the build; symbols are embedded
-  in the assembly because a symbol package holds only `lib/` symbols.
-- Failure safety: a failed or cancelled build never corrupts a package. `Cancel()` kills the tool process tree, and
-  the tool's temporary-file cleanup keeps the original package intact (decision D19).
+- Packaging: the task assembly is packed from the output folder after the build and the tool is published and packed
+  by the `PackSbomMarkTool` target; symbols are embedded in the task assembly because a symbol package holds only
+  `lib/` symbols.
+- Failure safety: a failed or cancelled build never corrupts a package. `Cancel()` ends the tool process, and the
+  tool's temporary-file cleanup keeps the original package intact (decision D19).
 - Determinism: the settings file carries the environment values, so a change of `SOURCE_DATE_EPOCH` or
   `DeterministicTimestamp` regenerates the SBOMs.

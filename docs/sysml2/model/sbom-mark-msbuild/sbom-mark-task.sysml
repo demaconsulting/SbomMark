@@ -1,18 +1,15 @@
 package SbomMarkMsbuild_SbomMarkTask {
     private import SoftwareItemMetadata::*;
-    private import SbomMarkCore_SbomMarkLibrary::*;
 
     part def SbomMarkTask {
-        doc /* MSBuild task that generates the SBOMs of a project during dotnet pack; a placeholder in the scaffold. */
+        doc /* The MSBuild tasks of the extension: SbomMarkWriteSettings writes the settings file of the tool, and SbomMarkTask runs the bundled sbommark tool out of process for one package. Neither references the core library. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark.MSBuild/SbomMarkTask.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.MSBuild.Tests/SbomMarkTaskTests.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark.MSBuild/SbomMarkTask.cs", "src/DemaConsulting.SbomMark.MSBuild/SbomMarkWriteSettings.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.MSBuild.Tests/SbomMarkTaskTests.cs", "test/DemaConsulting.SbomMark.MSBuild.Tests/SbomMarkWriteSettingsTests.cs", "test/DemaConsulting.SbomMark.MSBuild.Tests/RecordingBuildEngine.cs");
             designFiles = ("docs/design/sbom-mark-msbuild/sbom-mark-task.md");
             verificationFiles = ("docs/verification/sbom-mark-msbuild/sbom-mark-task.md");
             requirementFiles = ("docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml");
         }
     }
-
-    dependency SbomMarkTask to SbomMarkLibrary;
 }

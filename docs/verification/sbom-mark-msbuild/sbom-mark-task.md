@@ -2,25 +2,93 @@
 
 ### Verification Approach
 
-`SbomMarkTask` is verified with unit tests defined in `SbomMarkTaskTests.cs`. The tests create the task
-directly, outside an MSBuild host, with a recording build engine (a test double for `IBuildEngine`) that
-keeps the logged messages and errors, then run `Execute` and check its result and the log.
+The `SbomMarkTask` unit, the two tasks `SbomMarkTask` and `SbomMarkWriteSettings`, is verified with unit tests defined
+in `SbomMarkTaskTests.cs` and `SbomMarkWriteSettingsTests.cs`. The tests create the tasks directly, outside an MSBuild
+host, with a recording build engine (a test double for `IBuildEngine`, in `RecordingBuildEngine.cs`) that keeps the
+logged messages, warnings and errors, and check the arguments, the settings file and the log. The `dotnet` host search
+is verified with real files in a temporary folder and an injected environment. Running the real tool process is verified
+by the package tests of the system (see *SbomMarkMsbuild Verification*).
 
 ### Test Environment
 
 N/A - standard test environment. The test project references `Microsoft.Build.Framework` and
-`Microsoft.Build.Utilities.Core` with their run-time assemblies, which an MSBuild host would otherwise
-provide.
+`Microsoft.Build.Utilities.Core` with their run-time assemblies, which an MSBuild host would otherwise provide.
 
 ### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- `Execute` returns `true`, logs no error, and logs one high-importance message that names the core
-  library version and the project.
+- The tool arguments name the command, the package, the embedding, the assets bindings, the sidecar, report and notices
+  options and the settings file, and are quoted for the command line only when needed.
+- A missing `dotnet` host is SBM5004, a tool error line without a code is SBM5005, and a failed tool without an error in
+  the log is SBM5005 with its exit code.
+- The settings file has one argument per line, changes when the epoch or any setting changes, and keeps its time stamp
+  when nothing changes; each dead property that is set is SBM5011.
 
 ### Test Scenarios
 
-**SbomMarkTask_Execute_ProjectNameSet_ReportsNotImplemented**: The task runs with `ProjectName` set to
-`SampleLib`; it returns `true`, logs no error, and logs exactly the message
-`SbomMark {version}: SBOM generation for 'SampleLib' is not implemented yet.` at high importance. This
-scenario is tested by `SbomMarkTask_Execute_ProjectNameSet_ReportsNotImplemented`.
+**SbomMarkTask_BuildToolArguments_AllInputsSet_GeneratesEmbedCommand**: With every input set, the arguments are
+`generate --nupkg ... --embed --msbuild-diagnostics`, one `--assets` per file with its frameworks and runtime
+identifier, `--output`, `--report-file`, `--notices-file` and the `@` settings file, in that order. This scenario is
+tested by `SbomMarkTask_BuildToolArguments_AllInputsSet_GeneratesEmbedCommand`.
+
+**SbomMarkTask_BuildToolArguments_OnlyRequiredInputs_OmitsOptionalOptions**: With only the required inputs, the optional
+options are left out. This scenario is tested by
+`SbomMarkTask_BuildToolArguments_OnlyRequiredInputs_OmitsOptionalOptions`.
+
+**SbomMarkTask_Quote_Argument_QuotedWhenNeeded**: A plain argument is unchanged; one with a blank, a semicolon or a
+quote, a trailing backslash or no characters is quoted. This scenario is tested by
+`SbomMarkTask_Quote_Argument_QuotedWhenNeeded`.
+
+**SbomMarkTask_GenerateCommandLine_PathsWithBlanks_Quoted**: The command line starts with the quoted tool assembly and
+quotes the package, the assets value and the settings file. This scenario is tested by
+`SbomMarkTask_GenerateCommandLine_PathsWithBlanks_Quoted`.
+
+**SbomMarkTask_Execute_HostMissing_ErrorSbm5004**: With an environment that names no host, `Execute` returns `false` and
+logs the one error SBM5004. This scenario is tested by `SbomMarkTask_Execute_HostMissing_ErrorSbm5004`.
+
+**SbomMarkTask_ResolveHost_OverrideAndEnvironment_FindsHost**: The override wins over `DOTNET_HOST_PATH`, the variable
+is used without an override, and a missing override file gives none. This scenario is tested by
+`SbomMarkTask_ResolveHost_OverrideAndEnvironment_FindsHost`.
+
+**SbomMarkTask_TryLogToolError_ErrorLine_LogsSbm5005**: A line that starts with `Error:` is logged as the error SBM5005
+without its prefix; another line is not logged. This scenario is tested by
+`SbomMarkTask_TryLogToolError_ErrorLine_LogsSbm5005`.
+
+**SbomMarkTask_ReportToolFailure_NoErrorLogged_ErrorSbm5005**: A failed tool that logged no error gives SBM5005; one
+that logged an error does not get a second. This scenario is tested by
+`SbomMarkTask_ReportToolFailure_NoErrorLogged_ErrorSbm5005`.
+
+**SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions**: Every setting maps to its option, in the
+fixed order, with the formats as `all` and the supplier without its prefix. This scenario is tested by
+`SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions`.
+
+**SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions**: The conformance profiles, the
+decoration file and each variable map to `--conformance`, `--decoration` and `--variable`, and an empty variable entry
+is dropped. This scenario is tested by
+`SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions`.
+
+**SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments**: Without settings there are no arguments. This scenario
+is tested by `SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments`.
+
+**SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption**: The formats map to `all`, a single format or the
+text as written, and none gives no option. This scenario is tested by
+`SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption`.
+
+**SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved**: The `Organization:` and `Person:` prefixes are
+removed in any letter case; a blank supplier is none. This scenario is tested by
+`SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved`.
+
+**SbomMarkWriteSettings_BuildContent_EpochChanged_ContentDiffers**: A changed epoch changes the content; the content has
+the tool version comment, ends with the arguments and has LF line endings. This scenario is tested by
+`SbomMarkWriteSettings_BuildContent_EpochChanged_ContentDiffers`.
+
+**SbomMarkWriteSettings_Execute_UnchangedContent_KeepsFileTimeStamp**: The file and its folder are created; a second run
+with the same settings keeps the time stamp; a changed setting rewrites the file. This scenario is tested by
+`SbomMarkWriteSettings_Execute_UnchangedContent_KeepsFileTimeStamp`.
+
+**SbomMarkWriteSettings_Execute_FileCannotBeWritten_ErrorSbm5005**: A settings path that is a folder fails the task with
+SBM5005. This scenario is tested by `SbomMarkWriteSettings_Execute_FileCannotBeWritten_ErrorSbm5005`.
+
+**SbomMarkWriteSettings_Execute_DeadProperties_WarnsSbm5011**: A dead name and a dead supplier each give SBM5011 naming
+the live property; a blank version gives none. This scenario is tested by
+`SbomMarkWriteSettings_Execute_DeadProperties_WarnsSbm5011`.

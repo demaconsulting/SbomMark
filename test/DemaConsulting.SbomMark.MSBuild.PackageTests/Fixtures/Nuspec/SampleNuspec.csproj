@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- NuspecFile fixture: the package id and version come from the nuspec and its properties, not from the project
+       (the way repackaged third-party tools are packed), so the package file is not named after the project. The
+       tests replace the 0.0.0 version with the version of the package under test. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
+    <CustomVersion Condition="'$(CustomVersion)' == ''">7.8.9</CustomVersion>
+    <NuspecFile>Custom.nuspec</NuspecFile>
+    <NuspecProperties>version=$(CustomVersion);configuration=$(Configuration)</NuspecProperties>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

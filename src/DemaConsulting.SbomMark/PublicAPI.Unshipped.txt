@@ -132,3 +132,17 @@ static DemaConsulting.SbomMark.SbomDocument.Load(string! path) -> DemaConsulting
 static DemaConsulting.SbomMark.SbomDocument.Load(System.IO.Stream! stream) -> DemaConsulting.SbomMark.SbomDocument!
 static DemaConsulting.SbomMark.SbomGenerator.Generate(DemaConsulting.SbomMark.SbomGenerationOptions! options) -> DemaConsulting.SbomMark.SbomGenerationResult!
 static DemaConsulting.SbomMark.SbomMarkLibrary.Version.get -> string!
+DemaConsulting.SbomMark.NupkgSbom
+DemaConsulting.SbomMark.SbomEmbedOptions
+DemaConsulting.SbomMark.SbomEmbedOptions.CancellationToken.get -> System.Threading.CancellationToken
+DemaConsulting.SbomMark.SbomEmbedOptions.CancellationToken.init -> void
+DemaConsulting.SbomMark.SbomEmbedOptions.Formats.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomFormat>!
+DemaConsulting.SbomMark.SbomEmbedOptions.Formats.init -> void
+DemaConsulting.SbomMark.SbomEmbedOptions.Notices.get -> DemaConsulting.SbomMark.SbomNoticesOptions?
+DemaConsulting.SbomMark.SbomEmbedOptions.Notices.init -> void
+DemaConsulting.SbomMark.SbomEmbedOptions.SbomEmbedOptions() -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedName.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedName.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedVersion.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedVersion.init -> void
+static DemaConsulting.SbomMark.NupkgSbom.Embed(string! packagePath, DemaConsulting.SbomMark.SbomDocument! document, DemaConsulting.SbomMark.SbomEmbedOptions! options) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!

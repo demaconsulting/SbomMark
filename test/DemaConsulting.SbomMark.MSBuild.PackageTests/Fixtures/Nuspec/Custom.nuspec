@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>Custom.Package</id>
+    <version>$version$</version>
+    <authors>Sample Authors</authors>
+    <description>A package whose identity comes from its nuspec.</description>
+    <license type="expression">MIT</license>
+    <projectUrl>https://example.org/custom</projectUrl>
+  </metadata>
+  <files>
+    <file src="bin/$configuration$/net10.0/SampleNuspec.dll" target="lib/net10.0" />
+  </files>
+</package>

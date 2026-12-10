@@ -57,7 +57,7 @@
        the core library brings with System.Text.Json, while xunit.v3 asks for an older one; referencing the newer
        version directly unifies the two and avoids the MSB3277 conflict -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

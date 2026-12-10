@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tool that bundles the internal library and the published library with its third-party dependency (decision
+       D28). Sample.Lib is published in the same release, so it keeps its package identity in this SBOM. The tests
+       replace the 0.0.0 version with the version of the package under test. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>sampletool</ToolCommandName>
+    <PackageId>Sample.Tool</PackageId>
+    <IsPackable>true</IsPackable>
+    <SbomMarkPublishedProjects>Sample.Lib</SbomMarkPublishedProjects>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+    <ProjectReference Include="..\Sample.Core\Sample.Core.csproj" />
+    <ProjectReference Include="..\Sample.Lib\Sample.Lib.csproj" />
+  </ItemGroup>
+
+</Project>

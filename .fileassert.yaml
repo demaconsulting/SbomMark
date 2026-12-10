@@ -7,7 +7,8 @@
 # NOTE: the sonarscanner test runs in the build job after the SonarScanner 'end' step and
 # provides the OTS evidence for SonarScanner, which has no self-validation.
 # NOTE: the package tests run in the build job after 'dotnet pack' and check the layout of the
-# three packages; they are the evidence for the package requirements of the three systems.
+# three packages; they are the evidence for the package requirements of the three systems. The package tests of
+# test/DemaConsulting.SbomMark.MSBuild.PackageTests pack sample projects against the packed MSBuild package.
 # NOTE: the validators tests run in the Ubuntu build job after 'build.ps1 -Validators' and check its logs; they are the
 # OTS evidence for spdx-tools, the Python jsonschema package and sbomqs.
 # NOTE: the licenses test runs in the quality job after 'lint.ps1 -All' and checks the log of its 'licenses' check; it
@@ -109,20 +110,45 @@ tests:
             - pattern: "build/DemaConsulting.SbomMark.MSBuild.targets"
               min: 1
               max: 1
-              text:
-                - contains: "tools\\netstandard2.0\\DemaConsulting.SbomMark.MSBuild.dll"
+            - pattern: "buildMultiTargeting/DemaConsulting.SbomMark.MSBuild.props"
+              min: 1
+              max: 1
+            - pattern: "buildMultiTargeting/DemaConsulting.SbomMark.MSBuild.targets"
+              min: 1
+              max: 1
             - pattern: "buildTransitive/DemaConsulting.SbomMark.MSBuild.props"
               min: 1
               max: 1
             - pattern: "buildTransitive/DemaConsulting.SbomMark.MSBuild.targets"
               min: 1
               max: 1
-            - pattern: "tools/netstandard2.0/DemaConsulting.SbomMark.MSBuild.dll"
+            - pattern: "buildCommon/DemaConsulting.SbomMark.MSBuild.props"
               min: 1
               max: 1
-            - pattern: "tools/netstandard2.0/DemaConsulting.SbomMark.dll"
+            - pattern: "buildCommon/DemaConsulting.SbomMark.MSBuild.targets"
               min: 1
               max: 1
+              text:
+                - contains: "tasks\\netstandard2.0\\DemaConsulting.SbomMark.MSBuild.dll"
+                - contains: "tools\\net10.0\\DemaConsulting.SbomMark.Tool.dll"
+                - contains: "SBM5001"
+            - pattern: "tasks/netstandard2.0/DemaConsulting.SbomMark.MSBuild.dll"
+              min: 1
+              max: 1
+            - pattern: "tasks/netstandard2.0/*.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net10.0/DemaConsulting.SbomMark.Tool.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net10.0/DemaConsulting.SbomMark.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net10.0/DemaConsulting.SbomMark.Tool.runtimeconfig.json"
+              min: 1
+              max: 1
+            - pattern: "tools/netstandard2.0/**"
+              max: 0
             - pattern: "tools/**/CycloneDX*.dll"
               max: 0
             - pattern: "lib/**"

@@ -2,7 +2,8 @@
 
 #### Verification Approach
 
-`GenerateCommand` is verified with unit tests defined in `GenerateCommandTests.cs`. Each test creates a silent
+`GenerateCommand` is verified with unit tests defined in `GenerateCommandTests.cs` and, for the embedding, the report
+files and the legacy identity, in `GenerateCommandEmbedTests.cs`. Each test creates a silent
 `Context` that logs to a file, runs `GenerateCommand.Run` on it and reads the log, which holds everything the
 context wrote, errors included. No mocking is applied: the tests use the real SbomMarkCore library on a small
 package fixture that they write to a temporary folder.
@@ -21,6 +22,10 @@ N/A - standard test environment.
   file.
 - A decoration file given with `--decoration` and `--variable` is applied to both SBOMs, and an invalid decoration is
   reported with its code and position and writes nothing.
+- `--embed` adds the SBOMs, and with `--embed-notices` the notices, to the package; a signed package is refused with
+  SBM5007 and left as it was, with no sidecar file; sidecar files are byte copies of the embedded SBOMs.
+- The report and notices files are written with LF line endings and no byte order mark, at the depths that the options
+  give, with the report defaults of the report command; a legacy identity that differs from the nuspec is SBM5003.
 
 #### Test Scenarios
 
@@ -62,3 +67,41 @@ diagnostic with an SBM code, exit code 1 and no output folder. This scenario is 
 `--build-dependencies`, an `--assets` part that is neither `tfm=` nor `rid=`, and an empty `--assets` path each
 throw an `ArgumentException` that names the option. This scenario is tested by
 `GenerateCommand_Run_InvalidOptionValue_ThrowsArgumentException`.
+
+**GenerateCommand_Run_EmbedNoticesWithoutEmbed_ThrowsArgumentException**: `--embed-notices` without `--embed` throws an
+`ArgumentException` that says `--embed-notices requires --embed`. This scenario is tested by
+`GenerateCommand_Run_EmbedNoticesWithoutEmbed_ThrowsArgumentException`.
+
+**GenerateCommand_Run_InvalidReportOption_ThrowsArgumentException**: an invalid `--notices-depth`, `--report-group` or
+`--report-dependencies` throws an `ArgumentException` that names the option. This scenario is tested by
+`GenerateCommand_Run_InvalidReportOption_ThrowsArgumentException`.
+
+**GenerateCommand_Run_Embed_AddsSbomsToPackage**: `--embed` adds both SBOMs to the package, the log has the
+`Embedded the SBOMs into` line, the embedded CycloneDX document loads, and no other file is written. This scenario is
+tested by `GenerateCommand_Run_Embed_AddsSbomsToPackage`.
+
+**GenerateCommand_Run_EmbedWithOutput_SidecarsEqualEmbeddedSboms**: with `--output`, the sidecar files are
+byte-identical to the embedded entries. This scenario is tested by
+`GenerateCommand_Run_EmbedWithOutput_SidecarsEqualEmbeddedSboms`.
+
+**GenerateCommand_Run_EmbedWithFormat_EmbedsOnlyThatFormat**: `--format cyclonedx` embeds only the CycloneDX SBOM. This
+scenario is tested by `GenerateCommand_Run_EmbedWithFormat_EmbedsOnlyThatFormat`.
+
+**GenerateCommand_Run_EmbedNotices_AddsNoticesEntry**: `--embed-notices` adds the notices entry, which starts with a
+level-1 title. This scenario is tested by `GenerateCommand_Run_EmbedNotices_AddsNoticesEntry`.
+
+**GenerateCommand_Run_EmbedIntoSignedPackage_ReportsSbm5007AndWritesNothing**: a package with a signature entry gives
+`error SBM5007:`, exit code 1, an unchanged package and no sidecar folder. This scenario is tested by
+`GenerateCommand_Run_EmbedIntoSignedPackage_ReportsSbm5007AndWritesNothing`.
+
+**GenerateCommand_Run_ReportAndNoticesFiles_WritesDocuments**: `--report-file` and `--notices-file` write the documents
+into folders that did not exist, with LF line endings, no byte order mark and the depths of `--depth` and
+`--notices-depth`. This scenario is tested by `GenerateCommand_Run_ReportAndNoticesFiles_WritesDocuments`.
+
+**GenerateCommand_Run_ReportFileDefaults_ListsDirectDependenciesOnly**: the default report lists the direct dependency
+and not the transitive one. This scenario is tested by
+`GenerateCommand_Run_ReportFileDefaults_ListsDirectDependenciesOnly`.
+
+**GenerateCommand_Run_ExpectedIdentityDiffers_ReportsWarningSbm5003**: a legacy name and version that differ from the
+nuspec give `warning SBM5003:` naming the nuspec version, with exit code 0. This scenario is tested by
+`GenerateCommand_Run_ExpectedIdentityDiffers_ReportsWarningSbm5003`.

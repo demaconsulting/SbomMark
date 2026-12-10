@@ -126,6 +126,7 @@ internal sealed class GenerationEngine
         _payload = ReadPayload();
         ThrowIfErrors();
         var nuspec = _payload.Nuspec!;
+        CrossCheckIdentity(nuspec);
 
         // Restore graph and package metadata
         var assets = ReadAssets();
@@ -163,6 +164,28 @@ internal sealed class GenerationEngine
         _model.Timestamp = timestamp;
         ReportUnresolvedVersions();
         _access.Report(_diagnostics);
+    }
+
+    /// <summary>
+    ///     Compares the expected identity of the caller with the identity of the nuspec.
+    /// </summary>
+    /// <param name="nuspec">The nuspec of the package, which is authoritative (decision D10).</param>
+    /// <remarks>
+    ///     A value that differs gives SBM5003, naming both values; the nuspec value is used either way.
+    /// </remarks>
+    private void CrossCheckIdentity(NuspecInfo nuspec)
+    {
+        if (Clean(_options.ExpectedName) is { } name &&
+            !string.Equals(name, nuspec.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            _diagnostics.Add("SBM5003", "name", 1, "'" + name + "' differs from the nuspec id '" + nuspec.Id + "'");
+        }
+
+        if (Clean(_options.ExpectedVersion) is { } version &&
+            !string.Equals(version, nuspec.Version, StringComparison.OrdinalIgnoreCase))
+        {
+            _diagnostics.Add("SBM5003", "version", 1, "'" + version + "' differs from the nuspec version '" + nuspec.Version + "'");
+        }
     }
 
     /// <summary>

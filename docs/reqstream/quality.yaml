@@ -52,6 +52,15 @@ sections:
           - SbomMark-OTS-SonarMark
           - SbomMark-OTS-SonarScanner-Analysis
 
+      - id: Quality-ThirdPartyNotices
+        title: The repository shall attribute the third-party components that its packages redistribute.
+        tags: [quality]
+        justification: |
+          The packages redistribute libraries whose licenses (Apache-2.0 section 4(d), MIT) require attribution, so a
+          generated notice file must cover every redistributed component (decision D25).
+        children:
+          - SbomMarkMsbuild-System-ThirdPartyNotices
+
       - id: Quality-PeerReview
         title: The repository shall rely on ReviewMark to enforce peer-review tracking and reporting.
         tags: [quality]

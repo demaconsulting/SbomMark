@@ -16,9 +16,12 @@ them in NuGet packages and installers. It is delivered as three packages that sh
   during `dotnet pack`.
 - **DemaConsulting.SbomMark.Tool**: the command-line tool, `sbommark`.
 
-SbomMark is in early development. The core library loads CycloneDX and SPDX SBOMs and saves them in either format
-(see *Core Library*); SBOM generation, the SBOMs of the MSBuild extension and the SBOM commands of the tool are not
-implemented yet. This guide describes the command-line tool and the core library as they are today.
+SbomMark is in early development. The core library loads CycloneDX and SPDX SBOMs and saves them in either format (see
+*Core Library*); the MSBuild extension embeds the SBOMs of a project in its package during `dotnet pack` (see *MSBuild
+Extension*); the tool generates the SBOMs of a built package and writes the dependency report and the notices;
+conformance checks and the decoration of SBOMs are covered below. The verification of a package and installers are not
+implemented yet. This guide describes the command-line tool, the MSBuild extension and the core library as they are
+today.
 
 ## Scope
 
@@ -99,6 +102,12 @@ package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. Further options:
   [Checking an SBOM](#checking-an-sbom))
 - `--timestamp`, `--deterministic-timestamp`, `--namespace-base` and `--random-identity` control the identity of the
   document; the same inputs and the same time stamp give identical files
+- `--embed` embeds the SBOMs into the package instead of writing files (add `--output` to also write byte copies), and
+  `--embed-notices` adds the third-party notices; the package is replaced atomically, so a failure or Ctrl+C leaves it
+  as it was. Embed before signing: a signed package is refused (`SBM5007`)
+- `--report-file <file>` and `--notices-file <file>` write the dependency report and the notices, with
+  `--report-group`, `--report-dependencies`, `--report-third-party-only`, `--report-build-dependencies`, `--depth` (the
+  report) and `--notices-depth`
 
 ## Dependency Report and Notices
 
@@ -347,6 +356,94 @@ exceptions:
 
 The concluded license of a component is checked when it has one, and its declared license otherwise.
 
+# MSBuild Extension
+
+The `DemaConsulting.SbomMark.MSBuild` package makes `dotnet pack` embed a CycloneDX 1.6 and an SPDX 2.3 SBOM in the
+package it produces, at `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`. It
+is a development dependency and needs a .NET 10 or later runtime, because it runs the bundled `sbommark` tool:
+
+```xml
+<PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="x.y.z" PrivateAssets="all" />
+```
+
+The SBOM describes the package that NuGet reports as the output of the pack, so it is correct for single-target,
+multi-target, `PackAsTool` (also with a runtime identifier per package) and `NuspecFile` projects, for
+`GeneratePackageOnBuild` and for `dotnet pack --no-build`. The identity of the package (id and version) always comes
+from its nuspec. A project that packs several packages gets the SBOMs in each non-symbol package; symbol packages
+(`.snupkg`) are never changed. Other `_manifest/` entries, such as the SPDX 2.2 manifest of
+`Microsoft.Sbom.Targets`, are kept with the warning `SBM5006`.
+
+## Properties
+
+- `SbomMarkEnabled` (default: `true`): `false` turns SbomMark off (`GenerateSBOM=false` does too)
+- `SbomMarkFormats` (default: `CycloneDX;SPDX`): the formats to embed
+- `SbomMarkTimestamp` (default: none): the SBOM time stamp; else NuGet's `DeterministicTimestamp`, then
+  `SOURCE_DATE_EPOCH`, then now
+- `SbomMarkSupplier` (default: the authors): the supplier of the package (`SbomGenerationPackageSupplier` is accepted)
+- `SbomMarkAuthor`, `SbomMarkAuthorUrl`, `SbomMarkAuthorEmail` (default: supplier, project URL, none): the SBOM creator
+  (BSI TR-03183-2)
+- `SbomMarkManufacturerUrl` (default: project URL, else repository URL): the manufacturer URL of the package
+- `SbomMarkSubjectKind` (default: `application` for tools and executables, else `library`): the kind of the package
+- `SbomMarkPublishedProjects` (default: none): the ids of the projects that are published in the same release
+- `SbomMarkIncludeBuildDependencies` (default: `true`): `false` leaves build-time and development-only packages out of
+  the SBOM
+- `SbomMarkConcludeFromDeclared` (default: `false`): copy the declared license of third-party packages to the concluded
+  license
+- `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity` (default: SPDX default, `false`): the identity of the documents
+- `SbomMarkSidecarDirectory` (default: none): write byte copies of the embedded SBOMs to this folder
+- `SbomMarkEmbedNotices` (default: `false`): also embed `_manifest/notices/THIRD-PARTY-NOTICES.md`
+- `SbomMarkReportFile`, `SbomMarkNoticesFile` (default: none): write the dependency report and the notices to these
+  files
+- `SbomMarkReportDepth`, `SbomMarkNoticesDepth` (default: `1`): the heading depth of the report and of the notices
+- `SbomMarkReportGrouping`, `SbomMarkReportThirdPartyOnly` (default: `none`, `false`): how the report groups and filters
+- `SbomMarkReportDependencies` (default: `direct`): `all` adds the transitive dependencies
+- `SbomMarkReportIncludeBuildDependencies` (default: `false`): list build-time components in a separate section
+- `SbomMarkConformance` (default: `bsi-tr-03183-2`): the conformance profiles that are evaluated on the generated SBOM,
+  separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` to turn the check off
+- `SbomMarkDecorationFile` (default: none): a decoration file, relative to the project folder (see *Decoration*)
+- `SbomMarkDecorationVariables` (default: none): the `${name}` variables of the decoration file, as `name=value`
+  entries separated by semicolons; `SbomMarkDecorationVariable` items (`Include` is the name, `Value` the value) give
+  one variable each, for a value that contains a semicolon
+
+Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components; the
+build still succeeds, unless the project turns warnings into errors. A profile name that is not known fails the pack
+(SBM7306). The decoration file is an input of the incremental build, so changing it or a variable regenerates the SBOMs,
+and an invalid file fails the pack with its `SBM40xx` code.
+
+The report and the notices are generated from the SBOM, so they are written by `dotnet pack`, after the package; a
+documentation build that includes them runs after the pack. The notices cover every redistributed component and name no
+version, so a dependency update cannot make them stale. Several packages from one project give one report, from the
+package that is named after the project (otherwise the first). The same properties work in a `Directory.Build.props`.
+
+Projects of one repository that bundle each other (a tool that ships an internal library and a published library, for
+example) list the published ones in `SbomMarkPublishedProjects`: a bundled project that is published keeps its package
+identity in the SBOM of the tool, an internal one becomes a first-party component, and every shipped binary is recorded
+under the component that brought it.
+
+## Migrating from Microsoft.Sbom.Targets
+
+Replace the `PackageReference` of `Microsoft.Sbom.Targets` by the one above. The properties `GenerateSBOM=false`,
+`SbomGenerationPackageSupplier` and `SbomGenerationNamespaceBaseUri` keep working. `Microsoft.Sbom.Targets` reads
+`SbomGenerationPackageName`, `SbomGenerationPackageVersion` and `SbomGenerationPackageSupplier`; the `SBOMPackageName`,
+`SBOMPackageVersion` and `SBOMPackageSupplier` of the DEMA template have no effect there, which caused the `1.0.0` and
+`0.0.0` versions of older SBOMs. SbomMark warns about each of them (`SBM5011`) and about a name or version that differs
+from the nuspec (`SBM5003`); the nuspec always wins. Unlike `Microsoft.Sbom.Targets`, whose `GenerateSBOM` defaults to
+`false`, SbomMark generates whenever the package is referenced.
+
+## Build Order, Signing and Local Feeds
+
+SbomMark embeds after `Pack` and before anything that signs the package, because a signed package is refused with
+`SBM5007` (a changed package would invalidate its signature). Sign afterward, for example with `dotnet nuget sign`;
+`dotnet nuget verify` then reads the package as usual. Only a NuGet package signature gives the embedded SBOMs
+integrity.
+
+A package that is consumed from a local feed before the SBOMs are embedded has a different content hash from the
+embedded one. A project with a NuGet lock file (`packages.lock.json`) that restored the earlier package gets the error
+`NU1403` for the later one; delete the cached package or the lock entry, or restore only the final package.
+
+Every diagnostic reaches the build log as a warning or an error with its code, such as `SBM3004`, so `NoWarn`,
+`WarningsAsErrors` and `-warnaserror:SBM3004` work.
+
 # Core Library
 
 The core library, package `DemaConsulting.SbomMark`, is the engine that the tool and the MSBuild extension share, and
@@ -546,6 +643,24 @@ The CycloneDX serial number and the SPDX document namespace identify an SBOM.
   rebuild of the same package version gives the same identity, which keeps builds reproducible. A published package id
   and version cannot be published again on nuget.org, so two different SBOMs with the same identity do not ship
   together. An opt-in for random identifiers comes with generation.
+
+## Embedding SBOMs in a Package
+
+`NupkgSbom.Embed` embeds the SBOMs of a package, and optionally its third-party notices, into the package itself:
+
+```csharp
+var result = SbomGenerator.Generate(new SbomGenerationOptions { PackagePath = package, Assets = [assets] });
+var diagnostics = NupkgSbom.Embed(package, result.Document, new SbomEmbedOptions
+{
+    Notices = new SbomNoticesOptions(),
+});
+```
+
+The call replaces only the SbomMark entries (`_manifest/cyclonedx_1.6/manifest.cdx.json`,
+`_manifest/spdx_2.3/manifest.spdx.json` and `_manifest/notices/THIRD-PARTY-NOTICES.md`), keeps every other entry
+byte for byte, and replaces the package atomically under an exclusive lock: a failure or a cancelled
+`SbomEmbedOptions.CancellationToken` leaves the original package intact. A package that another process holds is
+`SBM5009`, a signed package is `SBM5007`, and foreign `_manifest/` entries are kept with `SBM5006`.
 
 # Examples
 

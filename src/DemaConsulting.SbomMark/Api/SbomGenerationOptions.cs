@@ -36,6 +36,18 @@ public sealed class SbomGenerationOptions
     public string? PackagePath { get; init; }
 
     /// <summary>
+    ///     Gets the package id that the caller expects, or null. It is cross-checked against the nuspec only: a
+    ///     different value gives the warning SBM5003, and the nuspec id is used either way (decision D10).
+    /// </summary>
+    public string? ExpectedName { get; init; }
+
+    /// <summary>
+    ///     Gets the package version that the caller expects, or null. It is cross-checked against the nuspec only: a
+    ///     different value gives the warning SBM5003, and the nuspec version is used either way (decision D10).
+    /// </summary>
+    public string? ExpectedVersion { get; init; }
+
+    /// <summary>
     ///     Gets the kind of the subject: <c>library</c> (the default), <c>application</c>, <c>framework</c>,
     ///     <c>container</c>, <c>file</c> or <c>other</c>, in any letter case.
     /// </summary>
