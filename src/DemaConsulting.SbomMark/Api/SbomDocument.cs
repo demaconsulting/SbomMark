@@ -20,6 +20,7 @@
 
 
 using System.Text.Json;
+using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Reporting;
@@ -75,20 +76,7 @@ public sealed class SbomDocument
         };
 
         // Build the read-only view once; dependencies reference the shared component objects
-        var infos = model.Components.Values.ToDictionary(c => c.Key, c => new ComponentInfo(c), StringComparer.Ordinal);
-        foreach (var info in infos.Values)
-        {
-            info.SetDependsOn(model.Relationships
-                .Where(r => r.Kind == RelationshipKind.DependsOn && r.From == info.Key && infos.ContainsKey(r.To))
-                .Select(r => r.To)
-                .Distinct(StringComparer.Ordinal)
-                .Select(k => infos[k])
-                .ToList());
-        }
-
-        Components = infos.Values.ToList();
-        Subject = model.Subject is { } subject ? infos[subject.Key] : null;
-        Authors = model.Creation.Organizations.Concat(model.Creation.Persons).Select(p => p.Name).ToList();
+        (Components, Subject, Authors) = BuildView(model);
     }
 
     /// <summary>
@@ -111,18 +99,18 @@ public sealed class SbomDocument
     ///     Gets the names of the organizations and persons that created the document (the NTIA author), in canonical
     ///     order: organizations first.
     /// </summary>
-    public IReadOnlyList<string> Authors { get; }
+    public IReadOnlyList<string> Authors { get; private set; }
 
     /// <summary>
     ///     Gets the component that the document describes, or null when it describes no component.
     /// </summary>
-    public ComponentInfo? Subject { get; }
+    public ComponentInfo? Subject { get; private set; }
 
     /// <summary>
     ///     Gets every component of the document, including the subject, in canonical (key) order. Files are not
     ///     components.
     /// </summary>
-    public IReadOnlyList<ComponentInfo> Components { get; }
+    public IReadOnlyList<ComponentInfo> Components { get; private set; }
 
     /// <summary>
     ///     Gets the diagnostics of the load: dropped dangling references, renamed duplicates and invalid licenses.
@@ -291,6 +279,73 @@ public sealed class SbomDocument
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(options);
         MarkdownReporter.WriteThirdPartyNotices(_model, writer, options);
+    }
+
+    /// <summary>
+    ///     Applies a decoration file to the document: adds components (with their files and completeness), sets
+    ///     suppliers, manufacturers and licenses, reclassifies dependencies, and adds relationships.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The operations run in the order of the Decoration design: components, <c>files</c> globs, overrides,
+    ///         relationships. A concluded license that the decoration sets records the provenance <c>decoration</c>
+    ///         (decision D23). Applying the same decoration twice gives the same document as applying it once.
+    ///     </para>
+    ///     <para>
+    ///         Applying a decoration to a loaded document is a revision (decision D21): the document is identified
+    ///         as modified when the decoration changed something, and as unchanged when it did not. The read-only
+    ///         view (<see cref="Components"/> and <see cref="Subject"/>) reflects the result.
+    ///     </para>
+    /// </remarks>
+    /// <param name="decoration">The decoration, from <see cref="SbomDecoration.Load(string)"/>.</param>
+    /// <returns>
+    ///     The warnings: SBM4007 for an override that matched nothing and SBM4008 for a glob pattern that matched no
+    ///     file. Empty when there are none.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="decoration"/> is null.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM4005 for a relationship reference that matches nothing in the document, SBM4006 for a
+    ///     component that collides with an existing one, and SBM4009 for an override license without text. The
+    ///     document is unchanged then.
+    /// </exception>
+    public IReadOnlyList<SbomDiagnostic> Apply(SbomDecoration decoration)
+    {
+        ArgumentNullException.ThrowIfNull(decoration);
+        try
+        {
+            var diagnostics = DecorationEngine.Apply(_model, decoration.Data, decoration.SourceName);
+            ModelOrdering.Canonicalize(_model);
+            (Components, Subject, Authors) = BuildView(_model);
+            return diagnostics;
+        }
+        catch (Exception ex) when (ex is not SbomException)
+        {
+            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, decoration.SourceName, ex);
+        }
+    }
+
+    /// <summary>
+    ///     Builds the read-only view of a model.
+    /// </summary>
+    /// <param name="model">The canonical model.</param>
+    /// <returns>The components, the subject and the authors.</returns>
+    private static (IReadOnlyList<ComponentInfo> Components, ComponentInfo? Subject, IReadOnlyList<string> Authors) BuildView(
+        SbomModel model)
+    {
+        var infos = model.Components.Values.ToDictionary(c => c.Key, c => new ComponentInfo(c), StringComparer.Ordinal);
+        foreach (var info in infos.Values)
+        {
+            info.SetDependsOn(model.Relationships
+                .Where(r => r.Kind == RelationshipKind.DependsOn && r.From == info.Key && infos.ContainsKey(r.To))
+                .Select(r => r.To)
+                .Distinct(StringComparer.Ordinal)
+                .Select(k => infos[k])
+                .ToList());
+        }
+
+        var subject = model.Subject is { } described ? infos[described.Key] : null;
+        var authors = model.Creation.Organizations.Concat(model.Creation.Persons).Select(p => p.Name).ToList();
+        return (infos.Values.ToList(), subject, authors);
     }
 
     /// <summary>

@@ -12,18 +12,21 @@ generates its third-party notices from its own SBOMs.
 | Component | Shipped in | License | Copyright |
 | --- | --- | --- | --- |
 | Polyfill | every package that contains the core library | MIT | `Copyright (c) Simon Cropp` |
+| YamlDotNet | the core library (package dependency) | MIT | `Copyright (c) Antoine Aubry and contributors` |
 | SPDX License List (identifiers only) | every package that contains the core library | CC-BY-3.0 | The SPDX project |
 
 Polyfill is source code compiled into the core library assembly rather than a separate assembly.
 
 The packages redistribute no third-party assemblies. SbomMark reads and writes CycloneDX and SPDX through its own JSON
-types. The `netstandard2.0` build of the `DemaConsulting.SbomMark` package depends on the Microsoft System.Text.Json
+types. The `DemaConsulting.SbomMark` package depends on the YamlDotNet package (MIT), which reads the decoration file;
+NuGet restores it for the consumer as a package dependency with its own license and copyright notice, listed in the
+table above. The `netstandard2.0` build also depends on the Microsoft System.Text.Json
 package (MIT), which NuGet restores for the consumer as a package dependency with its own license; the other builds
 use the System.Text.Json of the .NET runtime.
 
 ## MIT License
 
-Applies to Polyfill. The copyright notice is the one listed in the Components table above.
+Applies to Polyfill and YamlDotNet. The copyright notices are those listed in the Components table above.
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy

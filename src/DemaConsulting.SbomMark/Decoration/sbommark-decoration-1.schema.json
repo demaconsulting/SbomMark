@@ -1,0 +1,125 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/demaconsulting/SbomMark/schemas/sbommark-decoration-1.schema.json",
+  "title": "SbomMark decoration file, schema version 1",
+  "description": "A decoration states what cannot be derived from the build inputs. In the YAML profile of decision D3 every scalar is a string except the boolean keys, which accept only true and false; this schema describes the JSON view of the file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema"],
+  "properties": {
+    "schema": { "enum": ["sbommark-decoration/1"] },
+    "variables": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9._-]+$" },
+      "additionalProperties": { "type": "string" }
+    },
+    "components": { "type": "array", "items": { "$ref": "#/definitions/component" } },
+    "overrides": { "type": "array", "items": { "$ref": "#/definitions/override" } },
+    "relationships": { "type": "array", "items": { "$ref": "#/definitions/relationship" } }
+  },
+  "definitions": {
+    "text": { "type": "string", "minLength": 1 },
+    "party": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "organization": { "$ref": "#/definitions/text" },
+        "person": { "$ref": "#/definitions/text" },
+        "email": { "type": "string", "pattern": "@" },
+        "url": { "type": "string", "format": "uri" }
+      },
+      "oneOf": [{ "required": ["organization"] }, { "required": ["person"] }]
+    },
+    "supplier": { "oneOf": [{ "$ref": "#/definitions/party" }, { "enum": ["unknown"] }] },
+    "purl": { "type": "string", "pattern": "^pkg:" },
+    "scope": { "enum": ["runtime", "development", "build"] },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^(?!subject$)[a-z0-9-]+$" },
+        "name": { "$ref": "#/definitions/text" },
+        "version": { "$ref": "#/definitions/text" },
+        "kind": {
+          "enum": [
+            "application", "library", "framework", "container", "operating-system", "device", "device-driver",
+            "firmware", "platform", "archive", "data", "other"
+          ]
+        },
+        "supplier": { "$ref": "#/definitions/supplier" },
+        "manufacturer": { "$ref": "#/definitions/party" },
+        "originator": { "$ref": "#/definitions/party" },
+        "license": { "$ref": "#/definitions/text" },
+        "concluded-license": { "$ref": "#/definitions/text" },
+        "license-text": { "$ref": "#/definitions/text" },
+        "copyright": { "$ref": "#/definitions/text" },
+        "description": { "$ref": "#/definitions/text" },
+        "homepage": { "type": "string", "format": "uri" },
+        "download": { "type": "string", "format": "uri" },
+        "source": { "type": "string", "format": "uri" },
+        "purl": { "$ref": "#/definitions/purl" },
+        "cpe": { "type": "string", "pattern": "^cpe:2\\.3:" },
+        "hashes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sha256": { "type": "string", "pattern": "^[0-9A-Fa-f]{64}$" },
+            "sha512": { "type": "string", "pattern": "^[0-9A-Fa-f]{128}$" }
+          }
+        },
+        "filename": { "$ref": "#/definitions/text" },
+        "dependencies-complete": { "type": "boolean" },
+        "files": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "pattern": "^[^\\\\/][^\\\\]*$" }
+        }
+      }
+    },
+    "override": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["match"],
+      "minProperties": 2,
+      "properties": {
+        "match": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["purl"],
+              "properties": { "purl": { "$ref": "#/definitions/purl" } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name"],
+              "properties": {
+                "name": { "$ref": "#/definitions/text" },
+                "version": { "$ref": "#/definitions/text" }
+              }
+            }
+          ]
+        },
+        "supplier": { "$ref": "#/definitions/supplier" },
+        "manufacturer": { "$ref": "#/definitions/party" },
+        "license": { "$ref": "#/definitions/text" },
+        "concluded-license": { "$ref": "#/definitions/text" },
+        "dependencies-complete": { "type": "boolean" },
+        "scope": { "$ref": "#/definitions/scope" }
+      }
+    },
+    "relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "type", "to"],
+      "properties": {
+        "from": { "$ref": "#/definitions/text" },
+        "type": { "enum": ["contains", "depends-on"] },
+        "scope": { "$ref": "#/definitions/scope" },
+        "to": { "$ref": "#/definitions/text" },
+        "comment": { "$ref": "#/definitions/text" }
+      }
+    }
+  }
+}

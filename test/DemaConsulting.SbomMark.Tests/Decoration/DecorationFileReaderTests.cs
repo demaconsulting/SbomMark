@@ -1,0 +1,442 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using DemaConsulting.SbomMark.Decoration;
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Tests.Decoration;
+
+/// <summary>
+///     Unit tests for the <see cref="DecorationFileReader"/> class and the <see cref="SbomDecoration"/> entry points.
+/// </summary>
+public class DecorationFileReaderTests
+{
+    /// <summary>
+    ///     The first line of every valid test file.
+    /// </summary>
+    private const string Header = "schema: sbommark-decoration/1\n";
+
+    /// <summary>
+    ///     Reads a decoration text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="variables">The caller's variables, or null.</param>
+    /// <returns>The data.</returns>
+    private static DecorationData Read(string text, IReadOnlyDictionary<string, string>? variables = null) =>
+        DecorationFileReader.Read(text, "test.yaml", variables);
+
+    /// <summary>
+    ///     Reads a text that must fail and returns the diagnostics.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="variables">The caller's variables, or null.</param>
+    /// <returns>The diagnostics of the exception.</returns>
+    private static IReadOnlyList<SbomDiagnostic> Fail(string text, IReadOnlyDictionary<string, string>? variables = null) =>
+        Assert.Throws<SbomException>(() => Read(text, variables)).Diagnostics;
+
+    /// <summary>
+    ///     Proves that an unquoted version such as 1.10 stays the string "1.10" (no YAML core-schema typing).
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_VersionScalar110_StaysString()
+    {
+        // Act: read a component whose version looks like a float
+        var data = Read(Header + "components:\n  - id: tool\n    name: Tool\n    version: 1.10\n");
+
+        // Assert: the version is the text as written
+        Assert.Equal("1.10", Assert.Single(data.Components).Version);
+    }
+
+    /// <summary>
+    ///     Proves that only the plain scalars true and false are accepted as booleans, so NO is not false.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_BooleanKey_OnlyPlainTrueAndFalse()
+    {
+        // Act: the two accepted values
+        var yes = Read(Header + "components:\n  - id: a\n    name: A\n    dependencies-complete: true\n");
+        var no = Read(Header + "components:\n  - id: a\n    name: A\n    dependencies-complete: false\n");
+
+        // Assert: typed values, and NO, a quoted "true" and a number are rejected with SBM4009
+        Assert.True(Assert.Single(yes.Components).DependenciesComplete);
+        Assert.False(Assert.Single(no.Components).DependenciesComplete);
+        foreach (var bad in new[] { "NO", "\"true\"", "1", "yes" })
+        {
+            var diagnostics = Fail(Header + $"components:\n  - id: a\n    name: A\n    dependencies-complete: {bad}\n");
+            Assert.Equal("SBM4009", Assert.Single(diagnostics).Code);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a duplicate key is rejected with SBM4003 at its line.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_DuplicateKey_RejectedWithPosition()
+    {
+        // Act: a component with the key name twice
+        var diagnostics = Fail(Header + "components:\n  - id: a\n    name: A\n    name: B\n");
+
+        // Assert: SBM4003, naming the key and the position
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("SBM4003", diagnostic.Code);
+        Assert.Contains("duplicate", diagnostic.Message);
+        Assert.Equal("test.yaml(5,5)", diagnostic.Location);
+    }
+
+    /// <summary>
+    ///     Proves that anchors, aliases, tags, merge keys, complex keys and a second document are each rejected with
+    ///     SBM4003.
+    /// </summary>
+    /// <param name="text">The body after the schema line.</param>
+    /// <param name="fragment">A fragment of the expected message.</param>
+    [Theory]
+    [InlineData("components:\n  - &x\n    id: a\n    name: A\n", "anchor")]
+    [InlineData("components:\n  - id: a\n    name: *x\n", "alias")]
+    [InlineData("components:\n  - id: a\n    name: !!str A\n", "tag")]
+    [InlineData("components:\n  - id: a\n    <<: {name: A}\n", "merge key")]
+    [InlineData("components:\n  - id: a\n    ? [x]\n    : y\n    name: A\n", "complex")]
+    [InlineData("components: []\n---\ncomponents: []\n", "second YAML document")]
+    public void DecorationFileReader_Read_ForbiddenConstruct_RejectedSbm4003(string text, string fragment)
+    {
+        // Act: read a file with the construct
+        var diagnostics = Fail(Header + text);
+
+        // Assert: every finding is SBM4003, and one names the construct
+        Assert.All(diagnostics, d => Assert.Equal("SBM4003", d.Code));
+        Assert.Contains(diagnostics, d => d.Message.Contains(fragment));
+    }
+
+    /// <summary>
+    ///     Proves that unknown keys are rejected at every level with SBM4003.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_UnknownKeys_RejectedSbm4003()
+    {
+        // Act: unknown keys at the top level, in a component and in a party
+        var diagnostics = Fail(Header +
+                               "extra: 1\ncomponents:\n  - id: a\n    name: A\n    color: red\n    supplier: { organization: X, fax: 1 }\n");
+
+        // Assert: one SBM4003 per unknown key
+        Assert.Equal(3, diagnostics.Count);
+        Assert.All(diagnostics, d => Assert.Equal("SBM4003", d.Code));
+    }
+
+    /// <summary>
+    ///     Proves that a missing, unsupported or foreign schema identifier is SBM4002.
+    /// </summary>
+    /// <param name="text">The file text.</param>
+    [Theory]
+    [InlineData("components: []\n")]
+    [InlineData("schema: sbommark-decoration/2\n")]
+    [InlineData("schema: other/1\n")]
+    public void DecorationFileReader_Read_SchemaVersion_UnsupportedSbm4002(string text)
+    {
+        // Act / Assert: the single diagnostic is SBM4002
+        Assert.Equal("SBM4002", Assert.Single(Fail(text)).Code);
+    }
+
+    /// <summary>
+    ///     Proves that invalid YAML is SBM4001 with the position, and an empty file too.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_InvalidYaml_Sbm4001WithPosition()
+    {
+        // Act: a flow mapping that is not closed, and an empty text
+        var broken = Assert.Single(Fail(Header + "components: [\n  - id: a\n"));
+        var empty = Assert.Single(Fail(string.Empty));
+
+        // Assert: SBM4001 with a position
+        Assert.Equal("SBM4001", broken.Code);
+        Assert.StartsWith("test.yaml(", broken.Location);
+        Assert.Equal("SBM4001", empty.Code);
+    }
+
+    /// <summary>
+    ///     Proves that a missing file is SBM4001 and names the path.
+    /// </summary>
+    [Fact]
+    public void SbomDecoration_Load_MissingFile_ThrowsSbm4001()
+    {
+        // Act: load a path that does not exist
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".yaml");
+        var exception = Assert.Throws<SbomException>(() => SbomDecoration.Load(path));
+
+        // Assert: SBM4001 at the path
+        Assert.Equal("SBM4001", Assert.Single(exception.Diagnostics).Code);
+        Assert.Equal(path, exception.Diagnostics[0].Location);
+    }
+
+    /// <summary>
+    ///     Proves that a decoration loads from a file and reports its schema version.
+    /// </summary>
+    [Fact]
+    public void SbomDecoration_Load_File_ReportsSchemaVersion()
+    {
+        // Arrange: a file with a variable default and a caller override
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".yaml");
+        File.WriteAllText(path, Header + "variables: { v: \"1\" }\ncomponents:\n  - id: a\n    name: A\n    version: ${v}\n");
+        try
+        {
+            // Act: load it with and without the caller's value
+            var defaulted = SbomDecoration.Load(path);
+            var overridden = SbomDecoration.Load(path, new Dictionary<string, string> { ["v"] = "2" });
+
+            // Assert: the schema version, and the caller's value wins
+            Assert.Equal(1, defaulted.SchemaVersion);
+            Assert.Equal("1", defaulted.Data.Components[0].Version);
+            Assert.Equal("2", overridden.Data.Components[0].Version);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the parser entry point rejects null arguments.
+    /// </summary>
+    [Fact]
+    public void SbomDecoration_Parse_NullArguments_Throw()
+    {
+        // Act / Assert: null content, null source name and null path
+        Assert.Throws<ArgumentNullException>(() => SbomDecoration.Parse(null!, "x", null));
+        Assert.Throws<ArgumentNullException>(() => SbomDecoration.Parse(Header, null!, null));
+        Assert.Throws<ArgumentNullException>(() => SbomDecoration.Load(null!));
+    }
+
+    /// <summary>
+    ///     Proves that a variable value that looks like YAML structure is only text.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_VariableWithYamlSyntax_NotInterpretedAsStructure()
+    {
+        // Arrange: a value with a newline, a mapping and an anchor
+        var variables = new Dictionary<string, string> { ["v"] = "1\n    extra: &a [x]\n  - id: b" };
+
+        // Act: use it as a version
+        var data = Read(Header + "components:\n  - id: a\n    name: A\n    version: ${v}\n", variables);
+
+        // Assert: still one component, and the version is the literal text
+        var component = Assert.Single(data.Components);
+        Assert.Equal("1\n    extra: &a [x]\n  - id: b", component.Version);
+    }
+
+    /// <summary>
+    ///     Proves that an undefined variable is SBM4004 with the name and position, that $${ escapes, and that an open
+    ///     reference is SBM4009.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_Variables_UndefinedEscapedAndOpen()
+    {
+        // Act / Assert: undefined
+        var undefined = Assert.Single(Fail(Header + "components:\n  - id: a\n    name: A\n    version: ${nope}\n"));
+        Assert.Equal("SBM4004", undefined.Code);
+        Assert.Contains("nope", undefined.Message);
+        Assert.Equal("test.yaml(5,14)", undefined.Location);
+
+        // Act / Assert: the escape gives a literal ${
+        var escaped = Read(Header + "components:\n  - id: a\n    name: A\n    description: cost $${x}\n");
+        Assert.Equal("cost ${x}", escaped.Components[0].Description);
+
+        // Act / Assert: an open reference
+        var open = Assert.Single(Fail(Header + "components:\n  - id: a\n    name: A\n    version: ${x\n"));
+        Assert.Equal("SBM4009", open.Code);
+    }
+
+    /// <summary>
+    ///     Proves that variables are not substituted in keys or in the variables section itself.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_VariablesSection_ValuesAreLiteral()
+    {
+        // Act: a default that mentions another variable, used once
+        var data = Read(Header + "variables: { a: \"${b}\", b: x }\ncomponents:\n  - id: t\n    name: T\n    version: ${a}\n");
+
+        // Assert: the value of a is the literal text, substituted once and not recursively
+        Assert.Equal("${b}", data.Components[0].Version);
+    }
+
+    /// <summary>
+    ///     Proves that JSON is accepted as a decoration file.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_Json_Accepted()
+    {
+        // Act: a JSON decoration with a boolean
+        var data = Read("""
+            {
+              "schema": "sbommark-decoration/1",
+              "components": [ { "id": "a", "name": "A", "version": "1.0", "dependencies-complete": true } ]
+            }
+            """);
+
+        // Assert: read like the YAML form
+        var component = Assert.Single(data.Components);
+        Assert.Equal("1.0", component.Version);
+        Assert.True(component.DependenciesComplete);
+    }
+
+    /// <summary>
+    ///     Proves that invalid values (purl, license expression, hash, kind, address, file glob, id) are SBM4009.
+    /// </summary>
+    /// <param name="line">The component line that holds the invalid value.</param>
+    [Theory]
+    [InlineData("purl: not-a-purl")]
+    [InlineData("license: GPL-2.0-or-later AND")]
+    [InlineData("hashes: { sha256: abc }")]
+    [InlineData("kind: gadget")]
+    [InlineData("homepage: not an address")]
+    [InlineData("cpe: other")]
+    [InlineData("files: [ /abs/path ]")]
+    [InlineData("files: [ 'a\\b' ]")]
+    [InlineData("supplier: nobody")]
+    [InlineData("manufacturer: { organization: X, person: Y }")]
+    [InlineData("license: LicenseRef-x")]
+    public void DecorationFileReader_Read_InvalidValue_RejectedSbm4009(string line)
+    {
+        // Act: a component with the invalid line
+        var diagnostics = Fail(Header + "components:\n  - id: a\n    name: A\n    " + line + "\n");
+
+        // Assert: SBM4009 only
+        Assert.All(diagnostics, d => Assert.Equal("SBM4009", d.Code));
+        Assert.NotEmpty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that component ids must be lowercase and unique, with SBM4009 and SBM4006.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_ComponentIds_SyntaxAndDuplicates()
+    {
+        // Act / Assert: a bad id and the reserved id
+        Assert.Equal("SBM4009", Assert.Single(Fail(Header + "components:\n  - id: Bad_Id\n    name: A\n")).Code);
+        Assert.Equal("SBM4009", Assert.Single(Fail(Header + "components:\n  - id: subject\n    name: A\n")).Code);
+
+        // Act / Assert: the same id twice
+        var duplicate = Assert.Single(Fail(Header + "components:\n  - id: a\n    name: A\n  - id: a\n    name: B\n"));
+        Assert.Equal("SBM4006", duplicate.Code);
+    }
+
+    /// <summary>
+    ///     Proves that purls are canonicalized per type and an unknown relationship reference is SBM4005.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_PurlsAndReferences_CanonicalAndChecked()
+    {
+        // Act: a GitHub purl in mixed case, and relationships by id and by purl
+        var data = Read(Header + """
+            components:
+              - id: pandoc
+                name: Pandoc
+                purl: pkg:GitHub/JGM/Pandoc@3.1
+            relationships:
+              - { from: subject, type: depends-on, to: pandoc }
+              - { from: subject, type: contains, to: "purl:pkg:nuget/Foo@1.0" }
+            """);
+
+        // Assert: lowercase GitHub purl, default runtime scope, and a canonical purl reference
+        Assert.Equal("pkg:github/jgm/pandoc@3.1", data.Components[0].Purl);
+        Assert.Equal(DependencyScope.Runtime, data.Relationships[0].Scope);
+        Assert.Null(data.Relationships[1].Scope);
+        Assert.Equal("pkg:nuget/Foo@1.0", data.Relationships[1].To.Purl);
+
+        // Act / Assert: a relationship to an id that the file does not define
+        var unknown = Assert.Single(Fail(Header + "relationships:\n  - { from: subject, type: depends-on, to: ghost }\n"));
+        Assert.Equal("SBM4005", unknown.Code);
+    }
+
+    /// <summary>
+    ///     Proves that a LicenseRef license needs its text, and that the text needs exactly one LicenseRef.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_LicenseRef_NeedsText()
+    {
+        // Act / Assert: no text
+        Assert.Equal("SBM4009", Assert.Single(Fail(Header + "components:\n  - id: a\n    name: A\n    license: LicenseRef-x\n")).Code);
+
+        // Act / Assert: text without a LicenseRef
+        Assert.Equal(
+            "SBM4009",
+            Assert.Single(Fail(Header + "components:\n  - id: a\n    name: A\n    license: MIT\n    license-text: hi\n")).Code);
+
+        // Act: both
+        var data = Read(Header + "components:\n  - id: a\n    name: A\n    license: LicenseRef-x\n    license-text: hi\n");
+
+        // Assert: the text is kept
+        Assert.Equal("hi", data.Components[0].LicenseText);
+    }
+
+    /// <summary>
+    ///     Proves that an override needs a match by purl or by name, and something to set.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_Overrides_MatchAndActions()
+    {
+        // Act: a name match with a version and a scope, and a purl match
+        var data = Read(Header + """
+            overrides:
+              - match: { name: "Microsoft.*", version: "1.0" }
+                supplier: { organization: Microsoft Corporation }
+                scope: build
+              - match: { purl: "pkg:nuget/Foo@1.0" }
+                concluded-license: MIT
+                supplier: unknown
+            """);
+
+        // Assert: the matches and values
+        Assert.Equal("Microsoft.*", data.Overrides[0].MatchName);
+        Assert.Equal("1.0", data.Overrides[0].MatchVersion);
+        Assert.Equal(DependencyScope.Build, data.Overrides[0].Scope);
+        Assert.Equal("pkg:nuget/Foo@1.0", data.Overrides[1].MatchPurl);
+        Assert.Null(data.Overrides[1].Supplier!.Party);
+
+        // Act / Assert: no match, a mixed match and no action are rejected
+        Assert.NotEmpty(Fail(Header + "overrides:\n  - supplier: unknown\n"));
+        Assert.NotEmpty(Fail(Header + "overrides:\n  - match: { purl: 'pkg:nuget/A@1', name: A }\n    supplier: unknown\n"));
+        Assert.NotEmpty(Fail(Header + "overrides:\n  - match: { name: A }\n"));
+    }
+
+    /// <summary>
+    ///     Proves that the embedded JSON Schema resource exists and is the schema of version 1.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Schema_EmbeddedResource_IsVersion1()
+    {
+        // Act: read the embedded schema
+        var text = ReadEmbeddedSchema();
+
+        // Assert: it names the v1 schema identifier
+        Assert.Contains("sbommark-decoration/1", text);
+    }
+
+    /// <summary>
+    ///     Reads the embedded JSON Schema.
+    /// </summary>
+    /// <returns>The schema text.</returns>
+    internal static string ReadEmbeddedSchema()
+    {
+        using var stream = typeof(SbomDecoration).Assembly.GetManifestResourceStream(
+            "DemaConsulting.SbomMark.Decoration.sbommark-decoration-1.schema.json");
+        Assert.NotNull(stream);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}
