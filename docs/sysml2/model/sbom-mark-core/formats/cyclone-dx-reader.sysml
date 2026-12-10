@@ -2,6 +2,7 @@ package SbomMarkCore_CycloneDxReader {
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
     private import SbomMarkCore_ContentHashes::*;
+    private import SbomMarkCore_CycloneDxJsonModel::*;
     private import SbomMarkCore_FormatDetector::*;
     private import SbomMarkCore_LicenseExpression::*;
     private import SbomMarkCore_SbomDiagnostic::*;
@@ -28,8 +29,8 @@ package SbomMarkCore_CycloneDxReader {
     // Reports dangling and duplicate references and invalid licenses
     dependency CycloneDxReader to SbomDiagnostic;
 
-    // Deserializes the CycloneDX object model
-    dependency CycloneDxReader to CycloneDxCore;
+    // Deserializes SbomMark's own CycloneDX JSON types
+    dependency CycloneDxReader to CycloneDxJsonModel;
 
     // Argument guards on netstandard2.0
     dependency CycloneDxReader to Polyfill;

@@ -46,6 +46,7 @@ sections:
                   The counts let every save report what it cannot write, so no data is dropped silently.
                 tests:
                   - CycloneDxReader_Read_Services_CountedUnmapped
+                  - CycloneDxReader_Read_NullSections_NotCounted
 
               - id: SbomMarkCore-CycloneDxReader-Values
                 title: >-

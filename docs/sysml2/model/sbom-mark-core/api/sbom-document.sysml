@@ -2,16 +2,13 @@ package SbomMarkCore_SbomDocument {
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
     private import SbomMarkCore_ComponentInfo::*;
-    private import SbomMarkCore_CycloneDxReader::*;
-    private import SbomMarkCore_CycloneDxWriter::*;
     private import SbomMarkCore_FormatDetector::*;
+    private import SbomMarkCore_FormatRegistry::*;
     private import SbomMarkCore_JsonOutput::*;
     private import SbomMarkCore_ModelOrdering::*;
     private import SbomMarkCore_SbomDiagnostic::*;
     private import SbomMarkCore_SbomIdentity::*;
     private import SbomMarkCore_SbomModel::*;
-    private import SbomMarkCore_SpdxReader::*;
-    private import SbomMarkCore_SpdxWriter::*;
 
     part def SbomDocument {
         doc /* The public SBOM document: loads CycloneDX or SPDX detected from the content, exposes the read-only view, and saves either format with coded diagnostics. */
@@ -25,16 +22,13 @@ package SbomMarkCore_SbomDocument {
         }
     }
 
-    // Load: detects the format and reads the document into the model
+    // Load: detects the format and reads the document into the model with the registry's reader adapter
     dependency SbomDocument to FormatDetector;
-    dependency SbomDocument to CycloneDxReader;
-    dependency SbomDocument to SpdxReader;
+    dependency SbomDocument to FormatRegistry;
 
-    // Save: canonical order, identity, native writers and byte normalization
+    // Save: canonical order, identity, the registry's writer adapter and byte normalization
     dependency SbomDocument to ModelOrdering;
     dependency SbomDocument to SbomIdentity;
-    dependency SbomDocument to CycloneDxWriter;
-    dependency SbomDocument to SpdxWriter;
     dependency SbomDocument to JsonOutput;
 
     // Wraps the model, exposes the component views and returns coded diagnostics

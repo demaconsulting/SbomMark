@@ -1,0 +1,36 @@
+---
+# Software Unit Requirements for the FormatRegistry Unit
+#
+# The FormatRegistry class lists the format adapters: which reader reads a detected format, and which writer writes a
+# public format value. It is the extension point for new serializations (decision D29).
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        sections:
+          - title: FormatRegistry Unit Requirements
+            requirements:
+              - id: SbomMarkCore-FormatRegistry-Readers
+                title: >-
+                  The FormatRegistry class shall provide a reader for CycloneDX 1.4, 1.5 and 1.6 and for SPDX 2.2 and
+                  2.3, and no reader for any other format family and version.
+                justification: |
+                  Detection and loading must agree on the supported formats, so one list decides which versions are
+                  read; an unsupported version must be rejected rather than read partially.
+                tests:
+                  - FormatRegistry_FindReader_SupportedVersion_ReturnsReaderOfFamily
+                  - FormatRegistry_FindReader_UnsupportedVersion_ReturnsNull
+                  - FormatRegistry_Adapters_WriteAndReadTheirFamily
+
+              - id: SbomMarkCore-FormatRegistry-Writers
+                title: >-
+                  The FormatRegistry class shall provide a writer of CycloneDX 1.6 for the CycloneDX format value and a
+                  writer of SPDX 2.3 for the SPDX format value, and reject an undefined format value.
+                justification: |
+                  Saving selects the writer by the public format value, and a value that names no format must not be
+                  written as some other format.
+                tests:
+                  - FormatRegistry_GetWriter_DefinedFormat_WritesLatestVersion
+                  - FormatRegistry_GetWriter_UndefinedFormat_ThrowsArgumentOutOfRange
+                  - FormatRegistry_Adapters_WriteAndReadTheirFamily

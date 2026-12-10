@@ -7,10 +7,11 @@ package SbomMarkCore_SpdxWriter {
     private import SbomMarkCore_SbomDiagnostic::*;
     private import SbomMarkCore_SbomIdentity::*;
     private import SbomMarkCore_SbomModel::*;
+    private import SbomMarkCore_SpdxJsonModel::*;
     private import SbomMarkCore_SpdxLicenseList::*;
 
     part def SpdxWriter {
-        doc /* Writes the neutral model as SPDX 2.3 JSON natively through the CycloneDX.Spdx model, satisfying the SPDX semantic rules. */
+        doc /* Writes the neutral model as SPDX 2.3 JSON natively through SbomMark's own SPDX JSON types, satisfying the SPDX semantic rules. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs", "src/DemaConsulting.SbomMark/Formats/FormatShared.cs");
@@ -34,8 +35,8 @@ package SbomMarkCore_SpdxWriter {
     // Reports dropped data
     dependency SpdxWriter to SbomDiagnostic;
 
-    // Builds and serializes the SPDX 2.3 object model
-    dependency SpdxWriter to CycloneDxSpdx;
+    // Builds and serializes SbomMark's own SPDX JSON types
+    dependency SpdxWriter to SpdxJsonModel;
 
     // Argument guards on netstandard2.0
     dependency SpdxWriter to Polyfill;

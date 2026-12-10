@@ -4,9 +4,9 @@
 
 #### Purpose
 
-`SpdxWriter` writes the neutral model as an SPDX 2.3 JSON document. It builds the library's SPDX 2.3 object model
-(`CycloneDX.Spdx.Models.v2_3`) from the neutral model and serializes it with the library's `JsonSerializer`
-(`CycloneDX.Spdx.Serialization`); it never converts a CycloneDX document and never uses `CycloneDX.Spdx.Interop`. The
+`SpdxWriter` writes the neutral model as an SPDX 2.3 JSON document. It builds SbomMark's own SPDX 2.3 JSON types
+(`SpdxJsonDocument`, see *SpdxJsonModel Design*) [D29] from the neutral model and serializes them
+with `SpdxJsonContext`; it never converts a CycloneDX document. The
 output satisfies the semantic rules that the official SPDX validator checks: a SHA-1 on every file, `filesAnalyzed`
 true only with files, a verification code only with files, at least one creator, `DESCRIBES` relationships, prefixed
 suppliers, whole-second timestamps, and an extracted-licensing entry for every `LicenseRef-`. Dependency scopes map to
@@ -31,7 +31,7 @@ the files that could not be written, and the packages written with `filesAnalyze
 
 - *Parameters*: `SbomModel model` — the canonical model; `SbomIdentity identity` — the identity whose namespace is
   written; `DiagnosticList diagnostics` — the list that receives one warning per kind of dropped data.
-- *Returns*: `string` — the JSON text as the library writes it; the caller normalizes it with `JsonOutput`.
+- *Returns*: `string` — the JSON text as the serializer writes it; the caller normalizes it with `JsonOutput`.
 - *Preconditions*: All arguments are not null; the model is canonical, so identical models give identical text.
 - *Postconditions*: The model is unchanged; the diagnostics hold the drop warnings of this write.
 
@@ -43,7 +43,7 @@ the license references used, report the unmapped source data with `FormatText.Re
 
 Each item names the model data and the SPDX 2.3 field that receives it:
 
-- Always: `spdxVersion: SPDX-2.3` and `dataLicense: CC0-1.0`, fixed by the library; `SPDXID: SPDXRef-DOCUMENT`.
+- Always: `spdxVersion: SPDX-2.3`, `dataLicense: CC0-1.0` and `SPDXID: SPDXRef-DOCUMENT`, set by the writer.
 - `Name`, else the subject: `name` = the model name, else `{subject name} {subject version}` (trimmed), else `SBOM`.
 - `identity.SpdxNamespace`: `documentNamespace` (see *SbomIdentity Design*).
 - `Timestamp`: `creationInfo.created` in UTC whole seconds; the Unix epoch (`1970-01-01T00:00:00Z`) when the model has
@@ -193,7 +193,7 @@ lowercase phase name); `SpdxReader` uses them to parse the lines back.
 
 - `Write` throws `ArgumentNullException` when an argument is null.
 - Data that SPDX 2.3 cannot carry never fails the write; it is reported through the drop diagnostics above.
-- Exceptions of the library propagate; `SbomDocument.Save` wraps any exception that is not an `SbomException` in
+- Exceptions of the serializer propagate; `SbomDocument.Save` wraps any exception that is not an `SbomException` in
   SBM9001 (see *Api Design*).
 
 #### Dependencies
@@ -203,12 +203,12 @@ lowercase phase name); `SpdxReader` uses them to parse the lines back.
 - **Formats** — `CycloneDxWriter.WholeSecondsUtc` and `CycloneDxWriter.LeafName`, and the shared helpers
   `PropertyNames` and `FormatText` (see *Formats Design*).
 - **Api** — `DiagnosticList` for the drop warnings (see *Api Design*).
-- **CycloneDX.Spdx** — the `CycloneDX.Spdx.Models.v2_3` object model and `CycloneDX.Spdx.Serialization.JsonSerializer`
-  (see *CycloneDX.Spdx Design*).
+- **SpdxJsonModel** — the SPDX JSON types and `SpdxJsonContext` (see *SpdxJsonModel Design*).
 - **.NET BCL** — `SHA1` and `SHA256` from `System.Security.Cryptography`.
 
 #### Callers
 
-- **Api** — `SbomDocument.Save` calls `Write` for the SPDX format, after canonicalization and identity derivation, and
-  normalizes the text with `JsonOutput` (see *Api Design*).
+- **FormatRegistry** — the `SpdxJsonFormat` adapter calls `Write` for the SPDX format, on behalf of
+  `SbomDocument.Save`, which canonicalizes the model and derives the identity first and normalizes the text with
+  `JsonOutput` afterwards (see *FormatRegistry Design* and *Api Design*).
 - **Formats** — `SpdxReader` uses `KindText` and `PhaseText` to parse the comment lines that this unit writes.

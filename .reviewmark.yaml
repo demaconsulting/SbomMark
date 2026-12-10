@@ -310,6 +310,20 @@ reviews:
       - "src/DemaConsulting.SbomMark/Formats/FormatDetector.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/FormatDetectorTests.cs"
 
+  - id: SbomMarkCore-Formats-FormatRegistry
+    title: Review that SbomMarkCore Formats FormatRegistry Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/format-registry.yaml"
+      - "docs/design/sbom-mark-core/formats/format-registry.md"
+      - "docs/verification/sbom-mark-core/formats/format-registry.md"
+      - "src/DemaConsulting.SbomMark/Formats/FormatRegistry.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/FormatRegistryTests.cs"
+
   - id: SbomMarkCore-Formats-CycloneDxWriter
     title: Review that SbomMarkCore Formats CycloneDxWriter Implementation is Correct
     context:

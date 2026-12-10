@@ -5,8 +5,9 @@
 #### Purpose
 
 `FormatDetector` decides the format family and version of an SBOM from its JSON content, never from the file name,
-because SBOM files are routinely misnamed [D24]. Its single responsibility is to accept CycloneDX 1.4, 1.5 and 1.6
-and SPDX 2.2 and 2.3 and to reject everything else with an error diagnostic that names what was found. CycloneDX 1.7
+because SBOM files are routinely misnamed [D24]. Its single responsibility is to accept the formats that the format
+registry has a reader for (CycloneDX 1.4, 1.5 and 1.6 and SPDX 2.2 and 2.3) and to reject everything else with an
+error diagnostic that names what was found. CycloneDX 1.7
 is rejected until PR 4 [D24].
 
 The unit is in `FormatDetector.cs`, which also holds the `DetectedFormat` record that carries the result to the
@@ -19,10 +20,6 @@ readers.
 - `Format`: `FormatId` — the format family (`CycloneDx` or `Spdx`) and the version text (`1.4`, `1.5`, `1.6`, `2.2`
   or `2.3`), see *SbomModel Design*.
 - `Json`: `string` — the decoded JSON text without a byte order mark, which the reader deserializes.
-
-**CycloneDxVersions**: `string[]` — `1.4`, `1.5` and `1.6`, the CycloneDX versions that the reader accepts.
-
-**SpdxVersions**: `string[]` — `2.2` and `2.3`, the SPDX versions that the reader accepts.
 
 `FormatDetector` is a stateless static class and is thread-safe.
 
@@ -43,11 +40,12 @@ The algorithm is:
    including empty content, is SBM1002 with the parser message.
 3. A root that is not a JSON object is SBM1003 ("the JSON root is not an object").
 4. **CycloneDX**: when the root has `bomFormat` equal to `CycloneDX` (ordinal comparison), the version is the string
-   `specVersion` (`unknown` when absent). A version in `CycloneDxVersions` gives the CycloneDX format; any other
-   version is SBM1004 naming `CycloneDX {version}`.
+   `specVersion` (`unknown` when absent). A version that `FormatRegistry.FindReader` has a reader for gives the
+   CycloneDX format; any other version is SBM1004 naming `CycloneDX {version}`.
 5. **SPDX 2.x**: otherwise, when the root has a string `spdxVersion`, the version is that text without the `SPDX-`
-   prefix. The version is probed in the raw JSON because the library model is fixed at 2.3. A version in
-   `SpdxVersions` gives the SPDX format; any other version is SBM1004 naming `SPDX {version}`.
+   prefix. The version is read from the raw JSON, so that one set of data types serves SPDX 2.2 and 2.3. A version
+   that `FormatRegistry.FindReader` has a reader for gives the SPDX format; any other version is SBM1004
+   naming `SPDX {version}`.
 6. **SPDX 3**: otherwise, a root with `@context` or `@graph` is a JSON-LD document and is SBM1004 naming `SPDX` and the
    version found in the context address (the path segment after `/rdf/`, as in
    `https://spdx.org/rdf/{version}/spdx-context.jsonld`), or `SPDX 3` when no version can be found.
@@ -70,10 +68,12 @@ subsystem before detection.
 
 - **Model** — `FormatId` and `FormatFamily` (see *SbomModel Design*).
 - **Api** — `DiagnosticCatalog` and `SbomException` for the error diagnostics (see *Api Design*).
+- **Formats** — `FormatRegistry.FindReader`, which decides whether a detected version is supported (see *FormatRegistry
+  Design*).
 - **.NET BCL** — `System.Text.Json.JsonDocument` and `System.Text.UTF8Encoding`.
 
 #### Callers
 
-- **Api** — `SbomDocument.Load` calls `Detect` and passes the result to `CycloneDxReader.Read` or `SpdxReader.Read`
-  according to the family (see *Api Design*).
+- **Api** — `SbomDocument.Load` calls `Detect` and passes the result to the reader adapter that `FormatRegistry`
+  finds for the detected format (see *Api Design*).
 - **Formats** — `CycloneDxReader` and `SpdxReader` consume the `DetectedFormat` record.

@@ -34,6 +34,7 @@ sections:
                   - CycloneDxWriter_Write_File_NestedWithContainerVersionAndBsiProperties
                   - CycloneDxWriter_Write_Component_SupplierHashesAndReferences
                   - CycloneDxWriter_Write_ArchiveKind_LibraryWithKindProperty
+                  - CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling
 
               - id: SbomMarkCore-CycloneDxWriter-Licenses
                 title: >-

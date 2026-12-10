@@ -89,6 +89,7 @@ sections:
           - SbomMarkCore-Api-DetectFormat
           - SbomMarkCore-Formats-ReadCycloneDx
           - SbomMarkCore-Formats-ReadSpdx
+          - SbomMarkCore-Formats-FormatAdapters
         tests:
           - SbomMarkCore_Load_MicrosoftSpdx22Manifest_Succeeds
           - SbomMarkCore_Load_CycloneDx14To16_Succeeds
@@ -104,6 +105,7 @@ sections:
           caller which format and version it found.
         children:
           - SbomMarkCore-Api-Diagnostics
+          - SbomMarkCore-Formats-FormatAdapters
         tests:
           - SbomMarkCore_Load_UnsupportedVersion_ReportsFormatAndVersion
 

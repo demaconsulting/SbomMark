@@ -9,7 +9,7 @@ annotations, an unsupported checksum algorithm, an unmapped relationship type, a
 a missing package) and `Fixtures/Foreign/microsoft-reqstream.spdx.json` (an SPDX 2.2 manifest without completeness
 statements), and small inline SPDX 2.3 documents built with the `FormatsTestSupport` helpers `SpdxDocument`,
 `SpdxPackage` and `SpdxRelationship`. The helper `FormatsTestSupport.ReadSpdx` wraps the text in a `DetectedFormat` of
-the given version and calls `Read` directly. The real Model types and the real CycloneDX.Spdx library are used; no
+the given version and calls `Read` directly. The real Model types and SbomMark's own SPDX JSON types are used; no
 mocking or test doubles are required. The shared helpers of `FormatShared.cs` that the unit uses (`PropertyNames`,
 `FormatText` and `KeyAllocator`) are verified through these unit tests: for example
 `SpdxReader_Read_DuplicateSpdxId_WarnsSbm1102` checks the key allocation, and

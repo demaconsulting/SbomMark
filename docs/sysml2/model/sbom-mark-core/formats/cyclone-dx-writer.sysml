@@ -2,6 +2,7 @@ package SbomMarkCore_CycloneDxWriter {
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
     private import SbomMarkCore_ContentHashes::*;
+    private import SbomMarkCore_CycloneDxJsonModel::*;
     private import SbomMarkCore_LicenseExpression::*;
     private import SbomMarkCore_SbomDiagnostic::*;
     private import SbomMarkCore_SbomIdentity::*;
@@ -28,8 +29,8 @@ package SbomMarkCore_CycloneDxWriter {
     // Reports dropped data
     dependency CycloneDxWriter to SbomDiagnostic;
 
-    // Builds and serializes the CycloneDX object model
-    dependency CycloneDxWriter to CycloneDxCore;
+    // Builds and serializes SbomMark's own CycloneDX JSON types
+    dependency CycloneDxWriter to CycloneDxJsonModel;
 
     // Argument guards on netstandard2.0
     dependency CycloneDxWriter to Polyfill;

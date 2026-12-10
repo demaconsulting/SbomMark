@@ -4,16 +4,17 @@
 
 ### Overview
 
-The `Formats` subsystem is the only part of SbomMarkCore that knows the SBOM file formats and the CycloneDX libraries.
-It detects the format of a file from its content, reads CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3 into the neutral
-model, and writes the model as CycloneDX 1.6 and SPDX 2.3 JSON. Both writers produce their format natively from the
-same model; no format is converted into the other. CycloneDX 1.7 input is designed [D24] and arrives with PR 4; until
-then it is rejected with SBM1004.
+The `Formats` subsystem is the only part of SbomMarkCore that knows the SBOM file formats. It detects the format of a
+file from its content, reads CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3 into the neutral model, and writes the model as
+CycloneDX 1.6 and SPDX 2.3 JSON. Both writers produce their format natively from the same model; no format is converted
+into the other. CycloneDX 1.7 input is designed [D24] and arrives with PR 4; until then it is rejected with SBM1004.
 
-Only this subsystem references CycloneDX.Core and CycloneDX.Spdx. This document describes the designed state of the
-subsystem for all PRs. The eight units are implemented and have their own unit design documents: *FormatDetector
-Design*, *CycloneDxWriter Design*, *CycloneDxReader Design*, *SpdxWriter Design*, *SpdxReader Design*, *JsonOutput
-Design*, *CycloneDxJsonModel Design* and *SpdxJsonModel Design*. The parts that later PRs add are marked here: the
+The formats are read and written through SbomMark's own data types of CycloneDX JSON and SPDX JSON, authored from the
+official schemas and serialized with System.Text.Json source generation; no third-party SBOM format library is used
+[D29]. This document describes the designed state of the subsystem for all PRs. The nine units are implemented and
+have their own unit design documents: *FormatDetector Design*, *FormatRegistry Design*, *CycloneDxWriter Design*,
+*CycloneDxReader Design*, *SpdxWriter Design*, *SpdxReader Design*, *JsonOutput Design*, *CycloneDxJsonModel Design*
+and *SpdxJsonModel Design*. The parts that later PRs add are marked here: the
 CycloneDX 1.7 reader, the extension bag with the restore of foreign data, and the signature handling arrive with PR 4
 [D21, D24]; the projection for Conformance arrives with the Conformance subsystem.
 
@@ -32,7 +33,7 @@ The Formats subsystem is internal. It provides:
   Conformance, so that the BSI rules check what is written.
 
 It consumes the Model subsystem (the model types, `SbomIdentity`, `ModelOrdering`, and from PR 4 the extension bag),
-the CycloneDX.Core and CycloneDX.Spdx libraries (see *CycloneDX.Core Design* and *CycloneDX.Spdx Design*), and the
+System.Text.Json (part of the framework on `net10.0` and `net11.0`, a package on `netstandard2.0`), and the
 diagnostic catalog of the Api subsystem (`DiagnosticCatalog`, `DiagnosticList` and `SbomException`, see *Api
 Design*). The caller in PR 3 is `SbomDocument` (load and save); Packaging (embedding and verification) and
 Conformance (the projection) are designed callers.
@@ -41,17 +42,19 @@ Conformance (the projection) are designed callers.
 
 #### Collaboration
 
-A load runs `FormatDetector.Detect` on the raw bytes, then `CycloneDxReader.Read` or `SpdxReader.Read` on the detected
-document. A save canonicalizes the model with `ModelOrdering`, derives the identity with `SbomIdentity` (`ForGenerated`
-or `ForLoaded`, see *SbomIdentity Design*), calls `CycloneDxWriter.Write` or `SpdxWriter.Write` with that identity,
-and writes the text through `JsonOutput.Write`. `SbomDocument` orchestrates both sequences and adds the version upgrade
+A load runs `FormatDetector.Detect` on the raw bytes, which accepts a family and version only when `FormatRegistry`
+has a reader for it, then the registry's reader adapter of the detected format (`CycloneDxReader.Read` or
+`SpdxReader.Read`). A save takes the registry's writer adapter of the requested `SbomFormat`, canonicalizes the model
+with `ModelOrdering`, derives the identity with `SbomIdentity` (`ForGenerated` or `ForLoaded`, see *SbomIdentity
+Design*), calls the adapter (`CycloneDxWriter.Write` or `SpdxWriter.Write`) with that identity, and writes the text
+through `JsonOutput.Write`. `SbomDocument` orchestrates both sequences and adds the version upgrade
 information diagnostics (SBM1103, SBM1105) (see *Api Design*).
 
 #### Shared helpers
 
-`FormatShared.cs` holds three helpers that the readers and writers share. They are not units of their own;
-instead, `FormatShared.cs` is part of the source of the four reader and writer units that use it (CycloneDxWriter,
-CycloneDxReader, SpdxWriter and SpdxReader) and is reviewed with them.
+`FormatShared.cs` holds the helpers that the readers, the writers and the format models share. They are not units of
+their own; instead, `FormatShared.cs` is part of the source of the six units that use it (CycloneDxWriter,
+CycloneDxReader, SpdxWriter, SpdxReader, CycloneDxJsonModel and SpdxJsonModel) and is reviewed with them.
 
 The helpers are:
 
@@ -75,24 +78,52 @@ The helpers are:
   after a format-specific separator (`#` for CycloneDX, `-` for SPDX, so that the key stays a valid SPDXID) and
   reported as SBM1102, and references to the repeated value resolve to the first element [D27]. One instance serves
   one read and is not thread-safe.
+- **EnumeratedStringConverter** and **EnumeratedStringListConverter**: the converter bases of the enumerated values of
+  the format models (see *CycloneDxJsonModel Design*).
 
-#### Format libraries
+#### Format models and adapters
 
-- **CycloneDX.Core** provides `CycloneDX.Json.Serializer` and the `CycloneDX.Models` object model for CycloneDX 1.6.
-  The writer never writes below 1.6 (experiment E7). The library also reads 1.7, which the reader accepts from PR 4
-  [D24]. Output from the library is normalized by `JsonOutput` (experiment E8).
-- **CycloneDX.Spdx** provides the `CycloneDX.Spdx.Models.v2_3` model and `CycloneDX.Spdx.Serialization.JsonSerializer`.
-  The library fixes `spdxVersion` and `dataLicense`, so the written version is always 2.3. `CycloneDX.Spdx.Interop`
-  is never used. The library's validator checks the schema only; `pyspdxtools` is the real validity gate.
-- JSON properties that a library does not deserialize are lost on load (relevant only to schema-invalid input).
+- **Format models**: `CycloneDxJsonModel` holds SbomMark's own CycloneDX JSON types, authored from the official
+  CycloneDX 1.6 schema, and `SpdxJsonModel` the SPDX JSON types, authored from the official SPDX 2.3 schema; each has a
+  System.Text.Json source-generated context (see *CycloneDxJsonModel Design* and *SpdxJsonModel Design*). The types hold
+  only what the readers read and the writers write; every other member is kept with its raw JSON in the `Extensions` of
+  the type, ready for the round trip of PR 4 [D21]. Enumerated values are strings in their specification spelling.
+- **Writers**: the CycloneDX writer always writes 1.6, and the SPDX writer sets `spdxVersion` to `SPDX-2.3` and
+  `dataLicense` to `CC0-1.0`. The declaration order of the model types is the output order, the default JavaScript
+  encoder escapes non-ASCII and HTML-sensitive characters, and `JsonOutput` normalizes the line endings (experiment E8).
+  The output is byte-identical to the output of the CycloneDX library implementation that the models replaced; golden
+  files generated with that implementation pin the bytes and diagnostics on `net481`, `net10.0` and `net11.0` [D29].
+  The schema validity of the output is checked in the tests with the official schemas, and `pyspdxtools` is the SPDX
+  validity gate in CI.
+- **Adapters and registry**: `FormatRegistry` lists one adapter per serialization: `CycloneDxJsonFormat` (reads
+  CycloneDX 1.4 to 1.6, writes 1.6) and `SpdxJsonFormat` (reads SPDX 2.2 and 2.3, writes 2.3). Each adapter implements
+  the internal `IFormatReader` and `IFormatWriter` interfaces over the reader and writer units. The registry is the
+  extension point for new serializations [D29]: CycloneDX XML or SPDX 3.0.1 JSON-LD is one new adapter over the same
+  neutral model plus one registry entry. Reading a new serialization needs no public API change (the detector already
+  recognizes SPDX 3 JSON-LD; CycloneDX XML adds a content sniff and an encoding member on the internal `FormatId`);
+  writing it needs one additive `SbomFormat` member, which a later PR adds (see *FormatRegistry Design*).
+- **Reading parity**: every schema-valid document reads to the same model, with the same diagnostics, as with the
+  library implementation. Property names match case-sensitively; enumerated values match in any letter case, and with a
+  hyphen or an underscore where the previous implementation accepted both (not for composition aggregates and the SPDX
+  relationship types, purposes and file types); the CycloneDX metadata tools are read as the 1.4 array or the 1.5
+  object; a CycloneDX timestamp is parsed with the invariant culture and an SPDX creation time as ISO 8601; and members
+  that the types do not declare are kept, not reported.
+- **Intended deviations** (schema-invalid input only): numeric strings and JSON integers for enumerated values are
+  rejected (SBM1003) instead of being mapped; a missing required enumerated value (for example a checksum without an
+  algorithm) reads as absent instead of the first value of the library enumeration; the content of sections that
+  SbomMark only counts (services, vulnerabilities, annotations, SWID tags and similar) is not validated, so invalid
+  content there no longer fails the load; CycloneDX dependency entries must be objects; a null `spdxElementId` or
+  `relatedSpdxElement` is reported as a dangling reference instead of failing with SBM9001; and the detail text of
+  SBM1003 names the JSON path and SbomMark's own type instead of the library type.
 
 #### Format detection
 
 `FormatDetector` reads the JSON and decides the family: a CycloneDX document has `bomFormat` and `specVersion`; an
-SPDX 2.x document has `spdxVersion`; an SPDX 3 document is JSON-LD with `@context` or `@graph`. The `spdxVersion` is
-probed in the raw JSON before deserializing, because the library model is fixed at 2.3. Invalid JSON, a non-SBOM
-document and an unsupported version (CycloneDX before 1.4 and, in PR 3, 1.7; SPDX other than 2.2 and 2.3, including
-SPDX 3) produce SBM1002 to SBM1004 (see *FormatDetector Design*).
+SPDX 2.x document has `spdxVersion`; an SPDX 3 document is JSON-LD with `@context` or `@graph`. The version is
+read from the raw JSON before deserializing, so that one set of data types per family serves every supported version.
+A version is supported when `FormatRegistry` has a reader for it. Invalid JSON, a non-SBOM document and an unsupported
+version (CycloneDX before 1.4 and, in PR 3, 1.7; SPDX other than 2.2 and 2.3, including SPDX 3) produce SBM1002 to
+SBM1004 (see *FormatDetector Design*).
 
 #### CycloneDX 1.6 writer: document level
 
@@ -198,7 +229,7 @@ SPDX 3) produce SBM1002 to SBM1004 (see *FormatDetector Design*).
 #### SPDX 2.3 writer: document level
 
 - **Format** (no model field) maps to `spdxVersion: SPDX-2.3`, `dataLicense: CC0-1.0` and
-  `SPDXID: SPDXRef-DOCUMENT`; the library fixes the first two.
+  `SPDXID: SPDXRef-DOCUMENT`; the writer always sets all three.
 - **Identity** maps to `documentNamespace`; the identity is derived by `SbomIdentity` on save (see *SbomIdentity
   Design*).
 - **Timestamp** maps to `creationInfo.created`, in whole seconds (`pyspdxtools` rejects fractions). A model without a
@@ -285,7 +316,7 @@ The `spdxVersion` is probed in the raw JSON first.
 - `\r\n` (and a lone `\r`) becomes `\n`;
 - a single final newline;
 - UTF-8 without a BOM;
-- the library's default escaping.
+- the default escaping of System.Text.Json (non-ASCII and HTML-sensitive characters as upper-case `\uXXXX`).
 
 The canonical ordering of the model (see *Model Design*) is applied before writing, so identical models give
 byte-identical files on all platforms.
@@ -299,9 +330,9 @@ outside the neutral set.
 
 From PR 4 the writers use the extension bag of the Model subsystem for round trips [D21]:
 
-- A same-family writer starts from the cloned library object of each loaded element, overwrites every mapped field
-  from the model, rebuilds the structure, writes unchanged loaded relationships with their original type, and drops
-  restored relationships whose endpoints are gone (SBM2016).
+- A same-family writer starts from the cloned format data object of each loaded element (with its `Extensions`),
+  overwrites every mapped field from the model, rebuilds the structure, writes unchanged loaded relationships with their
+  original type, and drops restored relationships whose endpoints are gone (SBM2016).
 - A signature on a loaded CycloneDX document is kept only on a no-op save; otherwise it is removed (SBM2017).
 - An other-family writer reports one SBM2006 per non-empty unmapped category, with counts.
 - CycloneDX 1.7-only data cannot be written to 1.6 (SBM2006) [D24].
@@ -310,12 +341,14 @@ From PR 4 the writers use the extension bag of the Model subsystem for round tri
 #### Units
 
 - **FormatDetector**: detects the family and version from the JSON content (see *FormatDetector Design*).
+- **FormatRegistry**: the format adapters and their registry, the extension point for new serializations [D29] (see
+  *FormatRegistry Design*).
 - **CycloneDxWriter**: writes the model as CycloneDX 1.6, with the placement rules above, and is designed to expose the
   field placement (the projection) to Conformance (see *CycloneDxWriter Design*).
 - **CycloneDxReader**: reads CycloneDX 1.4 to 1.6 into the model, and 1.7 from PR 4 (see *CycloneDxReader Design*).
 - **SpdxWriter**: writes the model as SPDX 2.3 that passes the official validator (see *SpdxWriter Design*).
 - **SpdxReader**: reads SPDX 2.2 and 2.3 into the model (see *SpdxReader Design*).
-- **JsonOutput**: normalizes the text of the format libraries to deterministic bytes (see *JsonOutput Design*).
+- **JsonOutput**: normalizes the text of the writers to deterministic bytes (see *JsonOutput Design*).
 - **CycloneDxJsonModel**: SbomMark's own CycloneDX JSON data types, authored from the official CycloneDX 1.6 schema,
   with their source-generated serialization context [D29] (see *CycloneDxJsonModel Design*).
 - **SpdxJsonModel**: SbomMark's own SPDX JSON data types, authored from the official SPDX 2.3 schema, with their

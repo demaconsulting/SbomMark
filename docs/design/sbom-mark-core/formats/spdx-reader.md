@@ -4,13 +4,13 @@
 
 #### Purpose
 
-`SpdxReader` reads an SPDX 2.2 or 2.3 JSON document into the neutral model. The version is probed in the raw JSON by
-`FormatDetector`, because the library model is fixed at 2.3; the document is then deserialized with CycloneDX.Spdx and
-mapped onto the model. The described elements are the union of the three ways SPDX states them, the relationship types
-map onto *contains* and the three dependency scopes [D6], `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` read as
-completeness [D20], and the `name=value` comment lines and the provenance line that `SpdxWriter` writes are read back
-into model fields. Data that the model has no field for is counted per category in `SbomModel.UnmappedCounts`, the
-precursor of the extension bag that arrives with PR 4 [D21].
+`SpdxReader` reads an SPDX 2.2 or 2.3 JSON document into the neutral model. The version is read from the raw JSON by
+`FormatDetector`; the document is then deserialized into SbomMark's own SPDX JSON types (`SpdxJsonDocument`, see
+*SpdxJsonModel Design*) [D29], which read SPDX 2.2 and 2.3 alike, and mapped onto the model. The described elements are
+the union of the three ways SPDX states them, the relationship types map onto *contains* and the three dependency scopes
+[D6], `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` read as completeness [D20], and the `name=value` comment lines and
+the provenance line that `SpdxWriter` writes are read back into model fields. Data that the model has no field for is
+counted per category in `SbomModel.UnmappedCounts`, the precursor of the extension bag that arrives with PR 4 [D21].
 
 The unit is in `SpdxReader.cs`. It holds the private nested class `ReadContext`, the state of one read. The unit also
 includes the shared helpers in `FormatShared.cs` (see *Formats Design*).
@@ -75,7 +75,7 @@ reads as no party.
 Each item names the SPDX package data and the model field that receives it:
 
 - `name`, `versionInfo`, `description`: `Name`, `Version`, `Description`.
-- `primaryPackagePurpose`: `Kind` (a missing purpose reads as `Library`; an unknown one as `Other`).
+- `primaryPackagePurpose`: `Kind` (a missing purpose reads as `Library`; `SOURCE` and `INSTALL` as `Other`).
 - `supplier`, `originator`: `Supplier`, one entry of `Originators` (actor parsing as above).
 - `checksums`: `Hashes`; SHA224, MD2, MD4, MD6 and ADLER32 count as `hash algorithms`, invalid values as
   `invalid hashes`.
@@ -160,13 +160,14 @@ counted as `file relationships` instead.
 ##### Document-level unmapped data
 
 `annotations`, `snippets`, `externalDocumentRefs`, the deprecated `revieweds` of SPDX 2.2 and the document `comment`
-are counted per category. The `revieweds` read is wrapped in a `CS0618` warning suppression.
+are counted per category.
 
 #### Error Handling
 
 - `Read` throws `ArgumentNullException` when an argument is null.
-- The library throws `System.Text.Json.JsonException` when the JSON does not match the SPDX object model;
-  `SbomDocument.Load` turns it into SBM1003, and wraps any other unexpected exception in SBM9001 (see *Api Design*).
+- The deserializer throws `System.Text.Json.JsonException` when the JSON does not match the SPDX JSON types (a value
+  of the wrong kind, or an enumerated value outside the specification); `SbomDocument.Load` turns it into SBM1003, and
+  wraps any other unexpected exception in SBM9001 (see *Api Design*).
 - Mapping problems never fail the read: dangling references give SBM1101, duplicate SPDXIDs SBM1102 and invalid
   license expressions SBM1104, all warnings; unmapped data is counted.
 
@@ -177,9 +178,9 @@ are counted per category. The `revieweds` read is wrapped in a `CS0618` warning 
 - **Formats** — `DetectedFormat` from `FormatDetector`; `SpdxWriter.KindText` and `SpdxWriter.PhaseText`; and the
   shared helpers `PropertyNames`, `FormatText` and `KeyAllocator` (see *Formats Design*).
 - **Api** — `DiagnosticList` for the load diagnostics (see *Api Design*).
-- **CycloneDX.Spdx** — the `CycloneDX.Spdx.Models.v2_3` object model and `CycloneDX.Spdx.Serialization.JsonSerializer`
-  (see *CycloneDX.Spdx Design*).
+- **SpdxJsonModel** — the SPDX JSON types and `SpdxJsonContext` (see *SpdxJsonModel Design*).
 
 #### Callers
 
-- **Api** — `SbomDocument.Load` calls `Read` for an SPDX document (see *Api Design*).
+- **FormatRegistry** — the `SpdxJsonFormat` adapter calls `Read` for an SPDX document, on behalf of
+  `SbomDocument.Load` (see *FormatRegistry Design* and *Api Design*).

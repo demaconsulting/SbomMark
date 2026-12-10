@@ -6,8 +6,8 @@
 shared test corpus `CorpusModels` (`FullPackage`, `EveryDropKind` and `Minimal`) or construct small loaded models
 directly to exercise `AssignIds`. The helper `FormatsTestSupport.WriteSpdx` canonicalizes the model, calls `Write` with
 a fixed identity and parses the output; the JSON helpers of the corpus `TestSupport` class find packages, files and
-relationships. `VerificationCode` is used as the oracle for the package verification code. The real Model types and the
-real CycloneDX.Spdx library are used; no mocking or test doubles are required. Checking the output with the official
+relationships. `VerificationCode` is used as the oracle for the package verification code. The real Model types and
+SbomMark's own SPDX JSON types are used; no mocking or test doubles are required. Checking the output with the official
 SPDX validator is outside the scope of these unit tests. The shared helpers of `FormatShared.cs` that the unit uses
 (`PropertyNames` and `FormatText`) are verified through these unit tests: for example
 `SpdxWriter_Write_Package_SupplierLicensesRefsAndPurpose` checks the license provenance comment, and
@@ -107,3 +107,8 @@ by `SpdxWriter_Write_PlatformKind_WarnsSbm2018Other`.
 **SpdxWriter_Write_UnsupportedHash_WarnsSbm2009**: The every-drop model, whose unmapped counts hold one hash algorithm
 outside the neutral set, is written; exactly one SBM2009 warning reports `hash algorithms (1 occurrence(s))`. This
 scenario is tested by `SpdxWriter_Write_UnsupportedHash_WarnsSbm2009`.
+
+**SpdxWriter_Write_EveryHashAlgorithm_SpecificationSpelling**: The minimal model's subject gets a hash of every neutral
+algorithm and is written; the checksum algorithms are `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`, `SHA3-256`,
+`SHA3-384`, `SHA3-512`, `BLAKE2b-256`, `BLAKE2b-384`, `BLAKE2b-512` and `BLAKE3`, in that order. This scenario is tested
+by `SpdxWriter_Write_EveryHashAlgorithm_SpecificationSpelling`.

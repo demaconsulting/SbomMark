@@ -5,7 +5,8 @@
 #### Purpose
 
 `CycloneDxReader` reads a CycloneDX 1.4, 1.5 or 1.6 JSON document into the neutral model. The document is
-deserialized with CycloneDX.Core and mapped onto the model: the metadata component is the subject, nested `file`
+deserialized into SbomMark's own CycloneDX JSON types (`CdxBom`, see *CycloneDxJsonModel Design*) [D29] and mapped onto
+the model: the metadata component is the subject, nested `file`
 components become files of their parent, other nested components are contained by their parent, bundled top-level
 components are recognized by the containment rule of [D14], compositions give completeness [D20], licenses keep their
 acknowledgment and provenance [D23], and the BSI properties fill the BSI fields [D22]. Data that the model has no field
@@ -84,7 +85,7 @@ wrapped in a `CS0618` warning suppression.
 
 Each item names the CycloneDX data and the model field that receives it:
 
-- `type`: `Kind` (every 1.6 type; unknown types read as `Library`).
+- `type`: `Kind` (every 1.6 type; a missing type reads as `Library`).
 - `group`, `name`, `version`, `description`, `copyright`, `purl`, `cpe`: the same-named fields.
 - `supplier`, `manufacturer`: `Supplier`, `Manufacturer` (organizations; name, first URL, first email).
 - `authors`: `Originators` (persons).
@@ -152,8 +153,9 @@ reported on save as SBM2006 (see *Formats Design*).
 #### Error Handling
 
 - `Read` throws `ArgumentNullException` when an argument is null.
-- The library throws `System.Text.Json.JsonException` when the JSON does not match the CycloneDX object model;
-  `SbomDocument.Load` turns it into SBM1003. Any other unexpected exception, such as a `FormatException` for an
+- The deserializer throws `System.Text.Json.JsonException` when the JSON does not match the CycloneDX JSON types (a
+  value of the wrong kind, or an enumerated value outside the specification); `SbomDocument.Load` turns it into
+  SBM1003. Any other unexpected exception, such as a `FormatException` for a timestamp that is not a date or for an
   invalid `base64` license text, is wrapped in SBM9001 by `SbomDocument.Load` (see *Api Design*).
 - Mapping problems never fail the read: dangling references give SBM1101, duplicate `bom-ref` values SBM1102 and
   invalid license expressions SBM1104, all warnings; unmapped data is counted.
@@ -165,9 +167,9 @@ reported on save as SBM2006 (see *Formats Design*).
 - **Formats** — `DetectedFormat` from `FormatDetector`, and the shared helpers `PropertyNames`, `FormatText` and
   `KeyAllocator` (see *Formats Design*).
 - **Api** — `DiagnosticList` for the load diagnostics (see *Api Design*).
-- **CycloneDX.Core** — the `CycloneDX.Models` object model and `CycloneDX.Json.Serializer` (see *CycloneDX.Core
-  Design*).
+- **CycloneDxJsonModel** — the CycloneDX JSON types and `CycloneDxJsonContext` (see *CycloneDxJsonModel Design*).
 
 #### Callers
 
-- **Api** — `SbomDocument.Load` calls `Read` for a CycloneDX document (see *Api Design*).
+- **FormatRegistry** — the `CycloneDxJsonFormat` adapter calls `Read` for a CycloneDX document, on behalf of
+  `SbomDocument.Load` (see *FormatRegistry Design* and *Api Design*).

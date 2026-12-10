@@ -188,24 +188,19 @@ public sealed class SbomDocument
     public IReadOnlyList<SbomDiagnostic> Save(Stream stream, SbomFormat format)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        if (format is not (SbomFormat.CycloneDx or SbomFormat.Spdx))
-        {
-            throw new ArgumentOutOfRangeException(nameof(format), format, "The format is not a defined SbomFormat value.");
-        }
+        var writer = FormatRegistry.GetWriter(format);
 
         var diagnostics = new DiagnosticList();
         string json;
         try
         {
-            // Canonicalize, derive the identity and write natively from the model
+            // Canonicalize, derive the identity and write natively from the model with the format's writer adapter
             ModelOrdering.Canonicalize(_model);
-            var family = format == SbomFormat.CycloneDx ? FormatFamily.CycloneDx : FormatFamily.Spdx;
+            var family = writer.Output.Family;
             var identity = _model.Origin == ModelOrigin.Generated
                 ? SbomIdentity.ForGenerated(_model)
                 : SbomIdentity.ForLoaded(_model, family);
-            json = family == FormatFamily.CycloneDx
-                ? CycloneDxWriter.Write(_model, identity, diagnostics)
-                : SpdxWriter.Write(_model, identity, diagnostics);
+            json = writer.Write(_model, identity, diagnostics);
             AddUpgradeDiagnostic(family, diagnostics);
         }
         catch (Exception ex) when (ex is not SbomException)
@@ -252,14 +247,15 @@ public sealed class SbomDocument
         var diagnostics = new DiagnosticList();
         try
         {
-            var model = detected.Format.Family == FormatFamily.CycloneDx
-                ? CycloneDxReader.Read(detected, diagnostics)
-                : SpdxReader.Read(detected, diagnostics);
+            // The detector accepts only formats that the registry has a reader for
+            var reader = FormatRegistry.FindReader(detected.Format) ??
+                         throw new InvalidOperationException("No reader is registered for " + detected.Format + ".");
+            var model = reader.Read(detected, diagnostics);
             return new SbomDocument(model, diagnostics.ToList());
         }
         catch (JsonException ex)
         {
-            // Valid JSON that does not match the format's object model is not a usable SBOM
+            // Valid JSON that does not match the format's data types is not a usable SBOM
             throw DiagnosticCatalog.Exception("SBM1003", ex.Message, location, ex);
         }
         catch (Exception ex) when (ex is not SbomException)

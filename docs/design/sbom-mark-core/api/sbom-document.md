@@ -91,8 +91,9 @@ The content is copied into a memory buffer and passed to `Read` without a locati
 - *Parameters*: `byte[] content` — the raw content; `string? location` — the file path, or null for a stream.
 - *Returns*: `SbomDocument`.
 
-`FormatDetector.Detect` probes the content and selects the family and version; `CycloneDxReader.Read` or
-`SpdxReader.Read` then maps it into a new model whose `Origin` is `Loaded` and records the mapping warnings in a
+`FormatDetector.Detect` probes the content and selects the family and version; the reader adapter that
+`FormatRegistry.FindReader` returns for that format (`CycloneDxReader.Read` or `SpdxReader.Read`) then maps it into a
+new model whose `Origin` is `Loaded` and records the mapping warnings in a
 `DiagnosticList`; the document is created with the model and the list's diagnostics as `LoadDiagnostics`.
 
 **Save(Stream stream, SbomFormat format)**: Saves the document to a stream in a format.
@@ -107,12 +108,13 @@ The content is copied into a memory buffer and passed to `Read` without a locati
 
 The steps are:
 
-1. Validate the arguments; an undefined `format` is rejected before anything is written.
+1. Validate the arguments and take the writer adapter of the format from `FormatRegistry.GetWriter`; an undefined
+   `format` is rejected before anything is written.
 2. Canonicalize the model with `ModelOrdering.Canonicalize`.
 3. Derive the identity: `SbomIdentity.ForGenerated` for a model whose `Origin` is `Generated`, otherwise
-   `SbomIdentity.ForLoaded` for the target family.
-4. Write the JSON text with `CycloneDxWriter.Write` or `SpdxWriter.Write`, which add the warnings of dropped data to a
-   new `DiagnosticList`.
+   `SbomIdentity.ForLoaded` for the family that the writer writes.
+4. Write the JSON text with the writer adapter (`CycloneDxWriter.Write` or `SpdxWriter.Write`), which adds the warnings
+   of dropped data to a new `DiagnosticList`.
 5. Add the upgrade information of a same-family save of an older source version: SBM1103 for an SPDX 2.2 source
    written as SPDX, SBM1105 for a CycloneDX 1.4 or 1.5 source written as CycloneDX. A save into the other family, or
    of a generated document, adds neither.
@@ -132,13 +134,14 @@ save does not leave a truncated file behind.
 #### Error Handling
 
 - `Load` and `Save` throw `ArgumentNullException` for a null path or stream.
-- `Save` throws `ArgumentOutOfRangeException` (parameter `format`) for a value that is not `CycloneDx` or `Spdx`;
-  nothing is written.
+- `Save` throws `ArgumentOutOfRangeException` (parameter `format`) for a value that is not `CycloneDx` or `Spdx`, as
+  `FormatRegistry.GetWriter` reports it; nothing is written.
 - `Load(string)` throws `SbomException` with SBM1001 when the file does not exist.
 - `FormatDetector` throws `SbomException` with SBM1002 (not JSON), SBM1003 (JSON that is not an SBOM) or SBM1004
   (unsupported format or version, naming both); these propagate unchanged.
-- A `JsonException` raised by a reader means valid JSON that does not match the format's object model (for example
-  a `components` value that is not an array); it is wrapped as SBM1003, with the path as location for a file load.
+- A `JsonException` raised by a reader means valid JSON that does not match the format's data types (for example a
+  `components` value that is not an array, or an enumerated value outside the specification); it is wrapped as SBM1003,
+  with the path as location for a file load.
 - Any other exception raised while reading, except `SbomException`, is wrapped as SBM9001 (internal error) with the
   original exception as inner exception.
 - Any exception raised while canonicalizing, deriving the identity or writing, except `SbomException`, is wrapped as
@@ -155,8 +158,8 @@ Design*).
 - **ComponentInfo** — the read-only component views.
 - **SbomDiagnostic** — `SbomDiagnostic`, `SbomException`, `SbomFormat`, `DiagnosticCatalog` and `DiagnosticList`.
 - **Model** — `SbomModel`, `ModelOrdering.Canonicalize` and `SbomIdentity` (see *Model Design*).
-- **Formats** — `FormatDetector`, `CycloneDxReader`, `SpdxReader`, `CycloneDxWriter`, `SpdxWriter` and `JsonOutput`
-  (see *Formats Design*).
+- **Formats** — `FormatDetector`, `FormatRegistry` (and through it the readers and writers) and `JsonOutput` (see
+  *Formats Design*).
 - **.NET BCL** — `File`, `MemoryStream` and `System.Text.Json.JsonException`.
 
 #### Callers

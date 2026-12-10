@@ -24,6 +24,7 @@ includes:
   - docs/reqstream/sbom-mark-core/model/model-ordering.yaml
   - docs/reqstream/sbom-mark-core/formats.yaml
   - docs/reqstream/sbom-mark-core/formats/format-detector.yaml
+  - docs/reqstream/sbom-mark-core/formats/format-registry.yaml
   - docs/reqstream/sbom-mark-core/formats/cyclone-dx-writer.yaml
   - docs/reqstream/sbom-mark-core/formats/cyclone-dx-reader.yaml
   - docs/reqstream/sbom-mark-core/formats/spdx-writer.yaml

@@ -22,23 +22,18 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using CycloneDX.Spdx.Models.v2_3;
-using CycloneDX.Spdx.Serialization;
+using System.Text.Json;
 using DemaConsulting.SbomMark.Model;
-using SpdxCreationInfo = CycloneDX.Spdx.Models.v2_3.CreationInfo;
-using SpdxFile = CycloneDX.Spdx.Models.v2_3.File;
-using SpdxPackage = CycloneDX.Spdx.Models.v2_3.Package;
-using SpdxRelationship = CycloneDX.Spdx.Models.v2_3.Relationship;
 
 namespace DemaConsulting.SbomMark.Formats;
 
 /// <summary>
-///     Writes the neutral model as SPDX 2.3 JSON, natively through the CycloneDX.Spdx model.
+///     Writes the neutral model as SPDX 2.3 JSON, natively through SbomMark's own SPDX JSON types.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The writer builds the library's SPDX 2.3 object model (<c>CycloneDX.Spdx.Models.v2_3</c>) from the neutral
-///         model and serializes it with the library's JSON serializer; it never converts a CycloneDX document. The
+///         The writer builds SbomMark's own SPDX 2.3 JSON types (<see cref="SpdxJsonDocument"/>, decision D29) from the
+///         neutral model and serializes them with <see cref="SpdxJsonContext"/>; it never converts a CycloneDX document. The
 ///         output satisfies the semantic rules that the official SPDX validator checks: a SHA-1 on every file,
 ///         <c>filesAnalyzed</c> true only with files, a verification code only with files, creators, DESCRIBES
 ///         relationships, prefixed suppliers, whole-second timestamps, and an extracted-licensing entry for every
@@ -69,12 +64,22 @@ internal static class SpdxWriter
     private const string None = "NONE";
 
     /// <summary>
+    ///     The SPDX value <c>OTHER</c> of the purpose and file type enumerations.
+    /// </summary>
+    private const string Other = "OTHER";
+
+    /// <summary>
+    ///     The relationship type of a dependency.
+    /// </summary>
+    private const string DependsOn = "DEPENDS_ON";
+
+    /// <summary>
     ///     Writes a model as SPDX 2.3 JSON text.
     /// </summary>
     /// <param name="model">The canonical model. Must not be null.</param>
     /// <param name="identity">The identity whose namespace is written. Must not be null.</param>
     /// <param name="diagnostics">The list that receives one warning per kind of dropped data. Must not be null.</param>
-    /// <returns>The JSON text as the library writes it (normalize it with <see cref="JsonOutput"/>).</returns>
+    /// <returns>The JSON text as the serializer writes it (normalize it with <see cref="JsonOutput"/>).</returns>
     public static string Write(SbomModel model, SbomIdentity identity, DiagnosticList diagnostics)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -86,7 +91,7 @@ internal static class SpdxWriter
 
         // Files: a file without SHA-1 cannot be written (SBM2011), and its containers lose filesAnalyzed (SBM2012)
         var droppedFiles = new HashSet<string>(StringComparer.Ordinal);
-        var files = new List<SpdxFile>();
+        var files = new List<SpdxJsonFile>();
         foreach (var file in model.Files.Values)
         {
             if (file.Hashes[HashAlgorithmId.Sha1] == null)
@@ -105,9 +110,11 @@ internal static class SpdxWriter
             .Select(c => WritePackage(model, c, ids, droppedFiles, analyzed, usedRefs, diagnostics))
             .ToList();
 
-        var document = new SpdxDocument
+        var document = new SpdxJsonDocument
         {
-            SPDXID = DocumentId,
+            SpdxId = DocumentId,
+            SpdxVersion = "SPDX-2.3",
+            DataLicense = "CC0-1.0",
             Name = DocumentName(model),
             DocumentNamespace = identity.SpdxNamespace,
             CreationInfo = WriteCreationInfo(model),
@@ -120,7 +127,7 @@ internal static class SpdxWriter
         document.HasExtractedLicensingInfos = extracted.Count > 0 ? extracted : null;
 
         FormatText.ReportUnmapped(model, diagnostics);
-        return JsonSerializer.Serialize(document);
+        return JsonSerializer.Serialize(document, SpdxJsonContext.Default.SpdxJsonDocument);
     }
 
     /// <summary>
@@ -174,7 +181,7 @@ internal static class SpdxWriter
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The creation information.</returns>
-    private static SpdxCreationInfo WriteCreationInfo(SbomModel model)
+    private static SpdxJsonCreationInfo WriteCreationInfo(SbomModel model)
     {
         var creation = model.Creation;
         var creators = creation.Organizations.Select(Actor)
@@ -211,7 +218,7 @@ internal static class SpdxWriter
             ? CycloneDxWriter.WholeSecondsUtc(timestamp)
             : DateTimeOffset.FromUnixTimeSeconds(0).UtcDateTime;
         var listVersion = SpdxLicenseList.Version.Split('.');
-        return new SpdxCreationInfo
+        return new SpdxJsonCreationInfo
         {
             Created = created,
             Creators = creators,
@@ -227,12 +234,12 @@ internal static class SpdxWriter
     /// <param name="id">The SPDXID.</param>
     /// <param name="usedRefs">The license references used, extended in place.</param>
     /// <returns>The SPDX file.</returns>
-    private static SpdxFile WriteFile(FileEntry file, string id, SortedSet<string> usedRefs)
+    private static SpdxJsonFile WriteFile(FileEntry file, string id, SortedSet<string> usedRefs)
     {
         CollectRefs(file.ConcludedLicense, usedRefs);
-        return new SpdxFile
+        return new SpdxJsonFile
         {
-            SPDXID = id,
+            SpdxId = id,
             FileName = "./" + file.Path,
             Checksums = WriteChecksums(file.Hashes),
             FileTypes = file.Kinds.Count > 0 ? file.Kinds.Select(MapFileKind).ToList() : null,
@@ -252,7 +259,7 @@ internal static class SpdxWriter
     /// <param name="usedRefs">The license references used, extended in place.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The SPDX package.</returns>
-    private static SpdxPackage WritePackage(
+    private static SpdxJsonPackage WritePackage(
         SbomModel model,
         Model.Component component,
         Dictionary<string, string> ids,
@@ -262,9 +269,9 @@ internal static class SpdxWriter
         DiagnosticList diagnostics)
     {
         var comment = new SortedSet<string>(StringComparer.Ordinal);
-        var package = new SpdxPackage
+        var package = new SpdxJsonPackage
         {
-            SPDXID = ids[component.Key],
+            SpdxId = ids[component.Key],
             Name = component.Name,
             VersionInfo = component.Version,
             Supplier = component.Supplier == null ? NoAssertion : Actor(component.Supplier),
@@ -296,7 +303,7 @@ internal static class SpdxWriter
             analyzed.Add(component.Key);
             package.FilesAnalyzed = true;
             package.HasFiles = fileKeys.Select(k => ids[k]).OrderBy(i => i, StringComparer.Ordinal).ToList();
-            package.PackageVerificationCode = new PackageVerificationCode
+            package.PackageVerificationCode = new SpdxJsonVerificationCode
             {
                 PackageVerificationCodeValue = VerificationCode(fileKeys.Select(k => model.Files[k].Hashes[HashAlgorithmId.Sha1]!)),
             };
@@ -336,7 +343,7 @@ internal static class SpdxWriter
     /// <param name="droppedFiles">The files that could not be written.</param>
     /// <param name="analyzed">The packages written with <c>filesAnalyzed: true</c>.</param>
     /// <returns>The relationships.</returns>
-    private static List<SpdxRelationship> WriteRelationships(
+    private static List<SpdxJsonRelationship> WriteRelationships(
         SbomModel model,
         Dictionary<string, string> ids,
         HashSet<string> droppedFiles,
@@ -345,7 +352,7 @@ internal static class SpdxWriter
         // DESCRIBES only: documentDescribes is deprecated in the 2.3 schema
         var result = model.DescribedKeys
             .Where(k => !droppedFiles.Contains(k))
-            .Select(k => Edge(DocumentId, RelationshipType.DESCRIBES, ids[k], null))
+            .Select(k => Edge(DocumentId, "DESCRIBES", ids[k], null))
             .ToList();
 
         foreach (var r in model.Relationships)
@@ -355,7 +362,7 @@ internal static class SpdxWriter
                 // Files are related only to packages that list them (filesAnalyzed true)
                 if (!model.Files.ContainsKey(r.To) || (analyzed.Contains(r.From) && !droppedFiles.Contains(r.To)))
                 {
-                    result.Add(Edge(ids[r.From], RelationshipType.CONTAINS, ids[r.To], r.Comment));
+                    result.Add(Edge(ids[r.From], "CONTAINS", ids[r.To], r.Comment));
                 }
 
                 continue;
@@ -364,9 +371,9 @@ internal static class SpdxWriter
             // Development and build dependencies are written from the dependency's side (decision D6)
             result.Add(r.Scope switch
             {
-                DependencyScope.Development => Edge(ids[r.To], RelationshipType.DEV_DEPENDENCY_OF, ids[r.From], r.Comment),
-                DependencyScope.Build => Edge(ids[r.To], RelationshipType.BUILD_TOOL_OF, ids[r.From], r.Comment),
-                _ => Edge(ids[r.From], RelationshipType.DEPENDS_ON, ids[r.To], r.Comment),
+                DependencyScope.Development => Edge(ids[r.To], "DEV_DEPENDENCY_OF", ids[r.From], r.Comment),
+                DependencyScope.Build => Edge(ids[r.To], "BUILD_TOOL_OF", ids[r.From], r.Comment),
+                _ => Edge(ids[r.From], DependsOn, ids[r.To], r.Comment),
             });
         }
 
@@ -377,11 +384,11 @@ internal static class SpdxWriter
                 r.Kind == RelationshipKind.DependsOn && r.From == component.Key);
             if (component.DependencyCompleteness == Completeness.Complete && !hasDependencies)
             {
-                result.Add(Edge(ids[component.Key], RelationshipType.DEPENDS_ON, None, null));
+                result.Add(Edge(ids[component.Key], DependsOn, None, null));
             }
             else if (component.DependencyCompleteness != Completeness.Complete)
             {
-                result.Add(Edge(ids[component.Key], RelationshipType.DEPENDS_ON, NoAssertion, null));
+                result.Add(Edge(ids[component.Key], DependsOn, NoAssertion, null));
             }
         }
 
@@ -398,12 +405,12 @@ internal static class SpdxWriter
     /// <param name="model">The model.</param>
     /// <param name="usedRefs">The license references used.</param>
     /// <returns>The entries.</returns>
-    private static List<ExtractedLicensingInfo> WriteExtractedLicenses(SbomModel model, SortedSet<string> usedRefs) =>
+    private static List<SpdxJsonExtractedLicense> WriteExtractedLicenses(SbomModel model, SortedSet<string> usedRefs) =>
         usedRefs.Select(id =>
         {
             model.ExtractedLicenses.TryGetValue(id, out var license);
             var name = license?.Name ?? id.Substring(LicenseExpression.LicenseRefPrefix.Length);
-            return new ExtractedLicensingInfo
+            return new SpdxJsonExtractedLicense
             {
                 LicenseId = id,
                 Name = name,
@@ -460,14 +467,14 @@ internal static class SpdxWriter
     /// </summary>
     /// <param name="component">The component.</param>
     /// <returns>The references, or null when there are none.</returns>
-    private static List<ExternalRef>? WriteExternalRefs(Model.Component component)
+    private static List<SpdxJsonExternalRef>? WriteExternalRefs(Model.Component component)
     {
-        var references = new List<ExternalRef>();
+        var references = new List<SpdxJsonExternalRef>();
         if (component.Purl != null)
         {
-            references.Add(new ExternalRef
+            references.Add(new SpdxJsonExternalRef
             {
-                ReferenceCategory = ExternalRefCategory.PACKAGE_MANAGER,
+                ReferenceCategory = "PACKAGE-MANAGER",
                 ReferenceType = "purl",
                 ReferenceLocator = component.Purl,
             });
@@ -475,9 +482,9 @@ internal static class SpdxWriter
 
         if (component.Cpe != null)
         {
-            references.Add(new ExternalRef
+            references.Add(new SpdxJsonExternalRef
             {
-                ReferenceCategory = ExternalRefCategory.SECURITY,
+                ReferenceCategory = "SECURITY",
                 ReferenceType = component.Cpe.StartsWith("cpe:2.3:", StringComparison.Ordinal) ? "cpe23Type" : "cpe22Type",
                 ReferenceLocator = component.Cpe,
             });
@@ -492,29 +499,29 @@ internal static class SpdxWriter
     /// <param name="component">The component.</param>
     /// <param name="comment">The comment lines, which record the original kind.</param>
     /// <param name="diagnostics">The diagnostics.</param>
-    /// <returns>The purpose.</returns>
-    private static PrimaryPackagePurposeType MapPurpose(
+    /// <returns>The purpose in its specification spelling.</returns>
+    private static string MapPurpose(
         Model.Component component,
         SortedSet<string> comment,
         DiagnosticList diagnostics)
     {
         switch (component.Kind)
         {
-            case ComponentKind.Application: return PrimaryPackagePurposeType.APPLICATION;
-            case ComponentKind.Library: return PrimaryPackagePurposeType.LIBRARY;
-            case ComponentKind.Framework: return PrimaryPackagePurposeType.FRAMEWORK;
-            case ComponentKind.Container: return PrimaryPackagePurposeType.CONTAINER;
-            case ComponentKind.OperatingSystem: return PrimaryPackagePurposeType.OPERATING_SYSTEM;
-            case ComponentKind.Device: return PrimaryPackagePurposeType.DEVICE;
-            case ComponentKind.Firmware: return PrimaryPackagePurposeType.FIRMWARE;
-            case ComponentKind.Archive: return PrimaryPackagePurposeType.ARCHIVE;
-            case ComponentKind.File: return PrimaryPackagePurposeType.FILE;
-            case ComponentKind.Other: return PrimaryPackagePurposeType.OTHER;
+            case ComponentKind.Application: return "APPLICATION";
+            case ComponentKind.Library: return "LIBRARY";
+            case ComponentKind.Framework: return "FRAMEWORK";
+            case ComponentKind.Container: return "CONTAINER";
+            case ComponentKind.OperatingSystem: return "OPERATING_SYSTEM";
+            case ComponentKind.Device: return "DEVICE";
+            case ComponentKind.Firmware: return "FIRMWARE";
+            case ComponentKind.Archive: return "ARCHIVE";
+            case ComponentKind.File: return "FILE";
+            case ComponentKind.Other: return Other;
             default:
                 // CycloneDX-only kinds: OTHER, with the original kind in the comment
                 diagnostics.Add("SBM2018", null, 1, component.Key);
                 comment.Add(PropertyNames.Kind + "=" + KindText(component.Kind));
-                return PrimaryPackagePurposeType.OTHER;
+                return Other;
         }
     }
 
@@ -608,47 +615,47 @@ internal static class SpdxWriter
     /// </summary>
     /// <param name="hashes">The hashes.</param>
     /// <returns>The checksums, or null when there are none.</returns>
-    private static List<Checksum>? WriteChecksums(ContentHashes hashes) =>
+    private static List<SpdxJsonChecksum>? WriteChecksums(ContentHashes hashes) =>
         hashes.Count == 0
             ? null
-            : hashes.Select(h => new Checksum { Algorithm = MapAlgorithm(h.Key), ChecksumValue = h.Value }).ToList();
+            : hashes.Select(h => new SpdxJsonChecksum { Algorithm = MapAlgorithm(h.Key), ChecksumValue = h.Value }).ToList();
 
     /// <summary>
     ///     Maps a neutral hash algorithm (every neutral algorithm exists in SPDX 2.3).
     /// </summary>
     /// <param name="algorithm">The algorithm.</param>
-    /// <returns>The SPDX algorithm.</returns>
-    private static ChecksumAlgorithm MapAlgorithm(HashAlgorithmId algorithm) => algorithm switch
+    /// <returns>The SPDX algorithm in its specification spelling.</returns>
+    private static string MapAlgorithm(HashAlgorithmId algorithm) => algorithm switch
     {
-        HashAlgorithmId.Md5 => ChecksumAlgorithm.MD5,
-        HashAlgorithmId.Sha1 => ChecksumAlgorithm.SHA1,
-        HashAlgorithmId.Sha256 => ChecksumAlgorithm.SHA256,
-        HashAlgorithmId.Sha384 => ChecksumAlgorithm.SHA384,
-        HashAlgorithmId.Sha512 => ChecksumAlgorithm.SHA512,
-        HashAlgorithmId.Sha3_256 => ChecksumAlgorithm.SHA3_256,
-        HashAlgorithmId.Sha3_384 => ChecksumAlgorithm.SHA3_384,
-        HashAlgorithmId.Sha3_512 => ChecksumAlgorithm.SHA3_512,
-        HashAlgorithmId.Blake2b256 => ChecksumAlgorithm.BLAKE2b_256,
-        HashAlgorithmId.Blake2b384 => ChecksumAlgorithm.BLAKE2b_384,
-        HashAlgorithmId.Blake2b512 => ChecksumAlgorithm.BLAKE2b_512,
-        _ => ChecksumAlgorithm.BLAKE3,
+        HashAlgorithmId.Md5 => "MD5",
+        HashAlgorithmId.Sha1 => "SHA1",
+        HashAlgorithmId.Sha256 => "SHA256",
+        HashAlgorithmId.Sha384 => "SHA384",
+        HashAlgorithmId.Sha512 => "SHA512",
+        HashAlgorithmId.Sha3_256 => "SHA3-256",
+        HashAlgorithmId.Sha3_384 => "SHA3-384",
+        HashAlgorithmId.Sha3_512 => "SHA3-512",
+        HashAlgorithmId.Blake2b256 => "BLAKE2b-256",
+        HashAlgorithmId.Blake2b384 => "BLAKE2b-384",
+        HashAlgorithmId.Blake2b512 => "BLAKE2b-512",
+        _ => "BLAKE3",
     };
 
     /// <summary>
     ///     Maps a file kind to an SPDX file type.
     /// </summary>
     /// <param name="kind">The kind.</param>
-    /// <returns>The file type.</returns>
-    private static FileType MapFileKind(FileKind kind) => kind switch
+    /// <returns>The file type in its specification spelling.</returns>
+    private static string MapFileKind(FileKind kind) => kind switch
     {
-        FileKind.Binary => FileType.BINARY,
-        FileKind.Source => FileType.SOURCE,
-        FileKind.Text => FileType.TEXT,
-        FileKind.Archive => FileType.ARCHIVE,
-        FileKind.Documentation => FileType.DOCUMENTATION,
-        FileKind.Image => FileType.IMAGE,
-        FileKind.Application => FileType.APPLICATION,
-        _ => FileType.OTHER,
+        FileKind.Binary => "BINARY",
+        FileKind.Source => "SOURCE",
+        FileKind.Text => "TEXT",
+        FileKind.Archive => "ARCHIVE",
+        FileKind.Documentation => "DOCUMENTATION",
+        FileKind.Image => "IMAGE",
+        FileKind.Application => "APPLICATION",
+        _ => Other,
     };
 
     /// <summary>
@@ -729,6 +736,6 @@ internal static class SpdxWriter
     /// <param name="to">The target SPDXID, NONE or NOASSERTION.</param>
     /// <param name="comment">The comment, or null.</param>
     /// <returns>The relationship.</returns>
-    private static SpdxRelationship Edge(string from, RelationshipType type, string to, string? comment) =>
+    private static SpdxJsonRelationship Edge(string from, string type, string to, string? comment) =>
         new() { SpdxElementId = from, RelationshipType = type, RelatedSpdxElement = to, Comment = comment };
 }

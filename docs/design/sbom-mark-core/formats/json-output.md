@@ -4,10 +4,10 @@
 
 #### Purpose
 
-`JsonOutput` turns the JSON text of both writers into deterministic bytes. Both format libraries write
+`JsonOutput` turns the JSON text of both writers into deterministic bytes. System.Text.Json writes indented JSON with
 `Environment.NewLine`, which is CRLF on Windows (experiment E8), so identical models would otherwise give different
 bytes on different operating systems. The single responsibility of the unit is the byte normalization: every line ends
-in LF, the text ends with exactly one newline, and it is encoded as UTF-8 without a byte order mark. The library's
+in LF, the text ends with exactly one newline, and it is encoded as UTF-8 without a byte order mark. The serializer's
 default escaping is kept.
 
 The unit is in `JsonOutput.cs`.
@@ -22,7 +22,7 @@ The unit is in `JsonOutput.cs`.
 
 **Normalize**: Normalizes JSON text to deterministic bytes.
 
-- *Parameters*: `string json` — the JSON text from a format library.
+- *Parameters*: `string json` — the JSON text of a writer.
 - *Returns*: `byte[]` — the UTF-8 bytes with LF line endings and one final newline, without a byte order mark.
 - *Preconditions*: `json` is not null.
 - *Postconditions*: The same text always gives the same bytes.

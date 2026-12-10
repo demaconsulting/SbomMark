@@ -34,6 +34,7 @@ This document covers the verification design for the following software items:
     - **ModelOrdering** — canonical ordering
   - **Formats** subsystem
     - **FormatDetector** — format detection from the content
+    - **FormatRegistry** — the format adapters and their registry
     - **CycloneDxWriter** — CycloneDX 1.6 writer
     - **CycloneDxReader** — CycloneDX 1.4 to 1.6 reader
     - **SpdxWriter** — SPDX 2.3 writer

@@ -19,16 +19,11 @@
 // SOFTWARE.
 
 
-using CycloneDX.Spdx.Models.v2_3;
-using CycloneDX.Spdx.Serialization;
+using System.Text.Json;
 using DemaConsulting.SbomMark.Model;
 using ModelComponent = DemaConsulting.SbomMark.Model.Component;
 using ModelLifecyclePhase = DemaConsulting.SbomMark.Model.LifecyclePhase;
 using ModelRelationship = DemaConsulting.SbomMark.Model.Relationship;
-using SpdxCreationInfo = CycloneDX.Spdx.Models.v2_3.CreationInfo;
-using SpdxFile = CycloneDX.Spdx.Models.v2_3.File;
-using SpdxPackage = CycloneDX.Spdx.Models.v2_3.Package;
-using SpdxRelationship = CycloneDX.Spdx.Models.v2_3.Relationship;
 
 namespace DemaConsulting.SbomMark.Formats;
 
@@ -37,8 +32,9 @@ namespace DemaConsulting.SbomMark.Formats;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The version is probed in the raw JSON by the <see cref="FormatDetector"/>, because the library model is
-///         fixed at 2.3; the document is then deserialized with CycloneDX.Spdx and mapped per the Formats design. The
+///         The version is probed in the raw JSON by the <see cref="FormatDetector"/>; the document is then deserialized
+///         into SbomMark's own SPDX JSON types (<see cref="SpdxJsonDocument"/>, decision D29), which read SPDX 2.2 and
+///         2.3 alike, and mapped per the Formats design. The
 ///         described elements are the union of <c>documentDescribes</c>, <c>DESCRIBES</c> and <c>DESCRIBED_BY</c>;
 ///         <c>hasFiles</c>, <c>CONTAINS</c> and <c>CONTAINED_BY</c> read as contains; the dependency relationship
 ///         types map onto the runtime, development and build scopes (decision D6); and <c>DEPENDS_ON NONE</c> and
@@ -70,18 +66,26 @@ internal static class SpdxReader
     private const string None = "NONE";
 
     /// <summary>
+    ///     The relationship type of a dependency.
+    /// </summary>
+    private const string DependsOn = "DEPENDS_ON";
+
+    /// <summary>
     ///     Reads a detected SPDX document.
     /// </summary>
     /// <param name="detected">The detected format (SPDX 2.2 or 2.3) and the JSON text. Must not be null.</param>
     /// <param name="diagnostics">The list that receives the load diagnostics. Must not be null.</param>
     /// <returns>The loaded model (not yet canonicalized).</returns>
-    /// <exception cref="System.Text.Json.JsonException">Thrown when the JSON does not match the SPDX model.</exception>
+    /// <exception cref="JsonException">
+    ///     Thrown when the JSON does not match the SPDX JSON types (a value of the wrong kind or an enumerated value
+    ///     outside the specification).
+    /// </exception>
     public static SbomModel Read(DetectedFormat detected, DiagnosticList diagnostics)
     {
         ArgumentNullException.ThrowIfNull(detected);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
-        var document = JsonSerializer.Deserialize(detected.Json);
+        var document = JsonSerializer.Deserialize(detected.Json, SpdxJsonContext.Default.SpdxJsonDocument) ?? throw new JsonException();
         var model = new SbomModel
         {
             Origin = ModelOrigin.Loaded,
@@ -125,9 +129,7 @@ internal static class SpdxReader
         model.CountUnmapped("annotations", document.Annotations?.Count ?? 0);
         model.CountUnmapped("snippets", document.Snippets?.Count ?? 0);
         model.CountUnmapped("external document references", document.ExternalDocumentRefs?.Count ?? 0);
-#pragma warning disable CS0618 // The deprecated reviews of SPDX 2.2 sources are counted on purpose
         model.CountUnmapped("reviews", document.Revieweds?.Count ?? 0);
-#pragma warning restore CS0618
         model.CountUnmapped("document comment", string.IsNullOrWhiteSpace(document.Comment) ? 0 : 1);
         return model;
     }
@@ -137,7 +139,7 @@ internal static class SpdxReader
     /// </summary>
     /// <param name="creation">The creation information, or null.</param>
     /// <param name="model">The model.</param>
-    private static void ReadCreationInfo(SpdxCreationInfo? creation, SbomModel model)
+    private static void ReadCreationInfo(SpdxJsonCreationInfo? creation, SbomModel model)
     {
         if (creation == null)
         {
@@ -189,21 +191,21 @@ internal static class SpdxReader
     /// </summary>
     /// <param name="license">The entry.</param>
     /// <param name="model">The model.</param>
-    private static void ReadExtractedLicense(ExtractedLicensingInfo license, SbomModel model)
+    private static void ReadExtractedLicense(SpdxJsonExtractedLicense license, SbomModel model)
     {
-        if (string.IsNullOrEmpty(license.LicenseId) || model.ExtractedLicenses.ContainsKey(license.LicenseId))
+        if (license.LicenseId is not { Length: > 0 } id || model.ExtractedLicenses.ContainsKey(id))
         {
             return;
         }
 
         var extracted = new ExtractedLicense
         {
-            Id = license.LicenseId,
+            Id = id,
             Name = license.Name == NoAssertion ? null : license.Name,
             Text = license.ExtractedText,
         };
         extracted.SeeAlso.AddRange(license.SeeAlsos ?? []);
-        model.ExtractedLicenses[license.LicenseId] = extracted;
+        model.ExtractedLicenses[id] = extracted;
     }
 
     /// <summary>
@@ -323,11 +325,11 @@ internal static class SpdxReader
         ///     Reads a file.
         /// </summary>
         /// <param name="source">The SPDX file.</param>
-        public void ReadFile(SpdxFile source)
+        public void ReadFile(SpdxJsonFile source)
         {
             var name = source.FileName ?? string.Empty;
             var path = (name.StartsWith("./", StringComparison.Ordinal) ? name.Substring(2) : name).TrimStart('/');
-            var key = _keys.Allocate(source.SPDXID, "file:" + path);
+            var key = _keys.Allocate(source.SpdxId, "file:" + path);
             var file = new FileEntry
             {
                 Key = key,
@@ -357,10 +359,10 @@ internal static class SpdxReader
         ///     Reads a package as a component.
         /// </summary>
         /// <param name="source">The SPDX package.</param>
-        public void ReadPackage(SpdxPackage source)
+        public void ReadPackage(SpdxJsonPackage source)
         {
             var key = _keys.Allocate(
-                source.SPDXID,
+                source.SpdxId,
                 "component:" + source.Name + (source.VersionInfo == null ? string.Empty : "@" + source.VersionInfo));
             var component = new ModelComponent
             {
@@ -405,9 +407,9 @@ internal static class SpdxReader
                 (source.LicenseInfoFromFiles ?? []).Count(l => l is not (NoAssertion or None)));
             var details = (string.IsNullOrWhiteSpace(source.Summary) ? 0 : 1) +
                           (string.IsNullOrWhiteSpace(source.SourceInfo) ? 0 : 1) +
-                          (source.BuiltDate == null ? 0 : 1) +
-                          (source.ReleaseDate == null ? 0 : 1) +
-                          (source.ValidUntilDate == null ? 0 : 1);
+                          Present(source.BuiltDate) +
+                          Present(source.ReleaseDate) +
+                          Present(source.ValidUntilDate);
             _model.CountUnmapped("package details", details);
         }
 
@@ -415,7 +417,7 @@ internal static class SpdxReader
         ///     Adds a described element by SPDXID.
         /// </summary>
         /// <param name="reference">The SPDXID.</param>
-        public void AddDescribed(string reference)
+        public void AddDescribed(string? reference)
         {
             if (TryResolve(reference, out var key))
             {
@@ -427,7 +429,7 @@ internal static class SpdxReader
         ///     Reads one relationship onto the relationship set.
         /// </summary>
         /// <param name="relationship">The relationship.</param>
-        public void ReadRelationship(SpdxRelationship relationship)
+        public void ReadRelationship(SpdxJsonRelationship relationship)
         {
             var from = relationship.SpdxElementId;
             var to = relationship.RelatedSpdxElement;
@@ -436,11 +438,11 @@ internal static class SpdxReader
             // Relationships with the document: only DESCRIBES and DESCRIBED_BY are mapped
             if (from == DocumentId || to == DocumentId)
             {
-                if (type == RelationshipType.DESCRIBES && from == DocumentId)
+                if (type == "DESCRIBES" && from == DocumentId)
                 {
                     AddDescribed(to);
                 }
-                else if (type == RelationshipType.DESCRIBED_BY && to == DocumentId)
+                else if (type == "DESCRIBED_BY" && to == DocumentId)
                 {
                     AddDescribed(from);
                 }
@@ -455,11 +457,11 @@ internal static class SpdxReader
             // NONE and NOASSERTION targets of DEPENDS_ON are completeness statements (decision D20)
             if (to is None or NoAssertion)
             {
-                if (type == RelationshipType.DEPENDS_ON && TryResolve(from, out var subject))
+                if (type == DependsOn && TryResolve(from, out var subject))
                 {
                     (to == None ? _knownEmpty : _noAssertion).Add(subject);
                 }
-                else if (type != RelationshipType.DEPENDS_ON)
+                else if (type != DependsOn)
                 {
                     _model.CountUnmapped(FormatText.RelationshipTypes);
                 }
@@ -468,8 +470,8 @@ internal static class SpdxReader
             }
 
             // Elements of other documents are not in the model
-            if (from.StartsWith("DocumentRef-", StringComparison.Ordinal) ||
-                to.StartsWith("DocumentRef-", StringComparison.Ordinal))
+            if ((from?.StartsWith("DocumentRef-", StringComparison.Ordinal) ?? false) ||
+                (to?.StartsWith("DocumentRef-", StringComparison.Ordinal) ?? false))
             {
                 _model.CountUnmapped("external document relationships");
                 return;
@@ -565,37 +567,37 @@ internal static class SpdxReader
         /// <param name="scope">The scope (depends-on only).</param>
         /// <param name="reversed">True when the related element is the source of the neutral edge.</param>
         /// <returns>False for types that the model cannot represent.</returns>
-        private static bool Map(RelationshipType type, out RelationshipKind kind, out DependencyScope? scope, out bool reversed)
+        private static bool Map(string? type, out RelationshipKind kind, out DependencyScope? scope, out bool reversed)
         {
             kind = RelationshipKind.DependsOn;
             scope = DependencyScope.Runtime;
             reversed = true;
             switch (type)
             {
-                case RelationshipType.CONTAINS:
+                case "CONTAINS":
                     kind = RelationshipKind.Contains;
                     scope = null;
                     reversed = false;
                     return true;
-                case RelationshipType.CONTAINED_BY:
+                case "CONTAINED_BY":
                     kind = RelationshipKind.Contains;
                     scope = null;
                     return true;
-                case RelationshipType.DEPENDS_ON:
+                case DependsOn:
                     reversed = false;
                     return true;
-                case RelationshipType.DEPENDENCY_OF:
-                case RelationshipType.RUNTIME_DEPENDENCY_OF:
-                case RelationshipType.BUILD_DEPENDENCY_OF:
+                case "DEPENDENCY_OF":
+                case "RUNTIME_DEPENDENCY_OF":
+                case "BUILD_DEPENDENCY_OF":
                     // A build dependency is a Maven compile scope, which ships (SPDX clause 11)
                     return true;
-                case RelationshipType.DEV_DEPENDENCY_OF:
-                case RelationshipType.TEST_DEPENDENCY_OF:
-                case RelationshipType.DEV_TOOL_OF:
-                case RelationshipType.TEST_TOOL_OF:
+                case "DEV_DEPENDENCY_OF":
+                case "TEST_DEPENDENCY_OF":
+                case "DEV_TOOL_OF":
+                case "TEST_TOOL_OF":
                     scope = DependencyScope.Development;
                     return true;
-                case RelationshipType.BUILD_TOOL_OF:
+                case "BUILD_TOOL_OF":
                     scope = DependencyScope.Build;
                     return true;
                 default:
@@ -608,7 +610,7 @@ internal static class SpdxReader
         /// </summary>
         /// <param name="references">The references, or null.</param>
         /// <param name="component">The component.</param>
-        private void ReadExternalRefs(List<ExternalRef>? references, ModelComponent component)
+        private void ReadExternalRefs(List<SpdxJsonExternalRef>? references, ModelComponent component)
         {
             foreach (var reference in references ?? [])
             {
@@ -722,7 +724,7 @@ internal static class SpdxReader
         /// </summary>
         /// <param name="checksums">The checksums, or null.</param>
         /// <param name="target">The model hashes.</param>
-        private void ReadChecksums(List<Checksum>? checksums, ContentHashes target)
+        private void ReadChecksums(List<SpdxJsonChecksum>? checksums, ContentHashes target)
         {
             foreach (var checksum in checksums ?? [])
             {
@@ -758,21 +760,29 @@ internal static class SpdxReader
         }
 
         /// <summary>
+        ///     Counts a value that SbomMark only counts: present when it holds a value other than JSON null.
+        /// </summary>
+        /// <param name="value">The value as raw JSON, or null when absent.</param>
+        /// <returns>1 when the value is present; otherwise 0.</returns>
+        private static int Present(JsonElement? value) =>
+            value is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined } ? 1 : 0;
+
+        /// <summary>
         ///     Maps a primary package purpose to a kind.
         /// </summary>
         /// <param name="purpose">The purpose, or null.</param>
         /// <returns>The kind; a missing purpose reads as a library.</returns>
-        private static ComponentKind MapPurpose(PrimaryPackagePurposeType? purpose) => purpose switch
+        private static ComponentKind MapPurpose(string? purpose) => purpose switch
         {
-            null or PrimaryPackagePurposeType.LIBRARY => ComponentKind.Library,
-            PrimaryPackagePurposeType.APPLICATION => ComponentKind.Application,
-            PrimaryPackagePurposeType.FRAMEWORK => ComponentKind.Framework,
-            PrimaryPackagePurposeType.CONTAINER => ComponentKind.Container,
-            PrimaryPackagePurposeType.OPERATING_SYSTEM => ComponentKind.OperatingSystem,
-            PrimaryPackagePurposeType.DEVICE => ComponentKind.Device,
-            PrimaryPackagePurposeType.FIRMWARE => ComponentKind.Firmware,
-            PrimaryPackagePurposeType.ARCHIVE => ComponentKind.Archive,
-            PrimaryPackagePurposeType.FILE => ComponentKind.File,
+            null or "LIBRARY" => ComponentKind.Library,
+            "APPLICATION" => ComponentKind.Application,
+            "FRAMEWORK" => ComponentKind.Framework,
+            "CONTAINER" => ComponentKind.Container,
+            "OPERATING_SYSTEM" => ComponentKind.OperatingSystem,
+            "DEVICE" => ComponentKind.Device,
+            "FIRMWARE" => ComponentKind.Firmware,
+            "ARCHIVE" => ComponentKind.Archive,
+            "FILE" => ComponentKind.File,
             _ => ComponentKind.Other,
         };
 
@@ -781,15 +791,15 @@ internal static class SpdxReader
         /// </summary>
         /// <param name="type">The file type.</param>
         /// <returns>The kind.</returns>
-        private static FileKind MapFileType(FileType type) => type switch
+        private static FileKind MapFileType(string type) => type switch
         {
-            FileType.BINARY => FileKind.Binary,
-            FileType.SOURCE => FileKind.Source,
-            FileType.TEXT => FileKind.Text,
-            FileType.ARCHIVE => FileKind.Archive,
-            FileType.DOCUMENTATION => FileKind.Documentation,
-            FileType.IMAGE => FileKind.Image,
-            FileType.APPLICATION => FileKind.Application,
+            "BINARY" => FileKind.Binary,
+            "SOURCE" => FileKind.Source,
+            "TEXT" => FileKind.Text,
+            "ARCHIVE" => FileKind.Archive,
+            "DOCUMENTATION" => FileKind.Documentation,
+            "IMAGE" => FileKind.Image,
+            "APPLICATION" => FileKind.Application,
             _ => FileKind.Other,
         };
 
@@ -798,20 +808,20 @@ internal static class SpdxReader
         /// </summary>
         /// <param name="algorithm">The SPDX algorithm.</param>
         /// <returns>The neutral algorithm, or null for SHA224, MD2, MD4, MD6 and ADLER32.</returns>
-        private static HashAlgorithmId? MapAlgorithm(ChecksumAlgorithm algorithm) => algorithm switch
+        private static HashAlgorithmId? MapAlgorithm(string? algorithm) => algorithm switch
         {
-            ChecksumAlgorithm.MD5 => HashAlgorithmId.Md5,
-            ChecksumAlgorithm.SHA1 => HashAlgorithmId.Sha1,
-            ChecksumAlgorithm.SHA256 => HashAlgorithmId.Sha256,
-            ChecksumAlgorithm.SHA384 => HashAlgorithmId.Sha384,
-            ChecksumAlgorithm.SHA512 => HashAlgorithmId.Sha512,
-            ChecksumAlgorithm.SHA3_256 => HashAlgorithmId.Sha3_256,
-            ChecksumAlgorithm.SHA3_384 => HashAlgorithmId.Sha3_384,
-            ChecksumAlgorithm.SHA3_512 => HashAlgorithmId.Sha3_512,
-            ChecksumAlgorithm.BLAKE2b_256 => HashAlgorithmId.Blake2b256,
-            ChecksumAlgorithm.BLAKE2b_384 => HashAlgorithmId.Blake2b384,
-            ChecksumAlgorithm.BLAKE2b_512 => HashAlgorithmId.Blake2b512,
-            ChecksumAlgorithm.BLAKE3 => HashAlgorithmId.Blake3,
+            "MD5" => HashAlgorithmId.Md5,
+            "SHA1" => HashAlgorithmId.Sha1,
+            "SHA256" => HashAlgorithmId.Sha256,
+            "SHA384" => HashAlgorithmId.Sha384,
+            "SHA512" => HashAlgorithmId.Sha512,
+            "SHA3-256" => HashAlgorithmId.Sha3_256,
+            "SHA3-384" => HashAlgorithmId.Sha3_384,
+            "SHA3-512" => HashAlgorithmId.Sha3_512,
+            "BLAKE2b-256" => HashAlgorithmId.Blake2b256,
+            "BLAKE2b-384" => HashAlgorithmId.Blake2b384,
+            "BLAKE2b-512" => HashAlgorithmId.Blake2b512,
+            "BLAKE3" => HashAlgorithmId.Blake3,
             _ => null,
         };
     }

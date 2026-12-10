@@ -27,10 +27,10 @@ namespace DemaConsulting.SbomMark.Formats;
 ///     Normalizes the JSON text of both writers to deterministic bytes.
 /// </summary>
 /// <remarks>
-///     Both format libraries write <see cref="Environment.NewLine"/>, which is CRLF on Windows (experiment E8), so
-///     identical models would give different bytes on different operating systems. The normalization makes every line
-///     end in LF, ends the text with exactly one newline, and encodes it as UTF-8 without a byte order mark. The
-///     library's default escaping is kept. Stateless and thread-safe.
+///     System.Text.Json writes indented JSON with <see cref="Environment.NewLine"/>, which is CRLF on Windows
+///     (experiment E8), so identical models would give different bytes on different operating systems. The
+///     normalization makes every line end in LF, ends the text with exactly one newline, and encodes it as UTF-8 without
+///     a byte order mark. The serializer's default escaping is kept. Stateless and thread-safe.
 /// </remarks>
 internal static class JsonOutput
 {
@@ -42,7 +42,7 @@ internal static class JsonOutput
     /// <summary>
     ///     Normalizes JSON text to deterministic bytes.
     /// </summary>
-    /// <param name="json">The JSON text from a format library. Must not be null.</param>
+    /// <param name="json">The JSON text of a writer. Must not be null.</param>
     /// <returns>The UTF-8 bytes with LF line endings and one final newline, without a byte order mark.</returns>
     public static byte[] Normalize(string json)
     {

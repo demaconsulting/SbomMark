@@ -390,6 +390,35 @@ public class FormatsSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that every readable version is dispatched through the format registry: each foreign fixture is
+    ///     detected, read by the registry's reader of its version, written by the registry's writer of its family, and
+    ///     the output is detected as the writer's version and read back with the same components.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_Registry_EveryReadableVersion_RoundTripsThroughWriter()
+    {
+        foreach (var fixture in IntegrationTests.ForeignFixtures)
+        {
+            // Arrange: detect the fixture and find its reader
+            var detected = FormatDetector.Detect(File.ReadAllBytes(Fixture("Foreign", fixture)));
+            var reader = FormatRegistry.FindReader(detected.Format);
+            Assert.NotNull(reader);
+
+            // Act: read, write with the writer of the same family, detect and read the output again
+            var model = reader.Read(detected, new DiagnosticList());
+            ModelOrdering.Canonicalize(model);
+            var writer = FormatRegistry.GetWriter(detected.Format.Family == FormatFamily.CycloneDx ? SbomFormat.CycloneDx : SbomFormat.Spdx);
+            var json = writer.Write(model, SbomIdentity.ForLoaded(model, writer.Output.Family), new DiagnosticList());
+            var redetected = FormatDetector.Detect(JsonOutput.Normalize(json));
+            var reloaded = FormatRegistry.FindReader(redetected.Format)!.Read(redetected, new DiagnosticList());
+
+            // Assert: the written version is the writer's, and the components come back
+            Assert.Equal(writer.Output, redetected.Format);
+            Assert.Equal(model.Components.Count, reloaded.Components.Count);
+        }
+    }
+
+    /// <summary>
     ///     Writes a model through the subsystem: canonical order, generated identity, writer and normalization.
     /// </summary>
     /// <param name="model">The model.</param>

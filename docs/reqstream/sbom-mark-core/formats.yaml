@@ -113,6 +113,20 @@ sections:
               - FormatsSubsystem_ReadSpdx_DependsOnNone_KnownEmpty
               - FormatsSubsystem_ReadSpdx_BuildToolOf_BuildScope
 
+          - id: SbomMarkCore-Formats-FormatAdapters
+            title: >-
+              The Formats subsystem shall read and write every supported format through one registry of format adapters,
+              which decides the supported versions for detection, loading and saving alike.
+            justification: |
+              Detection, loading and saving must agree on the supported formats, and new serializations (CycloneDX XML,
+              SPDX 3.0.1 JSON-LD) must be addable over the same neutral model without changing the callers (decision
+              D29, see the Design Decisions document).
+            children:
+              - SbomMarkCore-FormatRegistry-Readers
+              - SbomMarkCore-FormatRegistry-Writers
+            tests:
+              - FormatsSubsystem_Registry_EveryReadableVersion_RoundTripsThroughWriter
+
           - id: SbomMarkCore-Formats-StableBytes
             title: >-
               The Formats subsystem shall write UTF-8 without a BOM, LF line endings, a final newline, and UTC

@@ -36,6 +36,7 @@ input-files:
   - docs/design/sbom-mark-core/model/model-ordering.md
   - docs/design/sbom-mark-core/formats.md
   - docs/design/sbom-mark-core/formats/format-detector.md
+  - docs/design/sbom-mark-core/formats/format-registry.md
   - docs/design/sbom-mark-core/formats/cyclone-dx-writer.md
   - docs/design/sbom-mark-core/formats/cyclone-dx-reader.md
   - docs/design/sbom-mark-core/formats/spdx-writer.md

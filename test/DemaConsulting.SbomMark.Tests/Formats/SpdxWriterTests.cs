@@ -318,4 +318,26 @@ public class SpdxWriterTests
         Assert.Equal(SbomSeverity.Warning, warning.Severity);
         Assert.Contains(text, warning.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Proves that every neutral hash algorithm is written with its SPDX 2.3 spelling, in the canonical order.
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_EveryHashAlgorithm_SpecificationSpelling()
+    {
+        // Arrange: a component with a hash of every neutral algorithm
+        var model = CorpusModels.Minimal("1.0.0");
+        foreach (var algorithm in Enum.GetValues(typeof(HashAlgorithmId)).Cast<HashAlgorithmId>())
+        {
+            model.Subject!.Hashes.Add(algorithm, CycloneDxWriterTests.HexOfAlgorithm(algorithm));
+        }
+
+        // Act: write the model
+        var package = SpdxPackage(WriteSpdx(model).Root, "Demo.Minimal");
+
+        // Assert: the SPDX spellings
+        Assert.Equal(
+            ["MD5", "SHA1", "SHA256", "SHA384", "SHA512", "SHA3-256", "SHA3-384", "SHA3-512", "BLAKE2b-256", "BLAKE2b-384", "BLAKE2b-512", "BLAKE3"],
+            Array(package, "checksums").Select(c => Text(c, "algorithm")));
+    }
 }

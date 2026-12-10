@@ -7,6 +7,7 @@ package SbomMarkCore_SpdxReader {
     private import SbomMarkCore_ModelOrdering::*;
     private import SbomMarkCore_SbomDiagnostic::*;
     private import SbomMarkCore_SbomModel::*;
+    private import SbomMarkCore_SpdxJsonModel::*;
     private import SbomMarkCore_SpdxWriter::*;
 
     part def SpdxReader {
@@ -34,8 +35,8 @@ package SbomMarkCore_SpdxReader {
     // Reports dangling and duplicate references and invalid licenses
     dependency SpdxReader to SbomDiagnostic;
 
-    // Deserializes the SPDX 2.3 object model
-    dependency SpdxReader to CycloneDxSpdx;
+    // Deserializes SbomMark's own SPDX JSON types
+    dependency SpdxReader to SpdxJsonModel;
 
     // Argument guards on netstandard2.0
     dependency SpdxReader to Polyfill;

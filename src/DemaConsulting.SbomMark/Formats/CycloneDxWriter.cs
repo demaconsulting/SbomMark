@@ -19,12 +19,8 @@
 // SOFTWARE.
 
 
-using CycloneDX;
-using CycloneDX.Json;
-using CycloneDX.Models;
+using System.Text.Json;
 using DemaConsulting.SbomMark.Model;
-using CdxHashAlgorithm = CycloneDX.Models.Hash.HashAlgorithm;
-using LibraryComponent = CycloneDX.Models.Component;
 using ModelComponent = DemaConsulting.SbomMark.Model.Component;
 using ModelLifecyclePhase = DemaConsulting.SbomMark.Model.LifecyclePhase;
 
@@ -35,9 +31,9 @@ namespace DemaConsulting.SbomMark.Formats;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The writer builds a CycloneDX.Core object model from the neutral model and serializes it with the library;
-///         it never converts from SPDX and never writes below 1.6 (the library drops data silently when it
-///         downgrades, experiment E7). Files are nested under their container, bundled components stay at top level
+///         The writer builds SbomMark's own CycloneDX JSON types (<see cref="CdxBom"/>, decision D29) from the neutral
+///         model and serializes them with <see cref="CycloneDxJsonContext"/>; it never converts from SPDX and always
+///         writes 1.6. Files are nested under their container, bundled components stay at top level
 ///         and appear in their container's dependencies and assembly composition (decision D14), the BSI fields are
 ///         written as fields and taxonomy properties (decision D22), and completeness becomes compositions (decision
 ///         D20). Every piece of data that CycloneDX 1.6 cannot carry is reported as a coded warning with a count.
@@ -55,12 +51,22 @@ internal static class CycloneDxWriter
     private const string PlainText = "text/plain";
 
     /// <summary>
+    ///     The acknowledgement of a declared license.
+    /// </summary>
+    private const string Declared = "declared";
+
+    /// <summary>
+    ///     The acknowledgement of a concluded license.
+    /// </summary>
+    private const string Concluded = "concluded";
+
+    /// <summary>
     ///     Writes a model as CycloneDX 1.6 JSON text.
     /// </summary>
     /// <param name="model">The canonical model. Must not be null.</param>
     /// <param name="identity">The serial number and version to write. Must not be null.</param>
     /// <param name="diagnostics">The list that receives one warning per kind of dropped data. Must not be null.</param>
-    /// <returns>The JSON text as the library writes it (normalize it with <see cref="JsonOutput"/>).</returns>
+    /// <returns>The JSON text as the serializer writes it (normalize it with <see cref="JsonOutput"/>).</returns>
     public static string Write(SbomModel model, SbomIdentity identity, DiagnosticList diagnostics)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -68,9 +74,9 @@ internal static class CycloneDxWriter
         ArgumentNullException.ThrowIfNull(diagnostics);
 
         var graph = new Graph(model, diagnostics);
-        var bom = new Bom
+        var bom = new CdxBom
         {
-            SpecVersion = SpecificationVersion.v1_6,
+            SpecVersion = "1.6",
             SerialNumber = identity.SerialNumber,
             Version = identity.CycloneDxVersion,
             Metadata = WriteMetadata(model, graph, diagnostics),
@@ -94,7 +100,7 @@ internal static class CycloneDxWriter
         // Comments on relationships have no CycloneDX field
         diagnostics.Add("SBM2002", null, model.Relationships.Count(r => r.Comment != null), null);
         FormatText.ReportUnmapped(model, diagnostics);
-        return Serializer.Serialize(bom);
+        return JsonSerializer.Serialize(bom, CycloneDxJsonContext.Default.CdxBom);
     }
 
     /// <summary>
@@ -104,26 +110,26 @@ internal static class CycloneDxWriter
     /// <param name="graph">The relationship index.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The metadata.</returns>
-    private static Metadata WriteMetadata(SbomModel model, Graph graph, DiagnosticList diagnostics)
+    private static CdxMetadata WriteMetadata(SbomModel model, Graph graph, DiagnosticList diagnostics)
     {
         var creation = model.Creation;
-        var metadata = new Metadata
+        var metadata = new CdxMetadata
         {
             Timestamp = model.Timestamp is { } timestamp ? WholeSecondsUtc(timestamp) : null,
-            Lifecycles = creation.Lifecycle is { } phase ? [new Lifecycles { Phase = MapPhase(phase) }] : null,
+            Lifecycles = creation.Lifecycle is { } phase ? [new CdxLifecycle { Phase = MapPhase(phase) }] : null,
         };
 
         // Tools are application components (the 1.5 and later form; the legacy array is never written)
         if (creation.Tools.Count > 0)
         {
-            metadata.Tools = new ToolChoices
+            metadata.Tools = new CdxTools
             {
-                Components = creation.Tools.Select(t => new LibraryComponent
+                Components = creation.Tools.Select(t => new CdxComponent
                 {
-                    Type = LibraryComponent.Classification.Application,
+                    Type = "application",
                     Name = t.Name,
                     Version = t.Version,
-                    Manufacturer = t.Vendor == null ? null : new OrganizationalEntity { Name = t.Vendor },
+                    Manufacturer = t.Vendor == null ? null : new CdxOrganizationalEntity { Name = t.Vendor },
                 }).ToList(),
             };
         }
@@ -138,14 +144,14 @@ internal static class CycloneDxWriter
         if (creation.Persons.Count > 0)
         {
             metadata.Authors = creation.Persons
-                .Select(p => new OrganizationalContact { Name = p.Name, Email = p.Email })
+                .Select(p => new CdxOrganizationalContact { Name = p.Name, Email = p.Email })
                 .ToList();
         }
 
         // The generation context is a property; the free-text comment has no field
         if (creation.Context != null)
         {
-            metadata.Properties = [new Property { Name = PropertyNames.GenerationContext, Value = creation.Context }];
+            metadata.Properties = [new CdxProperty { Name = PropertyNames.GenerationContext, Value = creation.Context }];
         }
 
         if (creation.Comment != null)
@@ -173,14 +179,14 @@ internal static class CycloneDxWriter
     /// <param name="graph">The relationship index.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The CycloneDX component.</returns>
-    private static LibraryComponent WriteComponent(
+    private static CdxComponent WriteComponent(
         SbomModel model,
         ModelComponent component,
         Graph graph,
         DiagnosticList diagnostics)
     {
-        var properties = new List<Property>();
-        var result = new LibraryComponent
+        var properties = new List<CdxProperty>();
+        var result = new CdxComponent
         {
             Type = MapKind(component.Kind, properties),
             BomRef = component.Key,
@@ -195,7 +201,7 @@ internal static class CycloneDxWriter
             Manufacturer = component.Manufacturer == null ? null : WriteEntity(component.Manufacturer),
             Authors = component.Originators.Count == 0
                 ? null
-                : component.Originators.Select(p => new OrganizationalContact { Name = p.Name, Email = p.Email }).ToList(),
+                : component.Originators.Select(p => new CdxOrganizationalContact { Name = p.Name, Email = p.Email }).ToList(),
             Licenses = WriteLicenses(model, component, properties, diagnostics),
         };
 
@@ -213,14 +219,14 @@ internal static class CycloneDxWriter
         // Hashes; distribution hashes without an address stay in the component hashes
         var hashes = new ContentHashes();
         hashes.AddMissing(component.Hashes);
-        var references = new List<ExternalReference>();
+        var references = new List<CdxExternalReference>();
         if (component.Distribution is { } distribution)
         {
             if (distribution.Url != null)
             {
-                references.Add(new ExternalReference
+                references.Add(new CdxExternalReference
                 {
-                    Type = ExternalReference.ExternalReferenceType.Distribution,
+                    Type = "distribution",
                     Url = distribution.Url,
                     Hashes = WriteHashes(distribution.Hashes),
                 });
@@ -232,8 +238,8 @@ internal static class CycloneDxWriter
         }
 
         result.Hashes = WriteHashes(hashes);
-        AddReference(references, ExternalReference.ExternalReferenceType.Vcs, component.SourceRepository);
-        AddReference(references, ExternalReference.ExternalReferenceType.Website, component.Homepage);
+        AddReference(references, "vcs", component.SourceRepository);
+        AddReference(references, "website", component.Homepage);
         result.ExternalReferences = references.Count > 0 ? references : null;
 
         // BSI taxonomy properties (decision D22) and the SbomMark properties
@@ -272,13 +278,13 @@ internal static class CycloneDxWriter
     /// <param name="container">The container, or null.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The CycloneDX component.</returns>
-    private static LibraryComponent WriteFile(
+    private static CdxComponent WriteFile(
         SbomModel model,
         FileEntry file,
         ModelComponent? container,
         DiagnosticList diagnostics)
     {
-        var properties = new List<Property>();
+        var properties = new List<CdxProperty>();
         AddBsiProperties(properties, LeafName(file.Path), file.Classification);
         if (container?.Version != null)
         {
@@ -291,10 +297,10 @@ internal static class CycloneDxWriter
             diagnostics.Add("SBM2015", null, 1, file.Path);
         }
 
-        var license = LicenseEntry(model, file.ConcludedLicense, LicenseAcknowledgementEnumeration.Concluded, null, diagnostics);
-        return new LibraryComponent
+        var license = LicenseEntry(model, file.ConcludedLicense, Concluded, null, diagnostics);
+        return new CdxComponent
         {
-            Type = LibraryComponent.Classification.File,
+            Type = "file",
             BomRef = file.Key,
             Name = file.Path,
             Version = container?.Version,
@@ -319,17 +325,17 @@ internal static class CycloneDxWriter
     /// <param name="properties">The component properties, which receive the provenance of a concluded expression.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The license entries, or null when there are none.</returns>
-    private static List<LicenseChoice>? WriteLicenses(
+    private static List<CdxLicenseChoice>? WriteLicenses(
         SbomModel model,
         ModelComponent component,
-        List<Property> properties,
+        List<CdxProperty> properties,
         DiagnosticList diagnostics)
     {
-        var declared = LicenseEntry(model, component.DeclaredLicense, LicenseAcknowledgementEnumeration.Declared, null, diagnostics);
+        var declared = LicenseEntry(model, component.DeclaredLicense, Declared, null, diagnostics);
         var concluded = LicenseEntry(
             model,
             component.ConcludedLicense,
-            LicenseAcknowledgementEnumeration.Concluded,
+            Concluded,
             component.ConcludedProvenance,
             diagnostics);
 
@@ -354,19 +360,19 @@ internal static class CycloneDxWriter
     /// </summary>
     /// <param name="model">The model (for license texts).</param>
     /// <param name="value">The license value.</param>
-    /// <param name="acknowledgement">Declared or concluded.</param>
+    /// <param name="acknowledgement"><c>declared</c> or <c>concluded</c>.</param>
     /// <param name="provenance">The provenance of a concluded value, or null.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The entry, or null for NOASSERTION.</returns>
-    private static LicenseChoice? LicenseEntry(
+    private static CdxLicenseChoice? LicenseEntry(
         SbomModel model,
         LicenseValue value,
-        LicenseAcknowledgementEnumeration acknowledgement,
+        string acknowledgement,
         LicenseProvenance? provenance,
         DiagnosticList diagnostics)
     {
         var provenanceProperties = provenance is { } p
-            ? new List<Property> { Prop(PropertyNames.LicenseProvenance, FormatText.Provenance(p)) }
+            ? new List<CdxProperty> { Prop(PropertyNames.LicenseProvenance, FormatText.Provenance(p)) }
             : null;
 
         switch (value.Kind)
@@ -376,9 +382,9 @@ internal static class CycloneDxWriter
 
             case LicenseValueKind.None:
                 // CycloneDX has no NONE keyword; a named license "NONE" keeps the statement
-                return new LicenseChoice
+                return new CdxLicenseChoice
                 {
-                    License = new License { Name = LicenseValue.NoneText, Acknowledgement = acknowledgement },
+                    License = new CdxLicense { Name = LicenseValue.NoneText, Acknowledgement = acknowledgement },
                 };
 
             default:
@@ -388,9 +394,9 @@ internal static class CycloneDxWriter
         var expression = value.Expression!;
         if (expression.IsSingleListedId)
         {
-            return new LicenseChoice
+            return new CdxLicenseChoice
             {
-                License = new License
+                License = new CdxLicense
                 {
                     Id = expression.ToString(),
                     Acknowledgement = acknowledgement,
@@ -403,12 +409,12 @@ internal static class CycloneDxWriter
         {
             // A single license reference keeps its text
             var text = model.ExtractedLicenses.TryGetValue(expression.ToString(), out var extracted) ? extracted.Text : null;
-            return new LicenseChoice
+            return new CdxLicenseChoice
             {
-                License = new License
+                License = new CdxLicense
                 {
                     Name = expression.ToString(),
-                    Text = text == null ? null : new AttachedText { Content = text, ContentType = PlainText },
+                    Text = text == null ? null : new CdxAttachedText { Content = text, ContentType = PlainText },
                     Acknowledgement = acknowledgement,
                     Properties = provenanceProperties,
                 },
@@ -419,7 +425,7 @@ internal static class CycloneDxWriter
         var lostTexts = expression.GetLicenseRefs()
             .Count(r => model.ExtractedLicenses.TryGetValue(r, out var e) && e.Text != null);
         diagnostics.Add("SBM2004", null, lostTexts, expression.ToString());
-        return new LicenseChoice { Expression = expression.ToString(), Acknowledgement = acknowledgement };
+        return new CdxLicenseChoice { Expression = expression.ToString(), Acknowledgement = acknowledgement };
     }
 
     /// <summary>
@@ -428,16 +434,16 @@ internal static class CycloneDxWriter
     /// <param name="model">The model.</param>
     /// <param name="graph">The relationship index.</param>
     /// <returns>The dependency entries, or null when there are no components.</returns>
-    private static List<Dependency>? WriteDependencies(SbomModel model, Graph graph)
+    private static List<CdxDependency>? WriteDependencies(SbomModel model, Graph graph)
     {
         var entries = model.Components.Keys.Select(key =>
         {
             // Contained components are dependencies of their container too (decision D14)
             var targets = graph.DependencyTargets(key);
-            return new Dependency
+            return new CdxDependency
             {
                 Ref = key,
-                Dependencies = targets.Count == 0 ? null : targets.Select(t => new Dependency { Ref = t }).ToList(),
+                DependsOn = targets.Count == 0 ? null : targets,
             };
         }).ToList();
         return entries.Count > 0 ? entries : null;
@@ -449,16 +455,16 @@ internal static class CycloneDxWriter
     /// <param name="model">The model.</param>
     /// <param name="graph">The relationship index.</param>
     /// <returns>The compositions in the order complete, incomplete, unknown; assemblies before dependencies.</returns>
-    private static List<Composition> WriteCompositions(SbomModel model, Graph graph)
+    private static List<CdxComposition> WriteCompositions(SbomModel model, Graph graph)
     {
-        var result = new List<Composition>();
+        var result = new List<CdxComposition>();
         foreach (var completeness in new[] { Completeness.Complete, Completeness.Incomplete, Completeness.Unknown })
         {
             var aggregate = completeness switch
             {
-                Completeness.Complete => Composition.AggregateType.Complete,
-                Completeness.Incomplete => Composition.AggregateType.Incomplete,
-                _ => Composition.AggregateType.Unknown,
+                Completeness.Complete => "complete",
+                Completeness.Incomplete => "incomplete",
+                _ => "unknown",
             };
 
             // Content completeness of containers, and of components with a known content statement
@@ -469,7 +475,7 @@ internal static class CycloneDxWriter
                 .ToList();
             if (assemblies.Count > 0)
             {
-                result.Add(new Composition { Aggregate = aggregate, Assemblies = assemblies });
+                result.Add(new CdxComposition { Aggregate = aggregate, Assemblies = assemblies });
             }
 
             var dependencies = model.Components.Values
@@ -478,7 +484,7 @@ internal static class CycloneDxWriter
                 .ToList();
             if (dependencies.Count > 0)
             {
-                result.Add(new Composition { Aggregate = aggregate, Dependencies = dependencies });
+                result.Add(new CdxComposition { Aggregate = aggregate, Dependencies = dependencies });
             }
         }
 
@@ -497,7 +503,7 @@ internal static class CycloneDxWriter
     /// <param name="key">The component key.</param>
     /// <param name="graph">The relationship index.</param>
     /// <param name="properties">The component properties.</param>
-    private static void AddScope(LibraryComponent component, string key, Graph graph, List<Property> properties)
+    private static void AddScope(CdxComponent component, string key, Graph graph, List<CdxProperty> properties)
     {
         if (!graph.IncomingScopes.TryGetValue(key, out var scopes))
         {
@@ -511,11 +517,11 @@ internal static class CycloneDxWriter
 
         if (scopes.Contains(DependencyScope.Runtime))
         {
-            component.Scope = LibraryComponent.ComponentScope.Required;
+            component.Scope = "required";
             return;
         }
 
-        component.Scope = LibraryComponent.ComponentScope.Excluded;
+        component.Scope = "excluded";
         properties.Add(Prop(
             PropertyNames.DependencyScope,
             scopes.Contains(DependencyScope.Build) ? "build" : "development"));
@@ -527,7 +533,7 @@ internal static class CycloneDxWriter
     /// <param name="properties">The properties.</param>
     /// <param name="fileName">The file name, or null.</param>
     /// <param name="classification">The classification.</param>
-    private static void AddBsiProperties(List<Property> properties, string? fileName, BsiClass classification)
+    private static void AddBsiProperties(List<CdxProperty> properties, string? fileName, BsiClass classification)
     {
         if (fileName != null)
         {
@@ -555,33 +561,33 @@ internal static class CycloneDxWriter
     /// </summary>
     /// <param name="kind">The model kind.</param>
     /// <param name="properties">The properties.</param>
-    /// <returns>The CycloneDX type.</returns>
-    private static LibraryComponent.Classification MapKind(ComponentKind kind, List<Property> properties)
+    /// <returns>The CycloneDX type in its specification spelling.</returns>
+    private static string MapKind(ComponentKind kind, List<CdxProperty> properties)
     {
         switch (kind)
         {
             case ComponentKind.Archive:
                 properties.Add(Prop(PropertyNames.Kind, "archive"));
-                return LibraryComponent.Classification.Library;
+                return "library";
             case ComponentKind.Other:
                 properties.Add(Prop(PropertyNames.Kind, "other"));
-                return LibraryComponent.Classification.Library;
+                return "library";
             default:
                 return kind switch
                 {
-                    ComponentKind.Application => LibraryComponent.Classification.Application,
-                    ComponentKind.Framework => LibraryComponent.Classification.Framework,
-                    ComponentKind.Container => LibraryComponent.Classification.Container,
-                    ComponentKind.OperatingSystem => LibraryComponent.Classification.Operating_System,
-                    ComponentKind.Device => LibraryComponent.Classification.Device,
-                    ComponentKind.DeviceDriver => LibraryComponent.Classification.Device_Driver,
-                    ComponentKind.Firmware => LibraryComponent.Classification.Firmware,
-                    ComponentKind.Platform => LibraryComponent.Classification.Platform,
-                    ComponentKind.MachineLearningModel => LibraryComponent.Classification.Machine_Learning_Model,
-                    ComponentKind.Data => LibraryComponent.Classification.Data,
-                    ComponentKind.CryptographicAsset => LibraryComponent.Classification.Cryptographic_Asset,
-                    ComponentKind.File => LibraryComponent.Classification.File,
-                    _ => LibraryComponent.Classification.Library,
+                    ComponentKind.Application => "application",
+                    ComponentKind.Framework => "framework",
+                    ComponentKind.Container => "container",
+                    ComponentKind.OperatingSystem => "operating-system",
+                    ComponentKind.Device => "device",
+                    ComponentKind.DeviceDriver => "device-driver",
+                    ComponentKind.Firmware => "firmware",
+                    ComponentKind.Platform => "platform",
+                    ComponentKind.MachineLearningModel => "machine-learning-model",
+                    ComponentKind.Data => "data",
+                    ComponentKind.CryptographicAsset => "cryptographic-asset",
+                    ComponentKind.File => "file",
+                    _ => "library",
                 };
         }
     }
@@ -590,16 +596,16 @@ internal static class CycloneDxWriter
     ///     Maps a lifecycle phase.
     /// </summary>
     /// <param name="phase">The model phase.</param>
-    /// <returns>The CycloneDX phase.</returns>
-    private static Lifecycles.LifecyclePhase MapPhase(ModelLifecyclePhase phase) => phase switch
+    /// <returns>The CycloneDX phase in its specification spelling.</returns>
+    internal static string MapPhase(ModelLifecyclePhase phase) => phase switch
     {
-        ModelLifecyclePhase.Design => Lifecycles.LifecyclePhase.Design,
-        ModelLifecyclePhase.PreBuild => Lifecycles.LifecyclePhase.Pre_Build,
-        ModelLifecyclePhase.PostBuild => Lifecycles.LifecyclePhase.Post_Build,
-        ModelLifecyclePhase.Operations => Lifecycles.LifecyclePhase.Operations,
-        ModelLifecyclePhase.Discovery => Lifecycles.LifecyclePhase.Discovery,
-        ModelLifecyclePhase.Decommission => Lifecycles.LifecyclePhase.Decommission,
-        _ => Lifecycles.LifecyclePhase.Build,
+        ModelLifecyclePhase.Design => "design",
+        ModelLifecyclePhase.PreBuild => "pre-build",
+        ModelLifecyclePhase.PostBuild => "post-build",
+        ModelLifecyclePhase.Operations => "operations",
+        ModelLifecyclePhase.Discovery => "discovery",
+        ModelLifecyclePhase.Decommission => "decommission",
+        _ => "build",
     };
 
     /// <summary>
@@ -607,42 +613,41 @@ internal static class CycloneDxWriter
     /// </summary>
     /// <param name="hashes">The hashes.</param>
     /// <returns>The CycloneDX hashes, or null when there are none.</returns>
-    private static List<Hash>? WriteHashes(ContentHashes hashes) =>
+    private static List<CdxHash>? WriteHashes(ContentHashes hashes) =>
         hashes.Count == 0
             ? null
-            : hashes.Select(h => new Hash { Alg = MapAlgorithm(h.Key), Content = h.Value }).ToList();
+            : hashes.Select(h => new CdxHash { Alg = MapAlgorithm(h.Key), Content = h.Value }).ToList();
 
     /// <summary>
     ///     Maps a neutral hash algorithm (every neutral algorithm exists in CycloneDX 1.6).
     /// </summary>
     /// <param name="algorithm">The algorithm.</param>
-    /// <returns>The CycloneDX algorithm.</returns>
-    private static CdxHashAlgorithm MapAlgorithm(HashAlgorithmId algorithm) => algorithm switch
+    /// <returns>The CycloneDX algorithm in its specification spelling.</returns>
+    private static string MapAlgorithm(HashAlgorithmId algorithm) => algorithm switch
     {
-        HashAlgorithmId.Md5 => CdxHashAlgorithm.MD5,
-        HashAlgorithmId.Sha1 => CdxHashAlgorithm.SHA_1,
-        HashAlgorithmId.Sha256 => CdxHashAlgorithm.SHA_256,
-        HashAlgorithmId.Sha384 => CdxHashAlgorithm.SHA_384,
-        HashAlgorithmId.Sha512 => CdxHashAlgorithm.SHA_512,
-        HashAlgorithmId.Sha3_256 => CdxHashAlgorithm.SHA3_256,
-        HashAlgorithmId.Sha3_384 => CdxHashAlgorithm.SHA3_384,
-        HashAlgorithmId.Sha3_512 => CdxHashAlgorithm.SHA3_512,
-        HashAlgorithmId.Blake2b256 => CdxHashAlgorithm.BLAKE2b_256,
-        HashAlgorithmId.Blake2b384 => CdxHashAlgorithm.BLAKE2b_384,
-        HashAlgorithmId.Blake2b512 => CdxHashAlgorithm.BLAKE2b_512,
-        _ => CdxHashAlgorithm.BLAKE3,
+        HashAlgorithmId.Md5 => "MD5",
+        HashAlgorithmId.Sha1 => "SHA-1",
+        HashAlgorithmId.Sha256 => "SHA-256",
+        HashAlgorithmId.Sha384 => "SHA-384",
+        HashAlgorithmId.Sha512 => "SHA-512",
+        HashAlgorithmId.Sha3_256 => "SHA3-256",
+        HashAlgorithmId.Sha3_384 => "SHA3-384",
+        HashAlgorithmId.Sha3_512 => "SHA3-512",
+        HashAlgorithmId.Blake2b256 => "BLAKE2b-256",
+        HashAlgorithmId.Blake2b384 => "BLAKE2b-384",
+        HashAlgorithmId.Blake2b512 => "BLAKE2b-512",
+        _ => "BLAKE3",
     };
-
     /// <summary>
     ///     Writes a party as an organizational entity with its URL and email contact.
     /// </summary>
     /// <param name="party">The party.</param>
     /// <returns>The entity.</returns>
-    private static OrganizationalEntity WriteEntity(Party party) => new()
+    private static CdxOrganizationalEntity WriteEntity(Party party) => new()
     {
         Name = party.Name,
         Url = party.Url == null ? null : [party.Url],
-        Contact = party.Email == null ? null : [new OrganizationalContact { Email = party.Email }],
+        Contact = party.Email == null ? null : [new CdxOrganizationalContact { Email = party.Email }],
     };
 
     /// <summary>
@@ -651,11 +656,11 @@ internal static class CycloneDxWriter
     /// <param name="references">The references.</param>
     /// <param name="type">The reference type.</param>
     /// <param name="url">The address, or null.</param>
-    private static void AddReference(List<ExternalReference> references, ExternalReference.ExternalReferenceType type, string? url)
+    private static void AddReference(List<CdxExternalReference> references, string type, string? url)
     {
         if (url != null)
         {
-            references.Add(new ExternalReference { Type = type, Url = url });
+            references.Add(new CdxExternalReference { Type = type, Url = url });
         }
     }
 
@@ -665,14 +670,14 @@ internal static class CycloneDxWriter
     /// <param name="name">The name.</param>
     /// <param name="value">The value.</param>
     /// <returns>The property.</returns>
-    private static Property Prop(string name, string value) => new() { Name = name, Value = value };
+    private static CdxProperty Prop(string name, string value) => new() { Name = name, Value = value };
 
     /// <summary>
     ///     Orders properties by name, then value.
     /// </summary>
     /// <param name="properties">The properties.</param>
     /// <returns>The ordered properties, or null when there are none.</returns>
-    private static List<Property>? SortProperties(List<Property> properties) =>
+    private static List<CdxProperty>? SortProperties(List<CdxProperty> properties) =>
         properties.Count == 0
             ? null
             : properties

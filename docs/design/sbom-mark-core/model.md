@@ -243,8 +243,8 @@ derives the identity of a loaded document from its source identity. It is supers
 - **SPDX**: `documentNamespace = base + "/" + name + "-" + version + "-" + uuid`, where
   `uuid = UUIDv5(SbomMarkNamespace, "sbommark-revision/1\n" + sourceNamespace + "\n" + revisionDigest)`.
 - **`revisionDigest`**: the lowercase hex SHA-256 of the RFC 8785 (JCS) canonical JSON of the canonical model
-  projection. The projection includes every neutral field and the extension payloads, serialized by the format
-  library and then canonicalized, and excludes the identity fields.
+  projection. The projection includes every neutral field and the extension payloads, serialized by the format data
+  types and then canonicalized, and excludes the identity fields.
 - **No-op**: if the revision digest equals the digest at load time and no upgrade happened, the source identity is
   kept.
 
@@ -281,9 +281,10 @@ hash algorithms and SBM2006 for every other category (see *Formats Design*).
 
 The designed extension bag:
 
-- **What it holds**: each loaded element keeps a deep clone of its library object and the source family. The document
-  bag keeps the unmapped remainders: services, vulnerabilities, annotations, snippets, unmapped relationships with
-  their original SPDXIDs, `externalDocumentRefs`, BOM-links, and the signature.
+- **What it holds**: each loaded element keeps a deep clone of its format data object (SbomMark's own JSON types, with
+  their `Extensions`, decision D29) and the source family. The document bag keeps the unmapped remainders: services,
+  vulnerabilities, annotations, snippets, unmapped relationships with their original SPDXIDs, `externalDocumentRefs`,
+  BOM-links, and the signature.
 - **Same-family writer**: starts from the clone, overwrites every mapped field from the model, rebuilds the structure,
   writes unchanged loaded relationships with their original type, and drops restored relationships whose endpoints are
   gone (SBM2016).
@@ -291,7 +292,7 @@ The designed extension bag:
 - **Other-family writer**: one SBM2006 per non-empty unmapped category, with counts.
 - **Identity**: the extension payloads are part of the revision digest, so an edit to restored data changes the
   revision identity.
-- **Limits**: JSON properties that the library does not deserialize are lost (relevant only to schema-invalid input).
+- **Limits**: none for JSON members: the format data types keep every member they do not declare with its raw JSON.
   CycloneDX 1.7-only data cannot be written to 1.6 (SBM2006) [D24].
 
 #### Units

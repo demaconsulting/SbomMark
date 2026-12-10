@@ -20,11 +20,8 @@
 
 
 using System.Text;
-using CycloneDX.Json;
-using CycloneDX.Models;
+using System.Text.Json;
 using DemaConsulting.SbomMark.Model;
-using CdxHashAlgorithm = CycloneDX.Models.Hash.HashAlgorithm;
-using LibraryComponent = CycloneDX.Models.Component;
 using ModelComponent = DemaConsulting.SbomMark.Model.Component;
 using ModelLifecyclePhase = DemaConsulting.SbomMark.Model.LifecyclePhase;
 
@@ -35,7 +32,8 @@ namespace DemaConsulting.SbomMark.Formats;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The document is deserialized with CycloneDX.Core and mapped per the Formats design: the metadata component
+///         The document is deserialized into SbomMark's own CycloneDX JSON types (<see cref="CdxBom"/>, decision D29)
+///         and mapped per the Formats design: the metadata component
 ///         is the subject, nested <c>file</c> components become files of their parent, other nested components are
 ///         contained by their parent, a dependency edge to a component that carries the <c>sbommark:containedBy</c>
 ///         hint of a container in an assembly composition reads as contains plus runtime depends-on (decision D14),
@@ -51,20 +49,27 @@ namespace DemaConsulting.SbomMark.Formats;
 internal static class CycloneDxReader
 {
     /// <summary>
+    ///     The acknowledgement of a concluded license.
+    /// </summary>
+    private const string Concluded = "concluded";
+
+    /// <summary>
     ///     Reads a detected CycloneDX document.
     /// </summary>
     /// <param name="detected">The detected format (CycloneDX 1.4 to 1.6) and the JSON text. Must not be null.</param>
     /// <param name="diagnostics">The list that receives the load diagnostics. Must not be null.</param>
     /// <returns>The loaded model (not yet canonicalized).</returns>
-    /// <exception cref="System.Text.Json.JsonException">
-    ///     Thrown when the JSON does not match the CycloneDX object model.
+    /// <exception cref="JsonException">
+    ///     Thrown when the JSON does not match the CycloneDX JSON types (a value of the wrong kind or an enumerated value
+    ///     outside the specification).
     /// </exception>
+    /// <exception cref="FormatException">Thrown when the metadata timestamp is not a date and time.</exception>
     public static SbomModel Read(DetectedFormat detected, DiagnosticList diagnostics)
     {
         ArgumentNullException.ThrowIfNull(detected);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
-        var bom = Serializer.Deserialize(detected.Json);
+        var bom = JsonSerializer.Deserialize(detected.Json, CycloneDxJsonContext.Default.CdxBom) ?? throw new JsonException();
         var model = new SbomModel
         {
             Origin = ModelOrigin.Loaded,
@@ -113,7 +118,7 @@ internal static class CycloneDxReader
     /// <param name="metadata">The metadata.</param>
     /// <param name="model">The model.</param>
     /// <param name="subjectKey">The subject key, or null.</param>
-    private static void ReadMetadata(Metadata metadata, SbomModel model, string? subjectKey)
+    private static void ReadMetadata(CdxMetadata metadata, SbomModel model, string? subjectKey)
     {
         var creation = model.Creation;
         model.Timestamp = metadata.Timestamp is { } timestamp ? FormatText.WholeSeconds(timestamp) : null;
@@ -123,14 +128,14 @@ internal static class CycloneDxReader
 
         // Tools: the legacy array (1.4) and the 1.5 and later components; tool services are unmapped
         var tools = metadata.Tools;
-        creation.Tools.AddRange((tools?.Tools ?? [])
+        creation.Tools.AddRange((tools?.LegacyTools ?? [])
             .Where(t => !string.IsNullOrEmpty(t.Name))
-            .Select(t => new ToolInfo { Name = t.Name, Version = t.Version, Vendor = t.Vendor }));
+            .Select(t => new ToolInfo { Name = t.Name!, Version = t.Version, Vendor = t.Vendor }));
         creation.Tools.AddRange((tools?.Components ?? [])
             .Where(c => !string.IsNullOrEmpty(c.Name))
             .Select(c => new ToolInfo
             {
-                Name = c.Name,
+                Name = c.Name!,
                 Version = c.Version,
                 Vendor = c.Manufacturer?.Name ?? c.Supplier?.Name ?? c.Group,
             }));
@@ -149,9 +154,7 @@ internal static class CycloneDxReader
         // The deprecated manufacture is the subject's manufacturer; the metadata supplier fills a missing supplier
         if (subjectKey != null && model.Components.TryGetValue(subjectKey, out var subject))
         {
-#pragma warning disable CS0618 // The deprecated manufacture field is read on purpose (Formats design)
             subject.Manufacturer ??= ReadParty(metadata.Manufacture, PartyKind.Organization);
-#pragma warning restore CS0618
             subject.Supplier ??= ReadParty(metadata.Supplier, PartyKind.Organization);
         }
 
@@ -176,15 +179,15 @@ internal static class CycloneDxReader
     /// </summary>
     /// <param name="bom">The document.</param>
     /// <param name="model">The model.</param>
-    private static void CountUnmapped(Bom bom, SbomModel model)
+    private static void CountUnmapped(CdxBom bom, SbomModel model)
     {
         model.CountUnmapped("services", bom.Services?.Count ?? 0);
         model.CountUnmapped("vulnerabilities", bom.Vulnerabilities?.Count ?? 0);
         model.CountUnmapped("annotations", bom.Annotations?.Count ?? 0);
         model.CountUnmapped("formulation", bom.Formulation?.Count ?? 0);
-        model.CountUnmapped("declarations", bom.Declarations == null ? 0 : 1);
-        model.CountUnmapped("definitions", bom.Definitions == null ? 0 : 1);
-        model.CountUnmapped("signature", bom.Signature == null ? 0 : 1);
+        model.CountUnmapped("declarations", Present(bom.Declarations));
+        model.CountUnmapped("definitions", Present(bom.Definitions));
+        model.CountUnmapped("signature", Present(bom.Signature));
         model.CountUnmapped("document external references", bom.ExternalReferences?.Count ?? 0);
         model.CountUnmapped("document properties", bom.Properties?.Count ?? 0);
         model.CountUnmapped("citations", bom.Citations?.Count ?? 0);
@@ -196,7 +199,7 @@ internal static class CycloneDxReader
     /// <param name="entity">The entity, or null.</param>
     /// <param name="kind">The party kind.</param>
     /// <returns>The party, or null when there is no named entity.</returns>
-    private static Party? ReadParty(OrganizationalEntity? entity, PartyKind kind)
+    private static Party? ReadParty(CdxOrganizationalEntity? entity, PartyKind kind)
     {
         var name = entity?.Name ?? entity?.Contact?.FirstOrDefault(c => c.Name != null)?.Name;
         if (entity == null || name is null || name.Trim().Length == 0)
@@ -218,16 +221,24 @@ internal static class CycloneDxReader
     /// </summary>
     /// <param name="phase">The CycloneDX phase.</param>
     /// <returns>The model phase.</returns>
-    private static ModelLifecyclePhase MapPhase(Lifecycles.LifecyclePhase phase) => phase switch
+    private static ModelLifecyclePhase MapPhase(string phase) => phase switch
     {
-        Lifecycles.LifecyclePhase.Design => ModelLifecyclePhase.Design,
-        Lifecycles.LifecyclePhase.Pre_Build => ModelLifecyclePhase.PreBuild,
-        Lifecycles.LifecyclePhase.Post_Build => ModelLifecyclePhase.PostBuild,
-        Lifecycles.LifecyclePhase.Operations => ModelLifecyclePhase.Operations,
-        Lifecycles.LifecyclePhase.Discovery => ModelLifecyclePhase.Discovery,
-        Lifecycles.LifecyclePhase.Decommission => ModelLifecyclePhase.Decommission,
+        "design" => ModelLifecyclePhase.Design,
+        "pre-build" => ModelLifecyclePhase.PreBuild,
+        "post-build" => ModelLifecyclePhase.PostBuild,
+        "operations" => ModelLifecyclePhase.Operations,
+        "discovery" => ModelLifecyclePhase.Discovery,
+        "decommission" => ModelLifecyclePhase.Decommission,
         _ => ModelLifecyclePhase.Build,
     };
+
+    /// <summary>
+    ///     Counts a section that SbomMark only counts: present when it holds a value other than JSON null.
+    /// </summary>
+    /// <param name="section">The section as raw JSON, or null when absent.</param>
+    /// <returns>1 when the section is present; otherwise 0.</returns>
+    private static int Present(JsonElement? section) =>
+        section is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined } ? 1 : 0;
 
     /// <summary>
     ///     The state of one read: the model under construction, the key allocator and the read-through hints.
@@ -283,15 +294,15 @@ internal static class CycloneDxReader
         /// <param name="parentKey">The key of the nesting component, or null at top level.</param>
         /// <param name="subjectKey">The subject key, which contains top-level files; or null.</param>
         /// <returns>The key of the element.</returns>
-        public string ReadTree(LibraryComponent component, string? parentKey, string? subjectKey)
+        public string ReadTree(CdxComponent component, string? parentKey, string? subjectKey)
         {
-            var fallback = (component.Type == LibraryComponent.Classification.File ? "file:" : "component:") +
+            var fallback = (component.Type == "file" ? "file:" : "component:") +
                            component.Name + (component.Version == null ? string.Empty : "@" + component.Version);
             var key = _keys.Allocate(component.BomRef, fallback);
 
             // Files belong to their nesting component, or to the subject at top level
             var container = parentKey ?? subjectKey;
-            if (component.Type == LibraryComponent.Classification.File)
+            if (component.Type == "file")
             {
                 ReadFile(component, key);
                 if (container != null)
@@ -326,12 +337,12 @@ internal static class CycloneDxReader
         ///     Reads a composition into completeness statements.
         /// </summary>
         /// <param name="composition">The composition.</param>
-        public void ReadComposition(Composition composition)
+        public void ReadComposition(CdxComposition composition)
         {
             var completeness = composition.Aggregate switch
             {
-                Composition.AggregateType.Complete => Completeness.Complete,
-                Composition.AggregateType.Unknown or Composition.AggregateType.Not_Specified => Completeness.Unknown,
+                "complete" => Completeness.Complete,
+                null or "unknown" or "not_specified" => Completeness.Unknown,
                 _ => Completeness.Incomplete,
             };
 
@@ -359,16 +370,16 @@ internal static class CycloneDxReader
         ///     Reads one dependency entry into contains and depends-on relationships.
         /// </summary>
         /// <param name="dependency">The dependency entry.</param>
-        public void ReadDependency(Dependency dependency)
+        public void ReadDependency(CdxDependency dependency)
         {
             if (!TryResolve(dependency.Ref, out var from))
             {
                 return;
             }
 
-            foreach (var target in dependency.Dependencies ?? [])
+            foreach (var target in dependency.DependsOn ?? [])
             {
-                if (!TryResolve(target.Ref, out var to))
+                if (!TryResolve(target, out var to))
                 {
                     continue;
                 }
@@ -401,7 +412,7 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
         /// <param name="key">The allocated key.</param>
-        private void ReadComponent(LibraryComponent source, string key)
+        private void ReadComponent(CdxComponent source, string key)
         {
             var component = new ModelComponent
             {
@@ -423,12 +434,10 @@ internal static class CycloneDxReader
             component.Originators.AddRange((source.Authors ?? [])
                 .Select(a => new Party { Kind = PartyKind.Person, Name = a.Name ?? a.Email ?? string.Empty, Email = a.Email })
                 .Where(p => p.Name.Length > 0));
-#pragma warning disable CS0618 // The deprecated author text of CycloneDX 1.4 and 1.5 is read on purpose
-            if (component.Originators.Count == 0 && !string.IsNullOrWhiteSpace(source.Author))
+            if (component.Originators.Count == 0 && source.Author is { } author && author.Trim().Length > 0)
             {
-                component.Originators.Add(new Party { Kind = PartyKind.Organization, Name = source.Author });
+                component.Originators.Add(new Party { Kind = PartyKind.Organization, Name = author });
             }
-#pragma warning restore CS0618
 
             ReadHashes(source.Hashes, component.Hashes);
             ReadReferences(source.ExternalReferences, component);
@@ -439,7 +448,7 @@ internal static class CycloneDxReader
             var development = component.Properties.TryGetValue(PropertyNames.DependencyScope, out var text) &&
                               text == "development";
             var excludedScope = development ? DependencyScope.Development : DependencyScope.Build;
-            _scopes[key] = source.Scope == LibraryComponent.ComponentScope.Excluded ? excludedScope : DependencyScope.Runtime;
+            _scopes[key] = source.Scope == "excluded" ? excludedScope : DependencyScope.Runtime;
             component.Properties.Remove(PropertyNames.DependencyScope);
 
             CountComponentUnmapped(source);
@@ -450,7 +459,7 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
         /// <param name="key">The allocated key.</param>
-        private void ReadFile(LibraryComponent source, string key)
+        private void ReadFile(CdxComponent source, string key)
         {
             var path = source.Name ?? string.Empty;
             path = (path.StartsWith("./", StringComparison.Ordinal) ? path.Substring(2) : path).TrimStart('/');
@@ -483,7 +492,7 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
         /// <param name="component">The model component.</param>
-        private void ReadProperties(LibraryComponent source, ModelComponent component)
+        private void ReadProperties(CdxComponent source, ModelComponent component)
         {
             foreach (var property in source.Properties ?? [])
             {
@@ -544,7 +553,7 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="property">The property.</param>
         /// <returns>True for the executable, archive and structured properties.</returns>
-        private static bool IsClassification(Property property) =>
+        private static bool IsClassification(CdxProperty property) =>
             property.Name is PropertyNames.BsiExecutable or PropertyNames.BsiArchive or PropertyNames.BsiStructured;
 
         /// <summary>
@@ -552,7 +561,7 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="property">The property.</param>
         /// <param name="classification">The classification to set.</param>
-        private static void ReadClassification(Property property, BsiClass classification)
+        private static void ReadClassification(CdxProperty property, BsiClass classification)
         {
             switch (property.Name)
             {
@@ -579,7 +588,7 @@ internal static class CycloneDxReader
         /// </remarks>
         /// <param name="licenses">The license entries, or null.</param>
         /// <param name="component">The model component.</param>
-        private void ReadLicenses(List<LicenseChoice>? licenses, ModelComponent component)
+        private void ReadLicenses(List<CdxLicenseChoice>? licenses, ModelComponent component)
         {
             var declared = new List<LicenseValue>();
             var concluded = new List<LicenseValue>();
@@ -587,12 +596,12 @@ internal static class CycloneDxReader
             {
                 var acknowledgement = choice.License?.Acknowledgement ?? choice.Acknowledgement;
                 var value = ReadLicenseValue(choice, component.Key);
-                (acknowledgement == LicenseAcknowledgementEnumeration.Concluded ? concluded : declared).Add(value);
+                (acknowledgement == Concluded ? concluded : declared).Add(value);
 
                 // The provenance of a concluded license object (decision D23)
                 var provenance = choice.License?.Properties?
                     .FirstOrDefault(p => p.Name == PropertyNames.LicenseProvenance)?.Value;
-                if (acknowledgement == LicenseAcknowledgementEnumeration.Concluded && provenance != null)
+                if (acknowledgement == Concluded && provenance != null)
                 {
                     component.ConcludedProvenance = FormatText.ParseProvenance(provenance);
                 }
@@ -618,7 +627,7 @@ internal static class CycloneDxReader
         /// <param name="choice">The entry.</param>
         /// <param name="location">The element key, for diagnostics.</param>
         /// <returns>The value.</returns>
-        private LicenseValue ReadLicenseValue(LicenseChoice choice, string location)
+        private LicenseValue ReadLicenseValue(CdxLicenseChoice choice, string location)
         {
             if (choice.Expression != null)
             {
@@ -663,7 +672,7 @@ internal static class CycloneDxReader
         /// <param name="id">The <c>LicenseRef-</c> identifier.</param>
         /// <param name="name">The license name, or null.</param>
         /// <param name="text">The attached text, or null.</param>
-        private void AddExtracted(string id, string? name, AttachedText? text)
+        private void AddExtracted(string id, string? name, CdxAttachedText? text)
         {
             if (_model.ExtractedLicenses.ContainsKey(id))
             {
@@ -685,20 +694,20 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="references">The references, or null.</param>
         /// <param name="component">The model component.</param>
-        private void ReadReferences(List<ExternalReference>? references, ModelComponent component)
+        private void ReadReferences(List<CdxExternalReference>? references, ModelComponent component)
         {
             foreach (var reference in references ?? [])
             {
                 switch (reference.Type)
                 {
-                    case ExternalReference.ExternalReferenceType.Distribution when component.Distribution == null:
+                    case "distribution" when component.Distribution == null:
                         component.Distribution = new DistributionRef { Url = reference.Url };
                         ReadHashes(reference.Hashes, component.Distribution.Hashes);
                         break;
-                    case ExternalReference.ExternalReferenceType.Vcs when component.SourceRepository == null:
+                    case "vcs" when component.SourceRepository == null:
                         component.SourceRepository = reference.Url;
                         break;
-                    case ExternalReference.ExternalReferenceType.Website when component.Homepage == null:
+                    case "website" when component.Homepage == null:
                         component.Homepage = reference.Url;
                         break;
                     default:
@@ -713,7 +722,7 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="hashes">The CycloneDX hashes, or null.</param>
         /// <param name="target">The model hashes.</param>
-        private void ReadHashes(List<Hash>? hashes, ContentHashes target)
+        private void ReadHashes(List<CdxHash>? hashes, ContentHashes target)
         {
             foreach (var hash in hashes ?? [])
             {
@@ -733,16 +742,16 @@ internal static class CycloneDxReader
         ///     Counts the component data that the model has no field for.
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
-        private void CountComponentUnmapped(LibraryComponent source)
+        private void CountComponentUnmapped(CdxComponent source)
         {
-            _model.CountUnmapped("pedigree", source.Pedigree == null ? 0 : 1);
-            _model.CountUnmapped("evidence", source.Evidence == null ? 0 : 1);
-            _model.CountUnmapped("release notes", source.ReleaseNotes == null ? 0 : 1);
-            _model.CountUnmapped("model cards", source.ModelCard == null ? 0 : 1);
-            _model.CountUnmapped("crypto properties", source.CryptoProperties == null ? 0 : 1);
+            _model.CountUnmapped("pedigree", Present(source.Pedigree));
+            _model.CountUnmapped("evidence", Present(source.Evidence));
+            _model.CountUnmapped("release notes", Present(source.ReleaseNotes));
+            _model.CountUnmapped("model cards", Present(source.ModelCard));
+            _model.CountUnmapped("crypto properties", Present(source.CryptoProperties));
             _model.CountUnmapped("component data", source.Data?.Count ?? 0);
-            _model.CountUnmapped("swid tags", source.Swid == null ? 0 : 1);
-            _model.CountUnmapped("signature", source.Signature == null ? 0 : 1);
+            _model.CountUnmapped("swid tags", Present(source.Swid));
+            _model.CountUnmapped("signature", Present(source.Signature));
             _model.CountUnmapped("publisher", string.IsNullOrEmpty(source.Publisher) ? 0 : 1);
         }
 
@@ -799,20 +808,20 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="type">The CycloneDX type.</param>
         /// <returns>The model kind.</returns>
-        private static ComponentKind MapKind(LibraryComponent.Classification type) => type switch
+        private static ComponentKind MapKind(string? type) => type switch
         {
-            LibraryComponent.Classification.Application => ComponentKind.Application,
-            LibraryComponent.Classification.Framework => ComponentKind.Framework,
-            LibraryComponent.Classification.Container => ComponentKind.Container,
-            LibraryComponent.Classification.Operating_System => ComponentKind.OperatingSystem,
-            LibraryComponent.Classification.Device => ComponentKind.Device,
-            LibraryComponent.Classification.Device_Driver => ComponentKind.DeviceDriver,
-            LibraryComponent.Classification.Firmware => ComponentKind.Firmware,
-            LibraryComponent.Classification.Platform => ComponentKind.Platform,
-            LibraryComponent.Classification.Machine_Learning_Model => ComponentKind.MachineLearningModel,
-            LibraryComponent.Classification.Data => ComponentKind.Data,
-            LibraryComponent.Classification.Cryptographic_Asset => ComponentKind.CryptographicAsset,
-            LibraryComponent.Classification.File => ComponentKind.File,
+            "application" => ComponentKind.Application,
+            "framework" => ComponentKind.Framework,
+            "container" => ComponentKind.Container,
+            "operating-system" => ComponentKind.OperatingSystem,
+            "device" => ComponentKind.Device,
+            "device-driver" => ComponentKind.DeviceDriver,
+            "firmware" => ComponentKind.Firmware,
+            "platform" => ComponentKind.Platform,
+            "machine-learning-model" => ComponentKind.MachineLearningModel,
+            "data" => ComponentKind.Data,
+            "cryptographic-asset" => ComponentKind.CryptographicAsset,
+            "file" => ComponentKind.File,
             _ => ComponentKind.Library,
         };
 
@@ -821,20 +830,20 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="algorithm">The CycloneDX algorithm.</param>
         /// <returns>The neutral algorithm, or null outside the neutral set.</returns>
-        private static HashAlgorithmId? MapAlgorithm(CdxHashAlgorithm algorithm) => algorithm switch
+        private static HashAlgorithmId? MapAlgorithm(string? algorithm) => algorithm switch
         {
-            CdxHashAlgorithm.MD5 => HashAlgorithmId.Md5,
-            CdxHashAlgorithm.SHA_1 => HashAlgorithmId.Sha1,
-            CdxHashAlgorithm.SHA_256 => HashAlgorithmId.Sha256,
-            CdxHashAlgorithm.SHA_384 => HashAlgorithmId.Sha384,
-            CdxHashAlgorithm.SHA_512 => HashAlgorithmId.Sha512,
-            CdxHashAlgorithm.SHA3_256 => HashAlgorithmId.Sha3_256,
-            CdxHashAlgorithm.SHA3_384 => HashAlgorithmId.Sha3_384,
-            CdxHashAlgorithm.SHA3_512 => HashAlgorithmId.Sha3_512,
-            CdxHashAlgorithm.BLAKE2b_256 => HashAlgorithmId.Blake2b256,
-            CdxHashAlgorithm.BLAKE2b_384 => HashAlgorithmId.Blake2b384,
-            CdxHashAlgorithm.BLAKE2b_512 => HashAlgorithmId.Blake2b512,
-            CdxHashAlgorithm.BLAKE3 => HashAlgorithmId.Blake3,
+            "MD5" => HashAlgorithmId.Md5,
+            "SHA-1" => HashAlgorithmId.Sha1,
+            "SHA-256" => HashAlgorithmId.Sha256,
+            "SHA-384" => HashAlgorithmId.Sha384,
+            "SHA-512" => HashAlgorithmId.Sha512,
+            "SHA3-256" => HashAlgorithmId.Sha3_256,
+            "SHA3-384" => HashAlgorithmId.Sha3_384,
+            "SHA3-512" => HashAlgorithmId.Sha3_512,
+            "BLAKE2b-256" => HashAlgorithmId.Blake2b256,
+            "BLAKE2b-384" => HashAlgorithmId.Blake2b384,
+            "BLAKE2b-512" => HashAlgorithmId.Blake2b512,
+            "BLAKE3" => HashAlgorithmId.Blake3,
             _ => null,
         };
     }

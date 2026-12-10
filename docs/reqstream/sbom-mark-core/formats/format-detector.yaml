@@ -15,8 +15,8 @@ sections:
                   The FormatDetector class shall detect CycloneDX 1.4 to 1.6 from bomFormat and specVersion, and SPDX
                   2.2 and 2.3 from the raw spdxVersion, with or without a byte order mark.
                 justification: |
-                  The format is decided by the content (decision D24), and the SPDX version must be probed before the
-                  2.3 library model reads the document.
+                  The format is decided by the content (decision D24), and the version must be known before the data
+                  types that serve every version of the family read the document.
                 tests:
                   - FormatDetector_Detect_CycloneDx15_ReturnsFamilyAndVersion
                   - FormatDetector_Detect_Spdx22_ReturnsFamilyAndVersion

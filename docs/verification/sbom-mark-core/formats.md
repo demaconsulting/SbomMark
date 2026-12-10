@@ -5,8 +5,9 @@
 The `Formats` subsystem is verified by integration tests defined in `FormatsSubsystemTests.cs`. Each test exercises the
 units of the subsystem together through their internal interfaces, the way `SbomDocument` uses them: a write
 canonicalizes the model with `ModelOrdering.Canonicalize`, derives the identity with `SbomIdentity.ForGenerated`, calls
-`CycloneDxWriter.Write` or `SpdxWriter.Write` and normalizes the text with `JsonOutput.Normalize`; a read detects the
-bytes with `FormatDetector.Detect`, calls `CycloneDxReader.Read` or `SpdxReader.Read` and canonicalizes the model.
+`CycloneDxWriter.Write` or `SpdxWriter.Write` (directly or through the adapters of `FormatRegistry`) and normalizes the
+text with `JsonOutput.Normalize`; a read detects the bytes with `FormatDetector.Detect`, calls `CycloneDxReader.Read`
+or `SpdxReader.Read` (directly or through the registry) and canonicalizes the model.
 Several tests write a model and read the output back, so that a writer and a reader verify each other.
 
 The models are built with the shared test corpus `CorpusModels`: `FullPackage` (a BSI-attributed package with nested
@@ -21,8 +22,8 @@ The unit tests of the subsystem use the helper class `FormatsTestSupport`, which
 with a fixed identity (`urn:uuid:00000000-0000-5000-8000-000000000001`, version 1 and an example namespace) and builds
 minimal SPDX documents, packages and relationships as JSON text (see the unit verification documents).
 
-No mocking is applied: the real Model types, the real CycloneDX.Core and CycloneDX.Spdx libraries and the real
-`DiagnosticList` are used.
+No mocking is applied: the real Model types, SbomMark's own CycloneDX and SPDX JSON types and the real `DiagnosticList`
+are used.
 
 ### Test Environment
 
@@ -48,6 +49,8 @@ operating system of the CI build. No other setup is required.
 - The output of both writers has LF line endings, no byte order mark and exactly one final newline.
 - Each kind of dropped data gives exactly one warning with its count, with the expected set of codes per format.
 - Duplicate input references are reported (SBM1102), and written references are unique in both formats.
+- Every readable version is read through the format registry and written back through the registry's writer of its
+  family, whose output is detected as the writer's version and reads back with the same components.
 
 ### Test Scenarios
 
@@ -141,3 +144,9 @@ message repeats. This scenario is tested by `FormatsSubsystem_Save_EveryDropKind
 same version, whose names sanitize to the same text, and is written in both formats; the SPDXIDs of the packages are
 unique, and the `bom-ref` values of all CycloneDX components are unique. This scenario is tested by
 `FormatsSubsystem_WriteSpdx_CollidingIds_MadeUnique`.
+
+**FormatsSubsystem_Registry_EveryReadableVersion_RoundTripsThroughWriter**: Each foreign fixture (CycloneDX 1.4, 1.5 and
+1.6; SPDX 2.2 and 2.3) is detected, read by the registry's reader of its format, written by the registry's writer of its
+family and detected again; the output is detected as the writer's version (CycloneDX 1.6 or SPDX 2.3), and the reader
+of that version reads back the same number of components. This scenario is tested by
+`FormatsSubsystem_Registry_EveryReadableVersion_RoundTripsThroughWriter`.

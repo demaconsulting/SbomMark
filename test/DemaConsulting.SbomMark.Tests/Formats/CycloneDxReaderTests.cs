@@ -410,4 +410,23 @@ public class CycloneDxReaderTests
         Assert.Empty(diagnostics);
         Assert.Empty(model.UnmappedCounts);
     }
+
+    /// <summary>
+    ///     Proves that counted sections given as JSON null are not counted as unmapped data.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_NullSections_NotCounted()
+    {
+        // Arrange: null document and component sections
+        const string json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","services":null,"declarations":null,"signature":null,
+             "components":[{"type":"library","bom-ref":"a","name":"A","swid":null,"pedigree":null,"data":null}]}
+            """;
+
+        // Act: read the document
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: nothing is counted
+        Assert.Empty(model.UnmappedCounts);
+    }
 }

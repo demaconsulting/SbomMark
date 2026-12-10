@@ -39,26 +39,16 @@ internal sealed record DetectedFormat(FormatId Format, string Json);
 ///     <para>
 ///         SBOM files are routinely misnamed, so the decision rests on the content (decision D24): a CycloneDX
 ///         document has <c>bomFormat</c> and <c>specVersion</c>, an SPDX 2.x document has <c>spdxVersion</c>, and an
-///         SPDX 3 document is JSON-LD with <c>@context</c> or <c>@graph</c>. The SPDX version is probed in the raw
-///         JSON because the library model is fixed at 2.3.
+///         SPDX 3 document is JSON-LD with <c>@context</c> or <c>@graph</c>. The version is read from the raw JSON, so
+///         that one set of data types per family serves every supported version.
 ///     </para>
 ///     <para>
-///         Supported: CycloneDX 1.4, 1.5 and 1.6; SPDX 2.2 and 2.3. CycloneDX 1.7 is read from PR 4. Stateless and
-///         thread-safe.
+///         A detected format is supported when <see cref="FormatRegistry"/> has a reader for it: CycloneDX 1.4, 1.5 and
+///         1.6; SPDX 2.2 and 2.3. CycloneDX 1.7 is read from PR 4. Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class FormatDetector
 {
-    /// <summary>
-    ///     The CycloneDX versions that the reader accepts.
-    /// </summary>
-    private static readonly string[] CycloneDxVersions = ["1.4", "1.5", "1.6"];
-
-    /// <summary>
-    ///     The SPDX versions that the reader accepts.
-    /// </summary>
-    private static readonly string[] SpdxVersions = ["2.2", "2.3"];
-
     /// <summary>
     ///     Detects the format of a document.
     /// </summary>
@@ -111,9 +101,7 @@ internal static class FormatDetector
             string.Equals(bomFormat.GetString(), "CycloneDX", StringComparison.Ordinal))
         {
             var version = StringProperty(root, "specVersion") ?? "unknown";
-            return Array.IndexOf(CycloneDxVersions, version) >= 0
-                ? new FormatId(FormatFamily.CycloneDx, version)
-                : throw Unsupported("CycloneDX " + version);
+            return Supported(new FormatId(FormatFamily.CycloneDx, version), "CycloneDX " + version);
         }
 
         // SPDX 2.x: spdxVersion "SPDX-x.y"
@@ -123,9 +111,7 @@ internal static class FormatDetector
             var version = spdxVersion.StartsWith(prefix, StringComparison.Ordinal)
                 ? spdxVersion.Substring(prefix.Length)
                 : spdxVersion;
-            return Array.IndexOf(SpdxVersions, version) >= 0
-                ? new FormatId(FormatFamily.Spdx, version)
-                : throw Unsupported("SPDX " + version);
+            return Supported(new FormatId(FormatFamily.Spdx, version), "SPDX " + version);
         }
 
         // SPDX 3: JSON-LD with an SPDX context
@@ -177,6 +163,16 @@ internal static class FormatDetector
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
+
+    /// <summary>
+    ///     Returns a detected format when the registry has a reader for it.
+    /// </summary>
+    /// <param name="format">The detected family and version.</param>
+    /// <param name="detected">The text of the format and version for the diagnostic, for example <c>CycloneDX 1.3</c>.</param>
+    /// <returns>The format.</returns>
+    /// <exception cref="SbomException">Thrown with SBM1004 when no reader accepts the format.</exception>
+    private static FormatId Supported(FormatId format, string detected) =>
+        FormatRegistry.FindReader(format) is null ? throw Unsupported(detected) : format;
 
     /// <summary>
     ///     Creates the SBM1004 exception for an unsupported format or version.

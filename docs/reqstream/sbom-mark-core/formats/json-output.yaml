@@ -15,7 +15,7 @@ sections:
                   The JsonOutput class shall write the JSON text as UTF-8 without a byte order mark, with LF line
                   endings and exactly one final newline, leaving the caller's stream open.
                 justification: |
-                  Both format libraries write the line ending of the operating system (experiment E8), so the bytes are
+                  The JSON serializer writes the line ending of the operating system (experiment E8), so the bytes are
                   normalized for identical output on every system.
                 tests:
                   - JsonOutput_Normalize_CrLf_BecomesLf

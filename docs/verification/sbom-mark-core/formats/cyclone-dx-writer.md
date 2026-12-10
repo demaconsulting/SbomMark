@@ -8,7 +8,7 @@ the three dependency scopes and every completeness state; `EveryDropKind`, a mod
 writer must drop; and `Minimal` with added packages). The helper `FormatsTestSupport.WriteCycloneDx` canonicalizes the
 model, calls `Write` with a fixed identity, so that the tests do not depend on the identity derivation, and parses the
 output; the JSON helpers of the corpus `TestSupport` class find components, properties and array entries. The real Model
-types and the real CycloneDX.Core library are used; no mocking or test doubles are required. The shared helpers of
+types and SbomMark's own CycloneDX JSON types are used; no mocking or test doubles are required. The shared helpers of
 `FormatShared.cs` that the unit uses (`PropertyNames` and `FormatText`) are verified through these unit tests: for
 example `CycloneDxWriter_Write_File_NestedWithContainerVersionAndBsiProperties` checks the property literals,
 `CycloneDxWriter_Write_Licenses_AcknowledgedEntriesAndLicenseRefText` the license provenance text, and
@@ -114,3 +114,8 @@ reports `1 occurrence(s)`. This scenario is tested by `CycloneDxWriter_Write_Cre
 
 **CycloneDxWriter_Write_FileKinds_WarnsSbm2015**: The every-drop model is written; exactly one SBM2015 warning names
 the file path `lib/shared.dll`. This scenario is tested by `CycloneDxWriter_Write_FileKinds_WarnsSbm2015`.
+
+**CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling**: The minimal model's subject gets a hash of every
+neutral algorithm and is written; the hash algorithms are `MD5`, `SHA-1`, `SHA-256`, `SHA-384`, `SHA-512`, `SHA3-256`,
+`SHA3-384`, `SHA3-512`, `BLAKE2b-256`, `BLAKE2b-384`, `BLAKE2b-512` and `BLAKE3`, in that order. This scenario is tested
+by `CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling`.

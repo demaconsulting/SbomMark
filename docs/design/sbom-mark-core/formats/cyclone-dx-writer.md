@@ -4,9 +4,9 @@
 
 #### Purpose
 
-`CycloneDxWriter` writes the neutral model as a CycloneDX 1.6 JSON document. It builds the CycloneDX.Core object
-model from the neutral model and serializes it with the library; it never converts from SPDX and never writes below
-1.6, because the library drops data silently when it downgrades (experiment E7) [D24]. Files are nested under their
+`CycloneDxWriter` writes the neutral model as a CycloneDX 1.6 JSON document. It builds SbomMark's own CycloneDX
+JSON types (`CdxBom`, see *CycloneDxJsonModel Design*) [D29] from the neutral model and serializes them with
+`CycloneDxJsonContext`; it never converts from SPDX and always writes 1.6 [D24]. Files are nested under their
 container and bundled components stay at top level [D14], the BSI attributes are written as fields and taxonomy
 properties [D22], completeness becomes compositions [D20], and every piece of data that CycloneDX 1.6 cannot carry is
 reported as one coded warning with a count.
@@ -39,7 +39,7 @@ The property literals come from the shared `PropertyNames` class (see *Formats D
 
 - *Parameters*: `SbomModel model` — the canonical model; `SbomIdentity identity` — the serial number and version to
   write; `DiagnosticList diagnostics` — the list that receives one warning per kind of dropped data.
-- *Returns*: `string` — the JSON text as the library writes it; the caller normalizes it with `JsonOutput`.
+- *Returns*: `string` — the JSON text as the serializer writes it; the caller normalizes it with `JsonOutput`.
 - *Preconditions*: All arguments are not null; the model is canonical (see *ModelOrdering Design*), so the output
   follows model order and identical models give identical text.
 - *Postconditions*: The model is unchanged; the diagnostics hold the drop warnings of this write.
@@ -182,7 +182,7 @@ by `SpdxWriter`.
 
 - `Write` throws `ArgumentNullException` when an argument is null.
 - Data that CycloneDX 1.6 cannot carry never fails the write; it is reported through the drop diagnostics above.
-- Exceptions of the library propagate; `SbomDocument.Save` wraps any exception that is not an `SbomException` in
+- Exceptions of the serializer propagate; `SbomDocument.Save` wraps any exception that is not an `SbomException` in
   SBM9001 (see *Api Design*). `DiagnosticList.Add` throws `ArgumentException` for a code that is not in the catalog,
   which would be a programming error.
 
@@ -192,11 +192,11 @@ by `SpdxWriter`.
   *Model Design*).
 - **Formats** — the shared helpers `PropertyNames` and `FormatText` (see *Formats Design*).
 - **Api** — `DiagnosticList` for the drop warnings (see *Api Design*).
-- **CycloneDX.Core** — the `CycloneDX.Models` object model and `CycloneDX.Json.Serializer` (see *CycloneDX.Core
-  Design*).
+- **CycloneDxJsonModel** — the CycloneDX JSON types and `CycloneDxJsonContext` (see *CycloneDxJsonModel Design*).
 
 #### Callers
 
-- **Api** — `SbomDocument.Save` calls `Write` for the CycloneDX format, after canonicalization and identity derivation,
-  and normalizes the text with `JsonOutput` (see *Api Design*).
+- **FormatRegistry** — the `CycloneDxJsonFormat` adapter calls `Write` for the CycloneDX format, on behalf
+  of `SbomDocument.Save`, which canonicalizes the model and derives the identity first and normalizes the text with
+  `JsonOutput` afterwards (see *FormatRegistry Design* and *Api Design*).
 - **Formats** — `SpdxWriter` uses `WholeSecondsUtc` and `LeafName`.

@@ -330,4 +330,40 @@ public class CycloneDxWriterTests
         Assert.Equal(SbomSeverity.Warning, warning.Severity);
         Assert.Single(diagnostics, d => d.Code == code && (code != "SBM2006" || d.Message.Contains("annotations")));
     }
+
+    /// <summary>
+    ///     Proves that every neutral hash algorithm is written with its CycloneDX 1.6 spelling, in the canonical order.
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling()
+    {
+        // Arrange: a component with a hash of every neutral algorithm
+        var model = CorpusModels.Minimal("1.0.0");
+        foreach (var algorithm in Enum.GetValues(typeof(HashAlgorithmId)).Cast<HashAlgorithmId>())
+        {
+            model.Subject!.Hashes.Add(algorithm, HexOfAlgorithm(algorithm));
+        }
+
+        // Act: write the model
+        var subject = WriteCycloneDx(model).Root.GetProperty("metadata").GetProperty("component");
+
+        // Assert: the CycloneDX spellings
+        Assert.Equal(
+            ["MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512", "SHA3-256", "SHA3-384", "SHA3-512", "BLAKE2b-256", "BLAKE2b-384", "BLAKE2b-512", "BLAKE3"],
+            Array(subject, "hashes").Select(h => Text(h, "alg")));
+    }
+
+    /// <summary>
+    ///     Gets a valid hexadecimal value of the digest length of an algorithm (64 digits for BLAKE3).
+    /// </summary>
+    /// <param name="algorithm">The algorithm.</param>
+    /// <returns>The hexadecimal value.</returns>
+    internal static string HexOfAlgorithm(HashAlgorithmId algorithm) => new('a', algorithm switch
+    {
+        HashAlgorithmId.Md5 => 32,
+        HashAlgorithmId.Sha1 => 40,
+        HashAlgorithmId.Sha384 or HashAlgorithmId.Sha3_384 or HashAlgorithmId.Blake2b384 => 96,
+        HashAlgorithmId.Sha512 or HashAlgorithmId.Sha3_512 or HashAlgorithmId.Blake2b512 => 128,
+        _ => 64,
+    });
 }

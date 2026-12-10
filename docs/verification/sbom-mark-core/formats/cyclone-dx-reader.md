@@ -9,7 +9,7 @@ and `author` fields, a named license with text, a lowercase listed id and an inv
 `sbommark:containedBy` hint and an assembly composition, an excluded build tool, a service and a dependency on a missing
 package), and small inline CycloneDX 1.6 documents that isolate one rule. The helper `FormatsTestSupport.ReadCycloneDx`
 wraps the text in a `DetectedFormat` of the given version and calls `Read` directly, so the tests do not depend on
-`FormatDetector`. The real Model types and the real CycloneDX.Core library are used; no mocking or test doubles are
+`FormatDetector`. The real Model types and SbomMark's own CycloneDX JSON types are used; no mocking or test doubles are
 required. The shared helpers of `FormatShared.cs` that the unit uses (`PropertyNames`, `FormatText` and `KeyAllocator`)
 are verified through these unit tests: for example `CycloneDxReader_Read_DuplicateBomRef_WarnsSbm1102Renamed` checks the
 key allocation, `CycloneDxReader_Read_ConcludedLicense_ProvenanceRecorded` the license provenance text, and
@@ -126,3 +126,7 @@ with a `JsonException`. This scenario is tested by `CycloneDxReader_Read_Unknown
 **CycloneDxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic**: A document with unknown members at the top level, in
 the metadata, in the subject and in a nested component is read; both components exist, and there are no diagnostics
 and no unmapped counts. This scenario is tested by `CycloneDxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic`.
+
+**CycloneDxReader_Read_NullSections_NotCounted**: A document whose services, declarations, signature and component SWID
+tag, pedigree and data are JSON null is read; nothing is counted as unmapped. This scenario is tested
+by `CycloneDxReader_Read_NullSections_NotCounted`.

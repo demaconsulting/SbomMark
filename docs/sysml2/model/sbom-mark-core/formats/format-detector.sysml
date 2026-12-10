@@ -1,6 +1,7 @@
 package SbomMarkCore_FormatDetector {
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
+    private import SbomMarkCore_FormatRegistry::*;
     private import SbomMarkCore_SbomDiagnostic::*;
     private import SbomMarkCore_SbomModel::*;
 
@@ -19,6 +20,9 @@ package SbomMarkCore_FormatDetector {
     // Returns the format identifier and raises coded errors
     dependency FormatDetector to SbomModel;
     dependency FormatDetector to SbomDiagnostic;
+
+    // Accepts a version only when the registry has a reader for it
+    dependency FormatDetector to FormatRegistry;
 
     // Records and argument guards on netstandard2.0
     dependency FormatDetector to Polyfill;
