@@ -2,8 +2,10 @@
 
 ### Purpose
 
-`SbomMarkLibrary` is the placeholder public type of the scaffold. It gives the package, the public API
-analyzer, and the callers one public member to build against: the version of the core library.
+`SbomMarkLibrary` is the one public source of the informational version of the core library. Callers (the MSBuild task
+and the command-line tool) print it so that a build log or a support request names the engine version, and the
+generation engines stamp it into the tool version of the creation information of every SBOM they write. It gives the
+package, the public API analyzer and the callers one stable public member to build against; it holds no SBOM logic.
 
 ### Data Model
 
@@ -31,3 +33,5 @@ N/A - uses only `System.Reflection` of the .NET base class library.
 
 - `SbomMarkTask` (SbomMarkMsbuild) reports the version in the build log.
 - `Program` (SbomMarkTool) reports the version when the tool runs its main function.
+- `GenerationEngine` and `FolderEngine` (Generation) record it as the version of the SbomMark tool in the creation
+  information of the SBOM.

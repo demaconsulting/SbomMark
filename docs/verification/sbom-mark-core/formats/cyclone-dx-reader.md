@@ -10,9 +10,10 @@ and `author` fields, a named license with text, a lowercase listed id and an inv
 package), and small inline CycloneDX 1.6 documents that isolate one rule. The helper `FormatsTestSupport.ReadCycloneDx`
 wraps the text in a `DetectedFormat` of the given version and calls `Read` directly, so the tests do not depend on
 `FormatDetector`. The real Model types and SbomMark's own CycloneDX JSON types are used; no mocking or test doubles are
-required. The shared helpers of `FormatShared.cs` that the unit uses (`PropertyNames`, `FormatText` and `KeyAllocator`)
-are verified through these unit tests: for example `CycloneDxReader_Read_DuplicateBomRef_WarnsSbm1102Renamed` checks the
-key allocation, `CycloneDxReader_Read_ConcludedLicense_ProvenanceRecorded` the license provenance text, and
+required. The shared helpers of the FormatShared unit that this unit uses (`PropertyNames`, `FormatText` and
+`KeyAllocator`) have their own tests (see *FormatShared Verification*) and are also exercised by these unit tests: for
+example `CycloneDxReader_Read_DuplicateBomRef_WarnsSbm1102Renamed` checks the key allocation,
+`CycloneDxReader_Read_ConcludedLicense_ProvenanceRecorded` the license provenance text, and
 `CycloneDxReader_Read_InvalidLicense_WarnsSbm1104NoAssertion` the license parsing.
 
 #### Test Environment

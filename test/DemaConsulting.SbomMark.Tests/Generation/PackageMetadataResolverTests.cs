@@ -1,0 +1,135 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Generation;
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Tests.Generation;
+
+/// <summary>
+///     Unit tests of the <c>PackageMetadataResolver</c> class and its <c>NuspecInfo</c> helper.
+/// </summary>
+public class PackageMetadataResolverTests
+{
+    /// <summary>
+    ///     Proves that the package metadata resolver finds a package in the folders, reads its source, and derives
+    ///     the distribution URL and file name; a missing package resolves to null.
+    /// </summary>
+    [Fact]
+    public void PackageMetadataResolver_Resolve_CachedPackage_ReadsNuspecAndSource()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Some.Pkg", "1.2.3", "<authors>Someone</authors>", source: "https://feed.example.org/index.json");
+        var library = new AssetsLibrary("Some.Pkg", "1.2.3", false, null, "some.pkg/1.2.3", []);
+
+        // Act
+        var found = PackageMetadataResolver.Resolve([fixture.Packages], library);
+        var missing = PackageMetadataResolver.Resolve([fixture.Packages], library with { Path = "other/1.0.0" });
+
+        // Assert
+        Assert.NotNull(found);
+        Assert.Equal("Someone", found.Nuspec?.Authors);
+        Assert.False(found.IsNuGetOrg);
+        Assert.Null(missing);
+        Assert.Equal("some.pkg.1.2.3.nupkg", PackageMetadataResolver.PackageFileName("Some.Pkg", "1.2.3"));
+        Assert.Equal("https://api.nuget.org/v3-flatcontainer/some.pkg/1.2.3/some.pkg.1.2.3.nupkg", PackageMetadataResolver.DistributionUrl("Some.Pkg", "1.2.3"));
+    }
+
+    /// <summary>
+    ///     Proves that a license file path that leaves the package folder is not read.
+    /// </summary>
+    [Fact]
+    public void PackageMetadataResolver_ReadFileText_PathOutsideFolder_ReturnsNull()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Some.Pkg", "1.0.0", string.Empty);
+        File.WriteAllText(Path.Combine(fixture.Packages, "secret.txt"), "secret");
+        var directory = Path.Combine(fixture.Packages, "some.pkg", "1.0.0");
+
+        // Act / Assert
+        Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "../../secret.txt"));
+    }
+
+    /// <summary>
+    ///     Proves that a package path from the assets file that is absolute or escapes the package folder resolves to
+    ///     no package, so nothing outside the package cache is read.
+    /// </summary>
+    [Fact]
+    public void PackageMetadataResolver_Resolve_PathEscapesPackageFolder_NotFound()
+    {
+        // Arrange: a folder with a nuspec next to the package cache, and one inside it
+        using var fixture = new PackageFixture();
+        var outside = Path.Combine(fixture.Root, "outside", "1.0.0");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "outside.nuspec"), PackageFixture.Nuspec("Outside", "1.0.0", "<authors>Evil</authors>"));
+        fixture.AddCachedPackage("Inside", "1.0.0", "<authors>Good</authors>");
+        AssetsLibrary Library(string path) => new("Inside", "1.0.0", false, null, path, []);
+
+        // Act / Assert
+        Assert.NotNull(PackageMetadataResolver.Resolve([fixture.Packages], Library("inside/1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library("../outside/1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library("..\\outside\\1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library("inside/../../outside/1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library(outside)));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library("/outside/1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library(".")));
+    }
+
+    /// <summary>
+    ///     Proves the path confinement rules: rooted paths, drive letters, escapes after normalization and control
+    ///     characters are rejected, and nested relative paths are accepted.
+    /// </summary>
+    [Fact]
+    public void PackageMetadataResolver_ConfinedPath_RejectsEscapesAndRootedPaths()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+
+        // Act / Assert
+        Assert.NotNull(PackageMetadataResolver.ConfinedPath(fixture.Root, "lib/net10.0/a.dll"));
+        Assert.NotNull(PackageMetadataResolver.ConfinedPath(fixture.Root, "a/../b.dll"));
+        foreach (var bad in new[] { "../x", "a/../../x", "..\\x", "/x", "\\x", "C:\\x", "c:x", "", "a\0b", "." })
+        {
+            Assert.Null(PackageMetadataResolver.ConfinedPath(fixture.Root, bad));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that only the nuget.org service hosts are classified as nuget.org: a mirror or a lookalike host,
+    ///     a plain http address and no source are not.
+    /// </summary>
+    [Fact]
+    public void PackageMetadataResolver_IsNuGetOrg_ExactHostOnly()
+    {
+        // Act / Assert
+        PackageMetadata Metadata(string? source) => new("dir", null, source);
+        Assert.True(Metadata("https://api.nuget.org/v3/index.json").IsNuGetOrg);
+        Assert.True(Metadata("https://www.nuget.org/api/v2").IsNuGetOrg);
+        Assert.True(Metadata("https://API.NuGet.org/v3/index.json").IsNuGetOrg);
+        Assert.False(Metadata("https://mirror.example/nuget.org-proxy").IsNuGetOrg);
+        Assert.False(Metadata("https://nuget.org.evil.example/v3/index.json").IsNuGetOrg);
+        Assert.False(Metadata("https://evilnuget.org/v3/index.json").IsNuGetOrg);
+        Assert.False(Metadata("http://api.nuget.org/v3/index.json").IsNuGetOrg);
+        Assert.False(Metadata("not a uri nuget.org").IsNuGetOrg);
+        Assert.False(Metadata(null).IsNuGetOrg);
+    }
+}

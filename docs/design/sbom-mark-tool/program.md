@@ -59,8 +59,9 @@ Inspects flags in priority order: (1) if `context.Version` is true, calls
 `context.WriteLine(Version)` and returns; (2) calls `PrintBanner`, unless a command was given without `--help`
 or `--validate` (a command may write a document to standard output); (3) if `context.Help` is
 true, calls `PrintHelp` and returns; (4) if `context.Validate` is true, calls
-`Validation.Run(context)`; (5) if `context.Command` is set, calls `GenerateCommand.Run` or
-`ReportCommand.Run`; (6) otherwise calls `RunToolLogic(context)`.
+`Validation.Run(context)`; (5) if `context.Command` is set, calls the `Run` method of the command that it names
+(`GenerateCommand`, `ReportCommand`, `CheckCommand`, `VerifyCommand` or `ExtractCommand`); (6) otherwise calls
+`RunToolLogic(context)`.
 
 **PrintBanner**: Writes the tool name, version, and copyright line to `context`.
 
@@ -99,8 +100,8 @@ propagate to `Main`.
   `Context.WriteError` for all output.
 - **Validation** — `Program.Run` calls `Validation.Run(context)` when the `--validate` flag is
   set.
-- **GenerateCommand** and **ReportCommand** — `Program.Run` calls them for the `generate` and
-  `report` commands.
+- **GenerateCommand**, **ReportCommand**, **CheckCommand**, **VerifyCommand** and **ExtractCommand** — `Program.Run`
+  calls them for the `generate`, `report`, `check`, `verify` and `extract` commands.
 
 ### Callers
 

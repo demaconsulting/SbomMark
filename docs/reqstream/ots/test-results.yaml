@@ -17,6 +17,7 @@ sections:
               valid TRX test run with the outcome of each test.
             tags: [ots]
             tests:
+              - TestResults_TrxSerializer_PassedAndFailedResults_WritesTrxWithOutcomes
               - Validation_Run_WithTrxResultsFile_WritesTrxFile
               - SbomMarkTool_ValidateWithTrxResults_Requested_GeneratesTrxFile
 
@@ -28,5 +29,6 @@ sections:
               JUnit document with the outcome of each test.
             tags: [ots]
             tests:
+              - TestResults_JUnitSerializer_PassedAndFailedResults_WritesJUnitWithFailure
               - Validation_Run_WithXmlResultsFile_WritesXmlFile
               - SbomMarkTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile

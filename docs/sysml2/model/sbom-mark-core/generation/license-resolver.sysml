@@ -6,7 +6,7 @@ package SbomMarkCore_LicenseResolver {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/LicenseResolver.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/LicenseResolverTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/license-resolver.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/license-resolver.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/license-resolver.yaml");

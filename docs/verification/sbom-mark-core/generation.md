@@ -18,10 +18,12 @@ The scenarios in `GenerationScenarios.cs` reproduce the fleet shapes that genera
 **ApiMark.Tool-shaped** tool package that bundles project references (an internal project and the packages that it
 brings: Antlr4, FileSystemGlobbing and Mono.Cecil) next to a source-only package (Polyfill) and two build tools (a
 SourceLink package and an analyzer); a **Speech.Cli-shaped** package with native onnxruntime and portaudio binaries
-under `runtimes/`; and a library whose nuspec declares a dependency with a transitive dependency of its own. The units
-of the subsystem are verified in their own documents: see *PayloadReader Verification*, *ContentSniffer Verification*,
-*AssetsFile Verification*, *PackageMetadataResolver Verification*, *LicenseResolver Verification*, *DependencyClassifier
-Verification* and *GenerationEngine Verification*.
+under `runtimes/`; and a library whose nuspec declares a dependency with a transitive dependency of its own. The folder
+generation is exercised with the `FolderFixture` (a publish folder with its deps file) in `FolderGenerationTests.cs`.
+The units of the subsystem are verified in their own documents: see *PayloadReader Verification*, *ContentSniffer
+Verification*, *AssetsFile Verification*, *PackageMetadataResolver Verification*, *ConfinedFiles Verification*,
+*PackageFolderTrust Verification*, *LicenseResolver Verification*, *DependencyClassifier Verification*,
+*GenerationEngine Verification*, *FolderEngine Verification* and *DepsFile Verification*.
 
 ### Test Environment
 

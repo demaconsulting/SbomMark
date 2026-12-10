@@ -23,12 +23,11 @@ using System.Reflection;
 namespace DemaConsulting.SbomMark;
 
 /// <summary>
-///     Describes the SbomMark core library.
+///     The public source of the informational version of the core library. The MSBuild task and the command-line tool
+///     report it, and the generation engines record it as the tool version of the creation information of an SBOM.
 /// </summary>
 /// <remarks>
-///     This is the scaffold's placeholder public type. It gives the package, the analyzers, and the
-///     callers (the MSBuild task and the command-line tool) one public member to build against until the
-///     SBOM API (<c>SbomDocument</c>, <c>SbomGenerator</c>) replaces it.
+///     It gives the package, the analyzers and the callers one stable public member to build against.
 /// </remarks>
 public static class SbomMarkLibrary
 {

@@ -7,10 +7,11 @@ used by the SbomMark.
 
 Each OTS item is verified according to its category:
 
-- **Runtime OTS items** ship in the packages and are verified by integration tests: the libraries of the core library
-  (Polyfill, YamlDotNet) by the tests in `test/OtsSoftwareTests/`, which run on `net481` (Windows only), `net10.0` and
-  `net11.0`, FileScope by the link tests of the core library tests, which run on `net10.0` and `net11.0`, and the
-  libraries of the tool by the tests of the tool
+- **Runtime OTS items** ship in the packages and are verified by integration tests, one test file per item in the fixed
+  project `test/OtsSoftwareTests/`: Polyfill and YamlDotNet (the libraries of the core library) run on `net481`
+  (Windows only), `net10.0` and `net11.0`; FileScope (`net10.0` and `net11.0` only), HelpCards and TestResults (the
+  libraries of the tool) run on `net10.0` and `net11.0`. The tests of the units that use the items in the core library
+  and the tool give further evidence
 - **OTS tools** never ship and are verified by the evidence they produce in CI: their own
   self-validation results (where the tool supports `--validate`), FileAssert assertions on the
   documents or logs they produce, or, for a test framework such as xUnit, the test run itself

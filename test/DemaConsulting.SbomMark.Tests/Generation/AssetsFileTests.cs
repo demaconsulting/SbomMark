@@ -1,0 +1,177 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Generation;
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Tests.Generation;
+
+/// <summary>
+///     Unit tests of the <c>AssetsFile</c> and <c>NuGetVersion</c> classes.
+/// </summary>
+public class AssetsFileTests
+{
+    /// <summary>
+    ///     Proves that versions normalize to NuGet's form: three parts, a fourth only when it is not zero, no build
+    ///     metadata.
+    /// </summary>
+    /// <param name="text">The version text.</param>
+    /// <param name="expected">The normalized version.</param>
+    [Theory]
+    [InlineData("1.0", "1.0.0")]
+    [InlineData("1.2.3.0", "1.2.3")]
+    [InlineData("1.2.3.4", "1.2.3.4")]
+    [InlineData("1.0.0+abc", "1.0.0")]
+    [InlineData("1.0.0-Beta.1", "1.0.0-Beta.1")]
+    [InlineData("not a version", "not a version")]
+    public void NuGetVersion_Normalize_GivesNuGetForm(string text, string expected) =>
+        Assert.Equal(expected, NuGetVersion.Normalize(text));
+
+    /// <summary>
+    ///     Proves the version range rules: lower bound, exact, bounded and exclusive forms.
+    /// </summary>
+    /// <param name="range">The range.</param>
+    /// <param name="version">The version.</param>
+    /// <param name="expected">Whether the version is in the range.</param>
+    [Theory]
+    [InlineData("1.0.0", "1.0.0", true)]
+    [InlineData("1.0.0", "0.9.0", false)]
+    [InlineData("[1.0.0]", "1.0.1", false)]
+    [InlineData("[1.0.0, 2.0.0)", "2.0.0", false)]
+    [InlineData("[1.0.0, 2.0.0)", "1.9.9", true)]
+    [InlineData("(1.0.0, )", "1.0.0", false)]
+    [InlineData("1.0.0-beta", "1.0.0", true)]
+    [InlineData("1.0.*", "0.1.0", true)]
+    public void NuGetVersion_Satisfies_FollowsRangeRules(string range, string version, bool expected)
+    {
+        Assert.True(NuGetVersion.TryParse(version, out var parsed));
+        Assert.Equal(expected, NuGetVersion.Satisfies(range, parsed));
+    }
+
+    /// <summary>
+    ///     Proves that a stable version is greater than its pre-release and that numeric labels compare numerically.
+    /// </summary>
+    [Fact]
+    public void NuGetVersion_CompareTo_PrereleaseBeforeStable()
+    {
+        Assert.True(NuGetVersion.TryParse("1.0.0-beta.2", out var beta2));
+        Assert.True(NuGetVersion.TryParse("1.0.0-beta.10", out var beta10));
+        Assert.True(NuGetVersion.TryParse("1.0.0", out var stable));
+        Assert.True(beta2.CompareTo(beta10) < 0);
+        Assert.True(beta10.CompareTo(stable) < 0);
+    }
+
+    /// <summary>
+    ///     Proves that the assets file reader reads libraries, targets, direct dependencies and package folders, and
+    ///     finds targets by long and short framework names.
+    /// </summary>
+    [Fact]
+    public void AssetsFile_Read_Version3_ReadsGraphAndFindsTargets()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (_, path) = GenerationScenarios.ToolBundlingProjectReferences(fixture);
+
+        // Act
+        var diagnostics = new DiagnosticList();
+        var file = AssetsFile.Read(path, diagnostics);
+
+        // Assert
+        Assert.NotNull(file);
+        Assert.True(diagnostics.IsEmpty);
+        Assert.Equal(3, file.Version);
+        Assert.Equal("DemaConsulting.Fixture.Tool", file.ProjectName);
+        Assert.Equal(new[] { "Microsoft.SourceLink.GitHub", "Polyfill", "SonarAnalyzer.CSharp" }, file.DirectPackages("net10.0").OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Equal(["Fixture.Core"], file.DirectProjects("net10.0"));
+        var target = file.FindTarget("net10.0", null);
+        Assert.NotNull(target);
+        Assert.True(target.Single(e => e.Name == "Fixture.Core").IsProject);
+        Assert.True(target.Single(e => e.Name == "Polyfill").CompilesContent);
+        Assert.Null(file.FindTarget("net8.0", null));
+        Assert.Equal("netstandard2.0", AssetsFile.NormalizeFramework(".NETStandard,Version=v2.0"));
+        Assert.Equal("net8.0", AssetsFile.NormalizeFramework(".NETCoreApp,Version=v8.0"));
+        Assert.Equal("net48", AssetsFile.NormalizeFramework(".NETFramework,Version=v4.8"));
+    }
+
+    /// <summary>
+    ///     Proves that a missing, malformed or unsupported assets file is reported with SBM3001.
+    /// </summary>
+    [Fact]
+    public void AssetsFile_Read_MissingMalformedOrUnsupported_ReportsSbm3001()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var malformed = Path.Combine(fixture.Root, "bad.json");
+        File.WriteAllText(malformed, "{ not json");
+        var unsupported = Path.Combine(fixture.Root, "v2.json");
+        File.WriteAllText(unsupported, "{\"version\": 2, \"targets\": {}}");
+
+        // Act / Assert
+        foreach (var path in new[] { Path.Combine(fixture.Root, "none.json"), malformed, unsupported })
+        {
+            var diagnostics = new DiagnosticList();
+            Assert.Null(AssetsFile.Read(path, diagnostics));
+            Assert.Equal(["SBM3001"], diagnostics.ToList().Select(d => d.Code));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that valid JSON of the wrong shape (targets that are not objects, an unexpected version kind) is
+    ///     reported as a malformed assets file (SBM3001), not as an internal error, and that non-string file entries
+    ///     are ignored.
+    /// </summary>
+    [Fact]
+    public void AssetsFile_Read_WrongJsonKinds_ReportsSbm3001AndIgnoresNonStringFiles()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        string[] malformed =
+        [
+            "{\"version\": 3, \"targets\": []}",
+            "{\"version\": 3, \"targets\": null}",
+            "{\"version\": 3, \"targets\": {\"net10.0\": 5}}",
+            "{\"version\": \"3\", \"targets\": {}}",
+            "{\"version\": 99999999999, \"targets\": {}}",
+            "[]",
+        ];
+
+        // Act / Assert: every malformed shape gives SBM3001 and nothing is thrown
+        foreach (var text in malformed)
+        {
+            var path = Path.Combine(fixture.Root, "shape.json");
+            File.WriteAllText(path, text);
+            var diagnostics = new DiagnosticList();
+            Assert.Null(AssetsFile.Read(path, diagnostics));
+            Assert.Equal(["SBM3001"], diagnostics.ToList().Select(d => d.Code));
+        }
+
+        // A numeric, an object and a null file entry are ignored; a library that is not an object is skipped
+        var tolerant = Path.Combine(fixture.Root, "tolerant.json");
+        File.WriteAllText(
+            tolerant,
+            "{\"version\": 3, \"targets\": {\"net10.0\": {\"A/1.0.0\": {\"type\": \"package\"}, \"B/1.0.0\": 7}}," +
+            "\"libraries\": {\"A/1.0.0\": {\"type\": \"package\", \"files\": [\"lib/a.dll\", 5, {}, null, \"dir/\"]}, \"B/1.0.0\": 3}}");
+        var file = AssetsFile.Read(tolerant, new DiagnosticList());
+        Assert.NotNull(file);
+        Assert.Equal(["lib/a.dll"], file.Libraries["A/1.0.0"].Files);
+        Assert.Single(file.Libraries);
+        Assert.Equal(["A"], file.FindTarget("net10.0", null)!.Select(e => e.Name));
+    }
+}

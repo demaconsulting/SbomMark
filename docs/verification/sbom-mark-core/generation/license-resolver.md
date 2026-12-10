@@ -2,10 +2,10 @@
 
 #### Verification Approach
 
-`LicenseResolver` is verified with unit tests in `GenerationUnitTests.cs`. The tests parse nuspec text with the real
-`NuspecInfo`, call the resolver with a real `SbomModel` and `DiagnosticList`, and pass a stub for the license file
-reader. The stub is the only test double: it stands for the package folder, which the system and subsystem tests cover
-with real files.
+`LicenseResolver` is verified with unit tests in `Generation/LicenseResolverTests.cs`. The tests parse nuspec text with
+the real `NuspecInfo`, call the resolver with a real `SbomModel` and `DiagnosticList`, and pass a stub for the license
+file reader. The stub is the only test double: it stands for the package folder, which the system and subsystem tests
+cover with real files.
 
 #### Test Environment
 

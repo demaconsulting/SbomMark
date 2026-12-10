@@ -1,13 +1,19 @@
 package SbomMarkTool_GenerateCommand {
     private import SoftwareItemMetadata::*;
     private import SbomMarkCore_SbomMarkLibrary::*;
+    private import SbomMarkCore_NupkgSbom::*;
+    private import SbomMarkCore_SbomDiagnostic::*;
+    private import SbomMarkCore_SbomDocument::*;
+    private import SbomMarkCore_SbomGenerator::*;
+    private import SbomMarkTool_Context::*;
+    private import SbomMarkTool_PathHelpers::*;
 
     part def GenerateCommand {
-        doc /* The generate command: writes or embeds the CycloneDX and SPDX SBOMs of a .nupkg package, and writes its dependency report and notices, through the public API of SbomMarkCore. */
+        doc /* The generate command: writes or embeds the CycloneDX and SPDX SBOMs of a .nupkg package or of a folder (including an MSI image, extracted by MsiImage), and writes its dependency report and notices, through the public API of SbomMarkCore. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark.Tool/Commands/GenerateCommand.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandEmbedTests.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark.Tool/Commands/GenerateCommand.cs", "src/DemaConsulting.SbomMark.Tool/Commands/MsiImage.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandEmbedTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandFolderTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandMsiTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerationFixture.cs");
             designFiles = ("docs/design/sbom-mark-tool/commands/generate-command.md");
             verificationFiles = ("docs/verification/sbom-mark-tool/commands/generate-command.md");
             requirementFiles = ("docs/reqstream/sbom-mark-tool/commands/generate-command.yaml");
@@ -15,4 +21,16 @@ package SbomMarkTool_GenerateCommand {
     }
 
     dependency GenerateCommand to SbomMarkLibrary;
+
+    // Reads the options and writes the output and the diagnostics
+    dependency GenerateCommand to Context;
+
+    // Creates the folder of an output file
+    dependency GenerateCommand to PathHelpers;
+
+    // Generates, saves and embeds through the public API (SbomFormat belongs to the SbomDiagnostic unit)
+    dependency GenerateCommand to SbomGenerator;
+    dependency GenerateCommand to SbomDocument;
+    dependency GenerateCommand to NupkgSbom;
+    dependency GenerateCommand to SbomDiagnostic;
 }

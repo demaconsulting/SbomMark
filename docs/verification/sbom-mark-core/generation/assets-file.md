@@ -2,10 +2,10 @@
 
 #### Verification Approach
 
-`AssetsFile` and its helper `NuGetVersion` are verified with unit tests in `GenerationUnitTests.cs`. The `AssetsFile`
-tests read assets files that the `PackageFixture` writes, including the ApiMark.Tool-shaped file with a project
-reference, and files that are missing, malformed or of an unsupported version. `NuGetVersion` is tested directly with
-theory data. Nothing is mocked. The unit was planned as `AssetsFileReader`; the tests use the implemented name.
+`AssetsFile` and its helper `NuGetVersion` are verified with unit tests in `Generation/AssetsFileTests.cs`. The
+`AssetsFile` tests read assets files that the `PackageFixture` writes, including the ApiMark.Tool-shaped file with a
+project reference, and files that are missing, malformed or of an unsupported version. `NuGetVersion` is tested directly
+with theory data. Nothing is mocked. The unit was planned as `AssetsFileReader`; the tests use the implemented name.
 
 #### Test Environment
 

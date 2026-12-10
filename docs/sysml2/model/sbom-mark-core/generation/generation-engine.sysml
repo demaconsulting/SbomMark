@@ -1,15 +1,47 @@
 package SbomMarkCore_GenerationEngine {
     private import SoftwareItemMetadata::*;
+    private import SbomMarkCore_AssetsFile::*;
+    private import SbomMarkCore_ConfinedFiles::*;
+    private import SbomMarkCore_ContentHashes::*;
+    private import SbomMarkCore_DependencyClassifier::*;
+    private import SbomMarkCore_LicenseResolver::*;
+    private import SbomMarkCore_PackageFolderTrust::*;
+    private import SbomMarkCore_PackageMetadataResolver::*;
+    private import SbomMarkCore_PackageUrl::*;
+    private import SbomMarkCore_PayloadReader::*;
+    private import SbomMarkCore_SbomDiagnostic::*;
+    private import SbomMarkCore_SbomMarkLibrary::*;
+    private import SbomMarkCore_SbomModel::*;
 
     part def GenerationEngine {
         doc /* Runs the generation pipeline for one package: validates the inputs, reads the payload and the restore graph, resolves metadata and licenses, classifies the dependencies, and builds the neutral model with the subject, the creation information, the components and the relationships. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/GenerationEngine.cs", "src/DemaConsulting.SbomMark/Generation/GenerationProperties.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationEngineTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/generation-engine.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/generation-engine.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/generation-engine.yaml");
         }
     }
+
+    // The steps of the pipeline
+    dependency GenerationEngine to PayloadReader;
+    dependency GenerationEngine to AssetsFile;
+    dependency GenerationEngine to PackageMetadataResolver;
+    dependency GenerationEngine to LicenseResolver;
+    dependency GenerationEngine to DependencyClassifier;
+
+    // Chooses the package folders that may be read, and owns the report of the folders that were read with reduced guarantees
+    dependency GenerationEngine to PackageFolderTrust;
+    dependency GenerationEngine to ConfinedFiles;
+
+    // Builds the neutral model with its purls and hashes, and reports coded diagnostics
+    dependency GenerationEngine to SbomModel;
+    dependency GenerationEngine to PackageUrl;
+    dependency GenerationEngine to ContentHashes;
+    dependency GenerationEngine to SbomDiagnostic;
+
+    // Records the version of the library as the tool of the creation information
+    dependency GenerationEngine to SbomMarkLibrary;
 }

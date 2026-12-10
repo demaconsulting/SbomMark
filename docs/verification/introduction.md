@@ -19,12 +19,13 @@ This document covers the verification design for the following software items:
 **Local items:**
 
 - **SbomMarkCore** — system, subsystem, and unit verification:
-  - **SbomMarkLibrary** — placeholder public type reporting the library version
+  - **SbomMarkLibrary** — public type reporting the informational version of the core library
   - **Api** subsystem
     - **SbomDocument** — loading, read-only view and saving of SBOMs
     - **ComponentInfo** — read-only view of a component
     - **SbomDiagnostic** — coded diagnostics, `SbomException` and the diagnostic catalog
     - **SbomGenerator** — the generator entry point with its options and result types
+    - **NupkgSbom** — the public facade of the Packaging subsystem
   - **Model** subsystem
     - **SbomModel** — neutral SBOM model and its data types
     - **ContentHashes** — content hashes and payload file hashes
@@ -37,24 +38,39 @@ This document covers the verification design for the following software items:
     - **FormatDetector** — format detection from the content
     - **FormatRegistry** — the format adapters and their registry
     - **CycloneDxWriter** — CycloneDX 1.6 writer
-    - **CycloneDxReader** — CycloneDX 1.4 to 1.6 reader
+    - **CycloneDxReader** — CycloneDX 1.4 to 1.7 reader
     - **SpdxWriter** — SPDX 2.3 writer
     - **SpdxReader** — SPDX 2.2 and 2.3 reader
     - **JsonOutput** — deterministic JSON bytes
     - **CycloneDxJsonModel** — SbomMark's own CycloneDX JSON data types
     - **SpdxJsonModel** — SbomMark's own SPDX JSON data types
+    - **FormatShared** — the helpers that the readers, the writers and the format models share
   - **Generation** subsystem
     - **PayloadReader** — payload files, hashes and nuspec of a package
     - **ContentSniffer** — executable, archive and structured classification from content
     - **AssetsFile** — restore data reading, with the NuGet version helper
     - **PackageMetadataResolver** — package folder metadata, with the nuspec parser
+    - **ConfinedFiles** — confined reads of the files of a package folder
+    - **PackageFolderTrust** — the choice of the package folders that may be read
     - **LicenseResolver** — declared and concluded licenses
     - **DependencyClassifier** — shipping evidence and project reference roles
-    - **GenerationEngine** — the generation pipeline
+    - **GenerationEngine** — the generation pipeline of a package
+    - **FolderEngine** — the generation pipeline of a folder, including an MSI image
+    - **DepsFile** — the reader of a `*.deps.json` file
+  - **Decoration** subsystem
+    - **DecorationFileReader** — reading and validation of a decoration file
+    - **DecorationEngine** — applying a decoration to a model
+  - **Conformance** subsystem
+    - **RuleEngine** — evaluation of the conformance rules
+    - **NtiaProfile**, **CisaProfile** and **BsiProfile** — the conformance profiles
+    - **LicensePolicy** — the license allow and deny policy
   - **Reporting** subsystem
     - **MarkdownReporter** — dependency report and third-party notices
+    - **MarkdownText** — escaping of untrusted text into inert Markdown
   - **Packaging** subsystem
     - **NupkgEmbedder** — atomic embedding of the SBOMs and notices into a package
+    - **NupkgVerifier** — comparison of the payload of a package with its embedded SBOMs
+    - **NupkgExtractor** — extraction of the embedded SBOMs as sidecar files
 - **SbomMarkMsbuild** — system and unit verification:
   - **SbomMarkTask** — the MSBuild tasks that write the settings and run the bundled tool after `dotnet pack`
 - **SbomMarkTool** — system, subsystem, and unit verification:
@@ -63,8 +79,12 @@ This document covers the verification design for the following software items:
     - **Context** — argument parser and I/O owner
     - **HelpCommand** — built-in help command
   - **Commands** subsystem
-    - **GenerateCommand** — the `generate` command
+    - **GenerateCommand** — the `generate` command, including `--embed` and the folder and MSI forms
     - **ReportCommand** — the `report` command
+    - **CheckCommand** — the `check` command
+    - **VerifyCommand** — the `verify` command
+    - **ExtractCommand** — the `extract` command
+  - **SelfTest** subsystem
     - **Validation** — self-validation test runner
   - **Utilities** subsystem
     - **PathHelpers** — safe path combination utilities
@@ -74,6 +94,7 @@ This document covers the verification design for the following software items:
 - **BuildMark** — build-notes documentation tool
 - **CanvasNet** — diagram rendering tool run as a Pandoc filter
 - **FileAssert** — document assertion tool
+- **FileScope** — confined file access library of the core library (`net10.0` and `net11.0`)
 - **HelpCards** — built-in help library
 - **LintMark** — Markdown lint and auto-fix tool
 - **NJsonSchema** — JSON Schema engine that validates the written SBOMs in process against the official schemas
@@ -93,14 +114,15 @@ This document covers the verification design for the following software items:
 - **VersionMark** — tool-version documentation tool
 - **WeasyPrint** — HTML-to-PDF conversion tool
 - **xUnit** — unit-testing framework
+- **YamlDotNet** — YAML parser of the decoration reader and the license policy
 - **YamlLint** — YAML lint and auto-fix tool
 
-The runtime OTS library of the core library (Polyfill) is verified by the
-integration tests in `test/OtsSoftwareTests/`, including a `net481` leg on Windows; those of the tool (HelpCards and
-TestResults) by the tests of the tool. The SBOM validators (SpdxTools, PythonJsonSchema and Sbomqs) are verified by
-the evidence of their CI run: FileAssert checks the logs that `build.ps1 -Validators` writes, including the rejection
-of negative controls. NJsonSchema is verified by the core library schema system tests that use it, which contain
-negative controls, on every target framework.
+The runtime OTS libraries are verified by integration tests in the fixed project `test/OtsSoftwareTests/`, one test file
+per item: Polyfill, YamlDotNet and FileScope (the libraries of the core library; Polyfill also has a `net481` leg on
+Windows) and HelpCards and TestResults (the libraries of the tool). The SBOM validators (SpdxTools, PythonJsonSchema and
+Sbomqs) are verified by the evidence of their CI run: FileAssert checks the logs that `build.ps1 -Validators` writes,
+including the rejection of negative controls. NJsonSchema is verified by the core library schema system tests that use
+it, which contain negative controls, on every target framework.
 
 The licenses of the package dependencies (`Quality-DependencyLicenses`) are verified by the `licenses` check of
 `lint.ps1`, which runs in the CI merge gate. It reads the license metadata of the restored packages: every package
@@ -126,13 +148,14 @@ The test folder structure mirrors the source subsystem breakdown:
 ```text
 test/
 ├── DemaConsulting.SbomMark.Tests/                 — SbomMarkCore system, subsystem and unit tests
-│   ├── Api/, Model/, Formats/, Generation/, Reporting/, Packaging/ — subsystem and unit tests, one folder per subsystem
+│   ├── Api/, Model/, Formats/, Generation/, Decoration/, Conformance/, Reporting/, Packaging/ — subsystem and unit tests,
+│   │                                                one folder per subsystem
 │   ├── Corpus/                                    — corpus models and shared test support
 │   └── Fixtures/                                  — foreign, unsupported, golden and report SBOM and Markdown files
 ├── DemaConsulting.SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)
 ├── DemaConsulting.SbomMark.MSBuild.Tests/         — SbomMarkMsbuild unit tests
 ├── DemaConsulting.SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests
-└── OtsSoftwareTests/                              — integration tests of the runtime OTS items of SbomMarkCore
+└── OtsSoftwareTests/                              — integration tests of the runtime OTS items
 ```
 
 ## Companion Artifact Structure
@@ -151,7 +174,7 @@ OTS items have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` (kebab-case)
-- Tests of the runtime OTS items of SbomMarkCore: `test/OtsSoftwareTests/{Item}Tests.cs`
+- Tests of the runtime OTS items: `test/OtsSoftwareTests/{Item}Tests.cs`
 - OTS tools use the same paths under an `ots/tools/` subfolder; their evidence is the FileAssert tests in
   `.fileassert.yaml` or their own self-validation
 

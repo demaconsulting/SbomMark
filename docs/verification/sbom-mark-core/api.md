@@ -12,7 +12,7 @@ wrapped through the `Document` helper of `TestSupport` for generated documents, 
 that the `PackageFixture` helper builds (a package, a package cache and an assets file).
 
 The units are verified in their own documents: see *SbomDocument Verification*, *ComponentInfo Verification*,
-*SbomDiagnostic Verification* and *SbomGenerator Verification*.
+*SbomDiagnostic Verification*, *SbomGenerator Verification* and *NupkgSbom Verification*.
 
 ### Test Environment
 

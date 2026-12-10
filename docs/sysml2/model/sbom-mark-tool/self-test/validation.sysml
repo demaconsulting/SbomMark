@@ -6,7 +6,7 @@ package SbomMarkTool_Validation {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark.Tool/SelfTest/Validation.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/SelfTest/ValidationTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/SelfTest/ValidationTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/SelfTest/ValidationVerifyExtractTests.cs");
             designFiles = ("docs/design/sbom-mark-tool/self-test/validation.md");
             verificationFiles = ("docs/verification/sbom-mark-tool/self-test/validation.md");
             requirementFiles = ("docs/reqstream/sbom-mark-tool/self-test/validation.yaml");

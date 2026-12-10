@@ -1,0 +1,35 @@
+---
+# Software Unit Requirements for the MarkdownText Unit
+#
+# The MarkdownText class turns text from an SBOM or a package, which comes from a third party, into inert Markdown:
+# the report and the notices are committed, published and rendered, so crafted metadata must not change their
+# structure.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Reporting Subsystem Requirements
+        sections:
+          - title: MarkdownText Unit Requirements
+            requirements:
+              - id: SbomMarkCore-MarkdownText-InertText
+                title: >-
+                  The MarkdownText class shall render every text that comes from an SBOM or a package (titles,
+                  component names, versions, suppliers, licenses, copyright texts, purls and URLs) as inert text: on
+                  one line, with Markdown and HTML metacharacters escaped, in a code span that the text cannot
+                  terminate, or, for a URL, as a link only when it is an absolute http or https address.
+                justification: |
+                  An SBOM or a package comes from a third party, and the report and the notices are committed,
+                  published and rendered, so crafted metadata must not add headings, list items, links, images, raw
+                  HTML or table cells to them.
+                tests:
+                  - MarkdownText_Inline_Metacharacters_AreEscaped
+                  - MarkdownText_Inline_Newlines_CollapseToOneLine
+                  - MarkdownText_Inline_NullOrBlank_Empty
+                  - MarkdownText_Inline_BlockStartWords_AreNeutralized
+                  - MarkdownText_Inline_OrdinaryMetadata_Unchanged
+                  - MarkdownText_Inline_BareUrl_NotAutolinked
+                  - MarkdownText_CodeSpan_Backticks_CannotTerminate
+                  - MarkdownText_CodeSpan_TableCellAndMissing
+                  - MarkdownText_Autolink_OnlyWebAddressesBecomeLinks
+                  - MarkdownText_Heading_UntrustedTitle_StaysOneHeading

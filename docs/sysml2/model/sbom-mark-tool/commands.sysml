@@ -10,7 +10,7 @@ package SbomMarkTool_CommandsSubsystem {
         doc /* The SBOM commands of the tool: generate, check, report, verify and extract, each a thin caller of the public API of SbomMarkCore. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/Commands/CommandsSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/VerifyExtractSubsystemTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/Commands/CommandsSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/VerifyExtractSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/PackageTools.cs");
             designFiles = ("docs/design/sbom-mark-tool/commands.md");
             verificationFiles = ("docs/verification/sbom-mark-tool/commands.md");
             requirementFiles = ("docs/reqstream/sbom-mark-tool/commands.yaml");

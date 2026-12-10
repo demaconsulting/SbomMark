@@ -4,10 +4,11 @@
 
 `MarkdownReporter` and its helpers `ReportGraph` and `StandardLicenseTexts` are verified with unit tests in
 `Reporting/MarkdownReporterTests.cs`. The tests generate a real document from the `PackageFixture` scenarios, call the
-public report methods of `SbomDocument` through the helper `ReportTestSupport`, which renders the report and the
-notices from a document, and call `StandardLicenseTexts` directly. Nothing is mocked. The behavior of the default
-report, the options and the notices as a whole is verified by the Reporting subsystem tests (see *Reporting
-Verification*).
+public report methods of `SbomDocument` through the helper `ReportTestSupport`, which renders the report and the notices
+from a document, and call `StandardLicenseTexts` directly. Nothing is mocked. The escaping routine `MarkdownText` has
+its own unit tests (see *MarkdownText Verification*); the hostile-metadata tests below prove that the reporter uses it
+for every text. The behavior of the default report, the options and the notices as a whole is verified by the Reporting
+subsystem tests (see *Reporting Verification*).
 
 #### Test Environment
 
@@ -51,17 +52,6 @@ with exactly one line feed, and are identical when rendered twice. This scenario
 **StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder**: The texts of MIT, Apache-2.0,
 BSD-2-Clause, BSD-3-Clause and ISC are found and hold no copyright placeholder line, and an unknown identifier gives
 null. This scenario is tested by `StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder`.
-
-**MarkdownText_Inline_Metacharacters_AreEscaped** and the other `MarkdownText_*` scenarios: The helper `MarkdownText`
-escapes pipes, backticks, brackets, angle brackets, emphasis characters, ampersands and backslashes; collapses line
-breaks and control characters to spaces; neutralizes the words that start a block (`#`, `-`, `---`, `1.`); keeps
-ordinary versions, license expressions and names unchanged; breaks bare addresses; builds a code span that backticks
-cannot terminate; links only absolute `http` and `https` addresses; and renders a heading as one line. These scenarios
-are tested by `MarkdownText_Inline_Metacharacters_AreEscaped`, `MarkdownText_Inline_Newlines_CollapseToOneLine`,
-`MarkdownText_Inline_NullOrBlank_Empty`, `MarkdownText_Inline_BlockStartWords_AreNeutralized`,
-`MarkdownText_Inline_OrdinaryMetadata_Unchanged`, `MarkdownText_Inline_BareUrl_NotAutolinked`,
-`MarkdownText_CodeSpan_Backticks_CannotTerminate`, `MarkdownText_CodeSpan_TableCellAndMissing`,
-`MarkdownText_Autolink_OnlyWebAddressesBecomeLinks` and `MarkdownText_Heading_UntrustedTitle_StaysOneHeading`.
 
 **MarkdownReporter_Report_HostileMetadata_CannotInjectMarkdown**,
 **MarkdownReporter_Notices_HostileMetadata_CannotInjectMarkdown** and

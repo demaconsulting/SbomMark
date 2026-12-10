@@ -9,12 +9,13 @@ package SbomMarkCore_SpdxWriter {
     private import SbomMarkCore_SbomModel::*;
     private import SbomMarkCore_SpdxJsonModel::*;
     private import SbomMarkCore_SpdxLicenseList::*;
+    private import SbomMarkCore_FormatShared::*;
 
     part def SpdxWriter {
         doc /* Writes the neutral model as SPDX 2.3 JSON natively through SbomMark's own SPDX JSON types, satisfying the SPDX semantic rules. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs", "src/DemaConsulting.SbomMark/Formats/FormatShared.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs");
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs");
             designFiles = ("docs/design/sbom-mark-core/formats/spdx-writer.md");
             verificationFiles = ("docs/verification/sbom-mark-core/formats/spdx-writer.md");
@@ -40,4 +41,7 @@ package SbomMarkCore_SpdxWriter {
 
     // Argument guards on netstandard2.0
     dependency SpdxWriter to Polyfill;
+
+    // Uses the shared property names, conversions and helpers of the formats
+    dependency SpdxWriter to FormatShared;
 }

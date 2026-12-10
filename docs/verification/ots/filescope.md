@@ -11,15 +11,32 @@ that leads outside the folder is refused.
 
 ### Verification Approach
 
-FileScope is a runtime dependency, so it is verified through the core library, which is its only user: the tests build
-package folders on disk, plant a link that leads outside, and prove that the file is not read while a legitimate file
-and a link that stays inside are. They run in the `net10.0` and `net11.0` test runs; the `net481` run has no FileScope
-and only the lexical tests apply to it. A symbolic link needs a privilege on Windows, so those tests skip where it is
-not held and run on Linux and on the Windows CI agents. The hard-link tests create the link with `mklink /H` or `ln` and
-run everywhere.
+FileScope is a runtime dependency, so it is verified by integration tests in the fixed OTS test project
+(`test/OtsSoftwareTests/FileScopeTests.cs`), which call FileScope directly the way the core library uses it: a read-only
+`Scope` in the `within` link mode over a temporary root. The tests plant a link that leads outside the root and prove
+that the file is not read, while a legitimate file and a link that stays inside are. The same behavior is also proven
+through the core library, its only user, by the tests of the `ConfinedFiles` unit (see *ConfinedFiles Verification*),
+which build package folders on disk. All of them run in the `net10.0` and `net11.0` test runs; the `net481` run has no
+FileScope, and only the lexical tests of the core library apply to it. A symbolic link needs a privilege on Windows, so
+those tests skip where it is not held and run on Linux and on the Windows CI agents; in continuous integration they fail
+instead of skipping. The hard-link tests create the link with `mklink /H` or `ln` and run everywhere.
 
 ### Test Scenarios
 
+**Integration Tests of FileScope**: These scenarios are tested in `FileScopeTests.cs`.
+
+- A scope reads a nested file, lists a folder, reports the kind of an entry, and opens neither a missing file nor a path
+  that leaves the root. This scenario is tested by `FileScope_Scope_FilesInsideRoot_ReadListedAndOutsideNotOpened`.
+- A symbolic link to a file outside the root is refused and a symbolic link that stays inside is followed. This scenario
+  is tested by `FileScope_Scope_SymbolicLinks_OutsideRefusedInsideFollowed`.
+- A link to a folder outside the root (a junction on Windows, a symbolic link elsewhere) is not entered. This scenario
+  is tested by `FileScope_Scope_FolderLinkOutsideRoot_NotEntered`.
+- A hard link to a file outside the root is refused. This scenario is tested by
+  `FileScope_Scope_HardLinkToOutsideFile_Refused`.
+- A scope that accepts reduced guarantees still refuses a hard link that leads outside the root. This scenario is tested
+  by `FileScope_Scope_ReducedGuarantees_HardLinkOutsideStillRefused`.
+
+The scenarios below are tested through the core library.
 **Legitimate Files**: A nested file is read with its text, a missing file and a path that leaves the folder give null,
 and a missing package folder is not found. This scenario is tested by `ConfinedFiles_ReadFile_LegitimateFile_ReadsText`.
 

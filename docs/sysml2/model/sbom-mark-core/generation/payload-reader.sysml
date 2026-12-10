@@ -6,7 +6,7 @@ package SbomMarkCore_PayloadReader {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/PayloadReader.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/PayloadReaderTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/payload-reader.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/payload-reader.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/payload-reader.yaml");

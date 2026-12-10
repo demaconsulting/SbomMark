@@ -16,54 +16,53 @@ This document describes the designed state of the system. The design decisions b
 Decisions document (decisions are cited as [D1] to [D27]). The delivery order is in the roadmap; the PR numbers used
 below (for example PR 5) refer to that roadmap.
 
-**Implementation state (PR 8)**: the Api, Model, Formats, Generation, Conformance and Reporting subsystems are
-implemented, so the library loads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, exposes the read-only view, and saves
-CycloneDX 1.6 and SPDX 2.3 natively from the neutral model. A document that is saved in its own format family keeps the
-data that the model does not represent (the extension bag), and a revised document gets a revision identity (the
-revision digest). The library also generates the SBOM of a NuGet package (`SbomGenerator`) and renders the Markdown
-dependency report and the third-party notices (`SbomDocument.WriteDependencyReport` and `WriteThirdPartyNotices`). Their
-units have unit design documents. The library also checks a document against the NTIA 2021, CISA 2025 draft and BSI
-TR-03183-2 profiles and a license policy (`SbomDocument.Check`, PR 8), and generation reports the aggregated BSI
-conformance findings of the generated SBOM. The library also generates the SBOM of a folder of files from its deps files
-(`SbomGenerationOptions.PayloadDirectory`, PR 9), and `NupkgSbom` embeds SBOMs into a package, reads them back, verifies
-the payload against them and extracts them as sidecar files with the package hash (PR 6 and PR 9).
-
-**Implementation state (PR 7)**: the Decoration subsystem is implemented. `SbomDecoration` loads and parses a decoration
-file (schema `sbommark-decoration/1`, strict YAML profile, variables), `SbomDocument.Apply` applies it with the
-`DecorationEngine`, and `SbomGenerationOptions.Decoration` applies it during generation. YamlDotNet is referenced for
-the first time. `sbommark generate --decoration` is implemented; the MSBuild decoration properties follow with the
-MSBuild integration (PR 6).
+**Implementation state**: all eight subsystems are implemented, and each of their units has its own unit design
+document. The library loads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, exposes the read-only view, and saves CycloneDX
+1.6 and SPDX 2.3 natively from the neutral model. A document that is saved in its own format family keeps the data that
+the model does not represent (the extension bag), and a revised document gets a revision identity (the revision digest).
+It generates the SBOM of a NuGet package or, from its deps files, of a folder of files, including the administrative
+image or the payload of an MSI (`SbomGenerator`, `SbomGenerationOptions.PayloadDirectory` and `InstallerEvidence`); it
+loads and applies a decoration file (`SbomDecoration`, `SbomDocument.Apply` and `SbomGenerationOptions.Decoration`); it
+checks a document against the NTIA 2021, CISA 2025 draft and BSI TR-03183-2 profiles and a license policy
+(`SbomDocument.Check`), and generation reports the aggregated conformance findings of the generated SBOM; it renders the
+Markdown dependency report and the third-party notices (`SbomDocument.WriteDependencyReport` and
+`WriteThirdPartyNotices`); and `NupkgSbom` embeds SBOMs into a package, reads them back, verifies the payload against
+them and extracts them as sidecar files with the package hash.
 
 ### Subsystems
 
-SbomMarkCore consists of eight subsystems and one top-level placeholder unit. The units of the implemented subsystems
-have their own unit design documents; the named classes of the other subsystems are *planned units*: they are
-documented inside the design document of their subsystem, and each gets its own unit design document in the PR that
-implements it.
+SbomMarkCore consists of eight subsystems and one top-level unit, `SbomMarkLibrary`. Every unit has its own unit design
+document.
 
 - **Api** (implemented): the public API surface. `SbomDocument`, `ComponentInfo`, `SbomDiagnostic` (with
-  `SbomException`, `SbomSeverity`, `SbomFormat` and the internal diagnostic catalog), `SbomGenerator` (with its
-  options, binding and result types), `SbomDecoration` and `NupkgSbom` are implemented. See *Api Design*.
+  `SbomException`, `SbomSeverity`, `SbomFormat` and the internal diagnostic catalog), `SbomGenerator` (with its options,
+  binding and result types, and `SbomInstallerEvidence`), `SbomDecoration` and `NupkgSbom` (the public facade of the
+  Packaging subsystem). See *Api Design*.
 - **Model** (implemented): the internal neutral SBOM model, content hashes, license expressions with the embedded SPDX
   License List, package URLs, identity, canonical ordering, the extension bag and the revision digest. See *Model
   Design*.
-- **Formats** (implemented): format detection and the CycloneDX and SPDX readers and writers. See *Formats Design*.
-- **Generation** (implemented): payload and restore graph reading, metadata and license resolution, dependency
-  classification and the generation engine. See *Generation Design*.
+- **Formats** (implemented): format detection and the CycloneDX and SPDX readers and writers, with the shared helpers of
+  `FormatShared`. See *Formats Design*.
+- **Generation** (implemented): payload and restore graph reading, metadata and license resolution, the confined reads
+  and the trusted package folders, dependency classification, the generation engine and the folder engine. See
+  *Generation Design*.
 - **Decoration** (implemented): the decoration file reader and the decoration engine, with their unit design documents.
   See *Decoration Design*.
 - **Packaging** (implemented): atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging
   Design*.
 - **Conformance** (implemented): the rule engine, the NTIA, CISA and BSI profiles, and the license policy; generation
   calls it at the end of the pipeline. See *Conformance Design*.
-- **Reporting** (implemented): the Markdown dependency report and the third-party notices. See *Reporting Design*.
-- **SbomMarkLibrary** (placeholder unit): the scaffold type that reports the library version. It stays a top-level unit
-  of the system until the core library PR replaces it. See *SbomMarkLibrary Design*.
+- **Reporting** (implemented): the Markdown dependency report and the third-party notices, with the escaping of
+  untrusted text (`MarkdownText`). See *Reporting Design*.
+- **SbomMarkLibrary** (unit): the public static type that reports the informational version of the core library. The
+  MSBuild task and the tool print it, and the engines stamp it into the tool version string of the creation information,
+  so it is the one source of the library version. It is a unit of the system and belongs to no subsystem. See
+  *SbomMarkLibrary Design*.
 
 ### Package and target frameworks
 
 The package `DemaConsulting.SbomMark` contains the public API, the neutral model, the format adapters, the generator and
-the reporter, and is designed to contain the decoration, packaging and conformance. Its target frameworks are
+the reporter, the decoration, the packaging and the conformance checks. Its target frameworks are
 `netstandard2.0`, `net10.0` and `net11.0` [D9]. The Core tests run on `net10.0` and `net11.0` and, on Windows, also on
 `net481`, which exercises the `netstandard2.0` build at run time.
 
@@ -132,26 +131,27 @@ flowchart TB
 
 ### Software items
 
-Implemented units (each with its own unit design document):
+Units (each with its own unit design document):
 
 - **Api**: SbomDocument, ComponentInfo, SbomDiagnostic (with SbomException, SbomSeverity, SbomFormat and the
-  internal DiagnosticCatalog and DiagnosticList), and SbomGenerator (with SbomGenerationOptions, SbomAssetsBinding,
-  SbomGenerationResult, SbomReportOptions and SbomNoticesOptions).
+  internal DiagnosticCatalog and DiagnosticList), SbomGenerator (with SbomGenerationOptions, SbomAssetsBinding,
+  SbomGenerationResult, SbomInstallerEvidence, SbomReportOptions and SbomNoticesOptions) and NupkgSbom (with
+  SbomEmbedOptions).
 - **Model**: SbomModel (with its data types Component, FileEntry, Relationship, Party and Completeness), ContentHashes
   (with HashAlgorithmId), LicenseExpression (with LicenseValue), SpdxLicenseList, PackageUrl, SbomIdentity (with the
   `Uuid5` helper) and ModelOrdering.
 - **Formats**: FormatDetector, FormatRegistry, CycloneDxWriter, CycloneDxReader, SpdxWriter, SpdxReader, JsonOutput,
-  CycloneDxJsonModel and SpdxJsonModel.
+  CycloneDxJsonModel, SpdxJsonModel and FormatShared.
 - **Generation**: PayloadReader, ContentSniffer, AssetsFile (planned as AssetsFileReader; with its helper
-  NuGetVersion), PackageMetadataResolver (with its helper NuspecInfo), LicenseResolver, DependencyClassifier,
-  GenerationEngine (with GenerationProperties), FolderEngine and DepsFile.
+  NuGetVersion), PackageMetadataResolver (with its helper NuspecInfo), ConfinedFiles (with FileAccessReport),
+  PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine (with GenerationProperties), FolderEngine
+  and DepsFile.
+- **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData and YamlNodes) and DecorationEngine
+  (with DecorationGlob).
 - **Packaging**: NupkgEmbedder, NupkgVerifier and NupkgExtractor.
-- **Reporting**: MarkdownReporter (with its helpers ReportGraph and StandardLicenseTexts).
-- **SbomMarkLibrary**: the scaffold placeholder unit.
-
-Planned units (described inside their subsystem design):
-
-- **Api**: none; the public types are documented in *Api Design*.
+- **Conformance**: RuleEngine, NtiaProfile, CisaProfile, BsiProfile and LicensePolicy.
+- **Reporting**: MarkdownReporter (with its helpers ReportGraph and StandardLicenseTexts) and MarkdownText.
+- **SbomMarkLibrary**: the library version unit.
 
 The diagnostic catalog and the aggregation of findings belong to the Api subsystem; the codes that the implemented
 subsystems report are listed in *Api Design*.
@@ -159,9 +159,7 @@ subsystems report are listed in *Api Design*.
 ### Public API at system level
 
 The public API is the only surface that SbomMarkMsbuild, SbomMarkTool and other callers use. See *Api Design* for the
-full sketch, the rules and the diagnostic catalog. In PR 5, `SbomDocument` (load, read-only view, save, and the report
-and notices methods), `ComponentInfo`, `SbomDiagnostic`, `SbomException`, `SbomGenerator` and its data types are
-implemented; the other types and members are planned.
+full sketch, the rules and the diagnostic catalog.
 
 - **SbomDocument** loads an SBOM (CycloneDX or SPDX, detected from the content), exposes a read-only view (timestamp,
   authors, subject, components) and saves it in either format. It also applies a decoration, runs conformance checks
@@ -177,7 +175,7 @@ implemented; the other types and members are planned.
 
 Identical inputs and timestamp give byte-identical SBOMs on Windows, Linux and macOS, and a byte-identical package when
 the input package is identical. The ordering, the JSON bytes, the timestamp precision and sources, and the identity are
-implemented (PR 3 and PR 5); the zip entries arrive with packaging.
+implemented.
 
 - **Canonical ordering** is applied by the Model subsystem (`ModelOrdering`) before identity derivation, conformance
   and writing, with ordinal string comparison and the invariant culture.
@@ -196,7 +194,7 @@ implemented (PR 3 and PR 5); the zip entries arrive with packaging.
   increments its version, or derives a new SPDX document namespace from the source namespace and the revision digest;
   a save in the other family derives a new identity from the source identity (and the digest, when modified). See
   *Model Design*.
-- **Zip entries** (designed for packaging): the `LastWriteTime` of an embedded entry is copied from the package's
+- **Zip entries**: the `LastWriteTime` of an embedded entry is copied from the package's
   `.nuspec` entry, clamped to the DOS range (1980-01-01 to 2107-12-31) and rounded down to an even second. Entries are
   written with `CompressionLevel.Optimal` after all existing entries.
 - **Tool version string**: `SbomMark-{package version without build metadata}`.
@@ -258,6 +256,9 @@ integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platfor
   strict parsing profile [D3]; it is a package dependency of the library and listed in the third-party notices.
 - **Polyfill**: used by the whole library at compile time. It provides modern language support and argument guards on
   `netstandard2.0`; its source is compiled into the assembly, and it is not a package dependency of the library.
+- **FileScope** (`DemaConsulting.FileScope`): used on `net10.0` and `net11.0` only, by the `ConfinedFiles` unit of the
+  Generation subsystem, to confine the reads of untrusted package paths to the package cache folder [D12]. It is a
+  package dependency of those two builds and listed in the third-party notices; no FileScope type is public.
 
 The Tool and MSBuild systems have their own OTS items (DemaConsulting.TestResults, DemaConsulting.HelpCards and the
 Microsoft.Build packages for the task, compile-only); they are described in their system documents.

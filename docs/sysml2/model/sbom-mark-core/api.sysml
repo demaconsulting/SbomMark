@@ -3,10 +3,11 @@ package SbomMarkCore_ApiSubsystem {
     public import SbomMarkCore_ComponentInfo::*;
     public import SbomMarkCore_SbomDiagnostic::*;
     public import SbomMarkCore_SbomGenerator::*;
+    public import SbomMarkCore_NupkgSbom::*;
     private import SoftwareItemMetadata::*;
 
     part def ApiSubsystem {
-        doc /* The public API of the core library. Implemented units: SbomDocument, ComponentInfo, SbomDiagnostic (with SbomException, SbomSeverity, SbomFormat and the diagnostic catalog), SbomGenerator (with its options, binding and result types) and SbomDecoration. Planned units, documented in the subsystem design until implemented: NupkgSbom. */
+        doc /* The public API of the core library. Implemented units: SbomDocument, ComponentInfo, SbomDiagnostic (with SbomException, SbomSeverity, SbomFormat and the diagnostic catalog), SbomGenerator (with its options, binding, result and installer evidence types), SbomDecoration and NupkgSbom (the public facade of the Packaging subsystem). */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs");
@@ -19,5 +20,6 @@ package SbomMarkCore_ApiSubsystem {
         part componentInfo : ComponentInfo;
         part sbomDiagnostic : SbomDiagnostic;
         part sbomGenerator : SbomGenerator;
+        part nupkgSbom : NupkgSbom;
     }
 }

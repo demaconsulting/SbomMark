@@ -91,6 +91,14 @@ reviews:
       - "docs/design/introduction.md"
       - "docs/design/sbom-mark-core/**/*.md"
       - "docs/design/ots.md"
+
+  - id: SbomMarkCore-Verification
+    title: Review that SbomMarkCore Verification is Consistent and Complete
+    context:
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/verification/introduction.md"
+      - "docs/verification/sbom-mark-core/**/*.md"
       - "docs/verification/ots.md"
 
   - id: SbomMarkCore-AllRequirements
@@ -114,8 +122,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/SbomMarkLibrary.cs"
       - "test/DemaConsulting.SbomMark.Tests/SbomMarkLibraryTests.cs"
 
-  # SbomMarkCore - Subsystems (Api, Model, Formats, Generation, Reporting, Decoration and the Packaging embedder are
-  # implemented; the others are designed for later PRs)
+  # SbomMarkCore - Subsystems (all eight are implemented)
   - id: SbomMarkCore-Api
     title: Review that SbomMarkCore Api Satisfies Subsystem Requirements
     context:
@@ -214,9 +221,23 @@ reviews:
       - "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomInstallerEvidence.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs"
+
+  - id: SbomMarkCore-Api-NupkgSbom
+    title: Review that SbomMarkCore Api NupkgSbom Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/api.md
+      - docs/reqstream/sbom-mark-core/api.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/api/nupkg-sbom.yaml"
+      - "docs/design/sbom-mark-core/api/nupkg-sbom.md"
+      - "docs/verification/sbom-mark-core/api/nupkg-sbom.md"
       - "src/DemaConsulting.SbomMark/Api/NupkgSbom.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomEmbedOptions.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Api/NupkgSbomTests.cs"
 
   - id: SbomMarkCore-Model-SbomModel
     title: Review that SbomMarkCore Model SbomModel Implementation is Correct
@@ -367,7 +388,6 @@ reviews:
       - "docs/design/sbom-mark-core/formats/cyclone-dx-writer.md"
       - "docs/verification/sbom-mark-core/formats/cyclone-dx-writer.md"
       - "src/DemaConsulting.SbomMark/Formats/CycloneDxWriter.cs"
-      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/CycloneDxWriterTests.cs"
 
   - id: SbomMarkCore-Formats-CycloneDxReader
@@ -382,7 +402,6 @@ reviews:
       - "docs/design/sbom-mark-core/formats/cyclone-dx-reader.md"
       - "docs/verification/sbom-mark-core/formats/cyclone-dx-reader.md"
       - "src/DemaConsulting.SbomMark/Formats/CycloneDxReader.cs"
-      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/CycloneDxReaderTests.cs"
 
   - id: SbomMarkCore-Formats-SpdxWriter
@@ -397,7 +416,6 @@ reviews:
       - "docs/design/sbom-mark-core/formats/spdx-writer.md"
       - "docs/verification/sbom-mark-core/formats/spdx-writer.md"
       - "src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs"
-      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs"
 
   - id: SbomMarkCore-Formats-SpdxReader
@@ -412,7 +430,6 @@ reviews:
       - "docs/design/sbom-mark-core/formats/spdx-reader.md"
       - "docs/verification/sbom-mark-core/formats/spdx-reader.md"
       - "src/DemaConsulting.SbomMark/Formats/SpdxReader.cs"
-      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxReaderTests.cs"
 
   - id: SbomMarkCore-Formats-JsonOutput
@@ -442,7 +459,6 @@ reviews:
       - "docs/verification/sbom-mark-core/formats/cyclone-dx-json-model.md"
       - "src/DemaConsulting.SbomMark/Formats/CycloneDxJsonModel.cs"
       - "src/DemaConsulting.SbomMark/Formats/CycloneDxJsonContext.cs"
-      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/CycloneDxJsonModelTests.cs"
 
   - id: SbomMarkCore-Formats-SpdxJsonModel
@@ -458,8 +474,21 @@ reviews:
       - "docs/verification/sbom-mark-core/formats/spdx-json-model.md"
       - "src/DemaConsulting.SbomMark/Formats/SpdxJsonModel.cs"
       - "src/DemaConsulting.SbomMark/Formats/SpdxJsonContext.cs"
-      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxJsonModelTests.cs"
+
+  - id: SbomMarkCore-Formats-FormatShared
+    title: Review that SbomMarkCore Formats FormatShared Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/format-shared.yaml"
+      - "docs/design/sbom-mark-core/formats/format-shared.md"
+      - "docs/verification/sbom-mark-core/formats/format-shared.md"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/FormatSharedTests.cs"
 
   - id: SbomMarkCore-Generation
     title: Review that SbomMarkCore Generation Satisfies Subsystem Requirements
@@ -473,6 +502,7 @@ reviews:
       - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackageFixture.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/FolderFixture.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationScenarios.cs"
 
   - id: SbomMarkCore-Decoration
@@ -645,7 +675,7 @@ reviews:
       - "docs/design/sbom-mark-core/generation/payload-reader.md"
       - "docs/verification/sbom-mark-core/generation/payload-reader.md"
       - "src/DemaConsulting.SbomMark/Generation/PayloadReader.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PayloadReaderTests.cs"
 
   - id: SbomMarkCore-Generation-ContentSniffer
     title: Review that SbomMarkCore Generation ContentSniffer Implementation is Correct
@@ -659,7 +689,7 @@ reviews:
       - "docs/design/sbom-mark-core/generation/content-sniffer.md"
       - "docs/verification/sbom-mark-core/generation/content-sniffer.md"
       - "src/DemaConsulting.SbomMark/Generation/ContentSniffer.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/ContentSnifferTests.cs"
 
   - id: SbomMarkCore-Generation-AssetsFile
     title: Review that SbomMarkCore Generation AssetsFile Implementation is Correct
@@ -674,7 +704,7 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/assets-file.md"
       - "src/DemaConsulting.SbomMark/Generation/AssetsFile.cs"
       - "src/DemaConsulting.SbomMark/Generation/NuGetVersion.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/AssetsFileTests.cs"
 
   - id: SbomMarkCore-Generation-PackageMetadataResolver
     title: Review that SbomMarkCore Generation PackageMetadataResolver Implementation is Correct
@@ -689,11 +719,35 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/package-metadata-resolver.md"
       - "src/DemaConsulting.SbomMark/Generation/PackageMetadataResolver.cs"
       - "src/DemaConsulting.SbomMark/Generation/NuspecInfo.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PackageMetadataResolverTests.cs"
+
+  - id: SbomMarkCore-Generation-ConfinedFiles
+    title: Review that SbomMarkCore Generation ConfinedFiles Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/confined-files.yaml"
+      - "docs/design/sbom-mark-core/generation/confined-files.md"
+      - "docs/verification/sbom-mark-core/generation/confined-files.md"
       - "src/DemaConsulting.SbomMark/Generation/ConfinedFiles.cs"
       - "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs"
-      - "src/DemaConsulting.SbomMark/Generation/PackageFolderTrust.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
+
+  - id: SbomMarkCore-Generation-PackageFolderTrust
+    title: Review that SbomMarkCore Generation PackageFolderTrust Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/package-folder-trust.yaml"
+      - "docs/design/sbom-mark-core/generation/package-folder-trust.md"
+      - "docs/verification/sbom-mark-core/generation/package-folder-trust.md"
+      - "src/DemaConsulting.SbomMark/Generation/PackageFolderTrust.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackageFolderTrustTests.cs"
 
   - id: SbomMarkCore-Generation-LicenseResolver
@@ -708,7 +762,7 @@ reviews:
       - "docs/design/sbom-mark-core/generation/license-resolver.md"
       - "docs/verification/sbom-mark-core/generation/license-resolver.md"
       - "src/DemaConsulting.SbomMark/Generation/LicenseResolver.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/LicenseResolverTests.cs"
 
   - id: SbomMarkCore-Generation-DependencyClassifier
     title: Review that SbomMarkCore Generation DependencyClassifier Implementation is Correct
@@ -717,12 +771,13 @@ reviews:
       - docs/reqstream/sbom-mark-core.yaml
       - docs/design/sbom-mark-core/generation.md
       - docs/reqstream/sbom-mark-core/generation.yaml
+      - test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs
     paths:
       - "docs/reqstream/sbom-mark-core/generation/dependency-classifier.yaml"
       - "docs/design/sbom-mark-core/generation/dependency-classifier.md"
       - "docs/verification/sbom-mark-core/generation/dependency-classifier.md"
       - "src/DemaConsulting.SbomMark/Generation/DependencyClassifier.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/DependencyClassifierTests.cs"
 
   - id: SbomMarkCore-Generation-GenerationEngine
     title: Review that SbomMarkCore Generation GenerationEngine Implementation is Correct
@@ -731,13 +786,14 @@ reviews:
       - docs/reqstream/sbom-mark-core.yaml
       - docs/design/sbom-mark-core/generation.md
       - docs/reqstream/sbom-mark-core/generation.yaml
+      - test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs
     paths:
       - "docs/reqstream/sbom-mark-core/generation/generation-engine.yaml"
       - "docs/design/sbom-mark-core/generation/generation-engine.md"
       - "docs/verification/sbom-mark-core/generation/generation-engine.md"
       - "src/DemaConsulting.SbomMark/Generation/GenerationEngine.cs"
       - "src/DemaConsulting.SbomMark/Generation/GenerationProperties.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationEngineTests.cs"
 
   - id: SbomMarkCore-Generation-FolderEngine
     title: Review that SbomMarkCore Generation FolderEngine Implementation is Correct
@@ -752,7 +808,6 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/folder-engine.md"
       - "src/DemaConsulting.SbomMark/Generation/FolderEngine.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/FolderEngineTests.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/FolderFixture.cs"
 
   - id: SbomMarkCore-Generation-DepsFile
     title: Review that SbomMarkCore Generation DepsFile Implementation is Correct
@@ -767,7 +822,6 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/deps-file.md"
       - "src/DemaConsulting.SbomMark/Generation/DepsFile.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/DepsFileTests.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/FolderFixture.cs"
 
   - id: SbomMarkCore-Reporting-MarkdownReporter
     title: Review that SbomMarkCore Reporting MarkdownReporter Implementation is Correct
@@ -783,8 +837,20 @@ reviews:
       - "src/DemaConsulting.SbomMark/Reporting/MarkdownReporter.cs"
       - "src/DemaConsulting.SbomMark/Reporting/ReportGraph.cs"
       - "src/DemaConsulting.SbomMark/Reporting/StandardLicenseTexts.cs"
-      - "src/DemaConsulting.SbomMark/Reporting/MarkdownText.cs"
       - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownReporterTests.cs"
+
+  - id: SbomMarkCore-Reporting-MarkdownText
+    title: Review that SbomMarkCore Reporting MarkdownText Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/reporting.md
+      - docs/reqstream/sbom-mark-core/reporting.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/reporting/markdown-text.yaml"
+      - "docs/design/sbom-mark-core/reporting/markdown-text.md"
+      - "docs/verification/sbom-mark-core/reporting/markdown-text.md"
+      - "src/DemaConsulting.SbomMark/Reporting/MarkdownText.cs"
       - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownTextTests.cs"
 
   - id: SbomMarkCore-Packaging-NupkgEmbedder
@@ -814,7 +880,6 @@ reviews:
       - "docs/verification/sbom-mark-core/packaging/nupkg-verifier.md"
       - "src/DemaConsulting.SbomMark/Packaging/NupkgVerifier.cs"
       - "test/DemaConsulting.SbomMark.Tests/Packaging/NupkgVerifierTests.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Packaging/VerifyFixture.cs"
 
   - id: SbomMarkCore-Packaging-NupkgExtractor
     title: Review that SbomMarkCore Packaging NupkgExtractor Implementation is Correct
@@ -829,7 +894,6 @@ reviews:
       - "docs/verification/sbom-mark-core/packaging/nupkg-extractor.md"
       - "src/DemaConsulting.SbomMark/Packaging/NupkgExtractor.cs"
       - "test/DemaConsulting.SbomMark.Tests/Packaging/NupkgExtractorTests.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Packaging/VerifyFixture.cs"
 
   # SbomMarkMsbuild - Specials
   - id: SbomMarkMsbuild-Architecture
@@ -892,6 +956,14 @@ reviews:
       - "docs/design/introduction.md"
       - "docs/design/sbom-mark-tool/**/*.md"
       - "docs/design/ots.md"
+
+  - id: SbomMarkTool-Verification
+    title: Review that SbomMarkTool Verification is Consistent and Complete
+    context:
+      - docs/reqstream/sbom-mark-tool.yaml
+    paths:
+      - "docs/verification/introduction.md"
+      - "docs/verification/sbom-mark-tool/**/*.md"
       - "docs/verification/ots.md"
 
   - id: SbomMarkTool-AllRequirements
@@ -968,6 +1040,7 @@ reviews:
       - "docs/verification/sbom-mark-tool/commands.md"
       - "test/**/Commands/CommandsSubsystemTests.cs"
       - "test/**/Commands/VerifyExtractSubsystemTests.cs"
+      - "test/**/Commands/PackageTools.cs"
 
   - id: SbomMarkTool-Commands-GenerateCommand
     title: Review that SbomMarkTool Commands GenerateCommand Implementation is Correct
@@ -1030,7 +1103,6 @@ reviews:
       - "docs/verification/sbom-mark-tool/commands/verify-command.md"
       - "src/**/Commands/VerifyCommand.cs"
       - "test/**/Commands/VerifyCommandTests.cs"
-      - "test/**/Commands/PackageTools.cs"
 
   - id: SbomMarkTool-Commands-ExtractCommand
     title: Review that SbomMarkTool Commands ExtractCommand Implementation is Correct
@@ -1045,7 +1117,6 @@ reviews:
       - "docs/verification/sbom-mark-tool/commands/extract-command.md"
       - "src/**/Commands/ExtractCommand.cs"
       - "test/**/Commands/ExtractCommandTests.cs"
-      - "test/**/Commands/PackageTools.cs"
   # SbomMarkTool - SelfTest
   - id: SbomMarkTool-SelfTest
     title: Review that SbomMarkTool SelfTest Satisfies Subsystem Requirements
@@ -1123,7 +1194,7 @@ reviews:
       - "docs/reqstream/ots/filescope.yaml"
       - "docs/design/ots/filescope.md"
       - "docs/verification/ots/filescope.md"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
+      - "test/OtsSoftwareTests/FileScopeTests.cs"
 
   - id: OTS-SpdxTools
     title: Review that spdx-tools Provides Required Functionality
@@ -1180,6 +1251,7 @@ reviews:
       - "docs/reqstream/ots/help-cards.yaml"
       - "docs/design/ots/help-cards.md"
       - "docs/verification/ots/help-cards.md"
+      - "test/OtsSoftwareTests/HelpCardsTests.cs"
 
   - id: OTS-LintMark
     title: Review that LintMark Provides Required Functionality
@@ -1243,6 +1315,7 @@ reviews:
       - "docs/reqstream/ots/test-results.yaml"
       - "docs/design/ots/test-results.md"
       - "docs/verification/ots/test-results.md"
+      - "test/OtsSoftwareTests/TestResultsTests.cs"
 
   - id: OTS-TextLint
     title: Review that TextLint Provides Required Functionality

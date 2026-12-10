@@ -1,18 +1,36 @@
 package SbomMarkCore_SbomGenerator {
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
+    private import SbomMarkCore_DecorationEngine::*;
+    private import SbomMarkCore_FolderEngine::*;
+    private import SbomMarkCore_GenerationEngine::*;
+    private import SbomMarkCore_RuleEngine::*;
+    private import SbomMarkCore_SbomDiagnostic::*;
+    private import SbomMarkCore_SbomDocument::*;
 
     part def SbomGenerator {
-        doc /* The public entry point of generation, with the data types of its inputs and result (SbomGenerationOptions, SbomAssetsBinding, SbomGenerationResult) and the options of the report methods (SbomReportOptions, SbomNoticesOptions). */
+        doc /* The public entry point of generation of a package or of a folder (including an MSI image), which applies the decoration and evaluates the conformance profiles, with the data types of its inputs and result (SbomGenerationOptions, SbomAssetsBinding, SbomInstallerEvidence, SbomGenerationResult) and the options of the report methods (SbomReportOptions, SbomNoticesOptions). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Api/SbomGenerator.cs", "src/DemaConsulting.SbomMark/Api/SbomGenerationOptions.cs", "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs", "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs", "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Api/SbomGenerator.cs", "src/DemaConsulting.SbomMark/Api/SbomGenerationOptions.cs", "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs", "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs", "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs", "src/DemaConsulting.SbomMark/Api/SbomInstallerEvidence.cs");
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs");
             designFiles = ("docs/design/sbom-mark-core/api/sbom-generator.md");
             verificationFiles = ("docs/verification/sbom-mark-core/api/sbom-generator.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/api/sbom-generator.yaml");
         }
     }
+
+    // Runs the pipeline of a package or of a folder
+    dependency SbomGenerator to GenerationEngine;
+    dependency SbomGenerator to FolderEngine;
+
+    // Applies the decoration of the options, and evaluates the conformance profiles on the finished document
+    dependency SbomGenerator to DecorationEngine;
+    dependency SbomGenerator to RuleEngine;
+
+    // Wraps the generated model in a document, and reports coded diagnostics
+    dependency SbomGenerator to SbomDocument;
+    dependency SbomGenerator to SbomDiagnostic;
 
     // Argument guards on netstandard2.0
     dependency SbomGenerator to Polyfill;

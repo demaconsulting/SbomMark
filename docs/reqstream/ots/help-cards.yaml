@@ -19,6 +19,7 @@ sections:
               assembly so the tool package needs no loose files.
             tags: [ots]
             tests:
+              - HelpCards_HelpCli_InMemoryCards_AnswersHelpVerbAndTopic
               - HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero
               - SbomMarkTool_HelpTopics_HelpVerb_ListsTopics
 
@@ -32,5 +33,7 @@ sections:
               no longer gives the result its card states.
             tags: [ots]
             tests:
+              - HelpCards_HelpCardValidator_WellFormedAndDefectiveCards_ReportsTheDefect
+              - HelpCards_HelpExampleRunner_StatedAndActualResults_ReportsDifferences
               - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
               - SbomMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults

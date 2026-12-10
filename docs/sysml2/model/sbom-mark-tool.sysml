@@ -18,7 +18,7 @@ package SbomMarkTool {
         doc /* The SbomMarkTool system as a whole. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/IntegrationTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/IntegrationTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/VerifyExtractIntegrationTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Runner.cs", "test/DemaConsulting.SbomMark.Tool.Tests/AssemblyInfo.cs");
             designFiles = ("docs/design/sbom-mark-tool.md");
             verificationFiles = ("docs/verification/sbom-mark-tool.md");
             requirementFiles = ("docs/reqstream/sbom-mark-tool.yaml");

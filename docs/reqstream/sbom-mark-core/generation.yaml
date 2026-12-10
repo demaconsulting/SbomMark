@@ -66,8 +66,8 @@ sections:
               Decisions document).
             children:
               - SbomMarkCore-PackageMetadataResolver-Resolve
-              - SbomMarkCore-PackageMetadataResolver-ConfinedFiles
-              - SbomMarkCore-PackageMetadataResolver-TrustedFolders
+              - SbomMarkCore-ConfinedFiles-Reads
+              - SbomMarkCore-PackageFolderTrust-TrustedFolders
             tests:
               - GenerationSubsystem_NuGetOrgPackage_DistributionUrlAndSha512
               - GenerationSubsystem_PrivateFeedPackage_RepositoryUrlQualifierNoDistributionUrl
@@ -182,7 +182,7 @@ sections:
             justification: |
               The third-party notices need the texts that the SBOM alone would not carry (decision D25).
             children:
-              - SbomMarkCore-PackageMetadataResolver-ConfinedFiles
+              - SbomMarkCore-ConfinedFiles-Reads
             tests:
               - GenerationSubsystem_LicenseFileAndNoticeFile_TextsRecorded
 

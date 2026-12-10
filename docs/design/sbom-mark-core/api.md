@@ -11,16 +11,17 @@ internal, so files, hashes and format library types never become public.
 
 The subsystem owns the public types, the rules for evolving them, and the diagnostic catalog. It does no format
 work itself: each public member forwards to the Model, Formats, Generation, Decoration, Packaging, Conformance or
-Reporting subsystem. The subsystem contains these units. The implemented units have their own unit design documents; the
-planned units are documented in this document until the implementing PRs give each one its own unit design document:
+Reporting subsystem. The subsystem contains these units, each with its own unit design document:
 
 - `SbomDocument` (implemented; see *SbomDocument Design*)
 - `ComponentInfo` (implemented; see *ComponentInfo Design*)
 - `SbomGenerator` (implemented in PR 5, with `SbomGenerationResult`, `SbomGenerationOptions`, `SbomAssetsBinding`,
-  `SbomReportOptions` with its enumerations, and `SbomNoticesOptions`; see *SbomGenerator Design*)
+  `SbomInstallerEvidence`, `SbomReportOptions` with its enumerations, and `SbomNoticesOptions`; see *SbomGenerator
+  Design*)
 - `SbomDecoration` (implemented in PR 7; see *DecorationFileReader Design*)
-- `NupkgSbom` (`Embed`, with `SbomEmbedOptions`, in PR 6; `ReadEmbedded`, `Verify` and `Extract` in PR 9; see
-  *NupkgEmbedder Design*, *NupkgVerifier Design* and *NupkgExtractor Design* in the Packaging subsystem)
+- `NupkgSbom` (the public facade of the Packaging subsystem: `Embed`, with `SbomEmbedOptions`, `ReadEmbedded`, `Verify`
+  and `Extract`; implemented; see *NupkgSbom Design*, and *NupkgEmbedder Design*, *NupkgVerifier Design* and
+  *NupkgExtractor Design* in the Packaging subsystem for the units behind it)
 - `SbomDiagnostic` and `SbomException` (with the enumerations `SbomSeverity` and `SbomFormat`, the internal
   `DiagnosticCatalog` and `DiagnosticList`; implemented, see *SbomDiagnostic Design*)
 
@@ -44,8 +45,8 @@ conformance member yet (the sketch marks them with the PR that adds them). PR 6 
 that the method has no optional parameter), and the two cross-check members `ExpectedName` and `ExpectedVersion` of
 `SbomGenerationOptions`. PR 9 adds `NupkgSbom.ReadEmbedded`, `Verify` (with an overload that takes the `SbomDocument` to
 check against) and `Extract`, and the options `PayloadDirectory`, `SubjectName` and `SubjectVersion` of
-`SbomGenerationOptions` for the SBOM of a folder. The placeholder class `SbomMarkLibrary` (its
-`Version` property) stays public for now: SbomMarkTool and SbomMarkMsbuild print its version. Every other type of the
+`SbomGenerationOptions` for the SBOM of a folder. The class `SbomMarkLibrary` (its `Version` property) is public:
+SbomMarkTool and SbomMarkMsbuild print its version (see *SbomMarkLibrary Design*). Every other type of the
 sketch is planned. `PublicAPI.Unshipped.txt` lists the implemented public API, so every public change shows in the
 diff [D15].
 
@@ -232,7 +233,7 @@ The rules for the public API:
   saved, and a loaded document keeps its source family, version and identity [D21]. `Save` canonicalizes the model,
   derives the identity, and calls the Formats writers; the returned diagnostics report the data dropped for the target
   format. `Apply` (implemented in PR 7) applies a decoration through the Decoration engine and refreshes the read-only
-  view. `Check` forwards to Conformance (planned). `WriteDependencyReport` and
+  view. `Check` forwards to Conformance. `WriteDependencyReport` and
   `WriteThirdPartyNotices` (implemented in PR 5) check their arguments and forward to the Reporting subsystem, which
   reads the model and does not change it; they are verified with the Reporting subsystem.
 - **ComponentInfo** (implemented in PR 3; see *ComponentInfo Design*): a read-only projection of one component (name,

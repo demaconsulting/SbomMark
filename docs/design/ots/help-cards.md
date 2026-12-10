@@ -38,3 +38,7 @@ re-running the help tests and a review of this design.
 The root topic index prints the header `Help topics (sbommark help <topic>):` followed by one
 `id  description` row per root topic, so the help tests assert the header and match each root
 topic id at the start of a row, not a `sbommark help <id>` line.
+
+The integration tests of the package are in the fixed OTS test project (`test/OtsSoftwareTests/HelpCardsTests.cs`),
+which references the package at the same version as the tool and uses a small catalog of in-memory cards
+(`HelpSource.FromFiles`), so that the tests do not depend on the cards of the tool.

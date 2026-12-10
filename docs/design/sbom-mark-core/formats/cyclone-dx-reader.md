@@ -15,7 +15,7 @@ or the file it belongs to [D21]. CycloneDX 1.7 documents read through the same t
 is counted and not kept [D24].
 
 The unit is in `CycloneDxReader.cs`. It holds the private nested class `ReadContext`, the state of one read. The unit
-also includes the shared helpers in `FormatShared.cs` (see *Formats Design*).
+also uses the shared helpers of the FormatShared unit (see *FormatShared Design*).
 
 #### Data Model
 

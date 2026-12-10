@@ -1,0 +1,72 @@
+### ConfinedFiles
+
+#### Verification Approach
+
+`ConfinedFiles` is verified with unit tests in `Generation/ConfinedFilesTests.cs`. The tests use a package cache that
+the `PackageFixture` writes in a temporary folder, call the unit directly and through
+`PackageMetadataResolver.ReadFileText` and `ReadNoticeText`, and plant links with the platform (a symbolic link, a hard
+link with `mklink /H` or `ln`, a junction with `mklink /J`) to prove that a link leading outside the package folder is
+not read. The lexical rules are also verified by the `PackageMetadataResolver` tests (see *PackageMetadataResolver
+Verification*). Nothing is mocked, except that the file system classification, which no real folder of a test machine
+can produce, is forced through the internal test seam `ConfinedFiles.ScopeFactory`.
+
+The link tests run on `net10.0` and `net11.0`, where FileScope confines the reads, and skip on a developer machine that
+cannot create the link (a symbolic link needs a privilege on Windows); in continuous integration they fail instead of
+skipping. FileScope itself is verified by integration tests in `OtsSoftwareTests` (see *FileScope Verification*), which
+also lists these scenarios.
+
+#### Test Environment
+
+N/A - standard test environment. The package cache is created in a temporary folder and deleted after the test. A link
+test needs the platform to allow the link.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures (a skipped link test is allowed only outside continuous integration).
+- A legitimate nested file is read, a missing file and a path that leaves the package folder give null.
+- Files at the folder root are listed in ordinal order, and a folder is not listed as a file.
+- On `net10.0` and `net11.0`, a symbolic link, a junction or a hard link that leads outside the package folder is not
+  read, a package folder that is replaced by a link after it was resolved is not read, and a link that stays inside is
+  followed.
+- A root that FileScope refuses only for its file system classification is read with reduced guarantees and reported
+  once as SBM3018, and a link, an escape or a hard link is still refused there.
+
+#### Test Scenarios
+
+**ConfinedFiles_ReadFile_LegitimateFile_ReadsText**: A nested file is read with its text (line endings normalized), and
+a missing file and a path that leaves the folder give null. This scenario is tested by
+`ConfinedFiles_ReadFile_LegitimateFile_ReadsText`.
+
+**ConfinedFiles_ListFiles_FolderWithFilesAndFolder_ListsFilesInOrdinalOrder**: A package folder holds files and a
+folder; the listing names the files in ordinal order, and a missing folder lists nothing. This scenario is tested by
+`ConfinedFiles_ListFiles_FolderWithFilesAndFolder_ListsFilesInOrdinalOrder`.
+
+**Link tests**: A symbolic link inside the folder is followed; a file link, a folder link, a hard link and a junction
+that lead outside are refused; a nuspec that is a link to an outside file is not read; and a package folder that is
+replaced by a link after it was resolved is not read. These scenarios are tested by
+`ConfinedFiles_ReadFile_SymbolicLinkInsideFolder_ReadsTarget`,
+`ConfinedFiles_ReadFile_FileSymbolicLinkEscapesFolder_Refused`,
+`ConfinedFiles_ReadFile_FolderSymbolicLinkEscapesFolder_Refused`,
+`PackageMetadataResolver_Resolve_NuspecSymbolicLinkEscapesFolder_NuspecNotRead`,
+`ConfinedFiles_ReadFile_HardLinkToOutsideFile_Refused`,
+`ConfinedFiles_ReadFile_PackageFolderReplacedByLinkAfterResolve_Refused` and
+`ConfinedFiles_ReadFile_FolderJunctionEscapesFolder_Refused`.
+
+**Payload attribution**: A package file that is a hard link or a symbolic link to a file outside the folder does not
+attribute the payload file with the same bytes to the package, and the payload file is reported (SBM3016). These
+scenarios are tested by `SbomGenerator_Generate_PackageFileIsHardLinkToOutsideFile_NotAttributed` and
+`SbomGenerator_Generate_PackageFileIsSymbolicLinkToOutsideFile_NotAttributed`.
+
+**ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports**: A legitimate file is read through the
+reduced scope, and the folder is recorded and becomes one information diagnostic, SBM3018. This scenario is tested by
+`ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports`.
+
+**ConfinedFiles_ReadFile_RootRefusedByClassificationAndHardLink_StillRefused** and
+**ConfinedFiles_ReadFile_RootRefusedByClassificationAndSymbolicLink_StillRefused**: A hard link and a symbolic link that
+lead outside the folder are still refused in the reduced scope. These scenarios are tested by the two tests of the same
+names.
+
+**SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation**: A whole generation from a package
+cache that is not classified as local resolves the package, attributes its payload file, reports no SBM3003 or SBM3016
+and exactly one SBM3018. This scenario is tested by
+`SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation`.

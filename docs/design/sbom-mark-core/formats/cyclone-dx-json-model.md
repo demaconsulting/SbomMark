@@ -13,7 +13,8 @@ The types are authored from the official CycloneDX 1.6 JSON schema `bom-1.6.sche
 specification repository (commit `55343ba19dee1785acf1ce9191540d5fd7b590db`); CycloneDX 1.4 and 1.5 documents read
 through the same types. The unit is in `CycloneDxJsonModel.cs` (the data types), `CycloneDxJsonContext.cs` (the
 serialization context and the value converters) and the shared converter bases `EnumeratedStringConverter` and
-`EnumeratedStringListConverter` of `FormatShared.cs`, which it shares with the SpdxJsonModel unit.
+`EnumeratedStringListConverter` of the FormatShared unit (see *FormatShared Design*), which it shares with the
+SpdxJsonModel unit.
 
 #### Data Model
 

@@ -2,12 +2,13 @@
 
 #### Verification Approach
 
-`DependencyClassifier` has no unit test class of its own. Its evidence needs a package, package folders with files that
-are byte-identical to payload files, and an assets file with a graph, so the unit is verified through the generator by
-the integration tests of the Generation subsystem in `GenerationSubsystemTests.cs`, with the fixtures of the
-`PackageFixture` helper and the ApiMark.Tool-shaped and Speech.Cli-shaped scenarios. The classifier, the payload reader,
-the assets reader and the engine run together without any test double; the tests inspect the scope, the containment
-edges and the diagnostics of the generated model. The unit requirements link to these subsystem tests.
+`DependencyClassifier` needs a package, package folders with files that are byte-identical to payload files, and an
+assets file with a graph, so most of its evidence comes through the generator: the integration tests of the Generation
+subsystem in `GenerationSubsystemTests.cs`, with the fixtures of the `PackageFixture` helper and the ApiMark.Tool-shaped
+and Speech.Cli-shaped scenarios. The classifier, the payload reader, the assets reader and the engine run together
+without any test double; the tests inspect the scope, the containment edges and the diagnostics of the generated model.
+The unit test class `Generation/DependencyClassifierTests.cs` proves the one rule that needs a hostile package folder
+(a file name of the assets file that escapes the folder). The unit requirements link to both.
 
 #### Test Environment
 
@@ -53,3 +54,8 @@ component with the provenance property. This scenario is tested by
 **GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent**: Every assembly of the bundled project is
 assigned to it, so that every DLL maps to a component. This scenario is tested by
 `GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent`.
+
+**DependencyClassifier_Classify_FileNameEscapesPackageFolder_NotAttributed**: A file name of the assets file that
+escapes the package folder through a traversal is not opened, so a payload file with the same bytes as a file outside
+the folder is not attributed to the package, it is reported as unattributed (SBM3016), and the package stays build-only.
+This scenario is tested by `DependencyClassifier_Classify_FileNameEscapesPackageFolder_NotAttributed`.
