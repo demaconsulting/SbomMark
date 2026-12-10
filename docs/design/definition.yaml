@@ -96,6 +96,7 @@ input-files:
   - docs/design/ots.md
   - docs/design/ots/yamldotnet.md
   - docs/design/ots/polyfill.md
+  - docs/design/ots/tools/apimark.md
   - docs/design/ots/tools/buildmark.md
   - docs/design/ots/tools/canvasnet.md
   - docs/design/ots/tools/fileassert.md

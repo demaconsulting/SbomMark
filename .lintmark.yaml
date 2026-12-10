@@ -25,3 +25,6 @@ ignore:
   - '**/generated/**'
   - '**/AGENT_REPORT_*.md'
   - '**/.agent-logs/**'
+  # Build output, including the ApiMark-generated API reference in obj/apimark (regenerated on every build)
+  - '**/obj/**'
+  - '**/bin/**'
