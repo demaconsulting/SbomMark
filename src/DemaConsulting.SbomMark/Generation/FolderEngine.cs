@@ -119,6 +119,13 @@ internal sealed class FolderEngine
         _model.Components[_subject.Key] = _subject;
         _model.DescribedKeys.Add(_subject.Key);
         _ownNames.Add(name!);
+
+        // The assembly names that the caller reports for the folder's own binaries (a custom AssemblyName)
+        foreach (var assemblyName in _options.AssemblyNames.Select(GenerationEngine.Clean).OfType<string>())
+        {
+            _ownNames.Add(assemblyName);
+        }
+
         CreateCreationInfo(timestamp);
         var read = AddDependencies(root);
         _subject.DependencyCompleteness = read ? Completeness.Complete : Completeness.Unknown;

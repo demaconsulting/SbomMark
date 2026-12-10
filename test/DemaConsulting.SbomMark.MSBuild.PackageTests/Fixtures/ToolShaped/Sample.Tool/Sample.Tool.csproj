@@ -10,6 +10,8 @@
     <PackageId>Sample.Tool</PackageId>
     <IsPackable>true</IsPackable>
     <SbomMarkPublishedProjects>Sample.Lib</SbomMarkPublishedProjects>
+    <!-- Only set by the tests that check a custom AssemblyName: the binary of the tool then differs from its package id -->
+    <AssemblyName Condition="'$(SampleToolAssemblyName)' != ''">$(SampleToolAssemblyName)</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

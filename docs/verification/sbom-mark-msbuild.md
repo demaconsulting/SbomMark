@@ -201,6 +201,11 @@ SBOM, the dlls of the two projects and of Newtonsoft.Json are under their own co
 unattributed binary (SBM3016). This scenario is tested by
 `SbomMarkMsbuild_Pack_ToolShaped_EveryShippedDllMapsToAComponent`.
 
+**SbomMarkMsbuild_Pack_ToolShaped_CustomAssemblyNames_NoUnattributedBinaries**: The tool and the internal library are
+packed with a custom `AssemblyName` each (`Sample.Cli` and `Sample.Engine`), so that the binaries are named after
+neither the package id nor the project; the package holds both binaries and generation reported no unattributed binary
+(SBM3016). This scenario is tested by `SbomMarkMsbuild_Pack_ToolShaped_CustomAssemblyNames_NoUnattributedBinaries`.
+
 **SbomMarkMsbuild_Pack_ToolShaped_SiblingSbomsShareIdentities**: The purl and bom-ref of `Sample.Lib` are the same in
 its own SBOM and in the tool SBOM, and so are those of Newtonsoft.Json. This scenario is tested by
 `SbomMarkMsbuild_Pack_ToolShaped_SiblingSbomsShareIdentities`.

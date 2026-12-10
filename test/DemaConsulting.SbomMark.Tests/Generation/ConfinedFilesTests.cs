@@ -29,8 +29,8 @@ namespace DemaConsulting.SbomMark.Tests.Generation;
 /// <summary>
 ///     Unit tests of <c>ConfinedFiles</c>, which reads the files of a package folder whose names come from untrusted
 ///     data. The lexical tests run on every target framework. The link tests run on <c>net10.0</c> and <c>net11.0</c>,
-///     where FileScope confines the reads, and are skipped where the platform cannot create the link (a symbolic link
-///     needs a privilege on Windows).
+///     where FileScope confines the reads, and are skipped on a developer machine that cannot create the link (a
+///     symbolic link needs a privilege on Windows); in continuous integration they fail instead of skipping.
 /// </summary>
 public class ConfinedFilesTests
 {
@@ -479,7 +479,7 @@ public class ConfinedFilesTests
         process?.WaitForExit();
         if (process == null || process.ExitCode != 0 || !Directory.Exists(link))
         {
-            Assert.Skip("The platform cannot create a junction here.");
+            SkipOrFail("The platform cannot create a junction here.");
         }
     }
 
@@ -504,9 +504,36 @@ public class ConfinedFilesTests
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
         {
-            Assert.Skip("The platform cannot create a symbolic link here: " + ex.Message);
+            SkipOrFail("The platform cannot create a symbolic link here: " + ex.Message);
         }
     }
+
+    /// <summary>
+    ///     Skips a link test on a developer machine that cannot create the link (a Windows account without the symbolic
+    ///     link privilege), and fails it in continuous integration, so that the confinement evidence cannot be skipped
+    ///     silently where links must work.
+    /// </summary>
+    /// <param name="reason">The reason that the link could not be created.</param>
+    /// <exception cref="InvalidOperationException">Thrown in continuous integration.</exception>
+    private static void SkipOrFail(string reason)
+    {
+        if (IsContinuousIntegration("GITHUB_ACTIONS") || IsContinuousIntegration("CI"))
+        {
+            throw new InvalidOperationException("A link test cannot run in continuous integration: " + reason);
+        }
+
+        Assert.Skip(reason);
+    }
+
+    /// <summary>
+    ///     Tests whether a continuous integration variable is set to a value other than empty, <c>false</c> or <c>0</c>.
+    /// </summary>
+    /// <param name="name">The variable name.</param>
+    /// <returns>True when the variable marks a continuous integration run.</returns>
+    private static bool IsContinuousIntegration(string name) =>
+        Environment.GetEnvironmentVariable(name) is { Length: > 0 } value &&
+        !value.Equals("false", StringComparison.OrdinalIgnoreCase) &&
+        value != "0";
 
     /// <summary>
     ///     Creates a hard link with the platform tool, or skips the test where that is not possible.
@@ -538,12 +565,12 @@ public class ConfinedFilesTests
             process?.WaitForExit();
             if (process == null || process.ExitCode != 0 || !File.Exists(link))
             {
-                Assert.Skip("The platform cannot create a hard link here.");
+                SkipOrFail("The platform cannot create a hard link here.");
             }
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            Assert.Skip("The hard-link tool is not available: " + ex.Message);
+            SkipOrFail("The hard-link tool is not available: " + ex.Message);
         }
     }
 #endif

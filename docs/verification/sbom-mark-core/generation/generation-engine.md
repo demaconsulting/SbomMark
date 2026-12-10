@@ -57,5 +57,14 @@ by `GenerationSubsystem_SubjectNeverItsOwnDependency`, `GenerationSubsystem_Unre
 **GenerationSubsystem_UnattributedDll_WarnsSbm3016**: A binary that nothing accounts for is SBM3016. This scenario is
 tested by `GenerationSubsystem_UnattributedDll_WarnsSbm3016`.
 
+**GenerationSubsystem_CustomAssemblyName_OwnBinaryAttributed**: A package whose binary and satellite assembly are named
+after neither the package id nor the project gives SBM3016 without the assembly name of the build and none with it, and
+the binary stays under the subject. This scenario is tested by
+`GenerationSubsystem_CustomAssemblyName_OwnBinaryAttributed`.
+
+**GenerationSubsystem_BundledProjectWithCustomAssemblyName_Attributed**: A bundled project reference that is built as
+another assembly name is attributed with the assembly names of its restore entry, without an option. This scenario is
+tested by `GenerationSubsystem_BundledProjectWithCustomAssemblyName_Attributed`.
+
 **GenerationSubsystem_CreationInfo_AuthorUrlAndContext**: The creation information is as designed. This scenario is
 tested by `GenerationSubsystem_CreationInfo_AuthorUrlAndContext`.

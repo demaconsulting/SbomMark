@@ -54,6 +54,12 @@ DemaConsulting.SbomMark.SbomFormat.Spdx = 2 -> DemaConsulting.SbomMark.SbomForma
 DemaConsulting.SbomMark.SbomGenerationOptions
 DemaConsulting.SbomMark.SbomGenerationOptions.Assets.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomAssetsBinding!>!
 DemaConsulting.SbomMark.SbomGenerationOptions.Assets.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.AssemblyNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.AssemblyNames.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.PackageFolders.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.PackageFolders.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.TrustAssetsPackageFolders.get -> bool
+DemaConsulting.SbomMark.SbomGenerationOptions.TrustAssetsPackageFolders.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.Author.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.Author.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.AuthorEmail.get -> string?

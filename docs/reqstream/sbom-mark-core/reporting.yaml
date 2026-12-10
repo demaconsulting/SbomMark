@@ -23,6 +23,7 @@ sections:
             children:
               - SbomMarkCore-MarkdownReporter-Report
               - SbomMarkCore-MarkdownReporter-Output
+              - SbomMarkCore-MarkdownReporter-UntrustedText
             tests:
               - ReportingSubsystem_Depth_OffsetsAllHeadings
               - ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplierPurl

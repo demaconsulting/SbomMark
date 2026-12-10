@@ -29,6 +29,8 @@ sections:
                   - CheckCommand_Run_NupkgInput_ChecksEmbeddedCycloneDx
                   - CheckCommand_Run_ReportOption_WritesMarkdownTable
                   - CheckCommand_BuildReport_NoProfilesNoPolicyNoFindings_ReportsNone
+                  - CheckCommand_BuildReport_HostileNames_StayInsideCodeSpans
+                  - CheckCommand_Run_HostileSbomMetadata_ReportCannotInjectMarkdown
 
               - id: SbomMarkTool-CheckCommand-InvalidInput
                 title: >-

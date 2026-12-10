@@ -723,6 +723,8 @@ public class IntegrationTests
                 string.Empty,
                 "--assets",
                 fixture.AssetsArgument,
+                "--package-folder",
+                fixture.PackagesFolder,
                 "--output",
                 output,
                 "--timestamp",
@@ -764,6 +766,8 @@ public class IntegrationTests
             "--msbuild-diagnostics",
             "--assets",
             fixture.AssetsArgument,
+            "--package-folder",
+            fixture.PackagesFolder,
             "--report-file",
             report,
             $"@{responseFile}");

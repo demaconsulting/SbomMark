@@ -137,7 +137,7 @@ internal static class PackageMetadataResolver
         var separator = System.IO.Path.DirectorySeparatorChar;
         var fullRoot = System.IO.Path.GetFullPath(root).TrimEnd(separator) + separator;
         var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(fullRoot, relativePath.Replace('\\', '/').Replace('/', separator)));
-        return full.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase) && full.Length > fullRoot.Length ? full : null;
+        return full.StartsWith(fullRoot, PackageFolderTrust.PathComparison) && full.Length > fullRoot.Length ? full : null;
     }
 
     /// <summary>

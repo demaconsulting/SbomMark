@@ -59,6 +59,13 @@ and the second ends with `No findings.`. This scenario is tested by `CheckComman
 and findings is the title, `Profiles: none`, `License policy: none` and `No findings.`. This scenario is tested by
 `CheckCommand_BuildReport_NoProfilesNoPolicyNoFindings_ReportsNone`.
 
+**CheckCommand_BuildReport_HostileNames_StayInsideCodeSpans** and
+**CheckCommand_Run_HostileSbomMetadata_ReportCannotInjectMarkdown**: An input, profile and policy name with backticks,
+brackets, angle brackets and pipes stays inside code spans whose delimiter is longer than any backtick run, and the
+findings table of an SBOM with crafted component metadata has one heading and rows of exactly four cells, without raw
+HTML. These scenarios are tested by `CheckCommand_BuildReport_HostileNames_StayInsideCodeSpans` and
+`CheckCommand_Run_HostileSbomMetadata_ReportCannotInjectMarkdown`.
+
 **CheckCommand_Run_InvalidInputOrOptions_ExitsOneWithMessage**: A missing input, two inputs, the profile `pci-dss`, a
 blank profile value, a policy with a wrong schema, a missing file, `--fail-on info` and a missing package each exit with
 1 and the reason (`check requires one input`, SBM7306 for both profiles, SBM7305, SBM1001,

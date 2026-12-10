@@ -4,6 +4,8 @@
        with no NuGet identity (decision D28) -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <!-- Only set by the tests that check a custom AssemblyName of a bundled project -->
+    <AssemblyName Condition="'$(SampleCoreAssemblyName)' != ''">$(SampleCoreAssemblyName)</AssemblyName>
   </PropertyGroup>
 
 </Project>

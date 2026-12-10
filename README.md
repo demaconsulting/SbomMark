@@ -20,8 +20,9 @@
 SbomMark generates CycloneDX and SPDX software bills of materials (SBOMs) during .NET builds and embeds them in NuGet
 packages and installers. A core library, an MSBuild extension and a command-line tool share one engine.
 
-> **Early development.** The core library loads and saves CycloneDX and SPDX SBOMs, but SBOM generation is not
-> implemented yet. The features below marked *planned* are the agreed direction, not current behavior.
+> **Early development.** SBOM generation, embedding in a package, the dependency report and the third-party notices work
+> in the library, the tool and the MSBuild extension. Installer support and other items on the roadmap are planned, not
+> current behavior.
 
 The diagram below is a placeholder workflow diagram: replace its TODO boxes (in `docs/images/workflow.svg`,
 then re-render `docs/images/workflow.png`) to show how users prepare inputs, run your tool, get its outputs,

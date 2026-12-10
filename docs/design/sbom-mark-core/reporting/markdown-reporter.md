@@ -8,9 +8,10 @@
 notices (decision D25). Its single responsibility is to turn the components, the dependency graph and the license
 data of a model into deterministic Markdown that can be included in a larger document.
 
-The unit is in `MarkdownReporter.cs`. Two helpers belong to it: `ReportGraph` (in `ReportGraph.cs`) answers the
-questions that the reports ask of the graph, and `StandardLicenseTexts` (in `StandardLicenseTexts.cs`, with the
-embedded resources `license-texts/*.txt`) supplies the standard license texts.
+The unit is in `MarkdownReporter.cs`. Three helpers belong to it: `ReportGraph` (in `ReportGraph.cs`) answers the
+questions that the reports ask of the graph, `StandardLicenseTexts` (in `StandardLicenseTexts.cs`, with the
+embedded resources `license-texts/*.txt`) supplies the standard license texts, and `MarkdownText` (in `MarkdownText.cs`)
+turns untrusted text into inert Markdown (see *Untrusted Text*).
 
 #### Data Model
 
@@ -52,7 +53,7 @@ and, with `ThirdPartyOnly`, when it is not first-party. Each section is a table 
 License, Supplier and Purl, or one table per group when `GroupBy` is license or supplier (a group heading is one level
 below the section heading). Rows are ordered by name, then version, then key, and groups by their key, in ordinal order.
 The license shown is the concluded license when there is one, else the declared license. A missing value is a dash, and
-a `|` in a cell is escaped.
+every text of the model is rendered by `MarkdownText` (see *Untrusted Text*).
 
 **WriteThirdPartyNotices**: Renders the notices.
 
@@ -74,6 +75,30 @@ below 6 are rendered at 6.
 
 **Finish**: Ends a document with exactly one line feed. All output uses LF line endings and no clock or culture
 dependent text, so identical input gives identical output.
+
+#### Untrusted Text
+
+The report and the notices are built from an SBOM or a package that a third party wrote, so every text that comes from
+the model (the titles that a caller passes, component names, versions, suppliers, licenses, copyright texts, license
+identifiers and purls) is untrusted, and no such text is written as Markdown. `MarkdownText` is the single routine that
+does it, and it is also compiled into the command-line tool (as a linked source file, because the tool uses only the
+public API of the core library) for the check report:
+
+- **`Inline`** renders text for a table cell, a heading or running text. Every run of whitespace and control characters,
+  line breaks included, becomes one space, so the text can never start a new line. The characters `\`, `` ` ``, `*`,
+  `_`, `[`, `]`, `<`, `>`, `|`, `&`, `~` and `@` are backslash-escaped, so no emphasis, code, link, image, raw HTML,
+  entity or table break can start. A word that would start a block at the beginning of a line (the line wrapper can put
+  any word there) is neutralized: a word that starts with `#`, a word made only of `-`, `+` or `=`, and an ordered-list
+  marker such as `1.`. `://` and `www.` are broken so that renderers do not auto-link bare addresses.
+- **`CodeSpan`** renders text in a code span whose delimiter is longer than any run of backticks in the text (the
+  CommonMark rule, as for `Fenced`), padded when the text starts or ends with a backtick, and with `|` escaped inside a
+  table cell. A missing value is a dash.
+- **`Autolink`** renders a URL as `<url>` only for an absolute `http` or `https` URL without whitespace or control
+  characters, in its normalized form; any other URL (`javascript:`, `data:`, `file:`, a relative address) is rendered
+  as `Inline` text. The report writes no other link.
+- **`Heading`** renders a heading line with the title as `Inline` text and the depth limited to 1 to 6.
+
+Text blocks (a license text or a `NOTICE`) stay in a fenced code block with the longest-fence rule of `Fenced`.
 
 #### Error Handling
 

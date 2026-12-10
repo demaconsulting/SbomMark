@@ -15,6 +15,9 @@ which reads the files of a package folder whose names come from untrusted data (
 helper `FileAccessReport` (in `FileAccessReport.cs`), which collects the folders that were read with reduced
 guarantees for the SBM3018 diagnostic.
 
+`PackageFolderTrust` (in `PackageFolderTrust.cs`) is the fourth helper: it decides which package folders may be read
+(see *Trusted Package Folders*).
+
 #### Data Model
 
 **PackageMetadata**: `sealed record` — `Directory` (the package folder), `Nuspec` (the parsed nuspec, or null when it is
@@ -32,7 +35,8 @@ Both types are immutable after construction. The resolver is stateless and threa
 
 **Resolve**: Resolves the metadata of a package library.
 
-- *Parameters*: `IReadOnlyList<string> packageFolders` — the folders named in the assets file; `AssetsLibrary library`.
+- *Parameters*: `IReadOnlyList<string> packageFolders` — the package folders that may be read, that is, the folders of
+  the assets file that `PackageFolderTrust` accepted (see *Trusted Package Folders*); `AssetsLibrary library`.
 - *Returns*: `PackageMetadata?` — null when no folder holds the package.
 - *Preconditions*: None.
 - *Postconditions*: Nothing is written.
@@ -90,6 +94,30 @@ information diagnostic per generation, SBM3018, which names the folders. The red
 so a link, an escape or a hard link is still refused in it; only the race and file-system guarantees that a non-local
 file system cannot give are lost. The threat that the scope addresses is a malicious path in the assets file or the
 package data, not an attacker who races the build.
+
+#### Trusted Package Folders
+
+The `packageFolders` of `project.assets.json` are restore output, which a crafted or tampered file can point at any
+local folder, and a package folder is the root of every read of its packages (`ConfinedFiles` confines only the relative
+suffix below the root). So the assets file does not choose the roots. `PackageFolderTrust` works from the NuGet
+configuration of the build instead:
+
+- **`TrustedFolders`** collects the trusted folders of a run: the folders that the caller passes
+  (`SbomGenerationOptions.PackageFolders`; MSBuild passes `NuGetPackageFolders` and `NuGetPackageRoot`, which hold the
+  global packages folder, with the effect of `NUGET_PACKAGES` and a configured `globalPackagesFolder`, and the
+  configured fallback folders; the tool takes `--package-folder`), the folder of the `NUGET_PACKAGES` environment
+  variable, and the default global packages folder of the user (`~/.nuget/packages`). They are normalized to full paths
+  without a trailing separator.
+- **`Select`** keeps a folder of the assets file only when it is the same folder as a trusted one (comparison by the
+  full path, ignoring the letter case except on Linux), and then uses the trusted spelling. A subfolder or a parent of a
+  trusted folder is not trusted. Any other folder is skipped and reported once per run as the warning SBM3021, which
+  names it; the packages that it would have held are then not found (SBM3003).
+- **Opt-in**: `SbomGenerationOptions.TrustAssetsPackageFolders` (tool: `--trust-assets-package-folders`; MSBuild:
+  `SbomMarkTrustAssetsPackageFolders`) trusts the folders of the assets file as they are, for an assets file that the
+  caller controls. It is off by default.
+
+A warning and not an error is raised because the SBOM remains correct and complete for what it does read, and the
+unresolved packages are already flagged (SBM3003); a build that treats warnings as errors still fails.
 
 #### Error Handling
 

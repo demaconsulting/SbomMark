@@ -91,11 +91,11 @@ report) and `--notices-depth`.
 **Folders.** `--folder <dir>` describes a folder of files instead of a package, such as the output of `dotnet publish`
 ([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named
 `<name>.<version>.cdx.json` and `.spdx.json`. Every file of the folder is hashed, and the components come from the
-`*.deps.json` files in it: packages with their package hash, project references as first-party components, and each
-file attributed to the component that contributes it. A deps file records no license or supplier, so add them with
+`*.deps.json` files in it: packages with their package hash, project references as first-party components, and each file
+attributed to the component that contributes it. A deps file records no license or supplier, so add them with
 `--decoration`. Links in the folder are not followed. `--embed` and the options of a package (`--assets`,
-`--expected-name`, `--expected-version`, `--published-project`) do not apply to a folder, and `--nupkg` and `--folder`
-cannot be combined.
+`--expected-name`, `--expected-version`, `--published-project`, `--package-folder`) do not apply to a folder, and
+`--nupkg` and `--folder` cannot be combined.
 
 **Subject.** `--kind` (library, application, framework, container, file,
 or other), `--supplier`, `--author`, `--author-url`, `--author-email`,
@@ -107,7 +107,14 @@ that are published as packages in the same release.
 `--build-dependencies include|exclude` (default `include`) records or
 leaves out build-time and development-only packages.
 `--conclude-from-declared` copies the declared license of a third-party
-package to its concluded license.
+package to its concluded license. `--assembly-name <name>` (repeatable)
+names an output assembly whose name differs from the package id (no
+`SBM3016`).
+
+**Package folders.** Package files are read only from `--package-folder
+<folder>` (repeatable; MSBuild passes them), `NUGET_PACKAGES` and
+`~/.nuget/packages`. A folder that only `project.assets.json` names is
+skipped with `SBM3021`; `--trust-assets-package-folders` trusts it.
 
 **Decoration.** `--decoration <file>` applies a decoration file to the
 generated document, to add what the build cannot know, such as a bundled

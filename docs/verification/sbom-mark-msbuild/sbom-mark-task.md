@@ -62,6 +62,11 @@ that logged an error does not get a second. This scenario is tested by
 fixed order, with the formats as `all` and the supplier without its prefix. This scenario is tested by
 `SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions`.
 
+**SbomMarkWriteSettings_BuildArguments_TrustAssetsPackageFolders_MapsToFlag**: The trust option of the package folders
+maps to `--trust-assets-package-folders`; the package folders and the assembly name of the all-settings scenario map to
+`--package-folder` (each folder once) and `--assembly-name`. This scenario is tested by
+`SbomMarkWriteSettings_BuildArguments_TrustAssetsPackageFolders_MapsToFlag`.
+
 **SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions**: The conformance profiles, the
 decoration file and each variable map to `--conformance`, `--decoration` and `--variable`, and an empty variable entry
 is dropped. This scenario is tested by

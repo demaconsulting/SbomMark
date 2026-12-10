@@ -190,7 +190,7 @@ public class CommandsSubsystemTests
         // Arrange: the fixture package
         using var folder = new TestFolder();
         var fixture = GenerationFixture.Create(folder.Path);
-        string[] embed = ["generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--timestamp", GenerationFixture.Timestamp, "--embed"];
+        string[] embed = ["generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp, "--embed"];
 
         // Act: embed into the package, then try again into a signed copy of it
         var embedded = InProcessTool.Run(out var stdout, out _, embed);

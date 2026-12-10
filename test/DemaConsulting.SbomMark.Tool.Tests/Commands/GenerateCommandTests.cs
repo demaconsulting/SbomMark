@@ -114,6 +114,75 @@ public class GenerateCommandTests
     }
 
     /// <summary>
+    ///     Test that the package folder of the assets file is read only when it is a package folder of the NuGet
+    ///     configuration: without --package-folder it is refused with SBM3021, with it, or with
+    ///     --trust-assets-package-folders, the packages are found.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_PackageFolderOptions_TrustOnlyConfiguredFolders()
+    {
+        // Arrange: the fixture, whose assets file names its package folder
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+
+        // Act: no folder, the configured folder, and the opt-in
+        CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var untrusted,
+            "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--output", folder.Combine("a"), "--timestamp", GenerationFixture.Timestamp);
+        CommandRunner.Run(
+            GenerateCommand.Run, folder, out var configured, fixture.GenerateArguments(folder.Combine("b")));
+        CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var trusted,
+            "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--output", folder.Combine("c"), "--timestamp", GenerationFixture.Timestamp,
+            "--trust-assets-package-folders");
+
+        // Assert: the warning names the folder, and the packages are not found; the other two runs have neither
+        Assert.Contains("SBM3021", untrusted, StringComparison.Ordinal);
+        Assert.Contains("SBM3003", untrusted, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3021", configured, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3003", configured, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3021", trusted, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3003", trusted, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that --assembly-name names an output assembly of the packaged project, so its binary is not reported
+    ///     as unattributed (SBM3016).
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_AssemblyName_OwnBinaryNotReported()
+    {
+        // Arrange: a package with a binary named after neither the package id nor the project
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var package = folder.Combine("Custom.1.0.0.nupkg");
+        using (var archive = System.IO.Compression.ZipFile.Open(package, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            GenerationFixture.AddEntry(
+                archive,
+                "Fixture.Lib.nuspec",
+                System.Text.Encoding.UTF8.GetBytes(
+                    "<?xml version=\"1.0\"?><package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\"><metadata>" +
+                    "<id>Fixture.Lib</id><version>1.0.0</version><authors>A</authors><license type=\"expression\">MIT</license></metadata></package>"));
+            GenerationFixture.AddEntry(archive, "lib/net10.0/Custom.Name.dll", [(byte)'M', (byte)'Z', .. new byte[62]]);
+        }
+
+        string[] common = ["generate", "--nupkg", package, "--assets", fixture.AssetsArgument, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp];
+
+        // Act: without and with the assembly name
+        CommandRunner.Run(GenerateCommand.Run, folder, out var without, [.. common, "--output", folder.Combine("a")]);
+        CommandRunner.Run(GenerateCommand.Run, folder, out var with, [.. common, "--output", folder.Combine("b"), "--assembly-name", "Custom.Name"]);
+
+        // Assert
+        Assert.Contains("SBM3016", without, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3016", with, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that two runs with the same inputs and a fixed time stamp write identical files.
     /// </summary>
     [Fact]

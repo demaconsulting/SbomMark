@@ -786,6 +786,7 @@ public class ContextTests
         var result = SbomGenerator.Generate(new SbomGenerationOptions
         {
             PackagePath = fixture.Package,
+            PackageFolders = [fixture.PackagesFolder],
             Assets = [new SbomAssetsBinding { Path = fixture.Assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = GenerationFixture.Timestamp
         });

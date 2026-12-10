@@ -274,6 +274,7 @@ internal sealed record GenerationFixture(string Package, string Assets, string P
         "generate",
         "--nupkg", Package,
         "--assets", AssetsArgument,
+        "--package-folder", PackagesFolder,
         "--output", outputFolder,
         "--timestamp", Timestamp,
         .. extra

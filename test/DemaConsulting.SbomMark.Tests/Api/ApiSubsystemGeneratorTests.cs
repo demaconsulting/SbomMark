@@ -41,6 +41,7 @@ public class ApiSubsystemGeneratorTests
         var options = new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"], RuntimeIdentifier = null }],
             Timestamp = GenerationScenarios.Timestamp,
             SubjectKind = "library",

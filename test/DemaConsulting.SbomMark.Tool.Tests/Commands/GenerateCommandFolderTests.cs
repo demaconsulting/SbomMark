@@ -88,6 +88,8 @@ public class GenerateCommandFolderTests
         AssertRejected(folder, "--folder requires --subject-name", "generate", "--folder", publish, "--subject-name", "MyApp");
         AssertRejected(folder, "--embed applies only with --nupkg", [.. FolderArguments(publish), "--embed"]);
         AssertRejected(folder, "--assets applies only with --nupkg", [.. FolderArguments(publish), "--assets", fixture.AssetsArgument]);
+        AssertRejected(folder, "--package-folder applies only with --nupkg", [.. FolderArguments(publish), "--package-folder", fixture.PackagesFolder]);
+        AssertRejected(folder, "--trust-assets-package-folders applies only with --nupkg", [.. FolderArguments(publish), "--trust-assets-package-folders"]);
         AssertRejected(folder, "--subject-name applies only with --folder", "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--subject-name", "X");
     }
 

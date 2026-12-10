@@ -116,3 +116,12 @@ the reason. This scenario is tested by `GenerateCommand_Run_FolderOptionMisuse_R
 
 **GenerateCommand_Run_MissingFolder_ErrorSbm3007**: A folder that does not exist gives SBM3007, exit code 1 and no
 output folder. This scenario is tested by `GenerateCommand_Run_MissingFolder_ErrorSbm3007`.
+
+**GenerateCommand_Run_PackageFolderOptions_TrustOnlyConfiguredFolders**: without `--package-folder` the package folder
+of the assets file is refused (`SBM3021`, then `SBM3003`); with `--package-folder`, or with
+`--trust-assets-package-folders`, the packages are found and neither code is printed. This scenario is tested by
+`GenerateCommand_Run_PackageFolderOptions_TrustOnlyConfiguredFolders`.
+
+**GenerateCommand_Run_AssemblyName_OwnBinaryNotReported**: a package whose binary is named `Custom.Name.dll` gives
+`SBM3016` without `--assembly-name Custom.Name` and not with it. This scenario is tested by
+`GenerateCommand_Run_AssemblyName_OwnBinaryNotReported`.

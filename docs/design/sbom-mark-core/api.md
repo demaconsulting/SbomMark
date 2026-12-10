@@ -328,6 +328,8 @@ The generation codes (3xxx):
   names the folders [D12].
 - **SBM3019** (warning) *(PR 9)*: a `*.deps.json` file of a folder could not be read; its components are missing.
 - **SBM3020** (warning) *(PR 9)*: links in a folder were not followed and are not part of the payload.
+- **SBM3021** (warning): a package folder named only by the assets file is not one of the package folders of the NuGet
+  configuration of the build, so it was skipped and its packages were not read [D12].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

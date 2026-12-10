@@ -53,6 +53,18 @@ sections:
                   - GenerateCommand_Run_DecorationWithVariable_AppliedToSbom
                   - GenerateCommand_Run_InvalidDecoration_ReportsErrorAndWritesNothing
 
+              - id: SbomMarkTool-GenerateCommand-PackageInputs
+                title: >-
+                  The GenerateCommand class shall pass --package-folder (the NuGet package folders),
+                  --trust-assets-package-folders and --assembly-name to the generator, so that only the configured
+                  package folders are read and an assembly with a custom name is attributed to the package.
+                justification: |
+                  The package folders and the assembly names of the build are known to the build and not to the assets
+                  file, which is untrusted (see the Generation design).
+                tests:
+                  - GenerateCommand_Run_PackageFolderOptions_TrustOnlyConfiguredFolders
+                  - GenerateCommand_Run_AssemblyName_OwnBinaryNotReported
+
               - id: SbomMarkTool-GenerateCommand-Embed
                 title: >-
                   The GenerateCommand class shall, with --embed, embed the SBOMs of the requested formats (and with

@@ -54,7 +54,8 @@ The steps are:
 6. Add every file as contained by the component that contributes it (the paths that the deps file gives, relative to the
    folder of the deps file), else by the subject.
 7. Report each binary that no component contains and that is not an assembly of the folder's own projects (the subject,
-   the application of a deps file and its project libraries) as SBM3016, the rule of decision D6.
+   the application of a deps file, its project libraries and the assembly names that the caller passes, a custom
+   `AssemblyName`) as SBM3016, the rule of decision D6.
 
 #### Interactions
 
@@ -64,6 +65,10 @@ The steps are:
 
 #### Design Decisions
 
+- A deps file is untrusted data like an assets file, so the engine uses it only as data: it reads no package folder (see
+  *PackageMetadataResolver Design*, *Trusted Package Folders*, which does not apply here) and no path that the file
+  names, only the files that it enumerated itself, links excluded. The names that it takes from the file reach the
+  Markdown documents through the escaping of `MarkdownText`.
 - A deps file records no license, supplier or description, and the engine does not look into the global package folder:
   the result would depend on the machine. The components keep NOASSERTION, which the conformance warnings show, and a
   decoration supplies the rest.

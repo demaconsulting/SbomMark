@@ -22,6 +22,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using DemaConsulting.SbomMark.Reporting;
 using DemaConsulting.SbomMark.Tool.Cli;
 using DemaConsulting.SbomMark.Tool.Utilities;
 
@@ -160,9 +161,9 @@ internal static class CheckCommand
     {
         var text = new StringBuilder();
         text.Append(new string('#', depth)).Append(" SBOM check report\n\n");
-        text.Append("- Input: `").Append(Path.GetFileName(input)).Append("`\n");
-        text.Append("- Profiles: ").Append(profiles.Count == 0 ? "none" : string.Join(", ", profiles.Select(p => $"`{p}`"))).Append('\n');
-        text.Append("- License policy: ").Append(policy == null ? "none" : $"`{Path.GetFileName(policy)}`").Append("\n\n");
+        text.Append("- Input: ").Append(MarkdownText.CodeSpan(Path.GetFileName(input))).Append('\n');
+        text.Append("- Profiles: ").Append(profiles.Count == 0 ? "none" : string.Join(", ", profiles.Select(p => MarkdownText.CodeSpan(p)))).Append('\n');
+        text.Append("- License policy: ").Append(policy == null ? "none" : MarkdownText.CodeSpan(Path.GetFileName(policy))).Append("\n\n");
         if (findings.Count == 0)
         {
             return text.Append("No findings.\n").ToString();
@@ -172,9 +173,9 @@ internal static class CheckCommand
         foreach (var finding in findings)
         {
             text.Append("| ").Append(finding.Severity.ToString().ToLowerInvariant())
-                .Append(" | ").Append(finding.Code)
+                .Append(" | ").Append(Cell(finding.Code))
                 .Append(" | ").Append(Cell(finding.Message))
-                .Append(" | ").Append(Cell(finding.Clause ?? string.Empty))
+                .Append(" | ").Append(Cell(finding.Clause))
                 .Append(" |\n");
         }
 
@@ -244,10 +245,9 @@ internal static class CheckCommand
         };
 
     /// <summary>
-    ///     Escapes a text for a Markdown table cell.
+    ///     Renders untrusted text for a Markdown table cell.
     /// </summary>
-    /// <param name="text">The text.</param>
-    /// <returns>The text on one line without a pipe that would end the cell.</returns>
-    private static string Cell(string text) =>
-        text.Replace("|", "\\|", StringComparison.Ordinal).Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
+    /// <param name="text">The text, or null.</param>
+    /// <returns>The escaped text on one line, or a dash when it is empty.</returns>
+    private static string Cell(string? text) => MarkdownText.Inline(text) is { Length: > 0 } cell ? cell : "-";
 }

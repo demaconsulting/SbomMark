@@ -51,3 +51,24 @@ with exactly one line feed, and are identical when rendered twice. This scenario
 **StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder**: The texts of MIT, Apache-2.0,
 BSD-2-Clause, BSD-3-Clause and ISC are found and hold no copyright placeholder line, and an unknown identifier gives
 null. This scenario is tested by `StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder`.
+
+**MarkdownText_Inline_Metacharacters_AreEscaped** and the other `MarkdownText_*` scenarios: The helper `MarkdownText`
+escapes pipes, backticks, brackets, angle brackets, emphasis characters, ampersands and backslashes; collapses line
+breaks and control characters to spaces; neutralizes the words that start a block (`#`, `-`, `---`, `1.`); keeps
+ordinary versions, license expressions and names unchanged; breaks bare addresses; builds a code span that backticks
+cannot terminate; links only absolute `http` and `https` addresses; and renders a heading as one line. These scenarios
+are tested by `MarkdownText_Inline_Metacharacters_AreEscaped`, `MarkdownText_Inline_Newlines_CollapseToOneLine`,
+`MarkdownText_Inline_NullOrBlank_Empty`, `MarkdownText_Inline_BlockStartWords_AreNeutralized`,
+`MarkdownText_Inline_OrdinaryMetadata_Unchanged`, `MarkdownText_Inline_BareUrl_NotAutolinked`,
+`MarkdownText_CodeSpan_Backticks_CannotTerminate`, `MarkdownText_CodeSpan_TableCellAndMissing`,
+`MarkdownText_Autolink_OnlyWebAddressesBecomeLinks` and `MarkdownText_Heading_UntrustedTitle_StaysOneHeading`.
+
+**MarkdownReporter_Report_HostileMetadata_CannotInjectMarkdown**,
+**MarkdownReporter_Notices_HostileMetadata_CannotInjectMarkdown** and
+**MarkdownReporter_Report_HostileTitle_OneHeadingLine**: A foreign CycloneDX SBOM whose component name, version,
+supplier and copyright carry headings, list items, links, images, raw HTML and pipes gives a report (for every grouping)
+and notices with only the headings of the document, one list item per component, one table row per component and no
+unescaped brackets or angle brackets, and a title with line breaks and headings stays one heading line. These scenarios
+are tested by `MarkdownReporter_Report_HostileMetadata_CannotInjectMarkdown`,
+`MarkdownReporter_Notices_HostileMetadata_CannotInjectMarkdown` and
+`MarkdownReporter_Report_HostileTitle_OneHeadingLine`.
