@@ -19,8 +19,12 @@ N/A - standard test environment.
   identity purl in lowercase and one UUID shared by both identifiers.
 - A generated model with `RandomIdentity` gets a different version 4 UUID on every derivation.
 - A generated model without an artifact type is refused with `InvalidOperationException`.
-- A loaded model saved in its own family keeps its source identity; saved in the other family it gets a
-  deterministic derived identity.
+- A loaded model saved unchanged in its own family keeps its source identity; a modified or upgraded one is a revision:
+  CycloneDX keeps the serial number and increments the version, SPDX gets a namespace derived from the source
+  namespace and the revision digest, deterministically; saved in the other family it gets a deterministic derived
+  identity, which the digest changes when the model was modified.
+- The revision digest is the SHA-256 of the RFC 8785 canonical JSON: members are sorted, only the required characters
+  are escaped and numbers are in the ECMAScript layout.
 
 #### Test Scenarios
 
@@ -42,12 +46,33 @@ twice; both serial numbers carry the UUID version digit `4`, and they differ. Th
 `InvalidOperationException` is thrown. This scenario is tested by `SbomIdentity_ForGenerated_NoArtifactType_Throws`.
 
 **SbomIdentity_ForLoaded_SameFamily_KeepsSourceIdentity**: A loaded CycloneDX model with a serial number and version
-7 is derived for CycloneDX, and a loaded SPDX model with a namespace is derived for SPDX; the serial number, the
-version 7 and the namespace of the sources are kept. This scenario is tested by
-`SbomIdentity_ForLoaded_SameFamily_KeepsSourceIdentity`.
+7 is derived for CycloneDX 1.6, and a loaded SPDX model with a namespace is derived for SPDX 2.3, both unchanged since
+the load; the serial number, the version 7 and the namespace of the sources are kept, and neither is a revision. This
+scenario is tested by `SbomIdentity_ForLoaded_SameFamily_KeepsSourceIdentity`.
+
+**SbomIdentity_ForLoaded_CycloneDxRevision_IncrementsVersion**: A loaded CycloneDX 1.6 model with version 7 is changed
+after its load digest was taken, and a CycloneDX 1.5 model without a version is derived for 1.6; both keep the source
+serial number, the versions are 8 and 2, and both are revisions. This scenario is tested by
+`SbomIdentity_ForLoaded_CycloneDxRevision_IncrementsVersion`.
+
+**SbomIdentity_ForLoaded_SpdxRevision_NamespaceFromSourceAndDigest**: An SPDX 2.2 model is derived for 2.3 without a
+change, and an SPDX 2.3 model is edited; the edited namespace is `https://spdx.org/spdxdocs/App-1.0-` plus the version
+5 UUID of the revision name over the source namespace and the digest, deriving it twice gives equal identities, and
+the upgraded and the edited namespaces differ from each other and from the source namespace. This scenario is tested
+by `SbomIdentity_ForLoaded_SpdxRevision_NamespaceFromSourceAndDigest`.
 
 **SbomIdentity_ForLoaded_OtherFamily_DerivedDeterministically**: A loaded CycloneDX model is derived for SPDX and a
-loaded SPDX model is derived for CycloneDX twice; the SPDX namespace is
-`https://spdx.org/spdxdocs/App-1.0-` plus the source serial UUID, the CycloneDX serial number is `urn:uuid:` plus the
-version 5 UUID of `sbommark-source/1\n` and the source namespace, and the two CycloneDX derivations are equal. This
-scenario is tested by `SbomIdentity_ForLoaded_OtherFamily_DerivedDeterministically`.
+loaded SPDX model is derived for CycloneDX twice, then the SPDX model is modified and derived again; the SPDX
+namespace is `https://spdx.org/spdxdocs/App-1.0-` plus the source serial UUID, the CycloneDX serial number is
+`urn:uuid:` plus the version 5 UUID of `sbommark-source/1\n` and the source namespace, the two unmodified CycloneDX
+derivations are equal, and the modified one has another serial number and version 1. This scenario is tested by
+`SbomIdentity_ForLoaded_OtherFamily_DerivedDeterministically`.
+
+**RevisionDigest_Canonicalize_Rfc8785Rules_Applied**: A JSON text with unsorted members, the escapes of RFC 8785
+section 3.2.2 and several number forms is canonicalized; the members are sorted, the numbers are in the ECMAScript
+layout and only the required characters are escaped. This scenario is tested by
+`RevisionDigest_Canonicalize_Rfc8785Rules_Applied`.
+
+**RevisionDigest_FormatNumber_EcmaScriptLayout**: Numbers with zeros, fractions and large and small exponents are
+formatted; the results are the ECMAScript layout of the same value. This scenario is tested by
+`RevisionDigest_FormatNumber_EcmaScriptLayout`.

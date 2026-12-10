@@ -1,7 +1,7 @@
 ---
 # Software Unit Requirements for the CycloneDxReader Unit
 #
-# The CycloneDxReader class reads CycloneDX 1.4 to 1.6 JSON into the neutral model.
+# The CycloneDxReader class reads CycloneDX 1.4 to 1.7 JSON into the neutral model.
 
 sections:
   - title: SbomMarkCore Requirements
@@ -41,10 +41,13 @@ sections:
 
               - id: SbomMarkCore-CycloneDxReader-Unmapped
                 title: >-
-                  The CycloneDxReader class shall count the source data that the model cannot represent per category.
+                  The CycloneDxReader class shall count the source data that the model cannot represent per category,
+                  and keep it in the extension bags of the document, the component or the file it belongs to.
                 justification: |
-                  The counts let every save report what it cannot write, so no data is dropped silently.
+                  The counts let every save in the other family report what it cannot write, and the bags let a save in
+                  the same family restore it, so no data is dropped silently (decision D21).
                 tests:
+                  - CycloneDxReader_Read_UnmappedData_KeptInExtensionBags
                   - CycloneDxReader_Read_Services_CountedUnmapped
                   - CycloneDxReader_Read_NullSections_NotCounted
 
@@ -65,3 +68,13 @@ sections:
                   - CycloneDxReader_Read_UnknownEnumeratedValue_ThrowsJsonException
                   - CycloneDxReader_Read_UnknownDocumentEnumeratedValue_ThrowsJsonException
                   - CycloneDxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic
+
+              - id: SbomMarkCore-CycloneDxReader-Version17
+                title: >-
+                  The CycloneDxReader class shall read CycloneDX 1.7 documents, and count the data that exists only in
+                  CycloneDX 1.7 (and the Streebog hashes) without keeping it in the extension bags.
+                justification: |
+                  Documents of dotnet-CycloneDX are CycloneDX 1.7 by default, and 1.7-only data cannot be written as
+                  1.6, so it is reported, not kept (decision D24).
+                tests:
+                  - CycloneDxReader_Read_Version17_Counts17OnlyData

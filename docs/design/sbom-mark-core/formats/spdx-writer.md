@@ -37,7 +37,17 @@ the files that could not be written, and the packages written with `filesAnalyze
 
 The steps are: assign the SPDXIDs, write the files (dropping those without SHA-1), write the packages with their file
 lists, write the document with its creation information and relationships, write the extracted-licensing entries of
-the license references used, report the unmapped source data with `FormatText.ReportUnmapped`, and serialize.
+the license references used, restore the extension bags (for a loaded SPDX document), report the unmapped source data
+with `FormatText.ReportUnmapped`, and serialize.
+
+For a loaded SPDX document the writer restores the bags (decision D21): a package, file or extracted license gets its
+bag members (the comment lines join the written comment lines, the license comments follow the provenance comment, the
+original attribution texts are written again while the notice text is still their join, `NONE` is written for a
+download location or home page that the model lacks, and `licenseInfoFromFiles` is written only for a package whose
+files are analyzed), the document gets its members and the creators that are no tool or
+actor, a relationship keeps its source type while `SpdxRelationshipTypes.Describes` says that the type still maps onto
+the kind and scope of the edge, and the residual relationships are written with the SPDXIDs of the model; one whose
+element is gone is dropped (SBM2016). The SPDX 2.2 members that SPDX 2.3 still has are kept as they are.
 
 ##### Document and creation information
 
@@ -169,7 +179,9 @@ undefined license reference.
 
 - **SBM2001**: relationship types of the source that the model cannot represent; the `relationship types` count of
   `UnmappedCounts`.
-- **SBM2006**: other source data that the model does not carry; one per `UnmappedCounts` category, with its count.
+- **SBM2006**: other source data that the model does not carry; one per `UnmappedCounts` category, with its count (for
+  a save in the source family only the `UnrestoredCategories`).
+- **SBM2016**: restored relationships whose element is gone; one per relationship.
 - **SBM2009**: source hash algorithms outside the neutral set; the `hash algorithms` count of `UnmappedCounts`.
 - **SBM2010**: originators after the first; the number of extra originators, naming the component.
 - **SBM2011**: files without SHA-1; one per file, naming its path.

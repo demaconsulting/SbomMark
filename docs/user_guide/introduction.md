@@ -270,15 +270,22 @@ duplicate references) are in `LoadDiagnostics`.
 
 ## Formats
 
-- **Read**: CycloneDX 1.4, 1.5 and 1.6 JSON, and SPDX 2.2 and 2.3 JSON.
+- **Read**: CycloneDX 1.4 to 1.7 JSON, and SPDX 2.2 and 2.3 JSON.
 - **Written**: CycloneDX 1.6 JSON and SPDX 2.3 JSON. Each format is written directly from the document's content, so
   both files of one document list the same components, versions, identifiers, hashes, licenses, suppliers,
   dependencies and completeness statements; no format is converted into the other.
 - **Detection**: the format and version are detected from the content, never from the file name, so a misnamed file
   still loads.
 - **Not supported**: CycloneDX 1.3 and earlier, SPDX 2.1 and earlier, and SPDX 3.0 are rejected with SBM1004, which
-  names the detected format and version. CycloneDX 1.7 is not read yet either: it is rejected with SBM1004 until a
-  later release adds it.
+  names the detected format and version.
+- **Round trip**: a loaded document that is saved in its own format keeps the data that the library does not
+  interpret (services, vulnerabilities, annotations, pedigree, properties, relationship types and similar). A save in
+  the other format reports what that format cannot carry.
+- **Revisions**: saving a loaded document unchanged, in its own format and version, keeps its identity (the CycloneDX
+  serial number and version, or the SPDX namespace). A modified document, and a document of another version (SPDX 2.2
+  as 2.3, CycloneDX 1.4, 1.5 and 1.7 as 1.6), is a revision: CycloneDX keeps the serial number and increments the
+  version, and SPDX gets a new namespace that depends on the content. A CycloneDX signature is removed from a revised
+  document (SBM2017). CycloneDX 1.7 data that 1.6 cannot hold is reported (SBM2006).
 - **SPDX 2.3 and BSI**: SPDX 2.3 does not meet BSI TR-03183-2, which requires SPDX 3.0.1 or later. Use the CycloneDX
   output where BSI TR-03183-2 conformance is needed.
 
@@ -292,18 +299,18 @@ parentheses. A load that fails throws an `SbomException` whose `Diagnostics` hol
   not an SBOM, or the format or version is not supported.
 - **SBM1101, SBM1102 and SBM1104** (warnings, in `LoadDiagnostics`): dangling references were dropped, duplicate
   element references were renamed, or invalid license expressions were replaced by `NOASSERTION`.
-- **SBM1103 and SBM1105** (information, returned by `Save`): an SPDX 2.2 source was written as SPDX 2.3, or a
-  CycloneDX 1.4 or 1.5 source was written as CycloneDX 1.6.
-- **SBM2001 to SBM2015 and SBM2018** (warnings, returned by `Save`): one warning per kind of data that the target
+- **SBM1103, SBM1105 and SBM1106** (information, returned by `Save`): an SPDX 2.2 source was written as SPDX 2.3, or
+  a CycloneDX 1.4, 1.5 or 1.7 source was written as CycloneDX 1.6.
+- **SBM2001 to SBM2018** (warnings, returned by `Save`): one warning per kind of data that the target
   format cannot carry, with a count. Examples are relationship types (SBM2001), source data that the model does not
   carry (SBM2006), hash algorithms that the format does not support (SBM2009) and files without a SHA-1 in SPDX
-  (SBM2011).
+  (SBM2011). SBM2016 reports restored data whose element is gone, and SBM2017 a signature that a revision removed.
 - **SBM9001** (error): an internal error.
 
-**Unmapped data is reported, not restored yet**: data of a loaded SBOM that has no place in SbomMark's model (for
-example CycloneDX services or vulnerabilities, or SPDX annotations or snippets) is counted when the file is loaded and
-reported on every save as an SBM2006 warning per kind, with the count. Nothing is dropped silently, but the data is
-not written back yet, not even to the same format; a later release keeps such data and restores it.
+**Unmapped data is restored in the same format**: data of a loaded SBOM that has no place in SbomMark's model (for
+example CycloneDX services or vulnerabilities, or SPDX annotations or snippets) is kept with its element and written
+back when the document is saved in its own format. A save in the other format cannot carry it and reports each kind as
+an SBM2006 warning, with the count. Nothing is dropped silently.
 
 ## Deterministic Output
 

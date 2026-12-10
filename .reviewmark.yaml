@@ -201,6 +201,7 @@ reviews:
       - "docs/design/sbom-mark-core/model/sbom-model.md"
       - "docs/verification/sbom-mark-core/model/sbom-model.md"
       - "src/DemaConsulting.SbomMark/Model/SbomModel.cs"
+      - "src/DemaConsulting.SbomMark/Model/ExtensionBag.cs"
       - "src/DemaConsulting.SbomMark/Model/Component.cs"
       - "src/DemaConsulting.SbomMark/Model/ElementKinds.cs"
       - "src/DemaConsulting.SbomMark/Model/Completeness.cs"
@@ -280,6 +281,7 @@ reviews:
       - "docs/design/sbom-mark-core/model/sbom-identity.md"
       - "docs/verification/sbom-mark-core/model/sbom-identity.md"
       - "src/DemaConsulting.SbomMark/Model/SbomIdentity.cs"
+      - "src/DemaConsulting.SbomMark/Model/RevisionDigest.cs"
       - "test/DemaConsulting.SbomMark.Tests/Model/SbomIdentityTests.cs"
 
   - id: SbomMarkCore-Model-ModelOrdering

@@ -28,7 +28,8 @@ sections:
                   The SpdxReader class shall read CONTAINS and CONTAINED_BY as contains, the dependency relationship
                   types as depends-on with the runtime, development or build scope, DEPENDS_ON NONE as known-empty and
                   DEPENDS_ON NOASSERTION as unknown or incomplete, and the dependencies of the other elements of a
-                  document with such statements as complete.
+                  document with such statements as complete; and keep the source type of a relationship whose type
+                  differs from the type that the writer derives.
                 justification: |
                   SPDX relationship types map onto the model scopes (decision D6) and completeness states (decision D20,
                   SPDX clause 11.1 known unknowns).
@@ -51,10 +52,13 @@ sections:
               - id: SbomMarkCore-SpdxReader-Unmapped
                 title: >-
                   The SpdxReader class shall count the source data that the model cannot represent per category,
-                  including annotations, unsupported checksum algorithms and other relationship types.
+                  including annotations, unsupported checksum algorithms and other relationship types, and keep it in
+                  the extension bags of the document, the package or the file it belongs to.
                 justification: |
-                  The counts let every save report what it cannot write, so no data is dropped silently.
+                  The counts let every save in the other family report what it cannot write, and the bags let a save in
+                  the same family restore it, so no data is dropped silently (decision D21).
                 tests:
+                  - SpdxReader_Read_UnmappedData_KeptInExtensionBags
                   - SpdxReader_Read_Annotations_CountedUnmapped
                   - SpdxReader_Read_Spdx22Reviews_CountedUnmapped
 

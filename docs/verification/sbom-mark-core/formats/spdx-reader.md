@@ -22,6 +22,9 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
 
 #### Acceptance Criteria
 
+- The data that the model has no field for is kept in the extension bags of the document, the package and the file,
+  including the relationships that the model cannot hold, and a relationship keeps its source type when it differs
+  from the derived type.
 - All unit tests pass with zero failures.
 - The described elements are the union of `documentDescribes`, `DESCRIBES` and `DESCRIBED_BY`.
 - Packages, files, creators, actors, purls, download locations, purposes, file types, file lists and extracted
@@ -114,3 +117,8 @@ read with a `JsonException`. This scenario is tested by `SpdxReader_Read_Unknown
 **SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic**: A document with unknown members at the top level, in the
 creation information and in a package is read; the package exists, and there are no diagnostics and no unmapped
 counts. This scenario is tested by `SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic`.
+
+**SpdxReader_Read_UnmappedData_KeptInExtensionBags**: An inline package with a summary, a free comment line and a
+SHA224 checksum, a `GENERATED_FROM` relationship and a document comment are read; the package bag holds `checksums`,
+`comment` and `summary`, the document bag holds `comment` and `relationships`, and no category is unrestored. This
+scenario is tested by `SpdxReader_Read_UnmappedData_KeptInExtensionBags`.

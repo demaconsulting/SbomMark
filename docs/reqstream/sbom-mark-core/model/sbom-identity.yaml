@@ -42,12 +42,36 @@ sections:
 
               - id: SbomMarkCore-SbomIdentity-Loaded
                 title: >-
-                  The SbomIdentity unit shall keep the source identity of a loaded document saved in its own format
-                  family, and derive a deterministic identity from the source identity when the document is saved in the
-                  other family.
+                  The SbomIdentity unit shall keep the source identity of a loaded document that is saved unchanged in
+                  its own format family and version, and derive a deterministic identity from the source identity (and
+                  from the revision digest when the document was modified) when it is saved in the other family.
                 justification: |
-                  Saving the same loaded document twice must give the same bytes; the revision identity of decision D21
-                  replaces this interim rule.
+                  Saving the same loaded document twice must give the same bytes, and different content must not share
+                  an identity (decision D21).
                 tests:
                   - SbomIdentity_ForLoaded_SameFamily_KeepsSourceIdentity
                   - SbomIdentity_ForLoaded_OtherFamily_DerivedDeterministically
+
+              - id: SbomMarkCore-SbomIdentity-Revision
+                title: >-
+                  The SbomIdentity unit shall treat a loaded document that is modified or version-upgraded as a revision
+                  when it is saved in its own format family: keep the CycloneDX serial number and increment the version,
+                  and derive the SPDX namespace from the source namespace and the revision digest.
+                justification: |
+                  CycloneDX versioning and SPDX clause 6.5 require a revised document to identify itself as a new
+                  revision, and the same edit must give the same identity (decision D21).
+                tests:
+                  - SbomIdentity_ForLoaded_CycloneDxRevision_IncrementsVersion
+                  - SbomIdentity_ForLoaded_SpdxRevision_NamespaceFromSourceAndDigest
+
+              - id: SbomMarkCore-SbomIdentity-RevisionDigest
+                title: >-
+                  The SbomIdentity unit shall compute the revision digest as the SHA-256 of the RFC 8785 canonical JSON
+                  of the projection of the model, which lists every neutral field and the extension payloads and leaves
+                  out the identity.
+                justification: |
+                  The digest must change with any content, including data the model does not interpret, and must not
+                  change with the identity or the way the JSON is written (decision D21).
+                tests:
+                  - RevisionDigest_Canonicalize_Rfc8785Rules_Applied
+                  - RevisionDigest_FormatNumber_EcmaScriptLayout

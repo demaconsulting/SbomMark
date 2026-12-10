@@ -72,3 +72,14 @@ sections:
                   - SpdxWriter_Write_FileWithoutSha1_WarnsSbm2011AndSbm2012
                   - SpdxWriter_Write_PlatformKind_WarnsSbm2018Other
                   - SpdxWriter_Write_UnsupportedHash_WarnsSbm2009
+
+              - id: SbomMarkCore-SpdxWriter-RestoreRelationships
+                title: >-
+                  The SpdxWriter class shall, for a loaded SPDX document, write the source type of a relationship while
+                  it still describes the edge, restore the relationships that the model cannot hold with their original
+                  type, drop the ones whose element is gone (SBM2016), and restore the data of the extension bags.
+                justification: |
+                  Several SPDX relationship types map onto one scope, so unchanged relationships must keep their type,
+                  and decorating a foreign SBOM must not strip untouched content (decision D21).
+                tests:
+                  - SpdxWriter_Write_RestoredData_RelationshipsCommentsAndNone

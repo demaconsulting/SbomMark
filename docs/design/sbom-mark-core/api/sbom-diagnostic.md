@@ -61,6 +61,7 @@ create them):
 - **SBM1103** (info): An SPDX 2.2 source was written as SPDX 2.3.
 - **SBM1104** (warning): Invalid license expressions were replaced by NOASSERTION.
 - **SBM1105** (info): A CycloneDX 1.4 or 1.5 source was written as CycloneDX 1.6.
+- **SBM1106** (info): A CycloneDX 1.7 source was written as CycloneDX 1.6.
 - **SBM2001** (warning): Relationship types that the model cannot represent were dropped.
 - **SBM2002** (warning): Relationship comments were dropped; CycloneDX has no field for them.
 - **SBM2003** (warning): Declared licenses were dropped under the CycloneDX one-expression rule; the concluded license
@@ -77,6 +78,8 @@ create them):
 - **SBM2013** (warning): Extra creating organizations were dropped; CycloneDX holds one.
 - **SBM2014** (warning): The creation comment was dropped; CycloneDX has no field for it.
 - **SBM2015** (warning): File types were dropped; CycloneDX has no field for them.
+- **SBM2016** (warning): Restored source data was dropped because the element it refers to is gone.
+- **SBM2017** (warning): A signature was removed because the document was modified.
 - **SBM2018** (warning): Component kinds that SPDX cannot represent were written as `primaryPackagePurpose` OTHER.
 - **SBM9001** (error): An internal error occurred.
 

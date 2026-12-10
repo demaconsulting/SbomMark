@@ -92,3 +92,28 @@ sections:
             tests:
               - ModelSubsystem_Canonicalize_NuGetIdCaseVariants_OneComponent
               - ModelSubsystem_Purl_GithubMixedCase_Lowercased
+
+          - id: SbomMarkCore-Model-ExtensionBag
+            title: >-
+              The Model subsystem shall carry the unmapped data of loaded elements so that it can be restored in the
+              same format family.
+            justification: |
+              Decorating a foreign SBOM must not strip content that the model does not represent.
+            children:
+              - SbomMarkCore-SbomModel-ExtensionBag
+            tests:
+              - ModelSubsystem_ExtensionBag_RemovedElement_BagDropped
+
+          - id: SbomMarkCore-Model-RevisionDigest
+            title: >-
+              The Model subsystem shall compute an unambiguous canonical digest (RFC 8785 JCS) of the content,
+              including the extension data.
+            justification: |
+              Deriving a new SPDX namespace for a revision needs a digest that changes whenever any content changes,
+              including content the model does not interpret. The rule follows decision D21 (see the Design
+              Decisions document).
+            children:
+              - SbomMarkCore-SbomIdentity-RevisionDigest
+              - SbomMarkCore-SbomIdentity-Revision
+            tests:
+              - ModelSubsystem_RevisionDigest_ExtensionChange_DigestChanges

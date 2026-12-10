@@ -36,3 +36,14 @@ sections:
                   - SbomModel_Relationship_DependsOnFile_Rejected
                   - SbomModel_Validate_DanglingReference_Reported
                   - SbomModel_ConcludedLicense_WithoutProvenance_Rejected
+
+              - id: SbomMarkCore-SbomModel-ExtensionBag
+                title: >-
+                  The SbomModel unit shall let the document, each component, each file and each extracted license carry
+                  an extension bag of the data of its loaded source that the model has no field for, keep the format
+                  family of the source with it, and let a clone of a bag be changed independently of the original.
+                justification: |
+                  A bag belongs to its element, so removing the element drops its data, and the same-format writer
+                  restores only the data of the elements that remain (decision D21).
+                tests:
+                  - SbomModel_ExtensionBag_Clone_IsIndependentDeepCopy

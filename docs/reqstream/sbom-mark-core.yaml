@@ -76,13 +76,13 @@ sections:
 
       - id: SbomMarkCore-System-ReadForeignSboms
         title: >-
-          The library shall load CycloneDX 1.4 to 1.6 JSON and SPDX 2.2 and 2.3 JSON, detecting the format from the
+          The library shall load CycloneDX 1.4 to 1.7 JSON and SPDX 2.2 and 2.3 JSON, detecting the format from the
           content.
         tags: [system]
         justification: |
           The report, check, verify and decorate operations work on SBOMs from other tools, including Microsoft's
           SPDX 2.2 manifests and the CycloneDX output of dotnet-CycloneDX. Format detection from the content follows
-          decision D24 (see the Design Decisions document); CycloneDX 1.7 input is added with the round-trip work.
+          decision D24 (see the Design Decisions document); dotnet-CycloneDX writes CycloneDX 1.7 by default.
         children:
           - SbomMarkCore-Api-DetectFormat
           - SbomMarkCore-Formats-ReadCycloneDx
@@ -90,7 +90,7 @@ sections:
           - SbomMarkCore-Formats-FormatAdapters
         tests:
           - SbomMarkCore_Load_MicrosoftSpdx22Manifest_Succeeds
-          - SbomMarkCore_Load_CycloneDx14To16_Succeeds
+          - SbomMarkCore_Load_CycloneDx14To17_Succeeds
           - SbomMarkCore_Load_SpdxToolDecoratedSbom_Succeeds
 
       - id: SbomMarkCore-System-RejectUnsupportedInput
@@ -121,6 +121,48 @@ sections:
         tests:
           - SbomMarkCore_Save_SpdxAnnotationsToCycloneDx_WarnsSbm2006
 
+      - id: SbomMarkCore-System-SameFormatRoundTrip
+        title: >-
+          When a loaded document is saved in its own format family, the library shall keep the data that the model
+          does not represent, as far as the target version allows.
+        tags: [system]
+        justification: |
+          Decorating a foreign SBOM must not strip untouched content.
+        children:
+          - SbomMarkCore-Model-ExtensionBag
+          - SbomMarkCore-Formats-KeepSourceRelationshipType
+        tests:
+          - SbomMarkCore_RoundTrip_CycloneDx16_PreservesServicesAndProperties
+          - SbomMarkCore_RoundTrip_Spdx23_PreservesAnnotationsAndRelationshipTypes
+          - SbomMarkCore_RoundTrip_MicrosoftSpdx22Manifest_KeepsEverySourceFact
+
+      - id: SbomMarkCore-System-RevisionIdentity
+        title: >-
+          When a loaded document is revised (decorated, version-upgraded, hash-added or otherwise changed), the
+          library shall keep the CycloneDX serial number and increment its version. It shall assign a new SPDX
+          document namespace that is derived deterministically from the source namespace and the revised content. It
+          shall keep the identity when the document is saved unchanged in its own format.
+        tags: [system]
+        justification: |
+          CycloneDX versioning semantics and SPDX 2.3 clause 6.5 define how a revised document identifies itself.
+          The identity rule follows decision D21 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Model-RevisionDigest
+          - SbomMarkCore-Formats-VersionUpgrades
+        tests:
+          - SbomMarkCore_Revise_Spdx_NewDeterministicNamespace
+          - SbomMarkCore_NoOpSave_KeepsIdentity
+          - SbomMarkCore_Revise_CycloneDx_VersionIncremented
+
+      - id: SbomMarkCore-System-InvalidateSignatures
+        title: >-
+          When a document with an embedded signature is revised, the library shall remove the signature and warn.
+        tags: [system]
+        justification: |
+          A signature over changed content is false evidence. The rule follows decision D21 (see the Design
+          Decisions document).
+        tests:
+          - SbomMarkCore_Revise_SignedCycloneDx_SignatureRemovedWithWarning
       - id: SbomMarkCore-System-Deterministic
         title: >-
           The library shall produce byte-identical SBOM files for identical inputs and timestamp on every supported

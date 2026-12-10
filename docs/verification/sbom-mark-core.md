@@ -56,6 +56,12 @@ and checks its target frameworks, its dependencies, its third-party notices, its
   in-process and with the official schema files in CI.
 - Every SPDX document written from the corpus and the foreign fixtures passes the SPDX 2.3 schema and semantic rules
   in-process, and `pyspdxtools` in CI.
+- A loaded document saved in its own format keeps the data that the model does not represent, with no dropped-data
+  warning; the Microsoft SPDX 2.2 manifest keeps every file, package, checksum, license statement and relationship.
+- An unchanged save keeps the identity and a signature; a modified or upgraded document is a revision (CycloneDX
+  serial number kept and version incremented, SPDX namespace derived deterministically from the source namespace and
+  the content), and a revision removes a signature with SBM2017.
+- A CycloneDX 1.7 document is saved as valid CycloneDX 1.6, with SBM1106 and a warning that counts the 1.7-only data.
 - Each validator log ends with `Summary: N documents checked, 0 failed`, and the negative controls are rejected.
 - The output matches the committed golden files byte for byte on every operating system and target framework, and the
   corpus written by each target framework is byte-identical.
@@ -87,12 +93,51 @@ concluded licenses, completeness and dependencies, and the files have the same h
 a subject, its 14 components, the author `DEMA Consulting` and a timestamp. This scenario is tested by
 `SbomMarkCore_Load_MicrosoftSpdx22Manifest_Succeeds`.
 
-**SbomMarkCore_Load_CycloneDx14To16_Succeeds**: The CycloneDX 1.4, 1.5 and 1.6 fixtures load as CycloneDX with their
-versions, a subject and components. This scenario is tested by `SbomMarkCore_Load_CycloneDx14To16_Succeeds`.
+**SbomMarkCore_Load_CycloneDx14To17_Succeeds**: The CycloneDX 1.4, 1.5, 1.6 and 1.7 fixtures load as CycloneDX with
+their versions, a subject and components. This scenario is tested by `SbomMarkCore_Load_CycloneDx14To17_Succeeds`.
 
 **SbomMarkCore_Load_SpdxToolDecoratedSbom_Succeeds**: The SpdxTool-decorated SBOM, which the official validator rejects
 as written, loads with its 6 components and saves as SPDX that satisfies the semantic rules. This scenario is tested
 by `SbomMarkCore_Load_SpdxToolDecoratedSbom_Succeeds`.
+
+**SbomMarkCore_RoundTrip_CycloneDx16_PreservesServicesAndProperties**: A CycloneDX 1.6 document with a service, a
+vulnerability, an annotation, document and component properties, external references, a pedigree, a `mime-type`
+member and a `provides` entry is loaded and saved as CycloneDX; the output holds all of it, no diagnostic is returned,
+and loading and saving the output again gives the same bytes. This scenario is tested by
+`SbomMarkCore_RoundTrip_CycloneDx16_PreservesServicesAndProperties`.
+
+**SbomMarkCore_RoundTrip_Spdx23_PreservesAnnotationsAndRelationshipTypes**: The annotated SPDX 2.3 document is loaded
+and saved as SPDX; its annotations are restored, every relationship of the source (including `DEV_DEPENDENCY_OF`,
+`BUILD_TOOL_OF` and `GENERATED_FROM`) is written with its type and direction, and no SBM2001, SBM2006 or SBM2009 warning
+is returned. This scenario is tested by `SbomMarkCore_RoundTrip_Spdx23_PreservesAnnotationsAndRelationshipTypes`.
+
+**SbomMarkCore_RoundTrip_MicrosoftSpdx22Manifest_KeepsEverySourceFact**: The Microsoft SBOM tool manifest of the
+ReqStream 2.0.0 package (SPDX 2.2) is loaded and saved as SPDX; the output is SPDX 2.3 with SBM1103 as the only
+diagnostic, and every file keeps its SPDXID, name, checksums, license statements and copyright, every package its
+identifiers, supplier and external references, and every relationship comes back. This scenario is tested by
+`SbomMarkCore_RoundTrip_MicrosoftSpdx22Manifest_KeepsEverySourceFact`.
+
+**SbomMarkCore_Revise_Spdx_NewDeterministicNamespace**: The Microsoft manifest is saved unchanged (an upgrade to 2.3)
+and with edits; every namespace differs from the source namespace, the same edit gives the same namespace, another edit
+another one, and the namespace has the form of a version 5 UUID under the default base. This scenario is tested by
+`SbomMarkCore_Revise_Spdx_NewDeterministicNamespace`.
+
+**SbomMarkCore_NoOpSave_KeepsIdentity**: An unchanged SPDX 2.3 document and an unchanged signed CycloneDX 1.6 document
+are saved in their own format; the namespace, the serial number, the version and the signature are kept, the documents
+are not modified, and no diagnostic is returned. This scenario is tested by `SbomMarkCore_NoOpSave_KeepsIdentity`.
+
+**SbomMarkCore_Revise_CycloneDx_VersionIncremented**: A modified CycloneDX 1.6 document and an unmodified CycloneDX 1.5
+document are saved as CycloneDX; both keep their serial number and the version is incremented. This scenario is tested
+by `SbomMarkCore_Revise_CycloneDx_VersionIncremented`.
+
+**SbomMarkCore_Revise_SignedCycloneDx_SignatureRemovedWithWarning**: A signed CycloneDX document is modified and saved;
+neither the document signature nor the component signature is written, and one SBM2017 warning counts two
+occurrences. This scenario is tested by `SbomMarkCore_Revise_SignedCycloneDx_SignatureRemovedWithWarning`.
+
+**SbomMarkCore_Save_CycloneDx17Source_Writes16AndReportsOnly17Data**: A CycloneDX 1.7 document with 1.7-only data is
+loaded and saved as CycloneDX; the output is 1.6 and valid against the official 1.6 schema, SBM1106, SBM2006 and SBM2009
+are returned, and none of the 1.7-only members is written while the other data is kept. This scenario is tested by
+`SbomMarkCore_Save_CycloneDx17Source_Writes16AndReportsOnly17Data`.
 
 **SbomMarkCore_Load_UnsupportedVersion_ReportsFormatAndVersion**: The CycloneDX 1.3, CycloneDX 1.7 and SPDX 3.0
 fixtures are rejected with an `SbomException` carrying one SBM1004 error whose message names the detected format and

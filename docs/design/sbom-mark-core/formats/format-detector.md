@@ -6,9 +6,8 @@
 
 `FormatDetector` decides the format family and version of an SBOM from its JSON content, never from the file name,
 because SBOM files are routinely misnamed [D24]. Its single responsibility is to accept the formats that the format
-registry has a reader for (CycloneDX 1.4, 1.5 and 1.6 and SPDX 2.2 and 2.3) and to reject everything else with an
-error diagnostic that names what was found. CycloneDX 1.7
-is rejected until PR 4 [D24].
+registry has a reader for (CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3) and to reject everything else with an error
+diagnostic that names what was found [D24].
 
 The unit is in `FormatDetector.cs`, which also holds the `DetectedFormat` record that carries the result to the
 readers.

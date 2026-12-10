@@ -12,6 +12,7 @@ The unit also holds the tightly coupled data types that the root is built from, 
 their own and change together:
 
 - `SbomModel.cs`: the document root `SbomModel`;
+- `ExtensionBag.cs`: `ExtensionBag`, the data of a loaded element that the model has no field for [D21];
 - `Component.cs`: `Component`, `FileEntry` and `Relationship`;
 - `ElementKinds.cs`: the enumerations `ComponentKind`, `FileKind`, `RelationshipKind`, `DependencyScope`,
   `PartyKind`, `ValueSource`, `LicenseProvenance`, `LifecyclePhase`, `ModelOrigin`, `ArtifactType` and `FormatFamily`;
@@ -48,11 +49,28 @@ thread-safe; `FormatId` and `Relationship` are immutable records. The model refe
 - `ExtractedLicenses`: `SortedDictionary<string, ExtractedLicense>` — the licenses that are not on the SPDX License
   List, by `LicenseRef-` identifier, in ordinal order.
 - `UnmappedCounts`: `SortedDictionary<string, int>` — the number of occurrences of source data that the model cannot
-  represent, by category name (for example `services` or `hash algorithms`), in ordinal order. It is the precursor of
-  the extension bag [D21]: the readers count unmapped data, and every save reports each non-empty category because
-  nothing is restored yet.
+  represent, by category name (for example `services` or `hash algorithms`), in ordinal order. It is the counting side
+  of the extension bag [D21]: the readers count unmapped data, and a save in the other family reports each non-empty
+  category.
+- `UnrestoredCategories`: `SortedSet<string>` — the categories of `UnmappedCounts` whose data no extension bag keeps;
+  a save in the source family reports only these.
+- `Extensions`: `ExtensionBag?` — the document-level data of the loaded source that the model has no field for, or
+  null.
+- `LoadDigest`: `string?` — the revision digest of the model when it was loaded, or null for a generated model. A
+  loaded model is modified when its current digest differs [D21].
 - `Subject` (derived): `Component?` — the component named by the first described key, or null when there is no
   described key or the first one names a file or nothing.
+
+**ExtensionBag** (the data of one loaded element that the model has no field for):
+
+- `Family`: `FormatFamily` — the format family of the source; a writer of another family ignores the bag.
+- `Members`: `SortedDictionary<string, string>` — the members by name in ordinal order; each value is compact JSON
+  text of the source format (a member that is only partly unmapped holds the array of the unmapped items).
+- `IsEmpty`, `Set(name, json)` and `Clone()` — whether the bag holds no member, setting a member, and a deep copy.
+
+A bag is held by the document (`SbomModel.Extensions`), a `Component`, a `FileEntry` and an `ExtractedLicense`
+(`Extensions`, null when there is nothing to keep), so removing the element drops the bag with it. Only the Formats
+subsystem interprets the JSON text.
 
 **Component**:
 
@@ -103,7 +121,10 @@ The version, supplier and manufacturer of a file are those of its container and 
 
 **Relationship** (immutable record): `From` (`string`), `Kind` (`RelationshipKind`: `Contains`, `DependsOn`),
 `Scope` (`DependencyScope?`: `Runtime`, `Development`, `Build`; null for *contains* and for *depends-on* of unknown
-scope) [D6], `To` (`string`) and `Comment` (`string?`). Records compare by value, so two identical edges are equal.
+scope) [D6], `To` (`string`), `Comment` (`string?`) and `SourceType` (`string?`, the SPDX relationship type of a loaded
+relationship when it differs from the type that the SPDX writer derives from the kind and scope, for example
+`BUILD_DEPENDENCY_OF`; a same-family save writes it again [D21]). Records compare by value, so two identical edges are
+equal.
 
 **Party**: `Kind` (`PartyKind`: `Organization`, `Person`; default `Organization`), `Name` (`string`; never empty in a
 canonical model), `Email` and `Url` (`string?`; BSI TR-03183-2 needs one of them for the SBOM creator and the component

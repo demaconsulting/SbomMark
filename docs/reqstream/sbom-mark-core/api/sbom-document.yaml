@@ -29,16 +29,18 @@ sections:
                 title: >-
                   The SbomDocument class shall save the document as CycloneDX 1.6 or SPDX 2.3 to a file path or a
                   stream, returning the coded diagnostics of the save, including an information diagnostic when an older
-                  source version is written as the current version.
+                  or newer source version is written as the current version, and determine from the revision digests,
+                  not from tracked calls, whether a loaded document was modified.
                 justification: |
                   The save is where data the target format cannot carry is dropped, so the diagnostics are returned to
-                  the caller, and an upgrade of the source version is made visible.
+                  the caller, and an upgrade of the source version is made visible (decision D21).
                 tests:
                   - SbomDocument_Save_SpdxToStream_WritesSpdx23
                   - SbomDocument_Save_ToPath_CreatesFile
                   - SbomDocument_Save_UndefinedFormat_ThrowsArgumentOutOfRange
                   - SbomDocument_Save_OlderSourceVersion_UpgradeInformation
                   - SbomDocument_Save_SpdxCreatorsZetaThenAlpha_ZetaIsCycloneDxManufacturer
+                  - SbomDocument_IsModified_ComparesRevisionDigests
 
               - id: SbomMarkCore-SbomDocument-View
                 title: >-

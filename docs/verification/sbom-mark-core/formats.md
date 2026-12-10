@@ -49,6 +49,12 @@ operating system of the CI build. No other setup is required.
 - The output of both writers has LF line endings, no byte order mark and exactly one final newline.
 - Each kind of dropped data gives exactly one warning with its count, with the expected set of codes per format.
 - Duplicate input references are reported (SBM1102), and written references are unique in both formats.
+- Loaded SPDX relationships keep their source type while it describes the edge, and relationships that the model cannot
+  hold are restored with their original type or dropped with SBM2016 when their element is gone.
+- An SPDX 2.2 source is saved as SPDX 2.3 with a new namespace and SBM1103; a CycloneDX 1.7 source is saved as 1.6 with
+  SBM1106 and one SBM2006 warning that counts the data that exists only in 1.7.
+- A save in the source family reports only the data that no extension bag restores; a save in the other family reports
+  every unmapped category.
 - Every readable version is read through the format registry and written back through the registry's writer of its
   family, whose output is detected as the writer's version and reads back with the same components.
 
@@ -150,3 +156,27 @@ unique, and the `bom-ref` values of all CycloneDX components are unique. This sc
 family and detected again; the output is detected as the writer's version (CycloneDX 1.6 or SPDX 2.3), and the reader
 of that version reads back the same number of components. This scenario is tested by
 `FormatsSubsystem_Registry_EveryReadableVersion_RoundTripsThroughWriter`.
+
+**FormatsSubsystem_SpdxRoundTrip_BuildToolOf_Preserved**: An SPDX document with `BUILD_TOOL_OF`,
+`BUILD_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` and `CONTAINED_BY` relationships is read and written in the same family;
+every relationship is written with its source type and direction and nothing is reported as SBM2001. After the scope of
+the build dependency is changed, the source type no longer describes the edge and `DEV_DEPENDENCY_OF` is written. This
+scenario is tested by `FormatsSubsystem_SpdxRoundTrip_BuildToolOf_Preserved`.
+
+**FormatsSubsystem_SpdxRoundTrip_RestoredRelationshipOfRemovedElement_Sbm2016**: An SPDX document with a
+`GENERATED_FROM` relationship is written unchanged and then without the package it refers to; the relationship is
+restored in the first output and dropped with an SBM2016 warning in the second. This scenario is tested by
+`FormatsSubsystem_SpdxRoundTrip_RestoredRelationshipOfRemovedElement_Sbm2016`.
+
+**FormatsSubsystem_SaveSpdx22_WritesSpdx23NewNamespace**: The SPDX 2.2 manifest of the ReqStream package is loaded and
+saved as SPDX; the output is SPDX 2.3, its namespace differs from the source namespace, and SBM1103 is returned. This
+scenario is tested by `FormatsSubsystem_SaveSpdx22_WritesSpdx23NewNamespace`.
+
+**FormatsSubsystem_SaveCycloneDx17_Writes16WithWarnings**: A CycloneDX 1.7 document with 1.7-only data is detected as
+1.7, loaded and saved as CycloneDX; the output is 1.6, SBM1106 is returned, and one SBM2006 warning counts seven
+occurrences of `CycloneDX 1.7 only data`. This scenario is tested by
+`FormatsSubsystem_SaveCycloneDx17_Writes16WithWarnings`.
+
+**FormatsSubsystem_Save_OtherFamily_ReportsWhatSameFamilyRestores**: A CycloneDX document with a service is saved as
+CycloneDX and as SPDX; the CycloneDX save reports no SBM2006 warning and the SPDX save reports the services. This
+scenario is tested by `FormatsSubsystem_Save_OtherFamily_ReportsWhatSameFamilyRestores`.

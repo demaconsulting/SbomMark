@@ -10,7 +10,9 @@
 the union of the three ways SPDX states them, the relationship types map onto *contains* and the three dependency scopes
 [D6], `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` read as completeness [D20], and the `name=value` comment lines and
 the provenance line that `SpdxWriter` writes are read back into model fields. Data that the model has no field for is
-counted per category in `SbomModel.UnmappedCounts`, the precursor of the extension bag that arrives with PR 4 [D21].
+counted per category in `SbomModel.UnmappedCounts` and kept in the extension bags of the document, the package or the
+file it belongs to [D21]. A relationship whose type differs from the one that the writer derives keeps it in
+`Relationship.SourceType`, and the relationships that the model cannot hold are kept in the document bag.
 
 The unit is in `SpdxReader.cs`. It holds the private nested class `ReadContext`, the state of one read. The unit also
 includes the shared helpers in `FormatShared.cs` (see *Formats Design*).
@@ -40,7 +42,8 @@ is not yet canonical; the caller canonicalizes it.
   `DiagnosticList diagnostics` — the list that receives the load diagnostics.
 - *Returns*: `SbomModel` — the loaded model.
 - *Preconditions*: Both arguments are not null; the format was detected by `FormatDetector`.
-- *Postconditions*: Every reference in the model resolves; unmapped data is counted in `UnmappedCounts`.
+- *Postconditions*: Every reference in the model resolves; unmapped data is counted in `UnmappedCounts` and kept in the
+  extension bags.
 
 The read order is: the creation information, the extracted licenses, the files (so that the package file lists
 resolve), the packages, `documentDescribes`, the relationships, and last `Finish`, which applies the file lists, the
@@ -160,7 +163,20 @@ counted as `file relationships` instead.
 ##### Document-level unmapped data
 
 `annotations`, `snippets`, `externalDocumentRefs`, the deprecated `revieweds` of SPDX 2.2 and the document `comment`
-are counted per category.
+are counted per category and kept as members of the document bag, together with the creators that are no tool or actor
+(`creationInfo/creators`), the other members of `creationInfo` (`creationInfo/{member}`), the unknown members, and the
+relationships that the model cannot hold under `relationships` (an array of SPDX relationships whose elements are the
+keys of the model, `SPDXRef-DOCUMENT`, `NONE`, `NOASSERTION` or references into other documents).
+
+##### Extension bags of packages, files and licenses
+
+A package keeps `annotations`, `builtDate`, `releaseDate`, `validUntilDate`, `licenseInfoFromFiles`, `attributionTexts`,
+`summary`, `sourceInfo`, the comment lines that are no property (`comment`), the license comment lines other than the
+provenance (`licenseComments`), `downloadLocation` and `homepage` when they are `NONE`, the checksums of algorithms
+outside the neutral set (`checksums`), the external references other than purl and CPE (`externalRefs`) and its unknown
+members. A file keeps `annotations`, `comment`, `fileContributors`, `attributionTexts`, `licenseInfoInFiles`,
+`noticeText`, `licenseComments`, the unsupported checksums and its unknown members. An extracted license keeps its
+unknown members. Invalid hash values are counted and kept nowhere.
 
 #### Error Handling
 

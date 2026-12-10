@@ -29,7 +29,7 @@ sections:
 
               - id: SbomMarkCore-CycloneDxJsonModel-Read
                 title: >-
-                  The CycloneDxJsonModel unit shall read CycloneDX 1.4 to 1.6 JSON, including the legacy tools array of
+                  The CycloneDxJsonModel unit shall read CycloneDX 1.4 to 1.7 JSON, including the legacy tools array of
                   1.4 and the tools object of 1.5 and later, timestamps with an offset as UTC, and the sections that
                   SbomMark only counts whatever their content; and shall reject tools of another shape as not matching
                   the format.
