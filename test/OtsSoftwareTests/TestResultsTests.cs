@@ -44,12 +44,15 @@ public class TestResultsTests
         // Act: serialize to TRX
         var trx = TrxSerializer.Serialize(results);
 
-        // Assert: a test run with both tests, and their outcomes
-        Assert.Contains("<TestRun", trx, StringComparison.Ordinal);
-        Assert.Contains("Sample_Passes", trx, StringComparison.Ordinal);
-        Assert.Contains("Sample_Fails", trx, StringComparison.Ordinal);
-        Assert.Contains("outcome=\"Passed\"", trx, StringComparison.Ordinal);
-        Assert.Contains("outcome=\"Failed\"", trx, StringComparison.Ordinal);
+        // Assert: a test run with both tests, each with its own outcome, read as XML
+        var document = System.Xml.Linq.XDocument.Parse(trx);
+        Assert.Equal("TestRun", document.Root!.Name.LocalName);
+        var outcomes = document.Descendants()
+            .Where(e => e.Name.LocalName == "UnitTestResult")
+            .ToDictionary(e => (string)e.Attribute("testName")!, e => (string)e.Attribute("outcome")!);
+        Assert.Equal("Passed", outcomes["Sample_Passes"]);
+        Assert.Equal("Failed", outcomes["Sample_Fails"]);
+        Assert.Equal(2, outcomes.Count);
     }
 
     /// <summary>
@@ -65,11 +68,12 @@ public class TestResultsTests
         // Act: serialize to JUnit
         var xml = JUnitSerializer.Serialize(results);
 
-        // Assert: a test suite with both test cases, and a failure element for the failed one
-        Assert.Contains("<testsuite", xml, StringComparison.Ordinal);
-        Assert.Contains("Sample_Passes", xml, StringComparison.Ordinal);
-        Assert.Contains("Sample_Fails", xml, StringComparison.Ordinal);
-        Assert.Contains("<failure", xml, StringComparison.Ordinal);
+        // Assert: a test suite with both test cases read as XML, and a failure element only in the failed one
+        var document = System.Xml.Linq.XDocument.Parse(xml);
+        var cases = document.Descendants().Where(e => e.Name.LocalName == "testcase").ToList();
+        Assert.Equal(2, cases.Count);
+        Assert.DoesNotContain(cases.Single(c => (string)c.Attribute("name")! == "Sample_Passes").Elements(), e => e.Name.LocalName == "failure");
+        Assert.Single(cases.Single(c => (string)c.Attribute("name")! == "Sample_Fails").Elements(), e => e.Name.LocalName == "failure");
     }
 
     /// <summary>

@@ -123,6 +123,51 @@ internal static class FormatsTestSupport
         "{\"spdxElementId\":\"" + Id(from) + "\",\"relationshipType\":\"" + type + "\",\"relatedSpdxElement\":\"" + Id(to) + "\"}";
 
     /// <summary>
+    ///     Gets a valid hexadecimal value of the digest length of an algorithm (64 digits for BLAKE3).
+    /// </summary>
+    /// <param name="algorithm">The algorithm.</param>
+    /// <returns>The hexadecimal value.</returns>
+    public static string HexOfAlgorithm(HashAlgorithmId algorithm) => new('a', algorithm switch
+    {
+        HashAlgorithmId.Md5 => 32,
+        HashAlgorithmId.Sha1 => 40,
+        HashAlgorithmId.Sha384 or HashAlgorithmId.Sha3_384 or HashAlgorithmId.Blake2b384 => 96,
+        HashAlgorithmId.Sha512 or HashAlgorithmId.Sha3_512 or HashAlgorithmId.Blake2b512 => 128,
+        _ => 64,
+    });
+
+    /// <summary>
+    ///     Collects the JSON property names of a type and of the types of its properties, recursively.
+    /// </summary>
+    /// <param name="context">The serialization context.</param>
+    /// <param name="root">The root type.</param>
+    /// <returns>The property names.</returns>
+    public static SortedSet<string> PropertyNames(System.Text.Json.Serialization.JsonSerializerContext context, Type root)
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        var visited = new HashSet<Type>();
+        var pending = new Stack<Type>([root]);
+        while (pending.Count > 0)
+        {
+            var type = pending.Pop();
+            if (!visited.Add(type) || context.GetTypeInfo(type) is not { } info)
+            {
+                continue;
+            }
+
+            // Properties without a getter are ignored members (never written); extension data has no fixed name
+            foreach (var property in info.Properties.Where(p => p.Get != null && !p.IsExtensionData))
+            {
+                names.Add(property.Name);
+                var propertyType = property.PropertyType;
+                pending.Push(propertyType.IsGenericType ? propertyType.GetGenericArguments()[0] : propertyType);
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>
     ///     Expands an SPDXID suffix unless it is a full id or a keyword.
     /// </summary>
     /// <param name="value">The value.</param>

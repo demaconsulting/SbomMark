@@ -185,6 +185,20 @@ public class MarkdownReporterTests
     }
 
     /// <summary>
+    ///     Proves that CRLF and bare CR line endings in untrusted text become LF, so the output is LF-only.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Fenced_CrlfAndCr_NormalizedToLf()
+    {
+        // Act
+        var block = SbomMark.Reporting.MarkdownReporter.Fenced("one\r\ntwo\rthree\nfour");
+
+        // Assert: only line feeds remain
+        Assert.DoesNotContain('\r', block);
+        Assert.Equal("```text\none\ntwo\nthree\nfour\n```\n", block);
+    }
+
+    /// <summary>
     ///     Proves that the standard text of an SPDX-listed license is available for the common licenses without
     ///     the placeholder copyright line, and unknown licenses have none.
     /// </summary>

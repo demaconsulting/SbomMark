@@ -44,7 +44,7 @@ internal sealed record DetectedFormat(FormatId Format, string Json);
 ///     </para>
 ///     <para>
 ///         A detected format is supported when <see cref="FormatRegistry"/> has a reader for it: CycloneDX 1.4, 1.5 and
-///         1.6; SPDX 2.2 and 2.3. CycloneDX 1.7 is read from PR 4. Stateless and thread-safe.
+///         1.6 and 1.7; SPDX 2.2 and 2.3. Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class FormatDetector

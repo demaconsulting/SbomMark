@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 
+using System.Text;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Decoration;
@@ -648,13 +649,57 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     private string? Cpe(YamlMappingNode map, string where)
     {
         var text = String(map, "cpe", where);
-        if (text != null && !text.StartsWith("cpe:2.3:", StringComparison.Ordinal))
+        if (text != null && !IsCpe23(text))
         {
-            errors.Add("SBM4009", map.Find("cpe")!, $"{where}.cpe must be a CPE 2.3 name (cpe:2.3:...)");
+            errors.Add("SBM4009", map.Find("cpe")!, $"{where}.cpe must be a CPE 2.3 formatted string (cpe:2.3:part:vendor:product:version:update:edition:language:sw_edition:target_sw:target_hw:other)");
             return null;
         }
 
         return text;
+    }
+
+    /// <summary>
+    ///     Checks that a text is a CPE 2.3 formatted string: <c>cpe:2.3:</c> and eleven non-empty attributes, the first
+    ///     of which is the part (<c>a</c>, <c>h</c>, <c>o</c>, <c>*</c> or <c>-</c>); a colon inside an attribute is
+    ///     escaped with a backslash.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>True when the text has the structure of a CPE 2.3 formatted string.</returns>
+    internal static bool IsCpe23(string text)
+    {
+        // Split on the colons that are not escaped
+        var fields = new List<string>();
+        var current = new StringBuilder();
+        var escaped = false;
+        foreach (var c in text)
+        {
+            if (escaped)
+            {
+                current.Append(c);
+                escaped = false;
+            }
+            else if (c == '\\')
+            {
+                current.Append(c);
+                escaped = true;
+            }
+            else if (c == ':')
+            {
+                fields.Add(current.ToString());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+
+        fields.Add(current.ToString());
+        return fields.Count == 13 &&
+               fields[0] == "cpe" &&
+               fields[1] == "2.3" &&
+               fields[2] is "a" or "h" or "o" or "*" or "-" &&
+               fields.Skip(2).All(f => f.Length > 0 && !f.EndsWith("\\", StringComparison.Ordinal));
     }
 
     /// <summary>

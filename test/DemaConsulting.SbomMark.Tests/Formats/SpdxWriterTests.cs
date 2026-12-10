@@ -329,7 +329,7 @@ public class SpdxWriterTests
         var model = CorpusModels.Minimal("1.0.0");
         foreach (var algorithm in Enum.GetValues(typeof(HashAlgorithmId)).Cast<HashAlgorithmId>())
         {
-            model.Subject!.Hashes.Add(algorithm, CycloneDxWriterTests.HexOfAlgorithm(algorithm));
+            model.Subject!.Hashes.Add(algorithm, FormatsTestSupport.HexOfAlgorithm(algorithm));
         }
 
         // Act: write the model

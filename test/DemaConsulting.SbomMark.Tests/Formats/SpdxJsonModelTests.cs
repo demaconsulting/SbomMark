@@ -337,7 +337,7 @@ public class SpdxJsonModelTests
         var golden = string.Concat(Directory.GetFiles(Fixture("Golden", "Corpus"), "*.spdx.json").Select(File.ReadAllText));
 
         // Act: collect the JSON property names of every type reachable from the document
-        var names = CycloneDxJsonModelTests.PropertyNames(SpdxJsonContext.Default, typeof(SpdxJsonDocument));
+        var names = FormatsTestSupport.PropertyNames(SpdxJsonContext.Default, typeof(SpdxJsonDocument));
 
         // Assert: every written name appears in a golden file
         var missing = names.Where(n => !ReadOnlyNames.Contains(n) && !golden.Contains($"\"{n}\":", StringComparison.Ordinal)).ToList();
