@@ -462,11 +462,13 @@ after final signing.
 - **Signatures**: A CycloneDX `signature` (JSF) on a loaded document is kept only on a no-op save. On any revision it
   is **removed**, with SBM2017 (warning, "signature invalidated by modification"). SPDX 2.3 has no embedded signature.
   NuGet package signatures: D19 (refuse).
-- **Interim rule in PR 3**: Until this decision is implemented (PR 4), loaded documents follow the interim identity
-  rule documented in the Model design (`SbomIdentity.ForLoaded`). A same-family save keeps the source identity, also
-  across a version upgrade (1.4 or 1.5 to 1.6, 2.2 to 2.3), which only reports SBM1105 or SBM1103. A cross-family save
-  derives the identity from the source identity. This rule differs from the revision identity above, and PR 4
-  replaces it.
+- **Implementation (PR 4)**: `SbomIdentity.ForLoaded` and `RevisionDigest` implement the rules above (see the Model
+  design). A same-family save is a revision when the digest differs from the digest at load time or the output version
+  differs from the source version (an upgrade); a cross-family save derives the identity from the source identity,
+  and from the digest as well when the document was modified. The digest numbers follow RFC 8785 (the ECMAScript
+  serialization of the double; a number beyond the range of a double is laid out from its decimal digits). The extension
+  bag keeps the data per element as compact JSON text of the source format, and a
+  CycloneDX signature of a component or file is removed together with the one of the document.
 
 ### D22. BSI TR-03183-2 v2.1.0 population and conformance
 
@@ -548,6 +550,12 @@ after final signing.
   decision.
 - **Amended by D29**: No library models 1.7 for SbomMark any more. Reading 1.7 means extending SbomMark's own
   CycloneDX JSON model and registering 1.7 with its format adapter; the recommendation is unchanged.
+- **Implementation (PR 4)**: 1.7 is read through the 1.6 types. The data that 1.6 cannot hold (the top-level `citations`
+  and `formulation`, `metadata.distributionConstraints`, the component members `isExternal`, `versionRange`,
+  `patentAssertions` and `cryptoProperties`, `patentAssertions` of services, `definitions.patents`, the patent and
+  citation external references, `expressionDetails` and `licensing` of license expressions, and the Streebog hashes)
+  is counted in the category `CycloneDX 1.7 only data` (SBM2006) or `hash algorithms` (SBM2009) and not kept. The
+  formulation and the cryptographic properties are dropped as a whole because 1.7 adds values to them that 1.6 lacks.
 
 ### D25. Markdown reports and third-party notices generated from the SBOM
 

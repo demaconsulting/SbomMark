@@ -80,3 +80,14 @@ sections:
                   - CycloneDxWriter_Write_ExtraOrganizations_WarnsSbm2013
                   - CycloneDxWriter_Write_CreationComment_WarnsSbm2014
                   - CycloneDxWriter_Write_FileKinds_WarnsSbm2015
+
+              - id: SbomMarkCore-CycloneDxWriter-Restore
+                title: >-
+                  The CycloneDxWriter class shall, for a loaded CycloneDX document, restore the data of the extension
+                  bags into the written document, keep a signature only when the save leaves the document unchanged
+                  (SBM2017 otherwise), and report only the data that no bag restores.
+                justification: |
+                  Decorating a foreign SBOM must not strip untouched content, and a signature over changed content is
+                  false evidence (decision D21).
+                tests:
+                  - CycloneDxWriter_Write_RevisionIdentity_RemovesSignatures

@@ -16,6 +16,7 @@ N/A - standard test environment.
 - All unit tests pass with zero failures.
 - `Subject` returns the component named by the first described key.
 - `CountUnmapped` accumulates repeated counts per category and records no category for a count of zero.
+- An `ExtensionBag` keeps its family and its members in ordinal order, and a clone is independent of the original.
 - `Validate` returns no problem for a valid model with relationships of every kind and scope.
 - `Validate` reports a *depends-on* relationship that touches a file, every unresolved relationship endpoint and
   described key, and a concluded license expression without a provenance.
@@ -45,3 +46,8 @@ concluded provenance; `Validate` returns a problem that contains `without a prov
 **SbomModel_Validate_ValidModel_NoProblems**: A described component contains a file and has *depends-on*
 relationships of the runtime, development and build scopes; `Validate` returns no problem. This scenario is tested by
 `SbomModel_Validate_ValidModel_NoProblems`.
+
+**SbomModel_ExtensionBag_Clone_IsIndependentDeepCopy**: A bag of the SPDX family with the members `b` and `a`
+is cloned and the original member `a` is changed; the clone has the SPDX family, the members `a` and `b` in ordinal
+order and the original value of `a`, and a new bag is empty. This scenario is tested by
+`SbomModel_ExtensionBag_Clone_IsIndependentDeepCopy`.

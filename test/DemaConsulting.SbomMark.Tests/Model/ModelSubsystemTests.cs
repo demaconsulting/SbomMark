@@ -288,4 +288,64 @@ public class ModelSubsystemTests
             CultureInfo.CurrentCulture = original;
         }
     }
+
+    /// <summary>
+    ///     Proves that the extension bag belongs to its element: removing a loaded component drops its bag, and the
+    ///     data of a remaining component is restored by the writer of the source family.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_ExtensionBag_RemovedElement_BagDropped()
+    {
+        // Arrange: a loaded CycloneDX document whose two components both carry a pedigree
+        const string json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
+             "metadata":{"component":{"type":"application","bom-ref":"app","name":"App","version":"1"}},
+             "components":[
+               {"type":"library","bom-ref":"a","name":"A","version":"1","pedigree":{"notes":"kept note"}},
+               {"type":"library","bom-ref":"b","name":"B","version":"1","pedigree":{"notes":"dropped note"}}]}
+            """;
+        var document = TestSupport.Load(System.Text.Encoding.UTF8.GetBytes(json));
+        Assert.NotNull(document.Model.Components["b"].Extensions);
+
+        // Act: remove one component and save in the source family
+        document.Model.Components.Remove("b");
+        var text = System.Text.Encoding.UTF8.GetString(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes);
+
+        // Assert: the remaining bag is restored, and the removed one is gone with its element
+        Assert.Contains("kept note", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("dropped note", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the revision digest changes with any content, including the extension data that the model does
+    ///     not interpret, and does not change with the identity.
+    /// </summary>
+    [Fact]
+    public void ModelSubsystem_RevisionDigest_ExtensionChange_DigestChanges()
+    {
+        // Arrange: a loaded model with a component bag
+        var model = CorpusModels.FullPackage();
+        model.Origin = ModelOrigin.Loaded;
+        var component = model.Components.Values.First();
+        component.Extensions = new ExtensionBag(FormatFamily.CycloneDx);
+        component.Extensions.Set("pedigree", "{\"notes\":\"a\"}");
+        ModelOrdering.Canonicalize(model);
+        var original = RevisionDigest.Compute(model);
+
+        // Act: change only the extension payload, then only the identity, then an interpreted field
+        component.Extensions.Set("pedigree", "{\"notes\":\"b\"}");
+        var extensionChanged = RevisionDigest.Compute(model);
+        component.Extensions.Set("pedigree", "{\"notes\":\"a\"}");
+        model.SourceIdentity = new SourceIdentity { SerialNumber = "urn:uuid:11111111-2222-3333-4444-555555555555" };
+        model.SourceFormat = new FormatId(FormatFamily.CycloneDx, "1.5");
+        var identityChanged = RevisionDigest.Compute(model);
+        component.Description = "changed";
+        var fieldChanged = RevisionDigest.Compute(model);
+
+        // Assert: the digest follows the content only
+        Assert.Equal(64, original.Length);
+        Assert.NotEqual(original, extensionChanged);
+        Assert.Equal(original, identityChanged);
+        Assert.NotEqual(original, fieldChanged);
+    }
 }

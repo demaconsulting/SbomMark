@@ -28,6 +28,9 @@ from affecting other tests.
 - Canonicalization gives the same order and the same identity for shuffled input and under the Turkish culture.
 - Invalid license expressions are rejected, and NOASSERTION and NONE are held distinctly.
 - NuGet case variants collapse into one component, and `github` purls are lowercased.
+- Removing a loaded element drops its extension bag, and the same-family writer restores only the bags of the elements
+  that remain.
+- The revision digest changes when an extension member changes, and does not change when only the identity changes.
 - The types of the subsystem reference only the core library and the .NET framework, never a third-party library.
 
 ### Test Scenarios
@@ -81,3 +84,13 @@ namespace are inspected by reflection, collecting the assemblies of every field,
 type and of their generic arguments; the namespace has types, no assembly name starts with `CycloneDX`, and every
 assembly is the core library or a .NET framework assembly (`mscorlib`, `netstandard`, `System` or `System.*`). This
 scenario is tested by `ModelSubsystem_Types_AllSignatures_ReferenceNoThirdPartyTypes`.
+
+**ModelSubsystem_ExtensionBag_RemovedElement_BagDropped**: A CycloneDX document with two components that each carry a
+pedigree is loaded and one component is removed; saved as CycloneDX, the output holds the pedigree of the remaining
+component and not that of the removed one. This scenario is tested by
+`ModelSubsystem_ExtensionBag_RemovedElement_BagDropped`.
+
+**ModelSubsystem_RevisionDigest_ExtensionChange_DigestChanges**: The full package model is made a loaded model whose
+component carries a bag; changing only the extension payload changes the revision digest, changing only the source
+identity and format does not, and changing an interpreted field does. This scenario is tested by
+`ModelSubsystem_RevisionDigest_ExtensionChange_DigestChanges`.

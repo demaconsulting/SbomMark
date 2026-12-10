@@ -8,8 +8,19 @@
       "components": [
         {
           "type": "application",
+          "authors": [
+            {
+              "name": "CycloneDX"
+            }
+          ],
           "name": "CycloneDX module for .NET",
-          "version": "6.3.2.0"
+          "version": "6.3.2.0",
+          "externalReferences": [
+            {
+              "url": "https://github.com/CycloneDX/cyclonedx-dotnet",
+              "type": "website"
+            }
+          ]
         }
       ]
     },

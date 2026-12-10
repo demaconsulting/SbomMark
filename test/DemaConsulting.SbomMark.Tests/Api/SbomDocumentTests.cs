@@ -252,4 +252,26 @@ public class SbomDocumentTests
         // Assert: the warning is in the load diagnostics
         Assert.Contains(document.LoadDiagnostics, d => d.Code == "SBM1104");
     }
+
+    /// <summary>
+    ///     Proves that a loaded document is modified only when its revision digest differs from the digest at load time,
+    ///     whatever calls were made.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_IsModified_ComparesRevisionDigests()
+    {
+        // Arrange: a loaded document
+        var document = SbomDocument.Load(Fixture("Foreign", "dotnet-cyclonedx-16.cdx.json"));
+        var component = document.Model.Components.Values.First();
+        var description = component.Description;
+
+        // Act / Assert: a save does not modify it; a change does; changing it back does not
+        Assert.False(document.IsModified);
+        document.Save(new MemoryStream(), SbomFormat.CycloneDx);
+        Assert.False(document.IsModified);
+        component.Description = "A change.";
+        Assert.True(document.IsModified);
+        component.Description = description;
+        Assert.False(document.IsModified);
+    }
 }

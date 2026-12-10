@@ -429,4 +429,57 @@ public class CycloneDxReaderTests
         // Assert: nothing is counted
         Assert.Empty(model.UnmappedCounts);
     }
+
+    /// <summary>
+    ///     Proves that the reader keeps the data that the model has no field for in the extension bags: the sections
+    ///     of the document, the members of a component, and the properties and external references that the model did
+    ///     not take.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_UnmappedData_KeptInExtensionBags()
+    {
+        // Arrange: a document with a service, a signature, an unknown member and a component with a pedigree
+        const string json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"x-tool":{"a":1},
+             "signature":{"algorithm":"ES256","value":"v"},
+             "services":[{"name":"s"}],
+             "components":[{"type":"library","bom-ref":"a","name":"A","pedigree":{"notes":"n"},
+               "properties":[{"name":"p","value":"1"},{"name":"p","value":"2"}],
+               "externalReferences":[{"type":"issue-tracker","url":"https://example.com/i"}]}]}
+            """;
+
+        // Act: read the document
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: the document bag holds the sections and the unknown member, the component bag its own data
+        Assert.NotNull(model.Extensions);
+        Assert.Equal(FormatFamily.CycloneDx, model.Extensions.Family);
+        Assert.Equal(["services", "signature", "x-tool"], model.Extensions.Members.Keys);
+        var bag = Assert.IsType<ExtensionBag>(model.Components["a"].Extensions);
+        Assert.Equal(["externalReferences", "pedigree", "properties"], bag.Members.Keys);
+        Assert.Contains("\"2\"", bag.Members["properties"], StringComparison.Ordinal);
+        Assert.Empty(model.UnrestoredCategories);
+    }
+
+    /// <summary>
+    ///     Proves that data that exists only in CycloneDX 1.7 is counted and left out of the bags, while the rest of a
+    ///     1.7 document is kept.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_Version17_Counts17OnlyData()
+    {
+        // Act: read the 1.7 fixture
+        var (model, _) = ReadCycloneDx(File.ReadAllText(Fixture("Foreign", "dotnet-cyclonedx-17.cdx.json")), "1.7");
+
+        // Assert: seven 1.7-only items are counted and unrestored; the pedigree and the other members are kept
+        Assert.Equal(7, model.UnmappedCounts[FormatText.Cdx17Data]);
+        Assert.Contains(FormatText.Cdx17Data, model.UnrestoredCategories);
+        Assert.Contains(FormatText.HashAlgorithms, model.UnrestoredCategories);
+        var core = model.Components["pkg:nuget/Example.Core@1.4.0"].Extensions!;
+        Assert.Contains("pedigree", core.Members.Keys);
+        Assert.DoesNotContain("isExternal", core.Members.Keys);
+        Assert.DoesNotContain("citation", core.Members["externalReferences"], StringComparison.Ordinal);
+        Assert.DoesNotContain("citations", model.Extensions!.Members.Keys);
+        Assert.DoesNotContain("patentAssertions", model.Extensions.Members["services"], StringComparison.Ordinal);
+    }
 }

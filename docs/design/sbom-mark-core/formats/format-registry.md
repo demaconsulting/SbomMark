@@ -22,8 +22,8 @@ as documents declare them) and `Read(DetectedFormat, DiagnosticList)`, which ret
 (`FormatId`, the family and version it writes) and `Write(SbomModel, SbomIdentity, DiagnosticList)`, which returns the
 JSON text.
 
-**CycloneDxJsonFormat** (sealed, single `Instance`): reads CycloneDX `1.4`, `1.5` and `1.6` with `CycloneDxReader` and
-writes CycloneDX `1.6` with `CycloneDxWriter` for `SbomFormat.CycloneDx`.
+**CycloneDxJsonFormat** (sealed, single `Instance`): reads CycloneDX `1.4`, `1.5`, `1.6` and `1.7` with
+`CycloneDxReader` and writes CycloneDX `1.6` with `CycloneDxWriter` for `SbomFormat.CycloneDx`.
 
 **SpdxJsonFormat** (sealed, single `Instance`): reads SPDX `2.2` and `2.3` with `SpdxReader` and writes SPDX `2.3` with
 `SpdxWriter` for `SbomFormat.Spdx`.

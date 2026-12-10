@@ -50,6 +50,14 @@ namespace DemaConsulting.SbomMark.Formats;
 [JsonSerializable(typeof(CdxBom))]
 [JsonSerializable(typeof(CdxTools))]
 [JsonSerializable(typeof(List<CdxLegacyTool>))]
+[JsonSerializable(typeof(CdxOrganizationalEntity))]
+[JsonSerializable(typeof(List<CdxComponent>))]
+[JsonSerializable(typeof(List<CdxProperty>))]
+[JsonSerializable(typeof(List<CdxExternalReference>))]
+[JsonSerializable(typeof(List<CdxLicenseChoice>))]
+[JsonSerializable(typeof(List<CdxLifecycle>))]
+[JsonSerializable(typeof(List<CdxComposition>))]
+[JsonSerializable(typeof(List<CdxDependency>))]
 internal sealed partial class CycloneDxJsonContext : JsonSerializerContext
 {
 }

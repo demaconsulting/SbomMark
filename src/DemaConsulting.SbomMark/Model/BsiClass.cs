@@ -87,4 +87,9 @@ internal sealed class ExtractedLicense
     ///     Gets the addresses where the license is published.
     /// </summary>
     public List<string> SeeAlso { get; } = [];
+
+    /// <summary>
+    ///     Gets or sets the data of the loaded source entry that the model has no field for, or null (decision D21).
+    /// </summary>
+    public ExtensionBag? Extensions { get; set; }
 }

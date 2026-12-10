@@ -16,11 +16,12 @@ This document describes the designed state of the system. The design decisions b
 Decisions document (decisions are cited as [D1] to [D27]). The delivery order is in the roadmap; the PR numbers used
 below (for example PR 5) refer to that roadmap.
 
-**Implementation state (PR 3)**: the Api, Model and Formats subsystems are implemented, so the library loads CycloneDX
-1.4 to 1.6 and SPDX 2.2 and 2.3, exposes the read-only view, and saves CycloneDX 1.6 and SPDX 2.3 natively from the
-neutral model. Their units have unit design documents. Generation, Decoration, Packaging, Conformance and Reporting,
-and the planned units of Api and Model, remain the designed state described here; in particular the public API has no
-generation yet (PR 5).
+**Implementation state (PR 4)**: the Api, Model and Formats subsystems are implemented, so the library loads CycloneDX
+1.4 to 1.7 and SPDX 2.2 and 2.3, exposes the read-only view, and saves CycloneDX 1.6 and SPDX 2.3 natively from the
+neutral model. A document that is saved in its own format family keeps the data that the model does not represent (the
+extension bag), and a revised document gets a revision identity (the revision digest). Their units have unit design
+documents. Generation, Decoration, Packaging, Conformance and Reporting, and the planned units of Api and Model, remain
+the designed state described here; in particular the public API has no generation yet (PR 5).
 
 ### Subsystems
 
@@ -33,8 +34,8 @@ implements it.
   `SbomException`, `SbomSeverity`, `SbomFormat` and the internal diagnostic catalog) are implemented; `SbomGenerator`,
   `SbomGenerationOptions`, `SbomDecoration` and `NupkgSbom` are planned. See *Api Design*.
 - **Model** (implemented): the internal neutral SBOM model, content hashes, license expressions with the embedded SPDX
-  License List, package URLs, identity and canonical ordering. The extension bag and the canonical projection are
-  planned (PR 4). See *Model Design*.
+  License List, package URLs, identity, canonical ordering, the extension bag and the revision digest. See *Model
+  Design*.
 - **Formats** (implemented): format detection and the CycloneDX and SPDX readers and writers. See *Formats Design*.
 - **Generation** (planned): payload and restore graph reading, metadata and license resolution, dependency
   classification and the generation engine. See *Generation Design*.
@@ -130,7 +131,6 @@ Implemented units (each with its own unit design document):
 Planned units (described inside their subsystem design):
 
 - **Api**: SbomGenerator, SbomGenerationOptions, SbomDecoration and NupkgSbom.
-- **Model**: ExtensionBag and CanonicalProjection (PR 4).
 - **Generation**: PayloadReader, ContentSniffer, AssetsFileReader, PackageMetadataResolver, LicenseResolver,
   DependencyClassifier, GenerationEngine.
 - **Decoration**: DecorationFileReader, DecorationEngine.
@@ -175,9 +175,11 @@ the input package is identical. The ordering, the JSON bytes, the timestamp prec
   UUIDv5 derived from the artifact type and the package identity, including its version; a caller opt-in requests
   random identifiers (UUIDv4). This deliberately deviates from the CycloneDX recommendation of a unique serial number
   per generated BOM. See *Model Design*.
-- **Identity of loaded documents** (interim rule until the revision identity of PR 4 [D21]): a save in the same format
-  family keeps the source identity (the CycloneDX serial number and version, or the SPDX document namespace); a save
-  in the other family derives the identity deterministically from the source identity. See *Model Design*.
+- **Identity of loaded documents** [D21]: a save in the same format family and version without a change keeps the
+  source identity; a revision (a modified or version-upgraded document) keeps the CycloneDX serial number and
+  increments its version, or derives a new SPDX document namespace from the source namespace and the revision digest;
+  a save in the other family derives a new identity from the source identity (and the digest, when modified). See
+  *Model Design*.
 - **Zip entries** (designed for packaging): the `LastWriteTime` of an embedded entry is copied from the package's
   `.nuspec` entry, clamped to the DOS range (1980-01-01 to 2107-12-31) and rounded down to an even second. Entries are
   written with `CompressionLevel.Optimal` after all existing entries.
@@ -196,14 +198,14 @@ the input package is identical. The ordering, the JSON bytes, the timestamp prec
 **SBOM files**: the documents that the library reads and writes.
 
 - *Type*: JSON files, read and written.
-- *Formats read*: CycloneDX 1.4, 1.5 and 1.6, and SPDX 2.2 and 2.3. CycloneDX 1.7 is designed to be read through the
-  extension bag [D24] and arrives with PR 4; until then it is rejected with SBM1004.
+- *Formats read*: CycloneDX 1.4 to 1.7, and SPDX 2.2 and 2.3. CycloneDX 1.7 is read and written as 1.6 (SBM1106), and
+  data that exists only in 1.7 is reported [D24].
 - *Formats written*: CycloneDX 1.6 and SPDX 2.3. The writer never writes below CycloneDX 1.6. SPDX 2.3 does not meet
   BSI TR-03183-2 (which requires SPDX 3.0.1 or later), and the documentation says so.
 - *Constraints*: the format is detected from the content, not the file name; output is deterministic; output is UTF-8
-  without a BOM. Source data that the neutral model does not carry is counted per kind and reported on save (SBM2006,
-  with SBM2001 for relationship types and SBM2009 for hash algorithms); it is not restored until the extension bag of
-  PR 4 [D21].
+  without a BOM. Source data that the neutral model does not carry is kept in the extension bag and restored by a save
+  in the same format family; a save in the other family counts it per kind and reports it (SBM2006, with SBM2001 for
+  relationship types and SBM2009 for hash algorithms) [D21].
 
 **Decoration file**: the input that adds facts the build cannot know.
 
@@ -233,10 +235,9 @@ The library is the only runtime consumer of the following dependencies. See the 
 integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platform library and has none.
 
 - **System.Text.Json** (.NET platform library, MIT): the serializer and source generator of the Formats JSON
-  types, which read CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3 and write CycloneDX 1.6 and SPDX 2.3 [D29]. It is part
+  types, which read CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 and write CycloneDX 1.6 and SPDX 2.3 [D29]. It is part
   of the framework on `net10.0` and `net11.0`; the `netstandard2.0` build references the System.Text.Json package
-  at a fixed version, because its escaping is part of the byte-identical output. Reading CycloneDX 1.7 is designed for
-  PR 4.
+  at a fixed version, because its escaping is part of the byte-identical output.
 - **YamlDotNet** (designed): to be used by Decoration and Conformance, with the node model with marks under the strict
   parsing profile [D3]; it is referenced from the PR that implements Decoration.
 - **Polyfill**: used by the whole library at compile time. It provides modern language support and argument guards on
@@ -285,9 +286,9 @@ The main flow is generation; the other flows are variations that reuse the same 
 
 Other flows:
 
-- **Load and save** (implemented in PR 3): Formats detects the format from the content and reads the file into the
-  model (load diagnostics SBM1101 to SBM1104), the model is put in canonical order, and a save derives the identity
-  (the interim rule for loaded documents) and writes the target format with one diagnostic per kind of dropped data.
+- **Load and save**: Formats detects the format from the content and reads the file into the model (load
+  diagnostics SBM1101 to SBM1104), the model is put in canonical order, and a save derives the identity (the revision
+  rules for loaded documents) and writes the target format with one diagnostic per kind of dropped data.
 - **Load, decorate, save**: Formats reads a file into the model, Decoration applies changes, and Formats writes the
   result with a revision identity [D21].
 - **Verify and extract**: Packaging reads the embedded SBOMs, compares them with the package content, and extracts
@@ -310,7 +311,7 @@ See the subsystem documents for the detail of each step.
   validated (SBM3012), XML DTD processing is prohibited, YAML uses a strict profile without anchors, aliases or tags,
   and the package is replaced atomically.
 - **Format facts**: SbomMark's own JSON types bound the formats (CycloneDX 1.6 write, SPDX 2.3 write) [D29]. JSON
-  members the types do not model are kept as extension data but not yet written back (the round trip is PR 4). The
-  readers count the data they cannot map, so that the loss is reported, never silent.
+  members the types do not model are kept in the extension bags and written back by the same-family writer. The readers
+  count the data they cannot map, so that the loss is reported, never silent.
 - **Regulatory**: BSI TR-03183-2 v2.1.0 (CycloneDX only), NTIA 2021 and CISA 2025 (draft) are checked as conformance
   profiles; the default generation profile is `bsi-tr-03183-2` [D22].

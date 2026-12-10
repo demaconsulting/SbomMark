@@ -74,6 +74,11 @@ internal static class SpdxWriter
     private const string DependsOn = "DEPENDS_ON";
 
     /// <summary>
+    ///     The start of every sentence of the license comment that records the provenance of a concluded license.
+    /// </summary>
+    internal const string ProvenanceSentencePrefix = "Concluded license ";
+
+    /// <summary>
     ///     Writes a model as SPDX 2.3 JSON text.
     /// </summary>
     /// <param name="model">The canonical model. Must not be null.</param>
@@ -86,6 +91,8 @@ internal static class SpdxWriter
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
+        // A save in the family of the source restores the extension bags (decision D21)
+        var restore = model.Origin == ModelOrigin.Loaded && model.SourceFormat?.Family == FormatFamily.Spdx;
         var ids = AssignIds(model);
         var usedRefs = new SortedSet<string>(StringComparer.Ordinal);
 
@@ -101,13 +108,13 @@ internal static class SpdxWriter
                 continue;
             }
 
-            files.Add(WriteFile(file, ids[file.Key], usedRefs));
+            files.Add(WriteFile(file, ids[file.Key], usedRefs, restore));
         }
 
         // Packages, with their file lists and verification codes
         var analyzed = new HashSet<string>(StringComparer.Ordinal);
         var packages = model.Components.Values
-            .Select(c => WritePackage(model, c, ids, droppedFiles, analyzed, usedRefs, diagnostics))
+            .Select(c => WritePackage(model, c, ids, droppedFiles, analyzed, usedRefs, diagnostics, restore))
             .ToList();
 
         var document = new SpdxJsonDocument
@@ -117,16 +124,20 @@ internal static class SpdxWriter
             DataLicense = "CC0-1.0",
             Name = DocumentName(model),
             DocumentNamespace = identity.SpdxNamespace,
-            CreationInfo = WriteCreationInfo(model),
+            CreationInfo = WriteCreationInfo(model, restore),
             Packages = packages.Count > 0 ? packages : null,
             Files = files.Count > 0 ? files : null,
-            Relationships = WriteRelationships(model, ids, droppedFiles, analyzed),
+            Relationships = WriteRelationships(model, ids, droppedFiles, analyzed, restore, diagnostics),
         };
 
-        var extracted = WriteExtractedLicenses(model, usedRefs);
+        var extracted = WriteExtractedLicenses(model, usedRefs, restore);
         document.HasExtractedLicensingInfos = extracted.Count > 0 ? extracted : null;
+        if (restore)
+        {
+            ApplyDocumentBag(document, model.Extensions);
+        }
 
-        FormatText.ReportUnmapped(model, diagnostics);
+        FormatText.ReportUnmapped(model, diagnostics, restore);
         return JsonSerializer.Serialize(document, SpdxJsonContext.Default.SpdxJsonDocument);
     }
 
@@ -180,14 +191,20 @@ internal static class SpdxWriter
     ///     Writes the creation information: timestamp, creators, comment and license list version.
     /// </summary>
     /// <param name="model">The model.</param>
+    /// <param name="restore">True when the extension bag of the document is restored.</param>
     /// <returns>The creation information.</returns>
-    private static SpdxJsonCreationInfo WriteCreationInfo(SbomModel model)
+    private static SpdxJsonCreationInfo WriteCreationInfo(SbomModel model, bool restore)
     {
         var creation = model.Creation;
         var creators = creation.Organizations.Select(Actor)
             .Concat(creation.Persons.Select(Actor))
             .Concat(creation.Tools.Select(t => "Tool: " + (t.Version == null ? t.Name : t.Name + "-" + t.Version)))
             .ToList();
+        var bag = restore ? model.Extensions : null;
+        if (bag != null && bag.Members.TryGetValue("creationInfo/creators", out var otherCreators))
+        {
+            creators.AddRange(BagJson.ReadStrings(otherCreators));
+        }
 
         // SPDX requires a creator; SbomMark wrote the file, so it is named when the model has none
         if (creators.Count == 0)
@@ -218,13 +235,19 @@ internal static class SpdxWriter
             ? CycloneDxWriter.WholeSecondsUtc(timestamp)
             : DateTimeOffset.FromUnixTimeSeconds(0).UtcDateTime;
         var listVersion = SpdxLicenseList.Version.Split('.');
-        return new SpdxJsonCreationInfo
+        var info = new SpdxJsonCreationInfo
         {
             Created = created,
             Creators = creators,
             Comment = comment.Count > 0 ? string.Join("\n", comment) : null,
             LicenseListVersion = listVersion.Length >= 2 ? listVersion[0] + "." + listVersion[1] : null,
         };
+        const string prefix = "creationInfo/";
+        info.Extensions = BagJson.Merge(
+            (bag?.Members ?? []).Where(m => m.Key.StartsWith(prefix, StringComparison.Ordinal) && m.Key != prefix + "creators")
+                .Select(m => new KeyValuePair<string, string>(m.Key.Substring(prefix.Length), m.Value)),
+            null);
+        return info;
     }
 
     /// <summary>
@@ -233,11 +256,12 @@ internal static class SpdxWriter
     /// <param name="file">The file (with a SHA-1).</param>
     /// <param name="id">The SPDXID.</param>
     /// <param name="usedRefs">The license references used, extended in place.</param>
+    /// <param name="restore">True when the extension bag of the file is restored.</param>
     /// <returns>The SPDX file.</returns>
-    private static SpdxJsonFile WriteFile(FileEntry file, string id, SortedSet<string> usedRefs)
+    private static SpdxJsonFile WriteFile(FileEntry file, string id, SortedSet<string> usedRefs, bool restore)
     {
         CollectRefs(file.ConcludedLicense, usedRefs);
-        return new SpdxJsonFile
+        var result = new SpdxJsonFile
         {
             SpdxId = id,
             FileName = "./" + file.Path,
@@ -246,6 +270,59 @@ internal static class SpdxWriter
             LicenseConcluded = file.ConcludedLicense.ToString(),
             CopyrightText = file.Copyright ?? NoAssertion,
         };
+        if (restore && file.Extensions != null)
+        {
+            ApplyFileBag(result, file.Extensions);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Restores the extension bag of a file into its SPDX object (decision D21).
+    /// </summary>
+    /// <param name="target">The SPDX file being written.</param>
+    /// <param name="bag">The bag.</param>
+    private static void ApplyFileBag(SpdxJsonFile target, ExtensionBag bag)
+    {
+        var members = new List<KeyValuePair<string, string>>();
+        foreach (var member in bag.Members)
+        {
+            switch (member.Key)
+            {
+                case "annotations":
+                    target.Annotations = BagJson.Element(member.Value).EnumerateArray().ToList();
+                    break;
+                case "comment":
+                    target.Comment = BagJson.ReadString(member.Value);
+                    break;
+                case "fileContributors":
+                    target.FileContributors = BagJson.ReadStrings(member.Value);
+                    break;
+                case "attributionTexts":
+                    target.AttributionTexts = BagJson.ReadStrings(member.Value);
+                    break;
+                case "licenseInfoInFiles":
+                    target.LicenseInfoInFiles = BagJson.ReadStrings(member.Value);
+                    break;
+                case "noticeText":
+                    target.NoticeText = BagJson.ReadString(member.Value);
+                    break;
+                case "licenseComments":
+                    target.LicenseComments = BagJson.ReadString(member.Value);
+                    break;
+                case "checksums":
+                    target.Checksums = (target.Checksums ?? [])
+                        .Concat(BagJson.Deserialize(member.Value, SpdxJsonContext.Default.ListSpdxJsonChecksum) ?? [])
+                        .ToList();
+                    break;
+                default:
+                    members.Add(member);
+                    break;
+            }
+        }
+
+        target.Extensions = BagJson.Merge(members, target.Extensions);
     }
 
     /// <summary>
@@ -258,6 +335,7 @@ internal static class SpdxWriter
     /// <param name="analyzed">The packages written with <c>filesAnalyzed: true</c>, extended in place.</param>
     /// <param name="usedRefs">The license references used, extended in place.</param>
     /// <param name="diagnostics">The diagnostics.</param>
+    /// <param name="restore">True when the extension bag of the package is restored.</param>
     /// <returns>The SPDX package.</returns>
     private static SpdxJsonPackage WritePackage(
         SbomModel model,
@@ -266,7 +344,8 @@ internal static class SpdxWriter
         HashSet<string> droppedFiles,
         HashSet<string> analyzed,
         SortedSet<string> usedRefs,
-        DiagnosticList diagnostics)
+        DiagnosticList diagnostics,
+        bool restore)
     {
         var comment = new SortedSet<string>(StringComparer.Ordinal);
         var package = new SpdxJsonPackage
@@ -331,23 +410,170 @@ internal static class SpdxWriter
             comment.Add(property.Key + "=" + property.Value);
         }
 
+        if (restore && component.Extensions != null)
+        {
+            ApplyPackageBag(package, component, component.Extensions, comment);
+        }
+
         package.Comment = comment.Count > 0 ? string.Join("\n", comment) : null;
         return package;
     }
 
     /// <summary>
-    ///     Writes the relationships: DESCRIBES, contains, depends-on by scope, and the completeness statements.
+    ///     Restores the extension bag of a package into its SPDX object (decision D21).
+    /// </summary>
+    /// <remarks>
+    ///     The comment lines join the written comment lines, and the license comment lines follow the provenance
+    ///     comment. The original attribution texts are written again when the model's notice text is still their
+    ///     join. A download location or home page of NONE is restored while the model has none.
+    /// </remarks>
+    /// <param name="target">The SPDX package being written.</param>
+    /// <param name="component">The component.</param>
+    /// <param name="bag">The bag.</param>
+    /// <param name="comment">The comment lines, extended in place.</param>
+    private static void ApplyPackageBag(
+        SpdxJsonPackage target,
+        Model.Component component,
+        ExtensionBag bag,
+        SortedSet<string> comment)
+    {
+        var members = new List<KeyValuePair<string, string>>();
+        foreach (var member in bag.Members)
+        {
+            switch (member.Key)
+            {
+                case "annotations":
+                    target.Annotations = BagJson.Element(member.Value).EnumerateArray().ToList();
+                    break;
+                case "builtDate":
+                    target.BuiltDate = BagJson.Element(member.Value);
+                    break;
+                case "releaseDate":
+                    target.ReleaseDate = BagJson.Element(member.Value);
+                    break;
+                case "validUntilDate":
+                    target.ValidUntilDate = BagJson.Element(member.Value);
+                    break;
+                case "licenseInfoFromFiles":
+                    // SPDX allows the license information from files only for a package whose files were analyzed
+                    if (target.FilesAnalyzed == true)
+                    {
+                        target.LicenseInfoFromFiles = BagJson.ReadStrings(member.Value);
+                    }
+
+                    break;
+                case "attributionTexts":
+                    var texts = BagJson.ReadStrings(member.Value);
+                    if (component.NoticeText != null && string.Equals(string.Join("\n\n", texts), component.NoticeText, StringComparison.Ordinal))
+                    {
+                        target.AttributionTexts = texts;
+                    }
+
+                    break;
+                case "summary":
+                    target.Summary = BagJson.ReadString(member.Value);
+                    break;
+                case "sourceInfo":
+                    target.SourceInfo = BagJson.ReadString(member.Value);
+                    break;
+                case "comment":
+                    foreach (var line in (BagJson.ReadString(member.Value) ?? string.Empty).Split('\n'))
+                    {
+                        comment.Add(line);
+                    }
+
+                    break;
+                case "licenseComments":
+                    target.LicenseComments = target.LicenseComments == null
+                        ? BagJson.ReadString(member.Value)
+                        : target.LicenseComments + "\n" + BagJson.ReadString(member.Value);
+                    break;
+                case "downloadLocation" when target.DownloadLocation == NoAssertion:
+                    target.DownloadLocation = BagJson.ReadString(member.Value);
+                    break;
+                case "homepage" when target.Homepage == null:
+                    target.Homepage = BagJson.ReadString(member.Value);
+                    break;
+                case "downloadLocation" or "homepage":
+                    break;
+                case "checksums":
+                    target.Checksums = (target.Checksums ?? [])
+                        .Concat(BagJson.Deserialize(member.Value, SpdxJsonContext.Default.ListSpdxJsonChecksum) ?? [])
+                        .ToList();
+                    break;
+                case "externalRefs":
+                    target.ExternalRefs = (target.ExternalRefs ?? [])
+                        .Concat(BagJson.Deserialize(member.Value, SpdxJsonContext.Default.ListSpdxJsonExternalRef) ?? [])
+                        .ToList();
+                    break;
+                default:
+                    members.Add(member);
+                    break;
+            }
+        }
+
+        target.Extensions = BagJson.Merge(members, target.Extensions);
+    }
+
+    /// <summary>
+    ///     Restores the document-level members of the document bag into the document (decision D21).
+    /// </summary>
+    /// <param name="document">The document being written.</param>
+    /// <param name="bag">The bag, or null.</param>
+    private static void ApplyDocumentBag(SpdxJsonDocument document, ExtensionBag? bag)
+    {
+        if (bag == null)
+        {
+            return;
+        }
+
+        var members = new List<KeyValuePair<string, string>>();
+        foreach (var member in bag.Members.Where(m => !m.Key.StartsWith("creationInfo/", StringComparison.Ordinal) && m.Key != "relationships"))
+        {
+            switch (member.Key)
+            {
+                case "annotations":
+                    document.Annotations = BagJson.Element(member.Value).EnumerateArray().ToList();
+                    break;
+                case "externalDocumentRefs":
+                    document.ExternalDocumentRefs = BagJson.Element(member.Value).EnumerateArray().ToList();
+                    break;
+                case "revieweds":
+                    document.Revieweds = BagJson.Element(member.Value).EnumerateArray().ToList();
+                    break;
+                case "snippets":
+                    document.Snippets = BagJson.Element(member.Value).EnumerateArray().ToList();
+                    break;
+                case "comment":
+                    document.Comment = BagJson.ReadString(member.Value);
+                    break;
+                default:
+                    members.Add(member);
+                    break;
+            }
+        }
+
+        document.Extensions = BagJson.Merge(members, document.Extensions);
+    }
+
+    /// <summary>
+    ///     Writes the relationships: DESCRIBES, contains, depends-on by scope, the completeness statements and, for a
+    ///     save in the family of the source, the restored relationships.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="ids">The SPDXIDs.</param>
     /// <param name="droppedFiles">The files that could not be written.</param>
     /// <param name="analyzed">The packages written with <c>filesAnalyzed: true</c>.</param>
+    /// <param name="restore">True when the extension bags are restored.</param>
+    /// <param name="diagnostics">The diagnostics.</param>
     /// <returns>The relationships.</returns>
     private static List<SpdxJsonRelationship> WriteRelationships(
         SbomModel model,
         Dictionary<string, string> ids,
         HashSet<string> droppedFiles,
-        HashSet<string> analyzed)
+        HashSet<string> analyzed,
+        bool restore,
+        DiagnosticList diagnostics)
     {
         // DESCRIBES only: documentDescribes is deprecated in the 2.3 schema
         var result = model.DescribedKeys
@@ -357,24 +583,28 @@ internal static class SpdxWriter
 
         foreach (var r in model.Relationships)
         {
-            if (r.Kind == RelationshipKind.Contains)
+            // Files are related only to packages that list them (filesAnalyzed true)
+            if (r.Kind == RelationshipKind.Contains &&
+                model.Files.ContainsKey(r.To) && !(analyzed.Contains(r.From) && !droppedFiles.Contains(r.To)))
             {
-                // Files are related only to packages that list them (filesAnalyzed true)
-                if (!model.Files.ContainsKey(r.To) || (analyzed.Contains(r.From) && !droppedFiles.Contains(r.To)))
-                {
-                    result.Add(Edge(ids[r.From], "CONTAINS", ids[r.To], r.Comment));
-                }
-
                 continue;
             }
 
-            // Development and build dependencies are written from the dependency's side (decision D6)
-            result.Add(r.Scope switch
+            // The type of a loaded relationship is kept while it still describes the edge (decision D21); otherwise
+            // development and build dependencies are written from the dependency's side (decision D6)
+            string type;
+            bool reversed;
+            if (restore && r.SourceType != null && SpdxRelationshipTypes.Describes(r.SourceType, r.Kind, r.Scope, out reversed))
             {
-                DependencyScope.Development => Edge(ids[r.To], "DEV_DEPENDENCY_OF", ids[r.From], r.Comment),
-                DependencyScope.Build => Edge(ids[r.To], "BUILD_TOOL_OF", ids[r.From], r.Comment),
-                _ => Edge(ids[r.From], DependsOn, ids[r.To], r.Comment),
-            });
+                type = r.SourceType;
+            }
+            else
+            {
+                type = SpdxRelationshipTypes.DefaultType(r.Kind, r.Scope);
+                reversed = r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Development or DependencyScope.Build;
+            }
+
+            result.Add(reversed ? Edge(ids[r.To], type, ids[r.From], r.Comment) : Edge(ids[r.From], type, ids[r.To], r.Comment));
         }
 
         // Completeness (decision D20): known-empty is DEPENDS_ON NONE, unknown or incomplete is DEPENDS_ON NOASSERTION
@@ -392,9 +622,57 @@ internal static class SpdxWriter
             }
         }
 
+        if (restore && model.Extensions != null && model.Extensions.Members.TryGetValue("relationships", out var residual))
+        {
+            AddRestoredRelationships(result, residual, ids, droppedFiles, diagnostics);
+        }
+
         return result;
     }
 
+    /// <summary>
+    ///     Adds the relationships that the model could not hold, mapping their element keys to SPDXIDs and dropping
+    ///     the ones whose element is gone (SBM2016).
+    /// </summary>
+    /// <param name="result">The relationships, extended in place.</param>
+    /// <param name="residual">The JSON array of the restored relationships, with element keys.</param>
+    /// <param name="ids">The SPDXIDs.</param>
+    /// <param name="droppedFiles">The files that could not be written.</param>
+    /// <param name="diagnostics">The diagnostics.</param>
+    private static void AddRestoredRelationships(
+        List<SpdxJsonRelationship> result,
+        string residual,
+        Dictionary<string, string> ids,
+        HashSet<string> droppedFiles,
+        DiagnosticList diagnostics)
+    {
+        foreach (var relationship in BagJson.Deserialize(residual, SpdxJsonContext.Default.ListSpdxJsonRelationship) ?? [])
+        {
+            var from = Resolve(relationship.SpdxElementId);
+            var to = Resolve(relationship.RelatedSpdxElement);
+            if (from == null || to == null)
+            {
+                diagnostics.Add("SBM2016", null, 1, relationship.SpdxElementId + " " + relationship.RelationshipType + " " + relationship.RelatedSpdxElement);
+                continue;
+            }
+
+            relationship.SpdxElementId = from;
+            relationship.RelatedSpdxElement = to;
+            result.Add(relationship);
+        }
+
+        // An element of this document is an SPDXID, anything else stays as it was
+        string? Resolve(string? reference)
+        {
+            if (reference is null or DocumentId or None or NoAssertion ||
+                reference.StartsWith("DocumentRef-", StringComparison.Ordinal))
+            {
+                return reference;
+            }
+
+            return ids.TryGetValue(reference, out var id) && !droppedFiles.Contains(reference) ? id : null;
+        }
+    }
     /// <summary>
     ///     Writes the extracted-licensing entries of the license references that the document uses.
     /// </summary>
@@ -404,8 +682,9 @@ internal static class SpdxWriter
     /// </remarks>
     /// <param name="model">The model.</param>
     /// <param name="usedRefs">The license references used.</param>
+    /// <param name="restore">True when the extension bags of the licenses are restored.</param>
     /// <returns>The entries.</returns>
-    private static List<SpdxJsonExtractedLicense> WriteExtractedLicenses(SbomModel model, SortedSet<string> usedRefs) =>
+    private static List<SpdxJsonExtractedLicense> WriteExtractedLicenses(SbomModel model, SortedSet<string> usedRefs, bool restore) =>
         usedRefs.Select(id =>
         {
             model.ExtractedLicenses.TryGetValue(id, out var license);
@@ -417,6 +696,7 @@ internal static class SpdxWriter
                 ExtractedText = license?.Text ??
                                 $"The source document provides no text for the license '{name}'.",
                 SeeAlsos = license == null || license.SeeAlso.Count == 0 ? null : license.SeeAlso.ToList(),
+                Extensions = restore && license?.Extensions != null ? BagJson.Merge(license.Extensions.Members, null) : null,
             };
         }).ToList();
 

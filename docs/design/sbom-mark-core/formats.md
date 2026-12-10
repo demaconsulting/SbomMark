@@ -5,18 +5,18 @@
 ### Overview
 
 The `Formats` subsystem is the only part of SbomMarkCore that knows the SBOM file formats. It detects the format of a
-file from its content, reads CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3 into the neutral model, and writes the model as
+file from its content, reads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 into the neutral model, and writes the model as
 CycloneDX 1.6 and SPDX 2.3 JSON. Both writers produce their format natively from the same model; no format is converted
-into the other. CycloneDX 1.7 input is designed [D24] and arrives with PR 4; until then it is rejected with SBM1004.
+into the other. CycloneDX 1.7 input is read and written as 1.6 [D24].
 
 The formats are read and written through SbomMark's own data types of CycloneDX JSON and SPDX JSON, authored from the
 official schemas and serialized with System.Text.Json source generation; no third-party SBOM format library is used
 [D29]. This document describes the designed state of the subsystem for all PRs. The nine units are implemented and
 have their own unit design documents: *FormatDetector Design*, *FormatRegistry Design*, *CycloneDxWriter Design*,
 *CycloneDxReader Design*, *SpdxWriter Design*, *SpdxReader Design*, *JsonOutput Design*, *CycloneDxJsonModel Design*
-and *SpdxJsonModel Design*. The parts that later PRs add are marked here: the
-CycloneDX 1.7 reader, the extension bag with the restore of foreign data, and the signature handling arrive with PR 4
-[D21, D24]; the projection for Conformance arrives with the Conformance subsystem.
+and *SpdxJsonModel Design*. The CycloneDX 1.7 reader, the restore of the extension
+bags by the same-family writers, and the signature handling are part of the subsystem [D21, D24]; the projection for
+Conformance arrives with the Conformance subsystem.
 
 ### Interfaces
 
@@ -24,18 +24,18 @@ The Formats subsystem is internal. It provides:
 
 - **Detect**: determines the format family and version from the JSON content (the SPDX `spdxVersion` is probed in the
   raw JSON first), never from the file name. Unsupported content gives SBM1002 to SBM1004.
-- **Read**: a detected document becomes a neutral model, with load diagnostics (SBM11xx). In PR 3, foreign data with
-  no neutral field is counted per category in `SbomModel.UnmappedCounts`; from PR 4 it goes to the extension bag.
+- **Read**: a detected document becomes a neutral model, with load diagnostics (SBM11xx). Foreign data with no neutral
+  field is counted per category in `SbomModel.UnmappedCounts` and kept in the extension bags [D21].
 - **Write**: a neutral model becomes the JSON text of a CycloneDX 1.6 or SPDX 2.3 document, with diagnostics (SBM20xx)
   for every kind of data the target format cannot carry.
 - **Normalize**: the JSON text becomes deterministic bytes.
 - **Projection** (designed for the Conformance subsystem): the CycloneDX writer's field placement is made available to
   Conformance, so that the BSI rules check what is written.
 
-It consumes the Model subsystem (the model types, `SbomIdentity`, `ModelOrdering`, and from PR 4 the extension bag),
+It consumes the Model subsystem (the model types, `SbomIdentity`, `ModelOrdering` and the extension bag),
 System.Text.Json (part of the framework on `net10.0` and `net11.0`, a package on `netstandard2.0`), and the
 diagnostic catalog of the Api subsystem (`DiagnosticCatalog`, `DiagnosticList` and `SbomException`, see *Api
-Design*). The caller in PR 3 is `SbomDocument` (load and save); Packaging (embedding and verification) and
+Design*). The caller is `SbomDocument` (load and save); Packaging (embedding and verification) and
 Conformance (the projection) are designed callers.
 
 ### Design
@@ -87,7 +87,7 @@ The helpers are:
   CycloneDX 1.6 schema, and `SpdxJsonModel` the SPDX JSON types, authored from the official SPDX 2.3 schema; each has a
   System.Text.Json source-generated context (see *CycloneDxJsonModel Design* and *SpdxJsonModel Design*). The types hold
   only what the readers read and the writers write; every other member is kept with its raw JSON in the `Extensions` of
-  the type, ready for the round trip of PR 4 [D21]. Enumerated values are strings in their specification spelling.
+  the type, for the round trip [D21]. Enumerated values are strings in their specification spelling.
 - **Writers**: the CycloneDX writer always writes 1.6, and the SPDX writer sets `spdxVersion` to `SPDX-2.3` and
   `dataLicense` to `CC0-1.0`. The declaration order of the model types is the output order, the default JavaScript
   encoder escapes non-ASCII and HTML-sensitive characters, and `JsonOutput` normalizes the line endings (experiment E8).
@@ -96,7 +96,7 @@ The helpers are:
   The schema validity of the output is checked in the tests with the official schemas, and `pyspdxtools` is the SPDX
   validity gate in CI.
 - **Adapters and registry**: `FormatRegistry` lists one adapter per serialization: `CycloneDxJsonFormat` (reads
-  CycloneDX 1.4 to 1.6, writes 1.6) and `SpdxJsonFormat` (reads SPDX 2.2 and 2.3, writes 2.3). Each adapter implements
+  CycloneDX 1.4 to 1.7, writes 1.6) and `SpdxJsonFormat` (reads SPDX 2.2 and 2.3, writes 2.3). Each adapter implements
   the internal `IFormatReader` and `IFormatWriter` interfaces over the reader and writer units. The registry is the
   extension point for new serializations [D29]: CycloneDX XML or SPDX 3.0.1 JSON-LD is one new adapter over the same
   neutral model plus one registry entry. Reading a new serialization needs no public API change (the detector already
@@ -122,7 +122,7 @@ The helpers are:
 SPDX 2.x document has `spdxVersion`; an SPDX 3 document is JSON-LD with `@context` or `@graph`. The version is
 read from the raw JSON before deserializing, so that one set of data types per family serves every supported version.
 A version is supported when `FormatRegistry` has a reader for it. Invalid JSON, a non-SBOM document and an unsupported
-version (CycloneDX before 1.4 and, in PR 3, 1.7; SPDX other than 2.2 and 2.3, including SPDX 3) produce SBM1002 to
+version (CycloneDX before 1.4 and after 1.7; SPDX other than 2.2 and 2.3, including SPDX 3) produce SBM1002 to
 SBM1004 (see *FormatDetector Design*).
 
 #### CycloneDX 1.6 writer: document level
@@ -195,9 +195,9 @@ SBM1004 (see *FormatDetector Design*).
 - **Relationship.Comment** has no CycloneDX field and is dropped with SBM2002.
 - **Unmapped source data** is reported on every save (see *Extension handling in the writers*).
 
-#### CycloneDX reader (1.4 to 1.6; 1.7 from PR 4)
+#### CycloneDX reader (1.4 to 1.7)
 
-- **`specVersion` 1.4 to 1.6** maps to SourceFormat; 1.7 is read from PR 4 [D24]; other values give SBM1004.
+- **`specVersion` 1.4 to 1.7** maps to SourceFormat [D24]; other values give SBM1004.
 - **`metadata.component` and nested components**: the subject. Nested `file` components become files contained by the
   subject; other nested components become *contains* relationships.
 - **Top-level `components`** map to Component; a top-level `file` is contained by the subject.
@@ -208,11 +208,13 @@ SBM1004 (see *FormatDetector Design*).
 - **Other `dependencies`** map to depends-on, with the scope from B's `scope` (`excluded` becomes Build, or Development
   when B's `sbommark:dependencyScope` property says `development`).
 - **`compositions`** map to Completeness (unlisted elements are Unknown).
-- **`metadata.tools`** (legacy or 1.5 and later) maps to Tools (tool services are counted as unmapped).
+- **`metadata.tools`** (legacy or 1.5 and later) maps to Tools (tool services are counted as unmapped). The tool
+  components of 1.5 and later are kept whole in the bag and written back for the tools that remain.
 - **`metadata.manufacturer` and `metadata.authors`** map to Organizations and Persons.
 - **`metadata.manufacture`** (deprecated) maps to the subject's Manufacturer; the deprecated component `author` text
   maps to an originator. Both are read under a `CS0618` warning suppression.
-- **`metadata.supplier`** maps to the subject's Supplier if it is unset.
+- **`metadata.supplier`** maps to the subject's Supplier if it is unset; the entity is kept in the bag and written
+  back while it still describes the subject supplier.
 - **`licenses`** (id, name plus text, expression, acknowledgement, properties) map to Declared and Concluded (plus
   provenance); several entries of one acknowledgment are joined with AND; a named license without an id becomes a
   `LicenseRef-` plus an ExtractedLicense with its text.
@@ -221,10 +223,17 @@ SBM1004 (see *FormatDetector Design*).
 - **`bsi:*` properties** map to FileName and Classification; `bsi:component:effectiveLicence` is derived on write and
   is not read.
 - **`services`, `vulnerabilities`, `annotations`, `formulation`, `declarations`, `definitions`, `signature`,
-  `pedigree`, `evidence` and similar** are unmapped: counted in PR 3, carried by the extension bag from PR 4
-  (signature rules: [D21]). From PR 4, 1.7-only fields join them.
+  `pedigree`, `evidence` and similar** are unmapped: counted, and carried by the extension bags (signature rules:
+  [D21]). The members that the types do not declare, the properties and external references that the model did not
+  take, the `provides` of a dependency and the compositions about vulnerabilities are carried too.
+- **CycloneDX 1.7 only data** is counted in the category `CycloneDX 1.7 only data` and is not carried, because 1.6
+  cannot hold it [D24]: the top-level `citations` and `formulation`, `metadata.distributionConstraints`, the component
+  members `isExternal`, `versionRange`, `patentAssertions` and `cryptoProperties`, `patentAssertions` of services,
+  `definitions.patents`, external references of the types `patent`, `patent-family`, `patent-assertion` and `citation`
+  (and the `properties` of an external reference), and the `expressionDetails` and `licensing` of license
+  expressions. The Streebog hashes are counted as `hash algorithms`.
 - A dangling reference is dropped (SBM1101); a duplicate `bom-ref` is renamed (SBM1102); a CycloneDX 1.4 or 1.5 source
-  that is later written as 1.6 gives SBM1105, and from PR 4 a 1.7 source gives SBM1106.
+  that is later written as 1.6 gives SBM1105, and a 1.7 source gives SBM1106.
 
 #### SPDX 2.3 writer: document level
 
@@ -278,7 +287,12 @@ SBM1004 (see *FormatDetector Design*).
 
 - **depends-on Runtime** maps to `A DEPENDS_ON B`.
 - **depends-on Development** maps to `B DEV_DEPENDENCY_OF A`.
-- **depends-on Build** maps to `B BUILD_TOOL_OF A` [D6]. From PR 4, unchanged loaded relationships keep their type.
+- **depends-on Build** maps to `B BUILD_TOOL_OF A` [D6]. A loaded relationship keeps its source type
+  (`Relationship.SourceType`) while that type still maps onto the kind and scope of the edge [D21].
+- **Restored relationships**: the relationships that the model cannot hold (other types, relationships with the
+  document other than DESCRIBES, `NONE` and `NOASSERTION` targets of other types, relationships to other documents,
+  relationships of files) are kept in the document bag with the keys of the model and written back; one whose element
+  is gone is dropped (SBM2016).
 - **Completeness** [D20]: known-empty dependencies map to `A DEPENDS_ON NONE`; Unknown and Incomplete map to
   `A DEPENDS_ON NOASSERTION`.
 
@@ -298,14 +312,18 @@ The `spdxVersion` is probed in the raw JSON first.
 - **Known unknowns**: a document that has at least one `DEPENDS_ON NONE` or `DEPENDS_ON NOASSERTION` statement has
   marked what it does not know (SPDX clause 11.1), so components without a statement read as Complete; in a document
   without any statement they read as Unknown.
-- **Other relationship types** are unmapped (counted in PR 3; from PR 4 the document Extensions, raw, with the
-  original SPDXIDs).
+- **Other relationship types** are unmapped: counted, and kept in the document bag with the keys of the model.
+- **Source type**: a relationship whose type differs from the one that the writer derives from the kind and scope
+  keeps it in `SourceType`.
 - **`packageFileName`** maps to FileName.
 - **`licenseComments`, `originator`, `supplier`, `downloadLocation` and `creationInfo`** map as in the writer. The
   `comment` lines and the provenance line are parsed only for names with the `sbommark:` or `bsi:` prefix, so that
   foreign free-text comments are not mistaken for properties.
-- **Annotations, snippets, `externalDocumentRefs` and reviews** are unmapped (counted in PR 3; from PR 4 the document
-  Extensions).
+- **Annotations, snippets, `externalDocumentRefs`, reviews and the document comment** are unmapped: counted, and kept
+  in the document bag. The package and file members that the model has no field for (annotations, dates, summary,
+  source information, attribution texts, `licenseInfoFromFiles`, `licenseInfoInFiles`, comment lines that are no
+  property, `downloadLocation` and `homepage` of `NONE`, checksums of other algorithms, external references other than
+  purl and CPE, and unknown members) are kept in the bag of the package or file.
 - A duplicate SPDXID is renamed with the suffix `-n` (SBM1102); a dangling reference is dropped (SBM1101); an SPDX 2.2
   source that is later written as 2.3 gives SBM1103.
 
@@ -323,18 +341,21 @@ byte-identical files on all platforms.
 
 #### Extension handling in the writers
 
-In PR 3 nothing of the unmapped source data is restored. The readers count it per category in
-`SbomModel.UnmappedCounts`, and every save, whatever the target family, reports it through `FormatText.ReportUnmapped`:
-one SBM2006 per non-empty category with its count, SBM2001 for relationship types and SBM2009 for hash algorithms
-outside the neutral set.
+The readers count the data that the model cannot represent per category in `SbomModel.UnmappedCounts` and keep it in
+the extension bags of the Model subsystem [D21]. The writers report through `FormatText.ReportUnmapped`: one SBM2006 per
+non-empty category with its count, SBM2001 for relationship types and SBM2009 for hash algorithms outside the neutral
+set.
 
-From PR 4 the writers use the extension bag of the Model subsystem for round trips [D21]:
-
-- A same-family writer starts from the cloned format data object of each loaded element (with its `Extensions`),
-  overwrites every mapped field from the model, rebuilds the structure, writes unchanged loaded relationships with their
-  original type, and drops restored relationships whose endpoints are gone (SBM2016).
-- A signature on a loaded CycloneDX document is kept only on a no-op save; otherwise it is removed (SBM2017).
-- An other-family writer reports one SBM2006 per non-empty unmapped category, with counts.
+- A same-family writer builds the output from the model and then restores the bags into the written objects: the
+  members of the bags are written as they were read (unknown members through the `Extensions` of the format types),
+  the unmapped properties, external references and checksums join the written ones, loaded relationships keep their
+  source type while it describes the edge, and the residual relationships are written back with the SPDXIDs of the
+  model; one whose element is gone is dropped (SBM2016). It reports only the categories in
+  `SbomModel.UnrestoredCategories`: the data of other CycloneDX 1.7 members, unsupported or invalid hashes, file
+  dependencies and legacy tool details.
+- A signature on a loaded CycloneDX document (document or component) is kept only when the save leaves the document
+  unchanged; on a revision it is removed (SBM2017). A restored `$schema` names the 1.6 schema.
+- An other-family writer ignores the bags and reports one SBM2006 per non-empty unmapped category, with counts.
 - CycloneDX 1.7-only data cannot be written to 1.6 (SBM2006) [D24].
 - A hash algorithm that the target format does not support is reported (SBM2009).
 
@@ -345,7 +366,7 @@ From PR 4 the writers use the extension bag of the Model subsystem for round tri
   *FormatRegistry Design*).
 - **CycloneDxWriter**: writes the model as CycloneDX 1.6, with the placement rules above, and is designed to expose the
   field placement (the projection) to Conformance (see *CycloneDxWriter Design*).
-- **CycloneDxReader**: reads CycloneDX 1.4 to 1.6 into the model, and 1.7 from PR 4 (see *CycloneDxReader Design*).
+- **CycloneDxReader**: reads CycloneDX 1.4 to 1.7 into the model (see *CycloneDxReader Design*).
 - **SpdxWriter**: writes the model as SPDX 2.3 that passes the official validator (see *SpdxWriter Design*).
 - **SpdxReader**: reads SPDX 2.2 and 2.3 into the model (see *SpdxReader Design*).
 - **JsonOutput**: normalizes the text of the writers to deterministic bytes (see *JsonOutput Design*).

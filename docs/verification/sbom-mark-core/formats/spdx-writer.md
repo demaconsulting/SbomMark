@@ -20,6 +20,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- For a loaded SPDX document the data of the extension bags, the residual relationships and the source relationship
+  types are written again.
 - The document is SPDX 2.3 with `SPDXRef-DOCUMENT`, the given namespace, the derived name, the creators, the
   whole-second timestamp, the lifecycle and context comment and the `major.minor` license list version.
 - The subject is described by a `DESCRIBES` relationship, and `documentDescribes` is not written.
@@ -112,3 +114,8 @@ scenario is tested by `SpdxWriter_Write_UnsupportedHash_WarnsSbm2009`.
 algorithm and is written; the checksum algorithms are `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`, `SHA3-256`,
 `SHA3-384`, `SHA3-512`, `BLAKE2b-256`, `BLAKE2b-384`, `BLAKE2b-512` and `BLAKE3`, in that order. This scenario is tested
 by `SpdxWriter_Write_EveryHashAlgorithm_SpecificationSpelling`.
+
+**SpdxWriter_Write_RestoredData_RelationshipsCommentsAndNone**: A package with a free comment line and a download
+location of `NONE` that depends on a package of another document is read and written in the same family; the
+relationship to the other document, the comment lines and `NONE` are written again, and no SBM2001 or SBM2006 warning
+is returned. This scenario is tested by `SpdxWriter_Write_RestoredData_RelationshipsCommentsAndNone`.

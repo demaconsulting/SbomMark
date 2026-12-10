@@ -76,7 +76,8 @@ internal static class CycloneDxReader
             SourceFormat = detected.Format,
             SourceIdentity = new SourceIdentity { SerialNumber = bom.SerialNumber, CycloneDxVersion = bom.Version },
         };
-        var context = new ReadContext(model, diagnostics);
+        var is17 = detected.Format.Version == "1.7";
+        var context = new ReadContext(model, diagnostics, is17);
 
         // The subject and its nested elements, then the top-level components
         var metadata = bom.Metadata;
@@ -97,6 +98,9 @@ internal static class CycloneDxReader
             ReadMetadata(metadata, model, subjectKey);
         }
 
+        // The tool components keep only name, version and vendor; further tool data is reported
+        KeepMetadata(metadata, model, is17);
+
         // Compositions first: the assembly compositions decide how dependency edges read
         foreach (var composition in bom.Compositions ?? [])
         {
@@ -109,6 +113,8 @@ internal static class CycloneDxReader
         }
 
         CountUnmapped(bom, model);
+        KeepDocument(bom, model, is17);
+        KeepGraph(bom, model);
         return model;
     }
 
@@ -199,7 +205,7 @@ internal static class CycloneDxReader
     /// <param name="entity">The entity, or null.</param>
     /// <param name="kind">The party kind.</param>
     /// <returns>The party, or null when there is no named entity.</returns>
-    private static Party? ReadParty(CdxOrganizationalEntity? entity, PartyKind kind)
+    internal static Party? ReadParty(CdxOrganizationalEntity? entity, PartyKind kind)
     {
         var name = entity?.Name ?? entity?.Contact?.FirstOrDefault(c => c.Name != null)?.Name;
         if (entity == null || name is null || name.Trim().Length == 0)
@@ -241,6 +247,257 @@ internal static class CycloneDxReader
         section is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined } ? 1 : 0;
 
     /// <summary>
+    ///     The external reference types that exist only in CycloneDX 1.7.
+    /// </summary>
+    private static readonly string[] ExternalReferenceTypes17 = ["patent", "patent-family", "patent-assertion", "citation"];
+
+    /// <summary>
+    ///     The component members that exist only in CycloneDX 1.7.
+    /// </summary>
+    private static readonly string[] ComponentMembers17 = ["isExternal", "patentAssertions", "versionRange"];
+
+    /// <summary>
+    ///     Counts data that exists only in CycloneDX 1.7 and cannot be written as 1.6 (decision D24).
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="count">The number of occurrences.</param>
+    private static void Count17(SbomModel model, int count)
+    {
+        model.CountUnmapped(FormatText.Cdx17Data, count);
+        if (count > 0)
+        {
+            model.UnrestoredCategories.Add(FormatText.Cdx17Data);
+        }
+    }
+
+    /// <summary>
+    ///     Writes JSON elements as a compact JSON array.
+    /// </summary>
+    /// <param name="items">The elements.</param>
+    /// <returns>The JSON array text.</returns>
+    private static string ArrayOf(IEnumerable<JsonElement> items) => "[" + string.Join(",", items.Select(BagJson.Compact)) + "]";
+
+    /// <summary>
+    ///     Keeps a raw section in a bag unless it is absent or JSON null; CycloneDX 1.7 members that 1.6 lacks are
+    ///     removed and counted.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="bag">The bag.</param>
+    /// <param name="name">The member name.</param>
+    /// <param name="json">The JSON text, or null when the section is absent.</param>
+    /// <param name="is17">Whether the source is CycloneDX 1.7.</param>
+    /// <param name="only17">The members that exist only in 1.7, removed from the object or from every array item.</param>
+    private static void KeepJson(SbomModel model, ExtensionBag bag, string name, string? json, bool is17, params string[] only17)
+    {
+        if (json == null || json == "null")
+        {
+            return;
+        }
+
+        if (is17 && only17.Length > 0)
+        {
+            json = BagJson.Strip(json, only17, out var removed);
+            Count17(model, removed);
+        }
+
+        bag.Set(name, json);
+    }
+
+    /// <summary>
+    ///     Keeps the document-level data that the model has no field for in the document bag (decision D21).
+    /// </summary>
+    /// <param name="bom">The document.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="is17">Whether the source is CycloneDX 1.7.</param>
+    private static void KeepDocument(CdxBom bom, SbomModel model, bool is17)
+    {
+        var bag = model.Extensions ?? new ExtensionBag(FormatFamily.CycloneDx);
+        KeepJson(model, bag, "services", bom.Services is { Count: > 0 } ? ArrayOf(bom.Services) : null, is17, "patentAssertions");
+        KeepJson(model, bag, "vulnerabilities", bom.Vulnerabilities is { Count: > 0 } ? ArrayOf(bom.Vulnerabilities) : null, false);
+        KeepJson(model, bag, "annotations", bom.Annotations is { Count: > 0 } ? ArrayOf(bom.Annotations) : null, false);
+        KeepJson(model, bag, "declarations", bom.Declarations is { } declarations ? BagJson.Compact(declarations) : null, false);
+        KeepJson(model, bag, "definitions", bom.Definitions is { } definitions ? BagJson.Compact(definitions) : null, is17, "patents");
+        KeepJson(model, bag, "signature", bom.Signature is { } signature ? BagJson.Compact(signature) : null, false);
+
+        // CycloneDX 1.7 adds data to the formulation, and citations exist only there: both are reported, not kept
+        if (is17)
+        {
+            Count17(model, (bom.Formulation?.Count ?? 0) + (bom.Citations?.Count ?? 0));
+        }
+        else
+        {
+            KeepJson(model, bag, "formulation", bom.Formulation is { Count: > 0 } ? ArrayOf(bom.Formulation) : null, false);
+            KeepJson(model, bag, "citations", bom.Citations is { Count: > 0 } ? ArrayOf(bom.Citations) : null, false);
+        }
+
+        KeepReferences(model, bag, "externalReferences", bom.ExternalReferences, is17);
+        if (bom.Properties is { Count: > 0 })
+        {
+            bag.Set("properties", BagJson.Serialize(bom.Properties, CycloneDxJsonContext.Default.ListCdxProperty));
+        }
+
+        foreach (var member in bom.Extensions ?? [])
+        {
+            KeepJson(model, bag, member.Key, BagJson.Compact(member.Value), false);
+        }
+
+        if (!bag.IsEmpty)
+        {
+            model.Extensions = bag;
+        }
+    }
+
+    /// <summary>
+    ///     Keeps external references in a bag; CycloneDX 1.7 references of 1.7-only types are counted, not kept, and
+    ///     the 1.7-only <c>properties</c> of a reference is removed.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="bag">The bag.</param>
+    /// <param name="name">The member name.</param>
+    /// <param name="references">The references, or null.</param>
+    /// <param name="is17">Whether the source is CycloneDX 1.7.</param>
+    private static void KeepReferences(SbomModel model, ExtensionBag bag, string name, List<CdxExternalReference>? references, bool is17)
+    {
+        var kept = (references ?? []).Where(r => !is17 || !ExternalReferenceTypes17.Contains(r.Type)).ToList();
+        Count17(model, (references?.Count ?? 0) - kept.Count);
+        if (kept.Count > 0)
+        {
+            KeepJson(
+                model,
+                bag,
+                name,
+                BagJson.Serialize(kept, CycloneDxJsonContext.Default.ListCdxExternalReference),
+                is17,
+                "properties");
+        }
+    }
+
+    /// <summary>
+    ///     Keeps the metadata that the model has no field for in the document bag, and counts tool details that the
+    ///     tool list cannot hold (decision D21).
+    /// </summary>
+    /// <param name="metadata">The metadata, or null.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="is17">Whether the source is CycloneDX 1.7.</param>
+    private static void KeepMetadata(CdxMetadata? metadata, SbomModel model, bool is17)
+    {
+        if (metadata == null)
+        {
+            return;
+        }
+
+        var bag = model.Extensions ?? new ExtensionBag(FormatFamily.CycloneDx);
+        if (metadata.Licenses is { Count: > 0 })
+        {
+            KeepJson(
+                model,
+                bag,
+                "metadata/licenses",
+                BagJson.Serialize(metadata.Licenses, CycloneDxJsonContext.Default.ListCdxLicenseChoice),
+                is17,
+                "expressionDetails",
+                "licensing");
+        }
+
+        // The metadata supplier fills the subject supplier or repeats it; the whole entity is kept for the writer
+        if (metadata.Supplier != null)
+        {
+            bag.Set("metadata/supplier", BagJson.Serialize(metadata.Supplier, CycloneDxJsonContext.Default.CdxOrganizationalEntity));
+        }
+
+        var otherProperties = (metadata.Properties ?? []).Where(p => p.Name != PropertyNames.GenerationContext).ToList();
+        if (otherProperties.Count > 0)
+        {
+            bag.Set("metadata/properties", BagJson.Serialize(otherProperties, CycloneDxJsonContext.Default.ListCdxProperty));
+        }
+
+        // The first lifecycle with a phase is read into the model; the others, and custom lifecycles, are kept
+        var chosen = metadata.Lifecycles?.FirstOrDefault(l => l.Phase != null);
+        var otherLifecycles = (metadata.Lifecycles ?? []).Where(l => !ReferenceEquals(l, chosen)).ToList();
+        if (otherLifecycles.Count > 0)
+        {
+            bag.Set("metadata/lifecycles", BagJson.Serialize(otherLifecycles, CycloneDxJsonContext.Default.ListCdxLifecycle));
+        }
+
+        if (metadata.Tools?.Services is { Count: > 0 } toolServices)
+        {
+            KeepJson(model, bag, "metadata/tools/services", ArrayOf(toolServices), is17, "patentAssertions");
+        }
+
+        foreach (var member in metadata.Tools?.Extensions ?? [])
+        {
+            bag.Set("metadata/tools/" + member.Key, BagJson.Compact(member.Value));
+        }
+
+        foreach (var member in metadata.Extensions ?? [])
+        {
+            if (is17 && member.Key == "distributionConstraints")
+            {
+                Count17(model, 1);
+            }
+            else
+            {
+                bag.Set("metadata/" + member.Key, BagJson.Compact(member.Value));
+            }
+        }
+
+        // The tool list keeps name, version and vendor; the tool components are kept whole and restored for the tools
+        // that remain, and only the details of the legacy tools of CycloneDX 1.4 are reported
+        if (metadata.Tools?.Components is { Count: > 0 } toolComponents)
+        {
+            bag.Set("metadata/tools/components", BagJson.Serialize(toolComponents, CycloneDxJsonContext.Default.ListCdxComponent));
+        }
+
+        var toolDetails = (metadata.Tools?.LegacyTools ?? []).Count(t =>
+            t.Hashes != null || t.ExternalReferences != null || t.Extensions != null);
+        model.CountUnmapped("tool details", toolDetails);
+        if (toolDetails > 0)
+        {
+            model.UnrestoredCategories.Add("tool details");
+        }
+
+        if (!bag.IsEmpty)
+        {
+            model.Extensions = bag;
+        }
+    }
+
+    /// <summary>
+    ///     Keeps the parts of the compositions and dependency entries that the model has no field for.
+    /// </summary>
+    /// <param name="bom">The document.</param>
+    /// <param name="model">The model.</param>
+    private static void KeepGraph(CdxBom bom, SbomModel model)
+    {
+        var bag = model.Extensions ?? new ExtensionBag(FormatFamily.CycloneDx);
+
+        // A composition about vulnerabilities, or with extra members, is restored without its assemblies and
+        // dependencies, which the completeness statements of the model are rewritten from
+        var compositions = (bom.Compositions ?? [])
+            .Where(c => c.Vulnerabilities is { Count: > 0 } || c.Extensions is { Count: > 0 })
+            .Select(c => new CdxComposition { Aggregate = c.Aggregate, Vulnerabilities = c.Vulnerabilities, Extensions = c.Extensions })
+            .ToList();
+        if (compositions.Count > 0)
+        {
+            bag.Set("compositions", BagJson.Serialize(compositions, CycloneDxJsonContext.Default.ListCdxComposition));
+        }
+
+        // A dependency entry with provided elements or extra members is restored under its reference
+        var dependencies = (bom.Dependencies ?? [])
+            .Where(d => d.Provides is { Count: > 0 } || d.Extensions is { Count: > 0 })
+            .Select(d => new CdxDependency { Ref = d.Ref, Provides = d.Provides, Extensions = d.Extensions })
+            .ToList();
+        if (dependencies.Count > 0)
+        {
+            bag.Set("dependencies", BagJson.Serialize(dependencies, CycloneDxJsonContext.Default.ListCdxDependency));
+        }
+
+        if (!bag.IsEmpty)
+        {
+            model.Extensions = bag;
+        }
+    }
+    /// <summary>
     ///     The state of one read: the model under construction, the key allocator and the read-through hints.
     /// </summary>
     private sealed class ReadContext
@@ -259,6 +516,11 @@ internal static class CycloneDxReader
         ///     The key allocator.
         /// </summary>
         private readonly KeyAllocator _keys;
+
+        /// <summary>
+        ///     Whether the source is CycloneDX 1.7, whose 1.7-only data cannot be written as 1.6.
+        /// </summary>
+        private readonly bool _is17;
 
         /// <summary>
         ///     The containers that each component names in its <c>sbommark:containedBy</c> properties.
@@ -280,9 +542,11 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="model">The model under construction.</param>
         /// <param name="diagnostics">The diagnostics.</param>
-        public ReadContext(SbomModel model, DiagnosticList diagnostics)
+        /// <param name="is17">Whether the source is CycloneDX 1.7.</param>
+        public ReadContext(SbomModel model, DiagnosticList diagnostics, bool is17)
         {
             _model = model;
+            _is17 = is17;
             _diagnostics = diagnostics;
             _keys = new KeyAllocator(diagnostics, "#");
         }
@@ -388,6 +652,7 @@ internal static class CycloneDxReader
                 if (_model.Files.ContainsKey(from) || _model.Files.ContainsKey(to))
                 {
                     _model.CountUnmapped("file dependencies");
+                    _model.UnrestoredCategories.Add("file dependencies");
                     continue;
                 }
 
@@ -440,8 +705,8 @@ internal static class CycloneDxReader
             }
 
             ReadHashes(source.Hashes, component.Hashes);
-            ReadReferences(source.ExternalReferences, component);
-            ReadProperties(source, component);
+            var unmappedReferences = ReadReferences(source.ExternalReferences, component);
+            var unmappedProperties = ReadProperties(source, component);
             ReadLicenses(source.Licenses, component);
 
             // The scope that dependency edges to this component get
@@ -451,6 +716,7 @@ internal static class CycloneDxReader
             _scopes[key] = source.Scope == "excluded" ? excludedScope : DependencyScope.Runtime;
             component.Properties.Remove(PropertyNames.DependencyScope);
 
+            component.Extensions = KeepData(source, unmappedProperties, unmappedReferences);
             CountComponentUnmapped(source);
         }
 
@@ -481,9 +747,11 @@ internal static class CycloneDxReader
                 ReadClassification(property, file.Classification);
             }
 
-            _model.CountUnmapped("file properties", properties.Count(p =>
-                !IsClassification(p) && p.Name is not (PropertyNames.BsiFilename or PropertyNames.VersionSource)));
+            var unmappedProperties = properties.Where(p =>
+                !IsClassification(p) && p.Name is not (PropertyNames.BsiFilename or PropertyNames.VersionSource)).ToList();
+            _model.CountUnmapped("file properties", unmappedProperties.Count);
 
+            file.Extensions = KeepData(source, unmappedProperties, []);
             CountComponentUnmapped(source);
         }
 
@@ -492,8 +760,10 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
         /// <param name="component">The model component.</param>
-        private void ReadProperties(CdxComponent source, ModelComponent component)
+        /// <returns>The properties that the model cannot hold: repeated and unnamed ones.</returns>
+        private List<CdxProperty> ReadProperties(CdxComponent source, ModelComponent component)
         {
+            var unmapped = new List<CdxProperty>();
             foreach (var property in source.Properties ?? [])
             {
                 var value = property.Value ?? string.Empty;
@@ -537,6 +807,7 @@ internal static class CycloneDxReader
                         if (property.Name == null || component.Properties.ContainsKey(property.Name))
                         {
                             _model.CountUnmapped("repeated properties");
+                            unmapped.Add(property);
                         }
                         else
                         {
@@ -546,6 +817,8 @@ internal static class CycloneDxReader
                         break;
                 }
             }
+
+            return unmapped;
         }
 
         /// <summary>
@@ -594,6 +867,12 @@ internal static class CycloneDxReader
             var concluded = new List<LicenseValue>();
             foreach (var choice in licenses ?? [])
             {
+                if (_is17 && choice.Extensions is { } extensions &&
+                    (extensions.ContainsKey("expressionDetails") || extensions.ContainsKey("licensing")))
+                {
+                    Count17(_model, 1);
+                }
+
                 var acknowledgement = choice.License?.Acknowledgement ?? choice.Acknowledgement;
                 var value = ReadLicenseValue(choice, component.Key);
                 (acknowledgement == Concluded ? concluded : declared).Add(value);
@@ -694,8 +973,10 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="references">The references, or null.</param>
         /// <param name="component">The model component.</param>
-        private void ReadReferences(List<CdxExternalReference>? references, ModelComponent component)
+        /// <returns>The references that the model has no field for.</returns>
+        private List<CdxExternalReference> ReadReferences(List<CdxExternalReference>? references, ModelComponent component)
         {
+            var unmapped = new List<CdxExternalReference>();
             foreach (var reference in references ?? [])
             {
                 switch (reference.Type)
@@ -712,9 +993,12 @@ internal static class CycloneDxReader
                         break;
                     default:
                         _model.CountUnmapped("external references");
+                        unmapped.Add(reference);
                         break;
                 }
             }
+
+            return unmapped;
         }
 
         /// <summary>
@@ -730,14 +1014,68 @@ internal static class CycloneDxReader
                 if (algorithm == null)
                 {
                     _model.CountUnmapped(FormatText.HashAlgorithms);
+                    _model.UnrestoredCategories.Add(FormatText.HashAlgorithms);
                 }
                 else if (!target.TryAdd(algorithm.Value, hash.Content))
                 {
                     _model.CountUnmapped("invalid hashes");
+                    _model.UnrestoredCategories.Add("invalid hashes");
                 }
             }
         }
 
+        /// <summary>
+        ///     Keeps the data of a component or file that the model has no field for (decision D21).
+        /// </summary>
+        /// <param name="source">The CycloneDX component.</param>
+        /// <param name="properties">The properties that the model did not take.</param>
+        /// <param name="references">The external references that the model did not take.</param>
+        /// <returns>The bag, or null when nothing is kept.</returns>
+        private ExtensionBag? KeepData(CdxComponent source, List<CdxProperty> properties, List<CdxExternalReference> references)
+        {
+            var bag = new ExtensionBag(FormatFamily.CycloneDx);
+            KeepJson(_model, bag, "pedigree", source.Pedigree is { } pedigree ? BagJson.Compact(pedigree) : null, false);
+            KeepJson(_model, bag, "evidence", source.Evidence is { } evidence ? BagJson.Compact(evidence) : null, false);
+            KeepJson(_model, bag, "releaseNotes", source.ReleaseNotes is { } notes ? BagJson.Compact(notes) : null, false);
+            KeepJson(_model, bag, "modelCard", source.ModelCard is { } card ? BagJson.Compact(card) : null, false);
+            KeepJson(_model, bag, "swid", source.Swid is { } swid ? BagJson.Compact(swid) : null, false);
+            KeepJson(_model, bag, "signature", source.Signature is { } signature ? BagJson.Compact(signature) : null, false);
+            KeepJson(_model, bag, "data", source.Data is { Count: > 0 } data ? ArrayOf(data) : null, false);
+            if (!string.IsNullOrEmpty(source.Publisher))
+            {
+                bag.Set("publisher", BagJson.String(source.Publisher));
+            }
+
+            // The cryptographic properties of 1.7 use values that 1.6 lacks, so they are reported, not kept
+            if (_is17)
+            {
+                Count17(_model, Present(source.CryptoProperties));
+            }
+            else
+            {
+                KeepJson(_model, bag, "cryptoProperties", source.CryptoProperties is { } crypto ? BagJson.Compact(crypto) : null, false);
+            }
+
+            foreach (var member in source.Extensions ?? [])
+            {
+                if (_is17 && ComponentMembers17.Contains(member.Key))
+                {
+                    Count17(_model, 1);
+                }
+                else
+                {
+                    bag.Set(member.Key, BagJson.Compact(member.Value));
+                }
+            }
+
+            if (properties.Count > 0)
+            {
+                bag.Set("properties", BagJson.Serialize(properties, CycloneDxJsonContext.Default.ListCdxProperty));
+            }
+
+            KeepReferences(_model, bag, "externalReferences", references, _is17);
+            return bag.IsEmpty ? null : bag;
+        }
         /// <summary>
         ///     Counts the component data that the model has no field for.
         /// </summary>

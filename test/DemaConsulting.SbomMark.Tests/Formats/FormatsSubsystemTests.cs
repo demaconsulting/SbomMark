@@ -408,7 +408,7 @@ public class FormatsSubsystemTests
             var model = reader.Read(detected, new DiagnosticList());
             ModelOrdering.Canonicalize(model);
             var writer = FormatRegistry.GetWriter(detected.Format.Family == FormatFamily.CycloneDx ? SbomFormat.CycloneDx : SbomFormat.Spdx);
-            var json = writer.Write(model, SbomIdentity.ForLoaded(model, writer.Output.Family), new DiagnosticList());
+            var json = writer.Write(model, SbomIdentity.ForLoaded(model, writer.Output, RevisionDigest.Compute(model)), new DiagnosticList());
             var redetected = FormatDetector.Detect(JsonOutput.Normalize(json));
             var reloaded = FormatRegistry.FindReader(redetected.Format)!.Read(redetected, new DiagnosticList());
 
@@ -469,4 +469,130 @@ public class FormatsSubsystemTests
     /// <param name="root">The parsed document.</param>
     /// <returns>The canonical model.</returns>
     private static SbomModel Read(JsonElement root) => Read(Encoding.UTF8.GetBytes(root.GetRawText()));
+
+    /// <summary>
+    ///     Proves that the relationship types that map onto one scope are written again as they were read, and that an
+    ///     edited relationship falls back to the derived type.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_SpdxRoundTrip_BuildToolOf_Preserved()
+    {
+        // Arrange: relationships of several types that share the runtime and the build scope
+        var json = FormatsTestSupport.SpdxDocument(
+            string.Join(",", new[] { "App", "Tool", "Lib", "Test", "Inner" }.Select(id => FormatsTestSupport.SpdxPackage(id))),
+            string.Join(
+                ",",
+                FormatsTestSupport.SpdxRelationship("SPDXRef-DOCUMENT", "DESCRIBES", "App"),
+                FormatsTestSupport.SpdxRelationship("Tool", "BUILD_TOOL_OF", "App"),
+                FormatsTestSupport.SpdxRelationship("Lib", "BUILD_DEPENDENCY_OF", "App"),
+                FormatsTestSupport.SpdxRelationship("Test", "TEST_DEPENDENCY_OF", "App"),
+                FormatsTestSupport.SpdxRelationship("Inner", "CONTAINED_BY", "App")));
+        var (model, _) = FormatsTestSupport.ReadSpdx(json);
+
+        // Act: write it in the same family
+        var (root, diagnostics) = FormatsTestSupport.WriteSpdx(model);
+
+        // Assert: every source type is kept with its direction, and nothing is reported
+        Assert.Single(SpdxRelationships(root, "SPDXRef-Tool", "BUILD_TOOL_OF", "SPDXRef-App"));
+        Assert.Single(SpdxRelationships(root, "SPDXRef-Lib", "BUILD_DEPENDENCY_OF", "SPDXRef-App"));
+        Assert.Single(SpdxRelationships(root, "SPDXRef-Test", "TEST_DEPENDENCY_OF", "SPDXRef-App"));
+        Assert.Single(SpdxRelationships(root, "SPDXRef-Inner", "CONTAINED_BY", "SPDXRef-App"));
+        Assert.DoesNotContain(diagnostics, d => d.Code == "SBM2001");
+
+        // Act: change the scope of the build dependency and write again
+        var index = model.Relationships.FindIndex(r => r.SourceType == "BUILD_DEPENDENCY_OF");
+        model.Relationships[index] = model.Relationships[index] with { Scope = DependencyScope.Development };
+        var (edited, _) = FormatsTestSupport.WriteSpdx(model);
+
+        // Assert: the source type no longer describes the edge, so the derived type is written
+        Assert.DoesNotContain(SpdxRelationships(edited, "SPDXRef-Lib", "BUILD_DEPENDENCY_OF", null), _ => true);
+        Assert.Single(SpdxRelationships(edited, "SPDXRef-Lib", "DEV_DEPENDENCY_OF", "SPDXRef-App"));
+    }
+
+    /// <summary>
+    ///     Proves that an SPDX 2.2 source is saved as SPDX 2.3 with a new namespace and an information diagnostic.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_SaveSpdx22_WritesSpdx23NewNamespace()
+    {
+        // Arrange: the SPDX 2.2 manifest
+        var document = SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json"));
+        var sourceNamespace = Text(JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json"))).RootElement, "documentNamespace");
+
+        // Act: save it as SPDX
+        var (bytes, diagnostics) = Save(document, SbomFormat.Spdx);
+        var root = JsonDocument.Parse(bytes).RootElement;
+
+        // Assert: SPDX 2.3 with a new namespace and SBM1103
+        Assert.Equal("SPDX-2.3", Text(root, "spdxVersion"));
+        Assert.NotEqual(sourceNamespace, Text(root, "documentNamespace"));
+        Assert.Contains(diagnostics, d => d.Code == "SBM1103" && d.Severity == SbomSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves that a CycloneDX 1.7 source is saved as 1.6 with the information diagnostic and a warning that
+    ///     counts the data that exists only in 1.7.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_SaveCycloneDx17_Writes16WithWarnings()
+    {
+        // Arrange: the 1.7 document, read through the registry
+        var detected = FormatDetector.Detect(File.ReadAllBytes(Fixture("Foreign", "dotnet-cyclonedx-17.cdx.json")));
+        Assert.Equal("1.7", detected.Format.Version);
+        var document = SbomDocument.Load(Fixture("Foreign", "dotnet-cyclonedx-17.cdx.json"));
+
+        // Act: save it as CycloneDX
+        var (bytes, diagnostics) = Save(document, SbomFormat.CycloneDx);
+
+        // Assert: version 1.6, SBM1106, and SBM2006 with the number of 1.7-only items
+        Assert.Equal("1.6", Text(JsonDocument.Parse(bytes).RootElement, "specVersion"));
+        Assert.Contains(diagnostics, d => d.Code == "SBM1106");
+        var warning = Assert.Single(diagnostics, d => d.Code == "SBM2006");
+        Assert.Contains("CycloneDX 1.7 only data (7 occurrence(s))", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a save in the other family restores nothing and reports every unmapped category, while a save in
+    ///     the source family reports only the data that is kept nowhere.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_Save_OtherFamily_ReportsWhatSameFamilyRestores()
+    {
+        // Arrange: a CycloneDX document with a service
+        var document = SbomDocument.Load(Fixture("Foreign", "hand-made-15.cdx.json"));
+
+        // Act: save it in both families
+        var sameFamily = Save(document, SbomFormat.CycloneDx).Diagnostics;
+        var otherFamily = Save(document, SbomFormat.Spdx).Diagnostics;
+
+        // Assert: the other family reports the services, the same family does not
+        Assert.DoesNotContain(sameFamily, d => d.Code == "SBM2006");
+        Assert.Contains(otherFamily, d => d.Code == "SBM2006" && d.Message.Contains("services"));
+    }
+
+    /// <summary>
+    ///     Proves that a relationship that the model cannot hold is restored with its original type, and is dropped
+    ///     with SBM2016 once the element it refers to is gone.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_SpdxRoundTrip_RestoredRelationshipOfRemovedElement_Sbm2016()
+    {
+        // Arrange: a GENERATED_FROM relationship between two packages
+        var json = FormatsTestSupport.SpdxDocument(
+            FormatsTestSupport.SpdxPackage("App") + "," + FormatsTestSupport.SpdxPackage("Source"),
+            FormatsTestSupport.SpdxRelationship("SPDXRef-DOCUMENT", "DESCRIBES", "App") + "," +
+            FormatsTestSupport.SpdxRelationship("App", "GENERATED_FROM", "Source"));
+        var (model, _) = FormatsTestSupport.ReadSpdx(json);
+
+        // Act: write it unchanged, then without the source package
+        var (kept, keptDiagnostics) = FormatsTestSupport.WriteSpdx(model);
+        model.Components.Remove("SPDXRef-Source");
+        var (dropped, droppedDiagnostics) = FormatsTestSupport.WriteSpdx(model);
+
+        // Assert: restored while both elements exist, dropped with a warning afterwards
+        Assert.Single(SpdxRelationships(kept, "SPDXRef-App", "GENERATED_FROM", "SPDXRef-Source"));
+        Assert.DoesNotContain(keptDiagnostics, d => d.Code == "SBM2016");
+        Assert.DoesNotContain(SpdxRelationships(dropped, "SPDXRef-App", "GENERATED_FROM", null), _ => true);
+        Assert.Contains(droppedDiagnostics, d => d.Code == "SBM2016" && d.Severity == SbomSeverity.Warning);
+    }
 }

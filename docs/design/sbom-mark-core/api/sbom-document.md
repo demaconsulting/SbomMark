@@ -10,9 +10,9 @@ format. The document wraps the model, so no model type and no format library typ
 formats are written from the same content.
 
 A document keeps its origin [D21]: a loaded document reports its source format family and version and keeps its source
-identity when it is saved in the same family; a generated document has no source format. In PR 3 there is no public
-way to generate a document: generated documents are created through the internal constructor by the library's tests
-until `SbomGenerator` arrives in PR 5.
+identity when it is saved unchanged in the same family, and a revised one when it was modified or upgraded; a generated
+document has no source format. In PR 3 there is no public way to generate a document: generated documents are created
+through the internal constructor by the library's tests until `SbomGenerator` arrives in PR 5.
 
 The unit is in `SbomDocument.cs` (a public sealed class in the root namespace `DemaConsulting.SbomMark`).
 
@@ -20,6 +20,10 @@ The unit is in `SbomDocument.cs` (a public sealed class in the root namespace `D
 
 **_model**: `SbomModel` (private, read-only) — the wrapped neutral model; canonicalized when the document is created
 and again before each save.
+
+**IsModified** (internal): `bool` — whether a loaded document differs from the document as it was loaded: the model is
+canonicalized and its revision digest (`RevisionDigest.Compute`) is compared with `SbomModel.LoadDigest`, which the
+constructor takes for a loaded model; no call is tracked [D21]. A generated document is never modified.
 
 **Format**: `SbomFormat?` — `CycloneDx` or `Spdx` from the family of `model.SourceFormat`; null for a generated
 document [D21]. Set once by the constructor.
@@ -69,7 +73,7 @@ later and a cyclic graph needs no special handling:
 
 **Load(string path)**: Loads an SBOM from a file, detecting the format from the content.
 
-- *Parameters*: `string path` — the path of a CycloneDX 1.4 to 1.6 or SPDX 2.2 or 2.3 JSON file.
+- *Parameters*: `string path` — the path of a CycloneDX 1.4 to 1.7 or SPDX 2.2 or 2.3 JSON file.
 - *Returns*: `SbomDocument` — the loaded document.
 - *Preconditions*: `path` is not null.
 - *Postconditions*: The file is read completely and not changed.
@@ -112,12 +116,12 @@ The steps are:
    `format` is rejected before anything is written.
 2. Canonicalize the model with `ModelOrdering.Canonicalize`.
 3. Derive the identity: `SbomIdentity.ForGenerated` for a model whose `Origin` is `Generated`, otherwise
-   `SbomIdentity.ForLoaded` for the family that the writer writes.
+   `SbomIdentity.ForLoaded` for the family and version that the writer writes, with the current revision digest.
 4. Write the JSON text with the writer adapter (`CycloneDxWriter.Write` or `SpdxWriter.Write`), which adds the warnings
    of dropped data to a new `DiagnosticList`.
-5. Add the upgrade information of a same-family save of an older source version: SBM1103 for an SPDX 2.2 source
-   written as SPDX, SBM1105 for a CycloneDX 1.4 or 1.5 source written as CycloneDX. A save into the other family, or
-   of a generated document, adds neither.
+5. Add the upgrade information of a same-family save of an older source version: SBM1103 for an SPDX 2.2 source written
+   as SPDX, SBM1105 for a CycloneDX 1.4 or 1.5 source written as CycloneDX, SBM1106 for a CycloneDX 1.7 source. A save
+   into the other family, or of a generated document, adds neither.
 6. Write the text with `JsonOutput.Write` (UTF-8 without a byte order mark, LF line endings, one final newline), so
    identical documents give byte-identical output on every operating system and target framework.
 

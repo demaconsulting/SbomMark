@@ -84,3 +84,8 @@ tested by `SbomDocument_Format_GeneratedDocument_IsNull`.
 **SbomDocument_LoadDiagnostics_InvalidLicense_Reported**: The CycloneDX 1.4 fixture `hand-made-14.cdx.json`, which
 has an invalid license expression and a dangling reference, is loaded; `LoadDiagnostics` contains SBM1104. This
 scenario is tested by `SbomDocument_LoadDiagnostics_InvalidLicense_Reported`.
+
+**SbomDocument_IsModified_ComparesRevisionDigests**: A loaded CycloneDX document is saved, a component description is
+changed, and then changed back; the document is not modified after the save, modified after the change and not modified
+after the change is undone, because only the revision digest counts. This scenario is tested by
+`SbomDocument_IsModified_ComparesRevisionDigests`.

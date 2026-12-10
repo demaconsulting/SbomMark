@@ -1,0 +1,8 @@
+save SBM2006 Warning Source data that the model does not carry was dropped: CycloneDX 1.7 only data (7 occurrence(s))
+save SBM2006 Warning Source data that the model does not carry was dropped: citations (1 occurrence(s))
+save SBM2006 Warning Source data that the model does not carry was dropped: evidence (1 occurrence(s))
+save SBM2006 Warning Source data that the model does not carry was dropped: external references (2 occurrence(s))
+save SBM2006 Warning Source data that the model does not carry was dropped: metadata properties (1 occurrence(s))
+save SBM2006 Warning Source data that the model does not carry was dropped: pedigree (1 occurrence(s))
+save SBM2006 Warning Source data that the model does not carry was dropped: services (1 occurrence(s))
+save SBM2009 Warning Hash algorithms that the target format does not support were dropped: hash algorithms (1 occurrence(s))

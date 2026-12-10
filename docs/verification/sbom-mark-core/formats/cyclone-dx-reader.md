@@ -22,6 +22,8 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
 
 #### Acceptance Criteria
 
+- The data that the model has no field for is kept in the extension bags of the document, the component and the file,
+  and the data that exists only in CycloneDX 1.7 is counted and not kept.
 - All unit tests pass with zero failures.
 - The CycloneDX 1.4 legacy tools, the deprecated manufacture and author text, the timestamp and the source identity
   are read.
@@ -130,3 +132,14 @@ and no unmapped counts. This scenario is tested by `CycloneDxReader_Read_Unknown
 **CycloneDxReader_Read_NullSections_NotCounted**: A document whose services, declarations, signature and component SWID
 tag, pedigree and data are JSON null is read; nothing is counted as unmapped. This scenario is tested
 by `CycloneDxReader_Read_NullSections_NotCounted`.
+
+**CycloneDxReader_Read_UnmappedData_KeptInExtensionBags**: An inline document with a service, a signature, an unknown
+member and a component with a pedigree, repeated properties and an issue-tracker reference is read; the document bag
+holds `services`, `signature` and the unknown member, the component bag holds `externalReferences`, `pedigree` and
+`properties` (with the repeated property), and no category is unrestored. This scenario is tested by
+`CycloneDxReader_Read_UnmappedData_KeptInExtensionBags`.
+
+**CycloneDxReader_Read_Version17_Counts17OnlyData**: The CycloneDX 1.7 fixture is read; seven items of 1.7-only data are
+counted in the category `CycloneDX 1.7 only data`, which and the `hash algorithms` are unrestored, the pedigree is kept,
+and the 1.7-only members, the citation reference, the `citations` section and the patent assertions of the service are
+not in the bags. This scenario is tested by `CycloneDxReader_Read_Version17_Counts17OnlyData`.

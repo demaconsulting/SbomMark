@@ -41,6 +41,7 @@ public class FormatRegistryTests
     [InlineData("CycloneDx", "1.4")]
     [InlineData("CycloneDx", "1.5")]
     [InlineData("CycloneDx", "1.6")]
+    [InlineData("CycloneDx", "1.7")]
     [InlineData("Spdx", "2.2")]
     [InlineData("Spdx", "2.3")]
     public void FormatRegistry_FindReader_SupportedVersion_ReturnsReaderOfFamily(string family, string version)
@@ -61,7 +62,7 @@ public class FormatRegistryTests
     /// <param name="version">The format version.</param>
     [Theory]
     [InlineData("CycloneDx", "1.3")]
-    [InlineData("CycloneDx", "1.7")]
+    [InlineData("CycloneDx", "1.8")]
     [InlineData("CycloneDx", "2.3")]
     [InlineData("Spdx", "2.1")]
     [InlineData("Spdx", "3.0.1")]

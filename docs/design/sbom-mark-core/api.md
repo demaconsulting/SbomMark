@@ -241,9 +241,9 @@ The rules for the public API:
 
 The format is `SBM` plus four digits [D13], with a fixed severity per code. An information finding is an MSBuild
 message. The codes marked *(PR 3)* are implemented in `DiagnosticCatalog` (see *SbomDiagnostic Design*); SBM1106,
-SBM2016 and SBM2017 arrive with PR 4, and the other codes with the PRs that raise them. The numbering is grouped: 1xxx
-input, 2xxx conversion, 3xxx generation, 4xxx decoration, 5xxx MSBuild and packaging, 6xxx verification, 7xxx
-conformance, 9xxx internal.
+SBM2016 and SBM2017 are implemented with the round trip (PR 4), and the other codes with the PRs that raise them. The
+numbering is grouped: 1xxx input, 2xxx conversion, 3xxx generation, 4xxx decoration, 5xxx MSBuild and packaging, 6xxx
+verification, 7xxx conformance, 9xxx internal.
 
 The input and loading codes (1xxx):
 
@@ -253,7 +253,7 @@ The input and loading codes (1xxx):
 - **SBM1103** (info) *(PR 3)*: SPDX 2.2 source written as 2.3 (revision).
 - **SBM1104** (warning) *(PR 3)*: invalid license expression; the license becomes NOASSERTION.
 - **SBM1105** (info) *(PR 3)*: CycloneDX 1.4 or 1.5 source written as 1.6 (revision).
-- **SBM1106** (info): CycloneDX 1.7 source written as 1.6 (revision) [D24].
+- **SBM1106** (info) *(PR 4)*: CycloneDX 1.7 source written as 1.6 (revision) [D24].
 
 The conversion and writing codes (2xxx):
 
@@ -273,8 +273,8 @@ The conversion and writing codes (2xxx):
 - **SBM2013** (warning) *(PR 3)*: extra creating organizations (CycloneDX).
 - **SBM2014** (warning) *(PR 3)*: creation comment dropped (CycloneDX).
 - **SBM2015** (warning) *(PR 3)*: file types dropped (CycloneDX).
-- **SBM2016** (warning): restored relationship to a removed element dropped.
-- **SBM2017** (warning): signature removed because the document was revised [D21].
+- **SBM2016** (warning) *(PR 4)*: restored relationship to a removed element dropped.
+- **SBM2017** (warning) *(PR 4)*: signature removed because the document was revised [D21].
 - **SBM2018** (warning) *(PR 3)*: component kind not representable in SPDX `primaryPackagePurpose`; written as OTHER.
 
 The generation codes (3xxx):

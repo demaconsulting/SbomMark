@@ -11,7 +11,7 @@
   },
   "name": "DemaConsulting.ReqStream 1.0.0",
   "dataLicense": "CC0-1.0",
-  "documentNamespace": "http://spdx.org/spdxdocs/DemaConsulting.ReqStream/DemaConsulting.ReqStream/1.0.0/zSwhokxcn0uKw9INHogBLg",
+  "documentNamespace": "https://spdx.org/spdxdocs/DemaConsulting.ReqStream-1.0.0-405e47d4-3368-52d5-aa48-437f51040b91",
   "packages": [
     {
       "SPDXID": "SPDXRef-Package-082A1232506CC6E0986CBF1E10D343D410A673155927484825A82F2644E903C6",
@@ -274,6 +274,9 @@
       "filesAnalyzed": true,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "NOASSERTION",
+      "licenseInfoFromFiles": [
+        "NOASSERTION"
+      ],
       "name": "DemaConsulting.ReqStream",
       "packageVerificationCode": {
         "packageVerificationCodeValue": "17bb731a37b892763402280e385f0eae473977c1"
@@ -326,7 +329,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./[Content_Types].xml",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File---rels-.rels-6A0D1ECAA129E080C053B71B7AD1828B81F59D0A",
@@ -342,7 +348,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./_rels/.rels",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--DemaConsulting.ReqStream.nuspec-0FA49D54E9E78966B7BCAC450A61B4A3E616F752",
@@ -358,7 +367,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./DemaConsulting.ReqStream.nuspec",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--Icon.png-5183E32EF47712ADAF41C078995D1D18796B67C3",
@@ -374,7 +386,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./Icon.png",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--README.md-C1326B90EEC07F48083525C0B15F872190070B35",
@@ -390,7 +405,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./README.md",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--package-services-metadata-core-properties-nuget.psmdcp-266A0F63AFBD2695D4C0CF71BF457651374EA69E",
@@ -406,7 +424,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./package/services/metadata/core-properties/nuget.psmdcp",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.HelpCards.dll-D9F7BB4C4675D9624489BB72F624FF6FBE987A9E",
@@ -422,7 +443,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.HelpCards.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.deps.json-472F4C206FFC86415AEC9ABC85553D38E559D27E",
@@ -438,7 +462,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.ReqStream.deps.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.dll-FAE6A5E6EA412D9F13E61AAF46C752B5C2F0B31E",
@@ -454,7 +481,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.ReqStream.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.pdb-A99CF262BE67DD8763231406C29A1CB0180BA185",
@@ -470,7 +500,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.ReqStream.pdb",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.runtimeconfig.json-F306FCF2D5DE36987A4026BA30230F8D87E1D668",
@@ -486,7 +519,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.ReqStream.runtimeconfig.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.ReqStream.xml-08C2AAA6B9491E56E002219C96AB1EFBF545AF1C",
@@ -502,7 +538,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.ReqStream.xml",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.TestResults.dll-B0E1B383DD14615546A7CAB3BAAFBCCF7BD13F0A",
@@ -518,7 +557,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.TestResults.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DotnetToolSettings.xml-EBDD2093E56D8E3A7CA1E48C5D80AB2D4AD168D1",
@@ -534,7 +576,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DotnetToolSettings.xml",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-Microsoft.Extensions.FileSystemGlobbing.dll-C656C76BBB626629ED12378B45B2A13B5F7DB4E6",
@@ -550,7 +595,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/Microsoft.Extensions.FileSystemGlobbing.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-YamlDotNet.dll-5AD5F8B22D2C04A9C859A1D063860553DAC258FF",
@@ -566,7 +614,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/YamlDotNet.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.HelpCards.dll-8F8E55E17B72B8B53704DF4185D6479EE33F60F5",
@@ -582,7 +633,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.HelpCards.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.deps.json-F44FE7B89D238E246D4480C339F8153F3FEE4B9F",
@@ -598,7 +652,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.ReqStream.deps.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.dll-F54E65D9FBE3F573DA27C0911FA5F5A997402BC5",
@@ -614,7 +671,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.ReqStream.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.pdb-9493CF712218EE23580A5763332A8C21854AED1B",
@@ -630,7 +690,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.ReqStream.pdb",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.runtimeconfig.json-855E7C26C180FFD901A16F65E508E68FE062E649",
@@ -646,7 +709,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.ReqStream.runtimeconfig.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.ReqStream.xml-2F7A580BD298DC45BDA7DB00EDC0FCFCB12609A8",
@@ -662,7 +728,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.ReqStream.xml",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.TestResults.dll-B0E1B383DD14615546A7CAB3BAAFBCCF7BD13F0A",
@@ -678,7 +747,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.TestResults.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DotnetToolSettings.xml-EBDD2093E56D8E3A7CA1E48C5D80AB2D4AD168D1",
@@ -694,7 +766,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DotnetToolSettings.xml",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-Microsoft.Extensions.FileSystemGlobbing.dll-C656C76BBB626629ED12378B45B2A13B5F7DB4E6",
@@ -710,7 +785,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/Microsoft.Extensions.FileSystemGlobbing.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-YamlDotNet.dll-5AD5F8B22D2C04A9C859A1D063860553DAC258FF",
@@ -726,7 +804,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/YamlDotNet.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     }
   ],
   "relationships": [

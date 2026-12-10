@@ -21,6 +21,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- For a loaded CycloneDX document the data of the extension bags is written again, a signature only when the save is no
+  revision.
 - The document is CycloneDX 1.6 with the given serial number, the whole-second timestamp, the lifecycle, the tools,
   the creator organization, the generation context and the subject with its supplier.
 - Files are nested in their container with the container's version, supplier and manufacturer, three hashes and the
@@ -119,3 +121,8 @@ the file path `lib/shared.dll`. This scenario is tested by `CycloneDxWriter_Writ
 neutral algorithm and is written; the hash algorithms are `MD5`, `SHA-1`, `SHA-256`, `SHA-384`, `SHA-512`, `SHA3-256`,
 `SHA3-384`, `SHA3-512`, `BLAKE2b-256`, `BLAKE2b-384`, `BLAKE2b-512` and `BLAKE3`, in that order. This scenario is tested
 by `CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling`.
+
+**CycloneDxWriter_Write_RevisionIdentity_RemovesSignatures**: The signed fixture is written with an identity that is no
+revision and with a revision identity; the first output holds the document and component signatures, and the second
+holds none and returns one SBM2017 warning that counts two occurrences. This scenario is tested by
+`CycloneDxWriter_Write_RevisionIdentity_RemovesSignatures`.

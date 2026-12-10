@@ -5,10 +5,10 @@ package SbomMarkCore_SbomIdentity {
     private import SbomMarkCore_SbomModel::*;
 
     part def SbomIdentity {
-        doc /* The document identity: RFC 9562 UUIDv5, the derived identity of generated documents, the random opt-in, and the interim rule for loaded documents. */
+        doc /* The document identity: RFC 9562 UUIDv5, the derived identity of generated documents, the random opt-in, the revision identity of loaded documents, and the revision digest (RFC 8785 canonical JSON). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Model/SbomIdentity.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Model/SbomIdentity.cs", "src/DemaConsulting.SbomMark/Model/RevisionDigest.cs");
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Model/SbomIdentityTests.cs");
             designFiles = ("docs/design/sbom-mark-core/model/sbom-identity.md");
             verificationFiles = ("docs/verification/sbom-mark-core/model/sbom-identity.md");

@@ -15,7 +15,7 @@ N/A - standard test environment.
 - All unit tests pass with zero failures.
 - CycloneDX 1.5 (with a UTF-8 byte order mark) and SPDX 2.2 documents are detected with their family and version, and
   the returned JSON text does not start with the byte order mark.
-- CycloneDX 1.3 and 1.7 and SPDX 3 JSON-LD documents are rejected with SBM1004, and the message names the detected
+- CycloneDX 1.3 and 1.8 and SPDX 3 JSON-LD documents are rejected with SBM1004, and the message names the detected
   format and version.
 - JSON that is not an SBOM (an object without markers, an array) is rejected with SBM1003.
 - Content that is not JSON, including empty content, is rejected with SBM1002 with error severity.
@@ -33,8 +33,8 @@ format is SPDX 2.2. This scenario is tested by `FormatDetector_Detect_Spdx22_Ret
 `@graph` is detected; an `SbomException` with SBM1004 is thrown, and its message contains `SPDX 3.0.0`. This scenario
 is tested by `FormatDetector_Detect_Spdx30JsonLd_Sbm1004NamesSpdx30`.
 
-**FormatDetector_Detect_UnsupportedCycloneDxVersion_Sbm1004**: CycloneDX documents with `specVersion` 1.3 and 1.7 are
-detected; each throws SBM1004 whose message contains `CycloneDX 1.3` or `CycloneDX 1.7`. This scenario is tested by
+**FormatDetector_Detect_UnsupportedCycloneDxVersion_Sbm1004**: CycloneDX documents with `specVersion` 1.3 and 1.8 are
+detected; each throws SBM1004 whose message contains `CycloneDX 1.3` or `CycloneDX 1.8`. This scenario is tested by
 `FormatDetector_Detect_UnsupportedCycloneDxVersion_Sbm1004`.
 
 **FormatDetector_Detect_PlainJson_Sbm1003**: A JSON object without SBOM markers and a JSON array are detected; each

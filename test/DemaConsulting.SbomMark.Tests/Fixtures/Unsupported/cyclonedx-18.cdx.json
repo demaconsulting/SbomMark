@@ -1,6 +1,6 @@
 {
   "bomFormat": "CycloneDX",
-  "specVersion": "1.7",
+  "specVersion": "1.8",
   "version": 1,
   "components": []
 }

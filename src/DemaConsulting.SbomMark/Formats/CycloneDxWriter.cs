@@ -73,7 +73,9 @@ internal static class CycloneDxWriter
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
-        var graph = new Graph(model, diagnostics);
+        // A save in the family of the source restores the extension bags; a revision removes a signature (decision D21)
+        var restore = model.Origin == ModelOrigin.Loaded && model.SourceFormat?.Family == FormatFamily.CycloneDx;
+        var graph = new Graph(model, diagnostics, restore, restore && !identity.IsRevision);
         var bom = new CdxBom
         {
             SpecVersion = "1.6",
@@ -88,7 +90,7 @@ internal static class CycloneDxWriter
             .Select(c => WriteComponent(model, c, graph, diagnostics))
             .Concat(model.Files.Values
                 .Where(f => !graph.FileParent.ContainsKey(f.Key))
-                .Select(f => WriteFile(model, f, null, diagnostics)))
+                .Select(f => WriteFile(model, f, null, graph)))
             .ToList();
         bom.Components = topLevel.Count > 0 ? topLevel : null;
 
@@ -96,10 +98,11 @@ internal static class CycloneDxWriter
         bom.Dependencies = WriteDependencies(model, graph);
         var compositions = WriteCompositions(model, graph);
         bom.Compositions = compositions.Count > 0 ? compositions : null;
+        ApplyDocumentBag(bom, graph);
 
         // Comments on relationships have no CycloneDX field
         diagnostics.Add("SBM2002", null, model.Relationships.Count(r => r.Comment != null), null);
-        FormatText.ReportUnmapped(model, diagnostics);
+        FormatText.ReportUnmapped(model, diagnostics, restore);
         return JsonSerializer.Serialize(bom, CycloneDxJsonContext.Default.CdxBom);
     }
 
@@ -168,6 +171,7 @@ internal static class CycloneDxWriter
 
         var extraDescribed = model.DescribedKeys.Where(k => model.Subject == null || k != model.Subject.Key).ToList();
         diagnostics.Add("SBM2005", null, extraDescribed.Count, extraDescribed.FirstOrDefault());
+        ApplyMetadataBag(metadata, graph);
         return metadata;
     }
 
@@ -240,6 +244,7 @@ internal static class CycloneDxWriter
         result.Hashes = WriteHashes(hashes);
         AddReference(references, "vcs", component.SourceRepository);
         AddReference(references, "website", component.Homepage);
+        ApplyComponentBag(graph, component.Extensions, result, properties, references);
         result.ExternalReferences = references.Count > 0 ? references : null;
 
         // BSI taxonomy properties (decision D22) and the SbomMark properties
@@ -263,7 +268,7 @@ internal static class CycloneDxWriter
 
         // Files contained by this component are nested in it (decision D14)
         var files = graph.FilesOf(component.Key)
-            .Select(f => WriteFile(model, model.Files[f], component, diagnostics))
+            .Select(f => WriteFile(model, model.Files[f], component, graph))
             .ToList();
         result.Components = files.Count > 0 ? files : null;
         return result;
@@ -276,14 +281,15 @@ internal static class CycloneDxWriter
     /// <param name="model">The model.</param>
     /// <param name="file">The file.</param>
     /// <param name="container">The container, or null.</param>
-    /// <param name="diagnostics">The diagnostics.</param>
+    /// <param name="graph">The relationship index, which carries the diagnostics.</param>
     /// <returns>The CycloneDX component.</returns>
     private static CdxComponent WriteFile(
         SbomModel model,
         FileEntry file,
         ModelComponent? container,
-        DiagnosticList diagnostics)
+        Graph graph)
     {
+        var diagnostics = graph.Diagnostics;
         var properties = new List<CdxProperty>();
         AddBsiProperties(properties, LeafName(file.Path), file.Classification);
         if (container?.Version != null)
@@ -298,7 +304,7 @@ internal static class CycloneDxWriter
         }
 
         var license = LicenseEntry(model, file.ConcludedLicense, Concluded, null, diagnostics);
-        return new CdxComponent
+        var result = new CdxComponent
         {
             Type = "file",
             BomRef = file.Key,
@@ -309,8 +315,12 @@ internal static class CycloneDxWriter
             Hashes = WriteHashes(file.Hashes),
             Copyright = file.Copyright,
             Licenses = license == null ? null : [license],
-            Properties = SortProperties(properties),
         };
+        var references = new List<CdxExternalReference>();
+        ApplyComponentBag(graph, file.Extensions, result, properties, references);
+        result.ExternalReferences = references.Count > 0 ? references : null;
+        result.Properties = SortProperties(properties);
+        return result;
     }
 
     /// <summary>
@@ -704,6 +714,213 @@ internal static class CycloneDxWriter
     internal static string LeafName(string path) => path.Substring(path.LastIndexOf('/') + 1);
 
     /// <summary>
+    ///     The schema address that a restored <c>$schema</c> member gets, because the writer always writes 1.6.
+    /// </summary>
+#pragma warning disable S5332 // The CycloneDX schema address is an identifier, not a request address
+    private const string SchemaAddress = "http://cyclonedx.org/schema/bom-1.6.schema.json";
+#pragma warning restore S5332
+
+    /// <summary>
+    ///     Restores the extension bag of a component or file into its CycloneDX object (decision D21).
+    /// </summary>
+    /// <remarks>
+    ///     The unmapped properties and external references join the written ones; every other member is restored as
+    ///     it was. A signature is kept only when the save leaves the document unchanged (SBM2017 otherwise).
+    /// </remarks>
+    /// <param name="graph">The relationship index, which says whether bags are restored.</param>
+    /// <param name="bag">The bag of the element, or null.</param>
+    /// <param name="target">The CycloneDX object being written.</param>
+    /// <param name="properties">The properties of the object, extended in place.</param>
+    /// <param name="references">The external references of the object, extended in place.</param>
+    private static void ApplyComponentBag(
+        Graph graph,
+        ExtensionBag? bag,
+        CdxComponent target,
+        List<CdxProperty> properties,
+        List<CdxExternalReference> references)
+    {
+        if (!graph.Restore || bag == null)
+        {
+            return;
+        }
+
+        var members = new List<KeyValuePair<string, string>>();
+        foreach (var member in bag.Members)
+        {
+            switch (member.Key)
+            {
+                case "properties":
+                    properties.AddRange(BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxProperty) ?? []);
+                    break;
+                case "externalReferences":
+                    references.AddRange(BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxExternalReference) ?? []);
+                    break;
+                case "signature" when !graph.KeepSignature:
+                    graph.Diagnostics.Add("SBM2017", target.BomRef);
+                    break;
+                default:
+                    members.Add(member);
+                    break;
+            }
+        }
+
+        target.Extensions = BagJson.Merge(members, target.Extensions);
+    }
+
+    /// <summary>
+    ///     Restores the <c>metadata/</c> members of the document bag into the metadata (decision D21).
+    /// </summary>
+    /// <param name="metadata">The metadata being written.</param>
+    /// <param name="graph">The relationship index, which says whether bags are restored.</param>
+    private static void ApplyMetadataBag(CdxMetadata metadata, Graph graph)
+    {
+        if (!graph.Restore || graph.Model.Extensions == null)
+        {
+            return;
+        }
+
+        const string prefix = "metadata/";
+        const string toolsPrefix = "metadata/tools/";
+        foreach (var member in graph.Model.Extensions.Members.Where(m => m.Key.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            var name = member.Key.Substring(prefix.Length);
+            if (member.Key.StartsWith(toolsPrefix, StringComparison.Ordinal))
+            {
+                var toolsMember = member.Key.Substring(toolsPrefix.Length);
+                if (toolsMember == "components" && metadata.Tools?.Components == null)
+                {
+                    continue;
+                }
+
+                metadata.Tools ??= new CdxTools();
+                if (toolsMember == "services")
+                {
+                    metadata.Tools.Services = BagJson.Element(member.Value).EnumerateArray().ToList();
+                }
+                else if (toolsMember == "components")
+                {
+                    // A tool that is still in the model gets its source component back
+                    var sources = BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxComponent) ?? [];
+                    metadata.Tools.Components = (metadata.Tools.Components ?? [])
+                        .Select(t => sources.Find(s => s.Name == t.Name && s.Version == t.Version) ?? t)
+                        .ToList();
+                }
+                else
+                {
+                    metadata.Tools.Extensions = BagJson.Merge([new KeyValuePair<string, string>(toolsMember, member.Value)], metadata.Tools.Extensions);
+                }
+
+                continue;
+            }
+
+            switch (name)
+            {
+                case "licenses":
+                    metadata.Licenses = BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxLicenseChoice);
+                    break;
+                case "supplier":
+                    // The source entity replaces the written one while it still describes the subject supplier
+                    var source = BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.CdxOrganizationalEntity);
+                    var supplier = graph.Model.Subject?.Supplier;
+                    var read = supplier == null ? null : CycloneDxReader.ReadParty(source, supplier.Kind);
+                    if (read != null && read.Name == supplier!.Name && read.Url == supplier.Url && read.Email == supplier.Email)
+                    {
+                        metadata.Supplier = source;
+                    }
+
+                    break;
+                case "properties":
+                    metadata.Properties = (metadata.Properties ?? [])
+                        .Concat(BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxProperty) ?? [])
+                        .ToList();
+                    break;
+                case "lifecycles":
+                    metadata.Lifecycles = (metadata.Lifecycles ?? [])
+                        .Concat(BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxLifecycle) ?? [])
+                        .ToList();
+                    break;
+                default:
+                    metadata.Extensions = BagJson.Merge([new KeyValuePair<string, string>(name, member.Value)], metadata.Extensions);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Restores the document-level members of the document bag into the document (decision D21).
+    /// </summary>
+    /// <remarks>
+    ///     The residual compositions are appended and the residual dependency entries are merged into the written
+    ///     entry of the same reference; an entry whose component is gone is dropped (SBM2016). The signature is kept
+    ///     only when the save leaves the document unchanged (SBM2017 otherwise), and a <c>$schema</c> member names the
+    ///     1.6 schema.
+    /// </remarks>
+    /// <param name="bom">The document being written.</param>
+    /// <param name="graph">The relationship index, which says whether bags are restored.</param>
+    private static void ApplyDocumentBag(CdxBom bom, Graph graph)
+    {
+        var bag = graph.Model.Extensions;
+        if (!graph.Restore || bag == null)
+        {
+            return;
+        }
+
+        var members = new List<KeyValuePair<string, string>>();
+        foreach (var member in bag.Members.Where(m => !m.Key.StartsWith("metadata/", StringComparison.Ordinal)))
+        {
+            switch (member.Key)
+            {
+                case "properties":
+                    bom.Properties = BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxProperty);
+                    break;
+                case "externalReferences":
+                    bom.ExternalReferences = BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxExternalReference);
+                    break;
+                case "compositions":
+                    bom.Compositions = (bom.Compositions ?? [])
+                        .Concat(BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxComposition) ?? [])
+                        .ToList();
+                    break;
+                case "dependencies":
+                    MergeDependencies(bom, BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxDependency) ?? [], graph);
+                    break;
+                case "signature" when !graph.KeepSignature:
+                    graph.Diagnostics.Add("SBM2017", "document");
+                    break;
+                case "$schema":
+                    members.Add(new KeyValuePair<string, string>(member.Key, "\"" + SchemaAddress + "\""));
+                    break;
+                default:
+                    members.Add(member);
+                    break;
+            }
+        }
+
+        bom.Extensions = BagJson.Merge(members, bom.Extensions);
+    }
+
+    /// <summary>
+    ///     Merges the residual dependency entries (provided elements and extra members) into the written entries.
+    /// </summary>
+    /// <param name="bom">The document being written.</param>
+    /// <param name="residual">The residual entries.</param>
+    /// <param name="graph">The relationship index, which carries the diagnostics.</param>
+    private static void MergeDependencies(CdxBom bom, List<CdxDependency> residual, Graph graph)
+    {
+        foreach (var entry in residual)
+        {
+            var written = bom.Dependencies?.Find(d => d.Ref == entry.Ref);
+            if (written == null)
+            {
+                graph.Diagnostics.Add("SBM2016", null, 1, entry.Ref);
+                continue;
+            }
+
+            written.Provides = entry.Provides;
+            written.Extensions = entry.Extensions;
+        }
+    }
+    /// <summary>
     ///     An index of the model relationships that the writer needs.
     /// </summary>
     private sealed class Graph
@@ -718,10 +935,14 @@ internal static class CycloneDxWriter
         /// </summary>
         /// <param name="model">The model.</param>
         /// <param name="diagnostics">The diagnostics.</param>
-        public Graph(SbomModel model, DiagnosticList diagnostics)
+        /// <param name="restore">True when the extension bags are restored.</param>
+        /// <param name="keepSignature">True when a signature in the bags is kept.</param>
+        public Graph(SbomModel model, DiagnosticList diagnostics, bool restore, bool keepSignature)
         {
             _model = model;
             Diagnostics = diagnostics;
+            Restore = restore;
+            KeepSignature = keepSignature;
 
             // Files nest under their first container; a further container is reported (SBM2007)
             foreach (var group in model.Relationships
@@ -758,9 +979,24 @@ internal static class CycloneDxWriter
         }
 
         /// <summary>
+        ///     Gets the model.
+        /// </summary>
+        public SbomModel Model => _model;
+
+        /// <summary>
         ///     Gets the diagnostics.
         /// </summary>
         public DiagnosticList Diagnostics { get; }
+
+        /// <summary>
+        ///     Gets whether the extension bags are restored (a save in the family of the source).
+        /// </summary>
+        public bool Restore { get; }
+
+        /// <summary>
+        ///     Gets whether a signature in the bags is kept (an unchanged save).
+        /// </summary>
+        public bool KeepSignature { get; }
 
         /// <summary>
         ///     Gets the container of each contained file.

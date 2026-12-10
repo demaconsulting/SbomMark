@@ -10,8 +10,9 @@ the model: the metadata component is the subject, nested `file`
 components become files of their parent, other nested components are contained by their parent, bundled top-level
 components are recognized by the containment rule of [D14], compositions give completeness [D20], licenses keep their
 acknowledgment and provenance [D23], and the BSI properties fill the BSI fields [D22]. Data that the model has no field
-for is counted per category in `SbomModel.UnmappedCounts`, the precursor of the extension bag that arrives with PR 4
-[D21].
+for is counted per category in `SbomModel.UnmappedCounts` and kept in the extension bags of the document, the component
+or the file it belongs to [D21]. CycloneDX 1.7 documents read through the same types; the data that exists only in 1.7
+is counted and not kept [D24].
 
 The unit is in `CycloneDxReader.cs`. It holds the private nested class `ReadContext`, the state of one read. The unit
 also includes the shared helpers in `FormatShared.cs` (see *Formats Design*).
@@ -36,11 +37,12 @@ The returned model is not yet canonical; the caller canonicalizes it.
 
 **Read**: Reads a detected CycloneDX document.
 
-- *Parameters*: `DetectedFormat detected` — the detected format (CycloneDX 1.4 to 1.6) and the JSON text;
+- *Parameters*: `DetectedFormat detected` — the detected format (CycloneDX 1.4 to 1.7) and the JSON text;
   `DiagnosticList diagnostics` — the list that receives the load diagnostics.
 - *Returns*: `SbomModel` — the loaded model.
 - *Preconditions*: Both arguments are not null; the format was detected by `FormatDetector`.
-- *Postconditions*: Every reference in the model resolves; unmapped data is counted in `UnmappedCounts`.
+- *Postconditions*: Every reference in the model resolves; unmapped data is counted in `UnmappedCounts` and kept in the
+  extension bags.
 
 The read order matters and is fixed: the subject tree (`metadata.component` and its nested components), then the
 top-level `components`, then the metadata, then all `compositions` (they decide how dependency edges read), then all
@@ -147,8 +149,30 @@ are counted per category.
 ##### Document-level unmapped data
 
 `services`, `vulnerabilities`, `annotations`, `formulation`, `declarations`, `definitions`, the document `signature`,
-the document `externalReferences`, the document `properties` and `citations` are counted per category. They are
-reported on save as SBM2006 (see *Formats Design*).
+the document `externalReferences`, the document `properties` and `citations` are counted per category (reported as
+SBM2006 on a save in the other family) and kept as members of the document bag, together with the members that the
+types do not declare (such as `$schema`). The metadata that the model has no field for is kept under the names
+`metadata/licenses`, `metadata/properties` (the properties other than the generation context), `metadata/lifecycles`
+(the lifecycles other than the one read), `metadata/supplier`, `metadata/tools/services`, `metadata/tools/components`
+and `metadata/{member}`. The compositions about vulnerabilities or with extra members are kept under `compositions`,
+and the dependency entries with `provides` or extra members under `dependencies`, as entries without their targets.
+
+##### Extension bags of components and files
+
+A component or file keeps `pedigree`, `evidence`, `releaseNotes`, `modelCard`, `swid`, `signature`, `data`,
+`cryptoProperties`, `publisher` and its unknown members as members of its bag, plus `properties` (the repeated and
+unnamed ones that the model did not take) and `externalReferences` (the ones other than `distribution`, `vcs` and
+`website`, and repeated ones) as arrays of the unmapped items. The hashes of algorithms outside the neutral set
+(Streebog) and invalid hash values are counted and kept nowhere (`SbomModel.UnrestoredCategories`).
+
+##### CycloneDX 1.7
+
+For a 1.7 document the data that 1.6 cannot hold is counted in the category `CycloneDX 1.7 only data` and left out of
+the bags: `citations`, `formulation`, `metadata.distributionConstraints`, the component members `isExternal`,
+`versionRange`, `patentAssertions` and `cryptoProperties`, `patentAssertions` of services, `definitions.patents`,
+external references of the types `patent`, `patent-family`, `patent-assertion` and `citation` and the `properties` of an
+external reference, and `expressionDetails` and `licensing` of license expressions. The category is unrestored, so every
+save reports it.
 
 #### Error Handling
 

@@ -75,13 +75,13 @@ sections:
 
           - id: SbomMarkCore-Formats-ReadCycloneDx
             title: >-
-              The Formats subsystem shall read CycloneDX 1.4 to 1.6, including the legacy `tools`, nesting,
+              The Formats subsystem shall read CycloneDX 1.4 to 1.7, including the legacy `tools`, nesting,
               assemblies (contains), compositions (completeness), the deprecated `metadata.manufacture` (as the
               subject's manufacturer) and the BSI properties.
             justification: |
               SBOMs from other tools use the older and the newer CycloneDX versions, and the operations on loaded
-              documents must see the same model as for generated ones. CycloneDX 1.7 input follows with the
-              round-trip work (decision D24).
+              documents must see the same model as for generated ones. dotnet-CycloneDX writes CycloneDX 1.7 by default
+              (decision D24).
             children:
               - SbomMarkCore-CycloneDxReader-Read
               - SbomMarkCore-CycloneDxReader-Unmapped
@@ -167,3 +167,34 @@ sections:
             tests:
               - FormatsSubsystem_ReadCycloneDx_DuplicateBomRef_WarnsSbm1102
               - FormatsSubsystem_WriteSpdx_CollidingIds_MadeUnique
+
+          - id: SbomMarkCore-Formats-KeepSourceRelationshipType
+            title: >-
+              The Formats subsystem shall keep the original type of unchanged loaded SPDX relationships when it saves
+              them.
+            justification: |
+              Several SPDX relationship types map onto one model scope, so a save in the same format family would
+              otherwise change relationships that nobody modified.
+            children:
+              - SbomMarkCore-SpdxReader-Relationships
+              - SbomMarkCore-SpdxWriter-RestoreRelationships
+            tests:
+              - FormatsSubsystem_SpdxRoundTrip_BuildToolOf_Preserved
+              - FormatsSubsystem_SpdxRoundTrip_RestoredRelationshipOfRemovedElement_Sbm2016
+
+          - id: SbomMarkCore-Formats-VersionUpgrades
+            title: >-
+              The Formats subsystem shall save SPDX 2.2 sources as SPDX 2.3, and CycloneDX 1.4, 1.5 and 1.7 sources as
+              CycloneDX 1.6, each as a revision with an information diagnostic, and shall report data that exists only
+              in CycloneDX 1.7.
+            justification: |
+              The library writes one version per format, so older and newer sources are upgraded or downgraded as a
+              revision, and the CycloneDX 1.7-only data that cannot be written is reported instead of dropped. The
+              rule follows decisions D4 and D24 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-CycloneDxReader-Version17
+              - SbomMarkCore-CycloneDxWriter-Restore
+            tests:
+              - FormatsSubsystem_SaveSpdx22_WritesSpdx23NewNamespace
+              - FormatsSubsystem_SaveCycloneDx17_Writes16WithWarnings
+              - FormatsSubsystem_Save_OtherFamily_ReportsWhatSameFamilyRestores

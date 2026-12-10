@@ -52,10 +52,12 @@ their content is kept as raw JSON and not validated. Enumerated values (componen
 external reference `type`, composition `aggregate`, lifecycle `phase`, license `acknowledgement`) are strings in their
 canonical specification spelling.
 
-**CycloneDxJsonContext**: the System.Text.Json source-generated context for `CdxBom`, `CdxTools` and the legacy tools
-list, with the options two-space indentation, camel-case names (explicit `bom-ref`), null members omitted, and the
-default JavaScript encoder (non-ASCII and `+ < > & ' "` escaped as upper-case `\uXXXX`). Reading is strict JSON and
-case-sensitive. `CycloneDxJsonContext.Default` is immutable and thread-safe.
+**CycloneDxJsonContext**: the System.Text.Json source-generated context for `CdxBom`, `CdxTools`, the legacy tools and
+the lists and entities that the extension bags store and restore (properties, external references, license choices,
+lifecycles, compositions, dependencies, components and organizational entities) list, with the options two-space
+indentation, camel-case names (explicit `bom-ref`), null members omitted, and the default JavaScript encoder (non-ASCII
+and `+ < > & ' "` escaped as upper-case `\uXXXX`). Reading is strict JSON and case-sensitive.
+`CycloneDxJsonContext.Default` is immutable and thread-safe.
 
 **Converters**:
 

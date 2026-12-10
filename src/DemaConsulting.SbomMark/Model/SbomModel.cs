@@ -112,10 +112,29 @@ internal sealed class SbomModel
     ///     Gets the counts of source data that the model cannot represent, by category.
     /// </summary>
     /// <remarks>
-    ///     The precursor of the extension bag (decision D21): readers count unmapped data per category, and the
-    ///     writers report each non-empty category on save, because nothing is restored yet.
+    ///     The counting side of the extension bag (decision D21): readers count unmapped data per category, and the
+    ///     writers report each non-empty category on a save in the other format family. In the same family only the
+    ///     categories in <see cref="UnrestoredCategories"/> are reported, because the extension bags restore the rest.
     /// </remarks>
     public SortedDictionary<string, int> UnmappedCounts { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Gets or sets the document-level data of a loaded source that the model has no field for, or null (decision
+    ///     D21).
+    /// </summary>
+    public ExtensionBag? Extensions { get; set; }
+
+    /// <summary>
+    ///     Gets the categories of <see cref="UnmappedCounts"/> whose data is kept nowhere, so that a save in the same
+    ///     format family reports them too, while it reports no category whose data the extension bags restore.
+    /// </summary>
+    public SortedSet<string> UnrestoredCategories { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Gets or sets the revision digest of the model as it was loaded, or null for a generated model. A model is
+    ///     modified when its current digest differs (decision D21).
+    /// </summary>
+    public string? LoadDigest { get; set; }
 
     /// <summary>
     ///     Gets the subject: the first described element when it is a component, or null.

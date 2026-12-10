@@ -44,6 +44,8 @@ public class IntegrationTests
         "hand-made-14.cdx.json",
         "hand-made-15.cdx.json",
         "dotnet-cyclonedx-16.cdx.json",
+        "dotnet-cyclonedx-17.cdx.json",
+        "signed-cyclonedx-16.cdx.json",
     ];
 
     /// <summary>
@@ -157,16 +159,17 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Proves that CycloneDX 1.4, 1.5 and 1.6 documents load with their versions, subjects and components.
+    ///     Proves that CycloneDX 1.4, 1.5, 1.6 and 1.7 documents load with their versions, subjects and components.
     /// </summary>
     [Fact]
-    public void SbomMarkCore_Load_CycloneDx14To16_Succeeds()
+    public void SbomMarkCore_Load_CycloneDx14To17_Succeeds()
     {
         foreach (var (file, version) in new[]
                  {
                      ("hand-made-14.cdx.json", "1.4"),
                      ("hand-made-15.cdx.json", "1.5"),
                      ("dotnet-cyclonedx-16.cdx.json", "1.6"),
+                     ("dotnet-cyclonedx-17.cdx.json", "1.7"),
                  })
         {
             // Act: load the document
@@ -207,7 +210,7 @@ public class IntegrationTests
         foreach (var (file, expected) in new[]
                  {
                      ("cyclonedx-13.cdx.json", "CycloneDX 1.3"),
-                     ("cyclonedx-17.cdx.json", "CycloneDX 1.7"),
+                     ("cyclonedx-18.cdx.json", "CycloneDX 1.8"),
                      ("spdx-30.spdx.json", "SPDX 3.0.1"),
                  })
         {
@@ -297,7 +300,13 @@ public class IntegrationTests
         {
             foreach (var (name, document) in CorpusDocuments())
             {
-                // Arrange: the committed bytes and diagnostics of the case
+                // Arrange: the committed bytes and diagnostics of the case; the golden files of a case are rewritten when
+                // the update variable names the source folder (the output of a deliberate change, reviewed in the diff)
+                if (UpdateGolden(name + extension, document, format))
+                {
+                    continue;
+                }
+
                 var expectedBytes = File.ReadAllBytes(Fixture("Golden", "Corpus", name + extension + ".json"));
                 var expectedDiagnostics = File.ReadAllText(Fixture("Golden", "Corpus", name + extension + ".diagnostics.txt"))
                     .Replace("\r\n", "\n");
@@ -310,6 +319,29 @@ public class IntegrationTests
                 Assert.Equal(expectedDiagnostics, DescribeDiagnostics(document.LoadDiagnostics, diagnostics));
             }
         }
+    }
+
+    /// <summary>
+    ///     Rewrites the golden files of a case when the <c>SBOMMARK_UPDATE_GOLDEN</c> variable names the folder of the
+    ///     test project sources (for example <c>test/DemaConsulting.SbomMark.Tests</c>).
+    /// </summary>
+    /// <param name="name">The case name with the format extension.</param>
+    /// <param name="document">The document.</param>
+    /// <param name="format">The format.</param>
+    /// <returns>True when the files were rewritten.</returns>
+    private static bool UpdateGolden(string name, SbomDocument document, SbomFormat format)
+    {
+        var source = Environment.GetEnvironmentVariable("SBOMMARK_UPDATE_GOLDEN");
+        if (string.IsNullOrEmpty(source))
+        {
+            return false;
+        }
+
+        var (bytes, diagnostics) = Save(document, format);
+        var folder = Path.Combine(source, "Fixtures", "Golden", "Corpus");
+        File.WriteAllBytes(Path.Combine(folder, name + ".json"), bytes);
+        File.WriteAllText(Path.Combine(folder, name + ".diagnostics.txt"), DescribeDiagnostics(document.LoadDiagnostics, diagnostics));
+        return true;
     }
 
     /// <summary>
@@ -669,5 +701,294 @@ public class IntegrationTests
         return name is "mscorlib" or "netstandard" or "System" or "System.Private.CoreLib" ||
                name.StartsWith("System.", StringComparison.Ordinal) ||
                name.StartsWith("Microsoft.", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     A CycloneDX 1.6 document with data that the model does not represent: services, vulnerabilities,
+    ///     annotations, document and component properties, external references, a pedigree and a member of another
+    ///     tool.
+    /// </summary>
+    private const string CycloneDxWithUnmappedData = """
+        {
+          "bomFormat": "CycloneDX",
+          "specVersion": "1.6",
+          "serialNumber": "urn:uuid:5c1a1d2e-0b7d-4b53-8d56-4f0a6d3c7e11",
+          "version": 5,
+          "metadata": {
+            "timestamp": "2026-01-02T03:04:05Z",
+            "component": { "type": "application", "bom-ref": "app", "name": "App", "version": "1.0.0" }
+          },
+          "components": [
+            {
+              "type": "library",
+              "bom-ref": "lib",
+              "name": "Lib",
+              "version": "2.0.0",
+              "mime-type": "application/octet-stream",
+              "pedigree": { "notes": "Patched upstream." },
+              "properties": [ { "name": "example:ring", "value": "inner" }, { "name": "example:ring", "value": "outer" } ],
+              "externalReferences": [ { "type": "issue-tracker", "url": "https://example.com/issues" } ]
+            }
+          ],
+          "services": [ { "bom-ref": "svc", "name": "Service", "endpoints": [ "https://example.com/api" ] } ],
+          "dependencies": [ { "ref": "app", "dependsOn": [ "lib" ], "provides": [ "svc" ] }, { "ref": "lib" } ],
+          "vulnerabilities": [ { "id": "CVE-2026-0001", "affects": [ { "ref": "lib" } ] } ],
+          "annotations": [ { "subjects": [ "lib" ], "text": "Reviewed.", "timestamp": "2026-01-02T03:04:05Z" } ],
+          "properties": [ { "name": "example:doc", "value": "kept" } ],
+          "externalReferences": [ { "type": "website", "url": "https://example.com" } ]
+        }
+        """;
+
+    /// <summary>
+    ///     Proves that a CycloneDX 1.6 document saved as CycloneDX 1.6 keeps the services, vulnerabilities,
+    ///     annotations, properties, external references and pedigree that the model does not represent, and warns
+    ///     about nothing.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_RoundTrip_CycloneDx16_PreservesServicesAndProperties()
+    {
+        // Arrange: load the document with the unmapped data
+        var document = Load(System.Text.Encoding.UTF8.GetBytes(CycloneDxWithUnmappedData));
+
+        // Act: save it in its own format
+        var (bytes, diagnostics) = Save(document, SbomFormat.CycloneDx);
+        var root = JsonDocument.Parse(bytes).RootElement;
+
+        // Assert: the data is restored, and no data is reported as dropped
+        Assert.Empty(diagnostics);
+        Assert.Equal("svc", Text(Array(root, "services").Single(), "bom-ref"));
+        Assert.Equal("CVE-2026-0001", Text(Array(root, "vulnerabilities").Single(), "id"));
+        Assert.Equal("Reviewed.", Text(Array(root, "annotations").Single(), "text"));
+        Assert.Equal(["kept"], Properties(root, "example:doc"));
+        Assert.Contains(Array(root, "externalReferences"), r => Text(r, "type") == "website");
+        var lib = CdxComponent(root, "lib");
+        Assert.Equal("Patched upstream.", Text(lib.GetProperty("pedigree"), "notes"));
+        Assert.Equal("application/octet-stream", Text(lib, "mime-type"));
+        Assert.Equal(["inner", "outer"], Properties(lib, "example:ring").OrderBy(v => v, StringComparer.Ordinal));
+        Assert.Contains(Array(lib, "externalReferences"), r => Text(r, "type") == "issue-tracker");
+        Assert.Equal("svc", Array(Array(root, "dependencies").Single(d => Text(d, "ref") == "app"), "provides").Single().GetString());
+
+        // Assert: the restored document loads again and, saved once more, gives the same bytes
+        Assert.Equal(bytes, Save(Load(bytes), SbomFormat.CycloneDx).Bytes);
+    }
+
+    /// <summary>
+    ///     Proves that an SPDX document saved as SPDX keeps its annotations, the relationship types the model maps
+    ///     onto one scope, and the relationship types it cannot represent.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_RoundTrip_Spdx23_PreservesAnnotationsAndRelationshipTypes()
+    {
+        // Arrange: the annotated SPDX 2.3 document, with DEV_DEPENDENCY_OF, BUILD_TOOL_OF and GENERATED_FROM
+        var source = JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "spdx-annotated-23.spdx.json"))).RootElement;
+        var document = SbomDocument.Load(Fixture("Foreign", "spdx-annotated-23.spdx.json"));
+
+        // Act: save it in its own format
+        var (bytes, diagnostics) = Save(document, SbomFormat.Spdx);
+        var root = JsonDocument.Parse(bytes).RootElement;
+
+        // Assert: the annotations are restored, and nothing is reported as dropped
+        Assert.Equal(2, Array(root, "annotations").Count());
+        Assert.DoesNotContain(diagnostics, d => d.Code is "SBM2001" or "SBM2006" or "SBM2009");
+
+        // Assert: every source relationship comes back with its type and direction
+        static string Key(JsonElement r) =>
+            Text(r, "spdxElementId") + " " + Text(r, "relationshipType") + " " + Text(r, "relatedSpdxElement");
+        var written = new HashSet<string>(Array(root, "relationships").Select(Key), StringComparer.Ordinal);
+        foreach (var relationship in Array(source, "relationships").Where(r => !Key(r).Contains("missing", StringComparison.Ordinal)))
+        {
+            Assert.Contains(Key(relationship), written);
+        }
+        Assert.Contains(written, w => w.Contains("GENERATED_FROM", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a Microsoft SBOM tool SPDX 2.2 manifest (the manifest of the ReqStream 2.0.0 package) saved as SPDX
+    ///     keeps every file, package, checksum, license statement and relationship, as SPDX 2.3.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_RoundTrip_MicrosoftSpdx22Manifest_KeepsEverySourceFact()
+    {
+        // Arrange: the manifest and its document
+        var source = JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json"))).RootElement;
+        var document = SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json"));
+
+        // Act: save it as SPDX
+        var (bytes, diagnostics) = Save(document, SbomFormat.Spdx);
+        var root = JsonDocument.Parse(bytes).RootElement;
+
+        // Assert: SPDX 2.3, one information diagnostic, and no dropped data
+        Assert.Equal("SPDX-2.3", Text(root, "spdxVersion"));
+        Assert.Equal(["SBM1103"], diagnostics.Select(d => d.Code));
+
+        // Assert: every file keeps its SPDXID, checksums, license statements and copyright
+        var files = Array(root, "files").ToDictionary(f => Text(f, "SPDXID")!, StringComparer.Ordinal);
+        Assert.Equal(Array(source, "files").Count(), files.Count);
+        foreach (var file in Array(source, "files"))
+        {
+            var written = files[Text(file, "SPDXID")!];
+            Assert.Equal(Text(file, "fileName"), Text(written, "fileName"));
+            Assert.Equal(file.GetProperty("checksums").GetRawText().Length, written.GetProperty("checksums").GetRawText().Length);
+            Assert.Equal(
+                Array(file, "licenseInfoInFiles").Select(l => l.GetString()),
+                Array(written, "licenseInfoInFiles").Select(l => l.GetString()));
+            Assert.Equal(Text(file, "copyrightText"), Text(written, "copyrightText"));
+        }
+
+        // Assert: every package keeps its identifiers, supplier and external references, and every relationship comes back
+        var packages = Array(root, "packages").ToDictionary(p => Text(p, "SPDXID")!, StringComparer.Ordinal);
+        foreach (var package in Array(source, "packages"))
+        {
+            var written = packages[Text(package, "SPDXID")!];
+            Assert.Equal(Text(package, "name"), Text(written, "name"));
+            Assert.Equal(Text(package, "versionInfo"), Text(written, "versionInfo"));
+            Assert.Equal(Text(package, "supplier"), Text(written, "supplier"));
+            Assert.Equal(Array(package, "externalRefs").Count(), Array(written, "externalRefs").Count());
+        }
+
+        static string Key(JsonElement r) =>
+            Text(r, "spdxElementId") + " " + Text(r, "relationshipType") + " " + Text(r, "relatedSpdxElement");
+        var relationships = new HashSet<string>(Array(root, "relationships").Select(Key), StringComparer.Ordinal);
+        Assert.All(Array(source, "relationships").Select(Key), key => Assert.Contains(key, relationships));
+    }
+
+    /// <summary>
+    ///     Proves that revising an SPDX document gives it a new namespace that is derived from the source namespace and
+    ///     the revised content: the same edit gives the same namespace and another edit another one.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Revise_Spdx_NewDeterministicNamespace()
+    {
+        // Arrange: three loads of the Microsoft manifest, two of them edited in the same way and one in another way
+        static SbomDocument Edited(string description)
+        {
+            var document = SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json"));
+            document.Model.Components.Values.First().Description = description;
+            return document;
+        }
+
+        // Act: save the unchanged document (an upgrade to 2.3) and the edited documents
+        var source = JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json"))).RootElement;
+        var sourceNamespace = Text(source, "documentNamespace");
+        string NamespaceOf(SbomDocument document) =>
+            Text(JsonDocument.Parse(Save(document, SbomFormat.Spdx).Bytes).RootElement, "documentNamespace")!;
+        var upgraded = NamespaceOf(SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json")));
+        var first = NamespaceOf(Edited("A change."));
+        var second = NamespaceOf(Edited("A change."));
+        var other = NamespaceOf(Edited("Another change."));
+
+        // Assert: every revision has a new namespace; the same edit gives the same one, another edit another one
+        Assert.NotEqual(sourceNamespace, upgraded);
+        Assert.NotEqual(sourceNamespace, first);
+        Assert.Equal(first, second);
+        Assert.NotEqual(first, other);
+        Assert.NotEqual(first, upgraded);
+        Assert.Matches("^https://spdx\\.org/spdxdocs/.+-[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", first);
+    }
+
+    /// <summary>
+    ///     Proves that saving an unchanged document in its own format keeps the identity of both families.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_NoOpSave_KeepsIdentity()
+    {
+        // Arrange: an unchanged SPDX 2.3 document and an unchanged CycloneDX 1.6 document
+        var spdx = SbomDocument.Load(Fixture("Foreign", "spdx-annotated-23.spdx.json"));
+        var cdx = SbomDocument.Load(Fixture("Foreign", "signed-cyclonedx-16.cdx.json"));
+
+        // Act: save both unchanged
+        var spdxRoot = JsonDocument.Parse(Save(spdx, SbomFormat.Spdx).Bytes).RootElement;
+        var cdxResult = Save(cdx, SbomFormat.CycloneDx);
+        var cdxRoot = JsonDocument.Parse(cdxResult.Bytes).RootElement;
+
+        // Assert: the identity and the signature are kept, and the document is not modified
+        Assert.False(spdx.IsModified);
+        Assert.False(cdx.IsModified);
+        Assert.Equal("https://example.com/spdx/annotated-sample-1", Text(spdxRoot, "documentNamespace"));
+        Assert.Equal("urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79", Text(cdxRoot, "serialNumber"));
+        Assert.Equal(2, cdxRoot.GetProperty("version").GetInt32());
+        Assert.True(cdxRoot.TryGetProperty("signature", out _));
+        Assert.Empty(cdxResult.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a revised CycloneDX document keeps its serial number and increments its version, and that a
+    ///     version upgrade is a revision too.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Revise_CycloneDx_VersionIncremented()
+    {
+        // Arrange: a modified CycloneDX 1.6 document, and a CycloneDX 1.5 document that is only upgraded
+        var modified = SbomDocument.Load(Fixture("Foreign", "signed-cyclonedx-16.cdx.json"));
+        modified.Model.Components.Values.First().Description = "A change.";
+        var upgraded = SbomDocument.Load(Fixture("Foreign", "hand-made-15.cdx.json"));
+        var sourceVersion = JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "hand-made-15.cdx.json")))
+            .RootElement.GetProperty("version").GetInt32();
+
+        // Act: save both
+        var modifiedRoot = JsonDocument.Parse(Save(modified, SbomFormat.CycloneDx).Bytes).RootElement;
+        var upgradedRoot = JsonDocument.Parse(Save(upgraded, SbomFormat.CycloneDx).Bytes).RootElement;
+
+        // Assert: the serial numbers stay and the versions increment
+        Assert.True(modified.IsModified);
+        Assert.Equal("urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79", Text(modifiedRoot, "serialNumber"));
+        Assert.Equal(3, modifiedRoot.GetProperty("version").GetInt32());
+        Assert.Equal(sourceVersion + 1, upgradedRoot.GetProperty("version").GetInt32());
+    }
+
+    /// <summary>
+    ///     Proves that revising a document with an embedded signature removes the signature, with a warning.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Revise_SignedCycloneDx_SignatureRemovedWithWarning()
+    {
+        // Arrange: a signed document, modified
+        var document = SbomDocument.Load(Fixture("Foreign", "signed-cyclonedx-16.cdx.json"));
+        document.Model.Components.Values.First().Description = "A change.";
+
+        // Act: save it
+        var (bytes, diagnostics) = Save(document, SbomFormat.CycloneDx);
+        var root = JsonDocument.Parse(bytes).RootElement;
+
+        // Assert: neither the document signature nor the component signature is written, and SBM2017 warns
+        Assert.False(root.TryGetProperty("signature", out _));
+        Assert.All(AllCdxComponents(root), c => Assert.False(c.TryGetProperty("signature", out _)));
+        var warning = Assert.Single(diagnostics, d => d.Code == "SBM2017");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("2 occurrence(s)", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a CycloneDX 1.7 document loads and is saved as CycloneDX 1.6 with an information diagnostic, a
+    ///     warning for the data that exists only in 1.7, and valid 1.6 output.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SbomMarkCore_Save_CycloneDx17Source_Writes16AndReportsOnly17Data()
+    {
+        // Arrange: a dotnet-cyclonedx style 1.7 document with 1.7-only data
+        var document = SbomDocument.Load(Fixture("Foreign", "dotnet-cyclonedx-17.cdx.json"));
+
+        // Act: save it as CycloneDX
+        var (bytes, diagnostics) = Save(document, SbomFormat.CycloneDx);
+        var text = System.Text.Encoding.UTF8.GetString(bytes);
+        var root = JsonDocument.Parse(text).RootElement;
+
+        // Assert: it loads as 1.7, is written as 1.6 with SBM1106, and reports the 1.7-only data
+        Assert.Equal("1.7", document.FormatVersion);
+        Assert.Equal("1.6", Text(root, "specVersion"));
+        Assert.Contains(diagnostics, d => d.Code == "SBM1106" && d.Severity == SbomSeverity.Info);
+        Assert.Contains(diagnostics, d => d.Code == "SBM2006" && d.Message.Contains("CycloneDX 1.7 only data"));
+        Assert.Contains(diagnostics, d => d.Code == "SBM2009");
+
+        // Assert: the 1.7-only members are gone, the rest is kept, and the official 1.6 schema accepts the output
+        foreach (var member in new[] { "citations", "isExternal", "versionRange", "expressionDetails", "distributionConstraints", "patentAssertions", "Streebog" })
+        {
+            Assert.DoesNotContain(member, text, StringComparison.Ordinal);
+        }
+
+        Assert.Equal("nightly", Properties(root.GetProperty("metadata"), "example:pipeline").Single());
+        Assert.Equal("Rebuilt from the upstream sources.", Text(CdxComponent(root, "pkg:nuget/Example.Core@1.4.0").GetProperty("pedigree"), "notes"));
+        Assert.Empty(await OfficialSchemas.ValidateCycloneDxAsync(text));
     }
 }

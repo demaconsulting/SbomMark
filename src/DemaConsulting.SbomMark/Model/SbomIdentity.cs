@@ -136,9 +136,11 @@ internal static class Uuid5
 ///     <para>
 ///         Generated documents derive their identity from the artifact type and the package identity, including the
 ///         version (decision D8), so that rebuilds are reproducible and the CycloneDX and SPDX files of one artifact
-///         share one UUID. Loaded documents follow an interim rule until the revision identity of decision D21
-///         replaces it: a save in the source family keeps the source identity, and a save in the other family
-///         derives one deterministically from the source identity.
+///         share one UUID. Loaded documents follow the revision rules of decision D21: a save in the source family
+///         without a change keeps the source identity, a revision (a modified or upgraded document) keeps the
+///         CycloneDX serial number and increments its version, or derives a new SPDX namespace from the source
+///         namespace and the revision digest (see <see cref="RevisionDigest"/>), and a save in the other family
+///         derives a new identity from the source identity (and from the digest when the document was modified).
 ///     </para>
 ///     <para>
 ///         Instances are immutable and thread-safe.
@@ -147,7 +149,11 @@ internal static class Uuid5
 /// <param name="SerialNumber">The CycloneDX <c>serialNumber</c> (<c>urn:uuid:...</c>), or null to omit it.</param>
 /// <param name="CycloneDxVersion">The CycloneDX <c>version</c>.</param>
 /// <param name="SpdxNamespace">The SPDX <c>documentNamespace</c>.</param>
-internal sealed record SbomIdentity(string? SerialNumber, int CycloneDxVersion, string SpdxNamespace)
+/// <param name="IsRevision">
+///     True when the save revises a loaded document of the same family, so the writers remove a signature (decision
+///     D21).
+/// </param>
+internal sealed record SbomIdentity(string? SerialNumber, int CycloneDxVersion, string SpdxNamespace, bool IsRevision = false)
 {
     /// <summary>
     ///     The SbomMark UUID namespace, fixed forever (decision D8).
@@ -194,54 +200,92 @@ internal sealed record SbomIdentity(string? SerialNumber, int CycloneDxVersion, 
     }
 
     /// <summary>
-    ///     Derives the identity of a loaded model for a save in a format family (interim rule until decision D21).
+    ///     Derives the identity of a loaded model for a save in a format (decision D21).
     /// </summary>
     /// <remarks>
-    ///     A same-family save keeps the source identity. A CycloneDX source saved as SPDX gets the namespace
-    ///     <c>{base}/{name}-{version}-{serial uuid}</c>; an SPDX source saved as CycloneDX gets the serial
-    ///     <c>urn:uuid:UUIDv5(Namespace, "sbommark-source/1\n" + sourceNamespace)</c> and version 1. When the source
-    ///     lacks the identifier that the rule needs, the document name takes its place, so the result stays
-    ///     deterministic.
+    ///     <para>
+    ///         The model is <em>modified</em> when its revision digest differs from <see cref="SbomModel.LoadDigest"/>,
+    ///         and a same-family save is an <em>upgrade</em> when the output version differs from the source version
+    ///         (2.2 to 2.3, 1.4, 1.5 and 1.7 to 1.6). A same-family save of an unchanged, not upgraded model keeps the
+    ///         source identity. Otherwise it is a revision: CycloneDX keeps the serial number and increments the
+    ///         version, and SPDX gets the namespace <c>{base}/{name}-{version}-{uuid}</c> with
+    ///         <c>uuid = UUIDv5(Namespace, "sbommark-revision/1\n" + sourceNamespace + "\n" + revisionDigest)</c>.
+    ///     </para>
+    ///     <para>
+    ///         A save in the other family is a new document of that family. A CycloneDX source saved as SPDX gets the
+    ///         namespace with the UUID of its serial number; an SPDX source saved as CycloneDX gets the serial
+    ///         <c>urn:uuid:UUIDv5(Namespace, "sbommark-source/1\n" + sourceNamespace)</c> and version 1. When the model
+    ///         was modified, the digest joins the derivation (<c>sbommark-revision/1</c>), so different content never
+    ///         shares an identity. When the source lacks the identifier that a rule needs, the document name takes
+    ///         its place, so the result stays deterministic.
+    ///     </para>
     /// </remarks>
-    /// <param name="model">The loaded model.</param>
-    /// <param name="target">The family being written.</param>
+    /// <param name="model">The loaded, canonical model.</param>
+    /// <param name="target">The family and version being written.</param>
+    /// <param name="currentDigest">The revision digest of the model now (see <see cref="RevisionDigest"/>).</param>
     /// <returns>The identity.</returns>
-    public static SbomIdentity ForLoaded(SbomModel model, FormatFamily target)
+    public static SbomIdentity ForLoaded(SbomModel model, FormatId target, string currentDigest)
     {
         ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(currentDigest);
         var source = model.SourceIdentity ?? new SourceIdentity();
         var sourceFamily = model.SourceFormat?.Family;
         var subject = model.Subject;
         var name = subject?.Name ?? model.Name ?? "sbom";
         var version = subject?.Version;
+        var modified = model.LoadDigest != null && !string.Equals(model.LoadDigest, currentDigest, StringComparison.Ordinal);
+        var sameFamily = sourceFamily == target.Family;
+        var revised = sameFamily && (modified || model.SourceFormat!.Version != target.Version);
 
         // A fallback seed for sources without the identifier that the rule needs
         var seed = "sbommark-source/1\n" + (model.Name ?? name) + "\n" + version;
 
-        if (target == FormatFamily.CycloneDx)
+        if (target.Family == FormatFamily.CycloneDx)
         {
-            if (sourceFamily == FormatFamily.CycloneDx)
+            if (sameFamily)
             {
-                return new SbomIdentity(source.SerialNumber, source.CycloneDxVersion ?? 1, string.Empty);
+                // The serial number stays; a revision increments the version (an absent version means 1)
+                var current = source.CycloneDxVersion ?? 1;
+                return new SbomIdentity(source.SerialNumber, revised ? current + 1 : current, string.Empty, revised);
             }
 
-            var seedText = source.SpdxNamespace != null ? "sbommark-source/1\n" + source.SpdxNamespace : seed;
+            var basis = source.SpdxNamespace ?? seed;
+            var plain = source.SpdxNamespace != null ? "sbommark-source/1\n" + source.SpdxNamespace : seed;
+            var seedText = modified ? RevisionName(basis, currentDigest) : plain;
             return new SbomIdentity("urn:uuid:" + Uuid5.Create(Namespace, seedText), 1, string.Empty);
         }
 
-        if (sourceFamily == FormatFamily.Spdx && source.SpdxNamespace is { Length: > 0 } sourceNamespace)
+        if (sameFamily && source.SpdxNamespace is { Length: > 0 } sourceNamespace)
         {
-            return new SbomIdentity(null, 1, sourceNamespace);
+            if (!revised)
+            {
+                return new SbomIdentity(null, 1, sourceNamespace);
+            }
+
+            var revisionUuid = Uuid5.Create(Namespace, RevisionName(sourceNamespace, currentDigest));
+            return new SbomIdentity(null, 1, SpdxNamespaceFor(model.NamespaceBase, name, version, revisionUuid), true);
         }
 
-        // A CycloneDX source keeps its serial UUID in the derived namespace
+        // A CycloneDX source keeps its serial UUID in the derived namespace; a modified one gets a new UUID
         const string urnPrefix = "urn:uuid:";
-        var uuid = source.SerialNumber != null && source.SerialNumber.StartsWith(urnPrefix, StringComparison.OrdinalIgnoreCase)
+        var serialUuid = source.SerialNumber != null && source.SerialNumber.StartsWith(urnPrefix, StringComparison.OrdinalIgnoreCase)
             ? source.SerialNumber.Substring(urnPrefix.Length).ToLowerInvariant()
-            : Uuid5.Create(Namespace, seed);
-        return new SbomIdentity(null, 1, SpdxNamespaceFor(null, name, version, uuid));
+            : null;
+        var uuid = modified
+            ? Uuid5.Create(Namespace, RevisionName(serialUuid ?? seed, currentDigest))
+            : serialUuid ?? Uuid5.Create(Namespace, seed);
+        return new SbomIdentity(null, 1, SpdxNamespaceFor(model.NamespaceBase, name, version, uuid), revised);
     }
 
+    /// <summary>
+    ///     Builds the UTF-8 name of the revision derivation of decision D21.
+    /// </summary>
+    /// <param name="source">The source namespace or other source identifier.</param>
+    /// <param name="digest">The revision digest.</param>
+    /// <returns>The derivation name text.</returns>
+    internal static string RevisionName(string source, string digest) =>
+        "sbommark-revision/1\n" + source + "\n" + digest;
     /// <summary>
     ///     Builds the UTF-8 name of the decision D8 derivation.
     /// </summary>

@@ -19,8 +19,11 @@
 // SOFTWARE.
 
 
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace DemaConsulting.SbomMark.Formats;
 
@@ -120,6 +123,12 @@ internal static class FormatText
     public const string HashAlgorithms = "hash algorithms";
 
     /// <summary>
+    ///     The unmapped-data category of data that exists only in CycloneDX 1.7 and cannot be written as 1.6
+    ///     (reported as SBM2006, decision D24).
+    /// </summary>
+    public const string Cdx17Data = "CycloneDX 1.7 only data";
+
+    /// <summary>
     ///     Gets the text of a license provenance (decision D23).
     /// </summary>
     /// <param name="provenance">The provenance.</param>
@@ -152,15 +161,24 @@ internal static class FormatText
     ///     Reports the unmapped source data of a model, one diagnostic per non-empty category with its count.
     /// </summary>
     /// <remarks>
-    ///     Nothing of the unmapped data is restored yet (the extension bag arrives with decision D21), so every save
-    ///     reports it, whatever the target family.
+    ///     <para>
+    ///         A save in the family of the source restores the data of the extension bags (decision D21), so it reports
+    ///         only the categories in <see cref="Model.SbomModel.UnrestoredCategories"/>; a save in the other family
+    ///         restores nothing and reports every category.
+    ///     </para>
     /// </remarks>
     /// <param name="model">The model.</param>
     /// <param name="diagnostics">The list to add the findings to.</param>
-    public static void ReportUnmapped(Model.SbomModel model, DiagnosticList diagnostics)
+    /// <param name="sameFamily">True when the target is the family of the source.</param>
+    public static void ReportUnmapped(Model.SbomModel model, DiagnosticList diagnostics, bool sameFamily)
     {
         foreach (var category in model.UnmappedCounts)
         {
+            if (sameFamily && !model.UnrestoredCategories.Contains(category.Key))
+            {
+                continue;
+            }
+
             var code = category.Key switch
             {
                 RelationshipTypes => "SBM2001",
@@ -203,6 +221,102 @@ internal static class FormatText
         var utc = time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : DateTime.SpecifyKind(time, DateTimeKind.Utc);
         var ticks = utc.Ticks - (utc.Ticks % TimeSpan.TicksPerSecond);
         return new DateTimeOffset(ticks, TimeSpan.Zero);
+    }
+}
+/// <summary>
+///     The SPDX relationship types that the neutral model represents, and their mapping onto kinds and scopes
+///     (decision D6).
+/// </summary>
+/// <remarks>
+///     Several SPDX types map onto one kind and scope, so the reader keeps the source type of an edge whose type
+///     differs from the one that the writer derives (<see cref="Model.Relationship.SourceType"/>), and a same-family
+///     save writes it again (decision D21). Stateless and thread-safe.
+/// </remarks>
+internal static class SpdxRelationshipTypes
+{
+    /// <summary>
+    ///     The relationship type of a dependency.
+    /// </summary>
+    public const string DependsOn = "DEPENDS_ON";
+
+    /// <summary>
+    ///     Maps a relationship type onto a kind and scope.
+    /// </summary>
+    /// <param name="type">The SPDX type.</param>
+    /// <param name="kind">The kind.</param>
+    /// <param name="scope">The scope (depends-on only).</param>
+    /// <param name="reversed">True when the related element is the source of the neutral edge.</param>
+    /// <returns>False for types that the model cannot represent.</returns>
+    public static bool Map(
+        string? type,
+        out Model.RelationshipKind kind,
+        out Model.DependencyScope? scope,
+        out bool reversed)
+    {
+        kind = Model.RelationshipKind.DependsOn;
+        scope = Model.DependencyScope.Runtime;
+        reversed = true;
+        switch (type)
+        {
+            case "CONTAINS":
+                kind = Model.RelationshipKind.Contains;
+                scope = null;
+                reversed = false;
+                return true;
+            case "CONTAINED_BY":
+                kind = Model.RelationshipKind.Contains;
+                scope = null;
+                return true;
+            case DependsOn:
+                reversed = false;
+                return true;
+            case "DEPENDENCY_OF":
+            case "RUNTIME_DEPENDENCY_OF":
+            case "BUILD_DEPENDENCY_OF":
+                // A build dependency is a Maven compile scope, which ships (SPDX clause 11)
+                return true;
+            case "DEV_DEPENDENCY_OF":
+            case "TEST_DEPENDENCY_OF":
+            case "DEV_TOOL_OF":
+            case "TEST_TOOL_OF":
+                scope = Model.DependencyScope.Development;
+                return true;
+            case "BUILD_TOOL_OF":
+                scope = Model.DependencyScope.Build;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    ///     Gets the type that the writer derives from a kind and scope.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="scope">The scope.</param>
+    /// <returns>The type.</returns>
+    public static string DefaultType(Model.RelationshipKind kind, Model.DependencyScope? scope) =>
+        kind == Model.RelationshipKind.Contains
+            ? "CONTAINS"
+            : scope switch
+            {
+                Model.DependencyScope.Development => "DEV_DEPENDENCY_OF",
+                Model.DependencyScope.Build => "BUILD_TOOL_OF",
+                _ => DependsOn,
+            };
+
+    /// <summary>
+    ///     Checks whether a source type still describes an edge: it maps onto the same kind and scope.
+    /// </summary>
+    /// <param name="type">The source type.</param>
+    /// <param name="kind">The kind of the edge.</param>
+    /// <param name="scope">The scope of the edge.</param>
+    /// <param name="reversed">True when the source type names the edge from the target's side.</param>
+    /// <returns>True when the type can be written for the edge.</returns>
+    public static bool Describes(string type, Model.RelationshipKind kind, Model.DependencyScope? scope, out bool reversed)
+    {
+        reversed = false;
+        return Map(type, out var mappedKind, out var mappedScope, out reversed) && mappedKind == kind && mappedScope == scope;
     }
 }
 /// <summary>
@@ -399,5 +513,152 @@ internal abstract class EnumeratedStringListConverter(EnumeratedStringConverter 
         }
 
         writer.WriteEndArray();
+    }
+}
+
+/// <summary>
+///     The JSON helpers of the extension bags: members are stored as compact JSON text and restored through the
+///     format data types (decision D21).
+/// </summary>
+/// <remarks>
+///     Stateless and thread-safe.
+/// </remarks>
+internal static class BagJson
+{
+    /// <summary>
+    ///     Writes a JSON element as compact text.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <returns>The compact JSON text.</returns>
+    public static string Compact(JsonElement element)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            element.WriteTo(writer);
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    /// <summary>
+    ///     Serializes a value with a source-generated type description as compact JSON text.
+    /// </summary>
+    /// <typeparam name="T">The value type.</typeparam>
+    /// <param name="value">The value.</param>
+    /// <param name="typeInfo">The type description.</param>
+    /// <returns>The compact JSON text.</returns>
+    public static string Serialize<T>(T value, JsonTypeInfo<T> typeInfo) =>
+        Compact(JsonSerializer.SerializeToElement(value, typeInfo));
+
+    /// <summary>
+    ///     Parses compact JSON text to an element that outlives the parse.
+    /// </summary>
+    /// <param name="json">The JSON text.</param>
+    /// <returns>The element.</returns>
+    public static JsonElement Element(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
+    /// <summary>
+    ///     Deserializes compact JSON text with a source-generated type description.
+    /// </summary>
+    /// <typeparam name="T">The value type.</typeparam>
+    /// <param name="json">The JSON text.</param>
+    /// <param name="typeInfo">The type description.</param>
+    /// <returns>The value.</returns>
+    public static T? Deserialize<T>(string json, JsonTypeInfo<T> typeInfo) => JsonSerializer.Deserialize(json, typeInfo);
+
+    /// <summary>
+    ///     Writes JSON elements as a compact JSON array.
+    /// </summary>
+    /// <param name="items">The elements.</param>
+    /// <returns>The JSON array text.</returns>
+    public static string Array(IEnumerable<JsonElement> items) => "[" + string.Join(",", items.Select(Compact)) + "]";
+
+    /// <summary>
+    ///     Writes a string as a JSON string.
+    /// </summary>
+    /// <param name="text">The text; null is written as JSON null.</param>
+    /// <returns>The JSON text.</returns>
+    public static string String(string? text)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStringValue(text);
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    /// <summary>
+    ///     Writes strings as a JSON array of strings.
+    /// </summary>
+    /// <param name="items">The strings.</param>
+    /// <returns>The JSON array text.</returns>
+    public static string Strings(IEnumerable<string> items) =>
+        new JsonArray(items.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()).ToJsonString();
+
+    /// <summary>
+    ///     Reads a JSON string.
+    /// </summary>
+    /// <param name="json">The JSON text of a string.</param>
+    /// <returns>The string.</returns>
+    public static string? ReadString(string json) => Element(json).GetString();
+
+    /// <summary>
+    ///     Reads a JSON array of strings.
+    /// </summary>
+    /// <param name="json">The JSON text of an array of strings.</param>
+    /// <returns>The strings.</returns>
+    public static List<string> ReadStrings(string json) =>
+        Element(json).EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToList();
+
+    /// <summary>
+    ///     Removes members from a JSON object, or from every object of a JSON array.
+    /// </summary>
+    /// <param name="json">The JSON text of an object or an array.</param>
+    /// <param name="members">The member names to remove.</param>
+    /// <param name="removed">The number of members removed.</param>
+    /// <returns>The compact JSON text without the members.</returns>
+    public static string Strip(string json, string[] members, out int removed)
+    {
+        var count = 0;
+        var node = JsonNode.Parse(json);
+        IEnumerable<JsonObject> targets = node switch
+        {
+            JsonArray array => array.OfType<JsonObject>(),
+            JsonObject single => new[] { single },
+            _ => [],
+        };
+        foreach (var target in targets)
+        {
+            count += members.Count(target.Remove);
+        }
+
+        removed = count;
+        return node?.ToJsonString() ?? json;
+    }
+
+    /// <summary>
+    ///     Restores the members of a bag into the extension data of a format object.
+    /// </summary>
+    /// <param name="members">The bag members, restricted to the names the caller selects.</param>
+    /// <param name="extensions">The extension data of the target, created when needed.</param>
+    /// <returns>The extension data.</returns>
+    public static Dictionary<string, JsonElement>? Merge(
+        IEnumerable<KeyValuePair<string, string>> members,
+        Dictionary<string, JsonElement>? extensions)
+    {
+        foreach (var member in members)
+        {
+            extensions ??= new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            extensions[member.Key] = Element(member.Value);
+        }
+
+        return extensions;
     }
 }

@@ -46,8 +46,16 @@ The property literals come from the shared `PropertyNames` class (see *Formats D
 
 The steps are: build the `Graph` (reporting SBM2007), write the metadata, write the top-level components (every
 component except the subject, then the files without a container), write one dependency entry per component, write the
-compositions, report SBM2002 for the relationship comments, report the unmapped source data with
-`FormatText.ReportUnmapped`, and serialize with `CycloneDX.Json.Serializer`.
+compositions, restore the extension bags (for a loaded CycloneDX document), report SBM2002 for the relationship
+comments, report the unmapped source data with `FormatText.ReportUnmapped`, and serialize.
+
+For a loaded CycloneDX document the writer restores the bags into the written objects (decision D21): a component or
+file gets its bag members as extension data (and the unmapped properties and external references join the written
+ones), the metadata gets the `metadata/` members, the tools that remain get their source component back, the document
+gets its members, the residual compositions are appended and the residual dependency entries are merged into the
+entry of the same reference (SBM2016 when the component is gone). A `$schema` member names the 1.6 schema. A
+`signature` of the document, a component or a file is written only when the save is no revision (`SbomIdentity.
+IsRevision` is false); otherwise it is removed and SBM2017 counts the signatures.
 
 ##### Document mapping
 
@@ -160,7 +168,10 @@ it contains; each known text lost is counted in SBM2004.
 - **SBM2003**: declared licenses under the one-expression rule; one per component, naming its key.
 - **SBM2004**: `LicenseRef-` texts inside compound expressions; the number of known texts, naming the expression.
 - **SBM2005**: described elements other than the subject; the number of extra described keys, naming the first.
-- **SBM2006**: other source data that the model does not carry; one per `UnmappedCounts` category, with its count.
+- **SBM2006**: other source data that the model does not carry; one per `UnmappedCounts` category, with its count (for
+  a save in the source family only the `UnrestoredCategories`).
+- **SBM2016**: restored dependency entries whose component is gone; one per entry.
+- **SBM2017**: signatures removed by a revision; the number of signatures.
 - **SBM2007**: further containers of a file; one per file, naming its key.
 - **SBM2008**: mixed dependency scopes; one per component, naming its key.
 - **SBM2009**: source hash algorithms outside the neutral set; the `hash algorithms` count of `UnmappedCounts`.
@@ -170,7 +181,8 @@ it contains; each known text lost is counted in SBM2004.
 
 The `DiagnosticList` aggregates the findings into one warning per code (and per category for SBM2006), with the count
 and up to five examples. SBM2001, SBM2006 and SBM2009 come from `FormatText.ReportUnmapped`, which reports the counts
-that the readers collected, whatever the target family (see *Formats Design*).
+that the readers collected: all of them for a save in the other family, the unrestored categories for a save in the
+source family (see *Formats Design*).
 
 **WholeSecondsUtc** (internal): Converts a `DateTimeOffset` to a UTC `DateTime` truncated to whole seconds; also used
 by `SpdxWriter`.

@@ -13,7 +13,7 @@ sections:
             requirements:
               - id: SbomMarkCore-FormatRegistry-Readers
                 title: >-
-                  The FormatRegistry class shall provide a reader for CycloneDX 1.4, 1.5 and 1.6 and for SPDX 2.2 and
+                  The FormatRegistry class shall provide a reader for CycloneDX 1.4 to 1.7 and for SPDX 2.2 and
                   2.3, and no reader for any other format family and version.
                 justification: |
                   Detection and loading must agree on the supported formats, so one list decides which versions are

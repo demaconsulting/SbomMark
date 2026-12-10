@@ -7,17 +7,16 @@
 The `Model` subsystem is the internal neutral SBOM model. Both formats are read into it and written from it, so the
 two output files of one artifact carry the same content and conversion between the formats never goes through
 a lossy intermediate. The subsystem owns the types, the invariants, the relationship set, the completeness
-statements, the hash algorithms, the identity derivation, the canonical ordering, the canonical projection and the
+statements, the hash algorithms, the identity derivation, the canonical ordering, the revision digest and the
 extension bag.
 
 All types are internal (`DemaConsulting.SbomMark.Model`), mutable while being built, and canonicalized before
 identity derivation, conformance and writing. The subsystem references no third-party library.
 
-This document describes the designed state of the subsystem for all PRs. The units listed under *Units* that are
-implemented have their own unit design documents; the extension bag (`ExtensionBag`), the canonical projection
-(`CanonicalProjection`), the revision triggers (`RevisionTriggers`) and the revision identity remain designed here
-and arrive with PR 4 [D21]. Until then `SbomModel.UnmappedCounts` is the precursor of the extension bag (see
-*Extension bag*), and loaded documents follow an interim identity rule (see *Identity*).
+This document describes the designed state of the subsystem for all PRs. The units listed under *Units* have their own
+unit design documents. The extension bag (`ExtensionBag`) is part of the SbomModel unit, and the revision digest
+(`RevisionDigest`, which holds the canonical projection and the RFC 8785 writer) is part of the SbomIdentity unit
+[D21]. `SbomModel.UnmappedCounts` is the counting side of the extension bag (see *Extension bag*).
 
 ### Interfaces
 
@@ -39,19 +38,17 @@ The subsystem provides:
 - SPDX license expression parsing and validation against the embedded SPDX License List (`LicenseExpression` and
   `SpdxLicenseList`);
 - package URL parsing and canonicalization (`PackageUrl`);
-- identity derivation for generated documents, the interim identity rule for loaded documents and, from PR 4, the
-  revision identity (`SbomIdentity`);
+- identity derivation for generated documents, and the revision identity of loaded documents (`SbomIdentity`);
 - canonicalization (`ModelOrdering`);
-- from PR 4, the canonical projection (`CanonicalProjection`) and the revision digest;
-- from PR 4, the extension bag (`ExtensionBag`) that carries data the neutral model has no field for.
+- the canonical projection and the revision digest (`RevisionDigest`);
+- the extension bag (`ExtensionBag`) that carries data the neutral model has no field for.
 
 ### Design
 
 #### Types
 
-The block shows the designed types. Fields marked `(PR 4)` are designed and not yet implemented; the implemented types
-are described in detail in *SbomModel Design*, *ContentHashes Design*, *LicenseExpression Design* and
-*SbomIdentity Design*.
+The block shows the types. The types are described in detail in *SbomModel Design*, *ContentHashes Design*,
+*LicenseExpression Design* and *SbomIdentity Design*.
 
 ```text
 SbomModel
@@ -69,9 +66,10 @@ SbomModel
   Files             : SortedDictionary<string, FileEntry>      ordinal
   Relationships     : List<Relationship>   ordered and freed of duplicates by ModelOrdering
   ExtractedLicenses : SortedDictionary<string, ExtractedLicense>
-  UnmappedCounts    : SortedDictionary<string, int>   PR 3 precursor of the extension bag
-  Extensions        : ExtensionBag?                                                       (PR 4)
-  RevisionTriggers  : RevisionTrigger flags { Decorated, Upgraded, ArtifactHashAdded, Edited }   (PR 4) [D21]
+  UnmappedCounts    : SortedDictionary<string, int>   counts of unmapped source data, for the other-family writer
+  UnrestoredCategories : SortedSet<string>          categories of UnmappedCounts that no bag restores
+  Extensions        : ExtensionBag?                                                                 [D21]
+  LoadDigest        : string?          Loaded only: the revision digest at load time; modified = digest differs [D21]
 
 CreationInfo
   Organizations : List<Party>   (Kind = Organization; Url/Email carried for BSI SBOM creator)
@@ -115,7 +113,7 @@ Component
   DependencyCompleteness : Completeness { Unknown, Complete, Incomplete }                        [D20]
   ContentCompleteness    : Completeness
   Properties    : SortedDictionary<string,string>   ("sbommark:*" and read-through)
-  Extensions    : ExtensionBag?                                                                  (PR 4)
+  Extensions    : ExtensionBag?                                                                  [D21]
 
 FileEntry
   Key, Path     (package-relative, '/', no "./", validated [D12])
@@ -123,12 +121,12 @@ FileEntry
   Kinds         : SortedSet<FileKind> { Binary, Source, Text, Archive, Documentation, Image, Application, Other }
   Classification: BsiClass         from content sniffing                                         [D22]
   ConcludedLicense, Copyright?
-  Extensions?                                                                                    (PR 4)
+  Extensions?                                                                                    [D21]
   (version, supplier and manufacturer are resolved from the container at write time [D22])
 
 Relationship    record (From, Kind: RelationshipKind {Contains, DependsOn},
                         Scope?: DependencyScope {Runtime, Development, Build}, To, Comment?)
-                Extensions?                                                                      (PR 4)
+                SourceType?: string   the SPDX type of a loaded relationship when the writer would derive another [D21]
 LicenseValue    NoAssertion | None | Expression(LicenseExpression)
 ExtractedLicense{ Id "LicenseRef-..."; Name?; Text? (required for generated documents); SeeAlso }
 HashAlgorithmId { Md5, Sha1, Sha256, Sha384, Sha512, Sha3_256, Sha3_384, Sha3_512, Blake2b256, Blake2b384,
@@ -224,29 +222,31 @@ SPDX:      documentNamespace = base + "/" + uriEscape(subjectName) + "-" + uriEs
 - **Model fields**: the base is `SbomModel.NamespaceBase` (null gives the default) and the opt-out is
   `SbomModel.RandomIdentity`; `SbomIdentity.ForGenerated` applies the rule (see *SbomIdentity Design*).
 
-**Loaded documents (interim rule, PR 3)**: until the revision identity below arrives with PR 4, `SbomIdentity.ForLoaded`
-derives the identity of a loaded document from its source identity. It is superseded by [D21] in PR 4.
+**Loaded documents** [D21]: `SbomIdentity.ForLoaded` derives the identity of a loaded document for a save from its
+source identity, the revision digest and the output version. A model is *modified* when its digest differs from
+`SbomModel.LoadDigest`, and a same-family save is an *upgrade* when the output version differs from the source version
+(SPDX 2.2 to 2.3, CycloneDX 1.4, 1.5 and 1.7 to 1.6).
 
-- **Same family**: the save keeps the source identity: the CycloneDX `serialNumber` and `version` (1 when absent), or
-  the SPDX `documentNamespace`.
-- **CycloneDX to SPDX**: `documentNamespace = "https://spdx.org/spdxdocs/" + uriEscape(name) + "-" +
-  uriEscape(version) + "-" + serialUuid`, where the name and version are those of the subject and `serialUuid` is the
-  source `serialNumber` without its `urn:uuid:` prefix, in lowercase.
-- **SPDX to CycloneDX**: `serialNumber = "urn:uuid:" + UUIDv5(SbomMarkNamespace, "sbommark-source/1\n" +
-  sourceNamespace)` and `version = 1`.
+- **No-op** (same family, not modified, not upgraded): the save keeps the source identity: the CycloneDX
+  `serialNumber` and `version` (1 when absent), or the SPDX `documentNamespace`. Only the bytes are normalized.
+- **Revision, CycloneDX** (same family, modified or upgraded): keep `serialNumber` and increment `version` (an absent
+  version counts as 1). The writers remove a signature (SBM2017).
+- **Revision, SPDX** (same family, modified or upgraded): `documentNamespace = base + "/" + name + "-" + version + "-"
+  - uuid`, where `uuid = UUIDv5(SbomMarkNamespace, "sbommark-revision/1\n" + sourceNamespace + "\n" + revisionDigest)`
+  and the base is `SbomModel.NamespaceBase` or the default base. Different content gives a different namespace, and
+  the same edit gives the same one.
+- **Other family, CycloneDX to SPDX**: `documentNamespace = base + "/" + uriEscape(name) + "-" + uriEscape(version) +
+  "-" + serialUuid`, where `serialUuid` is the source `serialNumber` without its `urn:uuid:` prefix, in lowercase;
+  when the model was modified, `serialUuid` is `UUIDv5(SbomMarkNamespace, "sbommark-revision/1\n" + serialUuid + "\n"
+  - revisionDigest)`.
+- **Other family, SPDX to CycloneDX**: `serialNumber = "urn:uuid:" + UUIDv5(SbomMarkNamespace, "sbommark-source/1\n"
+  - sourceNamespace)`and`version = 1`; when the model was modified, the name is `"sbommark-revision/1\n" +
+  sourceNamespace + "\n" + revisionDigest`.
 - **Fallback**: when the source lacks the identifier that the rule needs, the UUID is derived from the seed
   `"sbommark-source/1\n" + documentName + "\n" + subjectVersion`, so the result stays deterministic.
-
-**Revisions** (loaded documents that change, and `extract` sidecars; PR 4) [D21]:
-
-- **CycloneDX**: keep `serialNumber` and increment `version`.
-- **SPDX**: `documentNamespace = base + "/" + name + "-" + version + "-" + uuid`, where
-  `uuid = UUIDv5(SbomMarkNamespace, "sbommark-revision/1\n" + sourceNamespace + "\n" + revisionDigest)`.
 - **`revisionDigest`**: the lowercase hex SHA-256 of the RFC 8785 (JCS) canonical JSON of the canonical model
-  projection. The projection includes every neutral field and the extension payloads, serialized by the format data
-  types and then canonicalized, and excludes the identity fields.
-- **No-op**: if the revision digest equals the digest at load time and no upgrade happened, the source identity is
-  kept.
+  projection (see *RevisionDigest*). `SbomDocument.IsModified` (internal) compares it with the digest at load time, so
+  no call is tracked.
 
 #### Canonical ordering
 
@@ -272,28 +272,48 @@ model output. The writers add the byte-level normalization (see *Formats Design*
 #### Extension bag
 
 The extension bag [D21] carries data that the neutral model has no field for, so that a loaded document survives a
-round trip. It is designed for PR 4.
+round trip in its own format family.
 
-**PR 3 precursor**: `SbomModel.UnmappedCounts` holds, per category (for example `services`, `annotations` or
-`hash algorithms`), the number of occurrences of source data that the readers could not map. Nothing is restored yet,
-so every save reports each non-empty category, whatever the target family: SBM2001 for relationship types, SBM2009 for
-hash algorithms and SBM2006 for every other category (see *Formats Design*).
+**Counting side**: `SbomModel.UnmappedCounts` holds, per category (for example `services`, `annotations` or
+`hash algorithms`), the number of occurrences of source data that the readers could not map. A save in the other
+family restores nothing and reports every non-empty category: SBM2001 for relationship types, SBM2009 for hash
+algorithms and SBM2006 for every other category (see *Formats Design*). A save in the source family reports only the
+categories in `SbomModel.UnrestoredCategories`, the data that no bag keeps.
 
-The designed extension bag:
+**The bag**: `ExtensionBag` belongs to one element: the document (`SbomModel.Extensions`), a component, a file or an
+extracted license. It holds the format family of the source and its members by name in ordinal order; each member is
+one JSON value of the source format as compact JSON text, so the model stays free of the format types. A member that
+is only partly unmapped, such as the `properties` of a component, holds the JSON array of the unmapped items.
+Removing an element drops its bag with it.
 
-- **What it holds**: each loaded element keeps a deep clone of its format data object (SbomMark's own JSON types, with
-  their `Extensions`, decision D29) and the source family. The document bag keeps the unmapped remainders: services,
-  vulnerabilities, annotations, snippets, unmapped relationships with their original SPDXIDs, `externalDocumentRefs`,
-  BOM-links, and the signature.
-- **Same-family writer**: starts from the clone, overwrites every mapped field from the model, rebuilds the structure,
-  writes unchanged loaded relationships with their original type, and drops restored relationships whose endpoints are
-  gone (SBM2016).
-- **Signature**: a signature is kept only on a no-op save; otherwise it is removed (SBM2017).
-- **Other-family writer**: one SBM2006 per non-empty unmapped category, with counts.
+- **What it holds**: the members that the format JSON types do not declare (their `Extensions`) and the sections that
+  the reader only counted: services, vulnerabilities, annotations, formulation, declarations, definitions, citations,
+  signatures, `externalDocumentRefs`, snippets, the unmapped relationships (with the keys of the model), the
+  properties, external references and checksums that the model did not take, package and file details, and the
+  metadata that the model has no field for.
+- **Same-family writer**: builds the output from the model, then restores the bag members into the written object.
+  Loaded relationships keep their type while it still describes the edge (`Relationship.SourceType`), and restored
+  relationships whose endpoints are gone are dropped (SBM2016).
+- **Signature**: a CycloneDX signature is kept only when the save leaves the document unchanged; on a revision it is
+  removed (SBM2017).
+- **Other-family writer**: ignores the bags and reports every non-empty unmapped category, with counts.
 - **Identity**: the extension payloads are part of the revision digest, so an edit to restored data changes the
   revision identity.
-- **Limits**: none for JSON members: the format data types keep every member they do not declare with its raw JSON.
-  CycloneDX 1.7-only data cannot be written to 1.6 (SBM2006) [D24].
+- **Limits**: members of mapped sub-objects that the format types do not model (for example the comment of a
+  CycloneDX external reference that became a model field, or the details of a legacy CycloneDX 1.4 tool) are not kept;
+  the legacy tool details are reported (SBM2006). CycloneDX 1.7-only data cannot be written as 1.6 and is reported
+  (SBM2006) [D24].
+
+#### Revision digest
+
+`RevisionDigest` (part of the SbomIdentity unit) builds the canonical projection of a canonical model and hashes it. The
+projection lists every neutral field of the model, its components, files, relationships and extracted licenses, and the
+members of the extension bags (parsed from their JSON text); it leaves out the identity fields (origin, source format
+and identity, the generated identity inputs) and the counters. It is serialized as RFC 8785 (JCS) JSON: members sorted
+by their UTF-16 code units, no insignificant whitespace, minimal string escapes, and numbers as the ECMAScript
+serialization of the double they denote (the shortest digits that read back as the same double; a number beyond the
+range of a double is laid out from its decimal digits). Members without a value and empty collections are left out. The
+digest is the lowercase hexadecimal SHA-256 of the UTF-8 text.
 
 #### Units
 
@@ -302,12 +322,12 @@ confusion with `System.Collections.Generic.HashSet<T>` and `System.Security.Cryp
 `SpdxLicenseList` and `PackageUrl` were added as units of their own. The data types `Component`, `FileEntry`,
 `Relationship`, `Party` and `Completeness` are part of the `SbomModel` unit.
 
-- **SbomModel**: the document root and its tightly coupled data types. It holds the origin state, source format and
-  identity (loaded only), the artifact type and identity options (generated only), the name, the timestamp, the
-  creation information, the described keys, the components, the files, the relationships, the extracted licenses and
-  the unmapped counts; a component carries its parties, license values, hashes, distribution reference,
-  classification, completeness and properties; a file its package-relative path, hashes, kinds, classification and
-  license. See *SbomModel Design*.
+- **SbomModel**: the document root and its tightly coupled data types (and the `ExtensionBag`). It holds the origin
+  state, source format and identity (loaded only), the artifact type and identity options (generated only), the name,
+  the timestamp, the creation information, the described keys, the components, the files, the relationships, the
+  extracted licenses, the unmapped counts and the extension bags; a component carries its parties, license values,
+  hashes, distribution reference, classification, completeness and properties; a file its package-relative path, hashes,
+  kinds, classification and license. See *SbomModel Design*.
 - **ContentHashes**: the content hashes of an element, keyed by `HashAlgorithmId`, and the streaming payload file
   hashes. See *ContentHashes Design*.
 - **LicenseExpression**: `LicenseValue` (NOASSERTION, NONE or an expression) and the SPDX license expression tree. The
@@ -317,8 +337,5 @@ confusion with `System.Collections.Generic.HashSet<T>` and `System.Security.Cryp
   *SpdxLicenseList Design*.
 - **PackageUrl**: purl parsing, per-type canonical rendering and the identity key [D27]. See *PackageUrl Design*.
 - **SbomIdentity**: the serial number, the CycloneDX version and the SPDX namespace, with the derivation rules above,
-  and the RFC 9562 UUID helper `Uuid5`. See *SbomIdentity Design*.
+  the RFC 9562 UUID helper `Uuid5`, and the revision digest (`RevisionDigest`). See *SbomIdentity Design*.
 - **ModelOrdering**: the canonicalization. See *ModelOrdering Design*.
-- **ExtensionBag** (PR 4): the deep clones and the unmapped remainders; it replaces `UnmappedCounts`.
-- **CanonicalProjection** (PR 4): the neutral-field projection (including the extension payloads) from which the
-  revision digest is computed.

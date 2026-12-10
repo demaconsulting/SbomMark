@@ -14,19 +14,19 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- CycloneDX 1.4, 1.5 and 1.6 and SPDX 2.2 and 2.3 have a reader of their family that lists the version; CycloneDX 1.3
-  and 1.7, SPDX 2.1 and 3.0.1, and versions of the other family have none.
+- CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 have a reader of their family that lists the version; CycloneDX 1.3
+  and 1.8, SPDX 2.1 and 3.0.1, and versions of the other family have none.
 - `SbomFormat.CycloneDx` and `SbomFormat.Spdx` have writers that write CycloneDX 1.6 and SPDX 2.3; an undefined value
   is rejected with `ArgumentOutOfRangeException`.
 - The adapter of each family writes its family and version, and the reader of the written version reads it back.
 
 #### Test Scenarios
 
-**FormatRegistry_FindReader_SupportedVersion_ReturnsReaderOfFamily**: For CycloneDX 1.4, 1.5 and 1.6 and SPDX 2.2 and
+**FormatRegistry_FindReader_SupportedVersion_ReturnsReaderOfFamily**: For CycloneDX 1.4 to 1.7 and SPDX 2.2 and
 2.3, `FindReader` returns a reader of the family whose versions contain the version. This scenario is tested by
 `FormatRegistry_FindReader_SupportedVersion_ReturnsReaderOfFamily`.
 
-**FormatRegistry_FindReader_UnsupportedVersion_ReturnsNull**: For CycloneDX 1.3, 1.7 and 2.3 and SPDX 2.1, 3.0.1 and
+**FormatRegistry_FindReader_UnsupportedVersion_ReturnsNull**: For CycloneDX 1.3, 1.8 and 2.3 and SPDX 2.1, 3.0.1 and
 1.6, `FindReader` returns null. This scenario is tested by `FormatRegistry_FindReader_UnsupportedVersion_ReturnsNull`.
 
 **FormatRegistry_GetWriter_DefinedFormat_WritesLatestVersion**: `GetWriter` returns, for `SbomFormat.CycloneDx`, a
