@@ -8,7 +8,9 @@ The `SelfTest` subsystem provides the self-validation framework for SbomMarkTool
 It is invoked when the user passes `--validate` on the command line. The subsystem runs a
 built-in suite of tests that exercise the tool's own capabilities, prints a pass/fail summary,
 and optionally writes the results to a TRX or JUnit XML file for CI/CD integration. The
-`SelfTest` subsystem contains one unit: `Validation`.
+`SelfTest` subsystem contains one unit: `Validation`. The suite has seven tests: version display, help display,
+generation of both formats, generation determinism, the dependency report, package verification and sidecar
+extraction.
 
 ### Interfaces
 
@@ -19,7 +21,8 @@ results file.
 - *Role*: Provider.
 - *Contract*: Accepts a `Context` argument. Prints a Markdown-formatted heading (depth
   controlled by `context.HeadingDepth`) and a table of environment metadata, executes each test
-  runner (`RunVersionTest`, `RunHelpTest`), prints aggregate totals (`Total Tests:`, `Passed:`,
+  runner (`RunVersionTest`, `RunHelpTest`, `RunGenerateTest`, `RunDeterminismTest`, `RunReportTest`,
+  `RunVerifyTest`, `RunExtractTest`), prints aggregate totals (`Total Tests:`, `Passed:`,
   `Failed:`), and writes a results file if `context.ResultsFile` is set. Calls
   `context.WriteError` for each failed test and for unsupported results file extensions,
   causing `context.ExitCode` to return 1.
@@ -35,11 +38,19 @@ The `SelfTest` subsystem contains only the `Validation` unit. When `Program.Run`
 1. `PrintValidationHeader` writes a Markdown heading and a table containing tool version,
    machine name, OS description, .NET runtime description, and timestamp.
 2. A `DemaConsulting.TestResults.TestResults` object is constructed to accumulate results.
-3. Each test runner (`RunVersionTest`, `RunHelpTest`) creates a `TemporaryDirectory`, constructs
-   a log file path via `Path.Join`, invokes `Program.Run` with controlled
-   arguments (capturing output to the log file via `--log`), reads the log, and asserts the
-   expected content is present. Pass or fail is recorded; any exception is caught and recorded
-   via `HandleTestException` so execution continues with the next test.
+3. Each test runner creates a `TemporaryDirectory` and invokes `Program.Run` with controlled arguments, then asserts
+   the expected outcome. Pass or fail is recorded; any exception is caught and recorded via `HandleTestException` so
+   execution continues with the next test. The runners fall into three groups:
+   - `RunVersionTest` (`SbomMarkTool_VersionDisplay`) and `RunHelpTest` (`SbomMarkTool_HelpDisplay`) capture the output
+     of `--version` and `--help` through `--log` (the log file path is built with `Path.Join`), read the log, and
+     assert that it holds a version number or the `Usage:` and `Options:` text.
+   - `RunGenerateTest` (`SbomMarkTool_GenerateBothFormats`), `RunDeterminismTest`
+     (`SbomMarkTool_GenerateDeterminism`) and `RunReportTest` (`SbomMarkTool_ReportDependencies`) write a small
+     fixture package and run `generate` and `report` on it: the SBOMs load in both formats, two runs give identical
+     bytes, and the dependency report names the dependency.
+   - `RunVerifyTest` (`SbomMarkTool_VerifyPackage`) and `RunExtractTest` (`SbomMarkTool_ExtractSidecars`) run
+     `generate --embed` on the fixture package and then `verify`, which must pass and then fail after the package is
+     changed, and `extract`, whose CycloneDX file must carry the SHA-512 of the package.
 4. Totals are printed; `WriteError` is used for the failed count if any tests failed.
 5. If `context.ResultsFile` is set, `WriteResultsFile` serializes the results. An unsupported
    file extension causes `WriteError` to be called and no file is written.

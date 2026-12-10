@@ -37,10 +37,28 @@ is ignored. The hash is read from `sha512-` followed by base64 and must be 64 by
 - an asset of `resources`: the file name under the folder of its `locale`;
 - an asset of `runtimeTargets`: the path that the asset names.
 
-#### Interactions
+#### Error Handling
 
-- Uses `System.Text.Json` and `ContentHashes.ToHex`.
-- Is called by `FolderEngine`.
+- `Read` reports no diagnostic of its own and never throws for the content of the file: a file that cannot be opened
+  (`IOException`, `UnauthorizedAccessException`), is not JSON (`JsonException`) or whose root is not an object gives
+  `null`. The caller decides what that means; `FolderEngine` reports it as SBM3019 and goes on without the components of
+  that file.
+- A property of an unexpected JSON type is treated as absent, so a deps file of another SDK version gives less
+  information instead of an error. A library without a recognized hash keeps a null hash.
+- An entry of the selected target that has no library in `libraries` is kept as a library of type `package`, with the
+  name and version split from its key, so that its files are still attributed.
+- No error is propagated to the caller, so no exception type is documented for this unit.
+
+#### Dependencies
+
+- **.NET BCL**: `System.Text.Json` (`JsonDocument`), `FileStream` and `Path`.
+- **ContentHashes**: `ToHex` converts the SHA-512 of a library into lowercase hexadecimal text (see *ContentHashes
+  Design*).
+
+#### Callers
+
+- **FolderEngine**: reads each `*.deps.json` file of the folder that is described and uses the libraries, the
+  dependencies and the file paths (see *FolderEngine Design*).
 
 #### Design Decisions
 

@@ -63,11 +63,38 @@ The steps are:
    the application of a deps file, its project libraries and the assembly names that the caller passes, a custom
    `AssemblyName`) as SBM3016, the rule of decision D6.
 
-#### Interactions
+#### Error Handling
 
-- Calls `DepsFile`, `ContentSniffer`, `ContentHashes`, `NuGetVersion`, `PackageUrl` and `PackageMetadataResolver`
-  (package file names), and shares the timestamp, namespace base and subject kind rules with `GenerationEngine`.
-- Is called by `SbomGenerator.Generate`.
+- Input errors are collected, not thrown one at a time: SBM3007 (folder missing, name or version missing, or both a
+  package and a folder), SBM3009 (timestamp) and SBM3011 (namespace base) are added to the diagnostics, and the engine
+  throws one `SbomException` with all of them before it reads any file. SBM3012 (paths that differ only by case) is an
+  error that stops the run in the same way.
+- An unknown installer evidence value is a programming error and throws `ArgumentException`.
+- Problems with the content of the folder are warnings or information in the model's diagnostics and do not stop the
+  run: SBM3008 (empty folder), SBM3020 (a link that is skipped), SBM3019 (a `*.deps.json` file that cannot be read),
+  SBM3016 (a binary that no component contains), SBM3017 (a component without a resolvable version), SBM3006 (no
+  supplier), SBM3010 (no license) and, for an installer, SBM3022 and SBM3023.
+- File system errors while the files are listed or hashed (`IOException`, `UnauthorizedAccessException`) are not
+  handled here. They propagate to `SbomGenerator.Generate`, which reports them as SBM9001.
+- `DepsFile.Read` never throws, so a damaged deps file cannot stop the run.
+
+#### Dependencies
+
+- **DepsFile**: reads the `*.deps.json` files (see *DepsFile Design*).
+- **ContentSniffer** and **ContentHashes**: classify each file from its first bytes and compute its SHA-1, SHA-256 and
+  SHA-512 hashes (see *ContentSniffer Design* and *ContentHashes Design*).
+- **NuGetVersion**, **PackageUrl** and **PackageMetadataResolver**: normalize versions, build the purls and find the
+  package file names of the components (see *AssetsFile Design*, *PackageUrl Design* and *PackageMetadataResolver
+  Design*).
+- **GenerationEngine**: the timestamp, namespace base and subject kind rules are shared with it (see *GenerationEngine
+  Design*).
+- **DiagnosticList**: the aggregation of diagnostics (see *SbomDiagnostic Design*).
+- **.NET BCL**: `DirectoryInfo` and `FileStream`.
+
+#### Callers
+
+- **SbomGenerator**: `SbomGenerator.Generate` chooses this engine when `SbomGenerationOptions.PayloadDirectory` is set
+  (see *SbomGenerator Design*).
 
 #### Design Decisions
 

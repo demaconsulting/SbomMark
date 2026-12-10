@@ -17,10 +17,12 @@ them in NuGet packages and installers. It is delivered as three packages that sh
 - **DemaConsulting.SbomMark.Tool**: the command-line tool, `sbommark`.
 
 SbomMark is in early development. The core library loads CycloneDX and SPDX SBOMs and saves them in either format (see
-*Core Library*); the MSBuild extension embeds the SBOMs of a project in its package during `dotnet pack` (see *MSBuild
-Extension*); the tool generates the SBOMs of a built package and writes the dependency report and the notices;
-conformance checks and the decoration of SBOMs are covered below. The verification of a package and installers are not
-implemented yet. This guide describes the command-line tool, the MSBuild extension and the core library as they are
+*Core Library*); the MSBuild extension embeds the SBOMs of a project in its package during `dotnet pack` and describes
+WiX installers (see *MSBuild Extension*); the tool generates the SBOMs of a built package, a folder or an installer,
+writes the dependency report and the notices, checks SBOMs for conformance, and verifies packages and extracts sidecar
+SBOMs from them. The decoration of SBOMs is covered below. The `decorate`, `merge` and `diff` commands, writing
+CycloneDX 1.7, SPDX 3.0.1 output, signing of SBOMs and generation from a project file with the tool are planned, not
+current behavior. This guide describes the command-line tool, the MSBuild extension and the core library as they are
 today.
 
 ## Scope

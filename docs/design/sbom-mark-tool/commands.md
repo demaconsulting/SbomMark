@@ -8,8 +8,8 @@ The `Commands` subsystem holds the SBOM commands of the tool: `generate`, `check
 (`decorate`, `merge` and `diff` are later). Each command parses its options from the `Context`, calls the public API
 of SbomMarkCore, writes its results and reports the diagnostics that the API returns. A command contains no SBOM logic
 of its own, so the MSBuild extension, the tool and other embedders get the same behavior from one engine. The
-subsystem is implemented from PR 5 to PR 9 (see the roadmap); `generate` (for a `.nupkg`, with embedding), `report`
-`generate` (for a `.nupkg`, with embedding, or for a folder), `report`, `check`, `verify` and `extract` exist.
+subsystem is implemented from PR 5 to PR 9 (see the roadmap); all five commands exist: `generate` (for a `.nupkg`, with
+embedding, for a folder, or for an MSI), `report`, `check`, `verify` and `extract`.
 
 The subsystem contains five units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5, the
 embedding and the report files, PR 6, and the `--folder` input, PR 9), `ReportCommand` (`report`, PR 5),

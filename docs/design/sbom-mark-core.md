@@ -13,7 +13,7 @@ the build cannot know, embeds SBOMs into a package atomically, checks SBOMs agai
 a Markdown dependency report and the third-party notices from the SBOM.
 
 This document describes the designed state of the system. The design decisions behind it are recorded in the Design
-Decisions document (decisions are cited as [D1] to [D27]). The delivery order is in the roadmap; the PR numbers used
+Decisions document (decisions are cited as [D1] to [D30]). The delivery order is in the roadmap; the PR numbers used
 below (for example PR 5) refer to that roadmap.
 
 **Implementation state**: all eight subsystems are implemented, and each of their units has its own unit design
