@@ -16,11 +16,12 @@ them in NuGet packages and installers. It is delivered as three packages that sh
   during `dotnet pack`.
 - **DemaConsulting.SbomMark.Tool**: the command-line tool, `sbommark`.
 
-SbomMark is in early development. The core library loads CycloneDX and SPDX SBOMs and saves them in either format
-(see *Core Library*); the MSBuild extension embeds the SBOMs of a project in its package during `dotnet pack` (see
-*MSBuild Extension*); the tool generates the SBOMs of a built package and writes the dependency report and the
-notices; conformance checks and the decoration of SBOMs are covered below. The verification of a package and
-installers are not implemented yet. This guide describes the command-line tool, the MSBuild extension and the core library as they are today.
+SbomMark is in early development. The core library loads CycloneDX and SPDX SBOMs and saves them in either format (see
+*Core Library*); the MSBuild extension embeds the SBOMs of a project in its package during `dotnet pack` (see *MSBuild
+Extension*); the tool generates the SBOMs of a built package and writes the dependency report and the notices;
+conformance checks and the decoration of SBOMs are covered below. The verification of a package and installers are not
+implemented yet. This guide describes the command-line tool, the MSBuild extension and the core library as they are
+today.
 
 ## Scope
 
@@ -354,6 +355,7 @@ exceptions:
   the name, with `name@version` and with the package URL), and a `reason` says why.
 
 The concluded license of a component is checked when it has one, and its declared license otherwise.
+
 # MSBuild Extension
 
 The `DemaConsulting.SbomMark.MSBuild` package makes `dotnet pack` embed a CycloneDX 1.6 and an SPDX 2.3 SBOM in the
@@ -396,6 +398,17 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkReportGrouping`, `SbomMarkReportThirdPartyOnly` (default: `none`, `false`): how the report groups and filters
 - `SbomMarkReportDependencies` (default: `direct`): `all` adds the transitive dependencies
 - `SbomMarkReportIncludeBuildDependencies` (default: `false`): list build-time components in a separate section
+- `SbomMarkConformance` (default: `bsi-tr-03183-2`): the conformance profiles that are evaluated on the generated SBOM,
+  separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` to turn the check off
+- `SbomMarkDecorationFile` (default: none): a decoration file, relative to the project folder (see *Decoration*)
+- `SbomMarkDecorationVariables` (default: none): the `${name}` variables of the decoration file, as `name=value`
+  entries separated by semicolons; `SbomMarkDecorationVariable` items (`Include` is the name, `Value` the value) give
+  one variable each, for a value that contains a semicolon
+
+Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components; the
+build still succeeds, unless the project turns warnings into errors. A profile name that is not known fails the pack
+(SBM7306). The decoration file is an input of the incremental build, so changing it or a variable regenerates the SBOMs,
+and an invalid file fails the pack with its `SBM40xx` code.
 
 The report and the notices are generated from the SBOM, so they are written by `dotnet pack`, after the package; a
 documentation build that includes them runs after the pack. The notices cover every redistributed component and name no

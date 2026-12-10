@@ -63,8 +63,9 @@ fixed order, with the formats as `all` and the supplier without its prefix. This
 `SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions`.
 
 **SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions**: The conformance profiles, the
-decoration file and each variable map to `--conformance`, `--decoration` and `--variable`, and an empty variable entry is
-dropped. This scenario is tested by `SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions`.
+decoration file and each variable map to `--conformance`, `--decoration` and `--variable`, and an empty variable entry
+is dropped. This scenario is tested by
+`SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions`.
 
 **SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments**: Without settings there are no arguments. This scenario
 is tested by `SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments`.
