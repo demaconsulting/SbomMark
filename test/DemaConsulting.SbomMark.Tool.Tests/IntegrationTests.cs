@@ -22,6 +22,7 @@ using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Testing;
 using DemaConsulting.SbomMark.Tool.Cli;
 using DemaConsulting.SbomMark.Tool.Tests.Cli;
+using DemaConsulting.SbomMark.Tool.Tests.Commands;
 
 namespace DemaConsulting.SbomMark.Tool.Tests;
 
@@ -573,5 +574,184 @@ public class IntegrationTests
         // Assert: the cards hold command examples, and every one gave the result its card states
         Assert.True(report.CommandsRun > 0, "The help cards contain no command examples.");
         report.AssertSucceeded();
+    }
+
+    /// <summary>
+    ///     Generates the SBOMs of the fixture package with the built tool.
+    /// </summary>
+    /// <param name="folder">The test folder, which receives the fixture and the <c>sbom</c> output folder.</param>
+    /// <returns>The path of the CycloneDX SBOM, and the fixture.</returns>
+    private (string Sbom, GenerationFixture Fixture) GenerateFixtureSbom(TestFolder folder)
+    {
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("sbom");
+        var exitCode = Runner.Run(out var generated, "dotnet", [_dllPath, .. fixture.GenerateArguments(output)]);
+        Assert.True(exitCode == 0, generated);
+        return (Path.Join(output, GenerationFixture.BaseName + ".cdx.json"), fixture);
+    }
+
+    /// <summary>
+    ///     Test that the generate command writes the CycloneDX and the SPDX SBOM of a package.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_Nupkg_WritesBothFormats()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("sbom");
+
+        // Act: run the tool with the generate command
+        var exitCode = Runner.Run(out var text, "dotnet", [_dllPath, .. fixture.GenerateArguments(output)]);
+
+        // Assert: both files exist and load as their formats
+        Assert.True(exitCode == 0, text);
+        Assert.Equal(
+            SbomFormat.CycloneDx,
+            SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")).Format);
+        Assert.Equal(
+            SbomFormat.Spdx,
+            SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")).Format);
+    }
+
+    /// <summary>
+    ///     Test that the report command writes Markdown with its title at the heading depth that --depth gives.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Report_Depth2_WritesMarkdown()
+    {
+        // Arrange: a generated SBOM and an output file
+        using var folder = new TestFolder();
+        var (sbom, _) = GenerateFixtureSbom(folder);
+        var markdown = folder.Combine("dependencies.md");
+
+        // Act: write the report at depth 2
+        var exitCode = Runner.Run(out var text, "dotnet", _dllPath, "report", sbom, "--depth", "2", "--output", markdown);
+
+        // Assert: the file starts with a level-2 heading, and no level-1 heading is in it
+        Assert.True(exitCode == 0, text);
+        var content = File.ReadAllText(markdown);
+        Assert.StartsWith("## ", content);
+        Assert.DoesNotMatch(@"(?m)^# ", content);
+    }
+
+    /// <summary>
+    ///     Test that the report lists the direct dependencies only unless --dependencies all is given.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Report_Default_DirectDependenciesOnly()
+    {
+        // Arrange: a generated SBOM whose direct dependency needs a transitive one
+        using var folder = new TestFolder();
+        var (sbom, _) = GenerateFixtureSbom(folder);
+
+        // Act: write the report with the defaults and with --dependencies all, to standard output
+        var defaultExit = Runner.Run(out var direct, "dotnet", _dllPath, "report", sbom);
+        var allExit = Runner.Run(out var all, "dotnet", _dllPath, "report", sbom, "--dependencies", "all");
+
+        // Assert: the default names the direct dependency only, and all adds the transitive one
+        Assert.Equal(0, defaultExit);
+        Assert.Equal(0, allExit);
+        Assert.Contains("Fixture.Dep", direct);
+        Assert.DoesNotContain("Fixture.Transitive", direct);
+        Assert.Contains("Fixture.Transitive", all);
+    }
+
+    /// <summary>
+    ///     Test that the notices name the components but not their versions.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Report_Notices_WritesNoticesWithoutVersions()
+    {
+        // Arrange: a generated SBOM whose components have versions 1.2.3 and 0.5.0
+        using var folder = new TestFolder();
+        var (sbom, _) = GenerateFixtureSbom(folder);
+        var notices = folder.Combine("notices.md");
+
+        // Act: write the notices
+        var exitCode = Runner.Run(out var text, "dotnet", _dllPath, "report", sbom, "--notices", "--output", notices);
+
+        // Assert: the notices exist, name the components and carry no version
+        Assert.True(exitCode == 0, text);
+        var content = File.ReadAllText(notices);
+        Assert.Contains("Fixture.Dep", content);
+        Assert.DoesNotContain("1.2.3", content);
+        Assert.DoesNotContain("0.5.0", content);
+    }
+
+    /// <summary>
+    ///     Test that --msbuild-diagnostics prints a diagnostic as an MSBuild canonical line that carries its code.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_MsbuildDiagnostics_PrintsCanonicalFormat()
+    {
+        // Arrange: the fixture package with an assets value that has no tfm=, which is an error
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+
+        // Act: run the tool with --msbuild-diagnostics
+        var exitCode = Runner.Run(
+            out var output,
+            "dotnet",
+            _dllPath,
+            "generate", "--msbuild-diagnostics", "--nupkg", fixture.Package, "--assets", fixture.Assets,
+            "--output", folder.Combine("sbom"));
+
+        // Assert: the error line has the origin, the severity, the code and the message, and the exit code is 1
+        Assert.Equal(1, exitCode);
+        Assert.Matches(@"(?m)^SbomMark : error SBM3002: .+$", output);
+    }
+
+    /// <summary>
+    ///     Test that an @ argument is replaced by the arguments of the response file, one per line.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_ResponseFile_ReadsArguments()
+    {
+        // Arrange: a response file with comments, a blank line and an output folder name with a blank
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("sbom output");
+        var responseFile = folder.Combine("generate.rsp");
+        File.WriteAllLines(
+            responseFile,
+            [
+                "# Generate both SBOMs",
+                "generate",
+                "--nupkg",
+                fixture.Package,
+                string.Empty,
+                "--assets",
+                fixture.AssetsArgument,
+                "--output",
+                output,
+                "--timestamp",
+                GenerationFixture.Timestamp
+            ]);
+
+        // Act: run the tool with the response file only
+        var exitCode = Runner.Run(out var text, "dotnet", _dllPath, $"@{responseFile}");
+
+        // Assert: the command ran with the arguments of the file
+        Assert.True(exitCode == 0, text);
+        Assert.True(File.Exists(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        Assert.True(File.Exists(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")));
+    }
+
+    /// <summary>
+    ///     Test that self-validation, which includes generation and report tests, passes every test.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Validate_AllTestsPass()
+    {
+        // Act: run self-validation
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--validate");
+
+        // Assert: every test passed, including the generation, determinism and report tests
+        Assert.True(exitCode == 0, output);
+        Assert.Contains("Failed: 0", output);
+        Assert.Contains("SbomMarkTool_GenerateBothFormats - Passed", output);
+        Assert.Contains("SbomMarkTool_GenerateDeterminism - Passed", output);
+        Assert.Contains("SbomMarkTool_ReportDependencies - Passed", output);
     }
 }

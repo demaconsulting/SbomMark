@@ -150,6 +150,68 @@ public class ProgramTests
     }
 
     /// <summary>
+    ///     Test that the usage text lists the commands and the response file syntax.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithHelpFlag_ListsCommands()
+    {
+        // Arrange: capture the console output
+        var originalOut = Console.Out;
+        try
+        {
+            using var outWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            using var context = Context.Create(["--help"]);
+
+            // Act: print the usage text
+            Program.Run(context);
+
+            // Assert: both commands, the diagnostics option and the response file syntax are listed
+            var output = outWriter.ToString();
+            Assert.Contains("generate --nupkg", output);
+            Assert.Contains("report <sbom|nupkg>", output);
+            Assert.Contains("--msbuild-diagnostics", output);
+            Assert.Contains("@<file>", output);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a command prints no banner, so that its standard output can be a document.
+    /// </summary>
+    [Fact]
+    public void Program_Run_Command_PrintsNoBanner()
+    {
+        // Arrange: capture the console output; the command fails on a missing file, which is enough to dispatch it
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+            using var context = Context.Create(["report", "missing-sbom.json"]);
+
+            // Act: run the report command
+            Program.Run(context);
+
+            // Assert: the command ran and reported its error, and nothing but that was printed
+            Assert.Equal(1, context.ExitCode);
+            Assert.Equal(string.Empty, outWriter.ToString());
+            Assert.Contains("error SBM1001:", errWriter.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
     ///     Test that version property returns non-empty version string.
     /// </summary>
     [Fact]

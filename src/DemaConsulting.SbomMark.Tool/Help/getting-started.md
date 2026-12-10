@@ -9,6 +9,8 @@ tags:
   - tutorial
 order: 1
 see-also:
+  - generate
+  - report
   - command-line
   - self-validation
 examples:
@@ -75,9 +77,12 @@ It reads and writes only the files that options name (creating their folders), a
 2. **Check it.** The command that [[#version]] prints shows the version.
    The command from [[#validate]] runs the built-in self-tests and exits 0
    when all pass; see [[self-validation]].
-3. **Learn the options.** [[command-line]] lists every option. With no
-   arguments, the tool prints a banner and runs its main function, which for now
-   reports that SBOM generation is not implemented yet.
+3. **Generate.** [[generate]] writes the CycloneDX and SPDX SBOMs of a
+   built `.nupkg` package, and [[report]] turns an SBOM into a Markdown
+   dependency report or third-party notices.
+4. **Learn the options.** [[command-line]] lists every option. With no
+   arguments, the tool prints a banner and the version of the core library
+   it uses, and points to the commands.
 
 Print any help topic with `{{tool}} help <topic>`, as in the command that
 [[#topic]] prints. Add `--search <words>` to find a topic, and `--json` to

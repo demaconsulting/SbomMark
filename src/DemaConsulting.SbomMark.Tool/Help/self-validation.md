@@ -5,7 +5,7 @@ aliases:
   - validate
 tags:
   - reference
-order: 3
+order: 5
 see-also:
   - command-line
 examples:
@@ -58,4 +58,7 @@ folder of the file is created.
 
 **Evidence.** The tests have stable names, such as
 `SbomMarkTool_VersionDisplay`, so a requirements file can list them as the
-tests that prove the tool works in its environment.
+tests that prove the tool works in its environment. They cover the version
+and help output, generation of both SBOM formats from a small package that
+the tests build, that two generations with a fixed time stamp give identical
+files, and the dependency report.
