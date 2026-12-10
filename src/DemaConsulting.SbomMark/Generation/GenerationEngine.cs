@@ -359,6 +359,15 @@ internal sealed class GenerationEngine
         AssetsFile? first = null;
         var subjectId = _payload.Nuspec!.Id;
         _ownNames.Add(subjectId);
+
+        // The assembly names that the build reports for the packaged project (a custom AssemblyName) are its own
+        foreach (var assemblyName in _options.AssemblyNames.Select(Clean).OfType<string>())
+        {
+            _ownNames.Add(assemblyName);
+        }
+
+        var trusted = PackageFolderTrust.TrustedFolders(_options.PackageFolders);
+        var reportedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var binding in _options.Assets.Where(b => b.TargetFrameworks.Count > 0))
         {
             var file = AssetsFile.Read(binding.Path, _diagnostics);
@@ -373,6 +382,14 @@ internal sealed class GenerationEngine
                 _ownNames.Add(projectName);
             }
 
+            // Only the package folders of the NuGet configuration are read; the others of the file are refused (SBM3021)
+            var folders = PackageFolderTrust.Select(
+                file.PackageFolders,
+                trusted,
+                _options.TrustAssetsPackageFolders,
+                reportedFolders,
+                _diagnostics);
+
             foreach (var framework in binding.TargetFrameworks)
             {
                 var target = file.FindTarget(framework, binding.RuntimeIdentifier);
@@ -383,7 +400,7 @@ internal sealed class GenerationEngine
                     continue;
                 }
 
-                Ingest(file, framework, target, subjectId);
+                Ingest(file, folders, framework, target, subjectId);
             }
         }
 
@@ -394,10 +411,11 @@ internal sealed class GenerationEngine
     ///     Adds one bound target to the graph.
     /// </summary>
     /// <param name="file">The assets file.</param>
+    /// <param name="packageFolders">The package folders of the file that may be read.</param>
     /// <param name="framework">The target framework.</param>
     /// <param name="entries">The entries of the target.</param>
     /// <param name="subjectId">The package id of the subject, whose own entry is skipped.</param>
-    private void Ingest(AssetsFile file, string framework, IReadOnlyList<AssetsTargetEntry> entries, string subjectId)
+    private void Ingest(AssetsFile file, IReadOnlyList<string> packageFolders, string framework, IReadOnlyList<AssetsTargetEntry> entries, string subjectId)
     {
         var usable = entries.Where(e => !string.Equals(e.Name, subjectId, StringComparison.OrdinalIgnoreCase)).ToList();
         var byName = new Dictionary<string, AssetsTargetEntry>(StringComparer.OrdinalIgnoreCase);
@@ -428,7 +446,7 @@ internal sealed class GenerationEngine
                 };
                 if (!entry.IsProject)
                 {
-                    node.Metadata = PackageMetadataResolver.Resolve(file.PackageFolders, library, _access);
+                    node.Metadata = PackageMetadataResolver.Resolve(packageFolders, library, _access);
                     if (node.Metadata == null)
                     {
                         _diagnostics.Add("SBM3003", entry.Name);
@@ -442,7 +460,15 @@ internal sealed class GenerationEngine
             node.Frameworks.Add(framework);
             foreach (var assembly in entry.AssemblyFiles)
             {
-                node.AssemblyNames.Add(assembly.Substring(assembly.LastIndexOfAny(['/', '\\']) + 1));
+                var assemblyFile = assembly.Substring(assembly.LastIndexOfAny(['/', '\\']) + 1);
+                node.AssemblyNames.Add(assemblyFile);
+
+                // A bundled project reference names its real output assemblies in its restore entry, so a custom
+                // AssemblyName of the referenced project is its own binary too
+                if (entry.IsProject)
+                {
+                    _ownNames.Add(Path.GetFileNameWithoutExtension(assemblyFile));
+                }
             }
 
             if (entry.IsProject)

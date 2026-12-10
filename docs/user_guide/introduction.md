@@ -94,6 +94,14 @@ package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. Further options:
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
 - `--published-project <id>` (repeatable) names projects that are published as packages in the same release
+- `--package-folder <folder>` (repeatable) names a package folder of the NuGet configuration (the MSBuild extension
+  passes the global packages folder and the fallback folders); package files are read only from these folders, from the
+  `NUGET_PACKAGES` folder and from `~/.nuget/packages`, and a package folder that only the assets file names is skipped
+  with the warning `SBM3021`. `--trust-assets-package-folders` trusts the folders of the assets files instead; use it
+  only for files that you control
+- `--assembly-name <name>` (repeatable) names an output assembly of the packaged project when its `AssemblyName`
+  differs from the package id, so that its binary is not reported as unattributed (`SBM3016`); the MSBuild extension
+  passes the `AssemblyName` of the project
 - `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`
 - `--decoration <file>` applies a decoration file to the generated SBOMs, and `--variable <name>=<value>` (repeatable)
   gives its `${name}` variables (see *Decoration* below)
@@ -431,6 +439,10 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkManufacturerUrl` (default: project URL, else repository URL): the manufacturer URL of the package
 - `SbomMarkSubjectKind` (default: `application` for tools and executables, else `library`): the kind of the package
 - `SbomMarkPublishedProjects` (default: none): the ids of the projects that are published in the same release
+- `SbomMarkTrustAssetsPackageFolders` (default: `false`): trust the package folders that `project.assets.json` names.
+  By default only the package folders of the NuGet configuration of the build (`NuGetPackageFolders`) are read, and
+  another folder in the assets file is skipped with the warning `SBM3021`; the `AssemblyName` of the project is passed
+  to the tool, so that a custom assembly name causes no `SBM3016`
 - `SbomMarkIncludeBuildDependencies` (default: `true`): `false` leaves build-time and development-only packages out of
   the SBOM
 - `SbomMarkConcludeFromDeclared` (default: `false`): copy the declared license of third-party packages to the concluded

@@ -105,6 +105,30 @@ public sealed class SbomGenerationOptions
     public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
 
     /// <summary>
+    ///     Gets the package folders of the NuGet configuration of the build: the global packages folder and the
+    ///     configured fallback folders (MSBuild gives them as <c>NuGetPackageFolders</c>). Only these folders, the folder
+    ///     of the <c>NUGET_PACKAGES</c> environment variable and the default global packages folder of the user are read
+    ///     for package files; a package folder that only the assets file names is refused with the warning SBM3021
+    ///     unless <see cref="TrustAssetsPackageFolders"/> is set. The default is none.
+    /// </summary>
+    public IReadOnlyList<string> PackageFolders { get; init; } = [];
+
+    /// <summary>
+    ///     Gets whether the package folders that the assets files name are trusted as they are. The default is false:
+    ///     an assets file is restore output that can be tampered with, and a folder that it names must come from the NuGet
+    ///     configuration (<see cref="PackageFolders"/>). Set this only for an assets file that you control.
+    /// </summary>
+    public bool TrustAssetsPackageFolders { get; init; }
+
+    /// <summary>
+    ///     Gets the names of the output assemblies of the packaged project, without the file extension (the
+    ///     <c>AssemblyName</c> of the build, which can differ from the package id and the project name). A shipped
+    ///     binary with one of these names is the project's own and is not reported as unattributed (SBM3016). The
+    ///     default is none, in which case the package id and the project name of the assets file are used.
+    /// </summary>
+    public IReadOnlyList<string> AssemblyNames { get; init; } = [];
+
+    /// <summary>
     ///     Gets the package ids of the projects that are published as packages in the same release. A bundled project
     ///     reference with one of these ids keeps its real package identity (decision D28); any other bundled project
     ///     is a first-party component without a NuGet purl.

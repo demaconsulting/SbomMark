@@ -250,6 +250,7 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind
           - SbomMarkMsbuild_Pack_ToolShaped_EveryShippedDllMapsToAComponent
+          - SbomMarkMsbuild_Pack_ToolShaped_CustomAssemblyNames_NoUnattributedBinaries
           - SbomMarkMsbuild_Pack_ToolShaped_SiblingSbomsShareIdentities
           - SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack
 

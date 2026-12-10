@@ -125,6 +125,30 @@ public class MultiProjectTests
     }
 
     /// <summary>
+    ///     Proves that a project whose <c>AssemblyName</c> differs from its package id and project name, and a bundled
+    ///     project whose <c>AssemblyName</c> differs from its project name, give no SBM3016: the binaries are
+    ///     attributed with the assembly names that the build and the restore data report.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ToolShaped_CustomAssemblyNames_NoUnattributedBinaries()
+    {
+        // Arrange and act: pack the tool with a custom assembly name for itself and for the internal library
+        using var workspace = PackageTestHarness.Prepare("ToolShaped");
+        var result = workspace.Pack(
+            "Sample.Tool/Sample.Tool.csproj",
+            FixedTimestamp,
+            "-p:SampleToolAssemblyName=Sample.Cli",
+            "-p:SampleCoreAssemblyName=Sample.Engine").Succeeded();
+
+        // Assert: the binaries carry the custom names, and none was reported as unattributed
+        var package = workspace.OnlyPackage("Sample.Tool.*.nupkg");
+        var names = PackageTestHarness.EntryNames(package).ToList();
+        Assert.Contains("tools/net10.0/any/Sample.Cli.dll", names);
+        Assert.Contains("tools/net10.0/any/Sample.Engine.dll", names);
+        Assert.DoesNotContain("SBM3016", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the tool package still has the files that the SDK packs, so that SbomMark changes nothing but
     ///     the manifest entries.
     /// </summary>

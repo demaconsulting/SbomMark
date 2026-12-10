@@ -38,6 +38,7 @@ holds only the Markdown. A command prints no banner.
   with the options
   `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`,
   `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable),
+  `--package-folder <dir>` (repeatable), `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable),
   `--decoration <file>` with `--variable k=v`
   (repeatable), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`,
   `--deterministic-timestamp`, `--namespace-base`,

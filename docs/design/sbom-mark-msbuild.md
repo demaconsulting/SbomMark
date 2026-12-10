@@ -150,6 +150,11 @@ the nuspec of the consumer.
 - `SbomMarkSubjectKind`: `application` for `PackAsTool` or an executable, otherwise `library`.
 - `SbomMarkPublishedProjects`: the package ids of the projects that are published in the same release, separated by
   semicolons (decision D28); a bundled project with one of these ids keeps its package identity.
+- Not properties of the project, but passed to the tool by the targets: `NuGetPackageFolders` and `NuGetPackageRoot`
+  (the package folders of the NuGet configuration, the only roots that the tool reads package files from) and
+  `AssemblyName` (the name of the project's own binary). `SbomMarkTrustAssetsPackageFolders` (default `false`) trusts
+  the package folders that `project.assets.json` names as well; without it another folder there is skipped with the
+  warning SBM3021.
 - `SbomMarkTimestamp`: none by default (decision D7); else NuGet's `DeterministicTimestamp`, then `SOURCE_DATE_EPOCH`.
 - `SbomMarkNamespaceBaseUri`: defaults to `SbomGenerationNamespaceBaseUri`, then `https://spdx.org/spdxdocs`; the
   fleet sets a DEMA base (decision D8).

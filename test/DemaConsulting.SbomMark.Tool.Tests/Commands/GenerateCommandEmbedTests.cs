@@ -326,7 +326,7 @@ public class GenerateCommandEmbedTests
     /// <param name="extra">More arguments.</param>
     /// <returns>The arguments.</returns>
     private static string[] EmbedArguments(GenerationFixture fixture, params string[] extra) =>
-        ["generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--timestamp", GenerationFixture.Timestamp, .. extra];
+        ["generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--package-folder", fixture.PackagesFolder, "--timestamp", GenerationFixture.Timestamp, .. extra];
 
     /// <summary>
     ///     Reads an entry of an archive.

@@ -106,6 +106,7 @@ public class PackagingSystemTests
         var options = new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             ExpectedName = "Legacy.Name",
@@ -134,6 +135,7 @@ public class PackagingSystemTests
         var options = new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             ExpectedName = "fixture.lib",

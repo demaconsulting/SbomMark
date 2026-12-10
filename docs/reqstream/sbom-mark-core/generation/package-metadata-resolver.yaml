@@ -42,3 +42,24 @@ sections:
                   - ConfinedFiles_ListFiles_FolderWithFilesAndFolder_ListsFilesInOrdinalOrder
                   - ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports
                   - SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation
+
+              - id: SbomMarkCore-PackageMetadataResolver-TrustedFolders
+                title: >-
+                  The generation shall read package files only from the package folders of the NuGet configuration of
+                  the build (the folders that the caller passes, the NUGET_PACKAGES folder and the default global
+                  packages folder), skip a package folder that only the assets file names with the warning SBM3021
+                  once per folder, and read the folders of the assets file only when the caller trusts them
+                  explicitly.
+                justification: |
+                  The assets file is restore output that can be tampered with, and a package folder is the root of every
+                  file read of its packages, so a root that the file chooses would let it direct the reads to any local
+                  folder. The folders of the NuGet configuration are the ones that the build itself restored from.
+                tests:
+                  - PackageFolderTrust_Select_TrustedFolder_SelectedWhateverTheSpelling
+                  - PackageFolderTrust_Select_UntrustedFolders_SkippedAndReportedOnce
+                  - PackageFolderTrust_Select_TrustAssets_SelectsEveryFolder
+                  - PackageFolderTrust_TrustedFolders_ConfiguredEnvironmentAndDefault
+                  - PackageFolderTrust_Generate_FolderOnlyInAssetsFile_NotReadAndReported
+                  - PackageFolderTrust_Generate_ConfiguredFolder_ReadWithoutWarning
+                  - PackageFolderTrust_Generate_AssetsNameDecoyFolder_DecoyNotRead
+                  - PackageFolderTrust_Generate_TrustAssetsOption_ReadWithoutWarning

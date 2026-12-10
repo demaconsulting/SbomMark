@@ -74,7 +74,8 @@ complete catalog.
   missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not
   declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found),
   SBM3016 (a shipped binary cannot be attributed to a component), SBM3017 (a component has no resolvable
-  version), SBM3019 (a `*.deps.json` file of a folder cannot be read) and SBM3020 (links in a folder were not followed).
+  version), SBM3019 (a `*.deps.json` file of a folder cannot be read), SBM3020 (links in a folder were not followed) and
+  SBM3021 (a package folder that only the assets file names is not trusted and was skipped).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed) and SBM3018 (package folders read with reduced file-access
   guarantees because their file system is not classified as local).
@@ -165,8 +166,8 @@ complete catalog.
    third-party notices (D25).
    **Payload attribution** [D6]: after the classification, every binary of the payload is mapped to a component: a
    bundled package that contains it, or the subject when it is one of the project's own assemblies (the assemblies of
-   the packaged project and of its project references). A binary that is neither gives SBM3016 and stays under the
-   subject.
+   the packaged project and of its project references, including a custom `AssemblyName`, which the caller passes). A
+   binary that is neither gives SBM3016 and stays under the subject.
 8. **Subject**:
    - the id and version come from the nuspec (the normalized version);
    - the kind comes from the caller;
@@ -242,7 +243,9 @@ Each fact has one authoritative source [D20]:
 - *Dependency graph*: the assets files, each bound to explicit target frameworks and runtime identifiers. The
   project's own assets file binds to the project's target frameworks (and to the runtime identifier when it is set).
   Every additional assets file must carry target framework metadata, otherwise SBM3002 is reported.
-- *Package metadata*: the package folders named in the assets files. A package that is missing from the cache keeps
+- *Package metadata*: the package folders named in the assets files that are also package folders of the NuGet
+  configuration of the build (see *PackageMetadataResolver Design*, *Trusted Package Folders*); any other folder is
+  skipped with SBM3021. A package that is missing from the cache keeps
   its graph but has `NOASSERTION` metadata (SBM3003).
 - *Supplier override, SBOM author, namespace base and timestamp*: the caller options.
 - *Bundled third-party facts*: the decoration file (PR 7).

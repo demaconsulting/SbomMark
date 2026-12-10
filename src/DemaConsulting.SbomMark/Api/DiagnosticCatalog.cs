@@ -97,6 +97,7 @@ internal static class DiagnosticCatalog
             ["SBM3018"] = (SbomSeverity.Info, "Reduced file-access guarantees were used for package folders on a file system that is not classified as local"),
             ["SBM3019"] = (SbomSeverity.Warning, "A *.deps.json file of the folder could not be read; its components are missing"),
             ["SBM3020"] = (SbomSeverity.Warning, "Links in the folder were not followed and are not part of the payload"),
+            ["SBM3021"] = (SbomSeverity.Warning, "A package folder named only by the assets file is not trusted and was skipped"),
 
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),

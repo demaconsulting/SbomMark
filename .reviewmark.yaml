@@ -691,8 +691,10 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/NuspecInfo.cs"
       - "src/DemaConsulting.SbomMark/Generation/ConfinedFiles.cs"
       - "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs"
+      - "src/DemaConsulting.SbomMark/Generation/PackageFolderTrust.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PackageFolderTrustTests.cs"
 
   - id: SbomMarkCore-Generation-LicenseResolver
     title: Review that SbomMarkCore Generation LicenseResolver Implementation is Correct
@@ -781,7 +783,9 @@ reviews:
       - "src/DemaConsulting.SbomMark/Reporting/MarkdownReporter.cs"
       - "src/DemaConsulting.SbomMark/Reporting/ReportGraph.cs"
       - "src/DemaConsulting.SbomMark/Reporting/StandardLicenseTexts.cs"
+      - "src/DemaConsulting.SbomMark/Reporting/MarkdownText.cs"
       - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownReporterTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownTextTests.cs"
 
   - id: SbomMarkCore-Packaging-NupkgEmbedder
     title: Review that SbomMarkCore Packaging NupkgEmbedder Implementation is Correct

@@ -41,6 +41,7 @@ public class GenerationSubsystemTests
         var options = new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Timestamp = Timestamp,
             Assets =
             [
@@ -435,6 +436,7 @@ public class GenerationSubsystemTests
         var options = new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             IncludeBuildDependencies = false,
@@ -560,6 +562,7 @@ public class GenerationSubsystemTests
         var options = new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             PublishedProjects = ["Fixture.Core"],
@@ -626,6 +629,78 @@ public class GenerationSubsystemTests
         Assert.Contains("Stray.Library.dll", diagnostic.Message, StringComparison.Ordinal);
         var model = ModelOf(result);
         Assert.True(ContainsFile(model, SubjectOf(model), "tools/net10.0/any/Stray.Library.dll"));
+    }
+
+    /// <summary>
+    ///     Proves that a project whose <c>AssemblyName</c> differs from its package id and project name is not reported
+    ///     for its own binary (SBM3016) when the build gives the assembly name, and that without it the binary is
+    ///     reported, as before.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_CustomAssemblyName_OwnBinaryAttributed()
+    {
+        // Arrange: a tool package whose binary is named after neither the package id nor the project, with a satellite
+        using var fixture = new PackageFixture();
+        var (_, assets) = ToolBundlingProjectReferences(fixture);
+        var package = fixture.WriteNupkg(
+            "custom.nupkg",
+            PackageFixture.Nuspec("DemaConsulting.Fixture.Tool", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["tools/net10.0/any/Custom.Cli.dll"] = PackageFixture.Binary("custom-cli"),
+                ["tools/net10.0/any/de/Custom.Cli.resources.dll"] = PackageFixture.Binary("custom-cli-de"),
+            },
+            "DemaConsulting.Fixture.Tool.nuspec");
+        var without = Options(package, assets);
+        var with = new SbomGenerationOptions
+        {
+            PackagePath = without.PackagePath,
+            PackageFolders = without.PackageFolders,
+            Assets = without.Assets,
+            Timestamp = without.Timestamp,
+            AssemblyNames = ["Custom.Cli"],
+        };
+
+        // Act
+        var before = SbomGenerator.Generate(without);
+        var after = SbomGenerator.Generate(with);
+
+        // Assert: both binaries are reported without the assembly name, and none with it
+        Assert.Contains(before.Diagnostics, d => d.Code == "SBM3016" && d.Message.Contains("Custom.Cli.dll", StringComparison.Ordinal));
+        Assert.DoesNotContain(after.Diagnostics, d => d.Code == "SBM3016");
+        var model = ModelOf(after);
+        Assert.True(ContainsFile(model, SubjectOf(model), "tools/net10.0/any/Custom.Cli.dll"));
+    }
+
+    /// <summary>
+    ///     Proves that a bundled project reference whose assembly name differs from its project name is attributed
+    ///     with the assembly names of its restore entry, without any option, and stays under its own component.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_BundledProjectWithCustomAssemblyName_Attributed()
+    {
+        // Arrange: Fixture.Core is built as Fixture.Engine.dll, and the tool ships it
+        using var fixture = new PackageFixture();
+        var assets = fixture.Assets("DemaConsulting.Fixture.Tool")
+            .Project("Fixture.Core", "1.2.3", ["Fixture.Engine.dll"])
+            .Write();
+        var package = fixture.WriteNupkg(
+            "bundled.nupkg",
+            PackageFixture.Nuspec("DemaConsulting.Fixture.Tool", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["tools/net10.0/any/DemaConsulting.Fixture.Tool.dll"] = PackageFixture.Binary("tool"),
+                ["tools/net10.0/any/Fixture.Engine.dll"] = PackageFixture.Binary("engine"),
+            },
+            "DemaConsulting.Fixture.Tool.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert: no unattributed binary, and the assembly is a file of the bundled project
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+        var model = ModelOf(result);
+        Assert.True(ContainsFile(model, Find(model, "Fixture.Core"), "tools/net10.0/any/Fixture.Engine.dll"));
     }
 
     /// <summary>
@@ -714,6 +789,7 @@ public class GenerationSubsystemTests
                 SbomGenerator.Generate(new SbomGenerationOptions
                 {
                     PackagePath = package,
+                    PackageFolders = [fixture.Packages],
                     Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
                     Timestamp = timestamp,
                     DeterministicTimestamp = deterministic,
@@ -743,6 +819,7 @@ public class GenerationSubsystemTests
         var options = new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = "yesterday",
         };
@@ -764,6 +841,7 @@ public class GenerationSubsystemTests
         var options = new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             Author = "Fixture Author",
@@ -800,6 +878,7 @@ public class GenerationSubsystemTests
         var optedIn = ModelOf(SbomGenerator.Generate(new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             ConcludeFromDeclared = true,

@@ -25,6 +25,7 @@ sections:
               - SbomMarkTool-GenerateCommand-InvalidOptions
               - SbomMarkTool-GenerateCommand-Decoration
               - SbomMarkTool-GenerateCommand-Embed
+              - SbomMarkTool-GenerateCommand-PackageInputs
               - SbomMarkTool-GenerateCommand-Documents
               - SbomMarkTool-GenerateCommand-Folder
             tests:

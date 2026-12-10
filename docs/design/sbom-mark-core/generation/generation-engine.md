@@ -94,8 +94,11 @@ The steps, in order:
     its children with the scope of the child. A component that nothing reaches (its only parents were left out)
     hangs off the subject. Each edge is added once and the subject is never its own dependency.
 11. **Payload attribution**: each binary of the payload that no component owns must be an assembly of the packaged
-    project (the package id, the assets project name or a project reference, ignoring `.resources`); any other binary
-    is reported as SBM3016 and stays under the subject.
+    project (the package id, the assets project name, an `AssemblyName` that the caller passes from the build, the
+    assembly names of the compile and runtime entries of a project reference, or a project reference name, ignoring
+    `.resources`); any other binary is reported as SBM3016 and stays under the subject. The assets file does not list
+    the packaged project's own output, so a custom `AssemblyName` of that project comes only from the caller
+    (`SbomGenerationOptions.AssemblyNames`; MSBuild passes `$(AssemblyName)`, the tool takes `--assembly-name`).
 12. **Identity inputs and version check**: the artifact type, the namespace base and the random identity choice are set,
     and every component without a version (and without a version range) is reported as SBM3017. The document derives
     the identity when it is saved [D8].

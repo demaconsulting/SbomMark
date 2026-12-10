@@ -52,4 +52,6 @@ sections:
                   - GenerationSubsystem_UnresolvedVersion_WarnsSbm3017
                   - GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent
                   - GenerationSubsystem_UnattributedDll_WarnsSbm3016
+                  - GenerationSubsystem_CustomAssemblyName_OwnBinaryAttributed
+                  - GenerationSubsystem_BundledProjectWithCustomAssemblyName_Attributed
                   - GenerationSubsystem_CreationInfo_AuthorUrlAndContext

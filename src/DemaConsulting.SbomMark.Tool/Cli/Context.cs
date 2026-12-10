@@ -326,7 +326,7 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal)
                     {
                         "--nupkg", "--assets", "--kind", "--supplier", "--author", "--author-url", "--author-email",
-                        "--manufacturer-url", "--published-project", "--format", "--output", "--timestamp",
+                        "--manufacturer-url", "--published-project", "--package-folder", "--assembly-name", "--format", "--output", "--timestamp",
                         "--deterministic-timestamp", "--namespace-base", "--build-dependencies", "--decoration",
                         "--variable", "--conformance", "--expected-name", "--expected-version", "--report-file", "--notices-file",
                         "--report-group", "--report-dependencies", "--notices-depth",
@@ -335,7 +335,7 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal)
                     {
                         "--random-identity", "--conclude-from-declared", "--embed", "--embed-notices", "--report-third-party-only",
-                        "--report-build-dependencies"
+                        "--report-build-dependencies", "--trust-assets-package-folders"
                     }),
                 ["report"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--output", "--title", "--group", "--dependencies" },

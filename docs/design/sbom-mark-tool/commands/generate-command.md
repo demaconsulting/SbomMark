@@ -18,6 +18,7 @@ The command is stateless: a static class with no fields. Its input is the `Conte
 - `--nupkg <file>` or `--folder <dir>` (exactly one is required), `--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>]`
   (repeatable), `--kind`,
   `--supplier`, `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>`
+  (repeatable), `--package-folder <dir>` (repeatable), `--trust-assets-package-folders`, `--assembly-name <name>`
   (repeatable), `--timestamp`, `--deterministic-timestamp`, `--namespace-base` (values passed to
   `SbomGenerationOptions` unchanged); with `--folder` the options `--subject-name` and `--subject-version` (both
   required) name the subject, and the options that describe a package (`--assets`, `--expected-name`,

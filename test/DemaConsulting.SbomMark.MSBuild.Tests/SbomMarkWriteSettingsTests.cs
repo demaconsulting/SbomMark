@@ -85,7 +85,10 @@ public class SbomMarkWriteSettingsTests
             ReportThirdPartyOnly = "true",
             ReportIncludeBuildDependencies = "true",
             ExpectedName = "Sample.Lib",
-            ExpectedVersion = "2.0.0"
+            ExpectedVersion = "2.0.0",
+            PackageFolders = @"/nuget/packages/;/fallback/;/nuget/packages/;",
+            TrustAssetsPackageFolders = "false",
+            AssemblyName = "Sample.Cli"
         };
 
         // Act
@@ -108,6 +111,9 @@ public class SbomMarkWriteSettingsTests
                 "--expected-version", "2.0.0",
                 "--published-project", "Sample.Lib",
                 "--published-project", "Sample.Tool",
+                "--package-folder", "/nuget/packages/",
+                "--package-folder", "/fallback/",
+                "--assembly-name", "Sample.Cli",
                 "--random-identity",
                 "--conclude-from-declared",
                 "--build-dependencies", "exclude",
@@ -121,6 +127,13 @@ public class SbomMarkWriteSettingsTests
             ],
             arguments);
     }
+
+    /// <summary>
+    ///     Proves that the trust option of the package folders maps to its flag.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_TrustAssetsPackageFolders_MapsToFlag() =>
+        Assert.Equal(["--trust-assets-package-folders"], new SbomMarkWriteSettings { TrustAssetsPackageFolders = "true" }.BuildArguments());
 
     /// <summary>
     ///     Proves that a task without settings produces no arguments, so the tool defaults apply.

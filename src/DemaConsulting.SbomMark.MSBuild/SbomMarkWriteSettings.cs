@@ -118,6 +118,24 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? PublishedProjects { get; set; }
 
     /// <summary>
+    ///     Gets or sets the package folders of the NuGet configuration (<c>NuGetPackageFolders</c> and
+    ///     <c>NuGetPackageRoot</c>), separated by semicolons: the only package folders that the tool reads.
+    /// </summary>
+    public string? PackageFolders { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the package folders that the assets file names are trusted as they are; the default is
+    ///     <c>false</c>.
+    /// </summary>
+    public string? TrustAssetsPackageFolders { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the <c>AssemblyName</c> of the project, which names its own binary in the package; several
+    ///     names are separated by semicolons.
+    /// </summary>
+    public string? AssemblyName { get; set; }
+
+    /// <summary>
     ///     Gets or sets whether the third-party notices are embedded into the package.
     /// </summary>
     public string? EmbedNotices { get; set; }
@@ -272,6 +290,17 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         foreach (var id in Split(PublishedProjects))
         {
             Add(arguments, "--published-project", id);
+        }
+
+        foreach (var folder in Split(PackageFolders).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            Add(arguments, "--package-folder", folder);
+        }
+
+        AddFlag(arguments, "--trust-assets-package-folders", IsTrue(TrustAssetsPackageFolders));
+        foreach (var name in Split(AssemblyName))
+        {
+            Add(arguments, "--assembly-name", name);
         }
 
         AddFlag(arguments, "--random-identity", IsTrue(RandomIdentity));

@@ -107,7 +107,19 @@ that are published as packages in the same release.
 `--build-dependencies include|exclude` (default `include`) records or
 leaves out build-time and development-only packages.
 `--conclude-from-declared` copies the declared license of a third-party
-package to its concluded license.
+package to its concluded license. `--assembly-name <name>` (repeatable)
+names an output assembly of the packaged project when its `AssemblyName`
+differs from the package id, so its binary is not reported as unattributed
+(SBM3016).
+
+**Package folders.** The tool reads package files only from the NuGet
+package folders: each `--package-folder <folder>` (repeatable; MSBuild
+passes the global packages folder and the fallback folders), the folder of
+`NUGET_PACKAGES`, and `~/.nuget/packages`. A package folder that only the
+`project.assets.json` names is refused with the warning `SBM3021`, because
+the file is restore output that can be tampered with.
+`--trust-assets-package-folders` trusts the folders of the assets files
+instead; use it only for files that you control.
 
 **Decoration.** `--decoration <file>` applies a decoration file to the
 generated document, to add what the build cannot know, such as a bundled

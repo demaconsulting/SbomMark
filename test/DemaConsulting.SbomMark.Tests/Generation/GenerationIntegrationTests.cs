@@ -91,6 +91,7 @@ public class GenerationIntegrationTests
         SbomGenerationOptions With(params string[] profiles) => new()
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             ConformanceProfiles = profiles,
@@ -217,6 +218,7 @@ public class GenerationIntegrationTests
         SbomGenerationOptions Random() => new()
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             RandomIdentity = true,
@@ -444,6 +446,7 @@ public class GenerationIntegrationTests
         var result = SbomGenerator.Generate(new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             IncludeBuildDependencies = false,
@@ -490,6 +493,7 @@ public class GenerationIntegrationTests
         var model = ModelOf(SbomGenerator.Generate(new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             PublishedProjects = ["Fixture.Core"],
@@ -751,6 +755,7 @@ public class GenerationIntegrationTests
         {
             PackagePath = package,
             Timestamp = Timestamp,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }, new SbomAssetsBinding { Path = assets }],
         };
 
@@ -815,6 +820,7 @@ public class GenerationIntegrationTests
         var document = SbomGenerator.Generate(new SbomGenerationOptions
         {
             PackagePath = package,
+            PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             ConcludeFromDeclared = true,

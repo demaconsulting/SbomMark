@@ -512,6 +512,7 @@ internal static class Validation
         "generate",
         "--nupkg", fixture.Package,
         "--assets", $"{fixture.Assets};tfm=net10.0",
+        "--package-folder", fixture.Packages,
         "--output", output,
         "--format", format,
         "--timestamp", FixedTimestamp
@@ -615,7 +616,7 @@ internal static class Validation
             }
             """);
 
-        return new GenerationFixture(package, assets);
+        return new GenerationFixture(package, assets, packages);
     }
 
     /// <summary>
@@ -635,7 +636,8 @@ internal static class Validation
     /// </summary>
     /// <param name="Package">The path of the <c>.nupkg</c> file.</param>
     /// <param name="Assets">The path of the <c>project.assets.json</c> file.</param>
-    private sealed record GenerationFixture(string Package, string Assets);
+    /// <param name="Packages">The package folder, which the run is told is the NuGet package folder.</param>
+    private sealed record GenerationFixture(string Package, string Assets, string Packages);
 
     /// <summary>
     ///     Writes test results to a file in TRX or JUnit format.
