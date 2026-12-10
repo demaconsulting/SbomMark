@@ -219,6 +219,65 @@ public class CheckCommandTests
     }
 
     /// <summary>
+    ///     Proves that the Markdown report of a check cannot be broken by untrusted text: a file name and profile
+    ///     names with backticks, brackets and pipes stay inside code spans, whatever the text holds.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_BuildReport_HostileNames_StayInsideCodeSpans()
+    {
+        // Act: build the report of a check whose input, profile and policy names are crafted
+        var text = CheckCommand.BuildReport("dir/evil`x[y](z)#.json", ["bad`profile", "<b>x</b>"], "my|policy`.yaml", [], 2);
+
+        // Assert: each name is one code span with a delimiter longer than any backtick run inside it
+        Assert.Equal(
+            "## SBOM check report\n\n" +
+            "- Input: ``evil`x[y](z)#.json``\n" +
+            "- Profiles: ``bad`profile``, `<b>x</b>`\n" +
+            "- License policy: ``my|policy`.yaml``\n\n" +
+            "No findings.\n",
+            text);
+    }
+
+    /// <summary>
+    ///     Proves that the findings table of a check report written from an SBOM with crafted metadata has one row
+    ///     per finding and no unescaped Markdown or HTML from the SBOM.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_HostileSbomMetadata_ReportCannotInjectMarkdown()
+    {
+        // Arrange: an SBOM whose component name, version and supplier carry Markdown and HTML
+        using var fixtures = new CheckFixtures();
+        var sbom = Path.Combine(fixtures.Directory, "hostile.cdx.json");
+        File.WriteAllText(
+            sbom,
+            """
+            {
+              "bomFormat": "CycloneDX",
+              "specVersion": "1.6",
+              "version": 1,
+              "metadata": { "component": { "type": "application", "bom-ref": "app", "name": "App\n# Fake", "version": "1.0.0" } },
+              "components": [
+                { "type": "library", "bom-ref": "c", "name": "evil|<script>alert(1)</script>\n# Injected [x](javascript:alert(1))", "version": "1`|", "supplier": { "name": "<b>Acme</b>" } }
+              ],
+              "dependencies": [ { "ref": "app", "dependsOn": [ "c" ] } ]
+            }
+            """);
+        var report = Path.Combine(fixtures.Directory, "hostile.md");
+
+        // Act
+        Run("check", sbom, "--report", report);
+
+        // Assert: the report has one heading, and every table row has the four cells of the table
+        var text = File.ReadAllText(report);
+        Assert.Single(text.Split('\n'), l => l.StartsWith('#'));
+        Assert.DoesNotContain("<script>", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("<b>", text, StringComparison.Ordinal);
+        Assert.All(
+            text.Split('\n').Where(l => l.StartsWith('|')),
+            row => Assert.Equal(5, row.Replace("\\|", string.Empty).Count(c => c == '|')));
+    }
+
+    /// <summary>
     ///     Proves that the Markdown report of a check without profiles, policy and findings says so.
     /// </summary>
     [Fact]

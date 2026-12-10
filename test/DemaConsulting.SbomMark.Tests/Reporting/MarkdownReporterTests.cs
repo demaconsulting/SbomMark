@@ -208,4 +208,144 @@ public class MarkdownReporterTests
     /// <param name="id">The license id.</param>
     /// <returns>The text, or null.</returns>
     private static string? Reporting_StandardLicenseTexts(string id) => SbomMark.Reporting.StandardLicenseTexts.Find(id);
+
+    /// <summary>
+    ///     A CycloneDX SBOM from an untrusted source: the metadata of one component is crafted to inject Markdown.
+    /// </summary>
+    private const string HostileSbom = """
+        {
+          "bomFormat": "CycloneDX",
+          "specVersion": "1.6",
+          "version": 1,
+          "metadata": {
+            "component": {
+              "type": "application", "bom-ref": "app", "name": "App", "version": "1.0.0",
+              "components": [
+                {
+                  "type": "library",
+                  "bom-ref": "evil",
+                  "name": "evil|name\n# Injected heading\n- injected item\n[x](javascript:alert(1)) <script>alert(1)</script> ![i](http://evil.example/p.png)",
+                  "version": "1.0|`2` <b>",
+                  "scope": "required",
+                  "supplier": { "name": "<img src=x onerror=alert(1)> *Acme* _Corp_\n## Fake group" },
+                  "copyright": "(c) Evil\n\n# Another heading <a href=\"http://evil.example\">click</a>\n1. item",
+                  "licenses": [ { "license": { "id": "MIT" } } ]
+                }
+              ]
+            }
+          },
+          "dependencies": [ { "ref": "app", "dependsOn": [ "evil" ] } ]
+        }
+        """;
+
+    /// <summary>
+    ///     Gets the Markdown metacharacters that are not escaped, outside of fenced code blocks and code spans.
+    /// </summary>
+    /// <param name="markdown">The Markdown.</param>
+    /// <returns>The unescaped brackets and angle brackets that were found.</returns>
+    private static List<char> UnescapedMarkup(string markdown)
+    {
+        var found = new List<char>();
+        var fenced = false;
+        foreach (var line in markdown.Split('\n'))
+        {
+            if (line.StartsWith("```", StringComparison.Ordinal))
+            {
+                fenced = !fenced;
+                continue;
+            }
+
+            if (fenced)
+            {
+                continue;
+            }
+
+            // The purl code spans and the links of the license pages are the only markup that the reporter writes
+            var text = System.Text.RegularExpressions.Regex.Replace(line, "`[^`]*`", string.Empty);
+            text = System.Text.RegularExpressions.Regex.Replace(text, "<https://spdx\\.org/licenses/[^>]*>", string.Empty);
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (text[i] is '[' or ']' or '<' or '>' && (i == 0 || text[i - 1] != '\\'))
+                {
+                    found.Add(text[i]);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    ///     Proves that untrusted component metadata (name, version, supplier) of a foreign SBOM cannot inject Markdown
+    ///     into the dependency report: no extra heading, list item, link, image or raw HTML appears, in the table or
+    ///     in the group headings, and the injected text is still readable.
+    /// </summary>
+    [Theory]
+    [InlineData(SbomReportGrouping.None)]
+    [InlineData(SbomReportGrouping.Supplier)]
+    [InlineData(SbomReportGrouping.License)]
+    public void MarkdownReporter_Report_HostileMetadata_CannotInjectMarkdown(SbomReportGrouping grouping)
+    {
+        // Arrange: a foreign SBOM with crafted metadata
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(HostileSbom));
+        var document = SbomDocument.Load(stream);
+
+        // Act
+        var report = Report(document, new SbomReportOptions { GroupBy = grouping, Dependencies = SbomReportDependencies.All });
+
+        // Assert: the only headings are those of the report (and the group headings, which are single lines)
+        var headings = report.Split('\n').Where(l => l.StartsWith('#')).ToList();
+        Assert.Equal("# Dependency Report", headings[0]);
+        Assert.All(headings, h => Assert.DoesNotContain("Injected", h, StringComparison.Ordinal));
+        Assert.DoesNotContain(report.Split('\n'), l => l.StartsWith("- ", StringComparison.Ordinal) || l.StartsWith("1.", StringComparison.Ordinal));
+        Assert.Empty(UnescapedMarkup(report));
+
+        // Assert: nothing starts a table row except the rows of the report, and the pipes are escaped
+        Assert.All(
+            report.Split('\n').Where(l => l.StartsWith('|')),
+            row => Assert.Equal(6, row.Replace("\\|", string.Empty).Count(c => c == '|')));
+        Assert.Contains("evil\\|name \\# Injected heading \\- injected item \\[x\\](javascript:alert(1)) \\<script\\>", report, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that untrusted component metadata (name, copyright) cannot inject Markdown into the third-party
+    ///     notices: the copyright text is one escaped line of its item, and no heading, link or raw HTML appears.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Notices_HostileMetadata_CannotInjectMarkdown()
+    {
+        // Arrange: a foreign SBOM with crafted metadata
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(HostileSbom));
+        var document = SbomDocument.Load(stream);
+
+        // Act
+        var notices = Notices(document);
+
+        // Assert: the only headings are those of the notices, the injected text sits in one list item
+        var headings = notices.Split('\n').Where(l => l.StartsWith('#')).ToList();
+        Assert.All(headings, h => Assert.DoesNotContain("Injected", h, StringComparison.Ordinal));
+        Assert.Empty(UnescapedMarkup(notices));
+        var items = notices.Split('\n').Where(l => l.StartsWith("- **", StringComparison.Ordinal)).ToList();
+        Assert.Single(items);
+        Assert.Contains("\\# Another heading \\<a href=\"http:\\//evil.example\"\\>click\\</a\\> 1\\. item", notices.Replace("\n  ", " "), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an untrusted title cannot add headings: it is rendered as one escaped heading line.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Report_HostileTitle_OneHeadingLine()
+    {
+        // Arrange
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(HostileSbom));
+        var document = SbomDocument.Load(stream);
+
+        // Act
+        var report = Report(document, new SbomReportOptions { Title = "Report\n## Fake <b>section</b>" });
+        var notices = Notices(document, new SbomNoticesOptions { Title = "Notices\n# Fake" });
+
+        // Assert
+        Assert.StartsWith("# Report \\## Fake \\<b\\>section\\</b\\>\n", report, StringComparison.Ordinal);
+        Assert.StartsWith("# Notices \\# Fake\n", notices, StringComparison.Ordinal);
+    }
 }

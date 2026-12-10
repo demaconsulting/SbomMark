@@ -92,6 +92,12 @@
     <InternalsVisibleTo Include="DemaConsulting.SbomMark.Tool.Tests" />
   </ItemGroup>
 
+  <!-- The tool uses only the public API of the core library, so it compiles its own copy of the Markdown escaping
+       helper (a self-contained file) instead of reaching into the core's internals -->
+  <ItemGroup>
+    <Compile Include="..\DemaConsulting.SbomMark\Reporting\MarkdownText.cs" Link="Utilities\MarkdownText.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <!-- The third-party notices of the components the package embeds or redistributes (decision D25) -->

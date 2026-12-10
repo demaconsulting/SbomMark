@@ -57,6 +57,14 @@ internal static class MarkdownReporter
     private const int MaxListedNames = 10;
 
     /// <summary>
+    ///     The address of the license pages of the SPDX license list; it is a fixed, well-known address and not a
+    ///     configuration value.
+    /// </summary>
+#pragma warning disable S1075 // a fixed public address, by design
+    private const string SpdxLicenseUrlPrefix = "https://spdx.org/licenses/";
+#pragma warning restore S1075
+
+    /// <summary>
     ///     Renders the dependency report.
     /// </summary>
     /// <param name="model">The model.</param>
@@ -82,7 +90,7 @@ internal static class MarkdownReporter
         var which = options.Dependencies == SbomReportDependencies.All ? "direct and transitive" : "direct";
         var summary = subject == null
             ? $"This report lists the {which} components of the SBOM: {Count(shipped.Count, "shipped")}"
-            : $"This report lists the {which} dependencies of {subject.Name}{VersionSuffix(subject.Version)}: {Count(shipped.Count, "shipped")}";
+            : $"This report lists the {which} dependencies of {MarkdownText.Inline(subject.Name)}{VersionSuffix(subject.Version)}: {Count(shipped.Count, "shipped")}";
         summary += options.IncludeBuildDependencies
             ? $" and {Count(buildOnly.Count, "build-time or development-only")}."
             : ".";
@@ -91,7 +99,7 @@ internal static class MarkdownReporter
             .Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList();
         if (unknown.Count > 0)
         {
-            var listed = string.Join(", ", unknown.Take(MaxListedNames));
+            var listed = string.Join(", ", unknown.Take(MaxListedNames).Select(MarkdownText.Inline));
             var note = "The dependencies of " + listed +
                        (unknown.Count > MaxListedNames ? $" and {unknown.Count - MaxListedNames} more" : string.Empty) +
                        (unknown.Count == 1 ? " is unknown." : " are unknown.");
@@ -144,10 +152,10 @@ internal static class MarkdownReporter
         text.Append(Heading(depth + 1, "Components")).Append('\n');
         foreach (var component in redistributed)
         {
-            var item = "- **" + Escape(component.Name) + "**: " + LicenseText(component);
+            var item = "- **" + MarkdownText.Inline(component.Name) + "**: " + MarkdownText.Inline(LicenseText(component));
             if (component.Copyright is { } copyright && copyright.Trim().Length > 0)
             {
-                item += ". " + OneLine(copyright);
+                item += ". " + MarkdownText.Inline(copyright);
             }
 
             text.Append(Wrap(item, "  ")).Append('\n');
@@ -228,7 +236,7 @@ internal static class MarkdownReporter
     /// <param name="depth">The depth.</param>
     /// <param name="title">The heading text.</param>
     /// <returns>The heading line followed by a blank line.</returns>
-    private static string Heading(int depth, string title) => new string('#', Math.Min(depth, 6)) + " " + title + "\n";
+    private static string Heading(int depth, string title) => MarkdownText.Heading(depth, title);
 
     /// <summary>
     ///     Renders a count with its noun.
@@ -243,7 +251,7 @@ internal static class MarkdownReporter
     /// </summary>
     /// <param name="version">The version, or null.</param>
     /// <returns>A space and the version, or an empty string.</returns>
-    private static string VersionSuffix(string? version) => string.IsNullOrEmpty(version) ? string.Empty : " " + version;
+    private static string VersionSuffix(string? version) => string.IsNullOrEmpty(version) ? string.Empty : " " + MarkdownText.Inline(version);
 
     /// <summary>
     ///     Writes one section of the dependency report.
@@ -283,7 +291,7 @@ internal static class MarkdownReporter
             .OrderBy(g => g.Key, StringComparer.Ordinal);
         foreach (var group in groups)
         {
-            text.Append(Heading(depth + 1, Escape(group.Key) + groupSuffix)).Append('\n');
+            text.Append(Heading(depth + 1, group.Key + groupSuffix)).Append('\n');
             WriteTable(text, group.ToList());
             text.Append('\n');
         }
@@ -310,7 +318,7 @@ internal static class MarkdownReporter
                 .Append(" | ").Append(Cell(component.Version))
                 .Append(" | ").Append(Cell(LicenseText(component)))
                 .Append(" | ").Append(Cell(component.Supplier?.Name))
-                .Append(" | ").Append(component.Purl == null ? "-" : "`" + component.Purl + "`")
+                .Append(" | ").Append(MarkdownText.CodeSpan(component.Purl?.ToString(), inTableCell: true))
                 .Append(" |\n");
         }
     }
@@ -348,7 +356,7 @@ internal static class MarkdownReporter
         text.Append(Heading(depth, "License Texts")).Append('\n');
         foreach (var pair in users)
         {
-            text.Append(Heading(depth + 1, Escape(pair.Key))).Append('\n');
+            text.Append(Heading(depth + 1, pair.Key)).Append('\n');
             var body = model.ExtractedLicenses.TryGetValue(pair.Key, out var extracted) &&
                        extracted.Text?.Trim() is { Length: > 0 } packageText
                 ? packageText
@@ -359,10 +367,12 @@ internal static class MarkdownReporter
             }
             else
             {
-                text.Append("The text of this license is at <https://spdx.org/licenses/").Append(pair.Key).Append(".html>.\n\n");
+                text.Append("The text of this license is at ")
+                    .Append(MarkdownText.Autolink(SpdxLicenseUrlPrefix + pair.Key + ".html"))
+                    .Append(".\n\n");
             }
 
-            text.Append("Used by: ").Append(string.Join(", ", pair.Value.Select(Escape))).Append(".\n\n");
+            text.Append("Used by: ").Append(string.Join(", ", pair.Value.Select(MarkdownText.Inline))).Append(".\n\n");
         }
     }
 
@@ -383,7 +393,7 @@ internal static class MarkdownReporter
         text.Append(Heading(depth, "Upstream Notices")).Append('\n');
         foreach (var component in withNotice)
         {
-            text.Append(Heading(depth + 1, Escape(component.Name))).Append('\n');
+            text.Append(Heading(depth + 1, component.Name)).Append('\n');
             text.Append(Fenced(component.NoticeText!.Trim())).Append('\n');
         }
     }
@@ -436,20 +446,5 @@ internal static class MarkdownReporter
     /// </summary>
     /// <param name="value">The value, or null.</param>
     /// <returns>The cell text.</returns>
-    private static string Cell(string? value) => value is null || value.Trim().Length == 0 ? "-" : Escape(OneLine(value));
-
-    /// <summary>
-    ///     Joins the lines of a text into one line.
-    /// </summary>
-    /// <param name="value">The text.</param>
-    /// <returns>The text on one line.</returns>
-    private static string OneLine(string value) =>
-        string.Join(" ", value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
-
-    /// <summary>
-    ///     Escapes the characters that break a table cell.
-    /// </summary>
-    /// <param name="value">The text.</param>
-    /// <returns>The escaped text.</returns>
-    private static string Escape(string value) => value.Replace("|", "\\|");
+    private static string Cell(string? value) => MarkdownText.Inline(value) is { Length: > 0 } text ? text : "-";
 }
