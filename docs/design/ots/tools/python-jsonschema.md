@@ -29,7 +29,7 @@ job:
   downloads the three official schema files from pinned commits of the CycloneDX specification repository into
   `.validators/schemas` and verifies each against its pinned SHA-256 value.
 - **Check**: a short Python script, kept in `build.ps1` and piped to the Python of the virtual environment, validates
-  every `*.cdx.json` document of the exported corpus and prints `OK` or `FAIL` with the first violations.
+  every `*.cdx.json` document of the exported corpus and prints `OK` or `FAIL` with every violation.
 - **Negative control**: a copy of the full-package document with an unknown component type must be rejected, which
   shows that the schema is applied.
 - **Log and evidence**: `artifacts/validators/cyclonedx-schema.log` holds the results and the negative control result

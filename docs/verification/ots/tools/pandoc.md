@@ -79,3 +79,24 @@ a valid HTML title element, and includes expected document content.
 **Expected**: FileAssert exits 0 for the user guide HTML document.
 
 **Requirement coverage**: `SbomMark-OTS-Pandoc`.
+
+#### Pandoc_RequirementsHtml
+
+**Scenario**: FileAssert asserts the requirements HTML file exists, is non-trivially sized, contains a valid HTML
+title element, and includes expected document content.
+
+**Expected**: FileAssert exits 0 for the requirements document.
+
+**Requirement coverage**: `SbomMark-OTS-Pandoc`. The requirements document is generated from the ReqStream output, so
+this assertion runs after ReqStream; it is recorded as pipeline evidence and is not linked in the requirement's test
+list, which ReqStream must already be able to resolve.
+
+#### Pandoc_TraceMatrixHtml
+
+**Scenario**: FileAssert asserts the trace matrix HTML file exists, is non-trivially sized, contains a valid HTML title
+element, and includes expected document content.
+
+**Expected**: FileAssert exits 0 for the trace matrix document.
+
+**Requirement coverage**: `SbomMark-OTS-Pandoc`. Like the requirements document, the trace matrix is generated from the
+ReqStream output, so this assertion runs after ReqStream and is not linked in the requirement's test list.

@@ -16,7 +16,7 @@ documents of the corpus for every target framework. The script then validates ea
 `bom-1.6.schema.json`, with `spdx.schema.json` and `jsf-0.82.schema.json` resolved from local files verified against
 pinned SHA-256 values, using the draft-07 validator with format checks. A negative control proves that the schema is
 applied: a copy of the full-package document with an unknown component type must fail. The script writes
-`artifacts/validators/cyclonedx-schema.log`, with one `OK` or `FAIL` line per document (and the first violations of a
+`artifacts/validators/cyclonedx-schema.log`, with one `OK` or `FAIL` line per document (and every violation of a
 failed document), the negative control result, and the summary line. The build job then runs
 `dotnet fileassert --results artifacts/fileassert-validators.trx validators`, which checks the log and stores the
 results as OTS evidence.
