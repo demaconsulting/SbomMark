@@ -80,7 +80,7 @@ internal sealed class MsiImage : IDisposable
         if (!IsSupported)
         {
             throw new IOException(
-                "An administrative image can be made only on Windows (msiexec /a); pass --fallback-folder <dir> to " +
+                $"An administrative image of '{msi}' can be made only on Windows (msiexec /a); pass --fallback-folder <dir> to " +
                 "describe the payload folder instead, which is fallback evidence.");
         }
 
