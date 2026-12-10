@@ -1,0 +1,262 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Globalization;
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     A NuGet package version: parsing, normalization (decision D27) and comparison, and the version ranges of
+///     nuspec dependencies.
+/// </summary>
+/// <remarks>
+///     Follows the NuGet rules that matter for identity: up to four numeric parts, an optional release label and
+///     build metadata. The normalized form drops build metadata and a zero fourth part. Immutable and thread-safe.
+/// </remarks>
+internal sealed class NuGetVersion
+{
+    /// <summary>
+    ///     The numeric parts: major, minor, patch and revision.
+    /// </summary>
+    private readonly int[] _parts;
+
+    /// <summary>
+    ///     The dot-separated release labels, or an empty array for a stable version.
+    /// </summary>
+    private readonly string[] _release;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="NuGetVersion"/> class.
+    /// </summary>
+    /// <param name="parts">The four numeric parts.</param>
+    /// <param name="release">The release labels.</param>
+    private NuGetVersion(int[] parts, string[] release)
+    {
+        _parts = parts;
+        _release = release;
+    }
+
+    /// <summary>
+    ///     Tries to parse a version.
+    /// </summary>
+    /// <param name="text">The version text; null fails.</param>
+    /// <param name="version">The parsed version when successful.</param>
+    /// <returns>True when the text is a valid NuGet version.</returns>
+    public static bool TryParse(string? text, out NuGetVersion version)
+    {
+        version = null!;
+        var value = text?.Trim();
+        if (value is null || value.Length == 0)
+        {
+            return false;
+        }
+
+        // Drop the build metadata and split the release labels
+        var plus = value.IndexOf('+');
+        if (plus >= 0)
+        {
+            value = value.Substring(0, plus);
+        }
+
+        var release = Array.Empty<string>();
+        var dash = value.IndexOf('-');
+        if (dash >= 0)
+        {
+            var label = value.Substring(dash + 1);
+            value = value.Substring(0, dash);
+            if (label.Length == 0)
+            {
+                return false;
+            }
+
+            release = label.Split('.');
+            if (release.Any(l => l.Length == 0))
+            {
+                return false;
+            }
+        }
+
+        var numbers = value.Split('.');
+        if (numbers.Length is < 1 or > 4)
+        {
+            return false;
+        }
+
+        var parts = new int[4];
+        for (var i = 0; i < numbers.Length; i++)
+        {
+            if (!int.TryParse(numbers[i], NumberStyles.None, CultureInfo.InvariantCulture, out parts[i]))
+            {
+                return false;
+            }
+        }
+
+        version = new NuGetVersion(parts, release);
+        return true;
+    }
+
+    /// <summary>
+    ///     Normalizes a version text: three numeric parts (a fourth only when it is not zero), the release labels
+    ///     and no build metadata. Text that is not a version is returned trimmed.
+    /// </summary>
+    /// <param name="text">The version text.</param>
+    /// <returns>The normalized version.</returns>
+    public static string Normalize(string text) =>
+        TryParse(text, out var version) ? version.ToNormalizedString() : text.Trim();
+
+    /// <summary>
+    ///     Renders the normalized form.
+    /// </summary>
+    /// <returns>The normalized version.</returns>
+    public string ToNormalizedString()
+    {
+        var text = string.Format(CultureInfo.InvariantCulture, "{0}.{1}.{2}", _parts[0], _parts[1], _parts[2]);
+        if (_parts[3] != 0)
+        {
+            text += "." + _parts[3].ToString(CultureInfo.InvariantCulture);
+        }
+
+        return _release.Length == 0 ? text : text + "-" + string.Join(".", _release);
+    }
+
+    /// <summary>
+    ///     Compares this version with another in NuGet's precedence order.
+    /// </summary>
+    /// <param name="other">The other version, or null (which is lower).</param>
+    /// <returns>A negative number, zero or a positive number as this version is lower, equal or higher.</returns>
+    public int CompareTo(NuGetVersion? other)
+    {
+        if (other is null)
+        {
+            return 1;
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            var compare = _parts[i].CompareTo(other._parts[i]);
+            if (compare != 0)
+            {
+                return compare;
+            }
+        }
+
+        // A stable version is greater than any of its pre-releases
+        if (_release.Length == 0 || other._release.Length == 0)
+        {
+            return other._release.Length.CompareTo(_release.Length);
+        }
+
+        for (var i = 0; i < Math.Min(_release.Length, other._release.Length); i++)
+        {
+            var compare = CompareLabel(_release[i], other._release[i]);
+            if (compare != 0)
+            {
+                return compare;
+            }
+        }
+
+        return _release.Length.CompareTo(other._release.Length);
+    }
+
+    /// <summary>
+    ///     Checks whether a version lies inside a NuGet version range.
+    /// </summary>
+    /// <param name="range">
+    ///     The range text: <c>1.0</c> (1.0 or higher), <c>[1.0]</c>, <c>[1.0,2.0)</c> and the other bracket forms. A
+    ///     floating or unparsable range is treated as satisfied, because the check only exists to detect a stale
+    ///     restore.
+    /// </param>
+    /// <param name="version">The version to test.</param>
+    /// <returns>True when the version is inside the range.</returns>
+    public static bool Satisfies(string? range, NuGetVersion version)
+    {
+        var text = range?.Trim();
+        if (text is null || text.Length == 0 || text.Contains('*'))
+        {
+            return true;
+        }
+
+        var first = text[0];
+        if (first is not ('[' or '('))
+        {
+            return !TryParse(text, out var minimum) || version.CompareTo(minimum) >= 0;
+        }
+
+        var last = text[text.Length - 1];
+        if (last is not (']' or ')'))
+        {
+            return true;
+        }
+
+        var bounds = text.Substring(1, text.Length - 2).Split(',');
+        if (bounds.Length == 1)
+        {
+            return !TryParse(bounds[0], out var exact) || version.CompareTo(exact) == 0;
+        }
+
+        if (bounds.Length != 2)
+        {
+            return true;
+        }
+
+        if (TryParse(bounds[0], out var lower))
+        {
+            var compare = version.CompareTo(lower);
+            if (compare < 0 || (compare == 0 && first == '('))
+            {
+                return false;
+            }
+        }
+
+        if (TryParse(bounds[1], out var upper))
+        {
+            var compare = version.CompareTo(upper);
+            if (compare > 0 || (compare == 0 && last == ')'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Compares two release labels: numeric labels numerically and before alphanumeric ones, then ignoring case.
+    /// </summary>
+    /// <param name="left">The first label.</param>
+    /// <param name="right">The second label.</param>
+    /// <returns>The comparison result.</returns>
+    private static int CompareLabel(string left, string right)
+    {
+        var leftNumeric = long.TryParse(left, NumberStyles.None, CultureInfo.InvariantCulture, out var leftNumber);
+        var rightNumeric = long.TryParse(right, NumberStyles.None, CultureInfo.InvariantCulture, out var rightNumber);
+        if (leftNumeric && rightNumeric)
+        {
+            return leftNumber.CompareTo(rightNumber);
+        }
+
+        if (leftNumeric != rightNumeric)
+        {
+            return leftNumeric ? -1 : 1;
+        }
+
+        return string.Compare(left, right, StringComparison.OrdinalIgnoreCase);
+    }
+}

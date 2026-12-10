@@ -62,6 +62,11 @@
     <EmbeddedResource Include="Model\spdx-license-list.tsv" LogicalName="DemaConsulting.SbomMark.Model.spdx-license-list.tsv" />
   </ItemGroup>
 
+  <!-- Embedded Resources: the standard texts of common SPDX-listed licenses for the third-party notices (decision D25) -->
+  <ItemGroup>
+    <EmbeddedResource Include="Reporting\license-texts\*.txt" LogicalName="DemaConsulting.SbomMark.Reporting.license-texts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />

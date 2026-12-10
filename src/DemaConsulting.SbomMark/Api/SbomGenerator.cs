@@ -1,0 +1,58 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Generation;
+
+namespace DemaConsulting.SbomMark;
+
+/// <summary>
+///     Generates SBOMs for NuGet packages from the produced package, its restore data and the local package folders,
+///     without network access.
+/// </summary>
+/// <remarks>
+///     Identical inputs and an identical timestamp give a byte-identical document. Stateless and thread-safe.
+/// </remarks>
+public static class SbomGenerator
+{
+    /// <summary>
+    ///     Generates the SBOM of a NuGet package.
+    /// </summary>
+    /// <param name="options">The generation inputs.</param>
+    /// <returns>The generated document and the warnings and information of the run.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <see cref="SbomGenerationOptions.SubjectKind"/> is not known.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
+    ///     SBM3011 or SBM3012, or SBM9001 on an internal error.
+    /// </exception>
+    public static SbomGenerationResult Generate(SbomGenerationOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        try
+        {
+            var (model, diagnostics) = GenerationEngine.Run(options);
+            return new SbomGenerationResult(new SbomDocument(model, []), diagnostics);
+        }
+        catch (Exception ex) when (ex is not (SbomException or ArgumentException))
+        {
+            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, null, ex);
+        }
+    }
+}

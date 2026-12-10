@@ -1,0 +1,919 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Text;
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
+using static DemaConsulting.SbomMark.Tests.Generation.GenerationScenarios;
+
+namespace DemaConsulting.SbomMark.Tests.Generation;
+
+/// <summary>
+///     System tests of SbomMarkCore generation: the behavior of the public generator on fixture packages that
+///     reproduce the fleet shapes (a tool that bundles project references, a package with native binaries, a library
+///     with declared dependencies and a repository with sibling packages).
+/// </summary>
+public class GenerationIntegrationTests
+{
+    /// <summary>
+    ///     Proves that a package SBOM describes the subject, its files and its dependencies in both formats.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_Package_DescribesSubjectFilesAndDependencies()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+        var (cdx, _) = TestSupport.Save(document, SbomFormat.CycloneDx);
+        var (spdx, _) = TestSupport.Save(document, SbomFormat.Spdx);
+
+        // Assert: the public view, then both files hold the subject, the files and the dependency
+        Assert.Equal("Fixture.Lib", document.Subject?.Name);
+        Assert.Equal("1.0.0", document.Subject?.Version);
+        Assert.Contains(document.Subject!.DependsOn, d => d.Name == "Declared.Pkg");
+        var cdxJson = System.Text.Json.JsonDocument.Parse(cdx).RootElement;
+        Assert.Equal("Fixture.Lib", cdxJson.GetProperty("metadata").GetProperty("component").GetProperty("name").GetString());
+        Assert.Contains("lib/net10.0/Fixture.Lib.dll", Encoding.UTF8.GetString(cdx), StringComparison.Ordinal);
+        var spdxJson = System.Text.Json.JsonDocument.Parse(spdx).RootElement;
+        Assert.Contains(TestSupport.Array(spdxJson, "files"), f => TestSupport.Text(f, "fileName") == "./lib/net10.0/Fixture.Lib.dll");
+        Assert.Contains(TestSupport.Array(spdxJson, "packages"), p => TestSupport.Text(p, "name") == "Declared.Pkg");
+    }
+
+    /// <summary>
+    ///     Proves that the identity comes from the nuspec in the package, not from a project version.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_PackageVersionFromNuspec_NotProjectVersion()
+    {
+        // Arrange: the assets file says the project is 1.0.0, the produced package is 7.8.9 (a version passed at pack time)
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var package = fixture.WriteNupkg(
+            "fixture.lib.7.8.9.nupkg",
+            PackageFixture.Nuspec("Fixture.Lib", "7.8.9+build5", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Lib.dll"] = PackageFixture.Binary("lib") },
+            "Fixture.Lib.nuspec");
+
+        // Act
+        var subject = SbomGenerator.Generate(Options(package, assets)).Document.Subject;
+
+        // Assert: the normalized nuspec version, without the build metadata
+        Assert.Equal("7.8.9", subject?.Version);
+        Assert.Equal("pkg:nuget/Fixture.Lib@7.8.9", subject?.Purl);
+    }
+
+    /// <summary>
+    ///     Proves that identical inputs and timestamp give byte-identical files.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_SameInputs_IdenticalBytes()
+    {
+        // Arrange / Act: generate twice from the same fixture
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var first = SbomGenerator.Generate(Options(package, assets)).Document;
+        var second = SbomGenerator.Generate(Options(package, assets)).Document;
+
+        // Assert
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            Assert.Equal(TestSupport.Save(first, format).Bytes, TestSupport.Save(second, format).Bytes);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the generated bytes match the golden files on every platform: the SBOMs of the fixture package
+    ///     carry no path, clock or platform dependent data. The version of the SbomMark tool itself is masked.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+
+        // Assert: both formats equal their golden files
+        Reporting.GoldenFiles.AssertMatches("generated-tool.cdx.json", Mask(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes));
+        Reporting.GoldenFiles.AssertMatches("generated-tool.spdx.json", Mask(TestSupport.Save(document, SbomFormat.Spdx).Bytes));
+    }
+
+    /// <summary>
+    ///     Proves that the same package id and version give the same serial number and namespace UUID, whatever the
+    ///     content.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_SameIdVersion_SameSerialAndNamespaceUuid()
+    {
+        // Arrange: two builds of the same id and version with different content
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var a = fixture.WriteNupkg("a.nupkg", PackageFixture.Nuspec("Same.Id", "1.0.0", "<authors>A</authors>"), new Dictionary<string, byte[]> { ["lib/a.dll"] = PackageFixture.Binary("a") }, "Same.Id.nuspec");
+        var b = fixture.WriteNupkg("b.nupkg", PackageFixture.Nuspec("Same.Id", "1.0.0", "<authors>A</authors>"), new Dictionary<string, byte[]> { ["lib/b.dll"] = PackageFixture.Binary("b") }, "Same.Id.nuspec");
+
+        // Act
+        var first = Identity(Options(a, assets));
+        var second = Identity(Options(b, assets));
+
+        // Assert: one UUID in the serial number and in the namespace, and it is shared by both formats of one document
+        Assert.Equal(first, second);
+        Assert.Matches("^urn:uuid:[0-9a-f-]{36}$", first.Serial);
+        Assert.EndsWith(first.Serial.Substring("urn:uuid:".Length), first.Namespace, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a different version gives a different serial number.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_DifferentVersion_DifferentSerial()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var one = fixture.WriteNupkg("one.nupkg", PackageFixture.Nuspec("Same.Id", "1.0.0", "<authors>A</authors>"), new Dictionary<string, byte[]> { ["lib/a.dll"] = PackageFixture.Binary("a") }, "Same.Id.nuspec");
+        var two = fixture.WriteNupkg("two.nupkg", PackageFixture.Nuspec("Same.Id", "1.0.1", "<authors>A</authors>"), new Dictionary<string, byte[]> { ["lib/a.dll"] = PackageFixture.Binary("a") }, "Same.Id.nuspec");
+
+        // Act / Assert
+        Assert.NotEqual(Identity(Options(one, assets)).Serial, Identity(Options(two, assets)).Serial);
+    }
+
+    /// <summary>
+    ///     Proves that the random identity option gives a different serial number on each run.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_RandomIdentity_DiffersPerRun()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        SbomGenerationOptions Random() => new()
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            RandomIdentity = true,
+        };
+
+        // Act / Assert
+        Assert.NotEqual(Identity(Random()).Serial, Identity(Random()).Serial);
+    }
+
+    /// <summary>
+    ///     Proves that every payload file carries SHA-1, SHA-256 and SHA-512 hashes.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_Package_EveryFileHasSha1Sha256Sha512()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert
+        Assert.NotEmpty(model.Files);
+        foreach (var file in model.Files.Values)
+        {
+            Assert.NotNull(file.Hashes[HashAlgorithmId.Sha1]);
+            Assert.NotNull(file.Hashes[HashAlgorithmId.Sha256]);
+            Assert.NotNull(file.Hashes[HashAlgorithmId.Sha512]);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the OPC parts, the signature and the embedded manifest are not payload, while the nuspec is.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_Package_ExcludesOpcPartsAndManifest()
+    {
+        // Arrange: a package with the excluded parts in odd letter case
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var package = fixture.WriteNupkg(
+            "parts.nupkg",
+            PackageFixture.Nuspec("Parts", "1.0.0", "<authors>A</authors>"),
+            new Dictionary<string, byte[]>
+            {
+                ["lib/Parts.dll"] = PackageFixture.Binary("parts"),
+                [".signature.P7S"] = PackageFixture.Text("signature"),
+                ["_Manifest/spdx_2.2/manifest.spdx.json"] = PackageFixture.Text("{}"),
+                ["_RELS/extra.rels"] = PackageFixture.Text("<r/>"),
+            },
+            "Parts.nuspec");
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert: only the nuspec and the library are payload
+        Assert.Equal(["file:Parts.nuspec", "file:lib/Parts.dll"], model.Files.Keys.ToList());
+    }
+
+    /// <summary>
+    ///     Proves that paths that differ only by case, and unsafe paths, are rejected with SBM3012.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_CaseCollidingEntries_Rejected()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var colliding = fixture.WriteNupkg(
+            "collide.nupkg",
+            PackageFixture.Nuspec("Collide", "1.0.0", "<authors>A</authors>"),
+            new Dictionary<string, byte[]> { ["lib/Foo.dll"] = PackageFixture.Binary("a"), ["lib/foo.dll"] = PackageFixture.Binary("b") },
+            "Collide.nuspec");
+        var unsafePath = fixture.WriteNupkg(
+            "unsafe.nupkg",
+            PackageFixture.Nuspec("Unsafe", "1.0.0", "<authors>A</authors>"),
+            new Dictionary<string, byte[]> { ["lib/../../evil.dll"] = PackageFixture.Binary("evil") },
+            "Unsafe.nuspec");
+
+        // Act / Assert
+        Assert.Equal("SBM3012", Assert.Throws<SbomException>(() => SbomGenerator.Generate(Options(colliding, assets))).Diagnostics[0].Code);
+        Assert.Equal("SBM3012", Assert.Throws<SbomException>(() => SbomGenerator.Generate(Options(unsafePath, assets))).Diagnostics[0].Code);
+    }
+
+    /// <summary>
+    ///     Proves that generation needs no network: the library references no networking assembly and generation
+    ///     succeeds from files only.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_NoNetwork_Succeeds()
+    {
+        // Arrange: the assemblies that the library references
+        var references = typeof(SbomGenerator).Assembly.GetReferencedAssemblies().Select(a => a.Name ?? string.Empty).ToList();
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert: no networking reference, and a document
+        Assert.DoesNotContain(references, r => r.StartsWith("System.Net", StringComparison.Ordinal));
+        Assert.NotNull(result.Document.Subject);
+    }
+
+    /// <summary>
+    ///     Proves that a source-only package is listed as embedded source, shipped.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_PrivateSourceOnlyPackage_ListedAsEmbedded()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert
+        var polyfill = Find(model, "Polyfill");
+        Assert.Equal("embedded-source", polyfill.Properties["sbommark:linkage"]);
+        Assert.Equal([DependencyScope.Runtime], Scopes(model, polyfill));
+    }
+
+    /// <summary>
+    ///     Proves that a bundled tool dependency contains the payload file that matches its package file.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_BundledToolDependency_ContainsMatchedFile()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = NativeBinaries(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert: the file moved from the subject to the package that it matches
+        var onnx = Find(model, "Microsoft.ML.OnnxRuntime");
+        Assert.True(ContainsFile(model, onnx, "tools/net10.0/any/runtimes/win-x64/native/onnxruntime.dll"));
+        Assert.False(ContainsFile(model, SubjectOf(model), "tools/net10.0/any/runtimes/win-x64/native/onnxruntime.dll"));
+    }
+
+    /// <summary>
+    ///     Proves that an analyzer package is listed with build scope.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_AnalyzerPackage_ListedAsBuildScope()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+        var model = document.Model;
+
+        // Assert: build scope in the model, excluded in CycloneDX and BUILD_TOOL_OF in SPDX
+        Assert.Equal([DependencyScope.Build], Scopes(model, Find(model, "Analyzer.Pkg")));
+        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var component = TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Analyzer.Pkg");
+        Assert.Equal("excluded", TestSupport.Text(component, "scope"));
+        Assert.Equal(["build"], TestSupport.Properties(component, "sbommark:dependencyScope"));
+        var spdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes).RootElement;
+        Assert.Single(TestSupport.Array(spdx, "relationships"), r => TestSupport.Text(r, "relationshipType") == "BUILD_TOOL_OF");
+    }
+
+    /// <summary>
+    ///     Proves that the project-reference assemblies of an ApiMark-shaped tool package (Antlr4, FileSystemGlobbing
+    ///     and Mono.Cecil, which ApiMark 0.6.1 bundled) are all listed.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ProjectReferenceBundledAssemblies_AllListed()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+
+        // Assert: the three third-party packages and the internal project are components, shipped
+        var names = document.Components.Select(c => c.Name).ToList();
+        Assert.Contains("Antlr4.Runtime.Standard", names);
+        Assert.Contains("Microsoft.Extensions.FileSystemGlobbing", names);
+        Assert.Contains("Mono.Cecil", names);
+        Assert.Contains("Fixture.Core", names);
+    }
+
+    /// <summary>
+    ///     Proves that direct and transitive dependencies are both listed.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_DirectAndTransitive_BothListed()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+
+        // Assert: the transitive dependency is a component, reached through the direct one
+        var names = document.Components.Select(c => c.Name).ToList();
+        Assert.Contains("Declared.Pkg", names);
+        Assert.Contains("Declared.Transitive", names);
+        Assert.Contains(document.Components.Single(c => c.Name == "Declared.Pkg").DependsOn, d => d.Name == "Declared.Transitive");
+    }
+
+    /// <summary>
+    ///     Proves that build dependencies are in the SBOM by default.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_Default_IncludesBuildDependencies()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+
+        // Assert
+        Assert.Contains(document.Components, c => c.Name == "SonarAnalyzer.CSharp");
+        Assert.Contains(document.Components, c => c.Name == "Microsoft.SourceLink.GitHub");
+    }
+
+    /// <summary>
+    ///     Proves that excluding build dependencies omits them and reports SBM3013.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ExcludeBuildDependencies_OmitsThemAndReportsSbm3013()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            IncludeBuildDependencies = false,
+        });
+
+        // Assert
+        Assert.DoesNotContain(result.Document.Components, c => c.Name == "SonarAnalyzer.CSharp");
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3013" && d.Severity == SbomSeverity.Info);
+        Assert.Contains(result.Document.Components, c => c.Name == "Polyfill");
+    }
+
+    /// <summary>
+    ///     Proves that a packable project reference becomes a NuGet dependency with the version actually built.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion()
+    {
+        // Arrange: a library that references a packable library; the nuspec range is a lower bound
+        using var fixture = new PackageFixture();
+        var assets = fixture.Assets("Fixture.App").Project("Fixture.Shared", "2.5.0", ["Fixture.Shared.dll"]).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.app.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.App", "1.0.0", "<authors>DEMA Consulting</authors>", new Dictionary<string, string> { ["Fixture.Shared"] = "2.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.App.dll"] = PackageFixture.Binary("app") },
+            "Fixture.App.nuspec");
+
+        // Act
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+
+        // Assert
+        var shared = Assert.Single(document.Subject!.DependsOn);
+        Assert.Equal("pkg:nuget/Fixture.Shared@2.5.0", shared.Purl);
+    }
+
+    /// <summary>
+    ///     Proves that a bundled project that is published in the same release keeps its real package identity.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_BundledPublishedProject_ContainedWithRealPurl()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var model = ModelOf(SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            PublishedProjects = ["Fixture.Core"],
+        }));
+
+        // Assert: contained, with the package identity, and shipping the project's DLL
+        var core = Find(model, "Fixture.Core");
+        Assert.Equal("pkg:nuget/Fixture.Core@1.2.3", core.Purl);
+        Assert.Contains(model.Relationships, r => r.From == SubjectOf(model).Key && r.Kind == RelationshipKind.Contains && r.To == core.Key);
+        Assert.True(ContainsFile(model, core, "tools/net10.0/any/Fixture.Core.dll"));
+    }
+
+    /// <summary>
+    ///     Proves that a bundled internal project is a first-party component without a NuGet purl.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_BundledInternalProject_FirstPartyNoPurl()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+        var core = document.Components.Single(c => c.Name == "Fixture.Core");
+
+        // Assert: no purl, the release version, supplier and license of the repository
+        Assert.Null(core.Purl);
+        Assert.Equal("1.2.3", core.Version);
+        Assert.Equal("DEMA Consulting", core.Supplier);
+        Assert.Equal("MIT", core.License);
+        Assert.DoesNotContain("pkg:nuget/Fixture.Core", Encoding.UTF8.GetString(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that two sibling packages of one release give the same third-party component the same identity: the
+    ///     purl and the bom-ref in CycloneDX and the SPDX identifier source are derived from the canonical identity.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_SiblingPackages_SameIdentityForSameComponent()
+    {
+        // Arrange: two packages that bundle the same third-party package
+        using var fixture = new PackageFixture();
+        var (toolPackage, toolAssets) = ToolBundlingProjectReferences(fixture);
+        var sibling = fixture.WriteNupkg(
+            "sibling.nupkg",
+            PackageFixture.Nuspec("DemaConsulting.Fixture.Sibling", "1.2.3", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["tools/net10.0/any/DemaConsulting.Fixture.Sibling.dll"] = PackageFixture.Binary("sibling"),
+                ["tools/net10.0/any/Mono.Cecil.dll"] = PackageFixture.Binary("cecil"),
+            },
+            "DemaConsulting.Fixture.Sibling.nuspec");
+
+        // Act
+        var first = SbomGenerator.Generate(Options(toolPackage, toolAssets)).Document;
+        var second = SbomGenerator.Generate(Options(sibling, toolAssets)).Document;
+
+        // Assert: the component has one identity in both documents and both formats
+        Assert.Equal(first.Components.Single(c => c.Name == "Mono.Cecil").Purl, second.Components.Single(c => c.Name == "Mono.Cecil").Purl);
+        string BomRef(SbomDocument document) => TestSupport.Text(
+            TestSupport.AllCdxComponents(System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement).First(c => TestSupport.Text(c, "name") == "Mono.Cecil"),
+            "bom-ref")!;
+        Assert.Equal(BomRef(first), BomRef(second));
+    }
+
+    /// <summary>
+    ///     Proves that a bundled DLL records the target framework of the assets that it was restored for.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_BundledDllWithOtherTfm_RecordsShippedTfm()
+    {
+        // Arrange: the bundled package is restored for net8.0 only, while the package is also built for net10.0
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Old.Tfm", "1.0.0", "<authors>A</authors><license type=\"expression\">MIT</license>", new Dictionary<string, byte[]> { ["lib/net8.0/Old.Tfm.dll"] = PackageFixture.Binary("oldtfm") });
+        var assets = fixture.Assets("Fixture.Tfm", "net8.0", "net10.0")
+            .Package("Old.Tfm", "1.0.0", ["lib/net8.0/Old.Tfm.dll"], direct: true, suppress: true, frameworks: ["net8.0"])
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.tfm.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Tfm", "1.0.0", "<authors>DEMA Consulting</authors>"),
+            new Dictionary<string, byte[]> { ["lib/net8.0/Old.Tfm.dll"] = PackageFixture.Binary("oldtfm"), ["lib/net8.0/Fixture.Tfm.dll"] = PackageFixture.Binary("tfm") },
+            "Fixture.Tfm.nuspec");
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets, "net8.0", "net10.0")));
+
+        // Assert
+        var component = Find(model, "Old.Tfm");
+        Assert.Equal("net8.0", component.Properties["sbommark:targetFrameworks"]);
+        Assert.True(ContainsFile(model, component, "lib/net8.0/Old.Tfm.dll"));
+    }
+
+    /// <summary>
+    ///     Proves that the subject is never its own dependency and that no component has the version 0.0.0.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_NoSelfReferenceAndNoZeroVersion()
+    {
+        // Arrange: the assets file lists the packaged project itself
+        using var fixture = new PackageFixture();
+        var assets = fixture.Assets("Fixture.Self").Project("Fixture.Self", "0.0.0", ["Fixture.Self.dll"]).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.self.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Self", "1.0.0", "<authors>DEMA Consulting</authors>"),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Self.dll"] = PackageFixture.Binary("self") },
+            "Fixture.Self.nuspec");
+
+        // Act
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+
+        // Assert
+        Assert.Empty(document.Subject!.DependsOn);
+        Assert.DoesNotContain(document.Components, c => c.Version == "0.0.0");
+    }
+
+    /// <summary>
+    ///     Proves that every DLL that an ApiMark-shaped tool package ships maps to a component.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_EveryShippedDll_MapsToComponent()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var result = SbomGenerator.Generate(Options(package, assets));
+        var model = ModelOf(result);
+
+        // Assert: five DLLs, each contained by a component of the model, and none unattributed
+        var dlls = model.Files.Values.Where(f => f.Path.EndsWith(".dll", StringComparison.Ordinal)).ToList();
+        Assert.Equal(5, dlls.Count);
+        Assert.All(dlls, dll => Assert.Contains(model.Relationships, r => r.Kind == RelationshipKind.Contains && r.To == dll.Key && model.Components.ContainsKey(r.From)));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+    }
+
+    /// <summary>
+    ///     Proves that a binary that no component accounts for is reported with SBM3016.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_UnattributedBinary_WarnsSbm3016()
+    {
+        // Arrange: a native library next to the tool that no package and no project explains
+        using var fixture = new PackageFixture();
+        var (_, assets) = ToolBundlingProjectReferences(fixture);
+        var package = fixture.WriteNupkg(
+            "unknown.nupkg",
+            PackageFixture.Nuspec("DemaConsulting.Fixture.Tool", "1.0.0", "<authors>DEMA Consulting</authors>"),
+            new Dictionary<string, byte[]> { ["tools/net10.0/any/DemaConsulting.Fixture.Tool.dll"] = PackageFixture.Binary("tool"), ["tools/net10.0/any/libmystery.so"] = PackageFixture.ElfBinary("mystery") },
+            "DemaConsulting.Fixture.Tool.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3016" && d.Message.Contains("libmystery.so"));
+    }
+
+    /// <summary>
+    ///     Proves that the generated SBOM has the NTIA minimum elements for every component: supplier, name,
+    ///     version, a unique identifier, the dependency relationship, the author and the timestamp.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_Package_HasNtiaMinimumElements()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+
+        // Assert
+        Assert.All(document.Components, c =>
+        {
+            Assert.False(string.IsNullOrEmpty(c.Name));
+            Assert.False(string.IsNullOrEmpty(c.Version));
+            Assert.False(string.IsNullOrEmpty(c.Supplier));
+            Assert.False(string.IsNullOrEmpty(c.Purl));
+        });
+        Assert.NotEmpty(document.Authors);
+        Assert.Equal(DateTimeOffset.Parse(Timestamp, System.Globalization.CultureInfo.InvariantCulture), document.Timestamp);
+        Assert.NotEmpty(document.Subject!.DependsOn);
+    }
+
+    /// <summary>
+    ///     Proves that a leaf package is a known-empty dependency set in both formats.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_LeafPackage_KnownEmptyInBothFormats()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var spdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes).RootElement;
+
+        // Assert: CycloneDX has an empty dependsOn for the leaf, and SPDX says DEPENDS_ON NONE
+        var leafRef = TestSupport.Text(TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Declared.Transitive"), "bom-ref");
+        var dependency = TestSupport.Array(cdx, "dependencies").First(d => TestSupport.Text(d, "ref") == leafRef);
+        Assert.Empty(TestSupport.Array(dependency, "dependsOn"));
+        Assert.Contains(TestSupport.Array(spdx, "relationships"), r => TestSupport.Text(r, "relationshipType") == "DEPENDS_ON" && TestSupport.Text(r, "relatedSpdxElement") == "NONE");
+    }
+
+    /// <summary>
+    ///     Proves that an unmatched nuspec dependency is an unknown dependency set in both formats.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_UnmatchedNuspecDependency_UnknownInBothFormats()
+    {
+        // Arrange: the nuspec declares a dependency that the restore data lacks
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var package = fixture.WriteNupkg(
+            "unmatched.nupkg",
+            PackageFixture.Nuspec("Unmatched", "1.0.0", "<authors>DEMA Consulting</authors>", new Dictionary<string, string> { ["Missing.Pkg"] = "1.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Unmatched.dll"] = PackageFixture.Binary("unmatched") },
+            "Unmatched.nuspec");
+
+        // Act
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var spdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes).RootElement;
+
+        // Assert: CycloneDX has an unknown aggregate for the dependency, SPDX DEPENDS_ON NOASSERTION
+        var missingRef = TestSupport.Text(TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Missing.Pkg"), "bom-ref");
+        Assert.Contains(TestSupport.Array(cdx, "compositions"), c => TestSupport.Text(c, "aggregate") == "unknown" && TestSupport.Array(c, "dependencies").Any(d => d.GetString() == missingRef));
+        Assert.Contains(TestSupport.Array(spdx, "relationships"), r => TestSupport.Text(r, "relationshipType") == "DEPENDS_ON" && TestSupport.Text(r, "relatedSpdxElement") == "NOASSERTION");
+    }
+
+    /// <summary>
+    ///     Proves that a stale restore is warned about with SBM3014.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_StaleAssets_WarnsSbm3014()
+    {
+        // Arrange: the nuspec requires a newer version than the restore resolved
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var package = fixture.WriteNupkg(
+            "stale.nupkg",
+            PackageFixture.Nuspec("Stale", "1.0.0", "<authors>DEMA Consulting</authors>", new Dictionary<string, string> { ["Declared.Pkg"] = "[5.0.0, )" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Stale.dll"] = PackageFixture.Binary("stale") },
+            "Stale.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3014" && d.Severity == SbomSeverity.Warning);
+    }
+
+    /// <summary>
+    ///     Proves that an extra assets file without target frameworks is rejected with SBM3002.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_UnboundExtraAssets_ErrorSbm3002()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Timestamp = Timestamp,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }, new SbomAssetsBinding { Path = assets }],
+        };
+
+        // Act / Assert
+        Assert.Contains(Assert.Throws<SbomException>(() => SbomGenerator.Generate(options)).Diagnostics, d => d.Code == "SBM3002");
+    }
+
+    /// <summary>
+    ///     Proves that the CycloneDX output carries the BSI fields that generation can derive: the SBOM creator with
+    ///     a URL, the component creator, the file name, the executable, archive and structured properties, the
+    ///     SHA-512 of the deployable component with its URL, and the source repository.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_Package_CycloneDxCarriesBsiFields()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+
+        // Assert: the SBOM creator, and the properties and references of a dependency component
+        var creator = cdx.GetProperty("metadata").GetProperty("manufacturer");
+        Assert.Equal("DEMA Consulting", TestSupport.Text(creator, "name"));
+        Assert.Contains("https://example.org/lib", creator.GetProperty("url").EnumerateArray().Select(u => u.GetString()));
+        var declared = TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Declared.Pkg");
+        Assert.Equal(["declared.pkg.1.0.0.nupkg"], TestSupport.Properties(declared, "bsi:component:filename"));
+        Assert.Equal(["non-executable"], TestSupport.Properties(declared, "bsi:component:executable"));
+        Assert.Equal(["archive"], TestSupport.Properties(declared, "bsi:component:archive"));
+        Assert.Equal(["structured"], TestSupport.Properties(declared, "bsi:component:structured"));
+        Assert.Contains(TestSupport.Array(declared, "hashes"), h => TestSupport.Text(h, "alg") == "SHA-512");
+        Assert.Contains(TestSupport.Array(declared, "externalReferences"), r => TestSupport.Text(r, "type") == "distribution");
+    }
+
+    /// <summary>
+    ///     Proves that a third-party component has no concluded license by default.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ThirdPartyDefault_NoConcluded()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert
+        var declared = Find(model, "Declared.Pkg");
+        Assert.Equal("Apache-2.0", declared.DeclaredLicense.ToString());
+        Assert.False(declared.ConcludedLicense.IsExpression);
+        Assert.Null(declared.ConcludedProvenance);
+    }
+
+    /// <summary>
+    ///     Proves that the caller opt-in concludes the declared license with its provenance.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ConcludeFromDeclared_ConcludedWithProvenance()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var document = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            ConcludeFromDeclared = true,
+        }).Document;
+        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+
+        // Assert: the provenance is written with the concluded license
+        var component = TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Declared.Pkg");
+        Assert.Contains("declared-copy", component.GetRawText(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the subject has a concluded license because the creator is the licensor.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_Subject_ConcludedFirstParty()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var subject = SubjectOf(ModelOf(SbomGenerator.Generate(Options(package, assets))));
+
+        // Assert
+        Assert.Equal("MIT", subject.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.FirstParty, subject.ConcludedProvenance);
+    }
+
+    /// <summary>
+    ///     Proves that the Markdown report of the fixture matches its golden file.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Report_Golden_MatchesExpected()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+
+        // Assert: the default report, and the full report with grouping, build tools and transitive dependencies
+        Reporting.GoldenFiles.AssertMatches("report-default.md", Reporting.ReportTestSupport.Report(document));
+        Reporting.GoldenFiles.AssertMatches(
+            "report-full.md",
+            Reporting.ReportTestSupport.Report(document, new SbomReportOptions { Depth = 2, Title = "Dependencies", Dependencies = SbomReportDependencies.All, IncludeBuildDependencies = true, GroupBy = SbomReportGrouping.License }));
+    }
+
+    /// <summary>
+    ///     Proves that the default report lists the direct, shipped dependencies only.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Report_Default_DirectShippedOnly()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var names = Reporting.ReportTestSupport.Names(Reporting.ReportTestSupport.Report(SbomGenerator.Generate(Options(package, assets)).Document));
+
+        // Assert: the direct dependency only; no transitive one and no analyzer
+        Assert.Equal(["Declared.Pkg"], names);
+    }
+
+    /// <summary>
+    ///     Proves that the all-dependencies option lists the transitive dependencies.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Report_AllDependencies_ListsTransitive()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var report = Reporting.ReportTestSupport.Report(
+            SbomGenerator.Generate(Options(package, assets)).Document,
+            new SbomReportOptions { Dependencies = SbomReportDependencies.All });
+
+        // Assert
+        Assert.Equal(["Declared.Pkg", "Declared.Transitive"], Reporting.ReportTestSupport.Names(report));
+    }
+
+    /// <summary>
+    ///     Proves that build dependencies are listed in a separate section only when asked.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Report_BuildDependencies_SeparateSection()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var document = SbomGenerator.Generate(Options(package, assets)).Document;
+        var report = Reporting.ReportTestSupport.Report(document, new SbomReportOptions { IncludeBuildDependencies = true });
+
+        // Assert
+        var build = report.Substring(report.IndexOf("## Build-Time and Development Dependencies", StringComparison.Ordinal));
+        Assert.Equal(["Analyzer.Pkg"], Reporting.ReportTestSupport.Names(build));
+        Assert.DoesNotContain("Analyzer.Pkg", Reporting.ReportTestSupport.Report(document), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the notices of the fixture match their golden file and contain no versions.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Notices_Golden_NoVersions()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var notices = Reporting.ReportTestSupport.Notices(Reporting.ReportTestSupport.ToolDocument(fixture), new SbomNoticesOptions { Depth = 2 });
+
+        // Assert
+        Reporting.GoldenFiles.AssertMatches("tool-notices.md", notices);
+        Assert.DoesNotContain("0.11.6", notices, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the notices cover the components that are bundled transitively through a project reference.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Notices_BundledTransitive_Covered()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var notices = Reporting.ReportTestSupport.Notices(Reporting.ReportTestSupport.ToolDocument(fixture));
+
+        // Assert: the bundled packages and the embedded source; neither the build tools nor the first-party project
+        foreach (var name in new[] { "Antlr4.Runtime.Standard", "Microsoft.Extensions.FileSystemGlobbing", "Mono.Cecil", "Polyfill" })
+        {
+            Assert.Contains("**" + name + "**", notices, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("SonarAnalyzer.CSharp", notices, StringComparison.Ordinal);
+        Assert.DoesNotContain("Fixture.Core", notices, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Gets the serial number and the SPDX namespace of the document that the options generate.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    /// <returns>The CycloneDX serial number and the SPDX document namespace.</returns>
+    private static (string Serial, string Namespace) Identity(SbomGenerationOptions options)
+    {
+        var document = SbomGenerator.Generate(options).Document;
+        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var spdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes).RootElement;
+        return (TestSupport.Text(cdx, "serialNumber")!, TestSupport.Text(spdx, "documentNamespace")!);
+    }
+
+    /// <summary>
+    ///     Masks the version of the SbomMark tool in a generated file, which differs between builds.
+    /// </summary>
+    /// <param name="bytes">The file bytes.</param>
+    /// <returns>The text with the tool version replaced.</returns>
+    private static string Mask(byte[] bytes) => Encoding.UTF8.GetString(bytes)
+        .Replace(SbomMarkLibrary.Version, "{tool-version}")
+        .Replace(SbomMarkLibrary.Version.Replace("+", "\\u002B"), "{tool-version}");
+}

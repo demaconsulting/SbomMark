@@ -7,6 +7,14 @@ DemaConsulting.SbomMark.ComponentInfo.Name.get -> string!
 DemaConsulting.SbomMark.ComponentInfo.Purl.get -> string?
 DemaConsulting.SbomMark.ComponentInfo.Supplier.get -> string?
 DemaConsulting.SbomMark.ComponentInfo.Version.get -> string?
+DemaConsulting.SbomMark.SbomAssetsBinding
+DemaConsulting.SbomMark.SbomAssetsBinding.Path.get -> string!
+DemaConsulting.SbomMark.SbomAssetsBinding.Path.init -> void
+DemaConsulting.SbomMark.SbomAssetsBinding.RuntimeIdentifier.get -> string?
+DemaConsulting.SbomMark.SbomAssetsBinding.RuntimeIdentifier.init -> void
+DemaConsulting.SbomMark.SbomAssetsBinding.SbomAssetsBinding() -> void
+DemaConsulting.SbomMark.SbomAssetsBinding.TargetFrameworks.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomAssetsBinding.TargetFrameworks.init -> void
 DemaConsulting.SbomMark.SbomDiagnostic
 DemaConsulting.SbomMark.SbomDiagnostic.Code.get -> string!
 DemaConsulting.SbomMark.SbomDiagnostic.Location.get -> string?
@@ -22,6 +30,8 @@ DemaConsulting.SbomMark.SbomDocument.Save(string! path, DemaConsulting.SbomMark.
 DemaConsulting.SbomMark.SbomDocument.Save(System.IO.Stream! stream, DemaConsulting.SbomMark.SbomFormat format) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 DemaConsulting.SbomMark.SbomDocument.Subject.get -> DemaConsulting.SbomMark.ComponentInfo?
 DemaConsulting.SbomMark.SbomDocument.Timestamp.get -> System.DateTimeOffset?
+DemaConsulting.SbomMark.SbomDocument.WriteDependencyReport(System.IO.TextWriter! writer, DemaConsulting.SbomMark.SbomReportOptions! options) -> void
+DemaConsulting.SbomMark.SbomDocument.WriteThirdPartyNotices(System.IO.TextWriter! writer, DemaConsulting.SbomMark.SbomNoticesOptions! options) -> void
 DemaConsulting.SbomMark.SbomException
 DemaConsulting.SbomMark.SbomException.Diagnostics.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 DemaConsulting.SbomMark.SbomException.SbomException() -> void
@@ -30,7 +40,70 @@ DemaConsulting.SbomMark.SbomException.SbomException(string! message) -> void
 DemaConsulting.SbomMark.SbomFormat
 DemaConsulting.SbomMark.SbomFormat.CycloneDx = 1 -> DemaConsulting.SbomMark.SbomFormat
 DemaConsulting.SbomMark.SbomFormat.Spdx = 2 -> DemaConsulting.SbomMark.SbomFormat
+DemaConsulting.SbomMark.SbomGenerationOptions
+DemaConsulting.SbomMark.SbomGenerationOptions.Assets.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomAssetsBinding!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.Assets.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.Author.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.Author.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.AuthorEmail.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.AuthorEmail.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.AuthorUrl.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.AuthorUrl.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.ConcludeFromDeclared.get -> bool
+DemaConsulting.SbomMark.SbomGenerationOptions.ConcludeFromDeclared.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.DeterministicTimestamp.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.DeterministicTimestamp.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.IncludeBuildDependencies.get -> bool
+DemaConsulting.SbomMark.SbomGenerationOptions.IncludeBuildDependencies.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.ManufacturerUrl.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.ManufacturerUrl.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.NamespaceBase.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.NamespaceBase.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.PackagePath.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.PackagePath.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.PublishedProjects.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.PublishedProjects.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.RandomIdentity.get -> bool
+DemaConsulting.SbomMark.SbomGenerationOptions.RandomIdentity.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.SbomGenerationOptions() -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectKind.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectKind.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.Supplier.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.Supplier.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.Timestamp.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.Timestamp.init -> void
+DemaConsulting.SbomMark.SbomGenerationResult
+DemaConsulting.SbomMark.SbomGenerationResult.Diagnostics.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomGenerationResult.Document.get -> DemaConsulting.SbomMark.SbomDocument!
+DemaConsulting.SbomMark.SbomGenerator
 DemaConsulting.SbomMark.SbomMarkLibrary
+DemaConsulting.SbomMark.SbomNoticesOptions
+DemaConsulting.SbomMark.SbomNoticesOptions.Depth.get -> int
+DemaConsulting.SbomMark.SbomNoticesOptions.Depth.init -> void
+DemaConsulting.SbomMark.SbomNoticesOptions.SbomNoticesOptions() -> void
+DemaConsulting.SbomMark.SbomNoticesOptions.Title.get -> string?
+DemaConsulting.SbomMark.SbomNoticesOptions.Title.init -> void
+DemaConsulting.SbomMark.SbomReportDependencies
+DemaConsulting.SbomMark.SbomReportDependencies.All = 1 -> DemaConsulting.SbomMark.SbomReportDependencies
+DemaConsulting.SbomMark.SbomReportDependencies.Direct = 0 -> DemaConsulting.SbomMark.SbomReportDependencies
+DemaConsulting.SbomMark.SbomReportGrouping
+DemaConsulting.SbomMark.SbomReportGrouping.License = 1 -> DemaConsulting.SbomMark.SbomReportGrouping
+DemaConsulting.SbomMark.SbomReportGrouping.None = 0 -> DemaConsulting.SbomMark.SbomReportGrouping
+DemaConsulting.SbomMark.SbomReportGrouping.Supplier = 2 -> DemaConsulting.SbomMark.SbomReportGrouping
+DemaConsulting.SbomMark.SbomReportOptions
+DemaConsulting.SbomMark.SbomReportOptions.Dependencies.get -> DemaConsulting.SbomMark.SbomReportDependencies
+DemaConsulting.SbomMark.SbomReportOptions.Dependencies.init -> void
+DemaConsulting.SbomMark.SbomReportOptions.Depth.get -> int
+DemaConsulting.SbomMark.SbomReportOptions.Depth.init -> void
+DemaConsulting.SbomMark.SbomReportOptions.GroupBy.get -> DemaConsulting.SbomMark.SbomReportGrouping
+DemaConsulting.SbomMark.SbomReportOptions.GroupBy.init -> void
+DemaConsulting.SbomMark.SbomReportOptions.IncludeBuildDependencies.get -> bool
+DemaConsulting.SbomMark.SbomReportOptions.IncludeBuildDependencies.init -> void
+DemaConsulting.SbomMark.SbomReportOptions.SbomReportOptions() -> void
+DemaConsulting.SbomMark.SbomReportOptions.ThirdPartyOnly.get -> bool
+DemaConsulting.SbomMark.SbomReportOptions.ThirdPartyOnly.init -> void
+DemaConsulting.SbomMark.SbomReportOptions.Title.get -> string?
+DemaConsulting.SbomMark.SbomReportOptions.Title.init -> void
 DemaConsulting.SbomMark.SbomSeverity
 DemaConsulting.SbomMark.SbomSeverity.Error = 2 -> DemaConsulting.SbomMark.SbomSeverity
 DemaConsulting.SbomMark.SbomSeverity.Info = 0 -> DemaConsulting.SbomMark.SbomSeverity
@@ -39,4 +112,5 @@ override DemaConsulting.SbomMark.ComponentInfo.ToString() -> string!
 override DemaConsulting.SbomMark.SbomDiagnostic.ToString() -> string!
 static DemaConsulting.SbomMark.SbomDocument.Load(string! path) -> DemaConsulting.SbomMark.SbomDocument!
 static DemaConsulting.SbomMark.SbomDocument.Load(System.IO.Stream! stream) -> DemaConsulting.SbomMark.SbomDocument!
+static DemaConsulting.SbomMark.SbomGenerator.Generate(DemaConsulting.SbomMark.SbomGenerationOptions! options) -> DemaConsulting.SbomMark.SbomGenerationResult!
 static DemaConsulting.SbomMark.SbomMarkLibrary.Version.get -> string!

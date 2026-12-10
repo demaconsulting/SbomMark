@@ -1,0 +1,435 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Text;
+using DemaConsulting.SbomMark.Generation;
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Reporting;
+
+/// <summary>
+///     Renders the neutral model as the Markdown dependency report and as the version-free third-party notices
+///     (decision D25).
+/// </summary>
+/// <remarks>
+///     <para>
+///         Both documents are deterministic: rows are sorted by name and then version in ordinal order, groups by
+///         their key, line endings are LF, and nothing depends on the clock or the culture. Whether a component is
+///         direct comes from the dependency graph: the components that the subject depends on or contains, looking
+///         through first-party components. Whether it ships comes from the scopes of the edges that reach it.
+///     </para>
+///     <para>
+///         Stateless and thread-safe; the model is only read.
+///     </para>
+/// </remarks>
+internal static class MarkdownReporter
+{
+    /// <summary>
+    ///     The title of the dependency report when the caller gives none.
+    /// </summary>
+    private const string DefaultReportTitle = "Dependency Report";
+
+    /// <summary>
+    ///     The title of the notices when the caller gives none.
+    /// </summary>
+    private const string DefaultNoticesTitle = "Third-Party Notices";
+
+    /// <summary>
+    ///     The maximum number of component names listed in the unknown-completeness note.
+    /// </summary>
+    private const int MaxListedNames = 10;
+
+    /// <summary>
+    ///     Renders the dependency report.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="writer">The writer that receives the Markdown.</param>
+    /// <param name="options">The report options.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the heading depth is not 1 to 6.</exception>
+    public static void WriteDependencyReport(SbomModel model, TextWriter writer, SbomReportOptions options)
+    {
+        var depth = CheckDepth(options.Depth);
+        var graph = new ReportGraph(model);
+        var subject = model.Subject;
+        var scoped = graph.Components
+            .Where(c => options.Dependencies == SbomReportDependencies.All || graph.IsDirect(c))
+            .Where(c => !options.ThirdPartyOnly || !graph.IsFirstParty(c))
+            .ToList();
+        var shipped = scoped.Where(c => !graph.IsBuildOnly(c)).ToList();
+        var buildOnly = scoped.Where(graph.IsBuildOnly).ToList();
+
+        var text = new StringBuilder();
+        text.Append(Heading(depth, options.Title ?? DefaultReportTitle)).Append('\n');
+
+        // The summary states what the lists hold and which components have unknown dependencies
+        var which = options.Dependencies == SbomReportDependencies.All ? "direct and transitive" : "direct";
+        var summary = subject == null
+            ? $"This report lists the {which} components of the SBOM: {Count(shipped.Count, "shipped")}"
+            : $"This report lists the {which} dependencies of {subject.Name}{VersionSuffix(subject.Version)}: {Count(shipped.Count, "shipped")}";
+        summary += options.IncludeBuildDependencies
+            ? $" and {Count(buildOnly.Count, "build-time or development-only")}."
+            : ".";
+        text.Append(Wrap(summary, string.Empty)).Append('\n');
+        var unknown = scoped.Where(c => c.DependencyCompleteness == Completeness.Unknown).Select(c => c.Name)
+            .Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        if (unknown.Count > 0)
+        {
+            var listed = string.Join(", ", unknown.Take(MaxListedNames));
+            var note = "The dependencies of " + listed +
+                       (unknown.Count > MaxListedNames ? $" and {unknown.Count - MaxListedNames} more" : string.Empty) +
+                       (unknown.Count == 1 ? " is unknown." : " are unknown.");
+            text.Append('\n').Append(Wrap(note, string.Empty)).Append('\n');
+        }
+
+        WriteSection(text, depth + 1, "Shipped Components", shipped, options.GroupBy, string.Empty, "No shipped dependencies are listed.");
+        if (options.IncludeBuildDependencies)
+        {
+            WriteSection(
+                text,
+                depth + 1,
+                "Build-Time and Development Dependencies",
+                buildOnly,
+                options.GroupBy,
+                " (build-time)",
+                "No build-time or development-only dependencies are listed.");
+        }
+
+        writer.Write(Finish(text));
+    }
+
+    /// <summary>
+    ///     Renders the third-party notices.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="writer">The writer that receives the Markdown.</param>
+    /// <param name="options">The notices options.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the heading depth is not 1 to 6.</exception>
+    public static void WriteThirdPartyNotices(SbomModel model, TextWriter writer, SbomNoticesOptions options)
+    {
+        var depth = CheckDepth(options.Depth);
+        var graph = new ReportGraph(model);
+        var redistributed = graph.Components.Where(graph.IsRedistributed).Where(c => !graph.IsFirstParty(c))
+            .OrderBy(c => c.Name, StringComparer.Ordinal).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
+
+        var text = new StringBuilder();
+        text.Append(Heading(depth, options.Title ?? DefaultNoticesTitle)).Append('\n');
+        if (redistributed.Count == 0)
+        {
+            text.Append("This package does not redistribute any third-party components.\n");
+            writer.Write(Finish(text));
+            return;
+        }
+
+        text.Append("This package redistributes the third-party components listed below. The exact versions are in\n");
+        text.Append("the SBOMs embedded in the package (`_manifest/`).\n\n");
+
+        // One entry per component, by name, without a version
+        text.Append(Heading(depth + 1, "Components")).Append('\n');
+        foreach (var component in redistributed)
+        {
+            var item = "- **" + Escape(component.Name) + "**: " + LicenseText(component);
+            if (component.Copyright is { } copyright && copyright.Trim().Length > 0)
+            {
+                item += ". " + OneLine(copyright);
+            }
+
+            text.Append(Wrap(item, "  ")).Append('\n');
+        }
+
+        text.Append('\n');
+        WriteLicenseTexts(text, depth + 1, model, redistributed);
+        WriteUpstreamNotices(text, depth + 1, redistributed);
+        writer.Write(Finish(text));
+    }
+
+    /// <summary>
+    ///     Wraps a paragraph at 120 columns on spaces; continuation lines start with the given indent.
+    /// </summary>
+    /// <param name="text">The paragraph on one line.</param>
+    /// <param name="indent">The indent of the continuation lines.</param>
+    /// <returns>The wrapped paragraph without a trailing line feed.</returns>
+    private static string Wrap(string text, string indent)
+    {
+        const int width = 120;
+        var result = new StringBuilder();
+        var line = new StringBuilder();
+        foreach (var word in text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (line.Length > 0 && line.Length + 1 + word.Length > width)
+            {
+                result.Append(line).Append('\n');
+                line.Clear().Append(indent);
+            }
+
+            line.Append(line.Length > 0 && line.ToString() != indent ? " " : string.Empty).Append(word);
+        }
+
+        return result.Append(line).ToString();
+    }
+
+    /// <summary>
+    ///     Ends a document with exactly one line feed.
+    /// </summary>
+    /// <param name="text">The document text.</param>
+    /// <returns>The text without trailing line feeds, then one line feed.</returns>
+    private static string Finish(StringBuilder text) => text.ToString().TrimEnd('\n') + "\n";
+
+    /// <summary>
+    ///     Checks the heading depth.
+    /// </summary>
+    /// <param name="depth">The depth.</param>
+    /// <returns>The depth.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the depth is not 1 to 6.</exception>
+    private static int CheckDepth(int depth) =>
+        depth is >= 1 and <= 6
+            ? depth
+            : throw new ArgumentOutOfRangeException(nameof(depth), depth, "The heading depth must be 1 to 6.");
+
+    /// <summary>
+    ///     Renders a heading line; a depth above 6 is rendered at 6.
+    /// </summary>
+    /// <param name="depth">The depth.</param>
+    /// <param name="title">The heading text.</param>
+    /// <returns>The heading line followed by a blank line.</returns>
+    private static string Heading(int depth, string title) => new string('#', Math.Min(depth, 6)) + " " + title + "\n";
+
+    /// <summary>
+    ///     Renders a count with its noun.
+    /// </summary>
+    /// <param name="count">The count.</param>
+    /// <param name="adjective">The adjective that describes the components.</param>
+    /// <returns>For example <c>1 shipped component</c> or <c>3 shipped components</c>.</returns>
+    private static string Count(int count, string adjective) => count + " " + adjective + (count == 1 ? " component" : " components");
+
+    /// <summary>
+    ///     Renders a version for the summary.
+    /// </summary>
+    /// <param name="version">The version, or null.</param>
+    /// <returns>A space and the version, or an empty string.</returns>
+    private static string VersionSuffix(string? version) => string.IsNullOrEmpty(version) ? string.Empty : " " + version;
+
+    /// <summary>
+    ///     Writes one section of the dependency report.
+    /// </summary>
+    /// <param name="text">The output.</param>
+    /// <param name="depth">The heading depth of the section.</param>
+    /// <param name="title">The section title.</param>
+    /// <param name="components">The components of the section.</param>
+    /// <param name="grouping">The grouping.</param>
+    /// <param name="groupSuffix">The suffix of the group headings, which keeps them unique across sections.</param>
+    /// <param name="emptyText">The text for an empty section.</param>
+    private static void WriteSection(
+        StringBuilder text,
+        int depth,
+        string title,
+        List<Component> components,
+        SbomReportGrouping grouping,
+        string groupSuffix,
+        string emptyText)
+    {
+        text.Append('\n').Append(Heading(depth, title)).Append('\n');
+        if (components.Count == 0)
+        {
+            text.Append(emptyText).Append('\n');
+            return;
+        }
+
+        if (grouping == SbomReportGrouping.None)
+        {
+            WriteTable(text, components);
+            return;
+        }
+
+        var groups = components
+            .GroupBy(c => grouping == SbomReportGrouping.License ? LicenseText(c) : c.Supplier?.Name ?? "(no supplier)",
+                StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            text.Append(Heading(depth + 1, Escape(group.Key) + groupSuffix)).Append('\n');
+            WriteTable(text, group.ToList());
+            text.Append('\n');
+        }
+
+        // The groups end with a blank line already
+        text.Length -= 1;
+    }
+
+    /// <summary>
+    ///     Writes a table of components.
+    /// </summary>
+    /// <param name="text">The output.</param>
+    /// <param name="components">The components, which are sorted here.</param>
+    private static void WriteTable(StringBuilder text, List<Component> components)
+    {
+        text.Append("| Name | Version | License | Supplier | Purl |\n");
+        text.Append("| --- | --- | --- | --- | --- |\n");
+        foreach (var component in components
+                     .OrderBy(c => c.Name, StringComparer.Ordinal)
+                     .ThenBy(c => c.Version, StringComparer.Ordinal)
+                     .ThenBy(c => c.Key, StringComparer.Ordinal))
+        {
+            text.Append("| ").Append(Cell(component.Name))
+                .Append(" | ").Append(Cell(component.Version))
+                .Append(" | ").Append(Cell(LicenseText(component)))
+                .Append(" | ").Append(Cell(component.Supplier?.Name))
+                .Append(" | ").Append(component.Purl == null ? "-" : "`" + component.Purl + "`")
+                .Append(" |\n");
+        }
+    }
+
+    /// <summary>
+    ///     Writes the license texts of the notices: each distinct text once, with the components that use it.
+    /// </summary>
+    /// <param name="text">The output.</param>
+    /// <param name="depth">The heading depth of the section.</param>
+    /// <param name="model">The model, for the extracted license texts.</param>
+    /// <param name="components">The redistributed components.</param>
+    private static void WriteLicenseTexts(StringBuilder text, int depth, SbomModel model, List<Component> components)
+    {
+        // License identifier to the components that use it, over every identifier of every expression
+        var users = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        foreach (var component in components)
+        {
+            foreach (var id in LicenseIds(component))
+            {
+                if (!users.TryGetValue(id, out var names))
+                {
+                    names = new SortedSet<string>(StringComparer.Ordinal);
+                    users[id] = names;
+                }
+
+                names.Add(component.Name);
+            }
+        }
+
+        if (users.Count == 0)
+        {
+            return;
+        }
+
+        text.Append(Heading(depth, "License Texts")).Append('\n');
+        foreach (var pair in users)
+        {
+            text.Append(Heading(depth + 1, Escape(pair.Key))).Append('\n');
+            var body = model.ExtractedLicenses.TryGetValue(pair.Key, out var extracted) &&
+                       extracted.Text?.Trim() is { Length: > 0 } packageText
+                ? packageText
+                : StandardLicenseTexts.Find(pair.Key);
+            if (body != null)
+            {
+                text.Append("```text\n").Append(body).Append("\n```\n\n");
+            }
+            else
+            {
+                text.Append("The text of this license is at <https://spdx.org/licenses/").Append(pair.Key).Append(".html>.\n\n");
+            }
+
+            text.Append("Used by: ").Append(string.Join(", ", pair.Value.Select(Escape))).Append(".\n\n");
+        }
+    }
+
+    /// <summary>
+    ///     Writes the upstream NOTICE texts of the components that have one.
+    /// </summary>
+    /// <param name="text">The output.</param>
+    /// <param name="depth">The heading depth of the section.</param>
+    /// <param name="components">The redistributed components.</param>
+    private static void WriteUpstreamNotices(StringBuilder text, int depth, List<Component> components)
+    {
+        var withNotice = components.Where(c => !string.IsNullOrWhiteSpace(c.NoticeText)).ToList();
+        if (withNotice.Count == 0)
+        {
+            return;
+        }
+
+        text.Append(Heading(depth, "Upstream Notices")).Append('\n');
+        foreach (var component in withNotice)
+        {
+            text.Append(Heading(depth + 1, Escape(component.Name))).Append('\n');
+            text.Append("```text\n").Append(component.NoticeText!.Trim()).Append("\n```\n\n");
+        }
+    }
+
+    /// <summary>
+    ///     Gets the license text of a component for display: the concluded expression where one was concluded, else
+    ///     the declared license.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <returns>The license expression, or NOASSERTION.</returns>
+    private static string LicenseText(Component component) =>
+        (component.ConcludedLicense.IsExpression ? component.ConcludedLicense : component.DeclaredLicense).ToString();
+
+    /// <summary>
+    ///     Lists the license identifiers of a component's expression, without operators and exceptions.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <returns>The distinct identifiers in order.</returns>
+    private static IEnumerable<string> LicenseIds(Component component)
+    {
+        var license = component.ConcludedLicense.IsExpression ? component.ConcludedLicense : component.DeclaredLicense;
+        if (!license.IsExpression)
+        {
+            yield break;
+        }
+
+        var tokens = license.ToString().Replace("(", " ").Replace(")", " ")
+            .Split([' '], StringSplitOptions.RemoveEmptyEntries);
+        var skipNext = false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var token in tokens)
+        {
+            if (skipNext)
+            {
+                skipNext = false;
+            }
+            else if (token == "WITH")
+            {
+                skipNext = true;
+            }
+            else if (token is not ("AND" or "OR") && seen.Add(token.TrimEnd('+')))
+            {
+                yield return token.TrimEnd('+');
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Renders a table cell: escaped, on one line, with a dash for a missing value.
+    /// </summary>
+    /// <param name="value">The value, or null.</param>
+    /// <returns>The cell text.</returns>
+    private static string Cell(string? value) => value is null || value.Trim().Length == 0 ? "-" : Escape(OneLine(value));
+
+    /// <summary>
+    ///     Joins the lines of a text into one line.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <returns>The text on one line.</returns>
+    private static string OneLine(string value) =>
+        string.Join(" ", value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
+
+    /// <summary>
+    ///     Escapes the characters that break a table cell.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <returns>The escaped text.</returns>
+    private static string Escape(string value) => value.Replace("|", "\\|");
+}

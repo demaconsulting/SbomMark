@@ -22,6 +22,7 @@
 using System.Text.Json;
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Reporting;
 
 namespace DemaConsulting.SbomMark;
 
@@ -253,6 +254,43 @@ public sealed class SbomDocument
         var diagnostics = Save(buffer, format);
         File.WriteAllBytes(path, buffer.ToArray());
         return diagnostics;
+    }
+
+    /// <summary>
+    ///     Writes the Markdown dependency report of the document (decision D25).
+    /// </summary>
+    /// <remarks>
+    ///     The report lists the direct, shipped dependencies by default, as a table with name, version, license,
+    ///     supplier and purl in a deterministic order. The document is not modified.
+    /// </remarks>
+    /// <param name="writer">The writer that receives the Markdown (LF line endings).</param>
+    /// <param name="options">The report options.</param>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the heading depth is not 1 to 6.</exception>
+    public void WriteDependencyReport(TextWriter writer, SbomReportOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(options);
+        MarkdownReporter.WriteDependencyReport(_model, writer, options);
+    }
+
+    /// <summary>
+    ///     Writes the Markdown third-party notices of the document (decision D25).
+    /// </summary>
+    /// <remarks>
+    ///     The notices cover every component that the package redistributes, direct and transitive, with its license
+    ///     and copyright statement and each license text once, and contain no component version. The document is not
+    ///     modified.
+    /// </remarks>
+    /// <param name="writer">The writer that receives the Markdown (LF line endings).</param>
+    /// <param name="options">The notices options.</param>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the heading depth is not 1 to 6.</exception>
+    public void WriteThirdPartyNotices(TextWriter writer, SbomNoticesOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(options);
+        MarkdownReporter.WriteThirdPartyNotices(_model, writer, options);
     }
 
     /// <summary>
