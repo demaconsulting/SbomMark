@@ -107,7 +107,7 @@ public class NupkgExtractorTests
     ///     when a requested format is missing.
     /// </summary>
     [Fact]
-    public void NupkgExtractor_Extract_Package_BytesUnchanged()
+    public void NupkgExtractor_Extract_BothFormatsTwice_PackageBytesUnchanged()
     {
         // Arrange
         using var fixture = new VerifyFixture();

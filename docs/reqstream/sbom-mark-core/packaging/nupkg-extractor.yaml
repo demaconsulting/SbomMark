@@ -63,6 +63,7 @@ sections:
                   Extraction is run on the final, possibly signed, package, and must not invalidate it.
                 tests:
                   - NupkgExtractor_Extract_Package_BytesUnchanged
+                  - NupkgExtractor_Extract_BothFormatsTwice_PackageBytesUnchanged
 
               - id: SbomMarkCore-NupkgExtractor-FormatNotEmbedded
                 title: >-

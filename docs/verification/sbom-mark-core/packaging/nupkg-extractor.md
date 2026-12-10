@@ -47,6 +47,6 @@ CycloneDX is SBM6001 and no folder is created. This scenario is tested by
 folder name and null arguments are rejected and nothing is written. This scenario is tested by
 `NupkgExtractor_Extract_BadInput_Rejected`.
 
-**NupkgExtractor_Extract_Package_BytesUnchanged**: Two extractions of a package into different folders, one for both
-formats and one for SPDX only, leave the bytes of the package as they were. This scenario is tested by
-`NupkgExtractor_Extract_Package_BytesUnchanged`.
+**NupkgExtractor_Extract_BothFormatsTwice_PackageBytesUnchanged**: Two extractions of a package into different folders,
+one for both formats and one for SPDX only, leave the bytes of the package as they were. This scenario is tested by
+`NupkgExtractor_Extract_BothFormatsTwice_PackageBytesUnchanged`.
