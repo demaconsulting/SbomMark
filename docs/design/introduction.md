@@ -105,7 +105,8 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
     - **Api/** - public API subsystem: `SbomDocument`, `ComponentInfo`, the diagnostics and the diagnostic catalog
     - **Model/** - neutral SBOM model subsystem, with `spdx-license-list.tsv`, the SPDX License List identifiers
       embedded as a resource
-    - **Formats/** - format detection and the CycloneDX and SPDX readers and writers
+    - **Formats/** - format detection, the format adapter registry, SbomMark's own CycloneDX and SPDX JSON models,
+      and the CycloneDX and SPDX readers and writers
   - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source
     - **build/** - props and targets packed into `build/` of the package
     - **buildTransitive/** - props and targets packed into `buildTransitive/`, which import those of `build/`

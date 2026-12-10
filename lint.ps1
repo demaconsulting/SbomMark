@@ -449,12 +449,17 @@ function Read-PackageLicense {
     param($Assets, [string]$Key, [hashtable]$Cache)
     if ($Cache.ContainsKey($Key)) { return $Cache[$Key] }
     $library = $Assets.libraries[$Key]
-    $folder = @($Assets.packageFolders.Keys)[0]
     $nuspecFile = @($library.files | Where-Object { $_ -like '*.nuspec' })[0]
     $info = $null
-    if ($library -and $folder -and $nuspecFile) {
-        $path = Join-Path (Join-Path $folder $library.path) $nuspecFile
-        if (Test-Path $path) { $info = Get-NuspecLicense ([xml](Get-Content -Raw $path)) }
+    if ($library -and $nuspecFile) {
+        # Search every package folder (the global folder and any fallback folders) for the restored nuspec
+        foreach ($folder in @($Assets.packageFolders.Keys)) {
+            $path = Join-Path (Join-Path $folder $library.path) $nuspecFile
+            if (Test-Path $path) {
+                $info = Get-NuspecLicense ([xml](Get-Content -Raw $path))
+                break
+            }
+        }
     }
     if ($null -eq $info) {
         $parts = $Key -split '/'
