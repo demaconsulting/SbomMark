@@ -19,6 +19,8 @@ N/A - standard test environment. The test project references `Microsoft.Build.Fr
 - All unit tests pass with zero failures.
 - The tool arguments name the command, the package, the embedding, the assets bindings, the sidecar, report and notices
   options and the settings file, and are quoted for the command line only when needed.
+- The arguments of an installer name the MSI or the payload folder, the fallback folder and the subject, and no
+  package option; a task without exactly one input is SBM5005.
 - A missing `dotnet` host is SBM5004, a tool error line without a code is SBM5005, and a failed tool without an error in
   the log is SBM5005 with its exit code.
 - The settings file has one argument per line, changes when the epoch or any setting changes, and keeps its time stamp
@@ -34,6 +36,18 @@ tested by `SbomMarkTask_BuildToolArguments_AllInputsSet_GeneratesEmbedCommand`.
 **SbomMarkTask_BuildToolArguments_OnlyRequiredInputs_OmitsOptionalOptions**: With only the required inputs, the optional
 options are left out. This scenario is tested by
 `SbomMarkTask_BuildToolArguments_OnlyRequiredInputs_OmitsOptionalOptions`.
+
+**SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand**: With an MSI, the arguments are `generate --msi ...`, the
+fallback folder, the subject name and version, `--msbuild-diagnostics`, `--output` and the settings file, and the assets
+and the embedding of a package are left out. This scenario is tested by
+`SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand`.
+
+**SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand**: With a payload folder, the arguments are
+`generate --folder ... --msi-payload` with the subject. This scenario is tested by
+`SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand`.
+
+**SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005**: A task with no input, or with a package and an MSI, fails with
+SBM5005 before it looks for the host. This scenario is tested by `SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005`.
 
 **SbomMarkTask_Quote_Argument_QuotedWhenNeeded**: A plain argument is unchanged; one with a blank, a semicolon or a
 quote, a trailing backslash or no characters is quoted. This scenario is tested by

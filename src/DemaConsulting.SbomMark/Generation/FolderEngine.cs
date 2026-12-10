@@ -87,7 +87,7 @@ internal sealed class FolderEngine
     /// </summary>
     /// <param name="options">The generation options, with <see cref="SbomGenerationOptions.PayloadDirectory"/> set.</param>
     /// <returns>The model and the warnings of the run.</returns>
-    /// <exception cref="ArgumentException">Thrown when the subject kind is not known.</exception>
+    /// <exception cref="ArgumentException">Thrown when the subject kind or the installer evidence is not known.</exception>
     /// <exception cref="SbomException">Thrown with the error diagnostics when an input is missing or invalid.</exception>
     public static (SbomModel Model, IReadOnlyList<SbomDiagnostic> Diagnostics) Run(SbomGenerationOptions options)
     {
@@ -101,6 +101,11 @@ internal sealed class FolderEngine
     /// </summary>
     private void Execute()
     {
+        if (!Enum.IsDefined(typeof(SbomInstallerEvidence), _options.InstallerEvidence))
+        {
+            throw new ArgumentException($"Unknown installer evidence {(int)_options.InstallerEvidence}");
+        }
+
         var kind = string.IsNullOrWhiteSpace(_options.SubjectKind)
             ? ComponentKind.Application
             : GenerationEngine.ParseKind(_options.SubjectKind);
@@ -116,6 +121,14 @@ internal sealed class FolderEngine
         }
 
         _subject = CreateSubject(name!, version!, kind);
+        if (_options.InstallerEvidence == SbomInstallerEvidence.FallbackFolder)
+        {
+            _diagnostics.Add("SBM3022", name!);
+        }
+        else if (_options.InstallerEvidence == SbomInstallerEvidence.PayloadFolder)
+        {
+            _diagnostics.Add("SBM3023", name!);
+        }
         _model.Components[_subject.Key] = _subject;
         _model.DescribedKeys.Add(_subject.Key);
         _ownNames.Add(name!);
@@ -131,7 +144,7 @@ internal sealed class FolderEngine
         _subject.DependencyCompleteness = read ? Completeness.Complete : Completeness.Unknown;
         AddFiles();
         AttributeBinaries();
-        _model.ArtifactType = ArtifactType.Folder;
+        _model.ArtifactType = _options.InstallerEvidence == SbomInstallerEvidence.None ? ArtifactType.Folder : ArtifactType.Msi;
         _model.NamespaceBase = GenerationEngine.Clean(_options.NamespaceBase);
         _model.RandomIdentity = _options.RandomIdentity;
         _model.Timestamp = timestamp;
@@ -308,7 +321,18 @@ internal sealed class FolderEngine
 
         _model.Creation.Tools.Add(new ToolInfo { Name = "SbomMark", Version = SbomMarkLibrary.Version, Vendor = "DEMA Consulting" });
         _model.Creation.Lifecycle = LifecyclePhase.Build;
-        _model.Creation.Context = "Generated from the folder " + _subject.Name + " " + _subject.Version;
+        _model.Creation.Context = _options.InstallerEvidence switch
+        {
+            SbomInstallerEvidence.InstalledBytes => "Generated from the administrative install of the installer " +
+                _subject.Name + " " + _subject.Version + "; the file hashes are those of the installed bytes",
+            SbomInstallerEvidence.PayloadFolder => "Generated from the payload folder that is bound into the installer " +
+                _subject.Name + " " + _subject.Version + "; the file hashes are those of the payload files, which the " +
+                "installer is built to install unchanged",
+            SbomInstallerEvidence.FallbackFolder => "Generated from the payload folder of the installer " +
+                _subject.Name + " " + _subject.Version + "; the file hashes are those of the payload files, which " +
+                "are not verified against the installed bytes (fallback evidence)",
+            _ => "Generated from the folder " + _subject.Name + " " + _subject.Version
+        };
         _model.Timestamp = timestamp;
     }
 

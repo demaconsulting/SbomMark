@@ -97,6 +97,80 @@ internal static class SbomJson
     }
 
     /// <summary>
+    ///     Reads the SHA-256 hash of every file that the SBOM records, under the subject or under any component.
+    /// </summary>
+    /// <param name="cyclonedx">The CycloneDX document.</param>
+    /// <returns>The lower-case hexadecimal hash of each file, by file name.</returns>
+    internal static Dictionary<string, string> FileHashes(JsonDocument cyclonedx)
+    {
+        var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        CollectHashes(Subject(cyclonedx), hashes);
+        foreach (var component in Components(cyclonedx))
+        {
+            CollectHashes(component, hashes);
+        }
+
+        return hashes;
+    }
+
+    /// <summary>
+    ///     Reads the SHA-256 hash of every file that an SPDX SBOM records.
+    /// </summary>
+    /// <param name="spdx">The SPDX document.</param>
+    /// <returns>The lower-case hexadecimal hash of each file, by file name.</returns>
+    internal static Dictionary<string, string> SpdxFileHashes(JsonDocument spdx)
+    {
+        var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!spdx.RootElement.TryGetProperty("files", out var files))
+        {
+            return hashes;
+        }
+
+        foreach (var file in files.EnumerateArray())
+        {
+            foreach (var checksum in file.GetProperty("checksums").EnumerateArray())
+            {
+                if (Text(checksum, "algorithm") == "SHA256")
+                {
+                    var fileName = Text(file, "fileName")!;
+                    hashes[fileName.StartsWith("./", StringComparison.Ordinal) ? fileName[2..] : fileName] = Text(checksum, "checksumValue")!.ToLowerInvariant();
+                }
+            }
+        }
+
+        return hashes;
+    }
+
+    /// <summary>
+    ///     Collects the SHA-256 hashes of the file components under a component.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="hashes">Receives the hash of each file, by file name.</param>
+    private static void CollectHashes(JsonElement component, Dictionary<string, string> hashes)
+    {
+        if (!component.TryGetProperty("components", out var nested))
+        {
+            return;
+        }
+
+        foreach (var child in nested.EnumerateArray())
+        {
+            if (Text(child, "type") == "file" && child.TryGetProperty("hashes", out var list))
+            {
+                foreach (var hash in list.EnumerateArray())
+                {
+                    if (Text(hash, "alg") == "SHA-256")
+                    {
+                        hashes[Text(child, "name")!] = Text(hash, "content")!.ToLowerInvariant();
+                    }
+                }
+            }
+
+            CollectHashes(child, hashes);
+        }
+    }
+
+    /// <summary>
     ///     Gets a text property, or null.
     /// </summary>
     /// <param name="element">The object.</param>

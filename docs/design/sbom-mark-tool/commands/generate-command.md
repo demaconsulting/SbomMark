@@ -15,8 +15,8 @@ MSBuild extension runs this command out of process.
 
 The command is stateless: a static class with no fields. Its input is the `Context`:
 
-- `--nupkg <file>` or `--folder <dir>` (exactly one is required), `--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>]`
-  (repeatable), `--kind`,
+- `--nupkg <file>`, `--folder <dir>` or `--msi <file>` (exactly one is required),
+  `--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>]` (repeatable), `--kind`,
   `--supplier`, `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>`
   (repeatable), `--package-folder <dir>` (repeatable), `--trust-assets-package-folders`, `--assembly-name <name>`
   (repeatable), `--timestamp`, `--deterministic-timestamp`, `--namespace-base` (values passed to
@@ -24,6 +24,10 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   required) name the subject, and the options that describe a package (`--assets`, `--expected-name`,
   `--expected-version`, `--published-project`, `--embed` and `--embed-notices`) are rejected, as are the two subject
   options with `--nupkg`, because an option that does not apply must not be ignored silently;
+- with `--msi <file>` (PR 10), the same subject options are required and the package options are rejected, and
+  `--fallback-folder <dir>` names the payload folder that stands in for the administrative image when none can be made;
+  `--folder <dir>` with the flag `--msi-payload` describes the payload that is bound into an installer that is not built
+  yet; `--fallback-folder` needs `--msi` and `--msi-payload` needs `--folder`;
 - `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
@@ -47,12 +51,12 @@ The command is stateless: a static class with no fields. Its input is the `Conte
 - *Parameters*: `Context context` — holds the options and receives the output.
 - *Returns*: `void`.
 - *Preconditions*: `context` is not null and names the `generate` command.
-- *Postconditions*: One file per requested format is in the output folder, named after the package file without
-  its `.nupkg` extension (for a folder: `{subject name}.{subject version}`, with characters that a file name cannot
-  hold replaced by `_`), with `.cdx.json` or `.spdx.json`; the folder was created when it did not exist. Each
-  diagnostic of the generator and of the writers was reported through `Context.WriteDiagnostic`, and a line
-  `Wrote {path}` was written per file. When the generator throws a `SbomException`, its diagnostics are
-  reported through `Context.WriteFailure`, so `Context.ExitCode` is 1, and no file is written.
+- *Postconditions*: One file per requested format is in the output folder, named after the package file without its
+  `.nupkg` extension (for an MSI, after the MSI file; for a folder: `{subject name}.{subject version}`, with characters
+  that a file name cannot hold replaced by `_`), with `.cdx.json` or `.spdx.json`; the folder was created when it did
+  not exist. Each diagnostic of the generator and of the writers was reported through `Context.WriteDiagnostic`, and a
+  line `Wrote {path}` was written per file. When the generator throws a `SbomException`, its diagnostics are reported
+  through `Context.WriteFailure`, so `Context.ExitCode` is 1, and no file is written.
 
 The command reads and checks every option first, builds `SbomGenerationOptions`, calls `SbomGenerator.Generate`, and
 reports the diagnostics. With `--embed` it then calls `NupkgSbom.Embed` with the formats, the notices options (depth 1,
@@ -64,10 +68,22 @@ byte order mark, LF line endings, folders created, one `Wrote {path}` line each)
 part is the path, `tfm=` takes a comma-separated list and `rid=` one identifier. A value without `tfm=` gets an
 empty list of target frameworks, which the generator reports as SBM3002.
 
+For an MSI the command first makes the administrative image with the helper `MsiImage` (in `MsiImage.cs`): on Windows it
+runs `msiexec /a "{msi}" /qn /norestart TARGETDIR="{temporary folder}"`, which extracts the files of the product
+without a user interface and installs and registers nothing (it is not a sandbox: custom actions of the administrative
+sequence of an MSI run, so only a trusted MSI is given to it), waits at most ten minutes and requires
+exit code 0, removes the copy of the MSI itself and the copies of its external cabinets from the root of the image, and
+deletes the folder when the command ends. The generator then describes the image with
+`SbomInstallerEvidence.InstalledBytes`, so the hashes are those of the installed bytes. When no image can be made (not
+Windows, an unreadable MSI, a failed `msiexec`) and `--fallback-folder` is given, the command prints the reason and
+describes that folder with `FallbackFolder`; without it the failure is an `IOException`. `--msi-payload` selects
+`PayloadFolder`. The file paths of an image are relative to the image, so they start with the folder names that the
+installer gives its directories (`PFiles64/...`).
+
 #### Error Handling
 
 A bad argument throws `ArgumentException`, which `Program.Main` prints as `Error: {message}` with exit code 1:
-a missing `--nupkg`, an invalid `--format` or `--build-dependencies` value, an empty `--assets` path or an
+a missing input, an invalid `--format` or `--build-dependencies` value, an empty `--assets` path or an
 `--assets` part that is not `tfm=` or `rid=`, and an unknown `--kind` (rejected by the generator). An error of
 the generator is a `SbomException` with coded diagnostics, which the command reports (in the MSBuild canonical
 format when requested) before it returns, leaving exit code 1. A file that cannot be written throws an
@@ -79,6 +95,7 @@ format when requested) before it returns, leaving exit code 1. A file that canno
 - **SbomMarkCore** — `SbomGenerator`, `SbomGenerationOptions`, `SbomAssetsBinding`, `SbomDocument` and
   `SbomFormat`, all through the public API.
 - **PathHelpers** — `CreateParentDirectory` creates the output folder.
+- **MsiImage** — the administrative image of an MSI (`msiexec /a`), for `--msi`.
 
 #### Callers
 

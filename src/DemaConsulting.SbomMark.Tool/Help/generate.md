@@ -8,6 +8,7 @@ tags:
   - tutorial
 order: 2
 see-also:
+  - msi
   - report
   - verify
   - extract
@@ -96,6 +97,8 @@ attributed to the component that contributes it. A deps file records no license 
 `--decoration`. Links in the folder are not followed. `--embed` and the options of a package (`--assets`,
 `--expected-name`, `--expected-version`, `--published-project`, `--package-folder`) do not apply to a folder, and
 `--nupkg` and `--folder` cannot be combined.
+
+**Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
 
 **Subject.** `--kind` (library, application, framework, container, file,
 or other), `--supplier`, `--author`, `--author-url`, `--author-email`,

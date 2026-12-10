@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D29. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D30. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0-beta.1` ships to the fleet. The guiding principle is **start strict
 and relax additively**. Decisions with the status Proposed or Revised await owner sign-off in the design pull request.
 
@@ -86,6 +86,8 @@ after final signing.
 - **D29** (**Approved (owner)**): Format types are SbomMark's own. CycloneDX and SPDX JSON are read and written through
   SbomMark's own internal models of the official schemas; no project references a third-party SBOM format library or
   a package under a fee agreement or EULA; internal format adapters are the extension point for new serializations.
+- **D30** (**Revised**, PR 10): Installer SBOMs hash the bytes that the MSI installs, taken from its administrative
+  image (`msiexec /a`); anything else is labeled as fallback evidence.
 
 ## Decisions
 
@@ -757,6 +759,53 @@ after final signing.
     are rejected; invalid content inside sections that SbomMark only counts is accepted; the SBM1003 detail names
     SbomMark's own types) and are documented in the Formats design.
 
+### D30. Installer SBOMs and the evidence of an MSI
+
+- **Status**: Revised in PR 10, after the spike that the roadmap requires; awaits owner sign-off with the other
+  decisions.
+- **Problem**: An MSI holds its files in cabinets, and a build may compress, split or sign them. A hash that is not
+  that of the installed bytes is misleading evidence, and a document cannot hold its own hash or that of the installer
+  that carries it.
+- **Spike** (a sample WiX 6.0.2 project of the package tests, built on Windows with `WixToolset.Sdk`, whose payload is a
+  publish-shaped folder: a deps file with a package and a `runtimepack` library, managed and native binaries, a loose
+  file and a nested folder): `msiexec /a SampleInstaller.msi TARGETDIR=<temp> /qn` exits 0 without elevation, writes
+  every file of the File table under the directory names of the installer (`PFiles64\SampleInstaller\...`) and a copy of
+  the MSI, and installs nothing (the sample has no custom actions). The SHA-256 of every extracted file equals that of
+  its source file, with an embedded cabinet and with an external one (which the image does not copy). So the bytes that
+  WiX binds are the bytes that the installer installs, and the administrative image is the authority. The package tests
+  repeat the proof on every Windows build: they make their own administrative image and compare it, file by file, with
+  both SBOMs.
+- **Decision**:
+  1. The SBOMs next to the MSI are generated after the MSI is bound, from its administrative image, with the identity
+     of an MSI (D8: artifact type `msi`, `pkg:generic/{name}@{version}`), the components of the `*.deps.json` files in
+     the image (packages and runtime packs) and every file hashed. The creation context says that the hashes are those
+     of the installed bytes. Paths are those of the image.
+  2. Only Windows makes an administrative image. When none can be made and a payload folder is known, that folder is
+     described instead and the document says so in its creation context and with the warning SBM3022: **fallback
+     evidence**, hashes of the payload that the installer is built to install, not verified against the installed bytes.
+     Without a payload folder there is no SBOM and a warning (SBM5012). `verify` does not claim an MSI payload
+     verification.
+  3. The optional SBOMs inside the product are generated before binding from the payload folder. They carry the evidence
+     of the payload (SBM3023) and cannot list themselves; the sidecar lists them as installed files and is the
+     authority.
+  4. The tool and library API grow by one option, `SbomGenerationOptions.InstallerEvidence` (`None`, `InstalledBytes`,
+     `PayloadFolder`, `FallbackFolder`), and the tool by `--msi`, `--fallback-folder` and `--msi-payload`.
+- **Alternatives considered**:
+  1. Hash the payload folder always. Rejected: it proves what was meant to be installed, not what is installed, and
+     says nothing about a stage that changes files.
+  2. Read the File, Component and Directory tables with the Windows Installer API and hash the sources. Rejected: it
+     needs the same Windows host, still trusts the mapping of the binder, and needs cabinet extraction to prove the
+     bytes, which the administrative install does.
+- **Consequences**:
+  - A build of an installer needs Windows for the full evidence; the hook runs `msiexec /a` on the build machine (no
+    elevation, no user interface, no installation).
+  - `msiexec /a` is not a sandbox: an MSI can carry custom actions in its administrative sequence, which run with the
+    rights of the caller. The input is therefore trusted: the hook runs it only on the MSI that the build produced, and
+    the tool and the user guide say that `--msi` is for installers that the user built or trusts.
+  - Files that an installer creates in other ways (custom actions, registry data) are not files of the image and are not
+    listed.
+  - An MSI with uncompressed files that sit next to it cannot be extracted without those files; it falls back.
+
 ## Review Disposition
 
 Every finding of the two independent design reviews was accepted or modified, with the reason given. No finding was
@@ -822,7 +871,7 @@ rejected. Each entry lists the finding, its disposition and where it was address
   - How: Roadmap PR 9 gate
 - **Roadmap**: MSI proven against the installed bytes; label fallback evidence.
   - Disposition: Accepted
-  - How: Roadmap PR 10; Design document section 16
+  - How: Roadmap PR 10; D30; Design document section 16
 
 ### Standards Fidelity Review
 

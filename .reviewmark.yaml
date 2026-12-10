@@ -981,9 +981,11 @@ reviews:
       - "docs/design/sbom-mark-tool/commands/generate-command.md"
       - "docs/verification/sbom-mark-tool/commands/generate-command.md"
       - "src/**/Commands/GenerateCommand.cs"
+      - "src/**/Commands/MsiImage.cs"
       - "test/**/Commands/GenerateCommandTests.cs"
       - "test/**/Commands/GenerateCommandEmbedTests.cs"
       - "test/**/Commands/GenerateCommandFolderTests.cs"
+      - "test/**/Commands/GenerateCommandMsiTests.cs"
       - "test/**/Commands/GenerationFixture.cs"
 
   - id: SbomMarkTool-Commands-ReportCommand

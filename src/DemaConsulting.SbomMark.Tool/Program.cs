@@ -235,6 +235,7 @@ internal static class Program
         context.WriteLine($"Usage: {HelpCommand.ToolName} [options]");
         context.WriteLine($"       {HelpCommand.ToolName} generate --nupkg <file> --assets <file>[;tfm=<tfm>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} generate --folder <dir> --subject-name <name> --subject-version <version> [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} generate --msi <file> --subject-name <name> --subject-version <version> [options]");
         context.WriteLine($"       {HelpCommand.ToolName} report <sbom|nupkg> [--output <md>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} check <sbom|nupkg> [--profile <name>] [--policy <file>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} verify <nupkg> [--sbom <file>]");

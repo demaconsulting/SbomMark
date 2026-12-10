@@ -13,9 +13,9 @@ sections:
         requirements:
           - id: SbomMarkTool-Commands-Generate
             title: >-
-              The Commands subsystem shall write the CycloneDX and SPDX SBOMs of the .nupkg package or the folder that
-              the generate command names, in the formats and the folder that the caller chooses, or embed them into the
-              package, with the report and notices files that the caller asks for.
+              The Commands subsystem shall write the CycloneDX and SPDX SBOMs of the .nupkg package, the folder or the
+              MSI that the generate command names, in the formats and the folder that the caller chooses, or embed them
+              into the package, with the report and notices files that the caller asks for.
             justification: |
               The generate command is the tool-side entry to the engine that the MSBuild extension also uses, so
               every option of the engine must be reachable from the command line, and the MSBuild extension runs the
@@ -28,6 +28,7 @@ sections:
               - SbomMarkTool-GenerateCommand-PackageInputs
               - SbomMarkTool-GenerateCommand-Documents
               - SbomMarkTool-GenerateCommand-Folder
+              - SbomMarkTool-GenerateCommand-Msi
             tests:
               - CommandsSubsystem_Generate_Nupkg_WritesBothFormats
               - CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule

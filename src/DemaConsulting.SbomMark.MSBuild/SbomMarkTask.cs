@@ -48,10 +48,39 @@ public sealed class SbomMarkTask : ToolTask
     public string ToolDllPath { get; set; } = string.Empty;
 
     /// <summary>
-    ///     Gets or sets the path of the package to generate the SBOMs for and embed them into.
+    ///     Gets or sets the path of the package to generate the SBOMs for and embed them into. Exactly one of
+    ///     <see cref="Package"/>, <see cref="Msi"/> and <see cref="PayloadFolder"/> is set.
     /// </summary>
-    [Required]
-    public string Package { get; set; } = string.Empty;
+    public string? Package { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the path of the built <c>.msi</c> to write the SBOMs for from its administrative image, or empty.
+    /// </summary>
+    public string? Msi { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the payload folder that is bound into an installer that is not built yet, to write the SBOMs that
+    ///     the installer carries (they describe the payload, SBM3023), or empty.
+    /// </summary>
+    public string? PayloadFolder { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the payload folder that describes an <see cref="Msi"/> when no administrative image can be made
+    ///     (fallback evidence), or empty.
+    /// </summary>
+    public string? FallbackFolder { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the name of the subject of an installer SBOM; required with <see cref="Msi"/> and
+    ///     <see cref="PayloadFolder"/>.
+    /// </summary>
+    public string? SubjectName { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the version of the subject of an installer SBOM; required with <see cref="Msi"/> and
+    ///     <see cref="PayloadFolder"/>.
+    /// </summary>
+    public string? SubjectVersion { get; set; }
 
     /// <summary>
     ///     Gets or sets the path of the settings file that <see cref="SbomMarkWriteSettings"/> wrote.
@@ -120,6 +149,22 @@ public sealed class SbomMarkTask : ToolTask
     /// <returns><see langword="true"/> when the tool succeeded.</returns>
     public override bool Execute()
     {
+        var inputs = new[] { Package, Msi, PayloadFolder }.Count(input => !string.IsNullOrWhiteSpace(input));
+        if (inputs != 1)
+        {
+            Log.LogError(
+                null,
+                "SBM5005",
+                null,
+                null,
+                0,
+                0,
+                0,
+                0,
+                "The SbomMark task needs exactly one of Package, Msi and PayloadFolder.");
+            return false;
+        }
+
         if (ResolveHost() == null)
         {
             Log.LogError(
@@ -144,11 +189,28 @@ public sealed class SbomMarkTask : ToolTask
     /// <returns>The arguments, one per element, before quoting.</returns>
     internal IReadOnlyList<string> BuildToolArguments()
     {
-        var arguments = new List<string> { "generate", "--nupkg", Package, "--embed", "--msbuild-diagnostics" };
-        AddAssets(arguments, AssetsFile, TargetFrameworks, RuntimeIdentifier);
-        foreach (var item in ExtraAssets)
+        var arguments = new List<string>();
+        if (!string.IsNullOrWhiteSpace(Msi))
         {
-            AddAssets(arguments, item.ItemSpec, item.GetMetadata("TargetFramework"), item.GetMetadata("RuntimeIdentifier"));
+            arguments.AddRange(["generate", "--msi", Msi!]);
+            AddOption(arguments, "--fallback-folder", FallbackFolder);
+            AddInstallerSubject(arguments);
+            arguments.Add("--msbuild-diagnostics");
+        }
+        else if (!string.IsNullOrWhiteSpace(PayloadFolder))
+        {
+            arguments.AddRange(["generate", "--folder", PayloadFolder!, "--msi-payload"]);
+            AddInstallerSubject(arguments);
+            arguments.Add("--msbuild-diagnostics");
+        }
+        else
+        {
+            arguments.AddRange(["generate", "--nupkg", Package ?? string.Empty, "--embed", "--msbuild-diagnostics"]);
+            AddAssets(arguments, AssetsFile, TargetFrameworks, RuntimeIdentifier);
+            foreach (var item in ExtraAssets)
+            {
+                AddAssets(arguments, item.ItemSpec, item.GetMetadata("TargetFramework"), item.GetMetadata("RuntimeIdentifier"));
+            }
         }
 
         AddOption(arguments, "--output", SidecarDirectory);
@@ -218,7 +280,7 @@ public sealed class SbomMarkTask : ToolTask
     {
         if (!Log.HasLoggedErrors)
         {
-            Log.LogError(null, "SBM5005", null, Package, 0, 0, 0, 0, "The SbomMark tool failed with exit code {0}.", ExitCode);
+            Log.LogError(null, "SBM5005", null, Msi ?? PayloadFolder ?? Package, 0, 0, 0, 0, "The SbomMark tool failed with exit code {0}.", ExitCode);
         }
 
         return false;
@@ -244,6 +306,16 @@ public sealed class SbomMarkTask : ToolTask
             .Where(directory => directory.Length > 0)
             .Select(directory => Path.Combine(directory.Trim('"'), ToolName)));
         return candidates.FirstOrDefault(path => !string.IsNullOrEmpty(path) && File.Exists(path));
+    }
+
+    /// <summary>
+    ///     Adds the options that name the subject of an installer SBOM.
+    /// </summary>
+    /// <param name="arguments">The arguments.</param>
+    private void AddInstallerSubject(List<string> arguments)
+    {
+        AddOption(arguments, "--subject-name", SubjectName);
+        AddOption(arguments, "--subject-version", SubjectVersion);
     }
 
     /// <summary>

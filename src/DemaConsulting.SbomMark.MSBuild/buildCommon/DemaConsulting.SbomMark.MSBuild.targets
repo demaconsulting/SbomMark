@@ -175,4 +175,138 @@
       <_SbomMarkOutput Include="$(SbomMarkNoticesFile)" Condition="'$(SbomMarkNoticesFile)' != ''" />
     </ItemGroup>
   </Target>
+
+  <!--
+    WiX installers (decision D8, artifact type msi). A WiX project (OutputType Package) gets SBOMs next to the .msi that
+    it built. The files are hashed from the administrative image of the MSI (msiexec /a: extraction only, no user
+    interface, nothing installed), so the hashes are those of the bytes that the installer installs. Only Windows can
+    make the image; elsewhere SbomMarkMsiPayloadDirectory stands in for it, and the SBOM says that its hashes are
+    fallback evidence.
+
+    SbomMarkMsiInstallSboms=true also writes SBOMs of the payload before the installer is bound, into a folder that
+    the WiX source reads through the define SbomMarkSbomDirectory, so that the installer carries them. They cannot hold
+    their own hashes or those of the installer, so they describe the payload files that the installer is built to
+    install; the sidecars next to the installer are the SBOMs of the installed bytes.
+
+    SbomMarkMsiName (default OutputName) and SbomMarkMsiVersion (default Version) name the subject;
+    SbomMarkMsiPayloadDirectory is the folder that the installer harvests its files from, for example a publish folder.
+  -->
+  <PropertyGroup>
+    <SbomMarkMsiInstallSboms Condition="'$(SbomMarkMsiInstallSboms)' == ''">false</SbomMarkMsiInstallSboms>
+    <SbomMarkMsiSubjectKind Condition="'$(SbomMarkMsiSubjectKind)' == ''">application</SbomMarkMsiSubjectKind>
+  </PropertyGroup>
+
+  <!-- Writes the SBOMs of the payload before the installer is bound, and defines SbomMarkSbomDirectory for WiX -->
+  <Target Name="SbomMarkMsiPayloadSboms"
+          BeforeTargets="CoreCompile"
+          DependsOnTargets="_SbomMarkMsiPrepare"
+          Condition="'$(SbomMarkEnabled)' == 'true' and '$(GenerateSBOM)' != 'false' and '$(MSBuildProjectExtension)' == '.wixproj' and '$(OutputType)' == 'Package' and '$(SbomMarkMsiInstallSboms)' == 'true'"
+          Inputs="@(_SbomMarkMsiPayloadFile);$(_SbomMarkMsiSettingsFile);$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)"
+          Outputs="@(_SbomMarkMsiPayloadSbom)">
+    <SbomMarkTask ToolDllPath="$(_SbomMarkToolAssembly)"
+                  PayloadFolder="$(_SbomMarkMsiPayload)"
+                  SubjectName="$(_SbomMarkMsiName)"
+                  SubjectVersion="$(_SbomMarkMsiVersion)"
+                  SettingsFile="$(_SbomMarkMsiSettingsFile)"
+                  SidecarDirectory="$(_SbomMarkMsiPayloadSbomDirectory)" />
+  </Target>
+
+  <!-- Defines SbomMarkSbomDirectory on every build, also when the SBOMs are up to date -->
+  <Target Name="_SbomMarkMsiDefineSbomDirectory"
+          BeforeTargets="CoreCompile"
+          AfterTargets="SbomMarkMsiPayloadSboms"
+          DependsOnTargets="_SbomMarkMsiPrepare"
+          Condition="'$(SbomMarkEnabled)' == 'true' and '$(GenerateSBOM)' != 'false' and '$(MSBuildProjectExtension)' == '.wixproj' and '$(OutputType)' == 'Package' and '$(SbomMarkMsiInstallSboms)' == 'true'">
+    <PropertyGroup>
+      <DefineConstants>$(DefineConstants);SbomMarkSbomDirectory=$(_SbomMarkMsiPayloadSbomDirectory)</DefineConstants>
+    </PropertyGroup>
+  </Target>
+
+  <!-- Writes the SBOMs next to each .msi that the build produced -->
+  <Target Name="SbomMarkGenerateMsi"
+          AfterTargets="Build"
+          DependsOnTargets="_SbomMarkMsiPrepare;_SbomMarkMsiFindInstallers"
+          Condition="'$(SbomMarkEnabled)' == 'true' and '$(GenerateSBOM)' != 'false' and '$(MSBuildProjectExtension)' == '.wixproj' and '$(OutputType)' == 'Package'"
+          Inputs="@(_SbomMarkMsi);$(_SbomMarkMsiSettingsFile);$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)"
+          Outputs="@(_SbomMarkMsiOutput)">
+    <SbomMarkTask ToolDllPath="$(_SbomMarkToolAssembly)"
+                  Msi="%(_SbomMarkMsi.FullPath)"
+                  FallbackFolder="$(_SbomMarkMsiPayload)"
+                  SubjectName="$(_SbomMarkMsiName)"
+                  SubjectVersion="$(_SbomMarkMsiVersion)"
+                  SettingsFile="$(_SbomMarkMsiSettingsFile)"
+                  SidecarDirectory="%(_SbomMarkMsi.RootDir)%(_SbomMarkMsi.Directory)"
+                  Condition="'$(_SbomMarkMsiSkip)' != 'true'" />
+  </Target>
+
+  <!--
+    Resolves the subject and the payload, writes the settings file and lists the installers. The settings are those of
+    the package hook without the options that describe a package.
+  -->
+  <Target Name="_SbomMarkMsiPrepare">
+    <PropertyGroup>
+      <_SbomMarkMsiWorkDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'sbommark'))</_SbomMarkMsiWorkDir>
+      <_SbomMarkMsiSettingsFile>$(_SbomMarkMsiWorkDir)settings.rsp</_SbomMarkMsiSettingsFile>
+      <_SbomMarkMsiPayloadSbomDirectory>$(_SbomMarkMsiWorkDir)payload</_SbomMarkMsiPayloadSbomDirectory>
+      <_SbomMarkMsiName>$(SbomMarkMsiName)</_SbomMarkMsiName>
+      <_SbomMarkMsiName Condition="'$(_SbomMarkMsiName)' == ''">$(OutputName)</_SbomMarkMsiName>
+      <_SbomMarkMsiName Condition="'$(_SbomMarkMsiName)' == ''">$(MSBuildProjectName)</_SbomMarkMsiName>
+      <_SbomMarkMsiVersion>$(SbomMarkMsiVersion)</_SbomMarkMsiVersion>
+      <_SbomMarkMsiVersion Condition="'$(_SbomMarkMsiVersion)' == ''">$(Version)</_SbomMarkMsiVersion>
+      <_SbomMarkMsiPayload Condition="'$(SbomMarkMsiPayloadDirectory)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkMsiPayloadDirectory)'))</_SbomMarkMsiPayload>
+      <_SbomMarkMsiDecorationFile Condition="'$(SbomMarkDecorationFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkDecorationFile)'))</_SbomMarkMsiDecorationFile>
+      <_SbomMarkMsiDecorationVariables>$(SbomMarkDecorationVariables);@(SbomMarkDecorationVariable->'%(Identity)=%(Value)')</_SbomMarkMsiDecorationVariables>
+      <_SbomMarkMsiSkip>false</_SbomMarkMsiSkip>
+      <_SbomMarkMsiSkip Condition="!$([MSBuild]::IsOSPlatform('Windows')) and '$(_SbomMarkMsiPayload)' == ''">true</_SbomMarkMsiSkip>
+    </PropertyGroup>
+
+    <Error Code="SBM5013"
+           Text="The installer SBOM of '$(MSBuildProjectName)' needs a subject version: set SbomMarkMsiVersion or Version."
+           Condition="'$(_SbomMarkMsiVersion)' == ''" />
+    <Error Code="SBM5013"
+           Text="SbomMarkMsiInstallSboms is true but '$(MSBuildProjectName)' names no payload folder: set SbomMarkMsiPayloadDirectory to the folder that the installer harvests its files from."
+           Condition="'$(SbomMarkMsiInstallSboms)' == 'true' and '$(_SbomMarkMsiPayload)' == ''" />
+    <Warning Code="SBM5012"
+             Text="No SBOM is written for the installer of '$(MSBuildProjectName)': an administrative image needs Windows, and SbomMarkMsiPayloadDirectory names no payload folder to describe instead."
+             Condition="'$(_SbomMarkMsiSkip)' == 'true'" />
+
+    <SbomMarkWriteSettings SettingsFile="$(_SbomMarkMsiSettingsFile)"
+                           Formats="$(SbomMarkFormats)"
+                           Supplier="$(SbomMarkSupplier)"
+                           Author="$(SbomMarkAuthor)"
+                           AuthorUrl="$(SbomMarkAuthorUrl)"
+                           AuthorEmail="$(SbomMarkAuthorEmail)"
+                           ManufacturerUrl="$(SbomMarkManufacturerUrl)"
+                           SubjectKind="$(SbomMarkMsiSubjectKind)"
+                           Timestamp="$(SbomMarkTimestamp)"
+                           DeterministicTimestamp="$(DeterministicTimestamp)"
+                           NamespaceBase="$(SbomMarkNamespaceBaseUri)"
+                           RandomIdentity="$(SbomMarkRandomIdentity)"
+                           IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
+                           ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
+                           Conformance="$(SbomMarkConformance)"
+                           DecorationFile="$(_SbomMarkMsiDecorationFile)"
+                           DecorationVariables="$(_SbomMarkMsiDecorationVariables)" />
+
+    <ItemGroup>
+      <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiPayload)\**" Condition="'$(_SbomMarkMsiPayload)' != ''" />
+      <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiDecorationFile)" Condition="'$(_SbomMarkMsiDecorationFile)' != '' and Exists('$(_SbomMarkMsiDecorationFile)')" />
+      <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).cdx.json"
+                               Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
+      <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).spdx.json"
+                               Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Lists the installers that the build produced; the target path is known only once the build has run -->
+  <Target Name="_SbomMarkMsiFindInstallers">
+    <ItemGroup>
+      <_SbomMarkMsiCandidate Include="$(TargetPath)" />
+      <_SbomMarkMsi Include="@(_SbomMarkMsiCandidate)" Condition="'%(Extension)' == '.msi' and Exists('%(FullPath)')" />
+      <_SbomMarkMsiOutput Include="@(_SbomMarkMsi->'%(RootDir)%(Directory)%(Filename).cdx.json')"
+                          Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
+      <_SbomMarkMsiOutput Include="@(_SbomMarkMsi->'%(RootDir)%(Directory)%(Filename).spdx.json')"
+                          Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+    </ItemGroup>
+  </Target>
 </Project>

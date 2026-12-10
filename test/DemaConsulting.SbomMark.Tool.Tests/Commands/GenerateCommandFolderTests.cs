@@ -83,8 +83,8 @@ public class GenerateCommandFolderTests
         var publish = PublishFolder(folder);
         var fixture = GenerationFixture.Create(folder.Path);
 
-        AssertRejected(folder, "--nupkg and --folder cannot be combined", "generate", "--folder", publish, "--nupkg", fixture.Package);
-        AssertRejected(folder, "generate requires --nupkg <file> or --folder <dir>", "generate");
+        AssertRejected(folder, "--nupkg, --folder and --msi cannot be combined", "generate", "--folder", publish, "--nupkg", fixture.Package);
+        AssertRejected(folder, "generate requires --nupkg <file>, --folder <dir> or --msi <file>", "generate");
         AssertRejected(folder, "--folder requires --subject-name", "generate", "--folder", publish, "--subject-name", "MyApp");
         AssertRejected(folder, "--embed applies only with --nupkg", [.. FolderArguments(publish), "--embed"]);
         AssertRejected(folder, "--assets applies only with --nupkg", [.. FolderArguments(publish), "--assets", fixture.AssetsArgument]);

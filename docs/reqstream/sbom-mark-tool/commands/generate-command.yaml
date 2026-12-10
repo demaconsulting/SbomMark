@@ -112,3 +112,23 @@ sections:
                   - GenerateCommand_Run_Folder_WritesSbomsOfDepsFile
                   - GenerateCommand_Run_FolderOptionMisuse_Rejected
                   - GenerateCommand_Run_MissingFolder_ErrorSbm3007
+
+              - id: SbomMarkTool-GenerateCommand-Msi
+                title: >-
+                  The GenerateCommand class shall, with --msi, --subject-name and --subject-version, describe the
+                  administrative image of the MSI (made with msiexec /a, which extracts the files without a user
+                  interface or an installation) and write one SBOM file per requested format named after the MSI,
+                  describe the folder of --fallback-folder instead, labeled as fallback evidence, when no image can be
+                  made, describe the folder of --folder with --msi-payload as the payload that is bound into an
+                  installer, and shall reject --msi together with another input, a missing subject, the options of a
+                  package and an unreadable MSI without a fallback folder.
+                justification: |
+                  The MSBuild extension runs this command for WiX projects. The hashes of an installer SBOM must be
+                  those of the bytes that the installer installs, so the files come from the administrative image, and
+                  any other evidence must say what it is (decision D8 and the roadmap of PR 10).
+                tests:
+                  - GenerateCommand_Run_MsiPayload_LabelsPayloadEvidence
+                  - GenerateCommand_Run_MsiUnreadable_UsesFallbackFolder
+                  - GenerateCommand_Run_MsiUnreadableWithoutFallback_Fails
+                  - GenerateCommand_Run_MsiMissing_Fails
+                  - GenerateCommand_Run_MsiOptionMisuse_Rejected

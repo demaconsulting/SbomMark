@@ -14,8 +14,9 @@ sections:
             title: >-
               The SbomMarkTask class shall run the bundled tool through the dotnet host with the generate command, the
               package, the embedding, the assets bindings, the sidecar, report and notices files, the settings file and
-              the MSBuild diagnostic format, log the coded output of the tool as MSBuild warnings and errors, and
-              report a missing dotnet host as SBM5004 and a failed tool as SBM5005.
+              the MSBuild diagnostic format (or, for an installer, the MSI or its payload folder and the subject), log
+              the coded output of the tool as MSBuild warnings and errors, and report a missing dotnet host as SBM5004
+              and a failed tool as SBM5005.
             justification: |
               Running the tool out of process keeps System.Text.Json and the other assemblies of the core library out
               of Visual Studio's MSBuild (decision D9). The tool prints its diagnostics in the canonical format, so
@@ -23,6 +24,9 @@ sections:
             tests:
               - SbomMarkTask_BuildToolArguments_AllInputsSet_GeneratesEmbedCommand
               - SbomMarkTask_BuildToolArguments_OnlyRequiredInputs_OmitsOptionalOptions
+              - SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand
+              - SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand
+              - SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005
               - SbomMarkTask_Quote_Argument_QuotedWhenNeeded
               - SbomMarkTask_GenerateCommandLine_PathsWithBlanks_Quoted
               - SbomMarkTask_Execute_HostMissing_ErrorSbm5004

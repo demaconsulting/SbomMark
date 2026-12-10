@@ -341,6 +341,27 @@ that contributes it. A binary that no component accounts for is reported (`SBM30
 supplier, so add them with `--decoration`. Links in the folder are not followed. The files are named
 `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`.
 
+# SBOMs of an Installer
+
+`sbommark generate --msi <file>` describes a Windows Installer package. The tool makes the administrative image of the
+installer with `msiexec /a`, which extracts the files into a temporary folder: no user interface, nothing is
+installed or registered, no elevation is needed. It is not a sandbox: an MSI can carry custom actions in its
+administrative sequence, which run with your rights, so give the tool only an installer that you built or trust. The
+files of the image are the bytes that the installer installs, so the hashes of the SBOM are those:
+
+```bash
+sbommark generate --msi bin/Release/MyApp.msi --subject-name MyApp --subject-version 1.2.3 \
+  --supplier "My Company" --output bin/Release
+```
+
+The components come from the `*.deps.json` files that the installer installs, the runtime packs of a self-contained
+application among them. The files are named after the installer, `MyApp.cdx.json` and `MyApp.spdx.json`, and their
+paths are those of the administrative image (`PFiles64/MyApp/...`). Only Windows can make the image. Elsewhere, or when
+`msiexec` fails, `--fallback-folder <dir>` names the payload that the installer was built from and the tool describes
+that folder; the SBOM then says in its creation context that its hashes are **fallback evidence**, not verified
+against the installed bytes (`SBM3022`). `--folder <dir> --msi-payload` describes a payload before the installer is
+built, to produce SBOMs that the installer carries itself (`SBM3023`).
+
 # Checking an SBOM
 
 `sbommark check <sbom|nupkg>` checks an SBOM against conformance profiles and a license policy. The input is an SBOM
@@ -477,6 +498,36 @@ Projects of one repository that bundle each other (a tool that ships an internal
 example) list the published ones in `SbomMarkPublishedProjects`: a bundled project that is published keeps its package
 identity in the SBOM of the tool, an internal one becomes a first-party component, and every shipped binary is recorded
 under the component that brought it.
+
+## WiX Installers
+
+A WiX project (`WixToolset.Sdk`, version 5 or 6) that references the package gets SBOMs next to the `.msi` that it
+builds, written after the MSI is bound from its administrative image (see *SBOMs of an Installer*):
+
+```xml
+<PropertyGroup>
+  <SbomMarkMsiVersion>1.2.3</SbomMarkMsiVersion>
+  <SbomMarkMsiPayloadDirectory>$(PublishDir)</SbomMarkMsiPayloadDirectory>
+  <SbomMarkSupplier>My Company</SbomMarkSupplier>
+</PropertyGroup>
+<ItemGroup>
+  <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="..." PrivateAssets="all" />
+</ItemGroup>
+```
+
+- `SbomMarkMsiName` (default: `OutputName`) and `SbomMarkMsiVersion` (default: `Version`) name the subject; a missing
+  version is `SBM5013`
+- `SbomMarkMsiPayloadDirectory` (default: none): the folder that the installer harvests its files from; the stand-in
+  for the administrative image where none can be made (fallback evidence, `SBM3022`). Without it, a build on another
+  operating system than Windows writes no SBOM and warns (`SBM5012`)
+- `SbomMarkMsiInstallSboms` (default: `false`): also writes SBOMs of the payload before the installer is bound and
+  defines `SbomMarkSbomDirectory` for the WiX source, which includes them with
+  `<Files Include="$(var.SbomMarkSbomDirectory)\*" />` into a folder such as `_manifest`. They describe the payload
+  files that the installer is built to install and cannot list themselves; the SBOMs next to the MSI are the authority
+- `SbomMarkMsiSubjectKind` (default: `application`); the other `SbomMark*` properties of the package hook (formats,
+  supplier, timestamp, decoration, conformance) apply too
+
+Sign the MSI after the build. A build of an installer needs the .NET 10 runtime for the tool, as a package build does.
 
 ## Migrating from Microsoft.Sbom.Targets
 

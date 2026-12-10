@@ -372,6 +372,90 @@ public class FolderEngineTests
 #endif
 
     /// <summary>
+    ///     Proves that the administrative image of an installer gets the identity of an MSI (decision D8) and a creation
+    ///     context that says that the hashes are those of the installed bytes, without the fallback warning.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_InstalledBytes_HasMsiIdentityAndInstalledContext()
+    {
+        // Arrange
+        using var fixture = new FolderFixture();
+
+        // Act
+        var result = SbomGenerator.Generate(fixture.Options(SbomInstallerEvidence.InstalledBytes));
+
+        // Assert: the identity is that of an MSI, which is not that of a folder of the same name and version
+        var cyclonedx = Save(result.Document, SbomFormat.CycloneDx);
+        using var json = JsonDocument.Parse(cyclonedx);
+        var expected = "urn:uuid:" + Uuid5.Create(
+            SbomIdentity.Namespace,
+            SbomIdentity.DerivationName(ArtifactType.Msi, "MyApp", "1.2.3"));
+        Assert.Equal(expected, json.RootElement.GetProperty("serialNumber").GetString());
+        var folderSerial = "urn:uuid:" + Uuid5.Create(
+            SbomIdentity.Namespace,
+            SbomIdentity.DerivationName(ArtifactType.Folder, "MyApp", "1.2.3"));
+        Assert.NotEqual(folderSerial, expected);
+
+        // Assert: the context states the evidence, in both formats, and no warning calls it a fallback
+        Assert.Contains("administrative install", Encoding.UTF8.GetString(cyclonedx), StringComparison.Ordinal);
+        Assert.Contains("those of the installed bytes", Encoding.UTF8.GetString(Save(result.Document, SbomFormat.Spdx)), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3022");
+    }
+
+    /// <summary>
+    ///     Proves that the payload that is bound into an installer is labeled as such, with the message SBM3023 and not
+    ///     the warning of a fallback.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_PayloadFolder_LabelsPayloadEvidence()
+    {
+        // Arrange
+        using var fixture = new FolderFixture();
+
+        // Act
+        var result = SbomGenerator.Generate(fixture.Options(SbomInstallerEvidence.PayloadFolder));
+
+        // Assert
+        var info = Assert.Single(result.Diagnostics, d => d.Code == "SBM3023");
+        Assert.Equal(SbomSeverity.Info, info.Severity);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3022");
+        Assert.Contains("bound into the installer", Encoding.UTF8.GetString(Save(result.Document, SbomFormat.CycloneDx)), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the payload that stands in for an administrative image is labeled as fallback evidence in the
+    ///     document and with the warning SBM3022.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence()
+    {
+        // Arrange
+        using var fixture = new FolderFixture();
+
+        // Act
+        var result = SbomGenerator.Generate(fixture.Options(SbomInstallerEvidence.FallbackFolder));
+
+        // Assert
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == "SBM3022");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        var text = Encoding.UTF8.GetString(Save(result.Document, SbomFormat.CycloneDx));
+        Assert.Contains("fallback evidence", text, StringComparison.Ordinal);
+        Assert.Contains("not verified against the installed bytes", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an installer evidence that is not one of the defined values is rejected, so that no document has
+    ///     the identity of an MSI with the evidence of a plain folder.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_UndefinedInstallerEvidence_Rejected()
+    {
+        using var fixture = new FolderFixture();
+
+        Assert.Throws<ArgumentException>(() => SbomGenerator.Generate(fixture.Options((SbomInstallerEvidence)99)));
+    }
+
+    /// <summary>
     ///     Generates with options that must fail and returns the first error code.
     /// </summary>
     /// <param name="options">The options.</param>
