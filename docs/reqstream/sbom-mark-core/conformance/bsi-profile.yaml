@@ -32,6 +32,8 @@ sections:
                   - BsiProfile_SourceUri_OnlyWhenHomePageIsSourceHost_Reported
                   - BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack
                   - BsiProfile_CompiledProject_WithoutPackageUrl_IsNotReportedBySbm7215
+                  - BsiProfile_LoadedDocument_ClaimingCompiledProvenance_IsStillReportedBySbm7215
+                  - BsiProfile_LoadedDocument_EarlierPropertySpellingAndExtendedReference_Preserved
                   - BsiProfile_LoadedCycloneDx_WithVulnerabilities_ReportsSbm7211
 
               - id: SbomMarkCore-BsiProfile-Format

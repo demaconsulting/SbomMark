@@ -165,8 +165,9 @@ Interpretations, flagged for the owner's review:
    URL (for a feed other than nuget.org, where no URL can be derived offline) is therefore flagged, and a decoration
    can supply the URL.
 4. SBM7214 and SBM7215: the original license and the other unique identifier are taken as existing for every
-   component, because a package has both. A project that the build compiled has no package identity (D28), so it is
-   not asked for a package URL.
+   component, because a package has both. A project that the build compiled has no package identity (D28), so a
+   generated model does not ask it for a package URL; a loaded document is never exempt, because its properties are
+   not trusted.
 5. SBM7216: the SBOM URI is the serial number. A generated document always gets one (D8); a loaded document is flagged
    when its source has none.
 6. Files need no distribution URI and are not examined: they are payload of their container, and the writer gives them

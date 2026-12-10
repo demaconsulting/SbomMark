@@ -30,7 +30,7 @@ model. Each rule cites its clause of the guideline as `BSI TR-03183-2 v2.1.0, {s
 | SBM7212 | 5.2.4 | no source repository is recorded, while the home page is on a source hosting site |
 | SBM7213 | 5.2.4 | a component has a SHA-512 but its distribution reference has no URL |
 | SBM7214 | 5.2.4 | a component has no declared (original) license expression |
-| SBM7215 | 5.2.4 | a component has neither a package URL nor a CPE, and is not a project that the build compiled |
+| SBM7215 | 5.2.4 | a component has no package URL and no CPE, and is no compiled project (generated model) |
 | SBM7216 | 5.2.3 | a loaded CycloneDX document has no serial number (the SBOM URI) |
 
 `RulesFor` returns only the format rule (SBM7210) for a model whose source is SPDX, because BSI requires SPDX 3.0.1 or

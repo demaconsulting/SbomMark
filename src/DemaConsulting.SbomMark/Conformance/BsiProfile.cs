@@ -55,7 +55,7 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         repository is recorded, the deployable URI (SBM7213) for every component with a SHA-512 of its deployable
 ///         form, because the hash comes from the downloaded package, the original license (SBM7214) and the other
 ///         unique identifier (SBM7215) for every component, except that a first-party project that this build compiled
-///         has no package identity (decision D28), and the SBOM URI (SBM7216) for every loaded document, because a
+///         has no package identity (decision D28), which only a generated model can claim, and the SBOM URI (SBM7216) for every loaded document, because a
 ///         generated document always gets one (decision D8); (3) files are payload of their container, carry what the
 ///         writer inherits, and are not examined; (4) the subject of a generated document is exempt from SBM7208 and
 ///         SBM7213, because its hash and address cannot exist before the package does (decision D19:
@@ -172,7 +172,8 @@ internal static class BsiProfile
         ConformanceRule.ForComponents(
             "SBM7215",
             AdditionalFields + " (Other unique identifiers)",
-            (_, component) => RuleText.IsBlank(component.Purl) && RuleText.IsBlank(component.Cpe) && !IsCompiledProject(component)),
+            (model, component) => RuleText.IsBlank(component.Purl) && RuleText.IsBlank(component.Cpe) &&
+                                   !IsExemptProject(model, component)),
         ConformanceRule.ForDocument(
             "SBM7216",
             AdditionalSbomFields + " (SBOM-URI)",
@@ -227,12 +228,18 @@ internal static class BsiProfile
         component.Distribution?.Hashes[HashAlgorithmId.Sha512] ?? component.Hashes[HashAlgorithmId.Sha512];
 
     /// <summary>
-    ///     Checks whether a component is a first-party project that the build compiled, which has no package identity
+    ///     Checks whether a component is a first-party project that this build compiled, which has no package identity
     ///     (decision D28) and therefore no package URL.
     /// </summary>
+    /// <remarks>
+    ///     Only a generated model is trusted for the provenance property: a loaded document can carry any property, so
+    ///     there it never exempts a component.
+    /// </remarks>
+    /// <param name="model">The model.</param>
     /// <param name="component">The component.</param>
-    /// <returns>True for a component with the provenance <c>built-from-source</c>.</returns>
-    private static bool IsCompiledProject(Component component) =>
+    /// <returns>True for a component of a generated model with the provenance <c>built-from-source</c>.</returns>
+    private static bool IsExemptProject(SbomModel model, Component component) =>
+        model.Origin == ModelOrigin.Generated &&
         component.Properties.TryGetValue(GenerationProperties.Provenance, out var provenance) &&
         string.Equals(provenance, GenerationProperties.BuiltFromSource, StringComparison.Ordinal);
 

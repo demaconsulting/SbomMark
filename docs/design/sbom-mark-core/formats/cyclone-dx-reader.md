@@ -99,7 +99,8 @@ Each item names the CycloneDX data and the model field that receives it:
 - `bsi:component:filename`: `FileName`.
 - `bsi:component:executable`, `archive`, `structured`: `Classification` (true for `executable`, `archive` and
   `structured`).
-- `bsi:component:effectiveLicense`: not read; it is derived from the concluded license on write.
+- `bsi:component:effectiveLicense`: not read; it is derived from the concluded license on write. The earlier spelling
+  of the name is read and ignored in the same way, so a re-saved document has only the spelling of the guideline.
 - `sbommark:kind`: `Kind` = `Archive` for `archive`, else `Other`.
 - `sbommark:supplierSource`, `sbommark:supplierKind`: `Supplier.Source`, `Supplier.Kind` (when there is a supplier).
 - `sbommark:licenseProvenance`: `ConcludedProvenance`.

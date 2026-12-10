@@ -90,7 +90,8 @@ Each item names the model data and the CycloneDX 1.6 field that receives it:
 - `Distribution` without a URL: its hashes are added to `hashes` (values already present are kept).
 - `SourceRepository`, `Homepage`: `externalReferences[{type: vcs}]` and
   `externalReferences[{type: source-distribution}]` for the repository (BSI maps the source code URI to the latter), and
-  `externalReferences[{type: website}]`. A restored reference that repeats a written one is not written twice.
+  `externalReferences[{type: website}]`. A restored reference that repeats the written `source-distribution` reference
+  is not written twice.
 - `FileName`: `bsi:component:filename`.
 - `Classification`: `bsi:component:executable` (`executable` or `non-executable`), `bsi:component:archive` (`archive` or
   `no archive`), `bsi:component:structured` (`structured` or `unstructured`); only the known values are written.

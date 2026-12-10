@@ -775,8 +775,8 @@ internal static class CycloneDxReader
                     case PropertyNames.BsiFilename:
                         component.FileName = value;
                         break;
-                    case PropertyNames.BsiEffectiveLicense:
-                        // Derived from the concluded license on write
+                    case PropertyNames.BsiEffectiveLicense or PropertyNames.BsiEffectiveLicenseEarlier:
+                        // Derived from the concluded license on write; the earlier spelling is upgraded by that
                         break;
                     case PropertyNames.Kind:
                         component.Kind = value == "archive" ? ComponentKind.Archive : ComponentKind.Other;

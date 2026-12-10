@@ -275,6 +275,73 @@ public class BsiProfileTests
     }
 
     /// <summary>
+    ///     Proves that a loaded document cannot claim the compiled-project exemption of SBM7215 with a property, because
+    ///     only a generated model is trusted for the provenance.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_LoadedDocument_ClaimingCompiledProvenance_IsStillReportedBySbm7215()
+    {
+        // Arrange: a document whose component has no identifier but claims the provenance of a compiled project
+        var model = ConformanceFixtures.ConformantModel();
+        ConformanceFixtures.AddDependency(model, "Claiming.Project", c =>
+        {
+            c.Purl = null;
+            c.Properties[GenerationProperties.Provenance] = GenerationProperties.BuiltFromSource;
+        }, true, true);
+        var loaded = Load(Save(Document(model), SbomFormat.CycloneDx).Bytes);
+
+        // Act: check BSI
+        var findings = loaded.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Bsi] });
+
+        // Assert: the claim does not exempt the component
+        var finding = Assert.Single(findings);
+        Assert.Equal("SBM7215", finding.Code);
+        Assert.Contains("Claiming.Project", finding.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the earlier spelling of the effective license property is upgraded when a document is loaded and
+    ///     saved, and that a reference with members of its own is kept next to the written source-distribution one.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_LoadedDocument_EarlierPropertySpellingAndExtendedReference_Preserved()
+    {
+        // Arrange: the saved sample with the earlier spelling and a source-distribution reference with an extension member
+        var root = JsonNode.Parse(Save(Document(ConformanceFixtures.ConformantModel()), SbomFormat.CycloneDx).Bytes)!.AsObject();
+        var dependency = root["components"]!.AsArray()
+            .Select(c => c!.AsObject())
+            .First(c => c["name"]!.GetValue<string>() == "Good.Dependency");
+        var repository = dependency["externalReferences"]!.AsArray()
+            .First(r => r!["type"]!.GetValue<string>() == "vcs")!["url"]!.GetValue<string>();
+        var effective = dependency["properties"]!.AsArray()
+            .Select(p => p!.AsObject())
+            .First(p => p["name"]!.GetValue<string>() == "bsi:component:effectiveLicense");
+        effective["name"] = "bsi:component:effectiveLicence";
+        dependency["externalReferences"]!.AsArray().Add(new JsonObject
+        {
+            ["type"] = "source-distribution",
+            ["url"] = repository,
+            ["x-note"] = "kept",
+        });
+
+        // Act: load and save the document
+        var saved = Encoding.UTF8.GetString(Save(Load(Encoding.UTF8.GetBytes(root.ToJsonString())), SbomFormat.CycloneDx).Bytes);
+
+        // Assert: one property with the spelling of the guideline, and both source-distribution references
+        Assert.Contains("bsi:component:effectiveLicense", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("bsi:component:effectiveLicence", saved, StringComparison.Ordinal);
+        var savedDependency = JsonNode.Parse(saved)!["components"]!.AsArray()
+            .Select(c => c!.AsObject())
+            .First(c => c["name"]!.GetValue<string>() == "Good.Dependency");
+        var distributions = savedDependency["externalReferences"]!.AsArray()
+            .Where(r => r!["type"]!.GetValue<string>() == "source-distribution")
+            .Select(r => r!.AsObject())
+            .ToList();
+        Assert.Equal(2, distributions.Count);
+        Assert.Contains(distributions, r => r["x-note"]?.GetValue<string>() == "kept");
+    }
+
+    /// <summary>
     ///     Proves that the source URI is reported only when the home page is on a source hosting site and no
     ///     repository is recorded.
     /// </summary>

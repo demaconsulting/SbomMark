@@ -24,10 +24,11 @@ N/A - standard test environment.
 - Vulnerability data in a loaded CycloneDX document gives SBM7211 with its count.
 - The subject of a generated document without a hash is exempt from SBM7208, and the subject of a loaded document is
   not.
-- A project that the build compiled is not reported by SBM7215 for its missing package URL, and another component
-  without an identifier is.
+- A project that the build compiled is not reported by SBM7215 for its missing package URL in a generated model, a
+  loaded document cannot claim that exemption, and another component without an identifier is reported.
 - The source URI is written as a `source-distribution` reference, and a document that has only that reference is read
-  with its source repository.
+  with its source repository. The earlier spelling of the effective license property is replaced on save, and a
+  reference with members of its own is not lost.
 
 #### Test Scenarios
 
@@ -70,6 +71,16 @@ passes SBM7212, and one with a GitHub home page and no repository is reported. T
 **BsiProfile_CompiledProject_WithoutPackageUrl_IsNotReportedBySbm7215**: A compiled first-party project without a
 package URL is not reported by SBM7215, while a component without any identifier is. This scenario is tested by
 `BsiProfile_CompiledProject_WithoutPackageUrl_IsNotReportedBySbm7215`.
+
+**BsiProfile_LoadedDocument_ClaimingCompiledProvenance_IsStillReportedBySbm7215**: A saved and loaded document whose
+component has no identifier but carries the provenance `built-from-source` is still reported by SBM7215, because only
+a generated model is trusted for that property. This scenario is tested by
+`BsiProfile_LoadedDocument_ClaimingCompiledProvenance_IsStillReportedBySbm7215`.
+
+**BsiProfile_LoadedDocument_EarlierPropertySpellingAndExtendedReference_Preserved**: A document with the earlier
+spelling of the effective license property and a second `source-distribution` reference that has a member of its own is
+loaded and saved; the output has only the spelling of the guideline, and both `source-distribution` references. This
+scenario is tested by `BsiProfile_LoadedDocument_EarlierPropertySpellingAndExtendedReference_Preserved`.
 
 **BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack**: The conformant sample is saved as CycloneDX, and a
 component has a `source-distribution` reference with its repository address. After the `vcs` reference is removed, the

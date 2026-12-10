@@ -680,15 +680,17 @@ internal static class CycloneDxWriter
     }
 
     /// <summary>
-    ///     Removes a plain reference (no hashes and no comment) that repeats an earlier one of the same type and address.
+    ///     Removes the source-distribution reference that the writer adds when a restored one repeats it.
     /// </summary>
     /// <param name="references">The references.</param>
     /// <returns>The references without repeats, in their order.</returns>
     private static List<CdxExternalReference> WithoutRepeats(List<CdxExternalReference> references)
     {
-        var seen = new HashSet<(string?, string?)>();
+        // Only the source-distribution reference that the writer adds can repeat a restored one; any other reference,
+        // and a reference with hashes, a comment or members that the type does not declare, is kept as it is
+        var seen = new HashSet<string?>();
         return references
-            .Where(r => r.Hashes != null || r.Comment != null || seen.Add((r.Type, r.Url)))
+            .Where(r => r.Type != "source-distribution" || r.Hashes != null || r.Comment != null || r.Extensions != null || seen.Add(r.Url))
             .ToList();
     }
 
