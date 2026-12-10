@@ -29,13 +29,18 @@ namespace DemaConsulting.SbomMark;
 ///     and for folders of files from their <c>*.deps.json</c> files, without network access.
 /// </summary>
 /// <remarks>
-///     Identical inputs and an identical timestamp give a byte-identical document. Stateless and thread-safe.
+///     Identical inputs and an identical timestamp give a byte-identical document (set
+///     <see cref="SbomGenerationOptions.Timestamp"/>; without it the current time is used). Stateless and
+///     thread-safe.
 ///     A package SBOM needs the <c>.nupkg</c> the build produced and at least one <c>project.assets.json</c> file
 ///     bound to the target frameworks of the package (see <see cref="SbomAssetsBinding"/>); the package identity
-///     comes from the nuspec inside the package. A folder SBOM (see
+///     comes from the nuspec inside the package. The remarks of <see cref="SbomGenerationOptions"/> explain how to
+///     get the assets file, what is read from the package folders, and how to describe a package that you did not
+///     build. A folder SBOM (see
 ///     <see cref="SbomGenerationOptions.PayloadDirectory"/>) is described from the <c>*.deps.json</c> files of the
-///     folder. Warnings and information are returned in <see cref="SbomGenerationResult.Diagnostics"/>; a missing or
-///     invalid input throws an <see cref="SbomException"/> instead.
+///     folder. Warnings and information are returned in <see cref="SbomGenerationResult.Diagnostics"/>, including
+///     the conformance warnings of <see cref="SbomGenerationOptions.ConformanceProfiles"/> (on by default); a
+///     missing or invalid input throws an <see cref="SbomException"/> instead.
 /// </remarks>
 /// <example>
 ///     Generate the SBOM of a package, save it in both formats and list the warnings.
@@ -63,6 +68,18 @@ namespace DemaConsulting.SbomMark;
 ///     PayloadDirectory = "publish",
 ///     SubjectName = "MyApp",
 ///     SubjectVersion = "1.0.0",
+/// });
+/// </code>
+///     Describe a package that you did not build: restore a throwaway project that references it
+///     (<c>dotnet new classlib -o probe</c> and <c>dotnet add probe package Some.Package --version 1.2.3</c>), bind
+///     its assets file, and fix the timestamp for reproducible output.
+///     <code language="csharp">
+/// var third = SbomGenerator.Generate(new SbomGenerationOptions
+/// {
+///     PackagePath = "some.package.1.2.3.nupkg",
+///     Assets = [new SbomAssetsBinding { Path = "probe/obj/project.assets.json", TargetFrameworks = ["net10.0"] }],
+///     Timestamp = "2026-01-02T03:04:05Z",
+///     ConformanceProfiles = [],
 /// });
 /// </code>
 /// </example>

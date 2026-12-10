@@ -27,7 +27,8 @@ namespace DemaConsulting.SbomMark;
 /// <remarks>
 ///     The exception carries the coded findings that explain the failure (at least one, with error severity), so
 ///     callers report the same codes whether an operation fails or returns diagnostics. The message is the formatted
-///     first diagnostic.
+///     first diagnostic only, so read <see cref="Diagnostics"/> to see every error (for example a generation with
+///     no package and no assets file reports both SBM3001 and SBM3007); they are ordered by code.
 /// </remarks>
 /// <example>
 ///     Catch the failure of an operation and report its codes.

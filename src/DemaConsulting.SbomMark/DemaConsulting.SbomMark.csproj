@@ -98,7 +98,9 @@ foreach (var component in document.Components)
 }
 ```
 
-Where to start: `SbomGenerator` (generate an SBOM from a package or a folder), `SbomDocument` (load, view, check, decorate, save and report on an SBOM), `NupkgSbom` (embed, read, verify and extract the SBOMs of a package) and `SbomDiagnostic` (the coded findings that every operation returns or throws).</ApiMarkLibraryDescription>
+Notes: an operation that cannot produce a result throws `SbomException`; `SbomDocument.Check` and `NupkgSbom.Verify` return their findings, which can have error severity, so test `SbomDiagnostic.Severity`. Set `SbomGenerationOptions.Timestamp` for byte-identical output (the default is the current time). A document cannot be constructed directly: load one, generate one, or read the embedded one, and change it only with a decoration (`SbomDecoration`, a YAML file described on its page).
+
+Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; the `SbomGenerationOptions` page explains the assets file and package folders), `SbomDocument` (load, view, check, decorate, save and report on an SBOM), `NupkgSbom` (embed, read, verify and extract the SBOMs of a package), `SbomDecoration` (the decoration file format) and `SbomDiagnostic` (the coded findings, with the code catalogue).</ApiMarkLibraryDescription>
     <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
   </PropertyGroup>

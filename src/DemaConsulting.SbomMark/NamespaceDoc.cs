@@ -54,11 +54,24 @@ namespace DemaConsulting.SbomMark;
 ///         Errors and findings: an operation that cannot produce a result throws an <see cref="SbomException"/>; one
 ///         that can returns its warnings and information as <see cref="SbomDiagnostic"/> objects. Both carry the same
 ///         codes (<c>SBM</c> plus four digits), each with one fixed severity (<see cref="SbomSeverity"/>), so a caller
-///         can filter by code. The options types are immutable, with <c>init</c>-only members and useful defaults.
+///         can filter by code. The exceptions to "returned means not an error" are <see cref="SbomDocument.Check"/>
+///         and <see cref="NupkgSbom.Verify(string)"/>: their purpose is to report problems, so the findings they
+///         return can have error severity (the license policy SBM7301 to SBM7303, and SBM6001 to SBM6005), and the
+///         caller must test <see cref="SbomDiagnostic.Severity"/>. <see cref="SbomDiagnostic"/> lists the code areas
+///         and the codes that callers meet most. The options types are immutable, with <c>init</c>-only members and
+///         useful defaults.
+///     </para>
+///     <para>
+///         Documents cannot be constructed directly: they come from <see cref="SbomDocument.Load(string)"/>,
+///         <see cref="SbomGenerator.Generate"/> or <see cref="NupkgSbom.ReadEmbedded"/>, and the only way to change one
+///         is a decoration (<see cref="SbomDocument.Apply"/>), which is also how an SBOM is created from scratch: a
+///         folder SBOM plus a decoration that adds the components. See <see cref="SbomDecoration"/> for the file
+///         format.
 ///     </para>
 ///     <para>
 ///         Guarantees: no network access is used; identical inputs and an identical timestamp give byte-identical
-///         SBOMs on every operating system; the documents and options are immutable views that are safe to read from
+///         SBOMs on every operating system (set <see cref="SbomGenerationOptions.Timestamp"/>; the default is the
+///         current time); the documents and options are immutable views that are safe to read from
 ///         several threads, except that one <see cref="SbomDocument"/> must not be saved or decorated from several
 ///         threads at once. No SBOM format library type appears in the API.
 ///     </para>

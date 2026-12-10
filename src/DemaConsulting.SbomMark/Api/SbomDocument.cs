@@ -47,9 +47,23 @@ namespace DemaConsulting.SbomMark;
 ///     <para>
 ///         The read-only view is <see cref="Subject"/> (the component the document describes),
 ///         <see cref="Components"/> (every component, each a <see cref="ComponentInfo"/>), <see cref="Authors"/>,
-///         <see cref="Timestamp"/>, <see cref="Format"/> and <see cref="FormatVersion"/>. Operations that find
-///         non-fatal problems return a list of <see cref="SbomDiagnostic"/>; an operation that cannot produce a
-///         result throws an <see cref="SbomException"/> that carries the same coded diagnostics.
+///         <see cref="Timestamp"/>, <see cref="Format"/> and <see cref="FormatVersion"/>. The view is deliberately
+///         small: it does not expose hashes, scopes, files, relationship types or the manufacturer; read the saved
+///         JSON for those. For the error model (which operations throw and which return diagnostics) see
+///         <see cref="SbomDiagnostic"/>.
+///     </para>
+///     <para>
+///         Where documents come from. A document cannot be constructed or edited directly: there is no public
+///         constructor and the view is read-only. You get one from <see cref="Load(string)"/> (any CycloneDX 1.4 to
+///         1.6 or SPDX 2.2 or 2.3 JSON file), from <see cref="SbomGenerationResult.Document"/> after
+///         <see cref="SbomGenerator.Generate"/>, or from <see cref="NupkgSbom.ReadEmbedded"/>. The only supported ways
+///         to change one are <see cref="Apply"/> with an <see cref="SbomDecoration"/> and passing the decoration to
+///         the generator in <see cref="SbomGenerationOptions.Decoration"/>. To create an SBOM for something that no
+///         package describes, generate a folder SBOM
+///         (<see cref="SbomGenerationOptions.PayloadDirectory"/> with <see cref="SbomGenerationOptions.SubjectName"/>
+///         and <see cref="SbomGenerationOptions.SubjectVersion"/>; a folder without <c>*.deps.json</c> files or files
+///         gives the warning SBM3008) and let the decoration add the components, files and relationships. SbomMark
+///         offers no builder API beyond that.
 ///     </para>
 /// </remarks>
 /// <example>
@@ -68,10 +82,24 @@ namespace DemaConsulting.SbomMark;
 ///
 /// foreach (var component in document.Components)
 /// {
-///     Console.WriteLine(component.Name + " " + component.Version + " " + component.License);
+///     Console.WriteLine(component.Name + " " + component.License);
 /// }
 ///
 /// var dropped = document.Save("bom.spdx.json", SbomFormat.Spdx); // what SPDX cannot carry is reported
+/// </code>
+///     Create an SBOM from scratch: describe a folder and add the components with a decoration (see
+///     <see cref="SbomDecoration"/> for the file format).
+///     <code language="csharp">
+/// var result = SbomGenerator.Generate(new SbomGenerationOptions
+/// {
+///     PayloadDirectory = "publish",
+///     SubjectName = "MyApp",
+///     SubjectVersion = "1.0.0",
+///     Supplier = "My Company",
+///     Timestamp = "2026-01-02T03:04:05Z",
+///     Decoration = SbomDecoration.Load("extras.decoration.yaml"),
+/// });
+/// result.Document.Save("MyApp.cdx.json", SbomFormat.CycloneDx);
 /// </code>
 /// </example>
 public sealed class SbomDocument
@@ -121,7 +149,9 @@ public sealed class SbomDocument
     public string? FormatVersion => _model.SourceFormat?.Version;
 
     /// <summary>
-    ///     Gets the creation timestamp (UTC, whole seconds), or null when the document has none.
+    ///     Gets the creation timestamp (UTC, whole seconds), or null when the document has none. For a generated
+    ///     document it is the <see cref="SbomGenerationOptions.Timestamp"/> that was resolved at generation (the
+    ///     current time when none was given); for a loaded document it is the timestamp of the file.
     /// </summary>
     public DateTimeOffset? Timestamp => _model.Timestamp;
 
@@ -171,11 +201,12 @@ public sealed class SbomDocument
     ///     Loads an SBOM from a file, detecting the format from the content.
     /// </summary>
     /// <param name="path">The path of a CycloneDX 1.4 to 1.6 or SPDX 2.2 or 2.3 JSON file.</param>
-    /// <returns>The loaded document.</returns>
+    /// <returns>The loaded document; <see cref="LoadDiagnostics"/> lists what the load repaired.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
     /// <exception cref="SbomException">
-    ///     Thrown with SBM1001 when the file does not exist, SBM1002 when it is not JSON, SBM1003 when it is not an
-    ///     SBOM, SBM1004 when its format or version is unsupported (naming both), and SBM9001 on an internal error.
+    ///     Thrown with SBM1001 when the file does not exist (an empty path or a folder counts as not existing), SBM1002
+    ///     when it is not JSON, SBM1003 when it is not an SBOM, SBM1004 when its format or version is unsupported
+    ///     (naming both), and SBM9001 on an internal error.
     /// </exception>
     public static SbomDocument Load(string path)
     {
@@ -213,8 +244,24 @@ public sealed class SbomDocument
     ///     Saves the document to a stream in a format.
     /// </summary>
     /// <remarks>
-    ///     CycloneDX is written as 1.6 and SPDX as 2.3. Identical documents give byte-identical output on every
-    ///     operating system. The stream is written at its current position and is not closed.
+    ///     <para>
+    ///         CycloneDX is written as 1.6 and SPDX as 2.3. Identical documents give byte-identical output on every
+    ///         operating system. The stream is written at its current position and is not closed.
+    ///     </para>
+    ///     <para>
+    ///         The returned warnings say what the target format cannot carry, one diagnostic per kind with a count:
+    ///         SBM2001 relationship types, SBM2002 relationship comments, SBM2003 declared licenses beyond the one
+    ///         CycloneDX expression, SBM2004 LicenseRef texts inside compound expressions, SBM2005 extra described
+    ///         elements, SBM2006 source data the model does not carry, SBM2007 files with several containers,
+    ///         SBM2008 mixed dependency scopes, SBM2009 hash algorithms, SBM2010 extra originators, SBM2011 files
+    ///         without a SHA-1, SBM2012 file containment of packages written with filesAnalyzed false, SBM2013 extra
+    ///         creating organizations, SBM2014 the creation comment, SBM2015 file types, SBM2016 restored source data
+    ///         whose element is gone, SBM2017 a signature removed because the document was modified, and SBM2018
+    ///         component kinds that SPDX writes as primaryPackagePurpose OTHER. The information diagnostics SBM1103
+    ///         (SPDX 2.2 to 2.3), SBM1105 (CycloneDX 1.4 or 1.5 to 1.6) and SBM1106 (CycloneDX 1.7 to 1.6) appear only
+    ///         when a loaded document is saved in the same format family as it was loaded in; saving it in the other
+    ///         family, or saving a generated document, never returns them.
+    ///     </para>
     /// </remarks>
     /// <param name="stream">The writable stream.</param>
     /// <param name="format">The format to write.</param>
@@ -308,9 +355,18 @@ public sealed class SbomDocument
     /// </summary>
     /// <remarks>
     ///     The notices cover every component that the package redistributes, direct and transitive, with its license
-    ///     and copyright statement and each license text once, and contain no component version. The document is not
+    ///     and copyright statement and each license text once, and contain no component version. There is no
+    ///     direct-or-transitive selector (<see cref="SbomNoticesOptions"/> only sets the title and heading depth); the
+    ///     <see cref="SbomReportOptions"/> of <see cref="WriteDependencyReport"/> do not apply. The document is not
     ///     modified.
     /// </remarks>
+    /// <example>
+    ///     Write the third-party notices with a custom title.
+    ///     <code language="csharp">
+    /// using var writer = new StreamWriter("THIRD-PARTY-NOTICES.md");
+    /// document.WriteThirdPartyNotices(writer, new SbomNoticesOptions { Title = "Third-party notices", Depth = 1 });
+    /// </code>
+    /// </example>
     /// <param name="writer">The writer that receives the Markdown (LF line endings).</param>
     /// <param name="options">The notices options.</param>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
@@ -328,14 +384,22 @@ public sealed class SbomDocument
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         The operations run in a fixed order: components, <c>files</c> globs, overrides, relationships. A
-    ///         concluded license that the decoration sets records the provenance <c>decoration</c>. Applying the same
-    ///         decoration twice gives the same document as applying it once.
+    ///         The file format is described on <see cref="SbomDecoration"/>. The operations run in a fixed order:
+    ///         components, <c>files</c> globs, overrides, relationships. Applying the same decoration twice gives the
+    ///         same document as applying it once.
+    ///     </para>
+    ///     <para>
+    ///         An override <c>license</c> sets the declared license and an override <c>concluded-license</c> sets the
+    ///         concluded license (with the provenance <c>decoration</c>); the two are independent. Because
+    ///         <see cref="ComponentInfo.License"/> reports the concluded license when there is one, an override that
+    ///         sets only <c>license</c> does not change it for a component that already has a concluded license, for
+    ///         example a package whose license a generator concluded; set <c>concluded-license</c> to change it.
     ///     </para>
     ///     <para>
     ///         Applying a decoration to a loaded document is a revision: the document is identified
     ///         as modified when the decoration changed something, and as unchanged when it did not. The read-only
-    ///         view (<see cref="Components"/> and <see cref="Subject"/>) reflects the result.
+    ///         view is rebuilt, so <see cref="Components"/> and <see cref="Subject"/> reflect the result; objects of
+    ///         <see cref="ComponentInfo"/> that you obtained earlier are not updated, so read them again.
     ///     </para>
     /// </remarks>
     /// <param name="decoration">The decoration, from <see cref="SbomDecoration.Load(string)"/>.</param>
@@ -375,10 +439,23 @@ public sealed class SbomDocument
     ///         TR-03183-2), a message with the number of affected components and their names, and the clause of the
     ///         specification in <see cref="SbomDiagnostic.Clause"/>. The BSI profile applies to CycloneDX only: an
     ///         SPDX 2.x document gets SBM7210, because the guideline requires SPDX 3.0.1 or later. The license
-    ///         policy gives SBM73xx findings. A document that passes everything returns an empty list. The document is
-    ///         not modified.
+    ///         policy gives SBM73xx findings (see <see cref="SbomCheckOptions.LicensePolicyPath"/>). The rule findings
+    ///         are warnings; the license policy findings SBM7301 to SBM7303 have error severity but are returned, not
+    ///         thrown, so test <see cref="SbomDiagnostic.Severity"/>. A document that passes everything returns an
+    ///         empty list. The document is not modified.
     ///     </para>
     /// </remarks>
+    /// <example>
+    ///     Check an SBOM against the NTIA profile and a license policy and fail on errors.
+    ///     <code language="csharp">
+    /// var findings = document.Check(new SbomCheckOptions
+    /// {
+    ///     Profiles = ["ntia-2021"],
+    ///     LicensePolicyPath = "license-policy.yaml",
+    /// });
+    /// var failed = findings.Any(f => f.Severity == SbomSeverity.Error);
+    /// </code>
+    /// </example>
     /// <param name="options">The profiles and the license policy file.</param>
     /// <returns>The findings, ordered by code.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>

@@ -31,7 +31,10 @@ namespace DemaConsulting.SbomMark;
 ///     inside it, <see cref="ReadEmbedded"/> to read them back, <see cref="Verify(string)"/> to check that they still
 ///     describe the package payload, and <see cref="Extract"/> to write sidecar SBOMs that carry the hash of the final
 ///     package. Failures that stop an operation throw an <see cref="SbomException"/>; findings that do not stop it are
-///     returned as <see cref="SbomDiagnostic"/> lists.
+///     returned as <see cref="SbomDiagnostic"/> lists, and <see cref="Verify(string)"/> returns its findings
+///     (SBM6001 to SBM6005) with error severity instead of throwing. Packages that a repository has signed (most
+///     packages downloaded from nuget.org) cannot be embedded into (SBM5007): embed before signing, or test on a copy
+///     without the <c>.signature.p7s</c> entry. Reading, verifying and extracting work on signed packages.
 /// </remarks>
 /// <example>
 ///     Embed the SBOMs of a package, verify them, and write sidecar files next to the package.

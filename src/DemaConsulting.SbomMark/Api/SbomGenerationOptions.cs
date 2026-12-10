@@ -25,9 +25,49 @@ namespace DemaConsulting.SbomMark;
 ///     that the MSBuild extension, the tool and other embedders call the same generator.
 /// </summary>
 /// <remarks>
-///     The members are <c>init</c>-only. The package identity always comes from the nuspec inside the package, so
-///     there is no name or version option; <see cref="ExpectedName"/> and <see cref="ExpectedVersion"/> only
-///     cross-check it.
+///     <para>
+///         The members are <c>init</c>-only. The package identity always comes from the nuspec inside the package, so
+///         there is no name or version option; <see cref="ExpectedName"/> and <see cref="ExpectedVersion"/> only
+///         cross-check it.
+///     </para>
+///     <para>
+///         Package workflow. Set <see cref="PackagePath"/> to the <c>.nupkg</c> and bind at least one
+///         <c>project.assets.json</c> file with <see cref="Assets"/>. The assets file is the restore output of the
+///         project that was built into the package (<c>obj/project.assets.json</c> after <c>dotnet restore</c> or
+///         <c>dotnet build</c>); its <c>targets</c> section for the bound target framework is the dependency graph of
+///         the SBOM, so a stale or unrelated file gives a wrong graph. The licenses, suppliers and hashes of the
+///         dependencies are read from the restored packages: the folder of the <c>NUGET_PACKAGES</c> environment
+///         variable and the default global packages folder of the user are always read, and
+///         <see cref="PackageFolders"/> adds the folders of the NuGet configuration of the build (see
+///         <c>dotnet nuget locals global-packages --list</c>); a dependency that is in none of them gets the warning
+///         SBM3003 and no license. With no assets file the call throws SBM3001. With an assets file that does not
+///         contain the package's dependencies (for example a restore of an unrelated project) the SBOM has the
+///         subject and the nuspec dependencies only, with the warning SBM3014.
+///     </para>
+///     <para>
+///         A package that you did not build. SbomMark describes the package and a restore graph; it never downloads.
+///         For a nupkg that you only have as a file, restore a throwaway project that references that package for
+///         the target framework you want to describe (a project file with one <c>PackageReference</c>), bind its
+///         <c>obj/project.assets.json</c> with that target framework, and make sure the packages folder that the
+///         restore filled is read (the default global packages folder is, otherwise add it to
+///         <see cref="PackageFolders"/>). The package itself is read from <see cref="PackagePath"/>;
+///         its own entry in the graph is skipped. Embedding into a package that is repository-signed (most packages
+///         from nuget.org) fails with SBM5007: embed before signing, or test on a copy without the
+///         <c>.signature.p7s</c> entry.
+///     </para>
+///     <para>
+///         Folder workflow. Set <see cref="PayloadDirectory"/>, <see cref="SubjectName"/> and
+///         <see cref="SubjectVersion"/>; no assets file or package folders are needed. The components come from the
+///         <c>*.deps.json</c> files in the folder.
+///     </para>
+///     <para>
+///         Reproducible output. A generated SBOM is a function of its inputs and its timestamp. Set
+///         <see cref="Timestamp"/> to get byte-identical SBOMs from identical inputs; when it is not set the
+///         timestamp is taken from <see cref="DeterministicTimestamp"/>, then from the <c>SOURCE_DATE_EPOCH</c>
+///         environment variable, and finally is the current UTC time, so two runs a second apart differ. The serial
+///         number (CycloneDX) and namespace (SPDX) are derived from the content and are stable unless
+///         <see cref="RandomIdentity"/> is set.
+///     </para>
 /// </remarks>
 public sealed class SbomGenerationOptions
 {
@@ -86,7 +126,9 @@ public sealed class SbomGenerationOptions
     public string? SubjectKind { get; init; }
 
     /// <summary>
-    ///     Gets the supplier of the subject, or null to take the authors of the nuspec.
+    ///     Gets the supplier of the subject, or null to take the authors of the nuspec. For a folder there is no
+    ///     nuspec, so set it. The license of a folder subject
+    ///     cannot be set here: add it with a decoration override that matches the subject by name.
     /// </summary>
     public string? Supplier { get; init; }
 
@@ -107,12 +149,15 @@ public sealed class SbomGenerationOptions
 
     /// <summary>
     ///     Gets the URL of the manufacturer of the subject (the BSI component creator), or null to use the project
-    ///     or repository URL.
+    ///     or repository URL. It is written as the manufacturer of the subject component in the SBOM; the read-only
+    ///     <see cref="ComponentInfo"/> has no manufacturer property, so read it from the saved JSON.
     /// </summary>
     public string? ManufacturerUrl { get; init; }
 
     /// <summary>
-    ///     Gets the assets files with their target framework bindings. At least one is required.
+    ///     Gets the assets files with their target framework bindings. At least one is required (SBM3001 otherwise);
+    ///     the dependency graph of the SBOM is the union of the bound targets. See the remarks of the class for how
+    ///     to obtain the file.
     /// </summary>
     public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
 
@@ -159,7 +204,10 @@ public sealed class SbomGenerationOptions
     public bool ConcludeFromDeclared { get; init; }
 
     /// <summary>
-    ///     Gets the explicit SBOM timestamp (an ISO 8601 date or time, or epoch seconds), or null.
+    ///     Gets the explicit SBOM timestamp (an ISO 8601 date or time such as <c>2026-01-02T03:04:05Z</c>, or epoch
+    ///     seconds), or null. Set it for byte-identical output; when it is not set, <see cref="DeterministicTimestamp"/>,
+    ///     then the <c>SOURCE_DATE_EPOCH</c> environment variable (epoch seconds), and finally the current UTC time
+    ///     (whole seconds) are used. An invalid value throws SBM3009.
     /// </summary>
     public string? Timestamp { get; init; }
 
@@ -191,8 +239,10 @@ public sealed class SbomGenerationOptions
 
     /// <summary>
     ///     Gets the names of the conformance profiles that are evaluated on the generated SBOM, whose failed rules are
-    ///     returned as warnings, one per rule. The default is <c>bsi-tr-03183-2</c>; an empty list
-    ///     evaluates none. The names are those of <see cref="SbomCheckOptions.Profiles"/>.
+    ///     returned as warnings, one per rule. The default is <c>bsi-tr-03183-2</c>, so a generated SBOM usually comes
+    ///     back with several SBM72xx warnings (for example for components that have no hash or distribution URI); set
+    ///     an empty list to evaluate none, or add <c>ntia-2021</c> or <c>cisa-2025</c>. The names are those of
+    ///     <see cref="SbomCheckOptions.Profiles"/>.
     /// </summary>
     /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
     public IReadOnlyList<string> ConformanceProfiles
