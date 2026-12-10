@@ -173,3 +173,12 @@ determinism and report tests as passed. This scenario is tested by `SbomMarkTool
 folder and checked against the BSI profile with the built tool; the deficient one exits with 1 and prints SBM7201 with
 the guideline clause, and the conformant one exits with 0 and prints `No findings.`. This scenario is tested by
 `SbomMarkTool_Check_BsiFailing_ExitsOne`.
+
+**SbomMarkTool_Verify_Tampered_ExitsOne**: A package that embeds its SBOMs (written with the built tool's own
+`generate --embed` code path) is verified with the built tool, which exits with 0 and prints that the package matches;
+after an entry is added to the package, it exits with 1 and prints SBM6003. This scenario is tested by
+`SbomMarkTool_Verify_Tampered_ExitsOne`.
+
+**SbomMarkTool_Extract_WritesSidecarsWithArtifactHash**: `extract --output` is run with the built tool on a package that
+embeds its SBOMs; both files exist and contain the SHA-512 of the package. This scenario is tested by
+`SbomMarkTool_Extract_WritesSidecarsWithArtifactHash`.

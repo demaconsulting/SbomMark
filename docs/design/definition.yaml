@@ -59,11 +59,15 @@ input-files:
   - docs/design/sbom-mark-core/generation/license-resolver.md
   - docs/design/sbom-mark-core/generation/dependency-classifier.md
   - docs/design/sbom-mark-core/generation/generation-engine.md
+  - docs/design/sbom-mark-core/generation/folder-engine.md
+  - docs/design/sbom-mark-core/generation/deps-file.md
   - docs/design/sbom-mark-core/decoration.md
   - docs/design/sbom-mark-core/decoration/decoration-file-reader.md
   - docs/design/sbom-mark-core/decoration/decoration-engine.md
   - docs/design/sbom-mark-core/packaging.md
   - docs/design/sbom-mark-core/packaging/nupkg-embedder.md
+  - docs/design/sbom-mark-core/packaging/nupkg-verifier.md
+  - docs/design/sbom-mark-core/packaging/nupkg-extractor.md
   - docs/design/sbom-mark-core/conformance.md
   - docs/design/sbom-mark-core/conformance/rule-engine.md
   - docs/design/sbom-mark-core/conformance/ntia-profile.md
@@ -83,6 +87,8 @@ input-files:
   - docs/design/sbom-mark-tool/commands/generate-command.md
   - docs/design/sbom-mark-tool/commands/report-command.md
   - docs/design/sbom-mark-tool/commands/check-command.md
+  - docs/design/sbom-mark-tool/commands/verify-command.md
+  - docs/design/sbom-mark-tool/commands/extract-command.md
   - docs/design/sbom-mark-tool/self-test.md
   - docs/design/sbom-mark-tool/self-test/validation.md
   - docs/design/sbom-mark-tool/utilities.md

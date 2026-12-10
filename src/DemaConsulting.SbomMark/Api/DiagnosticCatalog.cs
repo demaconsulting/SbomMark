@@ -95,6 +95,8 @@ internal static class DiagnosticCatalog
             ["SBM3016"] = (SbomSeverity.Warning, "Shipped binaries cannot be attributed to a component"),
             ["SBM3017"] = (SbomSeverity.Warning, "Components have no resolvable version"),
             ["SBM3018"] = (SbomSeverity.Info, "Reduced file-access guarantees were used for package folders on a file system that is not classified as local"),
+            ["SBM3019"] = (SbomSeverity.Warning, "A *.deps.json file of the folder could not be read; its components are missing"),
+            ["SBM3020"] = (SbomSeverity.Warning, "Links in the folder were not followed and are not part of the payload"),
 
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
@@ -156,6 +158,13 @@ internal static class DiagnosticCatalog
             ["SBM5010"] = (SbomSeverity.Info, "A stale temporary file of an earlier run was removed"),
             ["SBM5011"] = (SbomSeverity.Warning,
                 "A dead SBOMPackage* property is set; Microsoft.Sbom.Targets ignores it"),
+
+            // Verification (6xxx)
+            ["SBM6001"] = (SbomSeverity.Error, "The package has no embedded SBOM"),
+            ["SBM6002"] = (SbomSeverity.Error, "The hash of a file does not match the SBOM"),
+            ["SBM6003"] = (SbomSeverity.Error, "The package contains files that the SBOM does not list"),
+            ["SBM6004"] = (SbomSeverity.Error, "The SBOM lists files that the package does not contain"),
+            ["SBM6005"] = (SbomSeverity.Error, "The embedded CycloneDX and SPDX SBOMs disagree"),
 
             // Internal (9xxx)
             ["SBM9001"] = (SbomSeverity.Error, "An internal error occurred"),

@@ -81,3 +81,16 @@ with 1. This scenario is tested by `CommandsSubsystem_Check_ProfilesAndPolicy_Re
 **CommandsSubsystem_UnknownCommandOrOption_ExitsOne**: The command `transmogrify` and `check` with the option `--nupkg`
 each exit with 1 and report `Unknown command 'transmogrify'` and `Unsupported argument '--nupkg'`. This scenario is
 tested by `CommandsSubsystem_UnknownCommandOrOption_ExitsOne`.
+
+**CommandsSubsystem_Verify_ModifiedPayload_ReportsFinding**: Defined in `VerifyExtractSubsystemTests.cs`. `verify`
+passes for the fixture package that embeds its SBOMs; after a file is replaced, it exits with 1 and standard error holds
+`error SBM6002` and the file. This scenario is tested by `CommandsSubsystem_Verify_ModifiedPayload_ReportsFinding`.
+
+**CommandsSubsystem_Extract_SignedPackage_WritesSidecars**: After a signature entry is added to the package, `extract
+--output` exits with 0, prints `Wrote` for each file, and both files carry the SHA-512 of the signed package. This
+scenario is tested by `CommandsSubsystem_Extract_SignedPackage_WritesSidecars`.
+
+**CommandsSubsystem_Generate_Folder_WritesBothFormats**: `generate --folder` is run on a small publish folder with its
+subject name and version; the exit code is 0, standard error is empty, and the output folder holds
+`MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`, which load as their formats. This scenario is tested by
+`CommandsSubsystem_Generate_Folder_WritesBothFormats`.

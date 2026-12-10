@@ -31,9 +31,28 @@ namespace DemaConsulting.SbomMark;
 public sealed class SbomGenerationOptions
 {
     /// <summary>
-    ///     Gets the path of the produced <c>.nupkg</c>. Required.
+    ///     Gets the path of the produced <c>.nupkg</c>. Required unless <see cref="PayloadDirectory"/> is set.
     /// </summary>
     public string? PackagePath { get; init; }
+
+    /// <summary>
+    ///     Gets the path of a folder of files (a publish folder, for example) to describe instead of a package, or null.
+    ///     The components come from the <c>*.deps.json</c> files in the folder; <see cref="SubjectName"/> and
+    ///     <see cref="SubjectVersion"/> are required, and <see cref="PackagePath"/> and <see cref="Assets"/> are not used.
+    /// </summary>
+    public string? PayloadDirectory { get; init; }
+
+    /// <summary>
+    ///     Gets the name of the subject of a folder SBOM. Required with <see cref="PayloadDirectory"/>; a package takes its
+    ///     name from the nuspec.
+    /// </summary>
+    public string? SubjectName { get; init; }
+
+    /// <summary>
+    ///     Gets the version of the subject of a folder SBOM. Required with <see cref="PayloadDirectory"/>; a package takes
+    ///     its version from the nuspec.
+    /// </summary>
+    public string? SubjectVersion { get; init; }
 
     /// <summary>
     ///     Gets the package id that the caller expects, or null. It is cross-checked against the nuspec only: a
@@ -48,7 +67,8 @@ public sealed class SbomGenerationOptions
     public string? ExpectedVersion { get; init; }
 
     /// <summary>
-    ///     Gets the kind of the subject: <c>library</c> (the default), <c>application</c>, <c>framework</c>,
+    ///     Gets the kind of the subject: <c>library</c> (the default for a package; <c>application</c> for a folder),
+    ///     <c>application</c>, <c>framework</c>,
     ///     <c>container</c>, <c>file</c> or <c>other</c>, in any letter case.
     /// </summary>
     public string? SubjectKind { get; init; }

@@ -12,13 +12,15 @@ classifies dependencies by shipping evidence, fills the BSI TR-03183-2 fields th
 neutral model, which the *Api* subsystem wraps in an `SbomDocument`. The later *Decoration* and *Conformance*
 subsystems finish the document.
 
-The subsystem holds seven units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
-`PackageMetadataResolver`, `LicenseResolver`, `DependencyClassifier` and `GenerationEngine`. The design planned the unit
+The subsystem holds nine units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
+`PackageMetadataResolver`, `LicenseResolver`, `DependencyClassifier`, `GenerationEngine`, `FolderEngine` and `DepsFile`.
+The design planned the unit
 `AssetsFileReader`; it is named `AssetsFile` (see *AssetsFile Design*), and its helper `NuGetVersion` is documented
 there. The helpers `NuspecInfo` (see *PackageMetadataResolver Design*) and `GenerationProperties` (see
-*GenerationEngine Design*) are documented with the units that use them. Generation covers a `.nupkg` artifact; folder
-generation from a publish folder is added in PR 9 and MSI generation in PR 10. Decoration and conformance are
-applied to the generated document by the later pull requests that implement them.
+*GenerationEngine Design*) are documented with the units that use them. Generation covers a `.nupkg` artifact
+(`GenerationEngine`) and a folder of files such as a publish folder (`FolderEngine`, with `DepsFile`, PR 9; see
+*Folder generation*); MSI generation follows in PR 10. Decoration and conformance are applied to the generated document
+by `SbomGenerator` for both.
 
 The subsystem implements decisions D5 (licenses), D6 (dependency classification), D7 (timestamp), D8 (identity), D10
 (identity authority), D11 (supplier and manufacturer), D12 (payload paths), D20 (input authority and completeness), D22
@@ -45,6 +47,8 @@ temporary folder (see *Generation Verification*).
 - *Role*: Consumer (the subsystem reads it).
 - *Contract*: The members are:
   - `PackagePath`: the `.nupkg`; the identity comes from its nuspec [D10];
+  - `PayloadDirectory`, `SubjectName` and `SubjectVersion`: a folder of files to describe instead of a package, with the
+    name and version of its subject (see *Folder generation*);
   - `SubjectKind`: the kind of the subject as a string (`library` by default);
   - `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`, `ManufacturerUrl`: the supplier and the BSI SBOM creator and
     subject creator values;
@@ -54,11 +58,11 @@ temporary folder (see *Generation Verification*).
   - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
   - `Timestamp` and `DeterministicTimestamp`: strings, see *Timestamp*;
   - `NamespaceBase` (a string) and `RandomIdentity` [D8].
-- *Constraints*: The options carry no folder or MSI members yet; later pull requests add them (`PayloadDirectory` in
-  PR 9). `Decoration` (an `SbomDecoration`, PR 6) is applied by `SbomGenerator` as step 11, and `ConformanceProfiles`
+- *Constraints*: The options carry no MSI members yet; a later pull request adds them. `Decoration` (an
+  `SbomDecoration`, PR 6) is applied by `SbomGenerator` as step 11, and `ConformanceProfiles`
   (PR 8) names the profiles that are evaluated on the result. Unknown or missing
   required values give the SBM3xxx diagnostics listed below, and an unknown subject kind is an
-  `ArgumentException`.
+  `ArgumentException`. `PackagePath` and `PayloadDirectory` are exclusive.
 
 **Diagnostics emitted**: The codes that the subsystem reports. The Api subsystem's Diagnostic Catalog holds the
 complete catalog.
@@ -69,8 +73,8 @@ complete catalog.
 - *Warnings*: SBM3003 (package not in the local package folders), SBM3004 (license unresolved), SBM3006 (supplier
   missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not
   declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found),
-  SBM3016 (a shipped binary cannot be attributed to a component) and SBM3017 (a component has no resolvable
-  version).
+  SBM3016 (a shipped binary cannot be attributed to a component), SBM3017 (a component has no resolvable
+  version), SBM3019 (a `*.deps.json` file of a folder cannot be read) and SBM3020 (links in a folder were not followed).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed) and SBM3018 (package folders read with reduced file-access
   guarantees because their file system is not classified as local).
@@ -91,7 +95,8 @@ complete catalog.
 
 `GenerationEngine` runs the following steps in order. Each step names the unit that does the work.
 
-1. **Inputs** [D20]: the package (a `.nupkg`; a folder follows in PR 9), the assets files with their target framework
+1. **Inputs** [D20]: the package (a `.nupkg`; for a folder see *Folder generation*), the assets files with their target
+   framework
    and runtime identifier bindings, and the caller options. A missing or invalid package gives SBM3007, a missing or
    unsupported assets file gives SBM3001, and a binding without target frameworks, or with a target that the file does
    not hold, gives SBM3002. An invalid timestamp gives SBM3009 and an invalid namespace base SBM3011. These errors are
@@ -325,6 +330,28 @@ candidate. It is in whole seconds UTC, and the accepted epoch range is `[0, 9999
 SBM3009. The MSBuild layer passes `DeterministicTimestamp` in the options, so the library does not read NuGet's property
 itself.
 
+#### Folder generation
+
+A folder of files, such as the output of `dotnet publish`, has no package file, so `SbomGenerator` chooses
+`FolderEngine` instead of `GenerationEngine` when `PayloadDirectory` is set (and a `PackagePath` at the same time is
+SBM3007). The pipeline differs from that of a package in its inputs and its components; the steps from the subject
+onward, the decoration, the conformance warnings, the canonical order and the identity are the same:
+
+- *Subject*: the caller gives the name and the version, because a folder has no nuspec. The subject is an application by
+  default and has the purl `pkg:generic/{name}@{version}` and the artifact type `folder` [D8], so its serial number and
+  namespace differ from those of a package with the same name and version. A folder has no license, supplier or file
+  name that a build could derive, so SBM3006 and SBM3010 are reported unless a decoration states them.
+- *Payload*: every file of the folder is hashed (SHA-1, SHA-256 and SHA-512) and classified, in ordinal order of the
+  relative path with `/` separators. Links are neither followed nor listed (SBM3020).
+- *Components*: the `*.deps.json` files of the folder give the packages and the runtime packs with their package
+  SHA-512, and the project references as first-party components without a NuGet purl [D28]. No package folder is read,
+  so licenses and suppliers stay NOASSERTION unless a decoration supplies them.
+- *Attribution* [D6]: each file belongs to the component that contributes it, by its path in the folder; a binary that
+  no component contains and that is not an assembly of the folder's own projects is SBM3016.
+- *Cross-links*: a CycloneDX BOM-Link or an SPDX `externalDocumentRef` to a sibling SBOM (decision D28) is not written
+  yet. The targets would come from the deterministic identity of each sibling, so adding them later changes no
+  generation input.
+
 #### Units
 
 The subsystem has seven units. Each has its own design document, which this section summarizes:
@@ -351,3 +378,5 @@ The subsystem has seven units. Each has its own design document, which this sect
 - **GenerationEngine** (see *GenerationEngine Design*): runs the pipeline, builds the subject and creation info, sets
   the completeness defaults, attributes the binaries and reports SBM3016 and SBM3017; its constants class
   `GenerationProperties` names the recorded properties.
+- **FolderEngine** (see *FolderEngine Design*): the engine of a folder of files; see *Folder generation*.
+- **DepsFile** (see *DepsFile Design*): reads a `*.deps.json` file for the folder engine.

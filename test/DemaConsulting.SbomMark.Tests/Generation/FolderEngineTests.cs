@@ -1,0 +1,315 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Text;
+using System.Text.Json;
+using DemaConsulting.SbomMark.Generation;
+using DemaConsulting.SbomMark.Model;
+using static DemaConsulting.SbomMark.Tests.Generation.GenerationScenarios;
+
+namespace DemaConsulting.SbomMark.Tests.Generation;
+
+/// <summary>
+///     Unit tests of <see cref="FolderEngine"/>, reached through <see cref="SbomGenerator"/>, against real folders.
+/// </summary>
+public class FolderEngineTests
+{
+    /// <summary>
+    ///     Proves that the packages of the deps file become components with their package hash, and that each file is
+    ///     contained by the component that contributes it.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_PublishFolder_ListsDepsJsonPackages()
+    {
+        // Arrange
+        using var fixture = new FolderFixture();
+
+        // Act
+        var result = SbomGenerator.Generate(fixture.Options());
+
+        // Assert: the subject is a generic application and the packages are NuGet components with the package hash
+        var model = ModelOf(result);
+        var subject = SubjectOf(model);
+        Assert.Equal("pkg:generic/myapp@1.2.3", subject.Purl, ignoreCase: true);
+        Assert.Equal(ComponentKind.Application, subject.Kind);
+        var json = Find(model, "Newtonsoft.Json");
+        Assert.Equal("pkg:nuget/newtonsoft.json@13.0.3", json.Purl, ignoreCase: true);
+        Assert.Equal(FolderFixture.JsonPackageSha512, json.Hashes[HashAlgorithmId.Sha512]);
+        var native = Find(model, "Native.Pkg");
+        Assert.Equal(FolderFixture.NativePackageSha512, native.Hashes[HashAlgorithmId.Sha512]);
+
+        // Assert: the application and the reference assemblies of the deps file are not components
+        Assert.Equal(["Lib.Core", "MyApp", "Native.Pkg", "Newtonsoft.Json"], model.Components.Values.Select(c => c.Name).OrderBy(n => n, StringComparer.Ordinal));
+
+        // Assert: the files belong to the component that contributes them, and the rest to the subject
+        Assert.True(ContainsFile(model, json, "Newtonsoft.Json.dll"));
+        Assert.True(ContainsFile(model, json, "de/Newtonsoft.Json.resources.dll"));
+        Assert.True(ContainsFile(model, native, "runtimes/win/native/native.dll"));
+        Assert.True(ContainsFile(model, subject, "MyApp.dll"));
+        Assert.True(ContainsFile(model, subject, "MyApp.deps.json"));
+        Assert.True(ContainsFile(model, subject, "readme.txt"));
+        Assert.Equal(8, model.Files.Count);
+
+        // Assert: every file has the three hashes
+        Assert.All(model.Files.Values, file => Assert.Equal(3, file.Hashes.Count));
+
+        // Assert: every binary is attributed
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+    }
+
+    /// <summary>
+    ///     Proves that the direct dependencies hang off the subject, a project reference is contained as a first-party
+    ///     component without a NuGet purl, and transitive packages hang off their parent.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_Relationships_FollowDepsGraph()
+    {
+        using var fixture = new FolderFixture();
+
+        var model = ModelOf(SbomGenerator.Generate(fixture.Options()));
+
+        var subject = SubjectOf(model);
+        var json = Find(model, "Newtonsoft.Json");
+        var library = Find(model, "Lib.Core");
+        var native = Find(model, "Native.Pkg");
+        Assert.Contains(model.Relationships, r => r.From == subject.Key && r.Kind == RelationshipKind.DependsOn && r.To == json.Key && r.Scope == DependencyScope.Runtime);
+        Assert.Contains(model.Relationships, r => r.From == subject.Key && r.Kind == RelationshipKind.Contains && r.To == library.Key);
+        Assert.Contains(model.Relationships, r => r.From == library.Key && r.Kind == RelationshipKind.DependsOn && r.To == native.Key);
+        Assert.DoesNotContain(model.Relationships, r => r.From == subject.Key && r.To == native.Key);
+
+        // The project reference is a first-party component: no purl, built from source, the version of the subject
+        Assert.Null(library.Purl);
+        Assert.Equal("1.2.3", library.Version);
+        Assert.Equal(GenerationProperties.BuiltFromSource, library.Properties[GenerationProperties.Provenance]);
+        Assert.Equal("Fixture Corp", library.Supplier!.Name);
+    }
+
+    /// <summary>
+    ///     Proves that a binary that no component contains and that is not an assembly of the folder's own projects
+    ///     is reported as SBM3016.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_UnclaimedBinary_WarnsSbm3016()
+    {
+        using var fixture = new FolderFixture();
+        fixture.WriteFile("Stray.Thing.dll", PackageFixture.Binary("stray"));
+
+        var result = SbomGenerator.Generate(fixture.Options());
+
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == "SBM3016");
+        Assert.Contains("Stray.Thing.dll", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that two runs give byte-identical documents in both formats and that the identity is that of a folder.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_Twice_IdenticalDocumentsWithFolderIdentity()
+    {
+        // Arrange and act
+        using var fixture = new FolderFixture();
+        var first = Save(SbomGenerator.Generate(fixture.Options()).Document, SbomFormat.CycloneDx);
+        var second = Save(SbomGenerator.Generate(fixture.Options()).Document, SbomFormat.CycloneDx);
+        var spdx = Save(SbomGenerator.Generate(fixture.Options()).Document, SbomFormat.Spdx);
+
+        // Assert: the bytes are identical and the serial number is derived from the folder identity (decision D8)
+        Assert.Equal(first, second);
+        using var json = JsonDocument.Parse(first);
+        var expected = "urn:uuid:" + Uuid5.Create(
+            SbomIdentity.Namespace,
+            SbomIdentity.DerivationName(ArtifactType.Folder, "MyApp", "1.2.3"));
+        Assert.Equal(expected, json.RootElement.GetProperty("serialNumber").GetString());
+        Assert.Contains(expected.Substring("urn:uuid:".Length), Encoding.UTF8.GetString(spdx), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a folder without a deps file has only the subject, with unknown dependencies.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_NoDepsFile_OnlySubjectWithUnknownDependencies()
+    {
+        // Arrange
+        using var fixture = new FolderFixture();
+        File.Delete(Path.Combine(fixture.Folder, "MyApp.deps.json"));
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(fixture.Options()));
+
+        // Assert
+        Assert.Single(model.Components);
+        Assert.Equal(Completeness.Unknown, SubjectOf(model).DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, SubjectOf(model).ContentCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that a deps file that is not valid JSON is a warning and that its components are missing.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_InvalidDepsFile_WarnsSbm3019()
+    {
+        using var fixture = new FolderFixture();
+        fixture.WriteFile("MyApp.deps.json", PackageFixture.Text("{ not json"));
+
+        var result = SbomGenerator.Generate(fixture.Options());
+
+        Assert.Equal("SBM3019", Assert.Single(result.Diagnostics, d => d.Code == "SBM3019").Code);
+        Assert.Single(ModelOf(result).Components);
+    }
+
+    /// <summary>
+    ///     Proves that a subject without a supplier is reported, and that the license of a folder is never guessed.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_NoSupplier_WarnsSbm3006AndSbm3010()
+    {
+        using var fixture = new FolderFixture();
+        var options = new SbomGenerationOptions
+        {
+            PayloadDirectory = fixture.Folder,
+            SubjectName = "MyApp",
+            SubjectVersion = "1.2.3",
+            Timestamp = FolderFixture.Timestamp,
+        };
+
+        var result = SbomGenerator.Generate(options);
+
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3006");
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3010");
+    }
+
+    /// <summary>
+    ///     Proves that an empty folder is a warning and not an error.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_EmptyFolder_WarnsSbm3008()
+    {
+        using var fixture = new FolderFixture();
+        var empty = Path.Combine(fixture.Root, "empty");
+        Directory.CreateDirectory(empty);
+
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = empty,
+            SubjectName = "Empty",
+            SubjectVersion = "1.0.0",
+            Supplier = "Fixture Corp",
+            Timestamp = FolderFixture.Timestamp,
+        });
+
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3008");
+        Assert.Empty(ModelOf(result).Files);
+    }
+
+    /// <summary>
+    ///     Proves that a missing folder, a missing name or version, both a package and a folder, and a bad namespace
+    ///     base or timestamp are rejected with their codes, and that an unknown kind is an argument error.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_BadInput_Rejected()
+    {
+        using var fixture = new FolderFixture();
+        var valid = fixture.Options();
+
+        Assert.Equal("SBM3007", Code(new SbomGenerationOptions { PayloadDirectory = Path.Combine(fixture.Root, "missing"), SubjectName = "A", SubjectVersion = "1" }));
+        Assert.Equal("SBM3007", Code(new SbomGenerationOptions { PayloadDirectory = fixture.Folder, SubjectVersion = "1" }));
+        Assert.Equal("SBM3007", Code(new SbomGenerationOptions { PayloadDirectory = fixture.Folder, SubjectName = "A" }));
+        Assert.Equal("SBM3007", Code(new SbomGenerationOptions { PayloadDirectory = fixture.Folder, SubjectName = "A", SubjectVersion = "1", PackagePath = "x.nupkg" }));
+        Assert.Equal("SBM3011", Code(new SbomGenerationOptions { PayloadDirectory = fixture.Folder, SubjectName = "A", SubjectVersion = "1", NamespaceBase = "https://example.org/x?y" }));
+        Assert.Equal("SBM3009", Code(new SbomGenerationOptions { PayloadDirectory = fixture.Folder, SubjectName = "A", SubjectVersion = "1", Timestamp = "not a time" }));
+        Assert.Throws<ArgumentException>(() => SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = valid.PayloadDirectory,
+            SubjectName = "A",
+            SubjectVersion = "1",
+            SubjectKind = "gadget",
+        }));
+    }
+
+    /// <summary>
+    ///     Proves that the subject kind can be chosen and defaults to an application.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_SubjectKind_ChosenOrApplication()
+    {
+        using var fixture = new FolderFixture();
+
+        var chosen = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = fixture.Folder,
+            SubjectName = "MyApp",
+            SubjectVersion = "1.2.3",
+            SubjectKind = "framework",
+            Supplier = "Fixture Corp",
+            Timestamp = FolderFixture.Timestamp,
+        });
+
+        Assert.Equal(ComponentKind.Framework, SubjectOf(ModelOf(chosen)).Kind);
+    }
+
+#if NET
+    /// <summary>
+    ///     Proves that a link in the folder is neither followed nor listed, and is reported as SBM3020.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_Symlink_NotFollowedWarnsSbm3020()
+    {
+        // Arrange: a link to a file outside the folder; creating a link can need a privilege that the machine lacks
+        using var fixture = new FolderFixture();
+        var outside = Path.Combine(fixture.Root, "outside.txt");
+        File.WriteAllText(outside, "secret");
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(fixture.Folder, "link.txt"), outside);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            Assert.Skip("Symbolic links cannot be created here: " + ex.Message);
+        }
+
+        // Act
+        var result = SbomGenerator.Generate(fixture.Options());
+
+        // Assert
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3020" && d.Message.Contains("link.txt", StringComparison.Ordinal));
+        Assert.DoesNotContain(ModelOf(result).Files.Values, f => f.Path == "link.txt");
+    }
+#endif
+
+    /// <summary>
+    ///     Generates with options that must fail and returns the first error code.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    /// <returns>The code of the first diagnostic of the exception.</returns>
+    private static string Code(SbomGenerationOptions options) =>
+        Assert.Throws<SbomException>(() => SbomGenerator.Generate(options)).Diagnostics[0].Code;
+
+    /// <summary>
+    ///     Saves a document to bytes.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="format">The format.</param>
+    /// <returns>The bytes.</returns>
+    private static byte[] Save(SbomDocument document, SbomFormat format)
+    {
+        using var stream = new MemoryStream();
+        document.Save(stream, format);
+        return stream.ToArray();
+    }
+}

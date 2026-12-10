@@ -217,8 +217,8 @@ public class GenerateCommandTests
         var exception = Assert.Throws<ArgumentException>(
             () => CommandRunner.Run(GenerateCommand.Run, folder, out _, "generate"));
 
-        // Assert: the message names the missing option
-        Assert.Equal("generate requires --nupkg <file>", exception.Message);
+        // Assert: the message names the missing options
+        Assert.Equal("generate requires --nupkg <file> or --folder <dir>", exception.Message);
     }
 
     /// <summary>

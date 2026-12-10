@@ -6,13 +6,15 @@ package SbomMarkCore_GenerationSubsystem {
     public import SbomMarkCore_LicenseResolver::*;
     public import SbomMarkCore_DependencyClassifier::*;
     public import SbomMarkCore_GenerationEngine::*;
+    public import SbomMarkCore_FolderEngine::*;
+    public import SbomMarkCore_DepsFile::*;
     private import SoftwareItemMetadata::*;
 
     part def GenerationSubsystem {
-        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, and produces the neutral model with licenses, suppliers, classification and BSI fields. Units: PayloadReader, ContentSniffer, AssetsFile (planned as AssetsFileReader), PackageMetadataResolver, LicenseResolver, DependencyClassifier, GenerationEngine. */
+        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, or the files and deps files of a folder, and produces the neutral model with licenses, suppliers, classification and BSI fields. Units: PayloadReader, ContentSniffer, AssetsFile (planned as AssetsFileReader), PackageMetadataResolver, LicenseResolver, DependencyClassifier, GenerationEngine, FolderEngine, DepsFile. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationScenarios.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackageFixture.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationScenarios.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackageFixture.cs");
             designFiles = ("docs/design/sbom-mark-core/generation.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation.yaml");
@@ -25,5 +27,7 @@ package SbomMarkCore_GenerationSubsystem {
         part licenseResolver : LicenseResolver;
         part dependencyClassifier : DependencyClassifier;
         part generationEngine : GenerationEngine;
+        part folderEngine : FolderEngine;
+        part depsFile : DepsFile;
     }
 }

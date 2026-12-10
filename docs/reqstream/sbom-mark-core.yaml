@@ -627,3 +627,42 @@ sections:
           - SbomMarkCore_Embed_FailureMidWrite_OriginalIntact
           - SbomMarkCore_Generate_ExpectedIdentityDiffers_WarnsNuspecWins
           - SbomMarkCore_Generate_ExpectedIdentityMatches_NoWarning
+
+      - id: SbomMarkCore-System-GenerateFolderSbom
+        title: >-
+          The library shall generate an SBOM for a folder of files, taking components from the `*.deps.json` files in
+          the folder.
+        tags: [system]
+        justification: |
+          Installers and publish folders carry no package file, so their dependencies are read from the `*.deps.json`
+          files that describe them. The subject takes the identity of a folder (decision D8) and every file is hashed.
+        children:
+          - SbomMarkCore-Generation-FolderSbom
+        tests:
+          - SbomMarkCore_Generate_PublishFolder_ListsDepsJsonPackages
+
+      - id: SbomMarkCore-System-ExtractSidecars
+        title: >-
+          The library shall write the embedded SBOMs of a final (possibly signed) package as standalone files, adding
+          the package's SHA-512 as the deployable-component hash, as a revision.
+        tags: [system]
+        justification: |
+          BSI wants the deployable hash, which an embedded SBOM cannot contain. The rule follows decision D19 (see
+          the Design Decisions document).
+        children:
+          - SbomMarkCore-Packaging-ExtractSidecars
+        tests:
+          - SbomMarkCore_Extract_SignedPackage_SidecarHasArtifactSha512
+
+      - id: SbomMarkCore-System-VerifyNupkg
+        title: >-
+          The library shall compare a package's payload with its embedded SBOM and report every missing, extra or
+          changed file.
+        tags: [system]
+        justification: |
+          A recipient can confirm that the embedded SBOM still describes the package it ships in. This is the vendor
+          hash list verification that assessors of off-the-shelf software ask for.
+        children:
+          - SbomMarkCore-Packaging-VerifyPayload
+        tests:
+          - SbomMarkCore_Verify_TamperedFile_ReportsHashMismatch

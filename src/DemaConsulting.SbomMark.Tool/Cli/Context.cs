@@ -329,7 +329,8 @@ internal sealed class Context : IDisposable
                         "--manufacturer-url", "--published-project", "--format", "--output", "--timestamp",
                         "--deterministic-timestamp", "--namespace-base", "--build-dependencies", "--decoration",
                         "--variable", "--conformance", "--expected-name", "--expected-version", "--report-file", "--notices-file",
-                        "--report-group", "--report-dependencies", "--notices-depth"
+                        "--report-group", "--report-dependencies", "--notices-depth",
+                        "--folder", "--subject-name", "--subject-version"
                     },
                     new HashSet<string>(StringComparer.Ordinal)
                     {
@@ -341,6 +342,12 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal) { "--notices", "--third-party-only", "--build-dependencies" }),
                 ["check"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--profile", "--policy", "--report", "--fail-on" },
+                    new HashSet<string>(StringComparer.Ordinal)),
+                ["verify"] = (
+                    new HashSet<string>(StringComparer.Ordinal) { "--sbom" },
+                    new HashSet<string>(StringComparer.Ordinal)),
+                ["extract"] = (
+                    new HashSet<string>(StringComparer.Ordinal) { "--output", "--format" },
                     new HashSet<string>(StringComparer.Ordinal))
             };
 
@@ -568,7 +575,7 @@ internal sealed class Context : IDisposable
                     return index;
                 }
 
-                if (Command is "report" or "check")
+                if (Command is "report" or "check" or "verify" or "extract")
                 {
                     Arguments.Add(arg);
                     return index;

@@ -41,6 +41,8 @@ includes:
   - docs/reqstream/sbom-mark-core/generation/license-resolver.yaml
   - docs/reqstream/sbom-mark-core/generation/dependency-classifier.yaml
   - docs/reqstream/sbom-mark-core/generation/generation-engine.yaml
+  - docs/reqstream/sbom-mark-core/generation/folder-engine.yaml
+  - docs/reqstream/sbom-mark-core/generation/deps-file.yaml
   - docs/reqstream/sbom-mark-core/reporting.yaml
   - docs/reqstream/sbom-mark-core/reporting/markdown-reporter.yaml
   - docs/reqstream/sbom-mark-core/decoration.yaml
@@ -54,6 +56,8 @@ includes:
   - docs/reqstream/sbom-mark-core/conformance/license-policy.yaml
   - docs/reqstream/sbom-mark-core/packaging.yaml
   - docs/reqstream/sbom-mark-core/packaging/nupkg-embedder.yaml
+  - docs/reqstream/sbom-mark-core/packaging/nupkg-verifier.yaml
+  - docs/reqstream/sbom-mark-core/packaging/nupkg-extractor.yaml
   - docs/reqstream/sbom-mark-msbuild.yaml
   - docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml
   - docs/reqstream/sbom-mark-tool.yaml
@@ -65,6 +69,8 @@ includes:
   - docs/reqstream/sbom-mark-tool/commands/generate-command.yaml
   - docs/reqstream/sbom-mark-tool/commands/report-command.yaml
   - docs/reqstream/sbom-mark-tool/commands/check-command.yaml
+  - docs/reqstream/sbom-mark-tool/commands/verify-command.yaml
+  - docs/reqstream/sbom-mark-tool/commands/extract-command.yaml
   - docs/reqstream/sbom-mark-tool/self-test.yaml
   - docs/reqstream/sbom-mark-tool/self-test/validation.yaml
   - docs/reqstream/sbom-mark-tool/utilities.yaml

@@ -33,13 +33,12 @@ supplied via `--depth`.
 **MsbuildDiagnostics**: `bool` — `true` when `--msbuild-diagnostics` was present; diagnostics are
 then written in the MSBuild canonical format.
 
-**Command**: `string?` — The command (`generate`, `report` or `check`), or `null` when the arguments name none.
-The command is the first argument that is neither an option nor the value of a global option
-(`--log`, `--results`, `--result`, `--depth`); any other word is an `ArgumentException`
-("Unknown command '{word}'").
+**Command**: `string?` — The command (`generate`, `report`, `check`, `verify` or `extract`), or `null` when the
+arguments name none. The command is the first argument that is neither an option nor the value of a global option
+(`--log`, `--results`, `--result`, `--depth`); any other word is an `ArgumentException` ("Unknown command '{word}'").
 
-**Arguments**: `IReadOnlyList<string>` — The positional arguments after the command; `report` and `check` take one
-(their input).
+**Arguments**: `IReadOnlyList<string>` — The positional arguments after the command; `report`, `check`, `verify` and
+`extract` take one (their input).
 
 **_optionValues**: dictionary of option name to the values given, in order, and **_flags**: the set of
 options given without a value. They hold the options of the command, which the parser accepts only for the

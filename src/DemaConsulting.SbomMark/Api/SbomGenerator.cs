@@ -26,7 +26,7 @@ namespace DemaConsulting.SbomMark;
 
 /// <summary>
 ///     Generates SBOMs for NuGet packages from the produced package, its restore data and the local package folders,
-///     without network access.
+///     and for folders of files from their <c>*.deps.json</c> files, without network access.
 /// </summary>
 /// <remarks>
 ///     Identical inputs and an identical timestamp give a byte-identical document. Stateless and thread-safe.
@@ -34,7 +34,8 @@ namespace DemaConsulting.SbomMark;
 public static class SbomGenerator
 {
     /// <summary>
-    ///     Generates the SBOM of a NuGet package.
+    ///     Generates the SBOM of a NuGet package, or of a folder when <see cref="SbomGenerationOptions.PayloadDirectory"/>
+    ///     is set.
     /// </summary>
     /// <param name="options">The generation inputs.</param>
     /// <returns>
@@ -53,7 +54,9 @@ public static class SbomGenerator
         ArgumentNullException.ThrowIfNull(options);
         try
         {
-            var (model, diagnostics) = GenerationEngine.Run(options);
+            var (model, diagnostics) = string.IsNullOrWhiteSpace(options.PayloadDirectory)
+                ? GenerationEngine.Run(options)
+                : FolderEngine.Run(options);
             if (options.Decoration is { } decoration)
             {
                 // Step 11 of the pipeline: decorate before the document canonicalizes the model

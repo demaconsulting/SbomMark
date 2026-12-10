@@ -269,6 +269,19 @@ has SBM7001, naming the dependency and citing the NTIA clause. This scenario is 
 and checked against a policy that denies GPL-3.0-only; the only finding is the error SBM7301, naming
 `Gpl.Dependency (GPL-3.0-only)`. This scenario is tested by `SbomMarkCore_Check_DeniedLicense_Error`.
 
+**SbomMarkCore_Generate_PublishFolder_ListsDepsJsonPackages**: The SBOM of a small publish folder, generated through the
+public API, has the folder as its subject, the packages of the deps file as its components (with their versions) and the
+files of the folder. This scenario is tested by `SbomMarkCore_Generate_PublishFolder_ListsDepsJsonPackages`.
+
+**SbomMarkCore_Verify_TamperedFile_ReportsHashMismatch**: A package that embeds its SBOMs verifies without a finding;
+after one of its files is replaced, `NupkgSbom.Verify` reports SBM6002, an error that names the file. This scenario is
+tested by `SbomMarkCore_Verify_TamperedFile_ReportsHashMismatch`.
+
+**SbomMarkCore_Extract_SignedPackage_SidecarHasArtifactSha512**: After a signature entry is added to a package that
+embeds its SBOMs, `NupkgSbom.Extract` writes sidecars whose subject has the SHA-512 of the signed package, whose
+CycloneDX version is 2, and that verify the package. This scenario is tested by
+`SbomMarkCore_Extract_SignedPackage_SidecarHasArtifactSha512`.
+
 **SbomMarkCore_Package_Layout**: FileAssert opens the packed `DemaConsulting.SbomMark` package and checks its entries
 and its package manifest against the acceptance criteria above. This scenario is tested by the FileAssert test
 `SbomMarkCore_Package_Layout` in `.fileassert.yaml`.

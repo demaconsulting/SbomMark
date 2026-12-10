@@ -1,0 +1,63 @@
+### NupkgVerifier
+
+#### Verification Approach
+
+`NupkgVerifier`, reached through its public entry points `NupkgSbom.ReadEmbedded` and `NupkgSbom.Verify`, is verified
+with unit tests in `Packaging/NupkgVerifierTests.cs`. The tests generate a real `SbomDocument`, embed it into a real
+`.nupkg` file in a temporary folder with the helper `VerifyFixture`, tamper with the package with
+`System.IO.Compression` and verify again. Nothing is mocked.
+
+#### Test Environment
+
+N/A - standard test environment. The fixtures are created in a unique temporary folder and deleted after each test.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- An untouched package, and a signed one, have no findings.
+- A changed, an extra and a missing file are SBM6002, SBM6003 and SBM6004, each naming the file, and a file that both
+  embedded SBOMs get wrong is one occurrence.
+- Two embedded SBOMs that list different hashes are SBM6005.
+- A package without an SBOM is SBM6001; a supplied SBOM is compared with the payload; a foreign manifest is read when
+  the owned entries are absent.
+- A missing package, a file that is not a zip archive, an empty path and an invalid embedded SBOM are rejected.
+
+#### Test Scenarios
+
+**NupkgVerifier_Verify_UntouchedPackage_NoFindings**: A package that embeds its SBOMs is verified without a finding.
+This scenario is tested by `NupkgVerifier_Verify_UntouchedPackage_NoFindings`.
+
+**NupkgVerifier_Verify_ChangedFile_ErrorSbm6002NamesFile**: After a file is replaced, one SBM6002 error names the file.
+This scenario is tested by `NupkgVerifier_Verify_ChangedFile_ErrorSbm6002NamesFile`.
+
+**NupkgVerifier_Verify_ChangedFile_ReportedOnceForBothSboms**: The changed file is counted once, although both embedded
+SBOMs are wrong. This scenario is tested by `NupkgVerifier_Verify_ChangedFile_ReportedOnceForBothSboms`.
+
+**NupkgVerifier_Verify_ExtraFile_ErrorSbm6003**: An entry added after embedding is SBM6003 and names the entry. This
+scenario is tested by `NupkgVerifier_Verify_ExtraFile_ErrorSbm6003`.
+
+**NupkgVerifier_Verify_MissingFile_ErrorSbm6004**: A deleted entry is SBM6004 and names the entry. This scenario is
+tested by `NupkgVerifier_Verify_MissingFile_ErrorSbm6004`.
+
+**NupkgVerifier_Verify_NoSbom_ErrorSbm6001**: A package without an embedded SBOM gives SBM6001 and nothing else, and
+`ReadEmbedded` gives null. This scenario is tested by `NupkgVerifier_Verify_NoSbom_ErrorSbm6001`.
+
+**NupkgVerifier_Verify_SbomsDisagree_ErrorSbm6005**: After the SPDX SBOM records other hashes for a file, SBM6005 names
+the file. This scenario is tested by `NupkgVerifier_Verify_SbomsDisagree_ErrorSbm6005`.
+
+**NupkgVerifier_Verify_SignedPackage_NoFindings**: A package with a signature entry verifies, because the signature is
+not payload. This scenario is tested by `NupkgVerifier_Verify_SignedPackage_NoFindings`.
+
+**NupkgVerifier_Verify_SuppliedDocument_ComparesPayload**: A document that the caller supplies matches the package, and
+no longer does after an entry is added. This scenario is tested by
+`NupkgVerifier_Verify_SuppliedDocument_ComparesPayload`.
+
+**NupkgVerifier_Verify_BadInput_Rejected**: A null or empty path, a missing package, a file that is not a zip archive
+and an embedded entry that is not an SBOM are rejected, the last with the entry as location. This scenario is tested by
+`NupkgVerifier_Verify_BadInput_Rejected`.
+
+**NupkgVerifier_ReadEmbedded_Package_ReturnsCycloneDx**: The embedded SBOM that is read back is the CycloneDX one and
+describes the package. This scenario is tested by `NupkgVerifier_ReadEmbedded_Package_ReturnsCycloneDx`.
+
+**NupkgVerifier_ReadEmbedded_ForeignManifestOnly_ReturnsThatSbom**: With only a foreign manifest entry, that SBOM is
+read and verified against. This scenario is tested by `NupkgVerifier_ReadEmbedded_ForeignManifestOnly_ReturnsThatSbom`.

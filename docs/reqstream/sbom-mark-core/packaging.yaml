@@ -2,8 +2,8 @@
 # Packaging Subsystem Requirements
 #
 # PURPOSE:
-# - Define requirements for the SbomMarkCore Packaging subsystem: embedding SBOMs into NuGet packages (verification
-#   and extraction are added with the implementing pull request)
+# - Define requirements for the SbomMarkCore Packaging subsystem: embedding SBOMs into NuGet packages, verifying the
+#   payload against them and extracting them as sidecar files
 # - Subsystem requirements describe the externally visible behavior of the subsystem; its unit has its own file
 
 sections:
@@ -51,3 +51,30 @@ sections:
             tests:
               - PackagingSubsystem_ExistingSpdx22Manifest_KeptWithWarning
               - PackagingSubsystem_SignedPackage_ErrorSbm5007
+
+          - id: SbomMarkCore-Packaging-VerifyPayload
+            title: >-
+              The Packaging subsystem shall check the payload of a package against its embedded SBOMs and report each
+              changed, extra and missing file as an error, without changing the package, also when it is signed.
+            justification: |
+              A recipient can confirm that the SBOM still describes the package it ships in, which is the vendor hash
+              list verification that assessors of off-the-shelf software ask for.
+            children:
+              - SbomMarkCore-NupkgVerifier-Compare
+              - SbomMarkCore-NupkgVerifier-Sources
+            tests:
+              - PackagingSubsystem_Verify_ChangedExtraAndMissingFile_OneFindingEach
+              - PackagingSubsystem_Verify_EmbeddedTwice_NoFindings
+
+          - id: SbomMarkCore-Packaging-ExtractSidecars
+            title: >-
+              The Packaging subsystem shall write the embedded SBOMs of a package as files that carry the SHA-512 of the
+              package, as revisions of the embedded SBOMs, without changing the package.
+            justification: |
+              BSI wants the hash of the deployable component, and release assets need standalone SBOMs of the final
+              package. The rule follows decision D19 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-NupkgExtractor-Extract
+              - SbomMarkCore-NupkgExtractor-Inputs
+            tests:
+              - PackagingSubsystem_Extract_Sidecars_PackageUnchangedAndSidecarsRoundTrip

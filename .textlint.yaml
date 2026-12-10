@@ -118,6 +118,8 @@ words:
   - resx
   - psmdcp
   - agnostically
+  # Folder generation: the library type of a runtime pack in a deps.json file
+  - runtimepack
   # Generation test fixtures: native library names, NuGet author names and fixture identifiers
   - onnxruntime
   - libonnxruntime

@@ -18,9 +18,9 @@ planned units are documented in this document until the implementing PRs give ea
 - `ComponentInfo` (implemented; see *ComponentInfo Design*)
 - `SbomGenerator` (implemented in PR 5, with `SbomGenerationResult`, `SbomGenerationOptions`, `SbomAssetsBinding`,
   `SbomReportOptions` with its enumerations, and `SbomNoticesOptions`; see *SbomGenerator Design*)
-- `SbomDecoration` (planned)
-- `NupkgSbom` (PR 6 implements `Embed`, with `SbomEmbedOptions`; `ReadEmbedded`, `Verify` and `Extract` are planned; see
-  *NupkgEmbedder Design* in the Packaging subsystem)
+- `SbomDecoration` (implemented in PR 7; see *DecorationFileReader Design*)
+- `NupkgSbom` (`Embed`, with `SbomEmbedOptions`, in PR 6; `ReadEmbedded`, `Verify` and `Extract` in PR 9; see
+  *NupkgEmbedder Design*, *NupkgVerifier Design* and *NupkgExtractor Design* in the Packaging subsystem)
 - `SbomDiagnostic` and `SbomException` (with the enumerations `SbomSeverity` and `SbomFormat`, the internal
   `DiagnosticCatalog` and `DiagnosticList`; implemented, see *SbomDiagnostic Design*)
 
@@ -42,7 +42,9 @@ and the author and manufacturer URLs are strings; and the generator options hold
 conformance member yet (the sketch marks them with the PR that adds them). PR 6 adds `NupkgSbom.Embed` with
 `SbomEmbedOptions` (the formats, the optional notices and the cancellation token, which is a member of the options so
 that the method has no optional parameter), and the two cross-check members `ExpectedName` and `ExpectedVersion` of
-`SbomGenerationOptions`. The placeholder class `SbomMarkLibrary` (its
+`SbomGenerationOptions`. PR 9 adds `NupkgSbom.ReadEmbedded`, `Verify` (with an overload that takes the `SbomDocument` to
+check against) and `Extract`, and the options `PayloadDirectory`, `SubjectName` and `SubjectVersion` of
+`SbomGenerationOptions` for the SBOM of a folder. The placeholder class `SbomMarkLibrary` (its
 `Version` property) stays public for now: SbomMarkTool and SbomMarkMsbuild print its version. Every other type of the
 sketch is planned. `PublicAPI.Unshipped.txt` lists the implemented public API, so every public change shows in the
 diff [D15].
@@ -102,7 +104,9 @@ public sealed class ComponentInfo
 public sealed class SbomGenerationOptions                                           // PR 5
 {
     public string? PackagePath { get; init; }             // .nupkg: identity from its nuspec [D10]
-    // public string? PayloadDirectory { get; init; }     // PR 9; folder and MSI subject name and version too
+    public string? PayloadDirectory { get; init; }        // PR 9: a folder instead of a package (deps.json components)
+    public string? SubjectName { get; init; }             // PR 9: required with PayloadDirectory (MSI follows in PR 10)
+    public string? SubjectVersion { get; init; }          // PR 9: required with PayloadDirectory
     public string? SubjectKind { get; init; }             // "library" (default), "application", "framework", ...
     public string? ExpectedName { get; init; }            // cross-checked against the nuspec only, SBM5003 [D10]
     public string? ExpectedVersion { get; init; }         // cross-checked against the nuspec only, SBM5003 [D10]
@@ -156,10 +160,11 @@ public static class NupkgSbom
     // PR 6; atomic [D19]; the options choose the formats and the optional notices entry [D25]
     public static IReadOnlyList<SbomDiagnostic> Embed(string packagePath, SbomDocument document,
         SbomEmbedOptions options);
-    // PR 5 (needed by `report` for a package input)
+    // PR 9 (read-only; the report command reads the package itself)
     public static SbomDocument? ReadEmbedded(string packagePath);
-    // PR 9
+    // PR 9: SBM6001 to SBM6005; the overload checks against a document that the caller supplies
     public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath);
+    public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath, SbomDocument document);
     // PR 9; adds the artifact SHA-512 (a revision) [D19]
     public static IReadOnlyList<SbomDiagnostic> Extract(string packagePath, string outputDirectory,
         IReadOnlyList<SbomFormat> formats);
@@ -321,6 +326,8 @@ The generation codes (3xxx):
 - **SBM3018** (information): reduced file-access guarantees were used for package folders on a file system that is not
   classified as local (a network share, FUSE, the overlay file system of a container); one diagnostic per generation
   names the folders [D12].
+- **SBM3019** (warning) *(PR 9)*: a `*.deps.json` file of a folder could not be read; its components are missing.
+- **SBM3020** (warning) *(PR 9)*: links in a folder were not followed and are not part of the payload.
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 
@@ -351,8 +358,8 @@ with the same codes (the catalog holds all of them, so there is one place for a 
 
 The verification codes (6xxx):
 
-- **SBM6001 to SBM6005** (error): verify findings: no SBOM; hash mismatch; extra file; missing file; the CycloneDX and
-  SPDX files disagree.
+- **SBM6001 to SBM6005** (error) *(PR 9)*: verify findings: no SBOM (also raised by extract for a requested format that
+  is not embedded); hash mismatch; extra file; missing file; the CycloneDX and SPDX files disagree.
 
 The conformance codes (7xxx, severity per rule):
 

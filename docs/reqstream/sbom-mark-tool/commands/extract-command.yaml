@@ -1,0 +1,34 @@
+---
+# Software Unit Requirements for the ExtractCommand Class
+#
+# The ExtractCommand class is the extract command: it calls the extraction of the core library for a package and reports
+# the files that were written.
+
+sections:
+  - title: SbomMarkTool Requirements
+    sections:
+      - title: Commands Subsystem Requirements
+        sections:
+          - title: ExtractCommand Unit Requirements
+            requirements:
+              - id: SbomMarkTool-ExtractCommand-Extract
+                title: >-
+                  The ExtractCommand class shall write the embedded SBOMs of the formats that --format names (both by
+                  default) into the folder that --output names, named after the package and carrying its SHA-512, from a
+                  package of any signing state, and report each file that it wrote.
+                justification: |
+                  Release assets need the SBOMs of the final, signed package, with the hash that an embedded SBOM
+                  cannot contain (decision D19).
+                tests:
+                  - ExtractCommand_Run_EmbeddedPackage_WritesSidecarsWithPackageHash
+                  - ExtractCommand_Run_FormatOnSignedPackage_WritesOnlyThatFormat
+
+              - id: SbomMarkTool-ExtractCommand-InvalidInput
+                title: >-
+                  The ExtractCommand class shall reject a call without exactly one package, without --output or with an
+                  invalid --format, and fail with exit code 1 and the code of the reason, writing no file, when the
+                  package has no SBOM of a requested format.
+                justification: |
+                  A partial set of release SBOMs must never look complete.
+                tests:
+                  - ExtractCommand_Run_InvalidInput_ExitsOneOrThrows

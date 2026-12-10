@@ -5,7 +5,7 @@ aliases:
   - validate
 tags:
   - reference
-order: 6
+order: 8
 see-also:
   - command-line
 examples:
@@ -61,4 +61,5 @@ folder of the file is created.
 tests that prove the tool works in its environment. They cover the version
 and help output, generation of both SBOM formats from a small package that
 the tests build, that two generations with a fixed time stamp give identical
-files, and the dependency report.
+files, and the dependency report, and that a package verifies against its embedded SBOMs until a file is added, and that
+the SBOMs extracted from it carry its SHA-512.

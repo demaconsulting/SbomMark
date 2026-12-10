@@ -9,6 +9,8 @@ tags:
 order: 2
 see-also:
   - report
+  - verify
+  - extract
   - command-line
 examples:
   - name: nupkg
@@ -46,6 +48,15 @@ examples:
       {{tool}} generate --nupkg My.Lib.1.0.0.nupkg --embed --embed-notices \
         --assets "obj/project.assets.json;tfm=net10.0" \
         --report-file docs/dependencies.md
+  - name: folder
+    kind: snippet
+    language: shell
+    save-as: generate-folder.sh
+    description: Write the SBOMs of a publish folder, whose packages come from its deps.json files.
+    content: |
+      dotnet publish -c Release -o publish
+      {{tool}} generate --folder publish --subject-name MyApp --subject-version 1.2.3 \
+        --supplier "My Company" --output sbom
   - name: msbuild-format
     kind: command
     language: shell
@@ -76,6 +87,15 @@ leaves it as it was; a signed package is refused, so embed before you sign. `--o
 embedded SBOMs. `--report-file` and `--notices-file` write the dependency report and the notices of the package, with
 `--report-group`, `--report-dependencies`, `--report-third-party-only`, `--report-build-dependencies`, `--depth` (the
 report) and `--notices-depth`.
+
+**Folders.** `--folder <dir>` describes a folder of files instead of a package, such as the output of `dotnet publish`
+([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named
+`<name>.<version>.cdx.json` and `.spdx.json`. Every file of the folder is hashed, and the components come from the
+`*.deps.json` files in it: packages with their package hash, project references as first-party components, and each
+file attributed to the component that contributes it. A deps file records no license or supplier, so add them with
+`--decoration`. Links in the folder are not followed. `--embed` and the options of a package (`--assets`,
+`--expected-name`, `--expected-version`, `--published-project`) do not apply to a folder, and `--nupkg` and `--folder`
+cannot be combined.
 
 **Subject.** `--kind` (library, application, framework, container, file,
 or other), `--supplier`, `--author`, `--author-url`, `--author-email`,

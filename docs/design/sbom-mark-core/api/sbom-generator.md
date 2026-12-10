@@ -21,7 +21,10 @@ and `SbomNoticesOptions` (the report methods of `SbomDocument`, see *SbomDocumen
 **SbomGenerationOptions**: `public sealed class` whose members are `init`-only; the package identity always comes from
 the nuspec inside the package [D10], so there is no name or version member.
 
-- `PackagePath`: `string?` — the produced `.nupkg`; required.
+- `PackagePath`: `string?` — the produced `.nupkg`; required unless `PayloadDirectory` is set.
+- `PayloadDirectory`: `string?` — a folder of files to describe instead of a package (PR 9); `SubjectName` and
+  `SubjectVersion`: `string?` — the name and the version of the subject of a folder, which are required with it. See
+  *Folder generation* in the Generation design.
 - `SubjectKind`: `string?` — `library` (the default), `application`, `framework`, `container`, `file` or `other`, in any
   letter case. It is a string because the neutral component kind is internal; the enumeration `SbomComponentKind` of
   the design sketch is not added.
@@ -37,7 +40,7 @@ the nuspec inside the package [D10], so there is no name or version member.
   of NuGet's property, used when `Timestamp` is not set; `true` and `false` are ignored [D7].
 - `NamespaceBase`: `string?` and `RandomIdentity`: `bool` [D8].
 
-The options carry no folder, MSI, decoration or conformance members yet; later pull requests add them.
+The options carry no MSI, decoration or conformance members yet; later pull requests add them.
 
 **SbomAssetsBinding**: `public sealed class` — `Path` (the assets file), `TargetFrameworks` (the target frameworks of
 the file that the package is built for, for example `net10.0`) and `RuntimeIdentifier` (or null). A binding without
