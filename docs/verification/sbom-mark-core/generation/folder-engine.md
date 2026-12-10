@@ -38,6 +38,15 @@ follow the deps graph. This scenario is tested by `FolderEngine_Generate_Relatio
 **FolderEngine_Generate_UnclaimedBinary_WarnsSbm3016**: An extra assembly is reported once, by name. This scenario is
 tested by `FolderEngine_Generate_UnclaimedBinary_WarnsSbm3016`.
 
+**FolderEngine_Generate_CustomAssemblyName_OwnBinaryAttributed**: An assembly named after neither the subject nor a
+deps file is reported as SBM3016, and is attributed when the caller passes its assembly name. This scenario is tested by
+`FolderEngine_Generate_CustomAssemblyName_OwnBinaryAttributed`.
+
+**FolderEngine_Generate_HostileDepsFileNames_ReportIsInertText**: A package name with a pipe, HTML and a script link in
+a deps file reaches the dependency report escaped, with no raw HTML and no extra heading; the folder engine reads no
+package folder and no path of a deps file, so it has no package root to trust. This scenario is tested by
+`FolderEngine_Generate_HostileDepsFileNames_ReportIsInertText`.
+
 **FolderEngine_Generate_Twice_IdenticalDocumentsWithFolderIdentity**: Two runs are byte-identical and the serial number
 is the UUID of the folder derivation. This scenario is tested by
 `FolderEngine_Generate_Twice_IdenticalDocumentsWithFolderIdentity`.

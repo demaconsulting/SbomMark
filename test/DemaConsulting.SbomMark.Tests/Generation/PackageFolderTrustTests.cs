@@ -84,7 +84,7 @@ public class PackageFolderTrustTests
 
     /// <summary>
     ///     Proves that a value of <c>packageFolders</c> that is not a usable path is not read and is reported with
-    ///     SBM3019 like any other untrusted folder.
+    ///     SBM3021 like any other untrusted folder.
     /// </summary>
     [Fact]
     public void PackageFolderTrust_Select_InvalidPathValue_SkippedAndReported()
@@ -97,7 +97,7 @@ public class PackageFolderTrustTests
 
         // Assert: only the invalid, non-blank value is reported
         Assert.Empty(selected);
-        var warning = Assert.Single(diagnostics.ToList(), d => d.Code == "SBM3019");
+        var warning = Assert.Single(diagnostics.ToList(), d => d.Code == "SBM3021");
         Assert.Contains("1 occurrence(s)", warning.Message, StringComparison.Ordinal);
     }
 
@@ -126,7 +126,7 @@ public class PackageFolderTrustTests
 
         // Assert: only the exact folder is selected, and the two variants are two reports
         Assert.Equal([fixture.Packages], selected);
-        Assert.Contains("2 occurrence(s)", Assert.Single(diagnostics.ToList(), d => d.Code == "SBM3019").Message, StringComparison.Ordinal);
+        Assert.Contains("2 occurrence(s)", Assert.Single(diagnostics.ToList(), d => d.Code == "SBM3021").Message, StringComparison.Ordinal);
         Assert.Null(PackageMetadataResolver.ConfinedPath(fixture.Packages, "../Packages/pkg/1.0.0"));
     }
 

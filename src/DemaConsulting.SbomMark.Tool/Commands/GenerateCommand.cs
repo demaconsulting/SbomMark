@@ -187,7 +187,7 @@ internal static class GenerateCommand
 
         // The options of the other kind of input would be ignored silently, so they are errors
         string[] folderOnly = ["--subject-name", "--subject-version"];
-        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project"];
+        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder"];
         var misplaced = (nupkg != null ? folderOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);
         if (misplaced != null)
         {
@@ -199,7 +199,7 @@ internal static class GenerateCommand
             return;
         }
 
-        var packageFlag = new[] { "--embed", "--embed-notices" }.FirstOrDefault(context.HasFlag);
+        var packageFlag = new[] { "--embed", "--embed-notices", "--trust-assets-package-folders" }.FirstOrDefault(context.HasFlag);
         if (packageFlag != null)
         {
             throw new ArgumentException($"{packageFlag} applies only with --nupkg");

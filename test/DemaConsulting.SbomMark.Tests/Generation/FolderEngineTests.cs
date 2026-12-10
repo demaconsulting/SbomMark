@@ -118,6 +118,85 @@ public class FolderEngineTests
     }
 
     /// <summary>
+    ///     Proves that an assembly of the folder's own application whose name is neither the subject name nor named by
+    ///     a deps file is attributed when the caller passes its assembly name, and is reported when it does not.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_CustomAssemblyName_OwnBinaryAttributed()
+    {
+        using var fixture = new FolderFixture();
+        fixture.WriteFile("Custom.Cli.dll", PackageFixture.Binary("custom"));
+
+        var without = SbomGenerator.Generate(fixture.Options());
+        var optionsWith = fixture.Options();
+        var with = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = optionsWith.PayloadDirectory,
+            SubjectName = optionsWith.SubjectName,
+            SubjectVersion = optionsWith.SubjectVersion,
+            Supplier = optionsWith.Supplier,
+            Timestamp = optionsWith.Timestamp,
+            AssemblyNames = ["Custom.Cli"],
+        });
+
+        Assert.Contains(without.Diagnostics, d => d.Code == "SBM3016" && d.Message.Contains("Custom.Cli.dll", StringComparison.Ordinal));
+        Assert.DoesNotContain(with.Diagnostics, d => d.Code == "SBM3016");
+    }
+
+    /// <summary>
+    ///     Proves that package names from the deps file of a folder, which are untrusted data, reach the dependency
+    ///     report as inert text: no raw HTML, no unescaped pipe and no extra heading.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_HostileDepsFileNames_ReportIsInertText()
+    {
+        // Arrange: a folder whose deps file names a package with Markdown and HTML in its name
+        var folder = Path.Combine(Path.GetTempPath(), "sbommark-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder, "Hostile.dll"), PackageFixture.Binary("hostile"));
+            File.WriteAllText(
+                Path.Combine(folder, "Hostile.deps.json"),
+                """
+                {
+                  "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
+                  "targets": { ".NETCoreApp,Version=v10.0": {
+                    "Hostile/1.0.0": { "dependencies": { "Evil|<b>x</b>[l](javascript:alert(1))": "1.0.0" }, "runtime": { "Hostile.dll": {} } },
+                    "Evil|<b>x</b>[l](javascript:alert(1))/1.0.0": { }
+                  } },
+                  "libraries": {
+                    "Hostile/1.0.0": { "type": "project", "sha512": "" },
+                    "Evil|<b>x</b>[l](javascript:alert(1))/1.0.0": { "type": "package", "sha512": "" }
+                  }
+                }
+                """);
+
+            // Act
+            var document = SbomGenerator.Generate(new SbomGenerationOptions
+            {
+                PayloadDirectory = folder,
+                SubjectName = "Hostile",
+                SubjectVersion = "1.0.0",
+                Supplier = "Fixture Corp",
+                Timestamp = Timestamp,
+            }).Document;
+            using var writer = new StringWriter();
+            document.WriteDependencyReport(writer, new SbomReportOptions());
+            var report = writer.ToString();
+
+            // Assert: the name is escaped, and nothing of it is markup
+            Assert.Contains("Evil\\|\\<b\\>x\\</b\\>\\[l\\](javascript:alert(1))", report, StringComparison.Ordinal);
+            Assert.DoesNotContain("<b>", report, StringComparison.Ordinal);
+            Assert.Single(report.Split('\n'), l => l.StartsWith('#') && !l.StartsWith("##", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>
     ///     Proves that two runs give byte-identical documents in both formats and that the identity is that of a folder.
     /// </summary>
     [Fact]

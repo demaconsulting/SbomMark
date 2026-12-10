@@ -27,6 +27,8 @@ sections:
                   - FolderEngine_Generate_PublishFolder_ListsDepsJsonPackages
                   - FolderEngine_Generate_Relationships_FollowDepsGraph
                   - FolderEngine_Generate_UnclaimedBinary_WarnsSbm3016
+                  - FolderEngine_Generate_CustomAssemblyName_OwnBinaryAttributed
+                  - FolderEngine_Generate_HostileDepsFileNames_ReportIsInertText
                   - FolderEngine_Generate_Twice_IdenticalDocumentsWithFolderIdentity
                   - FolderEngine_Generate_SubjectKind_ChosenOrApplication
 

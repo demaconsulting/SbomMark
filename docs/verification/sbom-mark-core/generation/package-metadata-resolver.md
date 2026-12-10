@@ -49,8 +49,8 @@ every folder; and the trusted folders are the configured ones, without duplicate
 folder. These scenarios are tested by the four tests of the same names.
 
 **PackageFolderTrust_Select_InvalidPathValue_SkippedAndReported** and
-**PackageFolderTrust_Select_CaseVariantFolder_NotTrustedWhereCaseMatters**: A `packageFolders` value that is not a usable
-path is skipped and reported with SBM3019; where letter case matters (everywhere but Windows) a case variant of a
+**PackageFolderTrust_Select_CaseVariantFolder_NotTrustedWhereCaseMatters**: A `packageFolders` value that is not a
+usable path is skipped and reported with SBM3019; where letter case matters (everywhere but Windows) a case variant of a
 trusted folder is not trusted and is reported on its own, and a relative package path cannot reach the case-variant
 sibling of the package folder. These scenarios are tested by the two tests of the same names.
 

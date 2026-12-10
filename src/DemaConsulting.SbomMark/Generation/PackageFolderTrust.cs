@@ -101,7 +101,7 @@ internal static class PackageFolderTrust
                 // A value that is not a usable path is never read, and is reported like any other untrusted folder
                 if (!string.IsNullOrWhiteSpace(folder) && reported.Add(folder))
                 {
-                    diagnostics.Add("SBM3019", folder);
+                    diagnostics.Add("SBM3021", folder);
                 }
 
                 continue;
