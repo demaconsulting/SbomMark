@@ -1,0 +1,106 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "2026-12-09T02:52:04Z",
+    "creators": [
+      "Organization: Example Org",
+      "Tool: CycloneDX module for .NET-6.4.0.0"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "name": "Example.Tool 2.1.0",
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://spdx.org/spdxdocs/Example.Tool-2.1.0-7b0d3f2e-5a41-4c8e-9a2b-1f6c0d9e8a37",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-Example.Tool-2.1.0-a6bff4e4",
+      "comment": "sbommark:sourceRepository=https://github.com/example/tool",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "Example.Tool",
+      "primaryPackagePurpose": "APPLICATION",
+      "supplier": "Organization: Example Org",
+      "versionInfo": "2.1.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Example.Core-1.4.0-e3582ba5",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "548fd0c805d28a20333e6880ebbf43f72cae0f361773f9175ed76ffcd8d50dbbc4278b6c7ccdae267134acc0e405ba603c1c2e59d3e028e061945a2bd9b8b3cc"
+        }
+      ],
+      "comment": "example:ring=inner",
+      "copyrightText": "Copyright Example Org",
+      "description": "A core library with data that only CycloneDX 1.7 has.",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Example.Core@1.4.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "homepage": "https://github.com/example/core",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "name": "Example.Core",
+      "originator": "Person: Example Authors",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "1.4.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Example.Util-0.9.1-29c3dc9d",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Example.Util@0.9.1",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "name": "Example.Util",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "0.9.1"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Example.Tool-2.1.0-a6bff4e4"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Example.Tool-2.1.0-a6bff4e4",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Example.Core-1.4.0-e3582ba5"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Example.Core-1.4.0-e3582ba5",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Example.Util-0.9.1-29c3dc9d"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Example.Util-0.9.1-29c3dc9d",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    }
+  ]
+}

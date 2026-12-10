@@ -45,6 +45,9 @@ namespace DemaConsulting.SbomMark.Formats;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(SpdxJsonDocument))]
+[JsonSerializable(typeof(List<SpdxJsonRelationship>))]
+[JsonSerializable(typeof(List<SpdxJsonExternalRef>))]
+[JsonSerializable(typeof(List<SpdxJsonChecksum>))]
 internal sealed partial class SpdxJsonContext : JsonSerializerContext
 {
 }

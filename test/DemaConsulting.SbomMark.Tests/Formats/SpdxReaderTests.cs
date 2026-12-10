@@ -109,7 +109,7 @@ public class SpdxReaderTests
 
         // Assert: build and runtime scopes
         Assert.Contains(new Relationship("SPDXRef-App", RelationshipKind.DependsOn, DependencyScope.Build, "SPDXRef-Tool"), model.Relationships);
-        Assert.Contains(new Relationship("SPDXRef-App", RelationshipKind.DependsOn, DependencyScope.Runtime, "SPDXRef-Lib"), model.Relationships);
+        Assert.Contains(new Relationship("SPDXRef-App", RelationshipKind.DependsOn, DependencyScope.Runtime, "SPDXRef-Lib", null, "BUILD_DEPENDENCY_OF"), model.Relationships);
     }
 
     /// <summary>
@@ -381,5 +381,34 @@ public class SpdxReaderTests
         Assert.Equal(["SPDXRef-A"], model.Components.Keys);
         Assert.Empty(diagnostics);
         Assert.Empty(model.UnmappedCounts);
+    }
+
+    /// <summary>
+    ///     Proves that the reader keeps the data that the model has no field for in the extension bags: package and
+    ///     file members, the relationships it cannot hold (with element keys), and the document sections.
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_UnmappedData_KeptInExtensionBags()
+    {
+        // Arrange: a package with a summary, a checksum of an unsupported algorithm and a free comment line; a
+        // GENERATED_FROM relationship; and a document comment
+        var json = SpdxDocument(
+            SpdxPackage(
+                "App",
+                ",\"summary\":\"S\",\"comment\":\"free text\",\"checksums\":[{\"algorithm\":\"SHA224\",\"checksumValue\":\"abc\"}]") +
+            "," + SpdxPackage("Source"),
+            SpdxRelationship("App", "GENERATED_FROM", "Source"),
+            extra: "\"comment\":\"doc note\",");
+
+        // Act: read the document
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: the package bag, the document bag and the relationship with element keys
+        var package = Assert.IsType<ExtensionBag>(model.Components["SPDXRef-App"].Extensions);
+        Assert.Equal(["checksums", "comment", "summary"], package.Members.Keys);
+        Assert.Equal("\"free text\"", package.Members["comment"]);
+        Assert.Equal(["comment", "relationships"], model.Extensions!.Members.Keys);
+        Assert.Contains("GENERATED_FROM", model.Extensions.Members["relationships"], StringComparison.Ordinal);
+        Assert.Empty(model.UnrestoredCategories);
     }
 }

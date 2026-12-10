@@ -100,6 +100,7 @@ internal static class SpdxReader
         {
             ReadExtractedLicense(license, model);
         }
+        KeepDocument(document, model);
 
         // Files first, so that the packages' file lists resolve
         foreach (var file in document.Files ?? [])
@@ -131,6 +132,7 @@ internal static class SpdxReader
         model.CountUnmapped("external document references", document.ExternalDocumentRefs?.Count ?? 0);
         model.CountUnmapped("reviews", document.Revieweds?.Count ?? 0);
         model.CountUnmapped("document comment", string.IsNullOrWhiteSpace(document.Comment) ? 0 : 1);
+        context.KeepRelationships();
         return model;
     }
 
@@ -205,7 +207,77 @@ internal static class SpdxReader
             Text = license.ExtractedText,
         };
         extracted.SeeAlso.AddRange(license.SeeAlsos ?? []);
+        extracted.Extensions = KeepMembers(license.Extensions, null);
         model.ExtractedLicenses[id] = extracted;
+    }
+
+    /// <summary>
+    ///     Keeps the members that the types do not declare, with their raw JSON, in a bag.
+    /// </summary>
+    /// <param name="extensions">The members, or null.</param>
+    /// <param name="bag">The bag to add to, or null to create one when there are members.</param>
+    /// <returns>The bag, or null when it has no member.</returns>
+    private static ExtensionBag? KeepMembers(Dictionary<string, JsonElement>? extensions, ExtensionBag? bag)
+    {
+        foreach (var member in extensions ?? [])
+        {
+            bag ??= new ExtensionBag(FormatFamily.Spdx);
+            bag.Set(member.Key, BagJson.Compact(member.Value));
+        }
+
+        return bag;
+    }
+
+    /// <summary>
+    ///     Keeps the document-level data that the model has no field for in the document bag (decision D21).
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="model">The model.</param>
+    private static void KeepDocument(SpdxJsonDocument document, SbomModel model)
+    {
+        var bag = new ExtensionBag(FormatFamily.Spdx);
+        KeepList(bag, "annotations", document.Annotations);
+        KeepList(bag, "externalDocumentRefs", document.ExternalDocumentRefs);
+        KeepList(bag, "revieweds", document.Revieweds);
+        KeepList(bag, "snippets", document.Snippets);
+        if (!string.IsNullOrWhiteSpace(document.Comment))
+        {
+            bag.Set("comment", BagJson.String(document.Comment));
+        }
+
+        // The creators that are neither a tool nor an actor with a known prefix, and the extra creation members
+        var creators = (document.CreationInfo?.Creators ?? [])
+            .Where(c => !c.StartsWith("Tool:", StringComparison.Ordinal) && ParseActor(c) == null)
+            .ToList();
+        if (creators.Count > 0)
+        {
+            bag.Set("creationInfo/creators", BagJson.Strings(creators));
+        }
+
+        foreach (var member in document.CreationInfo?.Extensions ?? [])
+        {
+            bag.Set("creationInfo/" + member.Key, BagJson.Compact(member.Value));
+        }
+
+        KeepMembers(document.Extensions, bag);
+        if (!bag.IsEmpty)
+        {
+            model.Extensions = bag;
+        }
+    }
+
+    /// <summary>
+    ///     Keeps a list of raw sections in a bag when it is not empty.
+    /// </summary>
+    /// <param name="bag">The bag.</param>
+    /// <param name="name">The member name.</param>
+    /// <param name="items">The items, or null.</param>
+    private static void KeepList(ExtensionBag bag, string name, List<JsonElement>? items)
+    {
+        if (items is { Count: > 0 })
+        {
+            bag.Set(name, BagJson.Array(items));
+        }
     }
 
     /// <summary>
@@ -310,6 +382,12 @@ internal static class SpdxReader
         private readonly List<(string Package, List<string> Files)> _hasFiles = [];
 
         /// <summary>
+        ///     The relationships that the model cannot hold, with the element keys of the model, restored by a save in
+        ///     the SPDX family (decision D21).
+        /// </summary>
+        private readonly List<SpdxJsonRelationship> _residual = [];
+
+        /// <summary>
         ///     Initializes a new instance of the <see cref="ReadContext"/> class.
         /// </summary>
         /// <param name="model">The model under construction.</param>
@@ -338,7 +416,7 @@ internal static class SpdxReader
                 ConcludedLicense = FormatText.ReadLicense(source.LicenseConcluded, key, _diagnostics),
             };
             _model.Files[key] = file;
-            ReadChecksums(source.Checksums, file.Hashes);
+            var unmappedChecksums = ReadChecksums(source.Checksums, file.Hashes);
             foreach (var type in source.FileTypes ?? [])
             {
                 file.Kinds.Add(MapFileType(type));
@@ -353,6 +431,7 @@ internal static class SpdxReader
                           (string.IsNullOrWhiteSpace(source.NoticeText) ? 0 : 1) +
                           (string.IsNullOrWhiteSpace(source.LicenseComments) ? 0 : 1);
             _model.CountUnmapped("file details", details);
+            file.Extensions = KeepFile(source, unmappedChecksums);
         }
 
         /// <summary>
@@ -391,10 +470,10 @@ internal static class SpdxReader
                 component.Distribution = new DistributionRef { Url = source.DownloadLocation };
             }
 
-            ReadChecksums(source.Checksums, component.Hashes);
-            ReadExternalRefs(source.ExternalRefs, component);
-            ReadComment(source.Comment, component);
-            ReadLicenseComments(source.LicenseComments, component);
+            var unmappedChecksums = ReadChecksums(source.Checksums, component.Hashes);
+            var unmappedRefs = ReadExternalRefs(source.ExternalRefs, component);
+            var otherComment = ReadComment(source.Comment, component);
+            var otherLicenseComments = ReadLicenseComments(source.LicenseComments, component);
             if (source.HasFiles is { Count: > 0 } files)
             {
                 _hasFiles.Add((key, files));
@@ -411,7 +490,173 @@ internal static class SpdxReader
                           Present(source.ReleaseDate) +
                           Present(source.ValidUntilDate);
             _model.CountUnmapped("package details", details);
+            component.Extensions = KeepPackage(source, unmappedChecksums, unmappedRefs, otherComment, otherLicenseComments);
         }
+
+        /// <summary>
+        ///     Keeps a raw value in a bag when it is present and not JSON null.
+        /// </summary>
+        /// <param name="bag">The bag.</param>
+        /// <param name="name">The member name.</param>
+        /// <param name="value">The value, or null.</param>
+        private static void KeepValue(ExtensionBag bag, string name, JsonElement? value)
+        {
+            if (Present(value) == 1)
+            {
+                bag.Set(name, BagJson.Compact(value!.Value));
+            }
+        }
+
+        /// <summary>
+        ///     Keeps a string in a bag when it is not empty.
+        /// </summary>
+        /// <param name="bag">The bag.</param>
+        /// <param name="name">The member name.</param>
+        /// <param name="text">The text, or null.</param>
+        private static void KeepText(ExtensionBag bag, string name, string? text)
+        {
+            if (!string.IsNullOrEmpty(text))
+            {
+                bag.Set(name, BagJson.String(text));
+            }
+        }
+
+        /// <summary>
+        ///     Keeps a list of strings in a bag when it is not empty.
+        /// </summary>
+        /// <param name="bag">The bag.</param>
+        /// <param name="name">The member name.</param>
+        /// <param name="items">The strings, or null.</param>
+        private static void KeepTexts(ExtensionBag bag, string name, List<string>? items)
+        {
+            if (items is { Count: > 0 })
+            {
+                bag.Set(name, BagJson.Strings(items));
+            }
+        }
+
+        /// <summary>
+        ///     Keeps the data of a file that the model has no field for (decision D21).
+        /// </summary>
+        /// <param name="source">The SPDX file.</param>
+        /// <param name="checksums">The checksums that the model did not take.</param>
+        /// <returns>The bag, or null when nothing is kept.</returns>
+        private static ExtensionBag? KeepFile(SpdxJsonFile source, List<SpdxJsonChecksum> checksums)
+        {
+            var bag = new ExtensionBag(FormatFamily.Spdx);
+            KeepList(bag, "annotations", source.Annotations);
+            KeepText(bag, "comment", source.Comment);
+            KeepTexts(bag, "fileContributors", source.FileContributors);
+            KeepTexts(bag, "attributionTexts", source.AttributionTexts);
+            KeepTexts(bag, "licenseInfoInFiles", source.LicenseInfoInFiles);
+            KeepText(bag, "noticeText", source.NoticeText);
+            KeepText(bag, "licenseComments", source.LicenseComments);
+            if (checksums.Count > 0)
+            {
+                bag.Set("checksums", BagJson.Serialize(checksums, SpdxJsonContext.Default.ListSpdxJsonChecksum));
+            }
+
+            return KeepMembers(source.Extensions, bag) is { IsEmpty: false } kept ? kept : null;
+        }
+
+        /// <summary>
+        ///     Keeps the data of a package that the model has no field for (decision D21).
+        /// </summary>
+        /// <param name="source">The SPDX package.</param>
+        /// <param name="checksums">The checksums that the model did not take.</param>
+        /// <param name="references">The external references that the model did not take.</param>
+        /// <param name="comment">The comment lines that are no property, or null.</param>
+        /// <param name="licenseComments">The license comment lines that are no provenance, or null.</param>
+        /// <returns>The bag, or null when nothing is kept.</returns>
+        private static ExtensionBag? KeepPackage(
+            SpdxJsonPackage source,
+            List<SpdxJsonChecksum> checksums,
+            List<SpdxJsonExternalRef> references,
+            string? comment,
+            string? licenseComments)
+        {
+            var bag = new ExtensionBag(FormatFamily.Spdx);
+            KeepList(bag, "annotations", source.Annotations);
+            KeepValue(bag, "builtDate", source.BuiltDate);
+            KeepValue(bag, "releaseDate", source.ReleaseDate);
+            KeepValue(bag, "validUntilDate", source.ValidUntilDate);
+            KeepTexts(bag, "licenseInfoFromFiles", source.LicenseInfoFromFiles);
+            KeepTexts(bag, "attributionTexts", source.AttributionTexts);
+            KeepText(bag, "summary", source.Summary);
+            KeepText(bag, "sourceInfo", source.SourceInfo);
+            KeepText(bag, "comment", comment);
+            KeepText(bag, "licenseComments", licenseComments);
+
+            // NONE has a meaning of its own that the model cannot hold: there is no download location or home page
+            if (source.DownloadLocation == None)
+            {
+                bag.Set("downloadLocation", BagJson.String(None));
+            }
+
+            if (source.Homepage == None)
+            {
+                bag.Set("homepage", BagJson.String(None));
+            }
+
+            if (checksums.Count > 0)
+            {
+                bag.Set("checksums", BagJson.Serialize(checksums, SpdxJsonContext.Default.ListSpdxJsonChecksum));
+            }
+
+            if (references.Count > 0)
+            {
+                bag.Set("externalRefs", BagJson.Serialize(references, SpdxJsonContext.Default.ListSpdxJsonExternalRef));
+            }
+
+            return KeepMembers(source.Extensions, bag) is { IsEmpty: false } kept ? kept : null;
+        }
+
+        /// <summary>
+        ///     Keeps the relationships that the model cannot hold in the document bag.
+        /// </summary>
+        public void KeepRelationships()
+        {
+            if (_residual.Count == 0)
+            {
+                return;
+            }
+
+            _model.Extensions ??= new ExtensionBag(FormatFamily.Spdx);
+            _model.Extensions.Set(
+                "relationships",
+                BagJson.Serialize(_residual, SpdxJsonContext.Default.ListSpdxJsonRelationship));
+        }
+
+        /// <summary>
+        ///     Maps an element reference of a relationship that the model cannot hold: the document, NONE, NOASSERTION
+        ///     and references into other documents stay as written, an element of this document becomes its key.
+        /// </summary>
+        /// <param name="reference">The reference.</param>
+        /// <returns>The reference to keep.</returns>
+        private string? KeptReference(string? reference)
+        {
+            if (reference is null or DocumentId or None or NoAssertion ||
+                reference.StartsWith("DocumentRef-", StringComparison.Ordinal))
+            {
+                return reference;
+            }
+
+            return _keys.TryResolve(reference, out var key) ? key : reference;
+        }
+
+        /// <summary>
+        ///     Keeps a relationship that the model cannot hold, to be restored by a save in the SPDX family.
+        /// </summary>
+        /// <param name="relationship">The relationship.</param>
+        private void KeepRelationship(SpdxJsonRelationship relationship) =>
+            _residual.Add(new SpdxJsonRelationship
+            {
+                SpdxElementId = KeptReference(relationship.SpdxElementId),
+                Comment = relationship.Comment,
+                RelationshipType = relationship.RelationshipType,
+                RelatedSpdxElement = KeptReference(relationship.RelatedSpdxElement),
+                Extensions = relationship.Extensions,
+            });
 
         /// <summary>
         ///     Adds a described element by SPDXID.
@@ -449,6 +694,7 @@ internal static class SpdxReader
                 else
                 {
                     _model.CountUnmapped(FormatText.RelationshipTypes);
+                    KeepRelationship(relationship);
                 }
 
                 return;
@@ -464,6 +710,7 @@ internal static class SpdxReader
                 else if (type != DependsOn)
                 {
                     _model.CountUnmapped(FormatText.RelationshipTypes);
+                    KeepRelationship(relationship);
                 }
 
                 return;
@@ -474,12 +721,14 @@ internal static class SpdxReader
                 (to?.StartsWith("DocumentRef-", StringComparison.Ordinal) ?? false))
             {
                 _model.CountUnmapped("external document relationships");
+                KeepRelationship(relationship);
                 return;
             }
 
-            if (!Map(type, out var kind, out var scope, out var reversed))
+            if (!SpdxRelationshipTypes.Map(type, out var kind, out var scope, out var reversed))
             {
                 _model.CountUnmapped(FormatText.RelationshipTypes);
+                KeepRelationship(relationship);
                 return;
             }
 
@@ -490,7 +739,11 @@ internal static class SpdxReader
 
             var source = reversed ? toKey : fromKey;
             var target = reversed ? fromKey : toKey;
-            AddEdge(source, kind, scope, target, relationship.Comment);
+            var sourceType = type == SpdxRelationshipTypes.DefaultType(kind, scope) ? null : type;
+            if (!AddEdge(source, kind, scope, target, relationship.Comment, sourceType))
+            {
+                KeepRelationship(relationship);
+            }
         }
 
         /// <summary>
@@ -505,7 +758,7 @@ internal static class SpdxReader
                 {
                     if (TryResolve(file, out var fileKey))
                     {
-                        AddEdge(package, RelationshipKind.Contains, null, fileKey, null);
+                        AddEdge(package, RelationshipKind.Contains, null, fileKey, null, null);
                     }
                 }
             }
@@ -547,62 +800,25 @@ internal static class SpdxReader
         /// <param name="scope">The scope.</param>
         /// <param name="to">The target key.</param>
         /// <param name="comment">The comment, or null.</param>
-        private void AddEdge(string from, RelationshipKind kind, DependencyScope? scope, string to, string? comment)
+        /// <param name="sourceType">The source relationship type when it differs from the derived one, or null.</param>
+        /// <returns>True when the edge was added; false when the invariants reject it.</returns>
+        private bool AddEdge(
+            string from,
+            RelationshipKind kind,
+            DependencyScope? scope,
+            string to,
+            string? comment,
+            string? sourceType)
         {
             var fileSource = _model.Files.ContainsKey(from);
             if (fileSource || (kind == RelationshipKind.DependsOn && _model.Files.ContainsKey(to)))
             {
                 _model.CountUnmapped("file relationships");
-                return;
+                return false;
             }
 
-            _model.Relationships.Add(new ModelRelationship(from, kind, scope, to, ModelOrdering.Clean(comment)));
-        }
-
-        /// <summary>
-        ///     Maps a relationship type onto a kind and scope.
-        /// </summary>
-        /// <param name="type">The SPDX type.</param>
-        /// <param name="kind">The kind.</param>
-        /// <param name="scope">The scope (depends-on only).</param>
-        /// <param name="reversed">True when the related element is the source of the neutral edge.</param>
-        /// <returns>False for types that the model cannot represent.</returns>
-        private static bool Map(string? type, out RelationshipKind kind, out DependencyScope? scope, out bool reversed)
-        {
-            kind = RelationshipKind.DependsOn;
-            scope = DependencyScope.Runtime;
-            reversed = true;
-            switch (type)
-            {
-                case "CONTAINS":
-                    kind = RelationshipKind.Contains;
-                    scope = null;
-                    reversed = false;
-                    return true;
-                case "CONTAINED_BY":
-                    kind = RelationshipKind.Contains;
-                    scope = null;
-                    return true;
-                case DependsOn:
-                    reversed = false;
-                    return true;
-                case "DEPENDENCY_OF":
-                case "RUNTIME_DEPENDENCY_OF":
-                case "BUILD_DEPENDENCY_OF":
-                    // A build dependency is a Maven compile scope, which ships (SPDX clause 11)
-                    return true;
-                case "DEV_DEPENDENCY_OF":
-                case "TEST_DEPENDENCY_OF":
-                case "DEV_TOOL_OF":
-                case "TEST_TOOL_OF":
-                    scope = DependencyScope.Development;
-                    return true;
-                case "BUILD_TOOL_OF":
-                    scope = DependencyScope.Build;
-                    return true;
-                default:
-                    return false;
-            }
+            _model.Relationships.Add(new ModelRelationship(from, kind, scope, to, ModelOrdering.Clean(comment), sourceType));
+            return true;
         }
 
         /// <summary>
@@ -610,8 +826,10 @@ internal static class SpdxReader
         /// </summary>
         /// <param name="references">The references, or null.</param>
         /// <param name="component">The component.</param>
-        private void ReadExternalRefs(List<SpdxJsonExternalRef>? references, ModelComponent component)
+        /// <returns>The references that the model has no field for.</returns>
+        private List<SpdxJsonExternalRef> ReadExternalRefs(List<SpdxJsonExternalRef>? references, ModelComponent component)
         {
+            var unmapped = new List<SpdxJsonExternalRef>();
             foreach (var reference in references ?? [])
             {
                 if (reference.ReferenceType == "purl" && component.Purl == null)
@@ -625,8 +843,11 @@ internal static class SpdxReader
                 else
                 {
                     _model.CountUnmapped("external references");
+                    unmapped.Add(reference);
                 }
             }
+
+            return unmapped;
         }
 
         /// <summary>
@@ -634,9 +855,11 @@ internal static class SpdxReader
         /// </summary>
         /// <param name="comment">The comment, or null.</param>
         /// <param name="component">The component.</param>
-        private void ReadComment(string? comment, ModelComponent component)
+        /// <returns>The lines that are no property, joined with LF, or null when there are none.</returns>
+        private string? ReadComment(string? comment, ModelComponent component)
         {
             var other = 0;
+            var rest = new List<string>();
             foreach (var line in (comment ?? string.Empty).Replace("\r\n", "\n").Split('\n').Where(l => l.Trim().Length > 0))
             {
                 var equals = line.IndexOf('=');
@@ -645,6 +868,7 @@ internal static class SpdxReader
                 if (!PropertyNames.KnownPrefixes.Any(p => name.StartsWith(p, StringComparison.Ordinal)))
                 {
                     other++;
+                    rest.Add(line);
                     continue;
                 }
 
@@ -652,6 +876,7 @@ internal static class SpdxReader
             }
 
             _model.CountUnmapped("package comments", other > 0 ? 1 : 0);
+            return rest.Count > 0 ? string.Join("\n", rest) : null;
         }
 
         /// <summary>
@@ -702,11 +927,12 @@ internal static class SpdxReader
         /// </summary>
         /// <param name="comments">The license comments, or null.</param>
         /// <param name="component">The component.</param>
-        private void ReadLicenseComments(string? comments, ModelComponent component)
+        /// <returns>The lines other than the provenance line and its sentence, joined with LF, or null.</returns>
+        private string? ReadLicenseComments(string? comments, ModelComponent component)
         {
             const string marker = PropertyNames.LicenseProvenance + "=";
-            var line = (comments ?? string.Empty).Replace("\r\n", "\n").Split('\n')
-                .FirstOrDefault(l => l.StartsWith(marker, StringComparison.Ordinal));
+            var lines = (comments ?? string.Empty).Replace("\r\n", "\n").Split('\n');
+            var line = lines.FirstOrDefault(l => l.StartsWith(marker, StringComparison.Ordinal));
             if (component.ConcludedLicense.IsExpression)
             {
                 component.ConcludedProvenance =
@@ -717,6 +943,12 @@ internal static class SpdxReader
             {
                 _model.CountUnmapped("license comments");
             }
+
+            // The writer regenerates the provenance sentence and line; everything else is kept
+            var other = lines.Where(l => !l.StartsWith(marker, StringComparison.Ordinal) &&
+                                         !(line != null && l.StartsWith(SpdxWriter.ProvenanceSentencePrefix, StringComparison.Ordinal)))
+                .ToList();
+            return other.Exists(l => l.Trim().Length > 0) ? string.Join("\n", other) : null;
         }
 
         /// <summary>
@@ -724,20 +956,26 @@ internal static class SpdxReader
         /// </summary>
         /// <param name="checksums">The checksums, or null.</param>
         /// <param name="target">The model hashes.</param>
-        private void ReadChecksums(List<SpdxJsonChecksum>? checksums, ContentHashes target)
+        /// <returns>The checksums of algorithms outside the neutral set.</returns>
+        private List<SpdxJsonChecksum> ReadChecksums(List<SpdxJsonChecksum>? checksums, ContentHashes target)
         {
+            var unmapped = new List<SpdxJsonChecksum>();
             foreach (var checksum in checksums ?? [])
             {
                 var algorithm = MapAlgorithm(checksum.Algorithm);
                 if (algorithm == null)
                 {
                     _model.CountUnmapped(FormatText.HashAlgorithms);
+                    unmapped.Add(checksum);
                 }
                 else if (!target.TryAdd(algorithm.Value, checksum.ChecksumValue))
                 {
                     _model.CountUnmapped("invalid hashes");
+                    _model.UnrestoredCategories.Add("invalid hashes");
                 }
             }
+
+            return unmapped;
         }
 
         /// <summary>

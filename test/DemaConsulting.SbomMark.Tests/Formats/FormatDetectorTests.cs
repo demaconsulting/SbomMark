@@ -86,7 +86,7 @@ public class FormatDetectorTests
     [Fact]
     public void FormatDetector_Detect_UnsupportedCycloneDxVersion_Sbm1004()
     {
-        foreach (var version in new[] { "1.3", "1.7" })
+        foreach (var version in new[] { "1.3", "1.8" })
         {
             // Arrange: a CycloneDX document of the version
             var bytes = Encoding.UTF8.GetBytes("{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"" + version + "\"}");

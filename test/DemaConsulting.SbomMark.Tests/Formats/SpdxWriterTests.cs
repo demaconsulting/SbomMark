@@ -340,4 +340,29 @@ public class SpdxWriterTests
             ["MD5", "SHA1", "SHA256", "SHA384", "SHA512", "SHA3-256", "SHA3-384", "SHA3-512", "BLAKE2b-256", "BLAKE2b-384", "BLAKE2b-512", "BLAKE3"],
             Array(package, "checksums").Select(c => Text(c, "algorithm")));
     }
+
+    /// <summary>
+    ///     Proves that a loaded relationship to an element of another document, which the model cannot hold, is written
+    ///     again as it was read, and that the package comment lines and the downloadLocation NONE are restored.
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_RestoredData_RelationshipsCommentsAndNone()
+    {
+        // Arrange: a package with a free comment line and downloadLocation NONE, depending on a package of another document
+        var json = SpdxDocument(
+            "{\"SPDXID\":\"SPDXRef-App\",\"name\":\"App\",\"versionInfo\":\"1.0\",\"downloadLocation\":\"NONE\",\"comment\":\"free text\\nsbommark:x=1\"}",
+            SpdxRelationship("SPDXRef-DOCUMENT", "DESCRIBES", "App") + "," +
+            SpdxRelationship("App", "DEPENDS_ON", "DocumentRef-ext:SPDXRef-Package"));
+        var (model, _) = ReadSpdx(json);
+
+        // Act: write it in the same family
+        var (root, diagnostics) = WriteSpdx(model);
+
+        // Assert: the external relationship, the comment lines and NONE are restored, and nothing is reported
+        Assert.Single(SpdxRelationships(root, "SPDXRef-App", "DEPENDS_ON", "DocumentRef-ext:SPDXRef-Package"));
+        var package = SpdxPackage(root, "App");
+        Assert.Equal("NONE", Text(package, "downloadLocation"));
+        Assert.Equal("free text\nsbommark:x=1", Text(package, "comment"));
+        Assert.DoesNotContain(diagnostics, d => d.Code is "SBM2001" or "SBM2006");
+    }
 }

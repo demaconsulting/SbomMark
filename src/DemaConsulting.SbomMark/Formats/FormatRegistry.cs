@@ -89,7 +89,7 @@ internal interface IFormatWriter
 /// <remarks>
 ///     <para>
 ///         The registry is the single place that lists the supported serializations: CycloneDX JSON (reading 1.4 to
-///         1.6, writing 1.6) and SPDX JSON (reading 2.2 and 2.3, writing 2.3). The format detector asks it whether a
+///         1.7, writing 1.6) and SPDX JSON (reading 2.2 and 2.3, writing 2.3). The format detector asks it whether a
 ///         detected version is supported, and the document API dispatches loads and saves through it, so adding a
 ///         serialization (for example CycloneDX XML or SPDX 3.0.1 JSON-LD) adds one adapter and one entry here
 ///         without changing the callers (decision D29).
@@ -134,7 +134,7 @@ internal static class FormatRegistry
 }
 
 /// <summary>
-///     The adapter of CycloneDX JSON: reads CycloneDX 1.4 to 1.6 with <see cref="CycloneDxReader"/> and writes
+///     The adapter of CycloneDX JSON: reads CycloneDX 1.4 to 1.7 with <see cref="CycloneDxReader"/> and writes
 ///     CycloneDX 1.6 with <see cref="CycloneDxWriter"/>.
 /// </summary>
 /// <remarks>
@@ -150,7 +150,7 @@ internal sealed class CycloneDxJsonFormat : IFormatReader, IFormatWriter
     /// <summary>
     ///     The CycloneDX versions that the reader accepts.
     /// </summary>
-    private static readonly string[] ReadVersions = ["1.4", "1.5", "1.6"];
+    private static readonly string[] ReadVersions = ["1.4", "1.5", "1.6", "1.7"];
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="CycloneDxJsonFormat"/> class.

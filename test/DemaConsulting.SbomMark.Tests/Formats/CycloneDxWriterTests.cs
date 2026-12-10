@@ -366,4 +366,28 @@ public class CycloneDxWriterTests
         HashAlgorithmId.Sha512 or HashAlgorithmId.Sha3_512 or HashAlgorithmId.Blake2b512 => 128,
         _ => 64,
     });
+
+    /// <summary>
+    ///     Proves that a revision removes the signatures of the document and its components with SBM2017, and an
+    ///     unchanged save keeps them.
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_RevisionIdentity_RemovesSignatures()
+    {
+        // Arrange: the signed fixture as a model
+        var (model, _) = ReadCycloneDx(File.ReadAllText(Fixture("Foreign", "signed-cyclonedx-16.cdx.json")));
+        ModelOrdering.Canonicalize(model);
+
+        // Act: write it as an unchanged save and as a revision
+        var keptJson = CycloneDxWriter.Write(model, Identity, new DiagnosticList());
+        var diagnostics = new DiagnosticList();
+        var revisedJson = CycloneDxWriter.Write(model, Identity with { IsRevision = true }, diagnostics);
+
+        // Assert: the signatures are kept, then removed with one warning for the two of them
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(keptJson, "\"signature\"").Count);
+        Assert.DoesNotContain("\"signature\"", revisedJson, StringComparison.Ordinal);
+        var warning = Assert.Single(diagnostics.ToList());
+        Assert.Equal("SBM2017", warning.Code);
+        Assert.Contains("2 occurrence(s)", warning.Message, StringComparison.Ordinal);
+    }
 }

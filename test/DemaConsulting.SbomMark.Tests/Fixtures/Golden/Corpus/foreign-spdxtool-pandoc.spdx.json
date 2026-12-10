@@ -12,7 +12,7 @@
   },
   "name": "DemaConsulting.PandocTool 3.14.0",
   "dataLicense": "CC0-1.0",
-  "documentNamespace": "https://DemaConsulting.com/PandocTool/DemaConsulting.PandocTool/3.14.0/2zu2i6zrx0Kb7Y5641AvqA",
+  "documentNamespace": "https://spdx.org/spdxdocs/DemaConsulting.PandocTool-3.14.0-a57d26dd-8362-518f-b11b-21130d212b83",
   "packages": [
     {
       "SPDXID": "SPDXRef-DemaConsulting-DotnetToolWrapper",
@@ -47,6 +47,9 @@
       "filesAnalyzed": true,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "NOASSERTION",
+      "licenseInfoFromFiles": [
+        "NOASSERTION"
+      ],
       "name": "DemaConsulting.PandocTool",
       "packageVerificationCode": {
         "packageVerificationCodeValue": "ae8af8106920a46fb60604df8b2ee966d403e00d"
@@ -96,6 +99,7 @@
       "name": ".NET SDK",
       "originator": "Organization: .NET Foundation",
       "primaryPackagePurpose": "LIBRARY",
+      "summary": "Core functionality needed to create .NET Core projects, that is shared between Visual Studio and CLI.",
       "supplier": "Organization: Microsoft Corporation",
       "versionInfo": "11.0.100"
     },
@@ -156,6 +160,7 @@
       "name": "Pandoc",
       "packageFileName": "NOASSERTION",
       "primaryPackagePurpose": "LIBRARY",
+      "summary": "Universal markup converter",
       "supplier": "NOASSERTION",
       "versionInfo": "3.14"
     }
@@ -175,7 +180,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./DemaConsulting.PandocTool.csproj",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--DemaConsulting.PandocTool.nuspec-5F6EB0E84C23D90871F1F306B9BE15B958F70C1C",
@@ -191,7 +199,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./DemaConsulting.PandocTool.nuspec",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--docs-COPYING.rtf-35FED6D6C93BD70AC327E3985556040F3CFD7D9C",
@@ -207,7 +218,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./docs/COPYING.rtf",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--docs-COPYRIGHT.txt-AF4A49B9F8F603D3E4F5573C6382F5BA74777646",
@@ -223,7 +237,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./docs/COPYRIGHT.txt",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--docs-MANUAL.html-6F33694BFE8391BB16FAAEAD9932AF9989728AF0",
@@ -239,7 +256,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./docs/MANUAL.html",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--linux-x64-pandoc-E0E4A2943CB4C57AE658C48DC7C74F364E823994",
@@ -255,7 +275,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./linux-x64/pandoc",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.deps.json-0781D87CFF8990E2D8DB697A796DF47C9B340B53",
@@ -271,7 +294,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.dll-67B4ED9EFA3E71A714C93155701E399DCD4C27AA",
@@ -287,7 +313,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.DotnetToolWrapper.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-6DE87CF3375A530EB7A11B4D1307719A5C786220",
@@ -303,7 +332,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
@@ -319,7 +351,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DotnetToolSettings.xml",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net10.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
@@ -335,7 +370,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net10.0/any/DotnetToolWrapper.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.deps.json-F27AEF6F76C23D4477F4DCD2AB8FED976D889BFA",
@@ -351,7 +389,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.dll-B2015FD6A3AEC131A0BC717DCCEF52884960399C",
@@ -367,7 +408,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.DotnetToolWrapper.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-E772F83E2DA431DE225503375DC957B185DEE44E",
@@ -383,7 +427,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
@@ -399,7 +446,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DotnetToolSettings.xml",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net11.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
@@ -415,7 +465,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net11.0/any/DotnetToolWrapper.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.deps.json-E480ADB56653A35CC9B3ADC54358902333403AF6",
@@ -431,7 +484,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net8.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.dll-6AA0575705E19AFABC0DDFCF62621482C8961D7B",
@@ -447,7 +503,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net8.0/any/DemaConsulting.DotnetToolWrapper.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-3C2C1EC39E5FFEDCD20EC7B78A3D38825CF0F0B5",
@@ -463,7 +522,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net8.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net8.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
@@ -479,7 +541,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net8.0/any/DotnetToolSettings.xml",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net8.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
@@ -495,7 +560,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net8.0/any/DotnetToolWrapper.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.deps.json-361803B9AE593F922B0E5C9ED71B0103139E4790",
@@ -511,7 +579,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net9.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.dll-57F804F5DBA1EACB20F817C71E20B285E2E2B8E2",
@@ -527,7 +598,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net9.0/any/DemaConsulting.DotnetToolWrapper.dll",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-B6E10AF08355D2DEB472A6159A61DF7AD1365E5A",
@@ -543,7 +617,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net9.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net9.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
@@ -559,7 +636,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net9.0/any/DotnetToolSettings.xml",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--tools-net9.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
@@ -575,7 +655,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./tools/net9.0/any/DotnetToolWrapper.json",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     },
     {
       "SPDXID": "SPDXRef-File--win-x64-pandoc.exe-C580B190F0F8BEB3605B6034E1451BE15280C67B",
@@ -591,7 +674,10 @@
       ],
       "copyrightText": "NOASSERTION",
       "fileName": "./win-x64/pandoc.exe",
-      "licenseConcluded": "NOASSERTION"
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
     }
   ],
   "relationships": [
@@ -617,10 +703,10 @@
       "relatedSpdxElement": "SPDXRef-DemaConsulting-DotnetToolWrapper"
     },
     {
-      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "spdxElementId": "SPDXRef-DemaConsulting-DotnetToolWrapper",
       "comment": "DotnetToolWrapper embedded into DemaConsulting.PandocTool",
-      "relationshipType": "CONTAINS",
-      "relatedSpdxElement": "SPDXRef-DemaConsulting-DotnetToolWrapper"
+      "relationshipType": "CONTAINED_BY",
+      "relatedSpdxElement": "SPDXRef-DemaConsulting-PandocTool-3.14.0"
     },
     {
       "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
@@ -758,10 +844,10 @@
       "relatedSpdxElement": "SPDXRef-File--win-x64-pandoc.exe-C580B190F0F8BEB3605B6034E1451BE15280C67B"
     },
     {
-      "spdxElementId": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "spdxElementId": "SPDXRef-Package-Pandoc-3.14",
       "comment": "Pandoc 3.14 embedded into DemaConsulting.PandocTool",
-      "relationshipType": "CONTAINS",
-      "relatedSpdxElement": "SPDXRef-Package-Pandoc-3.14"
+      "relationshipType": "CONTAINED_BY",
+      "relatedSpdxElement": "SPDXRef-DemaConsulting-PandocTool-3.14.0"
     },
     {
       "spdxElementId": "SPDXRef-Package-DotNet-11.0.100",

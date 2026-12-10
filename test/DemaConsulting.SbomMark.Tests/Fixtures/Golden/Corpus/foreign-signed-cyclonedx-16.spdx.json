@@ -1,0 +1,71 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "2026-11-02T08:30:00Z",
+    "creators": [
+      "Organization: Example Org"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "name": "Signed.App 3.0.0",
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://spdx.org/spdxdocs/Signed.App-3.0.0-3e671687-395b-41f5-a30f-a58921a69b79",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-Signed.App-3.0.0-d9bcf971",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Signed.App@3.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "Signed.App",
+      "primaryPackagePurpose": "APPLICATION",
+      "supplier": "Organization: Example Org",
+      "versionInfo": "3.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Signed.Lib-1.0.0-1371aeaf",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Signed.Lib@1.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "Signed.Lib",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "1.0.0"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Signed.App-3.0.0-d9bcf971"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Signed.App-3.0.0-d9bcf971",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Signed.Lib-1.0.0-1371aeaf"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Signed.Lib-1.0.0-1371aeaf",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    }
+  ]
+}
