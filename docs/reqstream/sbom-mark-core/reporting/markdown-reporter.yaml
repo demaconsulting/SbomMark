@@ -15,41 +15,66 @@ sections:
               - id: SbomMarkCore-MarkdownReporter-Report
                 title: >-
                   The MarkdownReporter class shall group the components of the dependency report by license or by
-                  supplier on request, shall leave out first-party components on request, and shall reject a heading
-                  depth outside 1 to 6.
+                  supplier on request.
                 justification: |
-                  A document needs the report in the shape that it can include, and a wrong depth would produce
-                  broken headings (decision D25).
+                  A document needs the report in the shape that it can include (decision D25).
                 tests:
                   - MarkdownReporter_Report_GroupByLicense_OneTablePerLicense
                   - MarkdownReporter_Report_GroupBySupplier_OneTablePerSupplier
+
+              - id: SbomMarkCore-MarkdownReporter-ThirdPartyOnly
+                title: >-
+                  The MarkdownReporter class shall leave out first-party components of the dependency report on
+                  request.
+                justification: |
+                  A design document names the dependencies of other parties (decision D25).
+                tests:
                   - MarkdownReporter_Report_ThirdPartyOnly_ExcludesFirstParty
+
+              - id: SbomMarkCore-MarkdownReporter-DepthRange
+                title: >-
+                  The MarkdownReporter class shall reject a heading depth outside 1 to 6.
+                justification: |
+                  A wrong depth would produce broken headings (decision D25).
+                tests:
                   - MarkdownReporter_Report_DepthOutOfRange_Rejected
 
               - id: SbomMarkCore-MarkdownReporter-Notices
                 title: >-
                   The MarkdownReporter class shall state that a package redistributes no third-party component when
-                  that is so, and shall print the standard text of the common licenses without a copyright line when
-                  the SBOM holds no text.
+                  that is so.
                 justification: |
-                  A notices document must say that it is empty rather than look broken, and the standard texts make
-                  the notices complete without network access (decision D25).
+                  A notices document must say that it is empty rather than look broken (decision D25).
                 tests:
                   - MarkdownReporter_Notices_NothingRedistributed_SaysSo
+
+              - id: SbomMarkCore-MarkdownReporter-StandardTexts
+                title: >-
+                  The MarkdownReporter class shall print the standard text of the common licenses without a copyright
+                  line when the SBOM holds no text.
+                justification: |
+                  The standard texts make the notices complete without network access (decision D25).
+                tests:
                   - StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder
 
               - id: SbomMarkCore-MarkdownReporter-Output
                 title: >-
                   The MarkdownReporter class shall write documents with LF line endings and exactly one final line
-                  feed, identical for identical input.
+                  feed.
                 justification: |
                   Generated documents are committed and compared, so their bytes must be stable on every operating
                   system.
                 tests:
                   - MarkdownReporter_Output_LfOnlyOneFinalNewlineRepeatable
-                  - MarkdownReporter_Notices_NoticeWithCodeFence_CannotBreakOut
-                  - MarkdownReporter_Fenced_FenceLongerThanAnyBacktickRun
                   - MarkdownReporter_Fenced_CrlfAndCr_NormalizedToLf
+
+              - id: SbomMarkCore-MarkdownReporter-Repeatable
+                title: >-
+                  The MarkdownReporter class shall write identical documents for identical input.
+                justification: |
+                  Generated documents are committed and compared, so the same input must give the same bytes.
+                tests:
+                  - MarkdownReporter_Output_LfOnlyOneFinalNewlineRepeatable
 
               - id: SbomMarkCore-MarkdownReporter-UntrustedText
                 title: >-
@@ -65,3 +90,5 @@ sections:
                   - MarkdownReporter_Report_HostileMetadata_CannotInjectMarkdown
                   - MarkdownReporter_Notices_HostileMetadata_CannotInjectMarkdown
                   - MarkdownReporter_Report_HostileTitle_OneHeadingLine
+                  - MarkdownReporter_Notices_NoticeWithCodeFence_CannotBreakOut
+                  - MarkdownReporter_Fenced_FenceLongerThanAnyBacktickRun

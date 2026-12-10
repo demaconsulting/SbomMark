@@ -284,6 +284,22 @@ embeds its SBOMs, `NupkgSbom.Extract` writes sidecars whose subject has the SHA-
 CycloneDX version is 2, and that verify the package. This scenario is tested by
 `SbomMarkCore_Extract_SignedPackage_SidecarHasArtifactSha512`.
 
+**SbomMarkCore_Embed_Nupkg_OtherEntriesUnchanged**: A generated package gets both SBOMs and the notices embedded; the
+documented paths `_manifest/cyclonedx_1.6/manifest.cdx.json`, `_manifest/spdx_2.3/manifest.spdx.json` and
+`_manifest/notices/THIRD-PARTY-NOTICES.md` follow the original entries, every original entry is byte-identical and keeps
+its compressed size (it was copied, not recompressed), and the embedded CycloneDX SBOM loads and describes the package.
+This scenario is tested by `SbomMarkCore_Embed_Nupkg_OtherEntriesUnchanged`.
+
+**SbomMarkCore_Embed_FailureMidWrite_OriginalIntact**: The embedding fails after the changed copy is written and before
+it replaces the package; the package is byte-identical to the original and no temporary file is left next to it. This
+scenario is tested by `SbomMarkCore_Embed_FailureMidWrite_OriginalIntact`.
+
+**SbomMarkCore_Generate_ExpectedIdentityDiffers_WarnsNuspecWins**: A legacy name and version that differ from the
+nuspec of the package give one SBM5003 warning for each differing value, naming both values, and the document has the
+identity of the nuspec. This scenario is tested by `SbomMarkCore_Generate_ExpectedIdentityDiffers_WarnsNuspecWins`.
+
+**SbomMarkCore_Generate_ExpectedIdentityMatches_NoWarning**: An expected name and version that equal those of the nuspec
+give no SBM5003 warning. This scenario is tested by `SbomMarkCore_Generate_ExpectedIdentityMatches_NoWarning`.
 **SbomMarkCore_Package_Layout**: FileAssert opens the packed `DemaConsulting.SbomMark` package and checks its entries
 and its package manifest against the acceptance criteria above. This scenario is tested by the FileAssert test
 `SbomMarkCore_Package_Layout` in `.fileassert.yaml`.

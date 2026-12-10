@@ -28,6 +28,10 @@ test. Windows and Linux differ in how a file is locked; both are exercised in CI
 - A package that was changed, extended and reduced after embedding gives one SBM6002, SBM6003 and SBM6004 finding, and
   one that was not changed gives none (the verify tests of `PackagingVerifyExtractSubsystemTests.cs`).
 - An extraction leaves the package as it was and gives sidecars that load, save and verify again.
+- Owned entries are replaced once and every other entry keeps its bytes; a symbol package is refused and left as it was.
+- Verification and extraction never change the package, and a signed package verifies without a finding.
+- The extracted sidecars carry the SHA-512 of the package, keep the CycloneDX serial number with an incremented version
+  and have a new SPDX namespace.
 
 ### Test Scenarios
 
@@ -68,3 +72,21 @@ verifies. This scenario is tested by `PackagingSubsystem_Verify_EmbeddedTwice_No
 **PackagingSubsystem_Extract_Sidecars_PackageUnchangedAndSidecarsRoundTrip**: After an extraction, the package bytes are
 as they were and every sidecar loads and saves to the same bytes. This scenario is tested by
 `PackagingSubsystem_Extract_Sidecars_PackageUnchangedAndSidecarsRoundTrip`.
+
+**PackagingSubsystem_Embed_OwnedEntries_ReplacedOnceOthersKeptByteForByte**: A package with a foreign entry is embedded
+into twice, the second time with the notices; each owned entry exists once, the notices entry is added, and every other
+entry keeps its name, order and bytes. This scenario is tested by
+`PackagingSubsystem_Embed_OwnedEntries_ReplacedOnceOthersKeptByteForByte`.
+
+**PackagingSubsystem_Embed_SymbolPackage_Refused**: A copy of the package under the name of a symbol package
+(`.snupkg`) is refused with an `ArgumentException` and is byte-identical afterwards. This scenario is tested by
+`PackagingSubsystem_Embed_SymbolPackage_Refused`.
+
+**PackagingSubsystem_Verify_PackageBytes_UnchangedAndSignedVerifies**: A package that was signed after the embedding
+verifies without a finding; after a file is added it gives SBM6003; neither verification changes the bytes of the
+package. This scenario is tested by `PackagingSubsystem_Verify_PackageBytes_UnchangedAndSignedVerifies`.
+
+**PackagingSubsystem_Extract_Sidecars_CarryPackageHashAndRevisionMetadata**: Both sidecars carry the SHA-512 of the
+package file as the hash of the subject; the extracted CycloneDX document has the serial number of the embedded one and
+its version plus one, and the extracted SPDX document has another namespace. This scenario is tested by
+`PackagingSubsystem_Extract_Sidecars_CarryPackageHashAndRevisionMetadata`.

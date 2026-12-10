@@ -21,6 +21,8 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 - A symbol package, an empty format list, a missing package and a file that is not a zip archive are rejected, and the
   package is left as it was.
 - A stale temporary file is removed with SBM5010 and a fresh one is left alone.
+- The changed copy is written beside the package and replaces it; a failure, a cancellation and a lock by another
+  process leave the package as it was; entries that are not owned keep their bytes and metadata.
 
 #### Test Scenarios
 
@@ -59,3 +61,19 @@ no temporary file. This scenario is tested by `NupkgEmbedder_Embed_NotAZipArchiv
 **NupkgEmbedder_Embed_StaleTemporaryFile_RemovedWithInformation**: A temporary file older than the package is deleted
 and reported as SBM5010 (information); one newer than the package is left. This scenario is tested by
 `NupkgEmbedder_Embed_StaleTemporaryFile_RemovedWithInformation`.
+
+**NupkgEmbedder_Embed_Success_CopyBesidePackageReplacesItLeavingNoTemporaryFile**: The folder is inspected while the
+copy is complete and before it replaces the package: one temporary file exists beside the package; afterward none exists
+and the package holds the SBOMs. This scenario is tested by
+`NupkgEmbedder_Embed_Success_CopyBesidePackageReplacesItLeavingNoTemporaryFile`.
+
+**NupkgEmbedder_Embed_LockedPackage_ErrorSbm5009**: A package that another reader holds without sharing is refused with
+SBM5009 and is byte-identical afterwards. This scenario is tested by `NupkgEmbedder_Embed_LockedPackage_ErrorSbm5009`.
+
+**NupkgEmbedder_Embed_FailureOrCancellation_OriginalIntactTempRemoved**: A failure and a cancellation after the copy
+exists each leave the package byte-identical and no temporary file. This scenario is tested by
+`NupkgEmbedder_Embed_FailureOrCancellation_OriginalIntactTempRemoved`.
+
+**NupkgEmbedder_Embed_UnownedEntries_PreserveBytesAndMetadata**: After the embedding, every original entry is present in
+the same order with the same name, time stamp, sizes, attributes; two entries follow. This scenario is tested by
+`NupkgEmbedder_Embed_UnownedEntries_PreserveBytesAndMetadata`.

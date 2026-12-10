@@ -120,6 +120,57 @@ public class NupkgVerifierTests
     }
 
     /// <summary>
+    ///     Proves that many extra files are aggregated into one finding that gives their number and names only the first
+    ///     five of them.
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_Verify_ManyExtraFiles_OneFindingWithFiveExamples()
+    {
+        // Arrange: eight files that the SBOM does not list
+        using var fixture = new VerifyFixture();
+        for (var i = 1; i <= 8; i++)
+        {
+            fixture.Add($"content/extra{i}.txt", "added after the SBOM " + i);
+        }
+
+        // Act
+        var finding = Assert.Single(NupkgSbom.Verify(fixture.Package), f => f.Code == "SBM6003");
+
+        // Assert: the count and the first five names in order, and not the sixth
+        Assert.Contains("8", finding.Message, StringComparison.Ordinal);
+        for (var i = 1; i <= 5; i++)
+        {
+            Assert.Contains($"content/extra{i}.txt", finding.Message, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("content/extra6.txt", finding.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a verification never changes the package, whether it finds a difference or not.
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_Verify_PackageBytes_UnchangedAfterVerification()
+    {
+        // Arrange
+        using var fixture = new VerifyFixture();
+        var untouched = File.ReadAllBytes(fixture.Package);
+
+        // Act: verify the untouched package, then a tampered one
+        var clean = NupkgSbom.Verify(fixture.Package);
+        var afterClean = File.ReadAllBytes(fixture.Package);
+        fixture.Add("content/extra.txt", "added after the SBOM");
+        var tampered = File.ReadAllBytes(fixture.Package);
+        var findings = NupkgSbom.Verify(fixture.Package);
+
+        // Assert: neither verification wrote anything
+        Assert.Empty(clean);
+        Assert.Equal(untouched, afterClean);
+        Assert.NotEmpty(findings);
+        Assert.Equal(tampered, File.ReadAllBytes(fixture.Package));
+    }
+
+    /// <summary>
     ///     Proves that a package without an embedded SBOM is SBM6001 and nothing else.
     /// </summary>
     [Fact]

@@ -32,6 +32,11 @@ project) and `Polyfill` (flagged as compiling content), `net8.0` is not found, a
 and a file of version 2 are read; each returns null with exactly SBM3001. This scenario is tested by
 `AssetsFile_Read_MissingMalformedOrUnsupported_ReportsSbm3001`.
 
+**AssetsFile_Read_WrongJsonKinds_ReportsSbm3001AndIgnoresNonStringFiles**: Files whose JSON has the wrong kind for the
+version or the targets (an array, null, a number, a string version, an out-of-range version, a root that is an array)
+each return null with exactly SBM3001 and throw nothing; a file whose library entries are a number, an object or null is
+read, and those entries are ignored while a library that is not an object is skipped. This scenario is tested by
+`AssetsFile_Read_WrongJsonKinds_ReportsSbm3001AndIgnoresNonStringFiles`.
 **NuGetVersion_Normalize_GivesNuGetForm**: `1.0` becomes `1.0.0`, `1.2.3.0` becomes `1.2.3`, `1.2.3.4` stays, build
 metadata is dropped, release labels are kept, and text that is not a version is returned unchanged. This scenario is
 tested by `NuGetVersion_Normalize_GivesNuGetForm`.

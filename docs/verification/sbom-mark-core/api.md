@@ -27,6 +27,9 @@ writes a file uses a unique name in the temporary folder and deletes it afterwar
 - Invalid input is rejected with an `SbomException` that carries one coded error.
 - Cyclic dependencies are exposed as references that a caller can traverse to the end by tracking visited views.
 - The generator takes only data as inputs and generates a document from fixture files.
+- The package entry point embeds both SBOMs of a document at their fixed paths, reads the embedded SBOM back (and
+  returns nothing when there is none), reports a changed payload as a coded error, writes one file per requested format
+  and rejects a bad call without touching the package.
 
 ### Test Scenarios
 
@@ -51,3 +54,23 @@ visited views, ends and reaches `Cycle.A`, `Cycle.B` and `Demo.Cycle`. This scen
 path, one assets binding, a timestamp text and the subject kind) and fixture files; the document has the subject of the
 package and saves as CycloneDX without diagnostics, an unknown subject kind throws `ArgumentException`, and null options
 throw `ArgumentNullException`. This scenario is tested by `ApiSubsystem_Generate_FromFixtureFiles_Succeeds`.
+
+**ApiSubsystem_Package_Embed_AddsBothSbomsToPackage**: `NupkgSbom.Embed` is called on a generated package with its
+document; no error diagnostic is returned and the package holds the CycloneDX and the SPDX entry under `_manifest/`.
+This scenario is tested by `ApiSubsystem_Package_Embed_AddsBothSbomsToPackage`.
+
+**ApiSubsystem_Package_ReadEmbedded_ReturnsDocumentOrNothing**: `NupkgSbom.ReadEmbedded` returns null for a package that
+embeds nothing and the document of the package after the embedding. This scenario is tested by
+`ApiSubsystem_Package_ReadEmbedded_ReturnsDocumentOrNothing`.
+
+**ApiSubsystem_Package_Verify_ReportsDifferences**: `NupkgSbom.Verify` returns no finding for a package that embeds its
+SBOMs and an SBM6003 error after a file that the SBOMs do not list is added. This scenario is tested by
+`ApiSubsystem_Package_Verify_ReportsDifferences`.
+
+**ApiSubsystem_Package_Extract_WritesOneFilePerFormat**: `NupkgSbom.Extract` with one requested format writes exactly
+one `.cdx.json` file into the folder that the caller names. This scenario is tested by
+`ApiSubsystem_Package_Extract_WritesOneFilePerFormat`.
+
+**ApiSubsystem_Package_InvalidCall_RejectedWithoutTouchingPackage**: A null document throws `ArgumentNullException`, an
+empty package path throws `ArgumentException` in `Embed`, `Verify` and `ReadEmbedded`, and the package is byte-identical
+afterwards. This scenario is tested by `ApiSubsystem_Package_InvalidCall_RejectedWithoutTouchingPackage`.

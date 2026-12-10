@@ -31,10 +31,13 @@ sections:
           - id: SbomMarkCore-Generation-RestoreGraph
             title: >-
               The Generation subsystem shall build the dependency graph as the union over the bindings, recording the
-              target frameworks per package, and shall represent project references as NuGet components.
+              target frameworks per package, and shall list the packages that a project reference brings as normal
+              NuGet components.
             justification: |
               A package that targets several frameworks has one dependency graph per framework, and the SBOM
-              describes the package as a whole.
+              describes the package as a whole. How a project reference itself is represented (a NuGet dependency, a
+              bundled component or a first-party component) follows decision D28 and is the requirement on project
+              references.
             children:
               - SbomMarkCore-AssetsFile-Read
               - SbomMarkCore-AssetsFile-NuGetVersions

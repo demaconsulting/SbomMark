@@ -13,40 +13,110 @@ sections:
             requirements:
               - id: SbomMarkCore-NupkgEmbedder-AtomicReplace
                 title: >-
-                  The NupkgEmbedder class shall hold the package exclusively, write the changed copy to a temporary
-                  file in the package's directory, replace the package with the copy, delete the temporary file on
-                  failure or cancellation, report a package that another process holds as SBM5009, and remove a stale
-                  temporary file of an earlier run as SBM5010.
+                  The NupkgEmbedder class shall write the changed copy of a package to a temporary file in the
+                  package's directory and replace the package with the copy.
                 justification: |
-                  Two builds that write the same package, a full disk or a killed process must leave a package that is
-                  either the old one or the new one, never a truncated one (decision D19).
+                  A full disk or a killed process must leave a package that is either the old one or the new one, never
+                  a truncated one (decision D19).
+                tests:
+                  - NupkgEmbedder_Embed_Success_CopyBesidePackageReplacesItLeavingNoTemporaryFile
+
+              - id: SbomMarkCore-NupkgEmbedder-Lock
+                title: >-
+                  The NupkgEmbedder class shall hold the package exclusively while it embeds, and report a package that
+                  another process holds as SBM5009.
+                justification: |
+                  Two builds that write the same package must not corrupt it (decision D19).
+                tests:
+                  - NupkgEmbedder_Embed_LockedPackage_ErrorSbm5009
+
+              - id: SbomMarkCore-NupkgEmbedder-CleanUp
+                title: >-
+                  The NupkgEmbedder class shall delete the temporary file and leave the package as it was when the
+                  embedding fails or is cancelled.
+                justification: |
+                  A failed or cancelled build must not leave a stray file or a changed package (decision D19).
+                tests:
+                  - NupkgEmbedder_Embed_FailureOrCancellation_OriginalIntactTempRemoved
+
+              - id: SbomMarkCore-NupkgEmbedder-StaleTemporary
+                title: >-
+                  The NupkgEmbedder class shall remove a stale temporary file of an earlier run and report it as
+                  SBM5010.
+                justification: |
+                  A killed build must not leave a file that the next build trips over (decision D19).
                 tests:
                   - NupkgEmbedder_Embed_StaleTemporaryFile_RemovedWithInformation
+
+              - id: SbomMarkCore-NupkgEmbedder-InvalidInput
+                title: >-
+                  The NupkgEmbedder class shall reject a file that is not a zip archive with SBM3007, and an empty list
+                  of formats and a missing package, without changing the package.
+                justification: |
+                  A package that cannot be read must never be reported as embedded into.
+                tests:
                   - NupkgEmbedder_Embed_NotAZipArchive_ErrorSbm3007
                   - NupkgEmbedder_Embed_BadInput_Rejected
 
               - id: SbomMarkCore-NupkgEmbedder-EntryTimes
                 title: >-
                   The NupkgEmbedder class shall write the new entries with the time of the nuspec entry, rounded down
-                  to an even second and clamped to the DOS range, and shall give a repeated embedding of the same
-                  document the same package bytes.
+                  to an even second and clamped to the DOS range.
                 justification: |
                   A package whose bytes depend on the clock of the embedding cannot be reproduced (decision D7).
                 tests:
                   - NupkgEmbedder_Embed_EntryTime_CopiesNuspecTimeRoundedToTwoSeconds
+
+              - id: SbomMarkCore-NupkgEmbedder-Repeatable
+                title: >-
+                  The NupkgEmbedder class shall give a repeated embedding of the same document the same package bytes.
+                justification: |
+                  A package whose bytes change with every build cannot be reproduced (decision D7).
+                tests:
                   - NupkgEmbedder_Embed_Twice_ReplacesOwnedEntries
 
               - id: SbomMarkCore-NupkgEmbedder-OwnedEntries
                 title: >-
-                  The NupkgEmbedder class shall add the CycloneDX 1.6 and SPDX 2.3 SBOMs, and the notices when asked,
-                  at their fixed paths after the existing entries, replace the entry of the same name, keep every
-                  other entry byte for byte, and refuse a symbol package.
+                  The NupkgEmbedder class shall add the CycloneDX 1.6 and SPDX 2.3 SBOMs of the requested formats at
+                  their fixed paths after the existing entries.
                 justification: |
-                  Consumers find the SBOMs at known paths (decision D1), and an entry that SbomMark does not own is
-                  not its to change (decision D19).
+                  Consumers find the SBOMs at known paths (decision D1).
                 tests:
                   - NupkgEmbedder_Embed_AddsBothSboms_KeepsOtherEntries
                   - NupkgEmbedder_Embed_EmbeddedBytes_EqualSavedBytes
-                  - NupkgEmbedder_Embed_Notices_AddsNoticesEntry
                   - NupkgEmbedder_Embed_OneFormat_EmbedsOnlyThatFormat
+
+              - id: SbomMarkCore-NupkgEmbedder-NoticesEntry
+                title: >-
+                  The NupkgEmbedder class shall add the third-party notices at their fixed path when asked.
+                justification: |
+                  A package that redistributes third-party components carries their notices (decisions D1 and D25).
+                tests:
+                  - NupkgEmbedder_Embed_Notices_AddsNoticesEntry
+
+              - id: SbomMarkCore-NupkgEmbedder-ReplaceOwned
+                title: >-
+                  The NupkgEmbedder class shall replace an existing entry of the same name as an SBOM or notices entry
+                  that it writes.
+                justification: |
+                  A second embedding must not leave two entries of one name (decision D19).
+                tests:
+                  - NupkgEmbedder_Embed_Twice_ReplacesOwnedEntries
+
+              - id: SbomMarkCore-NupkgEmbedder-OtherEntriesKept
+                title: >-
+                  The NupkgEmbedder class shall keep every entry that it does not own byte for byte, with its name, time
+                  and attributes.
+                justification: |
+                  An entry that SbomMark does not own is not its to change (decision D19).
+                tests:
+                  - NupkgEmbedder_Embed_AddsBothSboms_KeepsOtherEntries
+                  - NupkgEmbedder_Embed_UnownedEntries_PreserveBytesAndMetadata
+
+              - id: SbomMarkCore-NupkgEmbedder-SymbolPackages
+                title: >-
+                  The NupkgEmbedder class shall refuse a symbol package and leave it as it was.
+                justification: |
+                  A symbol package is not the artifact that the SBOM describes (decision D19).
+                tests:
                   - NupkgEmbedder_Embed_SymbolPackage_Refused

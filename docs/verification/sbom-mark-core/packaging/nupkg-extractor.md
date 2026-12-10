@@ -20,6 +20,7 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 - A signed package gives the hash of its signed bytes, and two extractions give identical bytes.
 - A format that is not embedded, a missing package, a missing format list or folder name are rejected and nothing is
   written.
+- The package is byte-identical after an extraction.
 
 #### Test Scenarios
 
@@ -45,3 +46,7 @@ CycloneDX is SBM6001 and no folder is created. This scenario is tested by
 **NupkgExtractor_Extract_BadInput_Rejected**: A package without SBOMs, a missing package, an empty format list, an empty
 folder name and null arguments are rejected and nothing is written. This scenario is tested by
 `NupkgExtractor_Extract_BadInput_Rejected`.
+
+**NupkgExtractor_Extract_Package_BytesUnchanged**: Two extractions of a package into different folders, one for both
+formats and one for SPDX only, leave the bytes of the package as they were. This scenario is tested by
+`NupkgExtractor_Extract_Package_BytesUnchanged`.
