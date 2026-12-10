@@ -333,14 +333,10 @@ internal static class DependencyClassifier
     private static string? Sha256OfFile(string directory, string relativePath)
     {
         // The file name comes from the untrusted assets file: it must stay inside the package folder
-        var path = PackageMetadataResolver.ConfinedPath(directory, relativePath);
-        if (path == null || !File.Exists(path))
+        return ConfinedFiles.ReadFile(directory, relativePath, stream =>
         {
-            return null;
-        }
-
-        using var sha = SHA256.Create();
-        using var stream = File.OpenRead(path);
-        return ContentHashes.ToHex(sha.ComputeHash(stream));
+            using var sha = SHA256.Create();
+            return ContentHashes.ToHex(sha.ComputeHash(stream));
+        });
     }
 }

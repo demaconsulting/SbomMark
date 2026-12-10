@@ -64,7 +64,7 @@ internal static class PackageMetadataResolver
         {
             // The package path comes from the untrusted assets file: it must stay inside the package folder
             var directory = ConfinedPath(folder, relative);
-            if (directory == null || !Directory.Exists(directory))
+            if (directory == null || !ConfinedFiles.DirectoryExists(folder, relative))
             {
                 continue;
             }
@@ -127,14 +127,7 @@ internal static class PackageMetadataResolver
     /// <returns>The text with LF line endings, or null when the file is missing or outside the folder.</returns>
     public static string? ReadFileText(string directory, string relativePath)
     {
-        var full = ConfinedPath(directory, relativePath);
-        if (full == null || !File.Exists(full))
-        {
-            return null;
-        }
-
-        using var stream = File.OpenRead(full);
-        return PayloadReader.ReadText(stream);
+        return ConfinedFiles.ReadFile(directory, relativePath, PayloadReader.ReadText);
     }
 
     /// <summary>
@@ -144,17 +137,15 @@ internal static class PackageMetadataResolver
     /// <returns>The text of the first file at the folder root whose name starts with <c>NOTICE</c>, or null.</returns>
     public static string? ReadNoticeText(string directory)
     {
-        var notice = Directory.EnumerateFiles(directory)
-            .OrderBy(f => f, StringComparer.Ordinal)
-            .FirstOrDefault(f => System.IO.Path.GetFileName(f).StartsWith("NOTICE", StringComparison.OrdinalIgnoreCase));
+        var notice = ConfinedFiles.ListFiles(directory)
+            .FirstOrDefault(name => name.StartsWith("NOTICE", StringComparison.OrdinalIgnoreCase));
         if (notice == null)
         {
             return null;
         }
 
-        using var stream = File.OpenRead(notice);
-        var text = PayloadReader.ReadText(stream).Trim();
-        return text.Length == 0 ? null : text;
+        var text = ConfinedFiles.ReadFile(directory, notice, PayloadReader.ReadText)?.Trim();
+        return string.IsNullOrEmpty(text) ? null : text;
     }
 
     /// <summary>
@@ -165,21 +156,17 @@ internal static class PackageMetadataResolver
     /// <returns>The nuspec, or null when it is missing or malformed.</returns>
     private static NuspecInfo? ReadNuspec(string directory, string id)
     {
-        var path = ConfinedPath(directory, id.ToLowerInvariant() + ".nuspec");
-        if (path == null || !File.Exists(path))
-        {
-            path = Directory.EnumerateFiles(directory, "*.nuspec").OrderBy(f => f, StringComparer.Ordinal).FirstOrDefault() ?? string.Empty;
-        }
-
-        if (path.Length == 0)
-        {
-            return null;
-        }
-
         try
         {
-            using var stream = File.OpenRead(path);
-            return NuspecInfo.Parse(stream);
+            var nuspec = ConfinedFiles.ReadFile(directory, id.ToLowerInvariant() + ".nuspec", NuspecInfo.Parse);
+            if (nuspec != null)
+            {
+                return nuspec;
+            }
+
+            var fallback = ConfinedFiles.ListFiles(directory)
+                .FirstOrDefault(name => name.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase));
+            return fallback == null ? null : ConfinedFiles.ReadFile(directory, fallback, NuspecInfo.Parse);
         }
         catch (XmlException)
         {
@@ -194,18 +181,15 @@ internal static class PackageMetadataResolver
     /// <returns>The source, or null when the file is missing or has none.</returns>
     private static string? ReadSource(string directory)
     {
-        var path = System.IO.Path.Combine(directory, ".nupkg.metadata");
-        if (!File.Exists(path))
-        {
-            return null;
-        }
-
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
-            return document.RootElement.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.String
-                ? source.GetString()
-                : null;
+            return ConfinedFiles.ReadFile(directory, ".nupkg.metadata", stream =>
+            {
+                using var document = JsonDocument.Parse(stream);
+                return document.RootElement.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.String
+                    ? source.GetString() ?? string.Empty
+                    : string.Empty;
+            }) is { Length: > 0 } text ? text : null;
         }
         catch (JsonException)
         {

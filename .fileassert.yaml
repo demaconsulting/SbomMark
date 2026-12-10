@@ -44,15 +44,16 @@ tests:
               max: 1
               text:
                 # YamlDotNet is a dependency of every build (the decoration reader and the license policy file), and
-                # System.Text.Json of the netstandard2.0 build only (decision D29); no other package dependency
+                # System.Text.Json of the netstandard2.0 build only (decision D29); FileScope is a dependency of the
+                # net10.0 and net11.0 builds only, because it targets nothing older (decision D12); no other package
+                # dependency
                 - matches: '<group targetFramework="\.NETStandard2\.0">\s*<dependency id="System\.Text\.Json"
                     version="[^"]+" exclude="Build,Analyzers" />\s*<dependency id="YamlDotNet"
                     version="[^"]+" exclude="Build,Analyzers" />\s*</group>'
-                - matches: '<group targetFramework="net10\.0">\s*<dependency id="YamlDotNet"
-                    version="[^"]+" exclude="Build,Analyzers" />\s*</group>'
-                - matches: '<group targetFramework="net11\.0">\s*<dependency id="YamlDotNet"
-                    version="[^"]+" exclude="Build,Analyzers" />\s*</group>'
-                - does-not-contain-regex: '<dependency id="(?!System\.Text\.Json"|YamlDotNet")'
+                # YamlDotNet is a dependency of every build (the decoration reader and the license policy file), and
+                # System.Text.Json of the netstandard2.0 build only (decision D29); FileScope is a dependency of the
+                # net10.0 and net11.0 builds only, because it targets nothing older (decision D12); no other package
+                # dependency
                 - does-not-contain: "id=\"CycloneDX"
                 - does-not-contain: "Polyfill"
             - pattern: "THIRD-PARTY-NOTICES.md"
@@ -60,7 +61,10 @@ tests:
               max: 1
               text:
                 - contains: "Polyfill"
-                - contains: "YamlDotNet"
+                # YamlDotNet is a dependency of every build (the decoration reader and the license policy file), and
+                # System.Text.Json of the netstandard2.0 build only (decision D29); FileScope is a dependency of the
+                # net10.0 and net11.0 builds only, because it targets nothing older (decision D12); no other package
+                # dependency
                 - does-not-contain: "CycloneDX.Core"
                 - does-not-contain: "JsonSchema.Net"
             - pattern: "lib/netstandard2.0/DemaConsulting.SbomMark.dll"
@@ -155,10 +159,16 @@ tests:
             - pattern: "tools/net10.0/any/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.FileScope.dll"
+              min: 1
+              max: 1
             - pattern: "tools/net11.0/any/DemaConsulting.SbomMark.Tool.dll"
               min: 1
               max: 1
             - pattern: "tools/net11.0/any/DemaConsulting.SbomMark.dll"
+              min: 1
+              max: 1
+            - pattern: "tools/net11.0/any/DemaConsulting.FileScope.dll"
               min: 1
               max: 1
             # No third-party SBOM format library or its dependencies is bundled any more (decision D29)
@@ -175,6 +185,7 @@ tests:
               max: 1
               text:
                 - contains: "Polyfill"
+                - contains: "FileScope"
                 - contains: "MIT License"
                 - does-not-contain: "CycloneDX.Core"
                 - does-not-contain: "JsonSchema.Net"
@@ -243,7 +254,10 @@ tests:
           - contains: "Negative control rejected: end-user license agreement package"
           - contains: "Negative control rejected: GPL package"
           - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj netstandard2.0 System.Text.Json "
-          - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj net10.0 YamlDotNet "
+                # YamlDotNet is a dependency of every build (the decoration reader and the license policy file), and
+                # System.Text.Json of the netstandard2.0 build only (decision D29); FileScope is a dependency of the
+                # net10.0 and net11.0 builds only, because it targets nothing older (decision D12); no other package
+                # dependency
           - does-not-contain: "REJECT "
           - does-not-contain: "Negative control ACCEPTED"
 

@@ -57,6 +57,14 @@
     <PackageReference Include="System.Text.Json" Version="10.0.10" />
   </ItemGroup>
 
+  <!-- Runtime Dependencies: FileScope (MIT) confines the reads of untrusted package paths on net10.0 and net11.0, its
+       only target frameworks (decision D12). The netstandard2.0 build keeps the lexical confinement of
+       PackageMetadataResolver.ConfinedPath. A prerelease dependency: a stable SbomMark package cannot ship before
+       FileScope 0.1.0 is stable (NU5104, see ROADMAP.md). -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net11.0'">
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.2" />
+  </ItemGroup>
+
   <!-- Embedded Resources: the SPDX License List identifiers (Model/spdx-license-list.tsv) and the JSON Schema of
        decoration files (Decoration/sbommark-decoration-1.schema.json) -->
   <ItemGroup>
