@@ -210,6 +210,31 @@ public class SbomIdentityTests
     }
 
     /// <summary>
+    ///     Proves that a CycloneDX serial number that is not a well-formed urn:uuid takes the deterministic fallback
+    ///     instead of being copied into the SPDX namespace.
+    /// </summary>
+    [Theory]
+    [InlineData("urn:uuid:not-a-uuid")]
+    [InlineData("urn:uuid:")]
+    [InlineData("urn:uuid:1111111-2222-3333-4444-555555555555")]
+    public void SbomIdentity_ForLoaded_MalformedSerial_UsesFallback(string serial)
+    {
+        // Arrange: a loaded CycloneDX model with a malformed serial, and one without any serial
+        var malformed = Loaded(FormatFamily.CycloneDx);
+        malformed.SourceIdentity = new SourceIdentity { SerialNumber = serial };
+        var absent = Loaded(FormatFamily.CycloneDx);
+
+        // Act: derive the SPDX identities
+        var fromMalformed = ForLoaded(malformed, FormatFamily.Spdx, "2.3");
+        var fromAbsent = ForLoaded(absent, FormatFamily.Spdx, "2.3");
+
+        // Assert: both use the same deterministic fallback and the namespace ends in a well-formed UUID
+        Assert.Equal(fromAbsent.SpdxNamespace, fromMalformed.SpdxNamespace);
+        Assert.DoesNotContain("not-a-uuid", fromMalformed.SpdxNamespace, StringComparison.Ordinal);
+        Assert.True(Guid.TryParseExact(fromMalformed.SpdxNamespace.Substring(fromMalformed.SpdxNamespace.Length - 36), "D", out _));
+    }
+
+    /// <summary>
     ///     Derives the identity of a loaded model with its current revision digest.
     /// </summary>
     /// <param name="model">The model.</param>

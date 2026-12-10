@@ -122,8 +122,22 @@ internal static class SpdxLicenseList
         using var stream = assembly.GetManifestResourceStream(ResourceName)
                            ?? throw new InvalidOperationException($"The embedded resource {ResourceName} is missing.");
         using var reader = new StreamReader(stream);
+        return Parse(reader);
+    }
 
+    /// <summary>
+    ///     Parses the text of the list and validates every row.
+    /// </summary>
+    /// <param name="reader">The reader of the list text.</param>
+    /// <returns>The parsed list.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when a row is malformed: an unknown kind, a deprecated flag other than <c>true</c> or <c>false</c>, a
+    ///     duplicate identifier, an empty identifier, or when the list version is missing.
+    /// </exception>
+    internal static ListData Parse(TextReader reader)
+    {
         var data = new ListData();
+        var hasVersion = false;
         string? line;
         while ((line = reader.ReadLine()) != null)
         {
@@ -134,19 +148,40 @@ internal static class SpdxLicenseList
             }
 
             var fields = line.Split('\t');
-            if (fields.Length == 2 && fields[0] == "list-version")
+            if (fields.Length == 2 && fields[0] == "list-version" && fields[1].Length > 0)
             {
                 data.ListVersion = fields[1];
+                hasVersion = true;
                 continue;
             }
 
-            if (fields.Length != 3)
+            if (fields.Length != 3 || fields[1].Length == 0)
             {
                 throw new InvalidOperationException($"The embedded resource {ResourceName} has a malformed line.");
             }
 
-            var table = fields[0] == "exception" ? data.Exceptions : data.Licenses;
-            table[fields[1]] = (fields[1], fields[2] == "true");
+            // The kind and the deprecated flag must be exact values, so a damaged row cannot change the accepted set
+            var table = fields[0] switch
+            {
+                "license" => data.Licenses,
+                "exception" => data.Exceptions,
+                _ => throw new InvalidOperationException($"The embedded resource {ResourceName} has an unknown kind '{fields[0]}'."),
+            };
+            var deprecated = fields[2] switch
+            {
+                "true" => true,
+                "false" => false,
+                _ => throw new InvalidOperationException($"The embedded resource {ResourceName} has an invalid deprecated flag for '{fields[1]}'."),
+            };
+            if (!table.TryAdd(fields[1], (fields[1], deprecated)))
+            {
+                throw new InvalidOperationException($"The embedded resource {ResourceName} lists '{fields[1]}' twice.");
+            }
+        }
+
+        if (!hasVersion)
+        {
+            throw new InvalidOperationException($"The embedded resource {ResourceName} has no list version.");
         }
 
         return data;
@@ -155,7 +190,7 @@ internal static class SpdxLicenseList
     /// <summary>
     ///     The parsed content of the embedded list.
     /// </summary>
-    private sealed class ListData
+    internal sealed class ListData
     {
         /// <summary>
         ///     Gets or sets the list version.

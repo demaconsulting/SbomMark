@@ -45,6 +45,38 @@ public class SpdxLicenseListTests
     }
 
     /// <summary>
+    ///     Proves that a malformed row of the list is rejected instead of silently changing the accepted identifiers.
+    /// </summary>
+    [Theory]
+    [InlineData("list-version\t1\nlicense\tMIT\tyes\n")]
+    [InlineData("list-version\t1\nlicence\tMIT\ttrue\n")]
+    [InlineData("list-version\t1\nlicense\tMIT\tfalse\nlicense\tmit\tfalse\n")]
+    [InlineData("list-version\t1\nlicense\t\tfalse\n")]
+    [InlineData("license\tMIT\tfalse\n")]
+    public void SpdxLicenseList_Parse_MalformedRow_Throws(string text)
+    {
+        // Act / Assert: the resource is rejected
+        Assert.Throws<InvalidOperationException>(() => SpdxLicenseList.Parse(new StringReader(text)));
+    }
+
+    /// <summary>
+    ///     Proves that a well-formed list is parsed with its kinds and deprecated flags.
+    /// </summary>
+    [Fact]
+    public void SpdxLicenseList_Parse_WellFormedRows_Parsed()
+    {
+        // Act
+        var data = SpdxLicenseList.Parse(new StringReader(
+            "# comment\nlist-version\t9.9\nlicense\tMIT\tfalse\nlicense\tGPL-2.0+\ttrue\nexception\tFoo-exception\tfalse\n"));
+
+        // Assert
+        Assert.Equal("9.9", data.ListVersion);
+        Assert.Equal(2, data.Licenses.Count);
+        Assert.True(data.Licenses["gpl-2.0+"].Deprecated);
+        Assert.Single(data.Exceptions);
+    }
+
+    /// <summary>
     ///     Proves that exception identifiers are found in their own table.
     /// </summary>
     [Fact]

@@ -42,6 +42,37 @@ public class PackageUrlTests
     }
 
     /// <summary>
+    ///     Proves that equivalent NuGet versions share one identity key.
+    /// </summary>
+    [Theory]
+    [InlineData("1.0", "1.0.0")]
+    [InlineData("1.0.0.0", "1.0.0")]
+    [InlineData("01.002.0003", "1.2.3")]
+    [InlineData("1.2.3+build.5", "1.2.3")]
+    [InlineData("1.2.3-BETA.1+x", "1.2.3-beta.1")]
+    [InlineData("1", "1.0.0")]
+    public void PackageUrl_Key_NuGetEquivalentVersions_Equal(string left, string right)
+    {
+        // Act: parse the two purls
+        var first = PackageUrl.Parse($"pkg:nuget/Pkg@{left}");
+        var second = PackageUrl.Parse($"pkg:nuget/Pkg@{right}");
+
+        // Assert: the keys are equal
+        Assert.Equal(second.Key, first.Key);
+    }
+
+    /// <summary>
+    ///     Proves that distinct NuGet versions keep distinct keys.
+    /// </summary>
+    [Fact]
+    public void PackageUrl_Key_NuGetDistinctVersions_Differ()
+    {
+        // Assert: a non-zero fourth part and a release label are significant
+        Assert.NotEqual(PackageUrl.Parse("pkg:nuget/Pkg@1.0.0.1").Key, PackageUrl.Parse("pkg:nuget/Pkg@1.0.0").Key);
+        Assert.NotEqual(PackageUrl.Parse("pkg:nuget/Pkg@1.0.0-rc").Key, PackageUrl.Parse("pkg:nuget/Pkg@1.0.0").Key);
+    }
+
+    /// <summary>
     ///     Proves that NuGet case variants keep their case in the purl but share one identity key.
     /// </summary>
     [Fact]

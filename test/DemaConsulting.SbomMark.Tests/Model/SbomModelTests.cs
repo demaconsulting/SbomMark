@@ -88,6 +88,24 @@ public class SbomModelTests
     }
 
     /// <summary>
+    ///     Proves that a key shared by a component and a file is reported.
+    /// </summary>
+    [Fact]
+    public void SbomModel_Validate_KeySharedByComponentAndFile_Reported()
+    {
+        // Arrange: a component and a file with the same key
+        var model = new SbomModel();
+        model.Components["same"] = new Component { Key = "same", Name = "Same" };
+        model.Files["same"] = new FileEntry { Key = "same", Path = "same.dll" };
+
+        // Act: validate the model
+        var problems = model.Validate();
+
+        // Assert: the shared key is reported
+        Assert.Contains(problems, p => p.Contains("'same' names both a component and a file", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that relationships and described keys that do not resolve are reported.
     /// </summary>
     [Fact]

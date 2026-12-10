@@ -57,6 +57,29 @@ public class ModelOrderingTests
     }
 
     /// <summary>
+    ///     Proves that relationships that differ only in their source type end in the same order whatever the input order.
+    /// </summary>
+    [Fact]
+    public void ModelOrdering_Canonicalize_SourceTypeOnlyDifference_SameOrder()
+    {
+        // Arrange: two models with the same two relationships in opposite order
+        var first = CorpusModels.Minimal("1.0.0");
+        var second = CorpusModels.Minimal("1.0.0");
+        var subject = first.Subject!.Key;
+        var a = new Relationship(subject, RelationshipKind.DependsOn, DependencyScope.Runtime, "dep", null, "BUILD_DEPENDENCY_OF");
+        var b = new Relationship(subject, RelationshipKind.DependsOn, DependencyScope.Runtime, "dep", null, "DEPENDENCY_OF");
+        first.Relationships.AddRange([a, b]);
+        second.Relationships.AddRange([b, a]);
+
+        // Act: canonicalize both
+        ModelOrdering.Canonicalize(first);
+        ModelOrdering.Canonicalize(second);
+
+        // Assert: both end in the same total order
+        Assert.Equal(first.Relationships, second.Relationships);
+    }
+
+    /// <summary>
     ///     Proves that NuGet components whose ids differ only in case merge into one, with references redirected.
     /// </summary>
     [Fact]

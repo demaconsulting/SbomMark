@@ -51,6 +51,7 @@ sections:
                 tests:
                   - SbomIdentity_ForLoaded_SameFamily_KeepsSourceIdentity
                   - SbomIdentity_ForLoaded_OtherFamily_DerivedDeterministically
+                  - SbomIdentity_ForLoaded_MalformedSerial_UsesFallback
 
               - id: SbomMarkCore-SbomIdentity-Revision
                 title: >-
