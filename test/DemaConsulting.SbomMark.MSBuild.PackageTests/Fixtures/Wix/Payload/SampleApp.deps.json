@@ -1,0 +1,63 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0/win-x64",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "SampleApp/1.2.3": {}
+    },
+    ".NETCoreApp,Version=v10.0/win-x64": {
+      "SampleApp/1.2.3": {
+        "dependencies": {
+          "Sample.Lib": "2.0.0",
+          "runtimepack.Microsoft.NETCore.App.Runtime.win-x64": "10.0.0"
+        },
+        "runtime": {
+          "SampleApp.dll": {}
+        }
+      },
+      "Sample.Lib/2.0.0": {
+        "runtime": {
+          "lib/net10.0/Sample.Lib.dll": {
+            "assemblyVersion": "2.0.0.0",
+            "fileVersion": "2.0.0.0"
+          }
+        }
+      },
+      "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/10.0.0": {
+        "runtime": {
+          "System.Private.CoreLib.dll": {
+            "assemblyVersion": "10.0.0.0",
+            "fileVersion": "10.0.25.1"
+          }
+        },
+        "native": {
+          "coreclr.dll": {
+            "fileVersion": "10.0.25.1"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "SampleApp/1.2.3": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Sample.Lib/2.0.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "path": "sample.lib/2.0.0",
+      "hashPath": "sample.lib.2.0.0.nupkg.sha512"
+    },
+    "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/10.0.0": {
+      "type": "runtimepack",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

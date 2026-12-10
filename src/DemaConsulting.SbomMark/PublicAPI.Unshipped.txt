@@ -162,3 +162,10 @@ static DemaConsulting.SbomMark.NupkgSbom.ReadEmbedded(string! packagePath) -> De
 static DemaConsulting.SbomMark.NupkgSbom.Verify(string! packagePath) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 static DemaConsulting.SbomMark.NupkgSbom.Verify(string! packagePath, DemaConsulting.SbomMark.SbomDocument! document) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 static DemaConsulting.SbomMark.NupkgSbom.Extract(string! packagePath, string! outputDirectory, System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomFormat>! formats) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomInstallerEvidence
+DemaConsulting.SbomMark.SbomInstallerEvidence.FallbackFolder = 3 -> DemaConsulting.SbomMark.SbomInstallerEvidence
+DemaConsulting.SbomMark.SbomInstallerEvidence.InstalledBytes = 1 -> DemaConsulting.SbomMark.SbomInstallerEvidence
+DemaConsulting.SbomMark.SbomInstallerEvidence.None = 0 -> DemaConsulting.SbomMark.SbomInstallerEvidence
+DemaConsulting.SbomMark.SbomInstallerEvidence.PayloadFolder = 2 -> DemaConsulting.SbomMark.SbomInstallerEvidence
+DemaConsulting.SbomMark.SbomGenerationOptions.InstallerEvidence.get -> DemaConsulting.SbomMark.SbomInstallerEvidence
+DemaConsulting.SbomMark.SbomGenerationOptions.InstallerEvidence.init -> void

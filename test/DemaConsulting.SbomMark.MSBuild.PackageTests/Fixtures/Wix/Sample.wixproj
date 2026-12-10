@@ -1,0 +1,22 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+
+  <!-- Sample WiX project of the package tests: an installer for the files of Payload\ that references the SbomMark
+       MSBuild extension. The tests replace the 0.0.0 version with the version of the package under test. -->
+  <PropertyGroup>
+    <OutputName>SampleInstaller</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <SuppressValidation>true</SuppressValidation>
+    <PayloadDir>$(MSBuildProjectDirectory)\Payload</PayloadDir>
+    <DefineConstants>$(DefineConstants);PayloadDir=$(PayloadDir)</DefineConstants>
+
+    <!-- SbomMark: the subject of the SBOMs, and the payload that the installer harvests -->
+    <SbomMarkMsiVersion>1.2.3</SbomMarkMsiVersion>
+    <SbomMarkMsiPayloadDirectory>$(PayloadDir)</SbomMarkMsiPayloadDirectory>
+    <SbomMarkSupplier>DEMA Consulting</SbomMarkSupplier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

@@ -106,6 +106,92 @@ public class SbomMarkTaskTests
     }
 
     /// <summary>
+    ///     Proves that the arguments of an installer name the MSI, the fallback payload, the subject, the MSBuild
+    ///     diagnostic format, the sidecar folder and the settings file, and that no package option is passed.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand()
+    {
+        // Arrange
+        var task = new SbomMarkTask
+        {
+            Msi = "bin/Setup.msi",
+            FallbackFolder = "publish",
+            SubjectName = "Setup",
+            SubjectVersion = "1.2.3",
+            SettingsFile = "obj/msi.rsp",
+            SidecarDirectory = "bin",
+            AssetsFile = "obj/project.assets.json",
+            TargetFrameworks = "net10.0"
+        };
+
+        // Act
+        var arguments = task.BuildToolArguments();
+
+        // Assert: the assets of a project and the embedding do not apply to an installer
+        Assert.Equal(
+            [
+                "generate", "--msi", "bin/Setup.msi", "--fallback-folder", "publish", "--subject-name", "Setup",
+                "--subject-version", "1.2.3", "--msbuild-diagnostics", "--output", "bin", "@obj/msi.rsp"
+            ],
+            arguments);
+    }
+
+    /// <summary>
+    ///     Proves that the arguments of the payload that is bound into an installer describe the folder as the payload
+    ///     of an MSI.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand()
+    {
+        // Arrange
+        var task = new SbomMarkTask
+        {
+            PayloadFolder = "publish",
+            SubjectName = "Setup",
+            SubjectVersion = "1.2.3",
+            SettingsFile = "obj/msi.rsp",
+            SidecarDirectory = "obj/sboms"
+        };
+
+        // Act
+        var arguments = task.BuildToolArguments();
+
+        // Assert
+        Assert.Equal(
+            [
+                "generate", "--folder", "publish", "--msi-payload", "--subject-name", "Setup", "--subject-version", "1.2.3",
+                "--msbuild-diagnostics", "--output", "obj/sboms", "@obj/msi.rsp"
+            ],
+            arguments);
+    }
+
+    /// <summary>
+    ///     Proves that a task that is given none or more than one input fails before it looks for the host.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005()
+    {
+        // Arrange
+        var engine = new RecordingBuildEngine();
+        var none = new SbomMarkTask { BuildEngine = engine, ToolDllPath = "tool.dll", SettingsFile = "s.rsp" };
+        var both = new SbomMarkTask
+        {
+            BuildEngine = engine,
+            ToolDllPath = "tool.dll",
+            SettingsFile = "s.rsp",
+            Package = "Lib.nupkg",
+            Msi = "Setup.msi"
+        };
+
+        // Act and assert
+        Assert.False(none.Execute());
+        Assert.False(both.Execute());
+        Assert.Equal(2, engine.Errors.Count);
+        Assert.All(engine.Errors, error => Assert.Equal("SBM5005", error.Code));
+    }
+
+    /// <summary>
     ///     Proves that a missing <c>dotnet</c> host is reported as the error SBM5004 and fails the task.
     /// </summary>
     [Fact]

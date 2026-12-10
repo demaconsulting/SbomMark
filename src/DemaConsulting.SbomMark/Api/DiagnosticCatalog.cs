@@ -98,7 +98,8 @@ internal static class DiagnosticCatalog
             ["SBM3019"] = (SbomSeverity.Warning, "A *.deps.json file of the folder could not be read; its components are missing"),
             ["SBM3020"] = (SbomSeverity.Warning, "Links in the folder were not followed and are not part of the payload"),
             ["SBM3021"] = (SbomSeverity.Warning, "A package folder named only by the assets file is not trusted and was skipped"),
-
+            ["SBM3022"] = (SbomSeverity.Warning, "The installer SBOM hashes the payload files, which are not verified against the installed bytes (fallback evidence)"),
+            ["SBM3023"] = (SbomSeverity.Info, "The installer SBOM describes the payload folder that is bound into the installer"),
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
             ["SBM4002"] = (SbomSeverity.Error, "The decoration schema version is not supported"),
@@ -159,6 +160,9 @@ internal static class DiagnosticCatalog
             ["SBM5010"] = (SbomSeverity.Info, "A stale temporary file of an earlier run was removed"),
             ["SBM5011"] = (SbomSeverity.Warning,
                 "A dead SBOMPackage* property is set; Microsoft.Sbom.Targets ignores it"),
+            ["SBM5012"] = (SbomSeverity.Warning,
+                "No SBOM was written for the installer: an administrative image needs Windows, and no payload folder was given"),
+            ["SBM5013"] = (SbomSeverity.Error, "The installer SBOM has no subject version, or the installed SBOMs have no payload folder"),
 
             // Verification (6xxx)
             ["SBM6001"] = (SbomSeverity.Error, "The package has no embedded SBOM"),

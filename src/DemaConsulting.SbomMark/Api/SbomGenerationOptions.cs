@@ -55,6 +55,14 @@ public sealed class SbomGenerationOptions
     public string? SubjectVersion { get; init; }
 
     /// <summary>
+    ///     Gets what <see cref="PayloadDirectory"/> stands for when it describes a Windows Installer (MSI) package: the
+    ///     administrative image of the MSI (the installed bytes) or the payload that is bound into it (fallback evidence,
+    ///     SBM3022). The default, <see cref="SbomInstallerEvidence.None"/>, is a plain folder. It gives the SBOM the
+    ///     identity of an MSI (decision D8) and labels the evidence in its creation context.
+    /// </summary>
+    public SbomInstallerEvidence InstallerEvidence { get; init; }
+
+    /// <summary>
     ///     Gets the package id that the caller expects, or null. It is cross-checked against the nuspec only: a
     ///     different value gives the warning SBM5003, and the nuspec id is used either way (decision D10).
     /// </summary>

@@ -68,7 +68,8 @@ internal static class GenerateCommand
         // Read and check every option before any work is done
         var nupkg = context.GetOption("--nupkg");
         var folder = context.GetOption("--folder");
-        CheckInputOptions(context, nupkg, folder);
+        var msi = context.GetOption("--msi");
+        CheckInputOptions(context, nupkg, folder, msi);
         var formats = ParseFormats(context.GetOption("--format"));
         SbomDecoration? decoration;
         try
@@ -88,10 +89,13 @@ internal static class GenerateCommand
 
         var documents = ParseDocumentOptions(context);
 
+        // An MSI is described through its administrative image, which lives until the documents are written
+        using var image = PrepareInstaller(context, ref folder, msi, out var evidence);
         var options = new SbomGenerationOptions
         {
             PackagePath = nupkg,
             PayloadDirectory = folder,
+            InstallerEvidence = evidence,
             SubjectName = context.GetOption("--subject-name"),
             SubjectVersion = context.GetOption("--subject-version"),
             ExpectedName = context.GetOption("--expected-name"),
@@ -150,8 +154,9 @@ internal static class GenerateCommand
             return;
         }
 
-        var baseName = nupkg != null
-            ? Path.GetFileNameWithoutExtension(nupkg)
+        var baseName = nupkg ?? msi;
+        baseName = baseName != null
+            ? Path.GetFileNameWithoutExtension(baseName)
             : FileNameOf(options.SubjectName!.Trim() + "." + options.SubjectVersion!.Trim());
         foreach (var format in formats)
         {
@@ -167,34 +172,45 @@ internal static class GenerateCommand
     }
 
     /// <summary>
-    ///     Checks the options that choose and describe the input: a package, or a folder with a subject.
+    ///     Checks the options that choose and describe the input: a package, or a folder or an MSI with a subject.
     /// </summary>
     /// <param name="context">The context that holds the options.</param>
     /// <param name="nupkg">The value of <c>--nupkg</c>, or null.</param>
     /// <param name="folder">The value of <c>--folder</c>, or null.</param>
+    /// <param name="msi">The value of <c>--msi</c>, or null.</param>
     /// <exception cref="ArgumentException">Thrown when the options do not name exactly one input or do not fit it.</exception>
-    private static void CheckInputOptions(Context context, string? nupkg, string? folder)
+    private static void CheckInputOptions(Context context, string? nupkg, string? folder, string? msi)
     {
-        if (nupkg == null && folder == null)
+        var inputs = new[] { nupkg, folder, msi }.Count(input => input != null);
+        if (inputs == 0)
         {
-            throw new ArgumentException("generate requires --nupkg <file> or --folder <dir>");
+            throw new ArgumentException("generate requires --nupkg <file>, --folder <dir> or --msi <file>");
         }
 
-        if (nupkg != null && folder != null)
+        if (inputs > 1)
         {
-            throw new ArgumentException("--nupkg and --folder cannot be combined");
+            throw new ArgumentException("--nupkg, --folder and --msi cannot be combined");
         }
 
         // The options of the other kind of input would be ignored silently, so they are errors
-        string[] folderOnly = ["--subject-name", "--subject-version"];
+        string[] subjectOnly = ["--subject-name", "--subject-version"];
         string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder"];
-        var misplaced = (nupkg != null ? folderOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);
-        if (misplaced != null)
+        var misplaced = (nupkg != null ? subjectOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);        if (misplaced != null)
         {
-            throw new ArgumentException($"{misplaced} applies only with {(nupkg != null ? "--folder" : "--nupkg")}");
+            throw new ArgumentException($"{misplaced} applies only with {(nupkg != null ? "--folder or --msi" : "--nupkg")}");
         }
 
-        if (folder == null)
+        if (msi == null && context.GetOption("--fallback-folder") != null)
+        {
+            throw new ArgumentException("--fallback-folder applies only with --msi");
+        }
+
+        if (folder == null && context.HasFlag("--msi-payload"))
+        {
+            throw new ArgumentException("--msi-payload applies only with --folder");
+        }
+
+        if (nupkg != null)
         {
             return;
         }
@@ -207,10 +223,48 @@ internal static class GenerateCommand
 
         if (context.GetOption("--subject-name") == null || context.GetOption("--subject-version") == null)
         {
-            throw new ArgumentException("--folder requires --subject-name <name> and --subject-version <version>");
+            throw new ArgumentException($"{(msi != null ? "--msi" : "--folder")} requires --subject-name <name> and --subject-version <version>");
         }
     }
 
+    /// <summary>
+    ///     Finds the folder to describe when the input is an MSI or the payload of one.
+    /// </summary>
+    /// <param name="context">The context that receives the output.</param>
+    /// <param name="folder">The folder to describe; for an MSI it receives the administrative image.</param>
+    /// <param name="msi">The value of <c>--msi</c>, or null.</param>
+    /// <param name="evidence">Receives what the files of the folder stand for.</param>
+    /// <returns>The administrative image to dispose after the documents are written, or null.</returns>
+    /// <remarks>
+    ///     The files of an MSI are hashed from its administrative image, so the hashes are those of the installed bytes.
+    ///     When the image cannot be made and <c>--fallback-folder</c> names the payload, the payload is described instead
+    ///     and the document says so (fallback evidence, SBM3021).
+    /// </remarks>
+    /// <exception cref="IOException">Thrown when the image cannot be made and there is no fallback folder.</exception>
+    private static MsiImage? PrepareInstaller(Context context, ref string? folder, string? msi, out SbomInstallerEvidence evidence)
+    {
+        if (msi == null)
+        {
+            evidence = context.HasFlag("--msi-payload") ? SbomInstallerEvidence.PayloadFolder : SbomInstallerEvidence.None;
+            return null;
+        }
+
+        var fallback = context.GetOption("--fallback-folder");
+        try
+        {
+            var image = MsiImage.Extract(msi);
+            folder = image.Folder;
+            evidence = SbomInstallerEvidence.InstalledBytes;
+            return image;
+        }
+        catch (IOException ex) when (fallback != null)
+        {
+            context.WriteLine($"{ex.Message} Describing the fallback folder '{fallback}' instead.");
+            folder = fallback;
+            evidence = SbomInstallerEvidence.FallbackFolder;
+            return null;
+        }
+    }
     /// <summary>
     ///     Makes a file name of a text by replacing the characters that a file name cannot hold.
     /// </summary>

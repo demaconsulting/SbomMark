@@ -127,8 +127,9 @@ internal sealed class FolderFixture : IDisposable
     /// <summary>
     ///     Creates the options of a generation run for the folder, with the fixed timestamp.
     /// </summary>
+    /// <param name="evidence">What the folder stands for when it is the payload of an installer.</param>
     /// <returns>The options.</returns>
-    public SbomGenerationOptions Options() =>
+    public SbomGenerationOptions Options(SbomInstallerEvidence evidence = SbomInstallerEvidence.None) =>
         new()
         {
             PayloadDirectory = Folder,
@@ -136,6 +137,7 @@ internal sealed class FolderFixture : IDisposable
             SubjectVersion = "1.2.3",
             Supplier = "Fixture Corp",
             Timestamp = Timestamp,
+            InstallerEvidence = evidence,
         };
 
     /// <summary>

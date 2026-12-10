@@ -1,0 +1,23 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- Sample installer of the package tests: it installs the folder that the project names in PayloadDir (a real
+       project would name its publish folder) below ProgramFiles. When SbomMark writes the SBOMs of the payload before
+       the installer is bound, it defines SbomMarkSbomDirectory, and the installer carries them in _manifest. -->
+  <Package Name="Sample Installer"
+           Manufacturer="DEMA Consulting"
+           Version="1.2.3"
+           UpgradeCode="6b0d5f5c-4a3e-4d63-9a3e-5a1f0b7a2c11"
+           Scope="perMachine">
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="SampleInstaller">
+        <Files Include="$(var.PayloadDir)\**" />
+        <?ifdef SbomMarkSbomDirectory?>
+        <Directory Id="ManifestFolder" Name="_manifest">
+          <Files Include="$(var.SbomMarkSbomDirectory)\*" />
+        </Directory>
+        <?endif?>
+      </Directory>
+    </StandardDirectory>
+  </Package>
+</Wix>

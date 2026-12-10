@@ -287,7 +287,7 @@ public class GenerateCommandTests
             () => CommandRunner.Run(GenerateCommand.Run, folder, out _, "generate"));
 
         // Assert: the message names the missing options
-        Assert.Equal("generate requires --nupkg <file> or --folder <dir>", exception.Message);
+        Assert.Equal("generate requires --nupkg <file>, --folder <dir> or --msi <file>", exception.Message);
     }
 
     /// <summary>
