@@ -43,7 +43,7 @@ internal sealed class HelpCommand
     ///     fails the catalog.
     /// </summary>
     internal static readonly string[] RootCardIds =
-        ["getting-started", "generate", "report", "check", "verify", "extract", "command-line", "self-validation"];
+        ["getting-started", "generate", "msi", "report", "check", "verify", "extract", "command-line", "self-validation"];
 
     /// <summary>
     ///     The closed tag vocabulary: every card carries one of these purpose tags, and no other tag.

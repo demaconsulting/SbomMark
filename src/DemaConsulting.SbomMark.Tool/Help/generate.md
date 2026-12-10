@@ -8,6 +8,7 @@ tags:
   - tutorial
 order: 2
 see-also:
+  - msi
   - report
   - verify
   - extract
@@ -57,14 +58,6 @@ examples:
       dotnet publish -c Release -o publish
       {{tool}} generate --folder publish --subject-name MyApp --subject-version 1.2.3 \
         --supplier "My Company" --output sbom
-  - name: msi
-    kind: snippet
-    language: shell
-    save-as: generate-msi.sh
-    description: Write the SBOMs of an installer next to it, from its administrative image (Windows).
-    content: |
-      {{tool}} generate --msi bin/Release/MyApp.msi --subject-name MyApp --subject-version 1.2.3 \
-        --supplier "My Company" --output bin/Release
   - name: msbuild-format
     kind: command
     language: shell
@@ -105,16 +98,7 @@ attributed to the component that contributes it. A deps file records no license 
 `--expected-name`, `--expected-version`, `--published-project`, `--package-folder`) do not apply to a folder, and
 `--nupkg` and `--folder` cannot be combined.
 
-**Installers.** `--msi <file>` describes a Windows Installer package ([[#msi]]); `--subject-name` and
-`--subject-version` name its subject, and the output files are named after the installer, `<installer>.cdx.json` and
-`.spdx.json`. The tool makes the administrative image of the installer with `msiexec /a`, which only extracts the files
-without a user interface and changes nothing on the machine, and hashes those files, so the hashes are those of the
-bytes that the installer installs. File paths are those of the image. The deps files in the image give the components,
-the runtime packs of a self-contained application among them. Only Windows can make the image. When it cannot,
-`--fallback-folder <dir>` names the payload folder that the installer was built from, and the tool describes it
-instead; the SBOM then says that its hashes are fallback evidence (SBM3021). `--folder <dir> --msi-payload` describes
-the payload before the installer is built, for the SBOMs that the installer carries itself; its document says that the
-hashes are those of the payload files (SBM3022).
+**Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
 
 **Subject.** `--kind` (library, application, framework, container, file,
 or other), `--supplier`, `--author`, `--author-url`, `--author-email`,
