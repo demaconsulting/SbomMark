@@ -1,0 +1,98 @@
+### FormatShared
+
+![Formats Structure](FormatsView.svg)
+
+#### Purpose
+
+`FormatShared` holds the helpers that the readers, the writers and the format models of the Formats subsystem share. Its
+single responsibility is to keep the conventions on which a reader and a writer must agree in one place: the names of
+the properties that carry data the formats have no field for, the text of a license provenance, the mapping of the SPDX
+relationship types, the allocation of unique element keys, the reading of enumerated values and the handling of the
+extension bags. It does not read or write a document itself.
+
+The unit is in `FormatShared.cs`. It is a unit of its own so that the shared code has one owner, one set of requirements
+and one review; the six units that use it (CycloneDxWriter, CycloneDxReader, SpdxWriter, SpdxReader, CycloneDxJsonModel
+and SpdxJsonModel) depend on it (see *Callers*). All its types are `internal`.
+
+#### Data Model
+
+- **PropertyNames**: `static class` of string constants, the property names and values that the readers and writers
+  exchange through CycloneDX properties and SPDX comment lines, so that writer and reader agree. The `bsi:component:*`
+  names and values are the literals of the BSI CycloneDX property taxonomy: `bsi:component:filename`,
+  `bsi:component:executable` (`executable`, `non-executable`), `bsi:component:archive` (`archive`, `no archive`),
+  `bsi:component:structured` (`structured`, `unstructured`) and `bsi:component:effectiveLicense`. The `sbommark:*`
+  names carry data that the formats have no field for: `sbommark:kind`, `sbommark:supplierSource`,
+  `sbommark:supplierKind`, `sbommark:containedBy`, `sbommark:dependencyScope`, `sbommark:versionSource`,
+  `sbommark:licenseProvenance`, `sbommark:noticeText`, `sbommark:generationContext` and `sbommark:sourceRepository`.
+  `KnownPrefixes` (`sbommark:` and `bsi:`) restricts the SPDX comment-line parsing.
+- **FormatText**: `static class` — the unmapped-data categories (`relationship types`, `hash algorithms` and `CycloneDX
+  1.7 only data`) and the text conversions that both writers and both readers share.
+- **SpdxRelationshipTypes**: `static class` — the SPDX relationship types that the neutral model represents, and their
+  mapping onto kinds and scopes [D6].
+- **KeyAllocator**: `sealed class` — allocates the element keys of one read; one instance serves one read and is not
+  thread-safe.
+- **EnumeratedStringConverter** and **EnumeratedStringListConverter**: `abstract class` converter bases of the
+  enumerated values of the format models. Each enumeration has a small sealed subclass in the format model, so that a
+  `JsonConverterAttribute` can name it and the source generator can create it.
+- **BagJson**: `static class` — the JSON helpers of the extension bags.
+
+Every other type is stateless and thread-safe.
+
+#### Key Methods
+
+**FormatText.Provenance** and **ParseProvenance**: Convert a license provenance to its text (`decoration`, `url-table`,
+`first-party`, `declared-copy`, `source`) [D23] and back; an unknown text parses to nothing.
+
+**FormatText.ReadLicense**: Parses a loaded license value. An empty text is NOASSERTION; an invalid expression becomes
+NOASSERTION with SBM1104 naming the element.
+
+**FormatText.WholeSeconds**: Converts a loaded time to a UTC timestamp in whole seconds; an unspecified kind is taken as
+UTC.
+
+**FormatText.ReportUnmapped**: Reports `SbomModel.UnmappedCounts` on save: one diagnostic per non-empty category with
+its count, SBM2001 for the category `relationship types`, SBM2009 for `hash algorithms` and SBM2006 for every other
+category. A save in the family of the source restores the data of the extension bags [D21], so it reports only the
+categories in `UnrestoredCategories`; a save in the other family restores nothing and reports every category.
+
+**SpdxRelationshipTypes.Map**, **DefaultType** and **Describes**: `Map` turns a relationship type into a kind, a scope
+and a direction (`false` for a type that the model cannot represent); `DefaultType` gives the type that the writer
+derives from a kind and a scope; `Describes` is true when a source type still describes an edge, that is, when it maps
+onto the same kind and scope. Several SPDX types map onto one kind and scope, so the reader keeps the source type of an
+edge whose type differs from the derived one (`Relationship.SourceType`), and a same-family save writes it again [D21].
+
+**KeyAllocator.Allocate** and **TryResolve**: A loaded key is the source reference verbatim [D21]; an element without a
+reference gets the fallback key; a repeated reference is renamed with a deterministic numeric suffix after a
+format-specific separator (`#` for CycloneDX, `-` for SPDX, so that the key stays a valid SPDXID) and reported as
+SBM1102, and `TryResolve` maps a source reference to the key of its first element [D27].
+
+**EnumeratedStringConverter**: Reads a JSON string whose value is one of the enumerated values of a format specification
+as its canonical specification spelling. A read value matches ignoring the letter case and, when the specification
+allows both spellings, treating a hyphen and an underscore as equal. A value outside the specification, or a JSON token
+that is not a string, throws a `JsonException` without a message, so that the serializer adds the JSON path and position
+(the document API reports it as SBM1003). A JSON null is left to the serializer. Writing writes the value unchanged.
+
+**BagJson**: `Compact`, `Serialize`, `Element`, `Deserialize`, `Array`, `String`, `Strings`, `ReadString` and
+`ReadStrings` convert between JSON text and values; `Strip` removes named members from an object or from every object of
+an array and counts them; `Merge` restores the members of a bag into the extension data of a format object.
+
+#### Error Handling
+
+- An unknown provenance text, an unmapped relationship type and an unresolved reference give null or false; they are not
+  errors.
+- An invalid license expression gives SBM1104 and NOASSERTION; a repeated reference gives SBM1102; nothing throws for
+  data of a loaded document.
+- An enumerated value that does not match the specification throws `JsonException`, which the load reports as SBM1003.
+
+#### Dependencies
+
+- **SbomModel** (Model) — the model types, `UnmappedCounts`, `UnrestoredCategories`, `LicenseValue` and the relationship
+  kinds and scopes.
+- **SbomDiagnostic** (Api) — `DiagnosticList` receives SBM1102, SBM1104, SBM2001, SBM2006 and SBM2009.
+- **.NET BCL** — `System.Text.Json`.
+
+#### Callers
+
+- **CycloneDxWriter** and **SpdxWriter** — the property names, `FormatText`, `SpdxRelationshipTypes` and `BagJson`.
+- **CycloneDxReader** and **SpdxReader** — the property names, `FormatText`, `SpdxRelationshipTypes`, `KeyAllocator` and
+  `BagJson`.
+- **CycloneDxJsonModel** and **SpdxJsonModel** — the enumerated string converter bases and `BagJson`.

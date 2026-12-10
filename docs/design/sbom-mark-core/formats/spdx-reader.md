@@ -15,7 +15,7 @@ file it belongs to [D21]. A relationship whose type differs from the one that th
 `Relationship.SourceType`, and the relationships that the model cannot hold are kept in the document bag.
 
 The unit is in `SpdxReader.cs`. It holds the private nested class `ReadContext`, the state of one read. The unit also
-includes the shared helpers in `FormatShared.cs` (see *Formats Design*).
+uses the shared helpers of the FormatShared unit (see *FormatShared Design*).
 
 #### Data Model
 

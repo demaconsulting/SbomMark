@@ -4,7 +4,9 @@
 
 System-level verification of the core library proves its behavior through the public API, as a caller sees it. The
 system tests in `test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs` (and `Decoration/DecorationSystemTests.cs` for
-decoration) load, view and save SBOMs with the real Api,
+decoration, `Packaging/PackagingSystemTests.cs` and `Packaging/PackagingVerifyExtractSystemTests.cs` for embedding,
+verification and extraction, and `Generation/FolderGenerationTests.cs` for the SBOM of a folder) load, view and save
+SBOMs with the real Api,
 Model and Formats subsystems; nothing is mocked. Their inputs are:
 
 - **The corpus models** (`Corpus/CorpusModels.cs`): internal model builders for the cases `minimal`, `full-package` (a

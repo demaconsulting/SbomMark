@@ -5,14 +5,17 @@
 #### Purpose
 
 `SbomGenerator` is the public entry point of generation. Its single responsibility is to take the generator inputs as
-plain data, run the Generation subsystem, and return the generated `SbomDocument` with the warnings and information of
-the run, so that the MSBuild extension, the tool and other embedding tools call one generator without sharing
-build-engine types.
+plain data, run the Generation subsystem for a package or for a folder (including the administrative image or payload
+of an MSI), apply the decoration, evaluate the conformance profiles, and return the generated `SbomDocument` with the
+warnings and information of the run, so that the MSBuild extension, the tool and other embedding tools call one
+generator without sharing build-engine types.
 
 The unit is in `SbomGenerator.cs`. It is documented together with the public data types that carry its inputs and
-result, which are in the root namespace `DemaConsulting.SbomMark`: `SbomGenerationOptions`, `SbomAssetsBinding` and
-`SbomGenerationResult` (the generator), and `SbomReportOptions` (with `SbomReportGrouping` and `SbomReportDependencies`)
-and `SbomNoticesOptions` (the report methods of `SbomDocument`, see *SbomDocument Design*).
+result, which are in the root namespace `DemaConsulting.SbomMark`: `SbomGenerationOptions`, `SbomAssetsBinding`,
+`SbomInstallerEvidence` (in `SbomInstallerEvidence.cs`) and `SbomGenerationResult` (the generator), and
+`SbomReportOptions` (with `SbomReportGrouping` and `SbomReportDependencies`) and `SbomNoticesOptions` (the report
+methods of `SbomDocument`, see *SbomDocument Design*). The embedding class `NupkgSbom` and its options
+`SbomEmbedOptions` are the unit `NupkgSbom` (see *NupkgSbom Design*).
 
 #### Data Model
 
@@ -22,15 +25,28 @@ and `SbomNoticesOptions` (the report methods of `SbomDocument`, see *SbomDocumen
 the nuspec inside the package [D10], so there is no name or version member.
 
 - `PackagePath`: `string?` — the produced `.nupkg`; required unless `PayloadDirectory` is set.
-- `PayloadDirectory`: `string?` — a folder of files to describe instead of a package (PR 9); `SubjectName` and
+- `PayloadDirectory`: `string?` — a folder of files to describe instead of a package; `SubjectName` and
   `SubjectVersion`: `string?` — the name and the version of the subject of a folder, which are required with it. See
   *Folder generation* in the Generation design.
+- `InstallerEvidence`: `SbomInstallerEvidence` — what `PayloadDirectory` stands for when it describes a Windows
+  Installer (MSI) package: `InstalledBytes` (the administrative image of the MSI, whose file hashes are those of the
+  installed bytes), `PayloadFolder` (the payload that is bound into an installer that is not built yet, SBM3023) or
+  `FallbackFolder` (a payload that stands in for an administrative image that could not be made, SBM3022). The default
+  `None` is a plain folder, and any other value is an `ArgumentException`. An installer gives the SBOM the identity of
+  an MSI [D8] and labels the evidence in its creation context.
+- `ExpectedName` and `ExpectedVersion`: `string?` — the identity that the caller expects; they are cross-checked against
+  the nuspec only (a different value gives SBM5003) and the nuspec wins [D10].
 - `SubjectKind`: `string?` — `library` (the default), `application`, `framework`, `container`, `file` or `other`, in any
   letter case. It is a string because the neutral component kind is internal; the enumeration `SbomComponentKind` of
   the design sketch is not added.
 - `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`, `ManufacturerUrl`: `string?` — the supplier of the subject and the
   BSI SBOM creator and subject creator values; each defaults from the nuspec as the Generation design describes.
-- `Assets`: `IReadOnlyList<SbomAssetsBinding>` — at least one is required.
+- `Assets`: `IReadOnlyList<SbomAssetsBinding>` — at least one is required for a package.
+- `PackageFolders` and `TrustAssetsPackageFolders`: the package folders of the NuGet configuration of the build, which
+  are the only folders read for package files, and the opt-in that trusts the folders that the assets file names (see
+  *PackageFolderTrust Design*).
+- `AssemblyNames`: `IReadOnlyList<string>` — the output assembly names of the packaged project, so that its own binaries
+  are not reported as unattributed (SBM3016).
 - `PublishedProjects`: `IReadOnlyList<string>` — the package ids of the projects published in the same release
   (decision D28): a bundled project reference with one of these ids keeps its real `pkg:nuget` identity, and any other
   bundled project is a first-party component without a NuGet purl.
@@ -39,15 +55,21 @@ the nuspec inside the package [D10], so there is no name or version member.
 - `Timestamp`: `string?` — an ISO 8601 date or time, or epoch seconds; `DeterministicTimestamp`: `string?` — the value
   of NuGet's property, used when `Timestamp` is not set; `true` and `false` are ignored [D7].
 - `NamespaceBase`: `string?` and `RandomIdentity`: `bool` [D8].
-
-The options carry no MSI, decoration or conformance members yet; later pull requests add them.
+- `Decoration`: `SbomDecoration?` — the decoration that `Generate` applies to the generated document before it is
+  canonicalized, or null for none (see *DecorationEngine Design*).
+- `ConformanceProfiles`: `IReadOnlyList<string>` — the conformance profiles that are evaluated on the finished document
+  (`bsi-tr-03183-2` by default); the findings are returned as warnings (see *RuleEngine Design*).
 
 **SbomAssetsBinding**: `public sealed class` — `Path` (the assets file), `TargetFrameworks` (the target frameworks of
 the file that the package is built for, for example `net10.0`) and `RuntimeIdentifier` (or null). A binding without
 target frameworks is an error (SBM3002) [D20].
 
-**SbomGenerationResult**: `public sealed class` with an internal constructor — `Document` (the generated
-`SbomDocument`) and `Diagnostics` (the warnings and information, ordered by code). Errors are thrown, not returned.
+**SbomInstallerEvidence**: `public enum` — `None` (0), `InstalledBytes` (1), `PayloadFolder` (2) and `FallbackFolder`
+(3); see `InstallerEvidence` above. Its members are tracked in `PublicAPI.Unshipped.txt`.
+
+**SbomGenerationResult**: `public sealed class` with an internal constructor — `Document` (the generated `SbomDocument`)
+and `Diagnostics` (the warnings and information, ordered by code). Errors are thrown, not returned. The diagnostics
+include one conformance warning per failed rule of the profiles.
 
 **SbomReportOptions**: `public sealed class` — `Depth` (1 to 6, default 1), `Title`, `GroupBy` (`SbomReportGrouping`:
 none, license or supplier), `ThirdPartyOnly`, `Dependencies` (`SbomReportDependencies`: direct, the default, or all) and
@@ -58,7 +80,7 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
 
 #### Key Methods
 
-**Generate**: Generates the SBOM of a NuGet package.
+**Generate**: Generates the SBOM of a NuGet package, or of a folder when `PayloadDirectory` is set.
 
 - *Parameters*: `SbomGenerationOptions options`.
 - *Returns*: `SbomGenerationResult`.
@@ -66,21 +88,30 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
 - *Postconditions*: The document is in canonical order and has no source format; identical options and an identical
   timestamp give a byte-identical document when it is saved.
 
-The method calls `GenerationEngine.Run` and wraps the model in an `SbomDocument` with no load diagnostics.
+The method calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder, applies the decoration with
+`DecorationEngine.Apply` when `Decoration` is set (step 11 of the pipeline, before the model is canonicalized), wraps
+the model in an `SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on the document with
+`RuleEngine.EvaluateForGeneration`; the decoration warnings and the conformance warnings are added to the diagnostics.
 
 #### Error Handling
 
 - A null `options` throws `ArgumentNullException`; an unknown `SubjectKind` throws `ArgumentException`.
 - A missing or invalid input throws `SbomException` with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
-  SBM3011 or SBM3012 (see *Api Design* for the catalog).
+  SBM3011 or SBM3012, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, or SBM7306 for an unknown
+  conformance profile (see *Api Design* for the catalog). An unknown `SubjectKind` or `InstallerEvidence` is an
+  `ArgumentException`.
 - Any other exception, including I/O errors, is wrapped as `SbomException` with SBM9001 and the original exception as
   inner exception; `SbomException` and `ArgumentException` pass through unchanged.
 
 #### Dependencies
 
-- **GenerationEngine** — the pipeline (see *GenerationEngine Design*).
+- **GenerationEngine** — the pipeline of a package (see *GenerationEngine Design*).
+- **FolderEngine** — the pipeline of a folder, with or without installer evidence (see *FolderEngine Design*).
+- **DecorationEngine** — applies the decoration of the options (see *DecorationEngine Design*).
+- **RuleEngine** — evaluates the conformance profiles (see *RuleEngine Design*).
 - **SbomDocument** — the wrapper of the generated model (see *SbomDocument Design*).
 - **SbomDiagnostic** — `SbomException`, the diagnostics and the catalog.
+- **Polyfill** (OTS) — the argument guards on `netstandard2.0`.
 
 #### Callers
 

@@ -4,8 +4,9 @@
 
 `CycloneDxJsonModel` is verified with unit tests defined in `CycloneDxJsonModelTests.cs`. The tests serialize data
 types built in the test with `CycloneDxJsonContext.Default.CdxBom` and compare the text with the expected JSON, and
-deserialize small inline JSON documents and inspect the data types. The shared converter bases of `FormatShared.cs`
-(`EnumeratedStringConverter` and `EnumeratedStringListConverter`) are verified through these tests. One test reads the
+deserialize small inline JSON documents and inspect the data types. The shared converter bases of the FormatShared unit
+(`EnumeratedStringConverter` and `EnumeratedStringListConverter`) are exercised by these tests (see *FormatShared
+Verification*). One test reads the
 committed golden files under `Fixtures/Golden/Corpus` to check that every written JSON property is pinned by them. No
 mocking or test doubles are required.
 

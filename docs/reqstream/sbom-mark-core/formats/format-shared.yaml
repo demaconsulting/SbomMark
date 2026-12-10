@@ -1,0 +1,88 @@
+---
+# Software Unit Requirements for the FormatShared Unit
+#
+# The FormatShared unit (FormatShared.cs) holds the helpers that the readers, the writers and the format models of
+# the Formats subsystem share: PropertyNames, FormatText, SpdxRelationshipTypes, KeyAllocator, the enumerated string
+# converters and BagJson.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        sections:
+          - title: FormatShared Unit Requirements
+            requirements:
+              - id: SbomMarkCore-FormatShared-PropertyNames
+                title: >-
+                  The FormatShared unit shall name the properties and the comment lines that the readers and the
+                  writers exchange (the BSI component taxonomy and the SbomMark properties) with one set of constants,
+                  so that a reader restores exactly what a writer wrote.
+                justification: |
+                  A writer and a reader that spell a property differently would lose BSI and SbomMark data on a round
+                  trip, and the BSI literals are fixed by the BSI taxonomy.
+                tests:
+                  - FormatsSubsystem_WriteCycloneDx_BsiProperties_TaxonomyLiterals
+                  - CycloneDxReader_Read_BsiAndSbomMarkProperties_RestoreFields
+
+              - id: SbomMarkCore-FormatShared-FormatText
+                title: >-
+                  The FormatShared unit shall convert a license provenance to its text and back, shall read a loaded
+                  license as NOASSERTION with SBM1104 when its expression is invalid, shall convert a loaded time to
+                  a UTC timestamp in whole seconds, and shall report the unmapped data of a model once per category
+                  with the code of the category, only the unrestored categories for a save in the family of the
+                  source.
+                justification: |
+                  Both readers and both writers must agree on these conversions, and data that a target cannot carry
+                  must be reported and not dropped silently (decisions D21 and D23).
+                tests:
+                  - FormatShared_FormatText_Provenance_RoundTripsEveryValue
+                  - FormatShared_FormatText_ReadLicense_EmptyValidAndInvalid_ParsesOrReports
+                  - FormatShared_FormatText_WholeSeconds_DropsFractionAndTakesUnspecifiedAsUtc
+                  - FormatShared_FormatText_ReportUnmapped_ByCategoryAndFamily_ReportsOnlyUnrestored
+
+              - id: SbomMarkCore-FormatShared-KeyAllocation
+                title: >-
+                  The FormatShared unit shall allocate the element keys of a read as the source references verbatim,
+                  rename a repeated reference with a deterministic numeric suffix and report it as SBM1102, give an
+                  element without a reference a fallback key, and resolve a reference to the key of its first element.
+                justification: |
+                  A foreign document can repeat a reference, and an allocation that is not deterministic or that
+                  hides the repetition would change the graph silently (decision D27).
+                tests:
+                  - FormatShared_KeyAllocator_DuplicateReference_RenamedReportedAndResolvesToFirst
+
+              - id: SbomMarkCore-FormatShared-RelationshipTypes
+                title: >-
+                  The FormatShared unit shall map the SPDX relationship types that the model represents onto a kind, a
+                  scope and a direction, give the type that a writer derives from a kind and a scope, and accept a
+                  source type for an edge only when it maps onto the same kind and scope.
+                justification: |
+                  Several SPDX types map onto one kind and scope, so the reader keeps the source type and a same-family
+                  save writes it again only when it still describes the edge (decisions D6 and D21).
+                tests:
+                  - FormatShared_SpdxRelationshipTypes_MapDefaultAndDescribes_FollowDecisionD6
+
+              - id: SbomMarkCore-FormatShared-Enumerations
+                title: >-
+                  The FormatShared unit shall read the enumerated values of a format specification in any letter case
+                  (and, where the specification allows both spellings, with a hyphen or an underscore) as their
+                  specification spelling, and shall reject any other value as not matching the format.
+                justification: |
+                  Other tools vary the letter case and separators of enumerated values; reading them as one spelling
+                  keeps the mapping simple, while unknown values cannot be mapped and must not be guessed.
+                tests:
+                  - CycloneDxJsonModel_Deserialize_EnumeratedValues_Canonicalized
+                  - CycloneDxJsonModel_Deserialize_InvalidEnumeratedValue_ThrowsJsonException
+                  - SpdxJsonModel_Deserialize_EnumeratedValues_Canonicalized
+                  - SpdxJsonModel_Deserialize_InvalidEnumeratedValue_ThrowsJsonException
+
+              - id: SbomMarkCore-FormatShared-BagJson
+                title: >-
+                  The FormatShared unit shall write and read JSON strings and arrays of strings, strip named members
+                  from an object or from every object of an array and count them, and restore the members of an
+                  extension bag into the extension data of a format object.
+                justification: |
+                  The extension bags keep foreign data as raw JSON (decision D21), so the helpers that move it in and
+                  out of the format objects must neither lose nor alter it.
+                tests:
+                  - FormatShared_BagJson_StringsStripAndMerge_RoundTripAndCount

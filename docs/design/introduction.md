@@ -26,9 +26,8 @@ Local items:
   catalog), Model (the internal neutral SBOM model), Formats (the CycloneDX and SPDX adapters), Generation (the SBOM
   generator), Decoration (the decoration engine), Packaging (embedding in, verifying and extracting from `.nupkg`
   files), Conformance (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown
-  dependency report and third-party notices). All of them are implemented: their units have unit design documents, and
-  the units that later pull requests add stay described inside the subsystem design. The placeholder unit
-  `SbomMarkLibrary` of the scaffold stays until the core library implementation replaces it.
+  dependency report and third-party notices). All of them are implemented, and every unit has a unit design document.
+  The unit `SbomMarkLibrary` reports the informational version of the core library and belongs to no subsystem.
 - **SbomMarkMsbuild**: system and unit design of the MSBuild extension: the pack hook, the tasks that write the settings
   and run the bundled tool out of process, and the package layout.
 - **SbomMarkTool**: system, subsystem, and unit design of the command-line tool, including the Commands
@@ -39,6 +38,7 @@ OTS items:
 - **BuildMark**: integration and usage design.
 - **CanvasNet**: integration and usage design.
 - **FileAssert**: integration and usage design.
+- **FileScope**: integration and usage design of the library that confines the reads of untrusted package paths.
 - **HelpCards**: integration and usage design.
 - **LintMark**: integration and usage design.
 - **NJsonSchema**: integration and usage design of the test-only JSON Schema engine.
@@ -82,40 +82,34 @@ The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to
 below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
 directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
 elsewhere in this document. The systems capture the shipped runtime composition only: their
-subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): YamlDotNet and Polyfill (source
-compiled into the `netstandard2.0` assembly) in SbomMarkCore, and
+subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): YamlDotNet, Polyfill (source
+compiled into the `netstandard2.0` assembly) and FileScope (`net10.0` and `net11.0`) in SbomMarkCore, and
 HelpCards and TestResults in SbomMarkTool.
 The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
 `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
 
 ![Software Structure](SoftwareStructureView.svg)
 
-The diagram below is a placeholder that complements the structure view by showing how data flows
-at run time: replace its TODO boxes to show how your tool's entry point, Cli, subsystems, inputs,
-and outputs fit together.
-
-![Placeholder architecture diagram: replace the TODO boxes for your tool entry point, Cli,
-subsystems, support units, dependencies, inputs, and outputs with the real ones](architecture.svg)
-
 ## Folder Layout
 
 - **src/** - source files and projects
   - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
-    declarations of its public API; one folder per subsystem, of which the folders of the planned subsystems
-    (`Conformance`) are added by the implementing pull requests
+    declarations of its public API; one folder per subsystem
     - **Api/** - public API subsystem: `SbomDocument`, `ComponentInfo`, `SbomGenerator` with its options and result
-      types, `SbomDecoration`, the diagnostics and the diagnostic catalog
+      types, `SbomDecoration`, `NupkgSbom`, the diagnostics and the diagnostic catalog
+    - **Conformance/** - conformance subsystem: the rule engine, the NTIA, CISA and BSI profiles and the license policy
     - **Decoration/** - decoration subsystem: the decoration file reader, the engine, the glob matcher, and
       `sbommark-decoration-1.schema.json`, the JSON Schema of the file embedded as a resource
     - **Model/** - neutral SBOM model subsystem, with `spdx-license-list.tsv`, the SPDX License List identifiers
       embedded as a resource
     - **Formats/** - format detection, the format adapter registry, SbomMark's own CycloneDX and SPDX JSON models,
       and the CycloneDX and SPDX readers and writers
-    - **Generation/** - SBOM generation for a NuGet package: payload, restore graph, metadata, licenses,
-      classification and the engine
+    - **Generation/** - SBOM generation for a NuGet package or a folder: payload, restore graph, metadata, confined
+      reads, trusted package folders, licenses, classification and the engines
     - **Reporting/** - the Markdown dependency report and third-party notices, with `license-texts/`, the standard
       license texts embedded as resources
-    - **Packaging/** - embedding into a NuGet package (`NupkgEmbedder.cs`; its public entry point is in `Api/`)
+    - **Packaging/** - embedding into, verifying and extracting from a NuGet package (`NupkgEmbedder.cs`,
+      `NupkgVerifier.cs` and `NupkgExtractor.cs`; the public entry point `NupkgSbom` is in `Api/`)
   - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source (`SbomMarkTask.cs` and `SbomMarkWriteSettings.cs`)
     - **build/**, **buildMultiTargeting/** and **buildTransitive/** - props and targets packed into the folders of the
       same names, which import the shared files of `buildCommon/`
@@ -124,7 +118,8 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
   which the project builds into the package (see *SbomMarkMsbuild*).
   - **DemaConsulting.SbomMark.Tool/** - command-line tool source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
-    - **Commands/** - SBOM commands subsystem (`GenerateCommand.cs`, including `--embed`, and `ReportCommand.cs`)
+    - **Commands/** - SBOM commands subsystem (`GenerateCommand.cs`, including `--embed` and the folder and MSI forms,
+      `ReportCommand.cs`, `CheckCommand.cs`, `VerifyCommand.cs` and `ExtractCommand.cs`)
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
@@ -155,16 +150,10 @@ OTS items have integration/usage design documentation parallel to system folders
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md`
-- Tests of the runtime OTS items of SbomMarkCore: `test/OtsSoftwareTests/{Item}Tests.cs`
+- Tests of the runtime OTS items: `test/OtsSoftwareTests/{Item}Tests.cs`
 - OTS tools use the same paths under an `ots/tools/` subfolder; they are verified by the evidence of their CI run
 
 Review-sets: defined in `.reviewmark.yaml`
-
-Subsystems and units that are designed but not yet implemented (the planned units of the Api and Model subsystems of
-SbomMarkCore) have design documents now. Their requirements are
-introduced phase by phase, with the
-implementation and the tests that prove them (see the roadmap in `ROADMAP.md`, which lists the requirement groups of
-each pull request); their verification design, source, tests and unit documents arrive in the same pull requests.
 
 ## References
 

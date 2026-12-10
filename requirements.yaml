@@ -15,6 +15,7 @@ includes:
   - docs/reqstream/sbom-mark-core/api/component-info.yaml
   - docs/reqstream/sbom-mark-core/api/sbom-diagnostic.yaml
   - docs/reqstream/sbom-mark-core/api/sbom-generator.yaml
+  - docs/reqstream/sbom-mark-core/api/nupkg-sbom.yaml
   - docs/reqstream/sbom-mark-core/model.yaml
   - docs/reqstream/sbom-mark-core/model/sbom-model.yaml
   - docs/reqstream/sbom-mark-core/model/content-hashes.yaml
@@ -33,11 +34,14 @@ includes:
   - docs/reqstream/sbom-mark-core/formats/json-output.yaml
   - docs/reqstream/sbom-mark-core/formats/cyclone-dx-json-model.yaml
   - docs/reqstream/sbom-mark-core/formats/spdx-json-model.yaml
+  - docs/reqstream/sbom-mark-core/formats/format-shared.yaml
   - docs/reqstream/sbom-mark-core/generation.yaml
   - docs/reqstream/sbom-mark-core/generation/payload-reader.yaml
   - docs/reqstream/sbom-mark-core/generation/content-sniffer.yaml
   - docs/reqstream/sbom-mark-core/generation/assets-file.yaml
   - docs/reqstream/sbom-mark-core/generation/package-metadata-resolver.yaml
+  - docs/reqstream/sbom-mark-core/generation/confined-files.yaml
+  - docs/reqstream/sbom-mark-core/generation/package-folder-trust.yaml
   - docs/reqstream/sbom-mark-core/generation/license-resolver.yaml
   - docs/reqstream/sbom-mark-core/generation/dependency-classifier.yaml
   - docs/reqstream/sbom-mark-core/generation/generation-engine.yaml
@@ -45,6 +49,7 @@ includes:
   - docs/reqstream/sbom-mark-core/generation/deps-file.yaml
   - docs/reqstream/sbom-mark-core/reporting.yaml
   - docs/reqstream/sbom-mark-core/reporting/markdown-reporter.yaml
+  - docs/reqstream/sbom-mark-core/reporting/markdown-text.yaml
   - docs/reqstream/sbom-mark-core/decoration.yaml
   - docs/reqstream/sbom-mark-core/decoration/decoration-file-reader.yaml
   - docs/reqstream/sbom-mark-core/decoration/decoration-engine.yaml

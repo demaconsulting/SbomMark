@@ -1,0 +1,71 @@
+---
+# Software Unit Requirements for the NupkgSbom Unit
+#
+# The NupkgSbom class is the public facade of the Packaging subsystem: it moves SBOMs into NuGet packages and reads,
+# verifies and extracts them. It checks its arguments and hands each call to the Packaging unit that does the work
+# (NupkgEmbedder, NupkgVerifier or NupkgExtractor).
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Api Subsystem Requirements
+        sections:
+          - title: NupkgSbom Unit Requirements
+            requirements:
+              - id: SbomMarkCore-NupkgSbom-Embed
+                title: >-
+                  The NupkgSbom class shall embed the SBOMs of a package into the package through the NupkgEmbedder
+                  unit, and shall return the diagnostics of the writers and of the embedding.
+                justification: |
+                  Callers (the MSBuild extension, the tool and other embedding tools) use one public entry point for
+                  embedding, and the Packaging units stay internal.
+                children:
+                  - SbomMarkCore-NupkgEmbedder-OwnedEntries
+                tests:
+                  - NupkgSbom_EmbedAndReadEmbedded_EmbeddedDocument_ReadBack
+
+              - id: SbomMarkCore-NupkgSbom-ReadEmbedded
+                title: >-
+                  The NupkgSbom class shall read the SBOM that a package embeds through the NupkgVerifier unit, and
+                  shall return nothing when the package embeds none.
+                justification: |
+                  A caller needs the embedded document, for example to check or report it, without knowing the layout
+                  of the package.
+                children:
+                  - SbomMarkCore-NupkgVerifier-Sources
+                tests:
+                  - NupkgSbom_EmbedAndReadEmbedded_EmbeddedDocument_ReadBack
+
+              - id: SbomMarkCore-NupkgSbom-Verify
+                title: >-
+                  The NupkgSbom class shall check the payload of a package against its embedded SBOMs, or against a
+                  document that the caller supplies, through the NupkgVerifier unit, and shall return the findings.
+                justification: |
+                  A recipient can confirm that the SBOM still describes the package that it ships in, also with a
+                  sidecar file that the caller supplies.
+                children:
+                  - SbomMarkCore-NupkgVerifier-Compare
+                tests:
+                  - NupkgSbom_Verify_EmbeddedAndSuppliedDocument_ReportsNoFindingsThenTamper
+
+              - id: SbomMarkCore-NupkgSbom-Extract
+                title: >-
+                  The NupkgSbom class shall write the embedded SBOMs of a package as one file per requested format into
+                  the folder that the caller names, through the NupkgExtractor unit.
+                justification: |
+                  Release assets need standalone SBOMs of the final package, and the facade is the one public entry
+                  point for them.
+                children:
+                  - SbomMarkCore-NupkgExtractor-Extract
+                tests:
+                  - NupkgSbom_Extract_BothFormats_WritesOneFilePerFormat
+
+              - id: SbomMarkCore-NupkgSbom-Guards
+                title: >-
+                  The NupkgSbom class shall reject a null argument and an empty package path before it touches the
+                  package.
+                justification: |
+                  A bad call must fail at the public boundary with a clear exception and must not open, lock or change
+                  a package.
+                tests:
+                  - NupkgSbom_Methods_NullAndEmptyArguments_Rejected

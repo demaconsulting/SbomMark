@@ -622,6 +622,7 @@ sections:
           - SbomMarkCore-Packaging-AtomicEmbed
           - SbomMarkCore-Packaging-Deterministic
           - SbomMarkCore-Packaging-Ownership
+          - SbomMarkCore-Api-PackageFacade
         tests:
           - SbomMarkCore_Embed_Nupkg_OtherEntriesUnchanged
           - SbomMarkCore_Embed_FailureMidWrite_OriginalIntact
@@ -651,6 +652,7 @@ sections:
           the Design Decisions document).
         children:
           - SbomMarkCore-Packaging-ExtractSidecars
+          - SbomMarkCore-Api-PackageFacade
         tests:
           - SbomMarkCore_Extract_SignedPackage_SidecarHasArtifactSha512
 
@@ -664,5 +666,6 @@ sections:
           hash list verification that assessors of off-the-shelf software ask for.
         children:
           - SbomMarkCore-Packaging-VerifyPayload
+          - SbomMarkCore-Api-PackageFacade
         tests:
           - SbomMarkCore_Verify_TamperedFile_ReportsHashMismatch

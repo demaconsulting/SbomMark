@@ -2,8 +2,9 @@
 # Software Unit Requirements for the SbomGenerator Unit
 #
 # The SbomGenerator class is the public entry point of generation. Its data types SbomGenerationOptions,
-# SbomAssetsBinding, SbomGenerationResult, SbomReportOptions and SbomNoticesOptions carry the inputs and the result. The
-# unit has no unit test class of its own: the Api subsystem generator test proves it from fixture files.
+# SbomAssetsBinding, SbomInstallerEvidence, SbomGenerationResult, SbomReportOptions and SbomNoticesOptions carry the
+# inputs and the result. The unit has no unit test class of its own: the Api subsystem generator test and the tests of
+# the folder, decoration and conformance behavior, which call the public Generate, prove it from fixture files.
 
 sections:
   - title: SbomMarkCore Requirements
@@ -21,3 +22,42 @@ sections:
                   and a wrong call is a programming error that must not look like an input problem.
                 tests:
                   - ApiSubsystem_Generate_FromFixtureFiles_Succeeds
+
+              - id: SbomMarkCore-SbomGenerator-Folder
+                title: >-
+                  The SbomGenerator class shall generate the SBOM of a folder of files when the options name a payload
+                  folder, and when the options name an installer evidence shall give the SBOM the identity of a
+                  Windows Installer package and label the evidence in its creation context, whether the folder holds
+                  the installed bytes, the payload that is bound into an installer or a fallback payload.
+                justification: |
+                  Installers and publish folders carry no package file, and a consumer must be able to tell the bytes
+                  that are installed from the bytes that are meant to be installed (decision D8).
+                tests:
+                  - GenerationSubsystem_Folder_BothFormatsRoundTrip
+                  - FolderEngine_Generate_InstalledBytes_HasMsiIdentityAndInstalledContext
+                  - FolderEngine_Generate_PayloadFolder_LabelsPayloadEvidence
+                  - FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence
+                  - FolderEngine_Generate_UndefinedInstallerEvidence_Rejected
+
+              - id: SbomMarkCore-SbomGenerator-Decoration
+                title: >-
+                  The SbomGenerator class shall apply the decoration of the options to the generated document before
+                  the document is canonicalized, and shall return the warnings of the decoration with the diagnostics
+                  of the run.
+                justification: |
+                  Facts that no input carries (a bundled tool, a corrected supplier) are supplied by a decoration, and
+                  the document that the caller receives must already contain them.
+                tests:
+                  - DecorationGeneration_Generate_DecorationApplied_WarningsInResult
+                  - DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006
+
+              - id: SbomMarkCore-SbomGenerator-Conformance
+                title: >-
+                  The SbomGenerator class shall evaluate the conformance profiles of the options on the finished
+                  document and return one warning per failed rule with the diagnostics of the run, shall evaluate none
+                  for an empty list, and shall reject an unknown profile.
+                justification: |
+                  A generated SBOM should state where it falls short of the profile that the build targets, without
+                  failing the build (decision D22).
+                tests:
+                  - SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown

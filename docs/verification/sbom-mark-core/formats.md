@@ -20,7 +20,9 @@ class find components, packages, properties and relationships in the parsed outp
 
 The unit tests of the subsystem use the helper class `FormatsTestSupport`, which calls one writer or reader directly
 with a fixed identity (`urn:uuid:00000000-0000-5000-8000-000000000001`, version 1 and an example namespace) and builds
-minimal SPDX documents, packages and relationships as JSON text (see the unit verification documents).
+minimal SPDX documents, packages and relationships as JSON text (see the unit verification documents: *FormatDetector*,
+*FormatRegistry*, *CycloneDxWriter*, *CycloneDxReader*, *SpdxWriter*, *SpdxReader*, *JsonOutput*, *CycloneDxJsonModel*,
+*SpdxJsonModel* and *FormatShared Verification*).
 
 No mocking is applied: the real Model types, SbomMark's own CycloneDX and SPDX JSON types and the real `DiagnosticList`
 are used.

@@ -27,6 +27,7 @@ sections:
               - SbomMarkCore-CycloneDxWriter-Licenses
               - SbomMarkCore-CycloneDxWriter-Relationships
               - SbomMarkCore-CycloneDxJsonModel-Write
+              - SbomMarkCore-FormatShared-PropertyNames
             tests:
               - FormatsSubsystem_WriteCycloneDx_FullPackage_NestsFilesUnderContainer
               - FormatsSubsystem_WriteCycloneDx_BundledComponent_TopLevelWithAssembly
@@ -89,6 +90,7 @@ sections:
               - SbomMarkCore-CycloneDxJsonModel-Read
               - SbomMarkCore-CycloneDxJsonModel-Enumerations
               - SbomMarkCore-CycloneDxJsonModel-UnknownMembers
+              - SbomMarkCore-FormatShared-Enumerations
             tests:
               - FormatsSubsystem_ReadCycloneDx_AssemblyComposition_MappedToContains
               - FormatsSubsystem_ReadCycloneDx_LegacyToolsAndManufacture_Mapped
@@ -150,6 +152,7 @@ sections:
             children:
               - SbomMarkCore-CycloneDxWriter-Drops
               - SbomMarkCore-SpdxWriter-Drops
+              - SbomMarkCore-FormatShared-FormatText
             tests:
               - FormatsSubsystem_Save_EveryDropKind_OneWarningPerKindWithCount
 
@@ -164,6 +167,7 @@ sections:
               - SbomMarkCore-CycloneDxReader-References
               - SbomMarkCore-SpdxReader-References
               - SbomMarkCore-SpdxWriter-Packages
+              - SbomMarkCore-FormatShared-KeyAllocation
             tests:
               - FormatsSubsystem_ReadCycloneDx_DuplicateBomRef_WarnsSbm1102
               - FormatsSubsystem_WriteSpdx_CollidingIds_MadeUnique
@@ -178,6 +182,7 @@ sections:
             children:
               - SbomMarkCore-SpdxReader-Relationships
               - SbomMarkCore-SpdxWriter-RestoreRelationships
+              - SbomMarkCore-FormatShared-RelationshipTypes
             tests:
               - FormatsSubsystem_SpdxRoundTrip_BuildToolOf_Preserved
               - FormatsSubsystem_SpdxRoundTrip_RestoredRelationshipOfRemovedElement_Sbm2016
@@ -194,6 +199,7 @@ sections:
             children:
               - SbomMarkCore-CycloneDxReader-Version17
               - SbomMarkCore-CycloneDxWriter-Restore
+              - SbomMarkCore-FormatShared-BagJson
             tests:
               - FormatsSubsystem_SaveSpdx22_WritesSpdx23NewNamespace
               - FormatsSubsystem_SaveCycloneDx17_Writes16WithWarnings

@@ -12,8 +12,9 @@ classifies dependencies by shipping evidence, fills the BSI TR-03183-2 fields th
 neutral model, which the *Api* subsystem wraps in an `SbomDocument`. The later *Decoration* and *Conformance*
 subsystems finish the document.
 
-The subsystem holds nine units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
-`PackageMetadataResolver`, `LicenseResolver`, `DependencyClassifier`, `GenerationEngine`, `FolderEngine` and `DepsFile`.
+The subsystem holds eleven units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
+`PackageMetadataResolver`, `ConfinedFiles`, `PackageFolderTrust`, `LicenseResolver`, `DependencyClassifier`,
+`GenerationEngine`, `FolderEngine` and `DepsFile`.
 The design planned the unit `AssetsFileReader`; it is named `AssetsFile` (see *AssetsFile Design*), and its helper
 `NuGetVersion` is documented there. The helpers `NuspecInfo` (see *PackageMetadataResolver Design*) and
 `GenerationProperties` (see *GenerationEngine Design*) are documented with the units that use them. Generation covers a
@@ -244,7 +245,7 @@ Each fact has one authoritative source [D20]:
   project's own assets file binds to the project's target frameworks (and to the runtime identifier when it is set).
   Every additional assets file must carry target framework metadata, otherwise SBM3002 is reported.
 - *Package metadata*: the package folders named in the assets files that are also package folders of the NuGet
-  configuration of the build (see *PackageMetadataResolver Design*, *Trusted Package Folders*); any other folder is
+  configuration of the build (see *PackageFolderTrust Design*); any other folder is
   skipped with SBM3021. A package that is missing from the cache keeps
   its graph but has `NOASSERTION` metadata (SBM3003).
 - *Supplier override, SBOM author, namespace base and timestamp*: the caller options.
@@ -373,7 +374,7 @@ onward, the decoration, the conformance warnings, the canonical order and the id
 
 #### Units
 
-The subsystem has seven units. Each has its own design document, which this section summarizes:
+The subsystem has eleven units. Each has its own design document, which this section summarizes:
 
 - **PayloadReader** (see *PayloadReader Design*): enumerates the zip entries of the package, applies the exclusion list
   and the path safety rules of D12, hashes and classifies each entry, and reads the nuspec and the license file. It
@@ -387,6 +388,12 @@ The subsystem has seven units. Each has its own design document, which this sect
 - **PackageMetadataResolver** (see *PackageMetadataResolver Design*): reads the package folder's nuspec and
   `.nupkg.metadata`, and derives the distribution URL and the file name; its helper `NuspecInfo` parses a nuspec.
   The engine adds the `repository_url` qualifier and reports SBM3003.
+- **ConfinedFiles** (see *ConfinedFiles Design*): the only code that reads a file of a package folder whose name comes
+  from untrusted data; it applies the lexical check and, on `net10.0` and `net11.0`, a FileScope scope rooted at the
+  package cache folder that refuses a link or a hard link that leads outside it. It reports SBM3018 through its
+  `FileAccessReport`.
+- **PackageFolderTrust** (see *PackageFolderTrust Design*): chooses the package folders that may be read, from the NuGet
+  configuration of the build and not from the assets file. It reports SBM3019 and SBM3021.
 - **LicenseResolver** (see *LicenseResolver Design*): applies the license rules of step 5, including the curated URL
   table, the license file text, the content-hashed `LicenseRef` identifier and the concluded-license provenance. It
   reports SBM1104, SBM3004, SBM3005 and SBM3015; the engine reports SBM3010. Severity is fixed: unresolved is always a

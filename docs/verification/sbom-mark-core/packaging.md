@@ -6,8 +6,11 @@ The `Packaging` subsystem is verified by integration tests defined in `Packaging
 a real SBOM document from the fixture package of the Generation tests with the helper `EmbedFixture` and embeds into
 real `.nupkg` files in a temporary folder, with the real writers and the real file system. The tests that need a failure
 after the copy is complete use the test seam of the embedder, which runs between the copy and the replacement. Nothing
-is mocked. The unit is verified in its own document: see *NupkgEmbedder Verification*, and the system behavior in the
-system tests (see *SbomMarkCore Verification*).
+is mocked. Verification and extraction are exercised the same way in `PackagingVerifyExtractSubsystemTests.cs`, with the
+`VerifyFixture` (a package that embeds its SBOMs and helpers that tamper with it). The units are verified in their own
+documents: see *NupkgEmbedder Verification*, *NupkgVerifier Verification* and *NupkgExtractor Verification*, and the
+public facade in *NupkgSbom Verification*; the system behavior is verified in the system tests (see *SbomMarkCore
+Verification*).
 
 ### Test Environment
 

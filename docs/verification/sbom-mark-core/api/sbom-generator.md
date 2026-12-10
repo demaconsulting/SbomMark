@@ -5,8 +5,11 @@
 `SbomGenerator` and the data types of its options and result are verified by the Api subsystem test in
 `Api/ApiSubsystemGeneratorTests.cs`, which calls the public `Generate` with options built only from data (a package
 path, a list of bindings, a timestamp text and a subject kind) and fixture files from the `PackageFixture` helper. The
-real Generation subsystem runs behind it; nothing is mocked. The unit requirement links to this subsystem test, because
-the generator is a thin entry point whose behavior is the behavior of the engine behind it.
+real Generation subsystem runs behind it; nothing is mocked. The unit requirements for the folder and installer
+behavior, the decoration and the conformance profiles link to tests that call the public `Generate` as well: the folder
+tests of `FolderEngineTests.cs` and `FolderGenerationTests.cs` (with the `FolderFixture`), the decoration tests of
+`DecorationGenerationTests.cs` and the conformance test of `GenerationIntegrationTests.cs`. The generator is a thin
+entry point whose behavior is the behavior of the engines behind it, so the unit requirements link to these tests.
 
 #### Test Environment
 
@@ -14,9 +17,14 @@ N/A - standard test environment. The fixture is created in a unique temporary fo
 
 #### Acceptance Criteria
 
-- The test passes.
+- The tests pass.
 - A generated document has the subject of the package and saves as CycloneDX without diagnostics.
 - An unknown subject kind throws `ArgumentException` and null options throw `ArgumentNullException`.
+- A folder is described when the options name a payload folder; an installer evidence gives the SBOM the identity of an
+  MSI and labels the evidence, and an undefined evidence is rejected.
+- A decoration of the options is applied to the document, and a colliding decoration is rejected with SBM4006.
+- The conformance profiles are evaluated on the finished document, none for an empty list, and an unknown profile is
+  rejected with SBM7306.
 
 #### Test Scenarios
 
@@ -25,3 +33,23 @@ framework `net10.0`, no runtime identifier), a timestamp text and the subject ki
 subject `Fixture.Lib` and saves as CycloneDX with no diagnostics. A call with the kind `gadget` throws
 `ArgumentException`, and a call with null options throws `ArgumentNullException`. This scenario is tested by
 `ApiSubsystem_Generate_FromFixtureFiles_Succeeds`.
+
+**GenerationSubsystem_Folder_BothFormatsRoundTrip**: A publish folder is described and both formats round trip. This
+scenario is tested by `GenerationSubsystem_Folder_BothFormatsRoundTrip`.
+
+**FolderEngine_Generate_InstalledBytes_HasMsiIdentityAndInstalledContext**,
+**FolderEngine_Generate_PayloadFolder_LabelsPayloadEvidence**,
+**FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence** and
+**FolderEngine_Generate_UndefinedInstallerEvidence_Rejected**: The installer evidence of the options
+(`SbomInstallerEvidence`) gives the identity of an MSI and states in the creation context whether the hashes are those
+of the installed bytes, of the payload that is bound into an installer (SBM3023) or of a fallback payload (SBM3022); an
+undefined value is rejected. These scenarios are tested by the four tests of the same names.
+
+**DecorationGeneration_Generate_DecorationApplied_WarningsInResult** and
+**DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006**: The decoration of the options adds a component, a
+relationship and an override to the generated document and returns its warnings, and a colliding decoration is the error
+SBM4006. These scenarios are tested by the two tests of the same names.
+
+**SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown**: No profile gives no conformance finding, the NTIA
+profile gives only its findings, and an unknown profile is rejected with SBM7306. This scenario is tested by
+`SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown`.

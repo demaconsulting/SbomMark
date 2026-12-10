@@ -2,11 +2,13 @@
 
 #### Verification Approach
 
-`GenerationEngine` has no unit test class of its own: it is the composition of all the other units, and it needs a
-package, package folders and assets files. It is verified through `SbomGenerator.Generate` by the integration tests of
-the Generation subsystem in `GenerationSubsystemTests.cs`, which use the fixtures of the `PackageFixture` helper, and by
-the system tests in `GenerationIntegrationTests.cs` (see *SbomMarkCore Verification*). No test double is used. The unit
-requirements link to the subsystem tests.
+`GenerationEngine` is the composition of all the other units, and it needs a package, package folders and assets files,
+so it has two kinds of evidence. Its validation and parsing helpers (`Run` with invalid inputs, `ResolveTimestamp`,
+`ParseKind`, `IsValidNamespaceBase` and `Clean`) are verified with unit tests in `Generation/GenerationEngineTests.cs`,
+which call the engine directly. The pipeline as a whole is verified through `SbomGenerator.Generate` by the integration
+tests of the Generation subsystem in `GenerationSubsystemTests.cs`, which use the fixtures of the `PackageFixture`
+helper, and by the system tests in `GenerationIntegrationTests.cs` (see *SbomMarkCore Verification*). No test double is
+used. The unit requirements link to both kinds of test.
 
 #### Test Environment
 
@@ -15,7 +17,7 @@ N/A - standard test environment. The test of the timestamp precedence sets and r
 
 #### Acceptance Criteria
 
-- All the listed integration tests pass with zero failures.
+- All the listed unit and integration tests pass with zero failures.
 - A missing assets file, an unbound assets file and a missing target are coded errors.
 - The timestamp follows the precedence caller value, `DeterministicTimestamp`, `SOURCE_DATE_EPOCH`, clock, and an
   invalid value is a coded error.
@@ -23,6 +25,22 @@ N/A - standard test environment. The test of the timestamp precedence sets and r
   over the bindings, and mismatches, unattributed binaries and unresolved versions are warnings.
 
 #### Test Scenarios
+
+**GenerationEngine_Run_InvalidInputs_ThrowsEveryInputError**: Options with a package that does not exist, an invalid
+namespace base and an assets binding without a target framework give one `SbomException` that holds SBM3007, SBM3011
+and SBM3002, before any file is read. This scenario is tested by
+`GenerationEngine_Run_InvalidInputs_ThrowsEveryInputError`.
+
+**GenerationEngine_ResolveTimestamp_ExplicitDeterministicAndInvalid_ChoosesByPrecedence**: The explicit timestamp wins
+over the deterministic one and loses its fraction, a deterministic number is used, and an invalid value is SBM3009 with
+the epoch. This scenario is tested by
+`GenerationEngine_ResolveTimestamp_ExplicitDeterministicAndInvalid_ChoosesByPrecedence`.
+
+**GenerationEngine_ParseKind_NamesAndUnknown_ParsesOrThrows** and
+**GenerationEngine_IsValidNamespaceBase_AddressForms_AcceptsOnlyPlainHttpAddresses**: The subject kind accepts every
+kind name in any letter case, gives a library for no value and rejects an unknown kind; the namespace base must be an
+absolute http or https address without a query or a fragment. These scenarios are tested by the two tests of the same
+names.
 
 **GenerationSubsystem_ExtraAssetsWithoutTfm_ErrorSbm3002**, **GenerationSubsystem_BoundTargetMissing_ErrorSbm3002** and
 **GenerationSubsystem_MissingAssetsFile_ErrorSbm3001**: The three input errors are thrown as an `SbomException` with

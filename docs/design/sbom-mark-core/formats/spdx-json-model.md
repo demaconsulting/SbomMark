@@ -12,7 +12,7 @@ between SPDX and the neutral model stays in the reader and the writer.
 The types are authored from the official SPDX 2.3 JSON schema `schemas/spdx-schema.json` of the SPDX specification
 repository (tag `v2.3`); SPDX 2.2 documents read through the same types. The unit is in `SpdxJsonModel.cs` (the data
 types) and `SpdxJsonContext.cs` (the serialization context and the value converters), and uses the shared converter
-bases of `FormatShared.cs` (see *CycloneDxJsonModel Design*).
+bases of the FormatShared unit (see *FormatShared Design* and *CycloneDxJsonModel Design*).
 
 #### Data Model
 

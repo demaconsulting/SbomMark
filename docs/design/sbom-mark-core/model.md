@@ -28,8 +28,7 @@ The Model subsystem is internal. It is consumed by the other subsystems:
   would produce.
 - **Api** wraps the model in `SbomDocument` and `ComponentInfo`.
 
-Of these consumers, Formats and Api are implemented; Generation, Decoration, Conformance and Reporting are designed
-for later PRs.
+Every one of these consumers is implemented.
 
 The subsystem provides:
 

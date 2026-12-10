@@ -2,8 +2,9 @@
 # FileScope OTS Software Requirements
 #
 # Requirements for the FileScope package, which confines the reads of untrusted package paths to the package folder on
-# net10.0 and net11.0 (decision D12). Verified through the core library by the tests in
-# test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs.
+# net10.0 and net11.0 (decision D12). Verified by the integration tests in test/OtsSoftwareTests/FileScopeTests.cs, and,
+# for the file system classification that no test machine can produce, through the core library by the tests of the
+# ConfinedFiles unit in test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs.
 
 sections:
   - title: OTS Software Requirements
@@ -21,6 +22,11 @@ sections:
               package cache in a container (an overlay file system) must still give a complete SBOM.
             tags: [ots]
             tests:
+              - FileScope_Scope_FilesInsideRoot_ReadListedAndOutsideNotOpened
+              - FileScope_Scope_SymbolicLinks_OutsideRefusedInsideFollowed
+              - FileScope_Scope_FolderLinkOutsideRoot_NotEntered
+              - FileScope_Scope_HardLinkToOutsideFile_Refused
+              - FileScope_Scope_ReducedGuarantees_HardLinkOutsideStillRefused
               - ConfinedFiles_ReadFile_LegitimateFile_ReadsText
               - ConfinedFiles_ReadFile_SymbolicLinkInsideFolder_ReadsTarget
               - ConfinedFiles_ReadFile_FileSymbolicLinkEscapesFolder_Refused

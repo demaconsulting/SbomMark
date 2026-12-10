@@ -35,7 +35,9 @@ for a link, an escape or a hard link, and a root that FileScope cannot use, give
 (null, false or an empty list), so the existing diagnostics apply: SBM3003 when the package folder is refused, SBM3016
 when a payload file cannot be attributed, SBM3015 and SBM3010 when a license cannot be read. The one new diagnostic is
 SBM3018 (information), for a root that is refused only because of its file system classification (see *Known Gaps*).
-No type of FileScope appears in the public API of the core library.
+No type of FileScope appears in the public API of the core library. The integration tests of the package are in the
+fixed OTS test project (`test/OtsSoftwareTests/FileScopeTests.cs`), which references the package at the same version
+(for `net10.0` and `net11.0` only) and calls the scope directly.
 
 The payload of the `.nupkg` is read in memory from the zip archive and is never extracted to disk, so the entry paths
 of decision D12 need no scope; they stay under the lexical rules (SBM3012).

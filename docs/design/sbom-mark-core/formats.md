@@ -11,10 +11,10 @@ into the other. CycloneDX 1.7 input is read and written as 1.6 [D24].
 
 The formats are read and written through SbomMark's own data types of CycloneDX JSON and SPDX JSON, authored from the
 official schemas and serialized with System.Text.Json source generation; no third-party SBOM format library is used
-[D29]. This document describes the designed state of the subsystem for all PRs. The nine units are implemented and
+[D29]. This document describes the designed state of the subsystem for all PRs. The ten units are implemented and
 have their own unit design documents: *FormatDetector Design*, *FormatRegistry Design*, *CycloneDxWriter Design*,
-*CycloneDxReader Design*, *SpdxWriter Design*, *SpdxReader Design*, *JsonOutput Design*, *CycloneDxJsonModel Design*
-and *SpdxJsonModel Design*. The CycloneDX 1.7 reader, the restore of the extension
+*CycloneDxReader Design*, *SpdxWriter Design*, *SpdxReader Design*, *JsonOutput Design*, *CycloneDxJsonModel Design*,
+*SpdxJsonModel Design* and *FormatShared Design*. The CycloneDX 1.7 reader, the restore of the extension
 bags by the same-family writers, and the signature handling are part of the subsystem [D21, D24]; the projection for
 Conformance arrives with the Conformance subsystem.
 
@@ -52,34 +52,13 @@ information diagnostics (SBM1103, SBM1105) (see *Api Design*).
 
 #### Shared helpers
 
-`FormatShared.cs` holds the helpers that the readers, the writers and the format models share. They are not units of
-their own; instead, `FormatShared.cs` is part of the source of the six units that use it (CycloneDxWriter,
-CycloneDxReader, SpdxWriter, SpdxReader, CycloneDxJsonModel and SpdxJsonModel) and is reviewed with them.
-
-The helpers are:
-
-- **PropertyNames**: the property names and values that the readers and writers exchange through CycloneDX properties
-  and SPDX comment lines, so that writer and reader agree. The `bsi:component:*` names and values are the literals of
-  the BSI CycloneDX property taxonomy: `bsi:component:filename`, `bsi:component:executable` (`executable`,
-  `non-executable`), `bsi:component:archive` (`archive`, `no archive`), `bsi:component:structured` (`structured`,
-  `unstructured`) and `bsi:component:effectiveLicense`. The `sbommark:*` names carry data that the formats have no
-  field for: `sbommark:kind`, `sbommark:supplierSource`, `sbommark:supplierKind`, `sbommark:containedBy`,
-  `sbommark:dependencyScope`, `sbommark:versionSource`, `sbommark:licenseProvenance`, `sbommark:noticeText`,
-  `sbommark:generationContext` and `sbommark:sourceRepository`. `KnownPrefixes` (`sbommark:` and `bsi:`) restricts
-  the SPDX comment-line parsing.
-- **FormatText**: the text of a license provenance and its parser (`decoration`, `url-table`, `first-party`,
-  `declared-copy`, `source`) [D23]; `ReadLicense`, which parses a loaded license value and turns an invalid expression
-  into NOASSERTION with SBM1104; `WholeSeconds`, which converts a loaded time to a UTC timestamp in whole seconds; and
-  `ReportUnmapped`, which reports `SbomModel.UnmappedCounts` on save: one diagnostic per non-empty category with its
-  count, SBM2001 for the category `relationship types`, SBM2009 for `hash algorithms` and SBM2006 for every other
-  category.
-- **KeyAllocator**: allocates the element keys of one read. A loaded key is the source reference verbatim [D21]; an
-  element without a reference gets a fallback key; a repeated reference is renamed with a deterministic numeric suffix
-  after a format-specific separator (`#` for CycloneDX, `-` for SPDX, so that the key stays a valid SPDXID) and
-  reported as SBM1102, and references to the repeated value resolve to the first element [D27]. One instance serves
-  one read and is not thread-safe.
-- **EnumeratedStringConverter** and **EnumeratedStringListConverter**: the converter bases of the enumerated values of
-  the format models (see *CycloneDxJsonModel Design*).
+`FormatShared.cs` holds the helpers that the readers, the writers and the format models share: the property names and
+values that they exchange (`PropertyNames`), the text conversions and the reporting of unmapped data (`FormatText`), the
+mapping of the SPDX relationship types (`SpdxRelationshipTypes`), the allocation of unique element keys
+(`KeyAllocator`), the converter bases of the enumerated values (`EnumeratedStringConverter` and
+`EnumeratedStringListConverter`) and the JSON helpers of the extension bags (`BagJson`). They are the unit
+`FormatShared` (see *FormatShared Design*), which the six units that use them (CycloneDxWriter, CycloneDxReader,
+SpdxWriter, SpdxReader, CycloneDxJsonModel and SpdxJsonModel) depend on.
 
 #### Format models and adapters
 

@@ -22,6 +22,9 @@ sections:
                   - GenerationSubsystem_ExtraAssetsWithoutTfm_ErrorSbm3002
                   - GenerationSubsystem_BoundTargetMissing_ErrorSbm3002
                   - GenerationSubsystem_MissingAssetsFile_ErrorSbm3001
+                  - GenerationEngine_Run_InvalidInputs_ThrowsEveryInputError
+                  - GenerationEngine_ParseKind_NamesAndUnknown_ParsesOrThrows
+                  - GenerationEngine_IsValidNamespaceBase_AddressForms_AcceptsOnlyPlainHttpAddresses
 
               - id: SbomMarkCore-GenerationEngine-Timestamp
                 title: >-
@@ -33,6 +36,7 @@ sections:
                 tests:
                   - GenerationSubsystem_DeterministicTimestampEpoch_UsedBeforeSourceDateEpoch
                   - GenerationSubsystem_InvalidTimestamp_ErrorSbm3009
+                  - GenerationEngine_ResolveTimestamp_ExplicitDeterministicAndInvalid_ChoosesByPrecedence
 
               - id: SbomMarkCore-GenerationEngine-Components
                 title: >-

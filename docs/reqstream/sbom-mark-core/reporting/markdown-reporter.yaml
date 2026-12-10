@@ -2,7 +2,8 @@
 # Software Unit Requirements for the MarkdownReporter Unit
 #
 # The MarkdownReporter class renders the dependency report and the third-party notices. Its helpers ReportGraph and
-# StandardLicenseTexts answer the questions about the graph and supply the standard license texts.
+# StandardLicenseTexts answer the questions about the graph and supply the standard license texts. The escaping of
+# untrusted text (MarkdownText) is a unit of its own.
 
 sections:
   - title: SbomMarkCore Requirements
@@ -51,25 +52,15 @@ sections:
 
               - id: SbomMarkCore-MarkdownReporter-UntrustedText
                 title: >-
-                  The MarkdownReporter class shall render every text that comes from an SBOM or a package (titles,
-                  component names, versions, suppliers, licenses, copyright texts, purls and URLs) as inert text: on
-                  one line, with Markdown and HTML metacharacters escaped, in a code span that the text cannot
-                  terminate, or, for a URL, as a link only when it is an absolute http or https address.
+                  The MarkdownReporter class shall pass every text that comes from an SBOM or a package through
+                  MarkdownText when it writes the dependency report and the notices, so that crafted metadata cannot
+                  add headings, list items, links, images, raw HTML or table cells to them.
                 justification: |
                   An SBOM or a package comes from a third party, and the report and the notices are committed,
-                  published and rendered, so crafted metadata must not add headings, list items, links, images, raw
-                  HTML or table cells to them.
+                  published and rendered, so every text must reach the document through the unit that makes it inert.
+                children:
+                  - SbomMarkCore-MarkdownText-InertText
                 tests:
-                  - MarkdownText_Inline_Metacharacters_AreEscaped
-                  - MarkdownText_Inline_Newlines_CollapseToOneLine
-                  - MarkdownText_Inline_NullOrBlank_Empty
-                  - MarkdownText_Inline_BlockStartWords_AreNeutralized
-                  - MarkdownText_Inline_OrdinaryMetadata_Unchanged
-                  - MarkdownText_Inline_BareUrl_NotAutolinked
-                  - MarkdownText_CodeSpan_Backticks_CannotTerminate
-                  - MarkdownText_CodeSpan_TableCellAndMissing
-                  - MarkdownText_Autolink_OnlyWebAddressesBecomeLinks
-                  - MarkdownText_Heading_UntrustedTitle_StaysOneHeading
                   - MarkdownReporter_Report_HostileMetadata_CannotInjectMarkdown
                   - MarkdownReporter_Notices_HostileMetadata_CannotInjectMarkdown
                   - MarkdownReporter_Report_HostileTitle_OneHeadingLine

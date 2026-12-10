@@ -2,8 +2,8 @@
 
 #### Verification Approach
 
-`ContentSniffer` is verified with a unit test in `GenerationUnitTests.cs`. The test calls `Sniff` with the leading bytes
-of each file kind and a file name; the unit has no dependency, so nothing is mocked.
+`ContentSniffer` is verified with a unit test in `Generation/ContentSnifferTests.cs`. The test calls `Sniff` with the
+leading bytes of each file kind and a file name; the unit has no dependency, so nothing is mocked.
 
 #### Test Environment
 

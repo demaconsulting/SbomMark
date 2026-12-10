@@ -11,9 +11,10 @@ changes a user's build output, so its main design concern is that a failure, a c
 never damage a package.
 
 The subsystem holds three units: `NupkgEmbedder`, `NupkgVerifier` and `NupkgExtractor`, each with its own design file
-(see *NupkgEmbedder*, *NupkgVerifier* and *NupkgExtractor*). This document covers the library side. The MSBuild target,
-the `ToolTask` and the command-line commands that call the subsystem are covered by *SbomMarkMsbuild* and *SbomMarkTool*
-design documents.
+(see *NupkgEmbedder*, *NupkgVerifier* and *NupkgExtractor*). The public static entry point, `NupkgSbom`, belongs to the
+Api subsystem (see *NupkgSbom Design*) and forwards to these units. This document covers the library side. The MSBuild
+target, the `ToolTask` and the command-line commands that call the subsystem are covered by *SbomMarkMsbuild* and
+*SbomMarkTool* design documents.
 
 The subsystem implements decisions D1 (manifest paths), D2 (the pack hook, library side) and D19 (artifact lifecycle),
 and the zip entry part of D7 (determinism).

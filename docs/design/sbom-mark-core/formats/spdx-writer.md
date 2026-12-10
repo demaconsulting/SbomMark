@@ -12,7 +12,8 @@ true only with files, a verification code only with files, at least one creator,
 suppliers, whole-second timestamps, and an extracted-licensing entry for every `LicenseRef-`. Dependency scopes map to
 relationship types [D6] and completeness to `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` [D20].
 
-The unit is in `SpdxWriter.cs`. The unit also includes the shared helpers in `FormatShared.cs` (see *Formats Design*).
+The unit is in `SpdxWriter.cs`. The unit also uses the shared helpers of the FormatShared unit (see *FormatShared
+Design*).
 
 #### Data Model
 

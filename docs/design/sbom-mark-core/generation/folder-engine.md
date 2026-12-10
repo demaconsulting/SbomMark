@@ -72,9 +72,9 @@ The steps are:
 #### Design Decisions
 
 - A deps file is untrusted data like an assets file, so the engine uses it only as data: it reads no package folder (see
-  *PackageMetadataResolver Design*, *Trusted Package Folders*, which does not apply here) and no path that the file
+  *PackageFolderTrust Design* and *ConfinedFiles Design*, which do not apply here) and no path that the file
   names, only the files that it enumerated itself, links excluded. The names that it takes from the file reach the
-  Markdown documents through the escaping of `MarkdownText`.
+  Markdown documents through the escaping of `MarkdownText` (see *MarkdownText Design*).
 - A deps file records no license, supplier or description, and the engine does not look into the global package folder:
   the result would depend on the machine. The components keep NOASSERTION, which the conformance warnings show, and a
   decoration supplies the rest.

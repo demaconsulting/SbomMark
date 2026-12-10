@@ -10,8 +10,9 @@ a missing package) and `Fixtures/Foreign/microsoft-reqstream.spdx.json` (an SPDX
 statements), and small inline SPDX 2.3 documents built with the `FormatsTestSupport` helpers `SpdxDocument`,
 `SpdxPackage` and `SpdxRelationship`. The helper `FormatsTestSupport.ReadSpdx` wraps the text in a `DetectedFormat` of
 the given version and calls `Read` directly. The real Model types and SbomMark's own SPDX JSON types are used; no
-mocking or test doubles are required. The shared helpers of `FormatShared.cs` that the unit uses (`PropertyNames`,
-`FormatText` and `KeyAllocator`) are verified through these unit tests: for example
+mocking or test doubles are required. The shared helpers of the FormatShared unit that this unit uses (`PropertyNames`,
+`FormatText` and `KeyAllocator`) have their own tests (see *FormatShared Verification*) and are also exercised by these
+unit tests: for example
 `SpdxReader_Read_DuplicateSpdxId_WarnsSbm1102` checks the key allocation, and
 `SpdxReader_Read_WriterComments_RestoreFields` the property literals and the license provenance text.
 

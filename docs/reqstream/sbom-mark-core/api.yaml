@@ -58,5 +58,24 @@ sections:
               without sharing build-engine types, and make the generator testable from fixture files.
             children:
               - SbomMarkCore-SbomGenerator-Generate
+              - SbomMarkCore-SbomGenerator-Folder
+              - SbomMarkCore-SbomGenerator-Decoration
+              - SbomMarkCore-SbomGenerator-Conformance
             tests:
               - ApiSubsystem_Generate_FromFixtureFiles_Succeeds
+
+          - id: SbomMarkCore-Api-PackageFacade
+            title: >-
+              The Api subsystem shall expose embedding, reading, verifying and extracting the SBOMs of a NuGet package
+              through one public static entry point that checks its arguments and leaves the work to the Packaging
+              subsystem.
+            justification: |
+              The MSBuild extension, the tool and other embedding tools use only the public API of the core library,
+              so the Packaging units stay internal and one entry point carries the contract of the packaging
+              operations (decision D19).
+            children:
+              - SbomMarkCore-NupkgSbom-Embed
+              - SbomMarkCore-NupkgSbom-ReadEmbedded
+              - SbomMarkCore-NupkgSbom-Verify
+              - SbomMarkCore-NupkgSbom-Extract
+              - SbomMarkCore-NupkgSbom-Guards

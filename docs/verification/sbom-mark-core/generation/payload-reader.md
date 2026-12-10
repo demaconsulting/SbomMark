@@ -2,7 +2,7 @@
 
 #### Verification Approach
 
-`PayloadReader` is verified with unit tests in `GenerationUnitTests.cs`. The tests read real packages that the
+`PayloadReader` is verified with unit tests in `Generation/PayloadReaderTests.cs`. The tests read real packages that the
 `PackageFixture` helper writes to a temporary folder, with the real `ContentSniffer`, `ContentHashes` and `NuspecInfo`
 behind the reader. Nothing is mocked.
 
