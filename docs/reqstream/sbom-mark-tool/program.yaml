@@ -27,6 +27,17 @@ sections:
               - Program_Run_WithHelpFlag_DisplaysUsageInformation
               - Program_Run_WithShortHelpFlag_DisplaysUsage
               - Program_Run_WithQuestionMarkFlag_DisplaysUsage
+              - Program_Run_WithHelpFlag_ListsCommands
+
+          - id: SbomMarkTool-Program-Commands
+            title: >-
+              The Program class shall run the generate or report command that the context names, without printing
+              the banner, so that standard output can hold a generated document.
+            justification: |
+              The commands are the purpose of the tool, and a banner in front of a Markdown report written to
+              standard output would corrupt the document.
+            tests:
+              - Program_Run_Command_PrintsNoBanner
 
           - id: SbomMarkTool-Program-Validate
             title: The Program class shall support --validate flag to invoke the self-validation framework.

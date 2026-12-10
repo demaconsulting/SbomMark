@@ -1,0 +1,816 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Model;
+using static DemaConsulting.SbomMark.Tests.Generation.GenerationScenarios;
+
+namespace DemaConsulting.SbomMark.Tests.Generation;
+
+/// <summary>
+///     Subsystem tests of the Generation subsystem: the units working together on fixture packages, restore data
+///     and package folders.
+/// </summary>
+public class GenerationSubsystemTests
+{
+    /// <summary>
+    ///     Proves that an assets file without target frameworks is rejected with SBM3002.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_ExtraAssetsWithoutTfm_ErrorSbm3002()
+    {
+        // Arrange: a valid scenario with an extra, unbound assets file
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Timestamp = Timestamp,
+            Assets =
+            [
+                new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = assets },
+            ],
+        };
+
+        // Act: generate
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(options));
+
+        // Assert: the unbound file is the only error
+        Assert.Equal(["SBM3002"], exception.Diagnostics.Select(d => d.Code));
+    }
+
+    /// <summary>
+    ///     Proves that a bound target that the assets file lacks is rejected with SBM3002.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_BoundTargetMissing_ErrorSbm3002()
+    {
+        // Arrange: bind a framework that the file does not have
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(Options(package, assets, "net8.0")));
+
+        // Assert
+        Assert.Contains(exception.Diagnostics, d => d.Code == "SBM3002" && d.Message.Contains("net8.0"));
+    }
+
+    /// <summary>
+    ///     Proves that a missing assets file is rejected with SBM3001.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_MissingAssetsFile_ErrorSbm3001()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, _) = DeclaredDependencies(fixture);
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(Options(package, Path.Combine(fixture.Root, "missing.json"))));
+
+        // Assert
+        Assert.Equal("SBM3001", exception.Diagnostics[0].Code);
+    }
+
+    /// <summary>
+    ///     Proves that the graph is the union over the target frameworks and that each package records its frameworks.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_MultiTfmAssets_UnionWithTfmProperty()
+    {
+        // Arrange: one package for both frameworks, one only for net8.0
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Both.Pkg", "1.0.0", "<authors>A</authors><license type=\"expression\">MIT</license>");
+        fixture.AddCachedPackage("Only.Net8", "1.0.0", "<authors>A</authors><license type=\"expression\">MIT</license>");
+        var assets = fixture.Assets("Fixture.Multi", "net8.0", "net10.0")
+            .Package("Both.Pkg", "1.0.0", direct: true)
+            .Package("Only.Net8", "1.0.0", direct: true, frameworks: ["net8.0"])
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.multi.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Multi", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>", new Dictionary<string, string> { ["Both.Pkg"] = "1.0.0", ["Only.Net8"] = "1.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Multi.dll"] = PackageFixture.Binary("multi") },
+            "Fixture.Multi.nuspec");
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets, "net8.0", "net10.0")));
+
+        // Assert: the union holds both packages with their frameworks
+        Assert.Equal("net10.0,net8.0", Find(model, "Both.Pkg").Properties["sbommark:targetFrameworks"]);
+        Assert.Equal("net8.0", Find(model, "Only.Net8").Properties["sbommark:targetFrameworks"]);
+    }
+
+    /// <summary>
+    ///     Proves that a nuspec dependency that the restore graph does not satisfy is warned about (SBM3014) and
+    ///     recorded with unknown completeness and its range.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned()
+    {
+        // Arrange: the nuspec declares a package that the assets do not know
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var package = fixture.WriteNupkg(
+            "stale.1.0.0.nupkg",
+            PackageFixture.Nuspec("Stale", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>", new Dictionary<string, string> { ["Declared.Pkg"] = "1.0.0", ["Not.In.Assets"] = "[2.0.0, 3.0.0)" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Stale.dll"] = PackageFixture.Binary("stale") },
+            "Stale.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert: the warning, and the unknown component with its range
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3014" && d.Message.Contains("Not.In.Assets"));
+        var unmatched = Find(ModelOf(result), "Not.In.Assets");
+        Assert.Equal(Completeness.Unknown, unmatched.DependencyCompleteness);
+        Assert.Equal("[2.0.0, 3.0.0)", unmatched.Properties["sbommark:versionRange"]);
+    }
+
+    /// <summary>
+    ///     Proves that a nuget.org package gets its distribution URL and SHA-512 from the local data.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_NuGetOrgPackage_DistributionUrlAndSha512()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert: the flat container URL, the hash and the file name
+        var declared = Find(model, "Declared.Pkg");
+        Assert.Equal("https://api.nuget.org/v3-flatcontainer/declared.pkg/1.0.0/declared.pkg.1.0.0.nupkg", declared.Distribution?.Url);
+        Assert.NotNull(declared.Hashes[HashAlgorithmId.Sha512]);
+        Assert.Equal(128, declared.Hashes[HashAlgorithmId.Sha512]!.Length);
+        Assert.Equal("declared.pkg.1.0.0.nupkg", declared.FileName);
+        Assert.Equal("pkg:nuget/Declared.Pkg@1.0.0", declared.Purl);
+    }
+
+    /// <summary>
+    ///     Proves that a package from a private feed gets a repository URL qualifier and no distribution URL.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_PrivateFeedPackage_RepositoryUrlQualifierNoDistributionUrl()
+    {
+        // Arrange: the dependency came from a private feed
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Private.Pkg", "1.0.0", "<authors>A</authors><license type=\"expression\">MIT</license>", source: "https://feed.example.org/v3/index.json");
+        var assets = fixture.Assets("Fixture.Private").Package("Private.Pkg", "1.0.0", direct: true).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.private.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Private", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>", new Dictionary<string, string> { ["Private.Pkg"] = "1.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Private.dll"] = PackageFixture.Binary("private") },
+            "Fixture.Private.nuspec");
+
+        // Act
+        var component = Find(ModelOf(SbomGenerator.Generate(Options(package, assets))), "Private.Pkg");
+
+        // Assert
+        Assert.Null(component.Distribution);
+        Assert.Equal("pkg:nuget/Private.Pkg@1.0.0?repository_url=https:%2F%2Ffeed.example.org%2Fv3%2Findex.json", component.Purl);
+    }
+
+    /// <summary>
+    ///     Proves that a license URL of the curated table is concluded (with its provenance), not declared.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_OpensourceOrgUrl_ConcludedNotDeclared()
+    {
+        // Arrange: the dependency names its license only by a URL
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Url.Pkg", "1.0.0", "<authors>A</authors><licenseUrl>https://opensource.org/licenses/MIT</licenseUrl>");
+        var assets = fixture.Assets("Fixture.Url").Package("Url.Pkg", "1.0.0", direct: true).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.url.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Url", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>", new Dictionary<string, string> { ["Url.Pkg"] = "1.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Url.dll"] = PackageFixture.Binary("url") },
+            "Fixture.Url.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+        var component = Find(ModelOf(result), "Url.Pkg");
+
+        // Assert: concluded MIT with the url-table provenance; declared stays NOASSERTION; information diagnostic
+        Assert.Equal(LicenseValue.NoAssertion, component.DeclaredLicense);
+        Assert.Equal("MIT", component.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.UrlTable, component.ConcludedProvenance);
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3005" && d.Severity == SbomSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves that a license file becomes a content-hashed LicenseRef with the text from the package folder.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_LicenseFile_TextFromPackageFolder()
+    {
+        // Arrange: a dependency with a license file
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage(
+            "File.Pkg",
+            "1.0.0",
+            "<authors>A</authors><license type=\"file\">LICENSE.txt</license>",
+            new Dictionary<string, byte[]> { ["LICENSE.txt"] = PackageFixture.Text("Fixture License\r\n\r\nUse it freely.\r\n") });
+        var assets = fixture.Assets("Fixture.File").Package("File.Pkg", "1.0.0", direct: true).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.file.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.File", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>", new Dictionary<string, string> { ["File.Pkg"] = "1.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.File.dll"] = PackageFixture.Binary("file") },
+            "Fixture.File.nuspec");
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert: a content-hashed reference whose text is the LF-normalized file
+        var component = Find(model, "File.Pkg");
+        var id = component.DeclaredLicense.ToString();
+        Assert.StartsWith("LicenseRef-sbommark-File.Pkg-", id, StringComparison.Ordinal);
+        Assert.Equal(12, id.Substring(id.LastIndexOf('-') + 1).Length);
+        Assert.Equal(LicenseFileText, model.ExtractedLicenses[id].Text);
+    }
+
+    /// <summary>
+    ///     Proves that a missing license file gives NOASSERTION and SBM3015.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_LicenseFileMissing_WarnsSbm3015()
+    {
+        // Arrange: the nuspec names a license file that the package folder lacks
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Gone.Pkg", "1.0.0", "<authors>A</authors><license type=\"file\">LICENSE.txt</license>");
+        var assets = fixture.Assets("Fixture.Gone").Package("Gone.Pkg", "1.0.0", direct: true).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.gone.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Gone", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>", new Dictionary<string, string> { ["Gone.Pkg"] = "1.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Gone.dll"] = PackageFixture.Binary("gone") },
+            "Fixture.Gone.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert
+        Assert.Equal(LicenseValue.NoAssertion, Find(ModelOf(result), "Gone.Pkg").DeclaredLicense);
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3015");
+    }
+
+    /// <summary>
+    ///     Proves that a dependency's supplier is inferred from its authors and its manufacturer carries the project
+    ///     URL.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var declared = Find(ModelOf(SbomGenerator.Generate(Options(package, assets))), "Declared.Pkg");
+
+        // Assert
+        Assert.Equal("Declared Authors", declared.Supplier?.Name);
+        Assert.Equal(ValueSource.Inferred, declared.Supplier?.Source);
+        Assert.Equal("https://example.org/declared", declared.Manufacturer?.Url);
+    }
+
+    /// <summary>
+    ///     Proves that the subject supplier that repeats the package id is warned about (SBM3006).
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006()
+    {
+        // Arrange: a nuspec whose authors are the package id
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var package = fixture.WriteNupkg(
+            "same.1.0.0.nupkg",
+            PackageFixture.Nuspec("Same.Name", "1.0.0", "<authors>Same.Name</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Same.Name.dll"] = PackageFixture.Binary("same") },
+            "Same.Name.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3006");
+    }
+
+    /// <summary>
+    ///     Proves that a PE file is classified as executable.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_PeFile_Executable()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert: the DLL is a binary executable, the nuspec is text
+        var dll = model.Files["file:lib/net10.0/Fixture.Lib.dll"];
+        Assert.True(dll.Classification.Executable);
+        Assert.False(model.Files["file:Fixture.Lib.nuspec"].Classification.Executable);
+    }
+
+    /// <summary>
+    ///     Proves that a package component is an archive with a defined structure and the subject is too.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_NupkgComponent_ArchiveStructured()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert
+        foreach (var component in new[] { Find(model, "Declared.Pkg"), SubjectOf(model) })
+        {
+            Assert.True(component.Classification.Archive);
+            Assert.True(component.Classification.Structured);
+            Assert.False(component.Classification.Executable);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the packages reached through a project reference are classified like any other package.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_ProjectReferencePackages_ClassifiedLikeOthers()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert: the packages that the project brings are shipped and own their payload files
+        foreach (var name in new[] { "Antlr4.Runtime.Standard", "Microsoft.Extensions.FileSystemGlobbing", "Mono.Cecil" })
+        {
+            var component = Find(model, name);
+            Assert.Equal([DependencyScope.Runtime], Scopes(model, component));
+            Assert.True(ContainsFile(model, component, $"tools/net10.0/any/{name}.dll"));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an analyzer package is recorded with build scope, and a source-only package as embedded source.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Analyzer_BuildScope()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert
+        Assert.Equal([DependencyScope.Build], Scopes(model, Find(model, "SonarAnalyzer.CSharp")));
+        Assert.Equal([DependencyScope.Build], Scopes(model, Find(model, "Microsoft.SourceLink.GitHub")));
+        var polyfill = Find(model, "Polyfill");
+        Assert.Equal([DependencyScope.Runtime], Scopes(model, polyfill));
+        Assert.Equal("embedded-source", polyfill.Properties["sbommark:linkage"]);
+    }
+
+    /// <summary>
+    ///     Proves that direct and transitive dependencies are both recorded, and the graph tells them apart.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_DirectVsTransitive_FromGraph()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert: the subject depends on the direct package only; the transitive one hangs off it
+        var subject = SubjectOf(model);
+        var declared = Find(model, "Declared.Pkg");
+        var transitive = Find(model, "Declared.Transitive");
+        Assert.Contains(model.Relationships, r => r.From == subject.Key && r.To == declared.Key && r.Kind == RelationshipKind.DependsOn);
+        Assert.DoesNotContain(model.Relationships, r => r.From == subject.Key && r.To == transitive.Key);
+        Assert.Contains(model.Relationships, r => r.From == declared.Key && r.To == transitive.Key && r.Scope == DependencyScope.Runtime);
+        Assert.Equal(Completeness.Complete, transitive.DependencyCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that build-time packages are included by default.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_BuildDependencies_DefaultIncluded()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert: the analyzer is in the model and no SBM3013 is reported
+        Assert.Contains(ModelOf(result).Components.Values, c => c.Name == "Analyzer.Pkg");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3013");
+    }
+
+    /// <summary>
+    ///     Proves that turning the option off omits build-time packages and names them in SBM3013.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_BuildDependenciesOff_NamesThemInSbm3013()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            IncludeBuildDependencies = false,
+        };
+
+        // Act
+        var result = SbomGenerator.Generate(options);
+
+        // Assert: the three build tools are left out and named; the shipped packages remain
+        var model = ModelOf(result);
+        Assert.DoesNotContain(model.Components.Values, c => c.Name is "SonarAnalyzer.CSharp" or "Microsoft.SourceLink.GitHub");
+        Assert.Contains(model.Components.Values, c => c.Name == "Mono.Cecil");
+        var diagnostic = Assert.Single(result.Diagnostics, d => d.Code == "SBM3013");
+        Assert.Contains("SonarAnalyzer.CSharp", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("Microsoft.SourceLink.GitHub", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a packable project reference becomes a NuGet dependency with the version actually built, not
+    ///     the range of the nuspec.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_PackableReference_BuiltVersionNotRange()
+    {
+        // Arrange: a library that references a packable project; the nuspec range is open
+        using var fixture = new PackageFixture();
+        var assets = fixture.Assets("Fixture.App").Project("Fixture.Shared", "2.5.0", ["Fixture.Shared.dll"]).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.app.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.App", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>", new Dictionary<string, string> { ["Fixture.Shared"] = "2.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.App.dll"] = PackageFixture.Binary("app") },
+            "Fixture.App.nuspec");
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert: a NuGet component with the built version, depended on at runtime
+        var shared = Find(model, "Fixture.Shared");
+        Assert.Equal("pkg:nuget/Fixture.Shared@2.5.0", shared.Purl);
+        Assert.Contains(model.Relationships, r => r.From == SubjectOf(model).Key && r.To == shared.Key && r.Kind == RelationshipKind.DependsOn && r.Scope == DependencyScope.Runtime);
+    }
+
+    /// <summary>
+    ///     Proves that a bundled internal project is a first-party component with the provenance property, the
+    ///     release version and no NuGet purl.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert
+        var core = Find(model, "Fixture.Core");
+        Assert.Null(core.Purl);
+        Assert.Equal("1.2.3", core.Version);
+        Assert.Equal("built-from-source", core.Properties["sbommark:provenance"]);
+        Assert.Equal("DEMA Consulting", core.Supplier?.Name);
+        Assert.Equal("MIT", core.DeclaredLicense.ToString());
+        Assert.True(ContainsFile(model, core, "tools/net10.0/any/Fixture.Core.dll"));
+        Assert.Contains(model.Relationships, r => r.From == SubjectOf(model).Key && r.To == core.Key && r.Kind == RelationshipKind.Contains);
+    }
+
+    /// <summary>
+    ///     Proves that the subject is never its own dependency and no component has the version 0.0.0.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_SubjectNeverItsOwnDependency()
+    {
+        // Arrange: the assets file lists the project itself as a project entry
+        using var fixture = new PackageFixture();
+        var assets = fixture.Assets("Fixture.Self").Project("Fixture.Self", "0.0.0", ["Fixture.Self.dll"]).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.self.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Self", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Self.dll"] = PackageFixture.Binary("self") },
+            "Fixture.Self.nuspec");
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert
+        Assert.Single(model.Components);
+        Assert.All(model.Relationships, r => Assert.NotEqual(r.From, r.To));
+        Assert.DoesNotContain(model.Components.Values, c => c.Version == "0.0.0");
+    }
+
+    /// <summary>
+    ///     Proves that a published project that was never given a version is reported (SBM3017), not written as 0.0.0.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_UnresolvedVersion_WarnsSbm3017()
+    {
+        // Arrange: a packable project reference with the default version 0.0.0
+        using var fixture = new PackageFixture();
+        var assets = fixture.Assets("Fixture.App").Project("Fixture.Shared", "0.0.0", ["Fixture.Shared.dll"]).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.app.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.App", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>", new Dictionary<string, string> { ["Fixture.Shared"] = "0.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.App.dll"] = PackageFixture.Binary("app") },
+            "Fixture.App.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3017" && d.Message.Contains("Fixture.Shared"));
+        Assert.Null(Find(ModelOf(result), "Fixture.Shared").Version);
+    }
+
+    /// <summary>
+    ///     Proves that sibling packages of one release give the same component the same identity: a published
+    ///     project that is bundled has its real package identity in the SBOM of the package that bundles it.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent()
+    {
+        // Arrange: the tool bundles Fixture.Core, which is published in the same release
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            PublishedProjects = ["Fixture.Core"],
+        };
+
+        // Act: the tool SBOM, and the identity that the library package itself would give Fixture.Core
+        var model = ModelOf(SbomGenerator.Generate(options));
+        var core = Find(model, "Fixture.Core");
+
+        // Assert: the real package identity, contained by the subject
+        Assert.Equal("pkg:nuget/Fixture.Core@1.2.3", core.Purl);
+        Assert.Equal("pkg:nuget/fixture.core@1.2.3", core.Key);
+        Assert.Contains(model.Relationships, r => r.From == SubjectOf(model).Key && r.To == core.Key && r.Kind == RelationshipKind.Contains);
+        Assert.Equal("built-from-source", core.Properties["sbommark:provenance"]);
+    }
+
+    /// <summary>
+    ///     Proves that every DLL of a package that bundles project references maps to a component.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var result = SbomGenerator.Generate(Options(package, assets));
+        var model = ModelOf(result);
+
+        // Assert: every shipped binary has a container, and nothing is unattributed
+        var binaries = model.Files.Values.Where(f => f.Classification.Executable is true).ToList();
+        Assert.Equal(5, binaries.Count);
+        foreach (var binary in binaries)
+        {
+            Assert.Contains(model.Relationships, r => r.Kind == RelationshipKind.Contains && r.To == binary.Key && model.Components.ContainsKey(r.From));
+        }
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+    }
+
+    /// <summary>
+    ///     Proves that a binary that no component accounts for is warned about (SBM3016).
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_UnattributedDll_WarnsSbm3016()
+    {
+        // Arrange: a stray DLL that no dependency and no project of the package owns
+        using var fixture = new PackageFixture();
+        var (_, assets) = ToolBundlingProjectReferences(fixture);
+        var package = fixture.WriteNupkg(
+            "stray.1.0.0.nupkg",
+            PackageFixture.Nuspec("DemaConsulting.Fixture.Tool", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["tools/net10.0/any/DemaConsulting.Fixture.Tool.dll"] = PackageFixture.Binary("tool"),
+                ["tools/net10.0/any/Stray.Library.dll"] = PackageFixture.Binary("stray"),
+            },
+            "DemaConsulting.Fixture.Tool.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert: the stray DLL is named and stays under the subject
+        var diagnostic = Assert.Single(result.Diagnostics, d => d.Code == "SBM3016");
+        Assert.Contains("Stray.Library.dll", diagnostic.Message, StringComparison.Ordinal);
+        var model = ModelOf(result);
+        Assert.True(ContainsFile(model, SubjectOf(model), "tools/net10.0/any/Stray.Library.dll"));
+    }
+
+    /// <summary>
+    ///     Proves that the native binaries of a package map to the dependency components that bring them.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_NativeBinaries_MapToTheirPackages()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = NativeBinaries(fixture);
+        var result = SbomGenerator.Generate(Options(package, assets));
+        var model = ModelOf(result);
+
+        // Assert: the managed and native files of each package belong to it
+        var onnx = Find(model, "Microsoft.ML.OnnxRuntime");
+        var portAudio = Find(model, "PortAudioSharp2");
+        Assert.True(ContainsFile(model, onnx, "tools/net10.0/any/Microsoft.ML.OnnxRuntime.dll"));
+        Assert.True(ContainsFile(model, onnx, "tools/net10.0/any/runtimes/win-x64/native/onnxruntime.dll"));
+        Assert.True(ContainsFile(model, onnx, "tools/net10.0/any/runtimes/linux-x64/native/libonnxruntime.so"));
+        Assert.True(ContainsFile(model, portAudio, "tools/net10.0/any/runtimes/win-x64/native/portaudio.dll"));
+        Assert.True(model.Files["file:tools/net10.0/any/runtimes/linux-x64/native/libonnxruntime.so"].Classification.Executable);
+        foreach (var binary in model.Files.Values.Where(f => f.Classification.Executable is true))
+        {
+            Assert.Contains(model.Relationships, r => r.Kind == RelationshipKind.Contains && r.To == binary.Key);
+        }
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+    }
+
+    /// <summary>
+    ///     Proves that the license file text and the NOTICE text of a redistributed package are recorded offline.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_LicenseFileAndNoticeFile_TextsRecorded()
+    {
+        // Arrange: a bundled package with a license file and a NOTICE file
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage(
+            "Bundled.Pkg",
+            "1.0.0",
+            "<authors>A</authors><license type=\"file\">LICENSE.txt</license>",
+            new Dictionary<string, byte[]>
+            {
+                ["LICENSE.txt"] = PackageFixture.Text("Bundled License\n"),
+                ["NOTICE.txt"] = PackageFixture.Text("Bundled notice text\n"),
+                ["lib/net10.0/Bundled.Pkg.dll"] = PackageFixture.Binary("bundled"),
+            });
+        var assets = fixture.Assets("Fixture.Bundle").Package("Bundled.Pkg", "1.0.0", ["lib/net10.0/Bundled.Pkg.dll"], direct: true, suppress: true).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.bundle.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Bundle", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["lib/net10.0/Fixture.Bundle.dll"] = PackageFixture.Binary("bundle"),
+                ["lib/net10.0/Bundled.Pkg.dll"] = PackageFixture.Binary("bundled"),
+            },
+            "Fixture.Bundle.nuspec");
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert
+        var component = Find(model, "Bundled.Pkg");
+        Assert.Equal("Bundled notice text", component.NoticeText);
+        Assert.Equal("Bundled License\n", model.ExtractedLicenses[component.DeclaredLicense.ToString()].Text);
+    }
+
+    /// <summary>
+    ///     Proves that the timestamp precedence honors NuGet's deterministic timestamp before SOURCE_DATE_EPOCH, and
+    ///     the explicit timestamp before both.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_DeterministicTimestampEpoch_UsedBeforeSourceDateEpoch()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var previous = Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH");
+        try
+        {
+            Environment.SetEnvironmentVariable("SOURCE_DATE_EPOCH", "100");
+
+            // Act: the deterministic timestamp, then none (the environment), then "true" (ignored), then explicit
+            DateTimeOffset? Generate(string? timestamp, string? deterministic) =>
+                SbomGenerator.Generate(new SbomGenerationOptions
+                {
+                    PackagePath = package,
+                    Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+                    Timestamp = timestamp,
+                    DeterministicTimestamp = deterministic,
+                }).Document.Timestamp;
+
+            // Assert
+            Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1700000000), Generate(null, "1700000000"));
+            Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(100), Generate(null, null));
+            Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(100), Generate(null, "true"));
+            Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1700000000), Generate("2023-11-14T22:13:20.999Z", "1700000001"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SOURCE_DATE_EPOCH", previous);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an invalid timestamp is rejected with SBM3009.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_InvalidTimestamp_ErrorSbm3009()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = "yesterday",
+        };
+
+        // Act / Assert
+        Assert.Equal("SBM3009", Assert.Throws<SbomException>(() => SbomGenerator.Generate(options)).Diagnostics[0].Code);
+    }
+
+    /// <summary>
+    ///     Proves that the creation information records the author organization with URL and email, the tool, the
+    ///     lifecycle and the generation context.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_CreationInfo_AuthorUrlAndContext()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            Author = "Fixture Author",
+            AuthorUrl = "https://example.org/author",
+            AuthorEmail = "sbom@example.org",
+        };
+
+        // Act
+        var creation = ModelOf(SbomGenerator.Generate(options)).Creation;
+
+        // Assert
+        var author = Assert.Single(creation.Organizations);
+        Assert.Equal("Fixture Author", author.Name);
+        Assert.Equal("https://example.org/author", author.Url);
+        Assert.Equal("sbom@example.org", author.Email);
+        Assert.Equal("SbomMark", Assert.Single(creation.Tools).Name);
+        Assert.Equal(LifecyclePhase.Build, creation.Lifecycle);
+        Assert.Equal("Generated during dotnet pack from the produced package fixture.lib.1.0.0.nupkg", creation.Context);
+    }
+
+    /// <summary>
+    ///     Proves that the concluded license has a basis: none for a third party by default, the declared license
+    ///     with the declared-copy provenance when the caller opts in, and first-party for the subject.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_ConcludedLicense_OnlyWithBasis()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+
+        // Act
+        var defaults = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+        var optedIn = ModelOf(SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            ConcludeFromDeclared = true,
+        }));
+
+        // Assert
+        Assert.Equal(LicenseValue.NoAssertion, Find(defaults, "Declared.Pkg").ConcludedLicense);
+        Assert.Equal("Apache-2.0", Find(optedIn, "Declared.Pkg").ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.DeclaredCopy, Find(optedIn, "Declared.Pkg").ConcludedProvenance);
+        Assert.Equal(LicenseProvenance.FirstParty, SubjectOf(defaults).ConcludedProvenance);
+        Assert.Equal("MIT", SubjectOf(defaults).ConcludedLicense.ToString());
+        Assert.Empty(defaults.Validate());
+    }
+}

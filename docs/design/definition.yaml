@@ -6,6 +6,8 @@ resource-path:
   - docs/design/sbom-mark-core/api
   - docs/design/sbom-mark-core/model
   - docs/design/sbom-mark-core/formats
+  - docs/design/sbom-mark-core/generation
+  - docs/design/sbom-mark-core/reporting
   - docs/design/sbom-mark-msbuild
   - docs/design/sbom-mark-tool
   - docs/design/sbom-mark-tool/cli
@@ -26,6 +28,7 @@ input-files:
   - docs/design/sbom-mark-core/api/sbom-document.md
   - docs/design/sbom-mark-core/api/component-info.md
   - docs/design/sbom-mark-core/api/sbom-diagnostic.md
+  - docs/design/sbom-mark-core/api/sbom-generator.md
   - docs/design/sbom-mark-core/model.md
   - docs/design/sbom-mark-core/model/sbom-model.md
   - docs/design/sbom-mark-core/model/content-hashes.md
@@ -45,10 +48,18 @@ input-files:
   - docs/design/sbom-mark-core/formats/cyclone-dx-json-model.md
   - docs/design/sbom-mark-core/formats/spdx-json-model.md
   - docs/design/sbom-mark-core/generation.md
+  - docs/design/sbom-mark-core/generation/payload-reader.md
+  - docs/design/sbom-mark-core/generation/content-sniffer.md
+  - docs/design/sbom-mark-core/generation/assets-file.md
+  - docs/design/sbom-mark-core/generation/package-metadata-resolver.md
+  - docs/design/sbom-mark-core/generation/license-resolver.md
+  - docs/design/sbom-mark-core/generation/dependency-classifier.md
+  - docs/design/sbom-mark-core/generation/generation-engine.md
   - docs/design/sbom-mark-core/decoration.md
   - docs/design/sbom-mark-core/packaging.md
   - docs/design/sbom-mark-core/conformance.md
   - docs/design/sbom-mark-core/reporting.md
+  - docs/design/sbom-mark-core/reporting/markdown-reporter.md
   - docs/design/sbom-mark-msbuild.md
   - docs/design/sbom-mark-msbuild/sbom-mark-task.md
   - docs/design/sbom-mark-tool.md
@@ -57,6 +68,8 @@ input-files:
   - docs/design/sbom-mark-tool/cli/context.md
   - docs/design/sbom-mark-tool/cli/help-command.md
   - docs/design/sbom-mark-tool/commands.md
+  - docs/design/sbom-mark-tool/commands/generate-command.md
+  - docs/design/sbom-mark-tool/commands/report-command.md
   - docs/design/sbom-mark-tool/self-test.md
   - docs/design/sbom-mark-tool/self-test/validation.md
   - docs/design/sbom-mark-tool/utilities.md

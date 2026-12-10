@@ -1,0 +1,41 @@
+---
+# Software Unit Requirements for the ReportCommand Class
+#
+# The ReportCommand class implements the `sbommark report` command: it loads an SBOM (or the SBOM embedded in a
+# package), calls the report writers of SbomDocument and writes the Markdown. It holds no report logic of its own.
+
+sections:
+  - title: SbomMarkTool Requirements
+    sections:
+      - title: Commands Subsystem Requirements
+        sections:
+          - title: ReportCommand Unit Requirements
+            requirements:
+              - id: SbomMarkTool-ReportCommand-Report
+                title: >-
+                  The ReportCommand class shall write the dependency report, or with --notices the third-party
+                  notices, at the heading depth and with the title and report options that the caller gives, to
+                  standard output or to the --output file as UTF-8 text with LF line endings.
+                justification: |
+                  The text is included in documents under their own heading levels, and identical text on every
+                  operating system keeps the documents reproducible.
+                tests:
+                  - ReportCommand_Run_NoOutputOption_WritesMarkdownToOutput
+                  - ReportCommand_Run_OutputOption_WritesFileWithLfEndings
+                  - ReportCommand_Run_DepthAndTitle_OffsetsHeadings
+                  - ReportCommand_Run_DependenciesAll_ListsTransitiveDependencies
+                  - ReportCommand_Run_NoticesFlag_WritesNotices
+
+              - id: SbomMarkTool-ReportCommand-Input
+                title: >-
+                  The ReportCommand class shall read the SBOM from an SBOM file or from the SBOM embedded under
+                  _manifest/ in a .nupkg package, and reject a wrong number of inputs, an invalid option value, a
+                  package without an SBOM and an SBOM that cannot be loaded.
+                justification: |
+                  Users report on the SBOM they have, whether it is a standalone file or travels inside the package,
+                  and a bad input must produce a clear error instead of an empty document.
+                tests:
+                  - ReportCommand_Run_NupkgInput_ReadsEmbeddedSbom
+                  - ReportCommand_Run_NupkgWithoutSbom_ThrowsInvalidDataException
+                  - ReportCommand_Run_MissingSbomFile_ReportsErrorAndExitsOne
+                  - ReportCommand_Run_InvalidArguments_ThrowsArgumentException

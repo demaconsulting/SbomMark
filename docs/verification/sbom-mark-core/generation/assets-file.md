@@ -1,0 +1,44 @@
+### AssetsFile
+
+#### Verification Approach
+
+`AssetsFile` and its helper `NuGetVersion` are verified with unit tests in `GenerationUnitTests.cs`. The `AssetsFile`
+tests read assets files that the `PackageFixture` writes, including the ApiMark.Tool-shaped file with a project
+reference, and files that are missing, malformed or of an unsupported version. `NuGetVersion` is tested directly with
+theory data. Nothing is mocked. The unit was planned as `AssetsFileReader`; the tests use the implemented name.
+
+#### Test Environment
+
+N/A - standard test environment. The assets files are created in a temporary folder and deleted after the test.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- The file version, the project name, the direct packages and projects, the targets, the project and content-file flags
+  and the framework normalization are read correctly.
+- A missing, malformed or unsupported file gives exactly SBM3001 and no object.
+- Versions normalize to the NuGet form, and ranges follow NuGet's rules.
+
+#### Test Scenarios
+
+**AssetsFile_Read_Version3_ReadsGraphAndFindsTargets**: The tool fixture file is read; it has the version 3, the project
+name `DemaConsulting.Fixture.Tool`, the direct packages `Microsoft.SourceLink.GitHub`, `Polyfill` and
+`SonarAnalyzer.CSharp`, the direct project `Fixture.Core`; the `net10.0` target holds the project (flagged as a
+project) and `Polyfill` (flagged as compiling content), `net8.0` is not found, and the long framework names
+`.NETStandard,Version=v2.0`, `.NETCoreApp,Version=v8.0` and `.NETFramework,Version=v4.8` normalize to `netstandard2.0`,
+`net8.0` and `net48`. This scenario is tested by `AssetsFile_Read_Version3_ReadsGraphAndFindsTargets`.
+
+**AssetsFile_Read_MissingMalformedOrUnsupported_ReportsSbm3001**: A path that does not exist, a file that is not JSON
+and a file of version 2 are read; each returns null with exactly SBM3001. This scenario is tested by
+`AssetsFile_Read_MissingMalformedOrUnsupported_ReportsSbm3001`.
+
+**NuGetVersion_Normalize_GivesNuGetForm**: `1.0` becomes `1.0.0`, `1.2.3.0` becomes `1.2.3`, `1.2.3.4` stays, build
+metadata is dropped, release labels are kept, and text that is not a version is returned unchanged. This scenario is
+tested by `NuGetVersion_Normalize_GivesNuGetForm`.
+
+**NuGetVersion_Satisfies_FollowsRangeRules**: A plain version is a minimum, `[1.0.0]` is exact, `[1.0.0, 2.0.0)`
+excludes its upper bound, `(1.0.0, )` excludes its lower bound, a pre-release minimum accepts the release, and a
+floating range is satisfied. This scenario is tested by `NuGetVersion_Satisfies_FollowsRangeRules`.
+
+**NuGetVersion_CompareTo_PrereleaseBeforeStable**: `1.0.0-beta.2` is below `1.0.0-beta.10`, which is below `1.0.0`. This
+scenario is tested by `NuGetVersion_CompareTo_PrereleaseBeforeStable`.

@@ -75,6 +75,7 @@ reviews:
       - "docs/verification/sbom-mark-core.md"
       - "src/DemaConsulting.SbomMark/PublicAPI.*.txt"
       - "test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Corpus/**/*.cs"
 
   - id: SbomMarkCore-Design
@@ -108,7 +109,8 @@ reviews:
       - "src/DemaConsulting.SbomMark/SbomMarkLibrary.cs"
       - "test/DemaConsulting.SbomMark.Tests/SbomMarkLibraryTests.cs"
 
-  # SbomMarkCore - Subsystems (Api, Model and Formats are implemented; the others are designed for later PRs)
+  # SbomMarkCore - Subsystems (Api, Model, Formats, Generation and Reporting are implemented; the others are designed
+  # for later PRs)
   - id: SbomMarkCore-Api
     title: Review that SbomMarkCore Api Satisfies Subsystem Requirements
     context:
@@ -119,6 +121,7 @@ reviews:
       - "docs/design/sbom-mark-core/api.md"
       - "docs/verification/sbom-mark-core/api.md"
       - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs"
 
   - id: SbomMarkCore-Model
     title: Review that SbomMarkCore Model Satisfies Subsystem Requirements
@@ -188,6 +191,24 @@ reviews:
       - "src/DemaConsulting.SbomMark/Api/SbomFormat.cs"
       - "src/DemaConsulting.SbomMark/Api/DiagnosticCatalog.cs"
       - "test/DemaConsulting.SbomMark.Tests/Api/SbomDiagnosticTests.cs"
+
+  - id: SbomMarkCore-Api-SbomGenerator
+    title: Review that SbomMarkCore Api SbomGenerator Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/api.md
+      - docs/reqstream/sbom-mark-core/api.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/api/sbom-generator.yaml"
+      - "docs/design/sbom-mark-core/api/sbom-generator.md"
+      - "docs/verification/sbom-mark-core/api/sbom-generator.md"
+      - "src/DemaConsulting.SbomMark/Api/SbomGenerator.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomGenerationOptions.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs"
 
   - id: SbomMarkCore-Model-SbomModel
     title: Review that SbomMarkCore Model SbomModel Implementation is Correct
@@ -438,7 +459,12 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
+      - "docs/reqstream/sbom-mark-core/generation.yaml"
       - "docs/design/sbom-mark-core/generation.md"
+      - "docs/verification/sbom-mark-core/generation.md"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PackageFixture.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationScenarios.cs"
 
   - id: SbomMarkCore-Decoration
     title: Review that SbomMarkCore Decoration Satisfies Subsystem Requirements
@@ -470,7 +496,130 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
+      - "docs/reqstream/sbom-mark-core/reporting.yaml"
       - "docs/design/sbom-mark-core/reporting.md"
+      - "docs/verification/sbom-mark-core/reporting.md"
+      - "test/DemaConsulting.SbomMark.Tests/Reporting/ReportingSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Reporting/ReportTestSupport.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Reporting/GoldenFiles.cs"
+
+  # SbomMarkCore - Units of the Generation and Reporting subsystems
+  - id: SbomMarkCore-Generation-PayloadReader
+    title: Review that SbomMarkCore Generation PayloadReader Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/payload-reader.yaml"
+      - "docs/design/sbom-mark-core/generation/payload-reader.md"
+      - "docs/verification/sbom-mark-core/generation/payload-reader.md"
+      - "src/DemaConsulting.SbomMark/Generation/PayloadReader.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+
+  - id: SbomMarkCore-Generation-ContentSniffer
+    title: Review that SbomMarkCore Generation ContentSniffer Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/content-sniffer.yaml"
+      - "docs/design/sbom-mark-core/generation/content-sniffer.md"
+      - "docs/verification/sbom-mark-core/generation/content-sniffer.md"
+      - "src/DemaConsulting.SbomMark/Generation/ContentSniffer.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+
+  - id: SbomMarkCore-Generation-AssetsFile
+    title: Review that SbomMarkCore Generation AssetsFile Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/assets-file.yaml"
+      - "docs/design/sbom-mark-core/generation/assets-file.md"
+      - "docs/verification/sbom-mark-core/generation/assets-file.md"
+      - "src/DemaConsulting.SbomMark/Generation/AssetsFile.cs"
+      - "src/DemaConsulting.SbomMark/Generation/NuGetVersion.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+
+  - id: SbomMarkCore-Generation-PackageMetadataResolver
+    title: Review that SbomMarkCore Generation PackageMetadataResolver Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/package-metadata-resolver.yaml"
+      - "docs/design/sbom-mark-core/generation/package-metadata-resolver.md"
+      - "docs/verification/sbom-mark-core/generation/package-metadata-resolver.md"
+      - "src/DemaConsulting.SbomMark/Generation/PackageMetadataResolver.cs"
+      - "src/DemaConsulting.SbomMark/Generation/NuspecInfo.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+
+  - id: SbomMarkCore-Generation-LicenseResolver
+    title: Review that SbomMarkCore Generation LicenseResolver Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/license-resolver.yaml"
+      - "docs/design/sbom-mark-core/generation/license-resolver.md"
+      - "docs/verification/sbom-mark-core/generation/license-resolver.md"
+      - "src/DemaConsulting.SbomMark/Generation/LicenseResolver.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+
+  - id: SbomMarkCore-Generation-DependencyClassifier
+    title: Review that SbomMarkCore Generation DependencyClassifier Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/dependency-classifier.yaml"
+      - "docs/design/sbom-mark-core/generation/dependency-classifier.md"
+      - "docs/verification/sbom-mark-core/generation/dependency-classifier.md"
+      - "src/DemaConsulting.SbomMark/Generation/DependencyClassifier.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs"
+
+  - id: SbomMarkCore-Generation-GenerationEngine
+    title: Review that SbomMarkCore Generation GenerationEngine Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/generation-engine.yaml"
+      - "docs/design/sbom-mark-core/generation/generation-engine.md"
+      - "docs/verification/sbom-mark-core/generation/generation-engine.md"
+      - "src/DemaConsulting.SbomMark/Generation/GenerationEngine.cs"
+      - "src/DemaConsulting.SbomMark/Generation/GenerationProperties.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs"
+
+  - id: SbomMarkCore-Reporting-MarkdownReporter
+    title: Review that SbomMarkCore Reporting MarkdownReporter Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/reporting.md
+      - docs/reqstream/sbom-mark-core/reporting.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/reporting/markdown-reporter.yaml"
+      - "docs/design/sbom-mark-core/reporting/markdown-reporter.md"
+      - "docs/verification/sbom-mark-core/reporting/markdown-reporter.md"
+      - "src/DemaConsulting.SbomMark/Reporting/MarkdownReporter.cs"
+      - "src/DemaConsulting.SbomMark/Reporting/ReportGraph.cs"
+      - "src/DemaConsulting.SbomMark/Reporting/StandardLicenseTexts.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Reporting/MarkdownReporterTests.cs"
 
   # SbomMarkMsbuild - Specials
   - id: SbomMarkMsbuild-Architecture
@@ -591,14 +740,46 @@ reviews:
       - "src/**/Help/**"
       - "test/**/Cli/HelpCommandTests.cs"
 
-  # SbomMarkTool - Commands (designed; verification document, source and tests are added by the implementing PRs)
+  # SbomMarkTool - Commands
   - id: SbomMarkTool-Commands
     title: Review that SbomMarkTool Commands Satisfies Subsystem Requirements
     context:
       - docs/design/sbom-mark-tool.md
       - docs/reqstream/sbom-mark-tool.yaml
     paths:
+      - "docs/reqstream/sbom-mark-tool/commands.yaml"
       - "docs/design/sbom-mark-tool/commands.md"
+      - "docs/verification/sbom-mark-tool/commands.md"
+      - "test/**/Commands/CommandsSubsystemTests.cs"
+
+  - id: SbomMarkTool-Commands-GenerateCommand
+    title: Review that SbomMarkTool Commands GenerateCommand Implementation is Correct
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/commands.md
+      - docs/reqstream/sbom-mark-tool/commands.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands/generate-command.yaml"
+      - "docs/design/sbom-mark-tool/commands/generate-command.md"
+      - "docs/verification/sbom-mark-tool/commands/generate-command.md"
+      - "src/**/Commands/GenerateCommand.cs"
+      - "test/**/Commands/GenerateCommandTests.cs"
+      - "test/**/Commands/GenerationFixture.cs"
+
+  - id: SbomMarkTool-Commands-ReportCommand
+    title: Review that SbomMarkTool Commands ReportCommand Implementation is Correct
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/commands.md
+      - docs/reqstream/sbom-mark-tool/commands.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands/report-command.yaml"
+      - "docs/design/sbom-mark-tool/commands/report-command.md"
+      - "docs/verification/sbom-mark-tool/commands/report-command.md"
+      - "src/**/Commands/ReportCommand.cs"
+      - "test/**/Commands/ReportCommandTests.cs"
 
   # SbomMarkTool - SelfTest
   - id: SbomMarkTool-SelfTest

@@ -8,8 +8,8 @@ SbomMarkTool is the command-line tool of SbomMark, delivered as the `DemaConsult
 tool package with the command `sbommark`. It is structured as one system containing one top-level unit
 (`Program`) and four subsystems (`Cli`, `Commands`, `SelfTest`, `Utilities`). `Commands` holds the SBOM
 commands (`generate`, `check`, `report`, `verify` and `extract`), each a thin caller of the public API of
-SbomMarkCore; it is designed here and implemented from PR 5 to PR 9 (see the roadmap). In the scaffold the
-main function reports the SbomMarkCore version it uses. The tool is also the engine of the MSBuild extension:
+SbomMarkCore; `generate` (for a `.nupkg`) and `report` are implemented, and the others follow in PR 8 and PR 9
+(see the roadmap). The tool is also the engine of the MSBuild extension:
 the MSBuild package bundles it and runs it out of process.
 
 ```mermaid
@@ -20,11 +20,8 @@ flowchart TD
         HelpCommand
     end
     subgraph Commands
-        Generate
-        Check
-        Report
-        Verify
-        Extract
+        GenerateCommand
+        ReportCommand
     end
     subgraph SelfTest
         Validation
@@ -34,20 +31,26 @@ flowchart TD
     end
     Program --> HelpCommand
     Program --> Context
-    Program --> Commands
+    Program --> GenerateCommand
+    Program --> ReportCommand
     Program --> Validation
     Validation --> Program
     Validation --> PathHelpers
     Context --> PathHelpers
+    GenerateCommand --> Context
+    ReportCommand --> Context
+    GenerateCommand --> PathHelpers
+    ReportCommand --> PathHelpers
 ```
 
 `Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the
 `help` command from the built-in help cards; otherwise it creates a `Context` from the `Cli`
-subsystem, dispatches to `Validation` when `--validate` is passed, to the `Commands` subsystem when the first
-argument names an SBOM command, and returns the exit code from
+subsystem (which also expands response files), dispatches to `Validation` when `--validate` is passed, to
+`GenerateCommand` or `ReportCommand` when the arguments name that command, and returns the exit code from
 `Context`. `Validation` calls `Program.Run` recursively to exercise the tool during self-testing,
-and uses `PathHelpers` to construct safe temporary file paths. `Context` and `Validation` both
-use `PathHelpers` to create the folder of an output file before writing it.
+and uses `PathHelpers` to construct safe temporary file paths. `Context`, `Validation` and the commands
+use `PathHelpers` to create the folder of an output file before writing it. Planned, and shown in the
+design of the `Commands` subsystem only, are `CheckCommand`, `VerifyCommand` and `ExtractCommand`.
 
 ## External Interfaces
 
@@ -55,10 +58,12 @@ use `PathHelpers` to create the folder of an output file before writing it.
 
 - *Type*: CLI.
 - *Role*: Consumer (the host environment invokes the system with command-line arguments).
-- *Contract*: Accepts the `help` command as the first argument (see Help Command below), or the
+- *Contract*: Accepts the `help` command as the first argument (see Help Command below), the `generate` and
+  `report` commands (see SBOM Commands below), or the
   arguments `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`,
-  `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`, and
-  `--log <file>`. Returns exit code 0 for success and 1 for failures.
+  `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`,
+  `--log <file>` and `--msbuild-diagnostics`. An argument that starts with `@` is replaced by the arguments
+  of the response file it names. Returns exit code 0 for success and 1 for failures.
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr.
   *Error reporting and `--silent`/`--log`*: argument errors, and a log file that cannot be
   opened, are found while the `Context` is being created, before `--silent` and `--log` take
@@ -78,7 +83,8 @@ use `PathHelpers` to create the folder of an output file before writing it.
 - *Constraints*: `help` must be the first argument. It is answered before the options are parsed,
   so `--silent` and `--log` do not apply and no banner is printed.
 
-**SBOM Commands**: The SBOM commands, answered by the `Commands` subsystem (planned; PR 5 to PR 9).
+**SBOM Commands**: The SBOM commands, answered by the `Commands` subsystem (`generate` and `report` exist; the others
+are planned for PR 8 and PR 9).
 
 - *Type*: CLI.
 - *Role*: Consumer (the host environment or the MSBuild extension invokes them).
@@ -163,11 +169,11 @@ N/A - not a safety-classified software item.
    this point is caught, written to stderr, and causes exit code 1.
 4. `Program.Run(context)` inspects the parsed flags and dispatches to one handler:
    - `--version` flag → `context.WriteLine(Version)`, then return.
-   - Otherwise, `PrintBanner` is called first; then:
+   - Otherwise, `PrintBanner` is called first (not for a command, whose standard output may be a document); then:
      - `--help` flag → `PrintHelp(context)`, which ends with the pointer to the help command,
        then return.
      - `--validate` flag → `Validation.Run(context)`.
-     - An SBOM command as the first argument → the matching unit of the `Commands` subsystem, which reports
+     - An SBOM command as the first argument → `GenerateCommand.Run` or `ReportCommand.Run`, which reports
        its diagnostics through the `Context`.
      - No flags → `RunToolLogic(context)`.
 5. `Program.Main` returns `context.ExitCode` (0 if no errors were reported, 1 otherwise). An

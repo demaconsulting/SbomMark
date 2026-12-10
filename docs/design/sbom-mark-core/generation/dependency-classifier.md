@@ -1,0 +1,83 @@
+### DependencyClassifier
+
+![Generation Structure](GenerationView.svg)
+
+#### Purpose
+
+`DependencyClassifier` classifies every package and project of the restore graph from evidence and assigns the payload
+files to the dependencies that contain them (decisions D6 and D28). Its single responsibility is to answer, for each
+node of the graph: does it ship, with which scope, which payload files belong to it, and is it recorded in the SBOM.
+
+The unit is in `DependencyClassifier.cs`, which also holds the enumeration `ProjectRole` and the class
+`DependencyNode`.
+
+#### Data Model
+
+**ProjectRole**: `enum` — what a project reference becomes: `None` (a package), `Packable` (its id is in the nuspec
+dependencies, so NuGet turns it into a package dependency), `BundledPublished` (its assembly is in the payload and its
+id is published in the same release), `BundledInternal` (its assembly is in the payload and it is not published) and
+`Unlisted` (no payload file belongs to it).
+
+**DependencyNode**: `sealed class` — one package or project of the graph, created by the engine from the assets files
+and completed here: `Key` (lowercase id and normalized version), `Id`, `Version` (normalized), `Library` (the
+`AssetsLibrary`), `IsProject`, `CompilesContent`, `AssemblyNames` (the assembly file names of a project), `Frameworks`
+(the target frameworks of the bindings that use it), `Children` (the keys of the nodes that it depends on), `Direct`
+(the packaged project references it directly), `Metadata` (the package folder data, or null), and the results `Role`,
+`Scope` (`DependencyScope`: runtime, build or development), `Embedded` (compiled in as source), `Files` (the payload
+files that belong to it) and `Included` (recorded in the SBOM).
+
+The nodes are mutable while the run builds them and are never shared between runs. The classifier is stateless and
+thread-safe.
+
+#### Key Methods
+
+**Classify**: Classifies the nodes.
+
+- *Parameters*: `SortedDictionary<string, DependencyNode> nodes`; `PayloadContent payload`; `ISet<string> declaredIds` —
+  the package ids that the nuspec declares; `ISet<string> publishedProjects` — the package ids published in the same
+  release; `bool includeBuildDependencies`; `DiagnosticList diagnostics` — receives SBM3013.
+- *Returns*: `void`; the nodes carry the result.
+- *Preconditions*: The nodes hold the graph of all bindings.
+- *Postconditions*: Every node has a scope, a role (projects), its payload files and its inclusion.
+
+The evidence order for a package is:
+
+1. **Declared**: a package that the nuspec declares as a dependency, and everything reachable from it in the graph,
+   flows to consumers and is Runtime.
+2. **Bundled**: a payload file that is byte-identical (SHA-256, after a prefilter on the file name) to a file of the
+   package folder belongs to the package; the package is Runtime and the payload file moves under the package, so the
+   package *contains* the file.
+3. **Embedded source**: a package with content files that have the build action `Compile` is Runtime and is marked as
+   embedded source (property `sbommark:linkage=embedded-source`).
+4. **Build-only**: every other package is build-only. It has the Build scope when it brings `build/`,
+   `buildTransitive/`, `analyzers/` or `tools/` assets and the Development scope otherwise. It is recorded only when
+   `includeBuildDependencies` is true; otherwise it is left out and its id is named in one SBM3013 diagnostic.
+
+For a project reference, a payload file with the file name of one of its assemblies (from the `compile` and `runtime`
+entries of the assets target) that is a binary belongs to the project. The role is `Packable` when its id is in the
+nuspec dependencies, `Unlisted` when it has no payload file (it is then not recorded, and its dependencies are treated
+as direct dependencies of the subject), and otherwise `BundledPublished` when its id is in `publishedProjects` and
+`BundledInternal` when it is not (decision D28).
+
+Each payload file is claimed by at most one node, in the order of the node keys.
+
+#### Error Handling
+
+- The unit only reports SBM3013 (information, one per left-out package id, sorted). It throws nothing for bad evidence:
+  a package whose folder is missing has no files to match and is classified by the other rules.
+- An unreadable file of a package folder propagates as an I/O exception, which `SbomGenerator.Generate` wraps as
+  SBM9001.
+
+#### Dependencies
+
+- **PayloadReader** — `PayloadContent` and `PayloadEntry`.
+- **ContentSniffer** — `ContentClass.IsBinary` of the payload entries.
+- **AssetsFile** — `AssetsLibrary`.
+- **PackageMetadataResolver** — `PackageMetadata`.
+- **ContentHashes** and **SbomModel** — the hashes and `DependencyScope`.
+- **.NET BCL** — `SHA256`.
+
+#### Callers
+
+- **GenerationEngine** — builds the nodes, calls `Classify` once per run, and then builds the components and
+  relationships from the result.

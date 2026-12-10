@@ -1,0 +1,23 @@
+---
+# Software Unit Requirements for the SbomGenerator Unit
+#
+# The SbomGenerator class is the public entry point of generation. Its data types SbomGenerationOptions,
+# SbomAssetsBinding, SbomGenerationResult, SbomReportOptions and SbomNoticesOptions carry the inputs and the result. The
+# unit has no unit test class of its own: the Api subsystem generator test proves it from fixture files.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Api Subsystem Requirements
+        sections:
+          - title: SbomGenerator Unit Requirements
+            requirements:
+              - id: SbomMarkCore-SbomGenerator-Generate
+                title: >-
+                  The SbomGenerator class shall generate a document and its diagnostics from options that hold only
+                  data, and shall reject missing options and an unknown subject kind with argument errors.
+                justification: |
+                  The options are data, so that the MSBuild extension, the tool and other embedders call one generator,
+                  and a wrong call is a programming error that must not look like an input problem.
+                tests:
+                  - ApiSubsystem_Generate_FromFixtureFiles_Succeeds

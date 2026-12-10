@@ -1,0 +1,159 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Xml;
+using System.Xml.Linq;
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     A dependency declared in a nuspec.
+/// </summary>
+/// <param name="Id">The package id.</param>
+/// <param name="Range">The version range text, or null.</param>
+internal sealed record NuspecDependency(string Id, string? Range);
+
+/// <summary>
+///     The metadata of a package read from its <c>.nuspec</c> file.
+/// </summary>
+/// <remarks>
+///     Parsed namespace-agnostically (nuspec files exist in several schema versions) with DTD processing
+///     prohibited. Immutable after <see cref="Parse"/>.
+/// </remarks>
+internal sealed class NuspecInfo
+{
+    /// <summary>
+    ///     Gets the package id, or an empty string when the nuspec has none.
+    /// </summary>
+    public string Id { get; private set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets the version text as written, or an empty string.
+    /// </summary>
+    public string Version { get; private set; } = string.Empty;
+
+    /// <summary>
+    ///     Gets the authors text, or null.
+    /// </summary>
+    public string? Authors { get; private set; }
+
+    /// <summary>
+    ///     Gets the description, or null.
+    /// </summary>
+    public string? Description { get; private set; }
+
+    /// <summary>
+    ///     Gets the copyright statement, or null.
+    /// </summary>
+    public string? Copyright { get; private set; }
+
+    /// <summary>
+    ///     Gets the project URL, or null.
+    /// </summary>
+    public string? ProjectUrl { get; private set; }
+
+    /// <summary>
+    ///     Gets the type of the license element (<c>expression</c> or <c>file</c>), or null.
+    /// </summary>
+    public string? LicenseType { get; private set; }
+
+    /// <summary>
+    ///     Gets the content of the license element (an expression or a package-relative file path), or null.
+    /// </summary>
+    public string? License { get; private set; }
+
+    /// <summary>
+    ///     Gets the deprecated license URL, or null.
+    /// </summary>
+    public string? LicenseUrl { get; private set; }
+
+    /// <summary>
+    ///     Gets the repository URL, or null.
+    /// </summary>
+    public string? RepositoryUrl { get; private set; }
+
+    /// <summary>
+    ///     Gets whether the package marks itself as a development dependency.
+    /// </summary>
+    public bool DevelopmentDependency { get; private set; }
+
+    /// <summary>
+    ///     Gets the dependencies of all dependency groups, each package id once (the first range wins).
+    /// </summary>
+    public IReadOnlyList<NuspecDependency> Dependencies { get; private set; } = [];
+
+    /// <summary>
+    ///     Parses a nuspec.
+    /// </summary>
+    /// <param name="content">The readable stream of the nuspec.</param>
+    /// <returns>The parsed metadata.</returns>
+    /// <exception cref="XmlException">Thrown when the content is not well-formed XML.</exception>
+    public static NuspecInfo Parse(Stream content)
+    {
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+        using var reader = XmlReader.Create(content, settings);
+        var document = XDocument.Load(reader);
+        var metadata = document.Root?.Elements().FirstOrDefault(e => e.Name.LocalName == "metadata");
+        var info = new NuspecInfo();
+        if (metadata == null)
+        {
+            return info;
+        }
+
+        string? Text(string name) =>
+            metadata.Elements().FirstOrDefault(e => e.Name.LocalName == name)?.Value is { } value && value.Trim().Length > 0
+                ? value.Trim()
+                : null;
+
+        info.Id = Text("id") ?? string.Empty;
+        info.Version = Text("version") ?? string.Empty;
+        info.Authors = Text("authors");
+        info.Description = Text("description");
+        info.Copyright = Text("copyright");
+        info.ProjectUrl = Text("projectUrl");
+        info.LicenseUrl = Text("licenseUrl");
+        info.DevelopmentDependency = string.Equals(Text("developmentDependency"), "true", StringComparison.OrdinalIgnoreCase);
+
+        var license = metadata.Elements().FirstOrDefault(e => e.Name.LocalName == "license");
+        if (license != null && license.Value.Trim().Length > 0)
+        {
+            info.LicenseType = (string?)license.Attribute("type") ?? "expression";
+            info.License = license.Value.Trim();
+        }
+
+        info.RepositoryUrl = metadata.Elements().FirstOrDefault(e => e.Name.LocalName == "repository") is { } repository
+            ? (string?)repository.Attribute("url")
+            : null;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var dependencies = new List<NuspecDependency>();
+        foreach (var dependency in metadata.Descendants().Where(e => e.Name.LocalName == "dependency"))
+        {
+            var id = (string?)dependency.Attribute("id");
+            if (id is not null && id.Trim().Length > 0 && seen.Add(id))
+            {
+                dependencies.Add(new NuspecDependency(id, (string?)dependency.Attribute("version")));
+            }
+        }
+
+        info.Dependencies = dependencies;
+        return info;
+    }
+}

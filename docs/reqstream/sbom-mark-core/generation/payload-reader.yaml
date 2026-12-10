@@ -1,0 +1,34 @@
+---
+# Software Unit Requirements for the PayloadReader Unit
+#
+# The PayloadReader class reads the payload of a .nupkg: it applies the exclusion list and the path safety rules, hashes
+# each file and reads the nuspec of the package.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: PayloadReader Unit Requirements
+            requirements:
+              - id: SbomMarkCore-PayloadReader-Read
+                title: >-
+                  The PayloadReader class shall list the files of a package without the OPC parts, the signature, the
+                  `_manifest/` entries and the directory entries, shall record the SHA-1, SHA-256 and SHA-512 hashes and
+                  the content classification of each file, and shall read the identity and dependencies from the nuspec
+                  of the package, without changing the package.
+                justification: |
+                  The payload is the authoritative list of what the package ships, and the excluded entries are packer
+                  bookkeeping (decision D12). The hashes serve SPDX and BSI, and the nuspec carries the identity
+                  (decision D10).
+                tests:
+                  - PayloadReader_Read_Package_ExcludesPartsHashesAndReadsNuspec
+
+              - id: SbomMarkCore-PayloadReader-EmptyPayload
+                title: >-
+                  The PayloadReader class shall report a warning when the package holds no file besides its nuspec.
+                justification: |
+                  A package without payload usually means that the wrong file was given, and the SBOM would then
+                  describe nothing.
+                tests:
+                  - PayloadReader_Read_OnlyNuspec_WarnsEmptyPayload

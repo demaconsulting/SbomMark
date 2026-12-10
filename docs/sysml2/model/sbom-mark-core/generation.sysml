@@ -1,11 +1,29 @@
 package SbomMarkCore_GenerationSubsystem {
+    public import SbomMarkCore_PayloadReader::*;
+    public import SbomMarkCore_ContentSniffer::*;
+    public import SbomMarkCore_AssetsFile::*;
+    public import SbomMarkCore_PackageMetadataResolver::*;
+    public import SbomMarkCore_LicenseResolver::*;
+    public import SbomMarkCore_DependencyClassifier::*;
+    public import SbomMarkCore_GenerationEngine::*;
     private import SoftwareItemMetadata::*;
 
     part def GenerationSubsystem {
-        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, and produces the neutral model with licenses, suppliers, classification and BSI fields. Planned units, documented in the subsystem design until implemented: PayloadReader, ContentSniffer, AssetsFileReader, PackageMetadataResolver, LicenseResolver, DependencyClassifier, GenerationEngine. */
+        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, and produces the neutral model with licenses, suppliers, classification and BSI fields. Units: PayloadReader, ContentSniffer, AssetsFile (planned as AssetsFileReader), PackageMetadataResolver, LicenseResolver, DependencyClassifier, GenerationEngine. */
 
         metadata info : SoftwareInfo {
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationScenarios.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackageFixture.cs");
             designFiles = ("docs/design/sbom-mark-core/generation.md");
+            verificationFiles = ("docs/verification/sbom-mark-core/generation.md");
+            requirementFiles = ("docs/reqstream/sbom-mark-core/generation.yaml");
         }
+
+        part payloadReader : PayloadReader;
+        part contentSniffer : ContentSniffer;
+        part assetsFile : AssetsFile;
+        part packageMetadataResolver : PackageMetadataResolver;
+        part licenseResolver : LicenseResolver;
+        part dependencyClassifier : DependencyClassifier;
+        part generationEngine : GenerationEngine;
     }
 }

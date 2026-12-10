@@ -56,23 +56,26 @@ YAML and has no network code; a tool that does adds the parser exceptions it use
 - *Postconditions*: Exactly one handler has been called.
 
 Inspects flags in priority order: (1) if `context.Version` is true, calls
-`context.WriteLine(Version)` and returns; (2) calls `PrintBanner`; (3) if `context.Help` is
+`context.WriteLine(Version)` and returns; (2) calls `PrintBanner`, unless a command was given without `--help`
+or `--validate` (a command may write a document to standard output); (3) if `context.Help` is
 true, calls `PrintHelp` and returns; (4) if `context.Validate` is true, calls
-`Validation.Run(context)`; (5) otherwise calls `RunToolLogic(context)`.
+`Validation.Run(context)`; (5) if `context.Command` is set, calls `GenerateCommand.Run` or
+`ReportCommand.Run`; (6) otherwise calls `RunToolLogic(context)`.
 
 **PrintBanner**: Writes the tool name, version, and copyright line to `context`.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
 
-**PrintHelp**: Writes the usage synopsis (including `sbommark help [topic]`) and options
-table to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
+**PrintHelp**: Writes the usage synopsis (including the commands and `sbommark help [topic]`), the options
+table and the list of commands to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the
+help command.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
 
-**RunToolLogic**: Placeholder for the SBOM commands; writes the SbomMarkCore version, read from
-`SbomMarkLibrary.Version`, and a line saying that SBOM generation is not implemented yet to `context`.
+**RunToolLogic**: Reached when no command or other action was requested; writes the SbomMarkCore version, read
+from `SbomMarkLibrary.Version`, and a line that points to `sbommark help` to `context`.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
@@ -96,6 +99,8 @@ propagate to `Main`.
   `Context.WriteError` for all output.
 - **Validation** — `Program.Run` calls `Validation.Run(context)` when the `--validate` flag is
   set.
+- **GenerateCommand** and **ReportCommand** — `Program.Run` calls them for the `generate` and
+  `report` commands.
 
 ### Callers
 

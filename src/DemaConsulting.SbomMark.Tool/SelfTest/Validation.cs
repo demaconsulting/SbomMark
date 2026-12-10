@@ -18,7 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
 using DemaConsulting.SbomMark.Tool.Cli;
 using DemaConsulting.SbomMark.Tool.Utilities;
 using DemaConsulting.TestResults.IO;
@@ -58,6 +61,11 @@ internal static class Validation
         // Run core functionality tests
         RunVersionTest(context, testResults);
         RunHelpTest(context, testResults);
+
+        // Run generation and report tests, which build a small package in a temporary folder
+        RunGenerateTest(context, testResults);
+        RunDeterminismTest(context, testResults);
+        RunReportTest(context, testResults);
 
         // Calculate totals
         var totalTests = testResults.Results.Count;
@@ -298,6 +306,281 @@ internal static class Validation
 
         FinalizeTestResult(test, startTime, testResults);
     }
+
+    /// <summary>
+    ///     The fixed time stamp of the generation tests, so that the generated files do not depend on the clock.
+    /// </summary>
+    private const string FixedTimestamp = "2026-01-01T00:00:00Z";
+
+    /// <summary>
+    ///     Runs a test that generates both SBOM formats of a small package.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunGenerateTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_GenerateBothFormats", directory =>
+        {
+            // Generate both formats from the fixture and check that each file loads as its own format
+            var fixture = CreateFixture(directory);
+            var output = Path.Join(directory, "out");
+            var exitCode = RunProgram(GenerateArguments(fixture, output));
+            if (exitCode != 0)
+            {
+                return $"Exit code {exitCode}";
+            }
+
+            var cyclonedx = SbomDocument.Load(Path.Join(output, "Fixture.Lib.1.0.0.cdx.json"));
+            var spdx = SbomDocument.Load(Path.Join(output, "Fixture.Lib.1.0.0.spdx.json"));
+            return cyclonedx.Format == SbomFormat.CycloneDx && spdx.Format == SbomFormat.Spdx &&
+                   cyclonedx.Subject?.Name == "Fixture.Lib" && spdx.Subject?.Name == "Fixture.Lib"
+                ? null
+                : "The generated files do not describe Fixture.Lib in both formats";
+        });
+
+    /// <summary>
+    ///     Runs a test that generation with a fixed time stamp is deterministic.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunDeterminismTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_GenerateDeterminism", directory =>
+        {
+            // Generate twice from the same fixture and compare the bytes of every file
+            var fixture = CreateFixture(directory);
+            var first = Path.Join(directory, "first");
+            var second = Path.Join(directory, "second");
+            if (RunProgram(GenerateArguments(fixture, first)) != 0 || RunProgram(GenerateArguments(fixture, second)) != 0)
+            {
+                return "Generation failed";
+            }
+
+            var differing = new[] { "Fixture.Lib.1.0.0.cdx.json", "Fixture.Lib.1.0.0.spdx.json" }
+                .FirstOrDefault(name => !File.ReadAllBytes(Path.Join(first, name)).SequenceEqual(File.ReadAllBytes(Path.Join(second, name))));
+            return differing == null ? null : $"{differing} differs between two runs";
+        });
+
+    /// <summary>
+    ///     Runs a test that the dependency report names the dependencies of a generated SBOM.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunReportTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_ReportDependencies", directory =>
+        {
+            // Generate the SBOM, then write its dependency report one heading level down
+            var fixture = CreateFixture(directory);
+            var output = Path.Join(directory, "out");
+            var report = Path.Join(directory, "dependencies.md");
+            var exitCode = RunProgram(GenerateArguments(fixture, output, "cyclonedx"));
+            if (exitCode == 0)
+            {
+                exitCode = RunProgram(
+                    "--silent", "report", Path.Join(output, "Fixture.Lib.1.0.0.cdx.json"), "--output", report, "--depth", "2");
+            }
+
+            if (exitCode != 0)
+            {
+                return $"Exit code {exitCode}";
+            }
+
+            var text = File.ReadAllText(report);
+            return text.StartsWith("## ", StringComparison.Ordinal) && text.Contains("Fixture.Dep", StringComparison.Ordinal)
+                ? null
+                : "The report has no level-2 title or does not list Fixture.Dep";
+        });
+
+    /// <summary>
+    ///     Runs one check in a temporary folder and records its outcome.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    /// <param name="testName">The name of the test.</param>
+    /// <param name="check">
+    ///     The check: it gets the temporary folder and returns null when the test passes, or the reason it failed.
+    /// </param>
+    private static void RunCheck(
+        Context context,
+        DemaConsulting.TestResults.TestResults testResults,
+        string testName,
+        Func<string, string?> check)
+    {
+        var startTime = DateTime.UtcNow;
+        var test = CreateTestResult(testName);
+
+        try
+        {
+            using var tempDir = new TemporaryDirectory();
+            var failure = check(tempDir.DirectoryPath);
+            if (failure == null)
+            {
+                test.Outcome = DemaConsulting.TestResults.TestOutcome.Passed;
+                context.WriteLine($"✓ {testName} - Passed");
+            }
+            else
+            {
+                test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
+                test.ErrorMessage = failure;
+                context.WriteError($"✗ {testName} - Failed: {failure}");
+            }
+        }
+        // Generic catch is justified here as this is a test framework - any exception should be
+        // recorded as a test failure to ensure robust test execution and reporting.
+        catch (Exception ex)
+        {
+            HandleTestException(test, context, testName, ex);
+        }
+
+        FinalizeTestResult(test, startTime, testResults);
+    }
+
+    /// <summary>
+    ///     Runs the program with arguments, without console output, and returns its exit code.
+    /// </summary>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The exit code of the run.</returns>
+    private static int RunProgram(params string[] args)
+    {
+        using var testContext = Context.Create([.. args, "--silent"]);
+        Program.Run(testContext);
+        return testContext.ExitCode;
+    }
+
+    /// <summary>
+    ///     Builds the arguments of the generate command for the fixture package.
+    /// </summary>
+    /// <param name="fixture">The fixture files.</param>
+    /// <param name="output">The output folder.</param>
+    /// <param name="format">The value of <c>--format</c>.</param>
+    /// <returns>The arguments.</returns>
+    private static string[] GenerateArguments(GenerationFixture fixture, string output, string format = "all") =>
+    [
+        "generate",
+        "--nupkg", fixture.Package,
+        "--assets", $"{fixture.Assets};tfm=net10.0",
+        "--output", output,
+        "--format", format,
+        "--timestamp", FixedTimestamp
+    ];
+
+    /// <summary>
+    ///     Writes the files of a small package into a folder: the package, its <c>project.assets.json</c>, and the
+    ///     package folder of its one dependency.
+    /// </summary>
+    /// <param name="directory">The folder that receives the files.</param>
+    /// <returns>The paths of the package and of the assets file.</returns>
+    private static GenerationFixture CreateFixture(string directory)
+    {
+        // The package folder of the dependency, as NuGet restores it
+        var packages = Path.Join(directory, "packages");
+        var dependencyFolder = Path.Join(packages, "fixture.dep", "1.2.3");
+        Directory.CreateDirectory(dependencyFolder);
+        File.WriteAllText(
+            Path.Join(dependencyFolder, "fixture.dep.nuspec"),
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+              <metadata>
+                <id>Fixture.Dep</id>
+                <version>1.2.3</version>
+                <authors>Fixture Dependency Author</authors>
+                <description>Fixture dependency</description>
+                <license type="expression">MIT</license>
+              </metadata>
+            </package>
+            """);
+        File.WriteAllText(
+            Path.Join(dependencyFolder, ".nupkg.metadata"),
+            """{"version":2,"contentHash":"AAAA","source":"https://api.nuget.org/v3/index.json"}""");
+
+        // The package itself: a nuspec, an assembly (the MZ signature marks it as a binary), and a readme
+        var package = Path.Join(directory, "Fixture.Lib.1.0.0.nupkg");
+        using (var archive = ZipFile.Open(package, ZipArchiveMode.Create))
+        {
+            AddEntry(
+                archive,
+                "Fixture.Lib.nuspec",
+                Encoding.UTF8.GetBytes(
+                    """
+                    <?xml version="1.0" encoding="utf-8"?>
+                    <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+                      <metadata>
+                        <id>Fixture.Lib</id>
+                        <version>1.0.0</version>
+                        <authors>Fixture Author</authors>
+                        <description>Fixture library</description>
+                        <license type="expression">MIT</license>
+                        <dependencies>
+                          <group targetFramework="net10.0">
+                            <dependency id="Fixture.Dep" version="1.2.3" />
+                          </group>
+                        </dependencies>
+                      </metadata>
+                    </package>
+                    """));
+            AddEntry(archive, "lib/net10.0/Fixture.Lib.dll", [(byte)'M', (byte)'Z', .. new byte[62]]);
+            AddEntry(archive, "README.md", "Fixture library"u8.ToArray());
+        }
+
+        // A restore result that lists the dependency for net10.0 and points at the package folder
+        var assets = Path.Join(directory, "project.assets.json");
+        File.WriteAllText(
+            assets,
+            $$"""
+            {
+              "version": 3,
+              "targets": {
+                "net10.0": {
+                  "Fixture.Dep/1.2.3": {
+                    "type": "package",
+                    "compile": { "lib/net10.0/Fixture.Dep.dll": {} },
+                    "runtime": { "lib/net10.0/Fixture.Dep.dll": {} }
+                  }
+                }
+              },
+              "libraries": {
+                "Fixture.Dep/1.2.3": {
+                  "sha512": "AAAA",
+                  "type": "package",
+                  "path": "fixture.dep/1.2.3",
+                  "files": [ "fixture.dep.nuspec", "lib/net10.0/Fixture.Dep.dll" ]
+                }
+              },
+              "projectFileDependencyGroups": { "net10.0": [ "Fixture.Dep >= 1.2.3" ] },
+              "packageFolders": { {{JsonSerializer.Serialize(packages)}}: {} },
+              "project": {
+                "version": "1.0.0",
+                "restore": { "projectName": "Fixture.Lib" },
+                "frameworks": {
+                  "net10.0": {
+                    "targetAlias": "net10.0",
+                    "dependencies": { "Fixture.Dep": { "target": "Package", "version": "[1.2.3, )" } }
+                  }
+                }
+              }
+            }
+            """);
+
+        return new GenerationFixture(package, assets);
+    }
+
+    /// <summary>
+    ///     Adds a file to a package archive.
+    /// </summary>
+    /// <param name="archive">The archive.</param>
+    /// <param name="name">The path of the entry in the archive.</param>
+    /// <param name="content">The content of the file.</param>
+    private static void AddEntry(ZipArchive archive, string name, byte[] content)
+    {
+        using var stream = archive.CreateEntry(name).Open();
+        stream.Write(content, 0, content.Length);
+    }
+
+    /// <summary>
+    ///     The files that <see cref="CreateFixture"/> writes.
+    /// </summary>
+    /// <param name="Package">The path of the <c>.nupkg</c> file.</param>
+    /// <param name="Assets">The path of the <c>project.assets.json</c> file.</param>
+    private sealed record GenerationFixture(string Package, string Assets);
 
     /// <summary>
     ///     Writes test results to a file in TRX or JUnit format.

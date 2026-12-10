@@ -69,10 +69,63 @@ sbommark --version
 ## Default Behavior
 
 When invoked with no arguments, the tool displays the banner and copyright notice, then the version of the
-core library it uses and a note that SBOM generation is not implemented yet:
+core library it uses and a pointer to the commands:
 
 ```bash
 sbommark
+```
+
+## Generate SBOMs
+
+The `generate` command writes the CycloneDX and the SPDX SBOM of a built `.nupkg` package. It reads the package, the
+`project.assets.json` of its project and the local NuGet package folders, and needs no network access:
+
+```bash
+sbommark generate --nupkg artifacts/My.Lib.1.0.0.nupkg --assets "obj/project.assets.json;tfm=net10.0" --output sbom
+```
+
+`--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>]` binds an assets file to the target frameworks the package is built
+for; repeat it for more files, and quote the value because `;` ends a shell command. The files are named after the
+package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. Further options:
+
+- `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
+- `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
+- `--published-project <id>` (repeatable) names projects that are published as packages in the same release
+- `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`
+- `--timestamp`, `--deterministic-timestamp`, `--namespace-base` and `--random-identity` control the identity of the
+  document; the same inputs and the same time stamp give identical files
+
+## Dependency Report and Notices
+
+The `report` command writes Markdown from an SBOM file, or from the SBOM embedded in a `.nupkg` package. By default
+it lists the direct dependencies of the package; the text goes to standard output, or to the file named by
+`--output`:
+
+```bash
+sbommark report My.Lib.1.0.0.cdx.json --depth 2 --output dependencies.md
+sbommark report My.Lib.1.0.0.cdx.json --notices --output notices.md
+```
+
+`--depth <n>` sets the heading level of the title and the other headings follow it. Options: `--title <text>`,
+`--group none|license|supplier`, `--third-party-only`, `--dependencies direct|all` and `--build-dependencies`, which
+lists build-time and development-only components in a separate section. `--notices` writes the third-party notices
+instead (every redistributed component, without versions); only `--depth`, `--title` and `--output` apply to it.
+
+## Command Diagnostics
+
+The commands print every finding with its severity and code, such as `warning SBM3010: ...`, and exit with code 1
+when there is an error. `--msbuild-diagnostics` prints `SbomMark : warning SBM3010: ...`, the MSBuild canonical
+format that MSBuild logs as a warning or an error with its code. `report` prints its findings to standard error, so
+that standard output holds only the Markdown.
+
+## Response Files
+
+An argument that starts with `@` is replaced by the arguments in the file it names, one argument per line, so long
+command lines need no quoting. Empty lines and lines that start with `#` are ignored, a line may name another
+response file, and `@@` stands for a literal `@`:
+
+```bash
+sbommark @generate.rsp
 ```
 
 ## Display Help

@@ -1,0 +1,55 @@
+---
+# Software Unit Requirements for the GenerationEngine Unit
+#
+# The GenerationEngine class runs the generation pipeline for one package. The GenerationProperties class holds the
+# names of the sbommark properties that it records. The unit has no unit test project of its own: it needs a package,
+# package folders and assets files, so the Generation subsystem tests prove it.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: GenerationEngine Unit Requirements
+            requirements:
+              - id: SbomMarkCore-GenerationEngine-Inputs
+                title: >-
+                  The GenerationEngine class shall stop with coded errors when the package, an assets file or a
+                  binding is missing or invalid, before it builds any component.
+                justification: |
+                  A missing or unbound input must not produce a confident but wrong SBOM (decision D20).
+                tests:
+                  - GenerationSubsystem_ExtraAssetsWithoutTfm_ErrorSbm3002
+                  - GenerationSubsystem_BoundTargetMissing_ErrorSbm3002
+                  - GenerationSubsystem_MissingAssetsFile_ErrorSbm3001
+
+              - id: SbomMarkCore-GenerationEngine-Timestamp
+                title: >-
+                  The GenerationEngine class shall take the timestamp from the caller timestamp, then
+                  `DeterministicTimestamp`, then `SOURCE_DATE_EPOCH`, then the clock, in whole seconds, and shall
+                  reject a value that is not a date or epoch seconds.
+                justification: |
+                  Reproducible builds need a timestamp that the build controls (decision D7).
+                tests:
+                  - GenerationSubsystem_DeterministicTimestampEpoch_UsedBeforeSourceDateEpoch
+                  - GenerationSubsystem_InvalidTimestamp_ErrorSbm3009
+
+              - id: SbomMarkCore-GenerationEngine-Components
+                title: >-
+                  The GenerationEngine class shall describe the package by a subject from its nuspec, with supplier,
+                  manufacturer, licenses and creation information, the graph of its dependencies as the union over the
+                  bindings, one component per recorded package or project, its payload files under the component
+                  that contains them, and the warnings for mismatches, unattributed binaries and unresolved versions.
+                justification: |
+                  The SBOM must hold the NTIA and BSI data that the inputs allow, and show where they do not agree
+                  (decisions D10, D11, D20, D22 and D28).
+                tests:
+                  - GenerationSubsystem_MultiTfmAssets_UnionWithTfmProperty
+                  - GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned
+                  - GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl
+                  - GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006
+                  - GenerationSubsystem_SubjectNeverItsOwnDependency
+                  - GenerationSubsystem_UnresolvedVersion_WarnsSbm3017
+                  - GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent
+                  - GenerationSubsystem_UnattributedDll_WarnsSbm3016
+                  - GenerationSubsystem_CreationInfo_AuthorUrlAndContext

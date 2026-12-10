@@ -1,0 +1,538 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "comment": "Lifecycle: build\nContext: Generated during dotnet pack from the produced package demaconsulting.fixture.tool.1.2.3.nupkg",
+    "created": "2026-01-02T03:04:05Z",
+    "creators": [
+      "Organization: DEMA Consulting",
+      "Tool: SbomMark-{tool-version}"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "name": "DemaConsulting.Fixture.Tool 1.2.3",
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://spdx.org/spdxdocs/DemaConsulting.Fixture.Tool-1.2.3-83d843f0-8d30-55f1-9251-c429d241549a",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "comment": "sbommark:provenance=built-from-source\nsbommark:sourceRepository=https://github.com/demaconsulting/Fixture\nsbommark:targetFrameworks=net10.0",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": true,
+      "homepage": "https://github.com/demaconsulting/Fixture",
+      "licenseComments": "Concluded license of a first-party component, licensed by the SBOM author.\nsbommark:licenseProvenance=first-party",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "name": "Fixture.Core",
+      "originator": "Organization: DEMA Consulting",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "7e32c650046a50bc484047e943d5582e66e73680"
+      },
+      "primaryPackagePurpose": "LIBRARY",
+      "hasFiles": [
+        "SPDXRef-File-Fixture.Core.dll-8c7cc293"
+      ],
+      "supplier": "Organization: DEMA Consulting",
+      "versionInfo": "1.2.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Antlr4.Runtime.Standard-4.13.1-ae2d3c47",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "daf3f7331bb631c1b6ae0674e2cab1fb0d331a0ec3c9dc09f892f07ec7bc5fea642bb3cc782f27665c3346505670c27f39c79c57d2ab9a94a53d30415a56cafc"
+        }
+      ],
+      "comment": "bsi:component:archive=archive\nbsi:component:executable=non-executable\nbsi:component:structured=structured\nsbommark:supplierSource=inferred\nsbommark:targetFrameworks=net10.0",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://api.nuget.org/v3-flatcontainer/antlr4.runtime.standard/4.13.1/antlr4.runtime.standard.4.13.1.nupkg",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Antlr4.Runtime.Standard@4.13.1",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": true,
+      "homepage": "https://github.com/antlr/antlr4",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "name": "Antlr4.Runtime.Standard",
+      "originator": "Organization: Sam Harwell",
+      "packageFileName": "antlr4.runtime.standard.4.13.1.nupkg",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "9fcd690307f482a1911757ea660612abbcaec08f"
+      },
+      "primaryPackagePurpose": "LIBRARY",
+      "hasFiles": [
+        "SPDXRef-File-Antlr4.Runtime.Standard.dll-5bc4ee43"
+      ],
+      "supplier": "Organization: Sam Harwell",
+      "versionInfo": "4.13.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
+      "comment": "bsi:component:archive=archive\nbsi:component:executable=non-executable\nbsi:component:structured=structured\nsbommark:sourceRepository=https://github.com/demaconsulting/Fixture",
+      "copyrightText": "NOASSERTION",
+      "description": "A tool",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/DemaConsulting.Fixture.Tool@1.2.3",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": true,
+      "homepage": "https://github.com/demaconsulting/Fixture",
+      "licenseComments": "Concluded license of a first-party component, licensed by the SBOM author.\nsbommark:licenseProvenance=first-party",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "name": "DemaConsulting.Fixture.Tool",
+      "originator": "Organization: DEMA Consulting",
+      "packageFileName": "demaconsulting.fixture.tool.1.2.3.nupkg",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "6de8f09f99f0252b144e7fc6cda0001a920feeee"
+      },
+      "primaryPackagePurpose": "LIBRARY",
+      "hasFiles": [
+        "SPDXRef-File-DemaConsulting.Fixture.Tool.dll-30918495",
+        "SPDXRef-File-DemaConsulting.Fixture.Tool.nuspec-6b26cae6",
+        "SPDXRef-File-DotnetToolSettings.xml-ed3171f1",
+        "SPDXRef-File-README.md-42c59af8"
+      ],
+      "supplier": "Organization: DEMA Consulting",
+      "versionInfo": "1.2.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Microsoft.Extensions.FileSystemGlobbing-9.0.0-f37cddeb",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "4033b947e13b71046052de7f22533c55828e399a11afaaaa745b0f6b7d487aec9dbbbe0a6549cf2ec0360119d1dacccc62063ea02839f443f6aa9832b8cf2ca9"
+        }
+      ],
+      "comment": "bsi:component:archive=archive\nbsi:component:executable=non-executable\nbsi:component:structured=structured\nsbommark:supplierSource=inferred\nsbommark:targetFrameworks=net10.0",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://api.nuget.org/v3-flatcontainer/microsoft.extensions.filesystemglobbing/9.0.0/microsoft.extensions.filesystemglobbing.9.0.0.nupkg",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Microsoft.Extensions.FileSystemGlobbing@9.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": true,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "Microsoft.Extensions.FileSystemGlobbing",
+      "originator": "Organization: Microsoft",
+      "packageFileName": "microsoft.extensions.filesystemglobbing.9.0.0.nupkg",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "6d3658c50b9f37c5cb0d25b8cc6081a0fac44357"
+      },
+      "primaryPackagePurpose": "LIBRARY",
+      "hasFiles": [
+        "SPDXRef-File-Microsoft.Extensions.FileSystemGlobbing.dll-c59a4e09"
+      ],
+      "supplier": "Organization: Microsoft",
+      "versionInfo": "9.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.100-a41ef87f",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "0b6e32ac590fcb09edbf0bd66fd95222429e00377612c5a0a0500fe2e2e47ddcf1c44b82e93c0736f644f77b006a9f6af601968da89c8f10505bf1d1d1843c66"
+        }
+      ],
+      "comment": "bsi:component:archive=archive\nbsi:component:executable=non-executable\nbsi:component:structured=structured\nsbommark:supplierSource=inferred\nsbommark:targetFrameworks=net10.0",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://api.nuget.org/v3-flatcontainer/microsoft.sourcelink.github/10.0.100/microsoft.sourcelink.github.10.0.100.nupkg",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.100",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "homepage": "https://example.org/fixture",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "Microsoft.SourceLink.GitHub",
+      "originator": "Organization: Fixture Authors",
+      "packageFileName": "microsoft.sourcelink.github.10.0.100.nupkg",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "Organization: Fixture Authors",
+      "versionInfo": "10.0.100"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Mono.Cecil-0.11.6-c3258558",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "b4c72aeed907de47beb993b4301a2783719ad7e4318cc7151b0d2c7a973aedfd8366294f193e42016af142f61e0eb9f7775680885d8cf539f22cb509b444030d"
+        }
+      ],
+      "comment": "bsi:component:archive=archive\nbsi:component:executable=non-executable\nbsi:component:structured=structured\nsbommark:supplierSource=inferred\nsbommark:targetFrameworks=net10.0",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://api.nuget.org/v3-flatcontainer/mono.cecil/0.11.6/mono.cecil.0.11.6.nupkg",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Mono.Cecil@0.11.6",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": true,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "Mono.Cecil",
+      "originator": "Organization: Jb Evain",
+      "packageFileName": "mono.cecil.0.11.6.nupkg",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "5c8852dd54fb84c44b1a396567a7de3ba558b41f"
+      },
+      "primaryPackagePurpose": "LIBRARY",
+      "hasFiles": [
+        "SPDXRef-File-Mono.Cecil.dll-50cf8b57"
+      ],
+      "supplier": "Organization: Jb Evain",
+      "versionInfo": "0.11.6"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Polyfill-11.4.5-341f847b",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "59b3e29d238e4a957ec92af8fc12974ea799631bd206198d91645548b4c9fa1cdf700cd24220171f8ab4678d1d9576fbeae8b8eb6248aed2aeb223e0bf30ac04"
+        }
+      ],
+      "comment": "bsi:component:archive=archive\nbsi:component:executable=non-executable\nbsi:component:structured=structured\nsbommark:linkage=embedded-source\nsbommark:supplierSource=inferred\nsbommark:targetFrameworks=net10.0",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://api.nuget.org/v3-flatcontainer/polyfill/11.4.5/polyfill.11.4.5.nupkg",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Polyfill@11.4.5",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "homepage": "https://example.org/fixture",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "Polyfill",
+      "originator": "Organization: Fixture Authors",
+      "packageFileName": "polyfill.11.4.5.nupkg",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "Organization: Fixture Authors",
+      "versionInfo": "11.4.5"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-SonarAnalyzer.CSharp-10.0.0-f8e0f2b7",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "750580ceff0a3cf096776adef81d96fb737a9b0f45d82bfa4ca78055a9c65ce44fa15da312e67a70c6709642205e3ecc810b47bb115dcf6fa018cb4c17604887"
+        }
+      ],
+      "comment": "bsi:component:archive=archive\nbsi:component:executable=non-executable\nbsi:component:structured=structured\nsbommark:supplierSource=inferred\nsbommark:targetFrameworks=net10.0",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://api.nuget.org/v3-flatcontainer/sonaranalyzer.csharp/10.0.0/sonaranalyzer.csharp.10.0.0.nupkg",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/SonarAnalyzer.CSharp@10.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "homepage": "https://example.org/fixture",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "SonarAnalyzer.CSharp",
+      "originator": "Organization: Fixture Authors",
+      "packageFileName": "sonaranalyzer.csharp.10.0.0.nupkg",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "Organization: Fixture Authors",
+      "versionInfo": "10.0.0"
+    }
+  ],
+  "files": [
+    {
+      "SPDXID": "SPDXRef-File-DemaConsulting.Fixture.Tool.nuspec-6b26cae6",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "1fa3d39b0471c7fc51faf3fbb1e8f8472d499a55"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "0329f5c29786c38b3017fcce6eebdee3cfd6623b3121bb496a87d817bf500fe1"
+        },
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "83caa077bf48aaccc278c16609da32ed18779f07c8d59f44b88a172bc81d86de805287c882245fda0bf0215240069eb00c0e9d792bb93e5f3537a51d51deae38"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./DemaConsulting.Fixture.Tool.nuspec",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File-README.md-42c59af8",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "c097d775bda65a6bf6ec1d476a4afe73f1d8a70c"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "3ecc582c62a6db5dbff58d7a5466c745d10a5a6f6c5ecccda93df0f3b4beb104"
+        },
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "a43caa9e1c934b7ef6caaf4d09932357248647c970f07fe9861422780e4675a07681a0a1157d56c5b72e2155e378d501bdd91789aacf8523398e56d5470b64bc"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./README.md",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File-Antlr4.Runtime.Standard.dll-5bc4ee43",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "a1582a8424dd20cd4faf427206903d1da45f8fcb"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ce86b818e85ef67f32c6a57f3351aa2c912a29e51c3e25316df9dfdfc5f86137"
+        },
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "76d7072c3f7c0665517124aaa8d3926ccf19d7e786d72e4e144a969ee6b4158f4d23baa6c98925b584d77d8bd47bec694c69ff677fd42df93c45c2e403b5f7d3"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/Antlr4.Runtime.Standard.dll",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File-DemaConsulting.Fixture.Tool.dll-30918495",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "745eee8b5077289eb7383c5850baee2dcf217074"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "b34295b4af46b5e7852e456146e5ab73249cc19ce2256cb612147b298abc5797"
+        },
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "1983d255af584ad2ef58b3a7e67c2e700d90cf603cc397690c5c248fed1e6d01b58ff86f778eb83ced50629f32f94c9de9cfeab3c36fcab94a44eb45c1f99760"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/DemaConsulting.Fixture.Tool.dll",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File-DotnetToolSettings.xml-ed3171f1",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "f883ab543f0f929d8108a72f04352fdf3e88e98f"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "8cf8bc957f8cf89fdae1e560920760722f2ecf9cca036a715d999cd9e56d896c"
+        },
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "5d4ee575590379888fff1fb418d58e2b137e2a93b6db40ce6283441ea2f077822fc42d84f71d1c51f62f9918804cc5c7a6c09fef994b1915794fa8d5fd678f60"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/DotnetToolSettings.xml",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File-Fixture.Core.dll-8c7cc293",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "ad376df1f82322959b531f12bd73d5d0ccb0dc87"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "5ca25d2e55e83303a9f68c2f2decf51c259fa7a568f84581a37d4cf2de02de23"
+        },
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "a12cac67bd0213c2bd2ffcee7278d971c9c1975372eb598d53e118b7767fef9f98014377a24d5074eb5883a3a9d685384a07a3c1bf3b3894982dbe7d6557bcbb"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/Fixture.Core.dll",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File-Microsoft.Extensions.FileSystemGlobbing.dll-c59a4e09",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "32d93629674bad0a0a1b2a33377bed0865764d9d"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "f2f19b78b8b3fd59b302e41b5b0d021235c9b20f9f7d84f9c21b4ab8ffbf027d"
+        },
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "76768933ef8b1ae8236cc62b1a8677bed59e3b3148ce293b09b9156c754a9acd991bde2e6630d1be6dddadbc9d015bb5ad7eec6357b9ec7b5eeb1c27d99352a0"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/Microsoft.Extensions.FileSystemGlobbing.dll",
+      "licenseConcluded": "NOASSERTION"
+    },
+    {
+      "SPDXID": "SPDXRef-File-Mono.Cecil.dll-50cf8b57",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "b3c755f95902a98b945a36d3d80aad8835baabb1"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "635d1efdf3428a75ca21d4b1221b25f31f13264a24499c919f60a248b23c6f64"
+        },
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "19271f06f40cf55d3eb57f9c1c2fb2fd0fa35e25b5f450f70e13b7d8e4d4fd369aaf6d322543a3354daec08e4d84c3c7f66dd7ce23b62887cae65d8c368c8040"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./tools/net10.0/any/Mono.Cecil.dll",
+      "licenseConcluded": "NOASSERTION"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-Fixture.Core.dll-8c7cc293"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Antlr4.Runtime.Standard-4.13.1-ae2d3c47"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Microsoft.Extensions.FileSystemGlobbing-9.0.0-f37cddeb"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Mono.Cecil-0.11.6-c3258558"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Antlr4.Runtime.Standard-4.13.1-ae2d3c47",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-Antlr4.Runtime.Standard.dll-5bc4ee43"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-DemaConsulting.Fixture.Tool.nuspec-6b26cae6"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-README.md-42c59af8"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-DemaConsulting.Fixture.Tool.dll-30918495"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-DotnetToolSettings.xml-ed3171f1"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Polyfill-11.4.5-341f847b"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.100-a41ef87f",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-SonarAnalyzer.CSharp-10.0.0-f8e0f2b7",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.Extensions.FileSystemGlobbing-9.0.0-f37cddeb",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-Microsoft.Extensions.FileSystemGlobbing.dll-c59a4e09"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Mono.Cecil-0.11.6-c3258558",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-Mono.Cecil.dll-50cf8b57"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Antlr4.Runtime.Standard-4.13.1-ae2d3c47",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.Extensions.FileSystemGlobbing-9.0.0-f37cddeb",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.100-a41ef87f",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Mono.Cecil-0.11.6-c3258558",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Polyfill-11.4.5-341f847b",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-SonarAnalyzer.CSharp-10.0.0-f8e0f2b7",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    }
+  ]
+}

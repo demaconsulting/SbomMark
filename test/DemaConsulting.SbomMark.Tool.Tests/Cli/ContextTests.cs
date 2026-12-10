@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.SbomMark.Tool.Cli;
+using DemaConsulting.SbomMark.Tool.Tests.Commands;
 
 namespace DemaConsulting.SbomMark.Tool.Tests;
 
@@ -541,6 +542,280 @@ public class ContextTests
             {
                 File.Delete(logFile);
             }
+        }
+    }
+
+    /// <summary>
+    ///     Test that the generate command and its options are parsed, with repeated options kept in order.
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateCommand_ParsesOptions()
+    {
+        // Act: parse a generate command line with a repeated option and the flags
+        using var context = Context.Create(
+        [
+            "--silent", "generate", "--nupkg", "a.nupkg", "--assets", "x.json;tfm=net10.0", "--assets", "y.json;tfm=net8.0",
+            "--format", "spdx", "--random-identity", "--build-dependencies", "exclude", "--msbuild-diagnostics"
+        ]);
+
+        // Assert: the command, the values, the flags and the global options are all known
+        Assert.Equal("generate", context.Command);
+        Assert.Empty(context.Arguments);
+        Assert.Equal("a.nupkg", context.GetOption("--nupkg"));
+        Assert.Equal(["x.json;tfm=net10.0", "y.json;tfm=net8.0"], context.GetOptions("--assets"));
+        Assert.Equal("y.json;tfm=net8.0", context.GetOption("--assets"));
+        Assert.Equal("spdx", context.GetOption("--format"));
+        Assert.Equal("exclude", context.GetOption("--build-dependencies"));
+        Assert.True(context.HasFlag("--random-identity"));
+        Assert.False(context.HasFlag("--conclude-from-declared"));
+        Assert.Null(context.GetOption("--output"));
+        Assert.Empty(context.GetOptions("--output"));
+        Assert.True(context.Silent);
+        Assert.True(context.MsbuildDiagnostics);
+    }
+
+    /// <summary>
+    ///     Test that the report command takes its input as a positional argument and --build-dependencies as a flag.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ReportCommand_ParsesInputAndFlags()
+    {
+        // Act: parse a report command line with a global option before the command
+        using var context = Context.Create(
+            ["--depth", "2", "report", "sbom.cdx.json", "--build-dependencies", "--third-party-only", "--group", "license"]);
+
+        // Assert: the input, the flags and the global depth are known; --build-dependencies has no value here
+        Assert.Equal("report", context.Command);
+        Assert.Equal(["sbom.cdx.json"], context.Arguments);
+        Assert.True(context.HasFlag("--build-dependencies"));
+        Assert.True(context.HasFlag("--third-party-only"));
+        Assert.Equal("license", context.GetOption("--group"));
+        Assert.Equal(2, context.HeadingDepth);
+    }
+
+    /// <summary>
+    ///     Test that an unknown command is an argument error that names the command.
+    /// </summary>
+    [Fact]
+    public void Context_Create_UnknownCommand_ThrowsArgumentException()
+    {
+        // Act: give a word that is not a command
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(["--silent", "deploy"]));
+
+        // Assert: the message names the word
+        Assert.Equal("Unknown command 'deploy'", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that an option of a command is unsupported without that command, and for the other command.
+    /// </summary>
+    [Fact]
+    public void Context_Create_CommandOptionOutsideItsCommand_ThrowsArgumentException()
+    {
+        // Act and assert: --nupkg belongs to generate only, and --notices to report only
+        Assert.Equal(
+            "Unsupported argument '--nupkg'",
+            Assert.Throws<ArgumentException>(() => Context.Create(["--nupkg", "a.nupkg"])).Message);
+        Assert.Equal(
+            "Unsupported argument '--nupkg'",
+            Assert.Throws<ArgumentException>(() => Context.Create(["report", "--nupkg", "a.nupkg"])).Message);
+        Assert.Equal(
+            "Unsupported argument '--notices'",
+            Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--notices"])).Message);
+    }
+
+    /// <summary>
+    ///     Test that a command option without its value, or with another option in its place, is a missing value.
+    /// </summary>
+    [Fact]
+    public void Context_Create_CommandOptionWithoutValue_ThrowsArgumentException()
+    {
+        // Act and assert: no value at the end, and an option of the tool where the value belongs
+        Assert.Equal(
+            "--nupkg requires a value",
+            Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--nupkg"])).Message);
+        Assert.Equal(
+            "--output requires a value",
+            Assert.Throws<ArgumentException>(() => Context.Create(["report", "a.json", "--output", "--silent"])).Message);
+    }
+
+    /// <summary>
+    ///     Test that a second positional argument of generate is unsupported.
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateCommand_PositionalArgument_ThrowsArgumentException()
+    {
+        // Act and assert: generate takes options only
+        Assert.Equal(
+            "Unsupported argument 'extra'",
+            Assert.Throws<ArgumentException>(() => Context.Create(["generate", "extra"])).Message);
+    }
+
+    /// <summary>
+    ///     Test that the arguments of a response file replace the @ argument, with comments and blank lines ignored.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ResponseFile_ExpandsArguments()
+    {
+        // Arrange: a response file with a comment, a blank line, indentation and a value with blanks
+        using var folder = new TestFolder();
+        var responseFile = folder.Combine("report.rsp");
+        File.WriteAllLines(
+            responseFile,
+            ["# the report", "report", "  sbom file.json  ", string.Empty, "--title", "My Report Title", "--third-party-only"]);
+
+        // Act: parse the response file between other arguments
+        using var context = Context.Create(["--silent", $"@{responseFile}", "--group", "supplier"]);
+
+        // Assert: the lines are single arguments, trimmed, and the arguments around the file are kept
+        Assert.True(context.Silent);
+        Assert.Equal("report", context.Command);
+        Assert.Equal(["sbom file.json"], context.Arguments);
+        Assert.Equal("My Report Title", context.GetOption("--title"));
+        Assert.True(context.HasFlag("--third-party-only"));
+        Assert.Equal("supplier", context.GetOption("--group"));
+    }
+
+    /// <summary>
+    ///     Test that a response file can name another one, relative to the folder of the file that names it.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ResponseFile_Nested_ResolvesRelativeToContainingFile()
+    {
+        // Arrange: an outer file in a subfolder that names an inner file next to it
+        using var folder = new TestFolder();
+        Directory.CreateDirectory(folder.Combine("rsp"));
+        File.WriteAllLines(folder.Combine(Path.Join("rsp", "inner.rsp")), ["--title", "Inner"]);
+        File.WriteAllLines(folder.Combine(Path.Join("rsp", "outer.rsp")), ["report", "a.json", "@inner.rsp"]);
+
+        // Act: parse from a different current folder
+        using var context = Context.Create([$"@{folder.Combine(Path.Join("rsp", "outer.rsp"))}"]);
+
+        // Assert: the inner file was found and expanded in place
+        Assert.Equal("report", context.Command);
+        Assert.Equal("Inner", context.GetOption("--title"));
+    }
+
+    /// <summary>
+    ///     Test that a missing response file is an argument error that names the file.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ResponseFile_Missing_ThrowsArgumentException()
+    {
+        // Act: name a response file that does not exist
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(["@missing-response-file.rsp"]));
+
+        // Assert: the message names the file
+        Assert.Equal("Response file 'missing-response-file.rsp' was not found", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that a response file that names itself is stopped by the nesting limit.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ResponseFile_NamesItself_ThrowsArgumentException()
+    {
+        // Arrange: a response file that includes itself
+        using var folder = new TestFolder();
+        var responseFile = folder.Combine("loop.rsp");
+        File.WriteAllLines(responseFile, ["--silent", "@loop.rsp"]);
+
+        // Act: parse it
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create([$"@{responseFile}"]));
+
+        // Assert: the message says that it is nested too deeply
+        Assert.Contains("nested more than", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that @@ gives a literal argument that starts with @, and that a bare @ is an error.
+    /// </summary>
+    [Fact]
+    public void Context_Create_AtSignArguments_LiteralAndBare()
+    {
+        // Act: a literal @ value is not a response file
+        using var context = Context.Create(["report", "a.json", "--title", "@@home"]);
+
+        // Assert: the first @ is removed; a bare @ names no file
+        Assert.Equal("@home", context.GetOption("--title"));
+        Assert.Equal("@ requires a response file name", Assert.Throws<ArgumentException>(() => Context.Create(["@"])).Message);
+    }
+
+    /// <summary>
+    ///     Test that an error diagnostic is written as an error line and sets the exit code.
+    /// </summary>
+    [Fact]
+    public void Context_WriteDiagnostic_Error_WritesErrorLineAndSetsExitCode()
+    {
+        // Arrange: the error of loading a file that does not exist
+        using var folder = new TestFolder();
+        var diagnostic = Assert.Throws<SbomException>(() => SbomDocument.Load(folder.Combine("missing.json"))).Diagnostics[0];
+        var logFile = folder.Combine("context.log");
+
+        // Act: write it plainly and in the MSBuild format
+        using (var plain = Context.Create(["--silent", "--log", logFile]))
+        {
+            plain.WriteDiagnostic(diagnostic);
+            Assert.Equal(1, plain.ExitCode);
+        }
+
+        var plainLog = File.ReadAllText(logFile);
+        using (var msbuild = Context.Create(["--silent", "--msbuild-diagnostics", "--log", logFile]))
+        {
+            msbuild.WriteDiagnostic(diagnostic);
+            Assert.Equal(1, msbuild.ExitCode);
+        }
+
+        var msbuildLog = File.ReadAllText(logFile);
+
+        // Assert: the plain line starts with the severity, the MSBuild line with the origin, and both end with the location
+        Assert.StartsWith("error SBM1001: ", plainLog);
+        Assert.StartsWith("SbomMark : error SBM1001: ", msbuildLog);
+        Assert.Contains("missing.json", msbuildLog);
+    }
+
+    /// <summary>
+    ///     Test that a warning diagnostic leaves the exit code alone and can be directed to the error output.
+    /// </summary>
+    [Fact]
+    public void Context_WriteDiagnostic_Warning_KeepsExitCodeZeroAndHonorsErrorStream()
+    {
+        // Arrange: a generation result with a warning, from a package without a license
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, declareLicense: false);
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = fixture.Package,
+            Assets = [new SbomAssetsBinding { Path = fixture.Assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = GenerationFixture.Timestamp
+        });
+        var warning = result.Diagnostics.First(d => d.Severity == SbomSeverity.Warning);
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+            using var context = Context.Create([]);
+
+            // Act: write the warning to the output and then to the error output
+            context.WriteDiagnostic(warning);
+            var afterOutput = (outWriter.ToString(), errWriter.ToString());
+            context.WriteDiagnostic(warning, useErrorStream: true);
+
+            // Assert: the first went to the output, the second to the error output, and neither failed the run
+            Assert.StartsWith("warning SBM", afterOutput.Item1);
+            Assert.Equal(string.Empty, afterOutput.Item2);
+            Assert.StartsWith("warning SBM", errWriter.ToString());
+            Assert.Equal(afterOutput.Item1, outWriter.ToString());
+            Assert.Equal(0, context.ExitCode);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
         }
     }
 

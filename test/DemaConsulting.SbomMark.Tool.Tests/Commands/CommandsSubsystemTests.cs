@@ -1,0 +1,172 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
+
+/// <summary>
+///     Subsystem tests for the Commands subsystem: the generate and report commands run through
+///     <see cref="Program.Main"/>, which parses the arguments with the Cli subsystem and dispatches the command.
+/// </summary>
+[Collection("Sequential")]
+public class CommandsSubsystemTests
+{
+    /// <summary>
+    ///     Test that generate --nupkg writes the CycloneDX and the SPDX SBOM of the package.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_Nupkg_WritesBothFormats()
+    {
+        // Arrange: the fixture package and an output folder
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act: run the generate command
+        var exitCode = InProcessTool.Run(out var stdout, out var stderr, fixture.GenerateArguments(output));
+
+        // Assert: both files exist and load as their formats, and the run printed no banner and no error
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, stderr);
+        Assert.DoesNotContain("Copyright", stdout);
+        var cyclonedx = SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".cdx.json"));
+        var spdx = SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".spdx.json"));
+        Assert.Equal(SbomFormat.CycloneDx, cyclonedx.Format);
+        Assert.Equal(SbomFormat.Spdx, spdx.Format);
+        Assert.Equal("Fixture.Lib", cyclonedx.Subject?.Name);
+        Assert.Equal("Fixture.Lib", spdx.Subject?.Name);
+    }
+
+    /// <summary>
+    ///     Test that the global --depth option sets the level of the report's title and offsets the other headings.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Report_Depth_OffsetsHeadings()
+    {
+        // Arrange: a generated SBOM
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+        Assert.Equal(0, InProcessTool.Run(out _, out _, fixture.GenerateArguments(output)));
+        var sbom = Path.Join(output, GenerationFixture.BaseName + ".cdx.json");
+
+        // Act: report at depth 1 and at depth 3, to standard output
+        var depth1 = InProcessTool.Run(out var level1, out _, "report", sbom);
+        var depth3 = InProcessTool.Run(out var level3, out _, "report", sbom, "--depth", "3");
+
+        // Assert: every heading of the level-3 report is the same heading of the level-1 report, two levels down
+        Assert.Equal(0, depth1);
+        Assert.Equal(0, depth3);
+        Assert.StartsWith("# ", level1);
+        Assert.StartsWith("### ", level3);
+        var headings1 = level1.Split('\n').Where(line => line.StartsWith('#')).ToList();
+        var headings3 = level3.Split('\n').Where(line => line.StartsWith('#')).ToList();
+        Assert.Equal(headings1.Select(line => "##" + line), headings3);
+    }
+
+    /// <summary>
+    ///     Test that --notices writes the notices to the --output file instead of the dependency report.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Report_NoticesOption_WritesNotices()
+    {
+        // Arrange: a generated SBOM
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+        Assert.Equal(0, InProcessTool.Run(out _, out _, fixture.GenerateArguments(output)));
+        var sbom = Path.Join(output, GenerationFixture.BaseName + ".spdx.json");
+        var notices = folder.Combine("notices.md");
+        var report = folder.Combine("report.md");
+
+        // Act: write the notices and the report of the same SBOM
+        var noticesExit = InProcessTool.Run(out _, out _, "report", sbom, "--notices", "--output", notices);
+        var reportExit = InProcessTool.Run(out _, out _, "report", sbom, "--output", report);
+
+        // Assert: both files exist and differ, and the notices name a component of the SBOM
+        Assert.Equal(0, noticesExit);
+        Assert.Equal(0, reportExit);
+        Assert.NotEqual(File.ReadAllText(report), File.ReadAllText(notices));
+        Assert.Contains("Fixture.Dep", File.ReadAllText(notices));
+    }
+
+    /// <summary>
+    ///     Test that --msbuild-diagnostics prints each diagnostic as an MSBuild canonical line with its code, and that
+    ///     an error diagnostic gives exit code 1.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_MsbuildDiagnostics_PrintsCanonicalFormat()
+    {
+        // Arrange: a package whose nuspec declares no license (a warning) and an assets value without tfm= (an error)
+        using var folder = new TestFolder();
+        var withoutLicense = GenerationFixture.Create(folder.Path, declareLicense: false);
+        var warningFolder = folder.Combine("warning");
+        var errorFolder = folder.Combine("error");
+
+        // Act: run both with --msbuild-diagnostics
+        var warningExit = InProcessTool.Run(
+            out var warningOut,
+            out _,
+            withoutLicense.GenerateArguments(warningFolder, "--msbuild-diagnostics"));
+        var errorExit = InProcessTool.Run(
+            out _,
+            out var errorOut,
+            "generate", "--msbuild-diagnostics", "--nupkg", withoutLicense.Package, "--assets", withoutLicense.Assets,
+            "--output", errorFolder);
+
+        // Assert: the warning is an MSBuild warning line that leaves the exit code 0, the error an error line with 1
+        Assert.Equal(0, warningExit);
+        Assert.Matches(@"(?m)^SbomMark : warning SBM3010: .+$", warningOut);
+        Assert.Equal(1, errorExit);
+        Assert.Matches(@"(?m)^SbomMark : error SBM3002: .+$", errorOut);
+    }
+
+    /// <summary>
+    ///     Test that without --msbuild-diagnostics a diagnostic is a plain line with its severity and code.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_PlainDiagnostics_PrintsSeverityAndCode()
+    {
+        // Arrange: a package whose nuspec declares no license
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, declareLicense: false);
+
+        // Act: generate without the MSBuild format
+        var exitCode = InProcessTool.Run(out var stdout, out _, fixture.GenerateArguments(folder.Combine("out")));
+
+        // Assert: the line has no origin
+        Assert.Equal(0, exitCode);
+        Assert.Matches(@"(?m)^warning SBM3010: .+$", stdout);
+        Assert.DoesNotContain("SbomMark :", stdout);
+    }
+
+    /// <summary>
+    ///     Test that an unknown command is an error with exit code 1.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_UnknownCommand_Provided_ReturnsError()
+    {
+        // Act: run a command that does not exist
+        var exitCode = InProcessTool.Run(out _, out var stderr, "deploy");
+
+        // Assert: the error names the command
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: Unknown command 'deploy'", stderr);
+    }
+}

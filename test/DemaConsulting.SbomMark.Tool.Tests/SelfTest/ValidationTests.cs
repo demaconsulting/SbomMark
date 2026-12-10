@@ -74,6 +74,40 @@ public class ValidationTests
     }
 
     /// <summary>
+    ///     Test that Run includes the generation, determinism, and report tests and that they pass.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithSilentContext_PassesGenerationAndReportTests()
+    {
+        // Arrange: setup unique log file path to capture silent context output
+        var logFile = Path.Join(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.log");
+        try
+        {
+            int exitCode;
+            using (var context = Context.Create(["--silent", "--log", logFile]))
+            {
+                // Act: run validation, which generates SBOMs from a small package it builds in a temporary folder
+                Validation.Run(context);
+                exitCode = context.ExitCode;
+            }
+
+            // Assert: each of the new tests ran and passed
+            var logContent = File.ReadAllText(logFile);
+            Assert.Equal(0, exitCode);
+            Assert.Contains("✓ SbomMarkTool_GenerateBothFormats - Passed", logContent);
+            Assert.Contains("✓ SbomMarkTool_GenerateDeterminism - Passed", logContent);
+            Assert.Contains("✓ SbomMarkTool_ReportDependencies - Passed", logContent);
+        }
+        finally
+        {
+            if (File.Exists(logFile))
+            {
+                File.Delete(logFile);
+            }
+        }
+    }
+
+    /// <summary>
     ///     Test that every row of the validation information table has the same width.
     /// </summary>
     [Fact]

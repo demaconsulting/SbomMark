@@ -11,8 +11,8 @@ formats are written from the same content.
 
 A document keeps its origin [D21]: a loaded document reports its source format family and version and keeps its source
 identity when it is saved unchanged in the same family, and a revised one when it was modified or upgraded; a generated
-document has no source format. In PR 3 there is no public way to generate a document: generated documents are created
-through the internal constructor by the library's tests until `SbomGenerator` arrives in PR 5.
+document has no source format. `SbomGenerator.Generate` creates generated documents through the internal constructor
+(see *SbomGenerator Design*); the library's tests also create them from corpus models.
 
 The unit is in `SbomDocument.cs` (a public sealed class in the root namespace `DemaConsulting.SbomMark`).
 
@@ -135,9 +135,24 @@ The steps are:
 The document is first saved to a memory buffer, then the bytes are written to the file with one call, so a failed
 save does not leave a truncated file behind.
 
+**WriteDependencyReport**: Writes the Markdown dependency report of the document.
+
+- *Parameters*: `TextWriter writer` — receives the Markdown; `SbomReportOptions options`.
+- *Returns*: `void`.
+- *Preconditions*: Both arguments are not null; `options.Depth` is 1 to 6.
+- *Postconditions*: The report is written with LF line endings; the document and its model are not changed.
+
+The method checks its arguments and calls `MarkdownReporter.WriteDependencyReport` with the wrapped model (see
+*MarkdownReporter Design*). It does not canonicalize the model again, so it can run on a loaded or generated document.
+
+**WriteThirdPartyNotices**: Writes the version-free Markdown third-party notices of the document, in the same way, with
+an `SbomNoticesOptions` and `MarkdownReporter.WriteThirdPartyNotices`.
+
 #### Error Handling
 
-- `Load` and `Save` throw `ArgumentNullException` for a null path or stream.
+- `Load` and `Save` throw `ArgumentNullException` for a null path or stream; `WriteDependencyReport` and
+  `WriteThirdPartyNotices` throw it for a null writer or options, and `ArgumentOutOfRangeException` for a heading
+  depth outside 1 to 6 (nothing is written).
 - `Save` throws `ArgumentOutOfRangeException` (parameter `format`) for a value that is not `CycloneDx` or `Spdx`, as
   `FormatRegistry.GetWriter` reports it; nothing is written.
 - `Load(string)` throws `SbomException` with SBM1001 when the file does not exist.
@@ -164,11 +179,13 @@ Design*).
 - **Model** — `SbomModel`, `ModelOrdering.Canonicalize` and `SbomIdentity` (see *Model Design*).
 - **Formats** — `FormatDetector`, `FormatRegistry` (and through it the readers and writers) and `JsonOutput` (see
   *Formats Design*).
-- **.NET BCL** — `File`, `MemoryStream` and `System.Text.Json.JsonException`.
+- **Reporting** — `MarkdownReporter` for the report and the notices (see *Reporting Design*).
+- **.NET BCL** — `File`, `MemoryStream`, `TextWriter` and `System.Text.Json.JsonException`.
 
 #### Callers
 
-- **External callers** — users of the public API load, inspect and save documents. SbomMarkTool and SbomMarkMsbuild
-  do not call the unit yet; they adopt it in later PRs.
+- **External callers** — users of the public API load, inspect, save and report on documents. SbomMarkTool calls
+  `Load`, `Save` and the two report methods through its `generate` and `report` commands.
+- **SbomGenerator** — wraps each generated model in a document.
 - **Tests** — the core library tests create generated documents through the internal constructor and read the
   internal `Model` property.

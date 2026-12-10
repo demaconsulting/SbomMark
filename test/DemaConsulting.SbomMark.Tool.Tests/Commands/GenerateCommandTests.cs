@@ -1,0 +1,206 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Tool.Commands;
+
+namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
+
+/// <summary>
+///     Unit tests for the GenerateCommand class.
+/// </summary>
+public class GenerateCommandTests
+{
+    /// <summary>
+    ///     Test that --format spdx writes only the SPDX SBOM, named after the package.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_FormatSpdx_WritesOnlySpdx()
+    {
+        // Arrange: the fixture package and an output folder that does not exist yet
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act: generate only SPDX
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run, folder, out var log, fixture.GenerateArguments(output, "--format", "spdx"));
+
+        // Assert: the folder was created and holds only the SPDX file, which the command reports
+        Assert.Equal(0, exitCode);
+        var spdx = Path.Join(output, GenerationFixture.BaseName + ".spdx.json");
+        Assert.True(File.Exists(spdx));
+        Assert.False(File.Exists(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        Assert.Contains($"Wrote {spdx}", log);
+        Assert.Equal(SbomFormat.Spdx, SbomDocument.Load(spdx).Format);
+    }
+
+    /// <summary>
+    ///     Test that two runs with the same inputs and a fixed time stamp write identical files.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_FixedTimestamp_WritesIdenticalFiles()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var first = folder.Combine("first");
+        var second = folder.Combine("second");
+
+        // Act: generate twice
+        CommandRunner.Run(GenerateCommand.Run, folder, out _, fixture.GenerateArguments(first));
+        CommandRunner.Run(GenerateCommand.Run, folder, out _, fixture.GenerateArguments(second));
+
+        // Assert: both formats are byte-identical
+        foreach (var extension in new[] { ".cdx.json", ".spdx.json" })
+        {
+            var name = GenerationFixture.BaseName + extension;
+            Assert.Equal(File.ReadAllBytes(Path.Join(first, name)), File.ReadAllBytes(Path.Join(second, name)));
+        }
+    }
+
+    /// <summary>
+    ///     Test that an assets value without tfm= reaches the generator, which reports its error code.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_AssetsWithoutTfm_ReportsErrorAndWritesNothing()
+    {
+        // Arrange: the fixture package with an assets value that has no target framework
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act: generate
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate", "--nupkg", fixture.Package, "--assets", fixture.Assets, "--output", output);
+
+        // Assert: the error is reported with its code, the exit code is 1 and no file was written
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error SBM3002:", log);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a missing package is reported as an error diagnostic and no file is written.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_MissingPackage_ReportsErrorAndExitsOne()
+    {
+        // Arrange: a package path that does not exist
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act: generate from the missing package
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate", "--nupkg", folder.Combine("missing.nupkg"), "--assets", fixture.AssetsArgument, "--output", output);
+
+        // Assert: an error diagnostic with an SBM code, exit code 1 and no output folder
+        Assert.Equal(1, exitCode);
+        Assert.Matches(@"error SBM\d{4}:", log);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a diagnostic of the generator is written as a warning line and does not fail the run.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_PackageWithoutLicense_ReportsWarningAndSucceeds()
+    {
+        // Arrange: a package whose nuspec declares no license
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, declareLicense: false);
+        var output = folder.Combine("out");
+
+        // Act: generate
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run, folder, out var log, fixture.GenerateArguments(output, "--format", "cyclonedx"));
+
+        // Assert: the license warning is reported with its code, and the SBOM was written
+        Assert.Equal(0, exitCode);
+        Assert.Matches(@"warning SBM3010:", log);
+        Assert.True(File.Exists(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+    }
+
+    /// <summary>
+    ///     Test that generate without --nupkg is an argument error.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_MissingNupkgOption_ThrowsArgumentException()
+    {
+        // Arrange and act: run the command without a package
+        using var folder = new TestFolder();
+        var exception = Assert.Throws<ArgumentException>(
+            () => CommandRunner.Run(GenerateCommand.Run, folder, out _, "generate"));
+
+        // Assert: the message names the missing option
+        Assert.Equal("generate requires --nupkg <file>", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that an invalid value of --format, --build-dependencies or --assets is an argument error.
+    /// </summary>
+    /// <param name="option">The option name.</param>
+    /// <param name="value">The invalid value.</param>
+    /// <param name="expected">A fragment of the expected message.</param>
+    [Theory]
+    [InlineData("--format", "xml", "--format must be cyclonedx, spdx or all, not 'xml'")]
+    [InlineData("--build-dependencies", "maybe", "--build-dependencies must be include or exclude, not 'maybe'")]
+    [InlineData("--assets", "a.json;frameworks=net10.0", "--assets part 'frameworks=net10.0' must be")]
+    [InlineData("--assets", ";tfm=net10.0", "--assets requires a file path")]
+    public void GenerateCommand_Run_InvalidOptionValue_ThrowsArgumentException(string option, string value, string expected)
+    {
+        // Arrange and act: run the command with the invalid value
+        using var folder = new TestFolder();
+        var exception = Assert.Throws<ArgumentException>(() => CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, "generate", "--nupkg", "x.nupkg", option, value));
+
+        // Assert: the message names the option and the value
+        Assert.Contains(expected, exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that --assets takes several target frameworks and a runtime identifier, and that the option repeats.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_AssetsWithFrameworksAndRid_ReachesGenerator()
+    {
+        // Arrange: the fixture with two framework aliases and a runtime identifier that the file lacks
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+
+        // Act: bind net10.0 and a second framework with a runtime identifier
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate", "--nupkg", fixture.Package, "--output", folder.Combine("out"),
+            "--assets", $"{fixture.Assets};tfm=net10.0,net8.0;rid=linux-x64");
+
+        // Assert: the generator rejected the binding because the file has no such target, not the parser
+        Assert.Equal(1, exitCode);
+        Assert.Matches(@"error SBM\d{4}:", log);
+    }
+}

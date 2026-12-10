@@ -20,6 +20,7 @@
 
 using System.Reflection;
 using DemaConsulting.SbomMark.Tool.Cli;
+using DemaConsulting.SbomMark.Tool.Commands;
 using DemaConsulting.SbomMark.Tool.SelfTest;
 
 namespace DemaConsulting.SbomMark.Tool;
@@ -135,8 +136,10 @@ internal static class Program
     /// </summary>
     /// <param name="context">The context containing command line arguments and program state.</param>
     /// <remarks>
-    ///     Dispatch is priority-ordered: version check first, then help, then self-validation,
-    ///     then main tool logic. Only the highest-priority matching action is executed per invocation.
+    ///     Dispatch is priority-ordered: version check first, then help, then self-validation, then the
+    ///     command, then main tool logic. Only the highest-priority matching action is executed per invocation.
+    ///     The banner is printed for every action except the version query and a command, whose standard
+    ///     output may be a generated document.
     /// </remarks>
     public static void Run(Context context)
     {
@@ -147,8 +150,11 @@ internal static class Program
             return;
         }
 
-        // Print application banner
-        PrintBanner(context);
+        // Print the application banner; a command may write a document to standard output, so it prints none
+        if (context.Command == null || context.Help || context.Validate)
+        {
+            PrintBanner(context);
+        }
 
         // Priority 2: Help
         if (context.Help)
@@ -164,8 +170,37 @@ internal static class Program
             return;
         }
 
-        // Priority 4: Main tool functionality
+        // Priority 4: Commands
+        if (context.Command != null)
+        {
+            RunCommand(context);
+            return;
+        }
+
+        // Priority 5: Main tool functionality
         RunToolLogic(context);
+    }
+
+    /// <summary>
+    ///     Runs the command that the context names.
+    /// </summary>
+    /// <param name="context">The context containing command line arguments and program state.</param>
+    private static void RunCommand(Context context)
+    {
+        switch (context.Command)
+        {
+            case GenerateCommand.Name:
+                GenerateCommand.Run(context);
+                break;
+
+            case ReportCommand.Name:
+                ReportCommand.Run(context);
+                break;
+
+            default:
+                // The parser accepts only the commands above; this guards a command added to it but not here
+                throw new ArgumentException($"Unknown command '{context.Command}'");
+        }
     }
 
     /// <summary>
@@ -186,6 +221,8 @@ internal static class Program
     private static void PrintHelp(Context context)
     {
         context.WriteLine($"Usage: {HelpCommand.ToolName} [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} generate --nupkg <file> --assets <file>[;tfm=<tfm>] [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} report <sbom|nupkg> [--output <md>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
         context.WriteLine("");
         context.WriteLine("Options:");
@@ -196,6 +233,12 @@ internal static class Program
         context.WriteLine("  --results <file>           Write validation results to file (.trx or .xml)");
         context.WriteLine("  --depth <#>                Set heading depth for markdown output (default: 1)");
         context.WriteLine("  --log <file>               Write output to log file");
+        context.WriteLine("  --msbuild-diagnostics      Print diagnostics in the MSBuild canonical format");
+        context.WriteLine("  @<file>                    Read arguments from a response file, one per line");
+        context.WriteLine("");
+        context.WriteLine("Commands:");
+        context.WriteLine("  generate                   Write the CycloneDX and SPDX SBOMs of a .nupkg package");
+        context.WriteLine("  report                     Write the dependency report or the third-party notices");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }
@@ -204,13 +247,13 @@ internal static class Program
     ///     Runs the main tool logic.
     /// </summary>
     /// <remarks>
-    ///     Scaffold: the SBOM commands are not implemented yet, so the tool reports the version of the
-    ///     core library it uses and says so.
+    ///     Reached when no command, version, help, or validation was requested: the tool reports the version of
+    ///     the core library it uses and points to the commands.
     /// </remarks>
     /// <param name="context">The context containing command line arguments and program state.</param>
     private static void RunToolLogic(Context context)
     {
         context.WriteLine($"SbomMark core library version {SbomMarkLibrary.Version}");
-        context.WriteLine("SBOM generation is not implemented yet.");
+        context.WriteLine($"No command was given. Run '{HelpCommand.ToolName} help' for the commands and options.");
     }
 }

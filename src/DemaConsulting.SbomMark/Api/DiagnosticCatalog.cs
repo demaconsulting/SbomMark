@@ -74,6 +74,27 @@ internal static class DiagnosticCatalog
             ["SBM2018"] = (SbomSeverity.Warning,
                 "Component kinds that SPDX cannot represent were written as primaryPackagePurpose OTHER"),
 
+            // Generation (3xxx)
+            ["SBM3001"] = (SbomSeverity.Error, "The assets file is missing or is not a supported version"),
+            ["SBM3002"] = (SbomSeverity.Error,
+                "An assets file is not bound to a target framework, or the bound target is not in the file"),
+            ["SBM3003"] = (SbomSeverity.Warning, "Packages were not found in the local package folders"),
+            ["SBM3004"] = (SbomSeverity.Warning, "Licenses could not be resolved"),
+            ["SBM3005"] = (SbomSeverity.Info, "Licenses were mapped from known URLs"),
+            ["SBM3006"] = (SbomSeverity.Warning, "The supplier is missing or repeats the assembly name or package id"),
+            ["SBM3007"] = (SbomSeverity.Error, "The payload source is missing"),
+            ["SBM3008"] = (SbomSeverity.Warning, "The payload is empty"),
+            ["SBM3009"] = (SbomSeverity.Error, "The timestamp is invalid"),
+            ["SBM3010"] = (SbomSeverity.Warning, "The license of the package is not declared"),
+            ["SBM3011"] = (SbomSeverity.Error, "The namespace base is invalid"),
+            ["SBM3012"] = (SbomSeverity.Error, "A payload path is unsafe or differs from another only by case"),
+            ["SBM3013"] = (SbomSeverity.Info, "Build-only packages were left out of the SBOM"),
+            ["SBM3014"] = (SbomSeverity.Warning,
+                "The assets graph does not match the packed nuspec: restore is stale or the nuspec is hand-written"),
+            ["SBM3015"] = (SbomSeverity.Warning, "License file texts were not found"),
+            ["SBM3016"] = (SbomSeverity.Warning, "Shipped binaries cannot be attributed to a component"),
+            ["SBM3017"] = (SbomSeverity.Warning, "Components have no resolvable version"),
+
             // Internal (9xxx)
             ["SBM9001"] = (SbomSeverity.Error, "An internal error occurred"),
         };

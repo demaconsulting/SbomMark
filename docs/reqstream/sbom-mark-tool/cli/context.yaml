@@ -107,3 +107,47 @@ sections:
                 tests:
                   - Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException
                   - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
+
+              - id: SbomMarkTool-Context-Commands
+                title: >-
+                  The Context class shall recognize the generate and report commands and expose the command, its
+                  positional arguments and its options, accepting each option only for the command that defines it
+                  and rejecting an unknown command.
+                justification: |
+                  The commands have options of their own, such as --build-dependencies, which takes a value for one
+                  command and none for the other, so the parser must know the command before it reads an option.
+                tests:
+                  - Context_Create_GenerateCommand_ParsesOptions
+                  - Context_Create_ReportCommand_ParsesInputAndFlags
+                  - Context_Create_UnknownCommand_ThrowsArgumentException
+                  - Context_Create_CommandOptionOutsideItsCommand_ThrowsArgumentException
+                  - Context_Create_CommandOptionWithoutValue_ThrowsArgumentException
+                  - Context_Create_GenerateCommand_PositionalArgument_ThrowsArgumentException
+
+              - id: SbomMarkTool-Context-ResponseFiles
+                title: >-
+                  The Context class shall replace an argument that starts with @ by the arguments of the response file
+                  it names, one argument per line, with nested files, comments and a literal @@ escape, and reject a
+                  missing or endlessly nested file.
+                justification: |
+                  A response file passes any number of settings without command-line length limits or quoting rules,
+                  which the MSBuild extension needs; a missing or self-including file must fail instead of running
+                  with missing arguments.
+                tests:
+                  - Context_Create_ResponseFile_ExpandsArguments
+                  - Context_Create_ResponseFile_Nested_ResolvesRelativeToContainingFile
+                  - Context_Create_ResponseFile_Missing_ThrowsArgumentException
+                  - Context_Create_ResponseFile_NamesItself_ThrowsArgumentException
+                  - Context_Create_AtSignArguments_LiteralAndBare
+
+              - id: SbomMarkTool-Context-Diagnostics
+                title: >-
+                  The Context class shall write a diagnostic of an SBOM operation as a line with its severity and code,
+                  prefixed with the origin SbomMark in the MSBuild canonical format when requested, count an error
+                  diagnostic as an error, and write a warning to standard error on request.
+                justification: |
+                  The MSBuild extension logs lines of the canonical format as warnings and errors with their codes,
+                  and commands that write a document to standard output need their findings on standard error.
+                tests:
+                  - Context_WriteDiagnostic_Error_WritesErrorLineAndSetsExitCode
+                  - Context_WriteDiagnostic_Warning_KeepsExitCodeZeroAndHonorsErrorStream

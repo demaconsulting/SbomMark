@@ -3,7 +3,7 @@
 #
 # PURPOSE:
 # - Define requirements for the SbomMarkCore Api subsystem: the public surface through which callers load, save and
-#   inspect SBOMs, and the coded diagnostics that every operation reports
+#   inspect SBOMs, the generator that builds them, and the coded diagnostics that every operation reports
 # - Subsystem requirements describe the externally visible behavior of the subsystem; its units have their own files
 
 sections:
@@ -48,3 +48,15 @@ sections:
               - SbomMarkCore-SbomDocument-View
             tests:
               - ApiSubsystem_Components_CyclicDependencies_Exposed
+
+          - id: SbomMarkCore-Api-GeneratorInputsAreData
+            title: >-
+              The Api subsystem shall take only data as generator inputs (paths, streams, strings, bindings and
+              timestamps).
+            justification: |
+              Data-only inputs let the MSBuild extension, the tool and other embedding tools call the same generator
+              without sharing build-engine types, and make the generator testable from fixture files.
+            children:
+              - SbomMarkCore-SbomGenerator-Generate
+            tests:
+              - ApiSubsystem_Generate_FromFixtureFiles_Succeeds

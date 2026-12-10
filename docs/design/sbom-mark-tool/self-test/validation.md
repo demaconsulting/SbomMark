@@ -27,7 +27,8 @@ the minimum width of the value column of the information table.
   file has been written or an error has been recorded for an unsupported extension.
 
 Calls `PrintValidationHeader`, constructs a `TestResults` object named
-`"SbomMark Self-Validation"`, calls `RunVersionTest` and `RunHelpTest`, prints
+`"SbomMark Self-Validation"`, calls `RunVersionTest`, `RunHelpTest`, `RunGenerateTest`,
+`RunDeterminismTest` and `RunReportTest`, prints
 totals (using `WriteError` if any tests failed), and calls `WriteResultsFile` if
 `context.ResultsFile` is set.
 
@@ -70,6 +71,22 @@ Creates a `TemporaryDirectory`, constructs a log path with `Path.Join`,
 invokes `Program.Run` with `["--silent", "--log", logFile, "--help"]`, reads the log, and
 asserts the content contains both `"Usage:"` and `"Options:"`. Records pass or fail. Any
 exception is caught by a broad `catch (Exception)` and recorded via `HandleTestException`.
+
+**RunGenerateTest**, **RunDeterminismTest**, **RunReportTest**: Verify generation and reporting.
+
+- *Parameters*: `Context context`, `DemaConsulting.TestResults.TestResults testResults`.
+- *Returns*: `void`.
+
+Each calls `RunCheck`, which creates a `TemporaryDirectory`, passes its path to the check and records the
+outcome (`SbomMarkTool_GenerateBothFormats`, `SbomMarkTool_GenerateDeterminism`,
+`SbomMarkTool_ReportDependencies`). The checks write a small fixture with `CreateFixture`: a `.nupkg` with a
+nuspec, an assembly and a readme, a `project.assets.json` with one dependency, and the package folder of that
+dependency. They then run `Program.Run` with the `generate` and `report` commands (through `RunProgram`, a
+silent context): the first generates both formats and loads each file with `SbomDocument.Load` to check its
+format and subject; the second generates twice with a fixed time stamp and compares the bytes of both files; the
+third generates CycloneDX, writes the dependency report at depth 2 and checks that it starts with a level-2
+heading and names the dependency. A check returns `null` when it passes and the reason otherwise; an exception is
+recorded through `HandleTestException`.
 
 **WriteResultsFile**: Serializes `testResults` to `context.ResultsFile`.
 
@@ -125,7 +142,9 @@ the method returns without writing a file, causing `context.ExitCode` to return 
 #### Dependencies
 
 - **Context** — output channel for header lines, test result lines, and summary totals.
-- **Program** — `Program.Run` is called within each test runner to exercise the tool.
+- **Program** — `Program.Run` is called within each test runner to exercise the tool, including the `generate`
+  and `report` commands.
+- **SbomMarkCore** — `SbomDocument.Load` checks the files that the generation tests write.
 - **PathHelpers** — `CreateParentDirectory` creates the folder of the results file.
 - **TestResults** (OTS) — `TestResults`, `TestResult`, and `TestOutcome` types for accumulating and
   representing self-validation results, and `TrxSerializer` and `JUnitSerializer`

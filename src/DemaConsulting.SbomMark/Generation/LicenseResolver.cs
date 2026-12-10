@@ -1,0 +1,202 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Security.Cryptography;
+using System.Text;
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     The licenses of one package as resolved from its metadata.
+/// </summary>
+/// <param name="Declared">The declared (original) license.</param>
+/// <param name="Concluded">The concluded (distribution) license; NOASSERTION when no conclusion has a basis.</param>
+/// <param name="Provenance">The basis of the concluded license, or null.</param>
+internal sealed record LicenseResolution(LicenseValue Declared, LicenseValue Concluded, LicenseProvenance? Provenance);
+
+/// <summary>
+///     Resolves the license of a package from its nuspec (decisions D5 and D23): an expression or a
+///     <c>licenses.nuget.org</c> URL is declared, a curated URL is concluded with its provenance, a license file
+///     becomes a content-hashed <c>LicenseRef</c> with the actual text, and anything else is NOASSERTION.
+/// </summary>
+/// <remarks>
+///     Never uses the network. One resolver serves one generation run: it adds the extracted license texts to the
+///     model and the findings to the diagnostics. Not thread-safe.
+/// </remarks>
+/// <param name="model">The model that receives the extracted license texts.</param>
+/// <param name="diagnostics">The diagnostics that receive SBM1104, SBM3004, SBM3005 and SBM3015.</param>
+internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostics)
+{
+    /// <summary>
+    ///     The curated table of license URLs, by normalized URL (scheme, <c>www.</c> and a trailing slash,
+    ///     <c>.html</c> or <c>.txt</c> removed).
+    /// </summary>
+    private static readonly Dictionary<string, string> UrlTable = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["opensource.org/licenses/mit"] = "MIT",
+        ["opensource.org/license/mit"] = "MIT",
+        ["opensource.org/licenses/apache-2.0"] = "Apache-2.0",
+        ["opensource.org/license/apache-2.0"] = "Apache-2.0",
+        ["apache.org/licenses/license-2.0"] = "Apache-2.0",
+        ["opensource.org/licenses/bsd-2-clause"] = "BSD-2-Clause",
+        ["opensource.org/license/bsd-2-clause"] = "BSD-2-Clause",
+        ["opensource.org/licenses/bsd-3-clause"] = "BSD-3-Clause",
+        ["opensource.org/license/bsd-3-clause"] = "BSD-3-Clause",
+        ["opensource.org/licenses/isc"] = "ISC",
+        ["opensource.org/licenses/mpl-2.0"] = "MPL-2.0",
+        ["creativecommons.org/publicdomain/zero/1.0"] = "CC0-1.0",
+        ["unlicense.org"] = "Unlicense",
+    };
+
+    /// <summary>
+    ///     Resolves the license of a package.
+    /// </summary>
+    /// <param name="nuspec">The nuspec of the package, or null when it is not available.</param>
+    /// <param name="packageId">The package id, for the license reference and the messages.</param>
+    /// <param name="readLicenseFile">Reads the text of a package-relative license file, or returns null.</param>
+    /// <param name="concludeFromDeclared">True to copy the declared license to the concluded one (decision D23).</param>
+    /// <returns>The resolved licenses.</returns>
+    public LicenseResolution Resolve(
+        NuspecInfo? nuspec,
+        string packageId,
+        Func<string, string?> readLicenseFile,
+        bool concludeFromDeclared)
+    {
+        var declared = LicenseValue.NoAssertion;
+        var concluded = LicenseValue.NoAssertion;
+        LicenseProvenance? provenance = null;
+
+        if (nuspec is { LicenseType: "expression", License: { } expression })
+        {
+            if (LicenseValue.TryParse(expression, out var parsed, out _))
+            {
+                declared = parsed;
+            }
+            else
+            {
+                diagnostics.Add("SBM1104", packageId);
+            }
+        }
+        else if (nuspec is { LicenseType: "file", License: { } file })
+        {
+            declared = ResolveFile(packageId, file, readLicenseFile);
+        }
+        else if (nuspec?.LicenseUrl is { } url)
+        {
+            (declared, concluded, provenance) = ResolveUrl(packageId, url);
+        }
+        else if (nuspec != null)
+        {
+            diagnostics.Add("SBM3004", packageId);
+        }
+
+        if (!concluded.IsExpression && declared.IsExpression && concludeFromDeclared)
+        {
+            concluded = declared;
+            provenance = LicenseProvenance.DeclaredCopy;
+        }
+
+        return new LicenseResolution(declared, concluded, provenance);
+    }
+
+    /// <summary>
+    ///     Creates the license reference id of a license file text.
+    /// </summary>
+    /// <param name="packageId">The package id.</param>
+    /// <param name="text">The text with LF line endings.</param>
+    /// <returns><c>LicenseRef-sbommark-{sanitized id}-{first 12 hex of the SHA-256 of the text}</c>.</returns>
+    internal static string LicenseRefId(string packageId, string text)
+    {
+        var sanitized = new string(packageId.Select(c => char.IsLetterOrDigit(c) && c < 128 || c == '.' ? c : '-').ToArray());
+        using var sha = SHA256.Create();
+        var hash = ContentHashes.ToHex(sha.ComputeHash(Encoding.UTF8.GetBytes(text)));
+        return "LicenseRef-sbommark-" + sanitized + "-" + hash.Substring(0, 12);
+    }
+
+    /// <summary>
+    ///     Resolves a license file.
+    /// </summary>
+    /// <param name="packageId">The package id.</param>
+    /// <param name="file">The package-relative file path.</param>
+    /// <param name="readLicenseFile">Reads the file text.</param>
+    /// <returns>The declared license.</returns>
+    private LicenseValue ResolveFile(string packageId, string file, Func<string, string?> readLicenseFile)
+    {
+        var text = readLicenseFile(file);
+        if (text is null || text.Trim().Length == 0)
+        {
+            diagnostics.Add("SBM3015", packageId);
+            return LicenseValue.NoAssertion;
+        }
+
+        var id = LicenseRefId(packageId, text);
+        model.ExtractedLicenses[id] = new ExtractedLicense { Id = id, Name = "License of " + packageId, Text = text };
+        return LicenseValue.Parse(id);
+    }
+
+    /// <summary>
+    ///     Resolves the deprecated license URL.
+    /// </summary>
+    /// <param name="packageId">The package id.</param>
+    /// <param name="url">The URL.</param>
+    /// <returns>The declared and concluded licenses and the provenance.</returns>
+    private (LicenseValue Declared, LicenseValue Concluded, LicenseProvenance? Provenance) ResolveUrl(
+        string packageId,
+        string url)
+    {
+        var normalized = url.Trim();
+        var scheme = normalized.IndexOf("://", StringComparison.Ordinal);
+        if (scheme >= 0)
+        {
+            normalized = normalized.Substring(scheme + 3);
+        }
+
+        if (normalized.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+        {
+            normalized = normalized.Substring(4);
+        }
+
+        // NuGet's own encoding of an author-declared expression is a declaration
+        const string nugetPrefix = "licenses.nuget.org/";
+        if (normalized.StartsWith(nugetPrefix, StringComparison.OrdinalIgnoreCase) &&
+            LicenseValue.TryParse(Uri.UnescapeDataString(normalized.Substring(nugetPrefix.Length)), out var declared, out _) &&
+            declared.IsExpression)
+        {
+            return (declared, LicenseValue.NoAssertion, null);
+        }
+
+        normalized = normalized.TrimEnd('/');
+        var suffix = Array.Find(new[] { ".html", ".txt" }, s => normalized.EndsWith(s, StringComparison.OrdinalIgnoreCase));
+        if (suffix != null)
+        {
+            normalized = normalized.Substring(0, normalized.Length - suffix.Length);
+        }
+
+        if (UrlTable.TryGetValue(normalized, out var identifier))
+        {
+            diagnostics.Add("SBM3005", packageId + " (" + url + ")");
+            return (LicenseValue.NoAssertion, LicenseValue.Parse(identifier), LicenseProvenance.UrlTable);
+        }
+
+        diagnostics.Add("SBM3004", packageId);
+        return (LicenseValue.NoAssertion, LicenseValue.NoAssertion, null);
+    }
+}

@@ -60,3 +60,14 @@ sections:
                   surface output configuration errors automatically.
                 tests:
                   - Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile
+
+              - id: SbomMarkTool-Validation-Generation
+                title: >-
+                  The Validation class shall run tests that generate both SBOM formats from a small package that it
+                  builds in a temporary folder, generate twice with a fixed time stamp and compare the files, and
+                  write the dependency report of the result.
+                justification: |
+                  Tool qualification evidence must exercise generation, determinism and reporting, which are what the
+                  tool is used for, without needing input files from the user.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesGenerationAndReportTests

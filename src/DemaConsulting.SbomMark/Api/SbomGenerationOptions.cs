@@ -1,0 +1,113 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+namespace DemaConsulting.SbomMark;
+
+/// <summary>
+///     The inputs of <see cref="SbomGenerator.Generate"/>: data only (paths, strings, bindings and timestamps), so
+///     that the MSBuild extension, the tool and other embedders call the same generator.
+/// </summary>
+/// <remarks>
+///     The members are <c>init</c>-only. The package identity always comes from the nuspec inside the package
+///     (decision D10), so there is no name or version option.
+/// </remarks>
+public sealed class SbomGenerationOptions
+{
+    /// <summary>
+    ///     Gets the path of the produced <c>.nupkg</c>. Required.
+    /// </summary>
+    public string? PackagePath { get; init; }
+
+    /// <summary>
+    ///     Gets the kind of the subject: <c>library</c> (the default), <c>application</c>, <c>framework</c>,
+    ///     <c>container</c>, <c>file</c> or <c>other</c>, in any letter case.
+    /// </summary>
+    public string? SubjectKind { get; init; }
+
+    /// <summary>
+    ///     Gets the supplier of the subject, or null to take the authors of the nuspec.
+    /// </summary>
+    public string? Supplier { get; init; }
+
+    /// <summary>
+    ///     Gets the name of the SBOM author organization (the BSI SBOM creator), or null to use the supplier.
+    /// </summary>
+    public string? Author { get; init; }
+
+    /// <summary>
+    ///     Gets the URL of the SBOM author, or null to use the project or repository URL.
+    /// </summary>
+    public string? AuthorUrl { get; init; }
+
+    /// <summary>
+    ///     Gets the email of the SBOM author, or null.
+    /// </summary>
+    public string? AuthorEmail { get; init; }
+
+    /// <summary>
+    ///     Gets the URL of the manufacturer of the subject (the BSI component creator), or null to use the project
+    ///     or repository URL.
+    /// </summary>
+    public string? ManufacturerUrl { get; init; }
+
+    /// <summary>
+    ///     Gets the assets files with their target framework bindings. At least one is required.
+    /// </summary>
+    public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the package ids of the projects that are published as packages in the same release. A bundled project
+    ///     reference with one of these ids keeps its real package identity (decision D28); any other bundled project
+    ///     is a first-party component without a NuGet purl.
+    /// </summary>
+    public IReadOnlyList<string> PublishedProjects { get; init; } = [];
+
+    /// <summary>
+    ///     Gets whether build-time and development-only packages are recorded (decision D6). The default is true.
+    /// </summary>
+    public bool IncludeBuildDependencies { get; init; } = true;
+
+    /// <summary>
+    ///     Gets whether the declared license of a third-party package is copied to its concluded license, with the
+    ///     provenance <c>declared-copy</c> (decision D23).
+    /// </summary>
+    public bool ConcludeFromDeclared { get; init; }
+
+    /// <summary>
+    ///     Gets the explicit SBOM timestamp (an ISO 8601 date or time, or epoch seconds), or null.
+    /// </summary>
+    public string? Timestamp { get; init; }
+
+    /// <summary>
+    ///     Gets the value of NuGet's <c>DeterministicTimestamp</c>, used when <see cref="Timestamp"/> is not set. The
+    ///     values <c>true</c> and <c>false</c> are ignored (decision D7).
+    /// </summary>
+    public string? DeterministicTimestamp { get; init; }
+
+    /// <summary>
+    ///     Gets the base address of the SPDX document namespace, or null for the default (decision D8).
+    /// </summary>
+    public string? NamespaceBase { get; init; }
+
+    /// <summary>
+    ///     Gets whether random identifiers replace the derived serial number and namespace (decision D8).
+    /// </summary>
+    public bool RandomIdentity { get; init; }
+}

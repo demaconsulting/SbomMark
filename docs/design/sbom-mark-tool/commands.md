@@ -8,31 +8,46 @@ The `Commands` subsystem holds the SBOM commands of the tool: `generate`, `check
 (`decorate`, `merge` and `diff` are later). Each command parses its options from the `Context`, calls the public API
 of SbomMarkCore, writes its results and reports the diagnostics that the API returns. A command contains no SBOM logic
 of its own, so the MSBuild extension, the tool and other embedders get the same behavior from one engine. The
-subsystem is designed here and implemented from PR 5 to PR 9 (see the roadmap).
+subsystem is implemented from PR 5 to PR 9 (see the roadmap); `generate` (for a `.nupkg`) and `report` exist.
 
-The planned units are `GenerateCommand` (PR 5; `--embed`, `--embed-notices` and the report files in PR 6; folder and
-project in PR 9), `ReportCommand` (PR 5), `CheckCommand` (PR 8), `VerifyCommand` (PR 9) and `ExtractCommand` (PR 9).
-Until the commands are implemented, their
-design is documented here and the units get their own design files in the implementing PRs.
+The subsystem contains two units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5) and
+`ReportCommand` (`report`, PR 5), which have their own design files. Planned are `CheckCommand` (PR 8),
+`VerifyCommand` (PR 9) and `ExtractCommand` (PR 9), and the later stages of `generate` (`--embed`, `--embed-notices`
+and the report files in PR 6; folder and project in PR 9). Until they are implemented, their design is documented
+here and the units get their own design files in the implementing PRs.
 
 ### Interfaces
 
 **Global options** (from the template): `-v|--version`, `-?|-h|--help`, `help [topic]`, `--silent`, `--log`,
-`--validate`, `--results` (with the alias `--result`), `--depth`, and `@rsp` response files. Exit codes follow
-decision D18: 0 pass, 1 error or failed gate, 2 unknown help topic.
+`--validate`, `--results` (with the alias `--result`), `--depth`, and `@rsp` response files, plus
+`--msbuild-diagnostics`. Exit codes follow decision D18: 0 pass, 1 error or failed gate, 2 unknown help topic.
+The command is the first argument after any global option; a command option is valid only for its command.
+Response files are expanded by `Context.Create`: one argument per line, `#` comments, nested files, `@@` for a
+literal `@`.
+
+**Diagnostics**: a diagnostic is printed as `{severity} {code}: {message}` (the location in parentheses after the
+message), and with `--msbuild-diagnostics` as the MSBuild canonical line `SbomMark : {severity} {code}: {message}`,
+where the severity is `error`, `warning` or `info`. MSBuild logs the first two with their codes and `info` as a
+message. `generate` prints them to standard output, and `report` to standard error, so that its standard output
+holds only the Markdown. A command prints no banner.
 
 **generate**: writes the SBOMs for a `.nupkg`, a folder or a restored project.
 
 - *Synopsis*: `sbommark generate (--nupkg <file> | --folder <dir> | --project <csproj>)`, with the options
   `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`,
-  `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--decoration <file>` with `--var k=v`
-  (repeatable), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`, `--namespace-base`,
+  `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable),
+  `--decoration <file>` with `--var k=v`
+  (repeatable), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`,
+  `--deterministic-timestamp`, `--namespace-base`,
   `--random-identity`, `--build-dependencies include|exclude` (default `include`, decision D6),
   `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
   `--notices-file <md>` (these write the dependency report and the notices from the generated SBOM; the report options
   of `report` below also apply, as `--report-*` options) and `--msbuild-diagnostics`.
-- *Stages*: `--nupkg` with loose files in PR 5, `--embed`, `--embed-notices`, `--report-file` and `--notices-file` in
-  PR 6, `--decoration` in PR 7, `--folder` and `--project` in PR 9.
+- *Stages*: `--nupkg` with loose files in PR 5 (implemented), `--embed`, `--embed-notices`, `--report-file` and
+  `--notices-file` in PR 6, `--decoration` in PR 7, `--folder` and `--project` in PR 9. Until a stage is
+  implemented its options are rejected as unsupported arguments.
+- *Output*: `{output}/{package file name without .nupkg}.cdx.json` and `.spdx.json`; the default `--output` is the
+  current folder. See *GenerateCommand*.
 
 **extract**: writes the embedded SBOMs of a final, possibly signed, package as standalone files.
 
