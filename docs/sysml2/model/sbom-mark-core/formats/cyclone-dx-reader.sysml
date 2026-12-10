@@ -10,7 +10,7 @@ package SbomMarkCore_CycloneDxReader {
     private import SbomMarkCore_FormatShared::*;
 
     part def CycloneDxReader {
-        doc /* Reads CycloneDX 1.4 to 1.6 JSON into the neutral model and counts the data the model cannot represent. */
+        doc /* Reads CycloneDX 1.4 to 1.7 JSON into the neutral model and counts the data the model cannot represent. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Formats/CycloneDxReader.cs");

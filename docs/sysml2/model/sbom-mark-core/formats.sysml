@@ -12,7 +12,7 @@ package SbomMarkCore_FormatsSubsystem {
     private import SoftwareItemMetadata::*;
 
     part def FormatsSubsystem {
-        doc /* The SBOM file formats: format detection, the registry of the format adapters, the CycloneDX 1.6 and SPDX 2.3 writers, the CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3 readers, SbomMark's own CycloneDX and SPDX JSON data types (decision D29), the shared helpers of the readers, writers and models, and the byte normalization. */
+        doc /* The SBOM file formats: format detection, the registry of the format adapters, the CycloneDX 1.6 and SPDX 2.3 writers, the CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 readers, SbomMark's own CycloneDX and SPDX JSON data types (decision D29), the shared helpers of the readers, writers and models, and the byte normalization. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Formats/FormatsSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Formats/FormatsTestSupport.cs");
