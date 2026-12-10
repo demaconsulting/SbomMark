@@ -146,3 +146,13 @@ DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedName.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedVersion.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.ExpectedVersion.init -> void
 static DemaConsulting.SbomMark.NupkgSbom.Embed(string! packagePath, DemaConsulting.SbomMark.SbomDocument! document, DemaConsulting.SbomMark.SbomEmbedOptions! options) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.PayloadDirectory.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.PayloadDirectory.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectName.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectName.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectVersion.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.SubjectVersion.init -> void
+static DemaConsulting.SbomMark.NupkgSbom.ReadEmbedded(string! packagePath) -> DemaConsulting.SbomMark.SbomDocument?
+static DemaConsulting.SbomMark.NupkgSbom.Verify(string! packagePath) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+static DemaConsulting.SbomMark.NupkgSbom.Verify(string! packagePath, DemaConsulting.SbomMark.SbomDocument! document) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+static DemaConsulting.SbomMark.NupkgSbom.Extract(string! packagePath, string! outputDirectory, System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomFormat>! formats) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!

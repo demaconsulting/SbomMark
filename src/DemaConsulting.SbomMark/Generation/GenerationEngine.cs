@@ -194,7 +194,7 @@ internal sealed class GenerationEngine
     /// <param name="text">The kind text, or null for a library.</param>
     /// <returns>The component kind.</returns>
     /// <exception cref="ArgumentException">Thrown when the kind is not known.</exception>
-    private static ComponentKind ParseKind(string? text)
+    internal static ComponentKind ParseKind(string? text)
     {
         if (text is null || text.Trim().Length == 0)
         {
@@ -236,7 +236,7 @@ internal sealed class GenerationEngine
             _diagnostics.Add("SBM3002", binding.Path + " (no target framework)");
         }
 
-        return ResolveTimestamp();
+        return ResolveTimestamp(_options, _diagnostics);
     }
 
     /// <summary>
@@ -244,7 +244,7 @@ internal sealed class GenerationEngine
     /// </summary>
     /// <param name="text">The base.</param>
     /// <returns>True when the base is valid.</returns>
-    private static bool IsValidNamespaceBase(string text) =>
+    internal static bool IsValidNamespaceBase(string text) =>
         Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) &&
         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
         text.IndexOf('?') < 0 &&
@@ -253,20 +253,22 @@ internal sealed class GenerationEngine
     /// <summary>
     ///     Chooses the timestamp by the precedence of decision D7.
     /// </summary>
+    /// <param name="options">The generation options.</param>
+    /// <param name="diagnostics">Receives SBM3009 when a value is invalid.</param>
     /// <returns>The timestamp, in whole seconds UTC.</returns>
-    private DateTimeOffset ResolveTimestamp()
+    internal static DateTimeOffset ResolveTimestamp(SbomGenerationOptions options, DiagnosticList diagnostics)
     {
         string? text = null;
         var source = string.Empty;
-        if (!string.IsNullOrWhiteSpace(_options.Timestamp))
+        if (!string.IsNullOrWhiteSpace(options.Timestamp))
         {
-            text = _options.Timestamp;
+            text = options.Timestamp;
             source = "Timestamp";
         }
-        else if (!string.IsNullOrWhiteSpace(_options.DeterministicTimestamp) &&
-                 !bool.TryParse(_options.DeterministicTimestamp, out _))
+        else if (!string.IsNullOrWhiteSpace(options.DeterministicTimestamp) &&
+                 !bool.TryParse(options.DeterministicTimestamp, out _))
         {
-            text = _options.DeterministicTimestamp;
+            text = options.DeterministicTimestamp;
             source = "DeterministicTimestamp";
         }
         else if (Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH") is { Length: > 0 } epoch)
@@ -298,7 +300,7 @@ internal sealed class GenerationEngine
             return Truncate(parsed);
         }
 
-        _diagnostics.Add("SBM3009", source + " '" + text + "'");
+        diagnostics.Add("SBM3009", source + " '" + text + "'");
         return DateTimeOffset.FromUnixTimeSeconds(0);
     }
 
@@ -982,7 +984,7 @@ internal sealed class GenerationEngine
     /// </summary>
     /// <param name="value">The value.</param>
     /// <returns>The trimmed value, or null.</returns>
-    private static string? Clean(string? value) => value?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
+    internal static string? Clean(string? value) => value?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
 
     /// <summary>
     ///     Copies a party.

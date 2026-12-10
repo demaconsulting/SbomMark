@@ -151,7 +151,7 @@ internal static class PayloadReader
     /// </summary>
     /// <param name="name">The entry name.</param>
     /// <returns>True when the entry is packer bookkeeping and not payload.</returns>
-    private static bool IsExcluded(string name) =>
+    internal static bool IsExcluded(string name) =>
         string.Equals(name, "[Content_Types].xml", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(name, ".signature.p7s", StringComparison.OrdinalIgnoreCase) ||
         name.StartsWith("_rels/", StringComparison.OrdinalIgnoreCase) ||

@@ -23,7 +23,7 @@ using DemaConsulting.SbomMark.Packaging;
 namespace DemaConsulting.SbomMark;
 
 /// <summary>
-///     Moves SBOMs into NuGet packages (the Packaging subsystem).
+///     Moves SBOMs into NuGet packages and reads, verifies and extracts them (the Packaging subsystem).
 /// </summary>
 /// <remarks>
 ///     Stateless and thread-safe; concurrent calls for the same package fail with SBM5009 instead of corrupting it.
@@ -67,5 +67,101 @@ public static class NupkgSbom
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(options);
         return NupkgEmbedder.Embed(packagePath, document, options);
+    }
+
+    /// <summary>
+    ///     Reads the SBOM that a package embeds.
+    /// </summary>
+    /// <param name="packagePath">The path of the <c>.nupkg</c> package.</param>
+    /// <returns>
+    ///     The CycloneDX SBOM of the package, else its SPDX SBOM, else another SBOM of its <c>_manifest/</c> folder; null
+    ///     when the package embeds none.
+    /// </returns>
+    /// <remarks>The package is only read, so a signed package works.</remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the path is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the path is empty.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM3007 when the package is missing or is not a zip archive, or with SBM1002 to SBM1004 when the
+    ///     embedded SBOM is invalid.
+    /// </exception>
+    public static SbomDocument? ReadEmbedded(string packagePath)
+    {
+        ArgumentNullException.ThrowIfNull(packagePath);
+        return NupkgVerifier.ReadEmbedded(packagePath);
+    }
+
+    /// <summary>
+    ///     Checks that the SBOMs of a package still describe its payload.
+    /// </summary>
+    /// <param name="packagePath">The path of the <c>.nupkg</c> package.</param>
+    /// <returns>
+    ///     The findings: SBM6001 when the package embeds no SBOM, SBM6002 for a file whose hash differs, SBM6003 for a
+    ///     payload file that the SBOM does not list, SBM6004 for a listed file that the package does not contain, and
+    ///     SBM6005 when the embedded CycloneDX and SPDX SBOMs disagree; each aggregates its files. The payload findings
+    ///     SBM3008 and SBM3012 can appear too. An empty list means that the SBOMs describe the package.
+    /// </returns>
+    /// <remarks>
+    ///     The payload is every entry except the OPC parts, the signature and <c>_manifest/**</c>. The package is only
+    ///     read, so a signed package works.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the path is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the path is empty.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM3007 when the package is missing or is not a zip archive, or with SBM1002 to SBM1004 when an
+    ///     embedded SBOM is invalid.
+    /// </exception>
+    public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath)
+    {
+        ArgumentNullException.ThrowIfNull(packagePath);
+        return NupkgVerifier.Verify(packagePath);
+    }
+
+    /// <summary>
+    ///     Checks that an SBOM that the caller supplies describes the payload of a package.
+    /// </summary>
+    /// <param name="packagePath">The path of the <c>.nupkg</c> package.</param>
+    /// <param name="document">The SBOM to check the payload against, for example a sidecar file.</param>
+    /// <returns>The findings SBM6002 to SBM6004, as for <see cref="Verify(string)"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the path is empty.</exception>
+    /// <exception cref="SbomException">Thrown with SBM3007 when the package is missing or is not a zip archive.</exception>
+    public static IReadOnlyList<SbomDiagnostic> Verify(string packagePath, SbomDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(packagePath);
+        ArgumentNullException.ThrowIfNull(document);
+        return NupkgVerifier.Verify(packagePath, document);
+    }
+
+    /// <summary>
+    ///     Writes the embedded SBOMs of a final package as standalone files that carry the hash of the package.
+    /// </summary>
+    /// <param name="packagePath">The path of the <c>.nupkg</c> package.</param>
+    /// <param name="outputDirectory">The folder that receives the files; it is created when it does not exist.</param>
+    /// <param name="formats">The formats to write; the list must not be empty.</param>
+    /// <returns>The diagnostics of the writers.</returns>
+    /// <remarks>
+    ///     <para>
+    ///         The files are named like the package, with the extension <c>.cdx.json</c> or <c>.spdx.json</c>. Each
+    ///         holds the SHA-512 of the package as the hash of the subject (the BSI deployable-component hash) and is a
+    ///         revision of the embedded SBOM: a CycloneDX document keeps its serial number and increments its version,
+    ///         and an SPDX document gets a new namespace.
+    ///     </para>
+    ///     <para>The package is only read, so a signed package works: extract after signing.</para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the path or the folder is empty or the list of formats is empty.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM3007 when the package is missing or is not a zip archive, with SBM6001 when it embeds no SBOM
+    ///     of a requested format, or with SBM1002 to SBM1004 when an embedded SBOM is invalid. No file is written then.
+    /// </exception>
+    public static IReadOnlyList<SbomDiagnostic> Extract(
+        string packagePath,
+        string outputDirectory,
+        IReadOnlyList<SbomFormat> formats)
+    {
+        ArgumentNullException.ThrowIfNull(packagePath);
+        ArgumentNullException.ThrowIfNull(outputDirectory);
+        ArgumentNullException.ThrowIfNull(formats);
+        return NupkgExtractor.Extract(packagePath, outputDirectory, formats);
     }
 }

@@ -1,0 +1,550 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     Builds the neutral model of a folder of files, such as a publish folder: every file is hashed and the components
+///     come from the <c>*.deps.json</c> files of the folder.
+/// </summary>
+/// <remarks>
+///     One instance serves one run and is not thread-safe. The engine never uses the network and reads only the folder
+///     that it is given. Links in the folder are neither followed nor listed (SBM3020). The model that it returns is
+///     complete but not yet canonicalized: the document that wraps it puts it in canonical order.
+/// </remarks>
+internal sealed class FolderEngine
+{
+    /// <summary>
+    ///     The options of the run.
+    /// </summary>
+    private readonly SbomGenerationOptions _options;
+
+    /// <summary>
+    ///     The diagnostics of the run.
+    /// </summary>
+    private readonly DiagnosticList _diagnostics = new();
+
+    /// <summary>
+    ///     The model that the run builds.
+    /// </summary>
+    private readonly SbomModel _model = new();
+
+    /// <summary>
+    ///     The relationships already added, to keep each edge once.
+    /// </summary>
+    private readonly HashSet<string> _edges = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The names of the assemblies of the folder's own projects, without regard to case.
+    /// </summary>
+    private readonly HashSet<string> _ownNames = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     The component that owns each claimed file, by folder-relative path.
+    /// </summary>
+    private readonly Dictionary<string, Component> _owners = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     The files of the folder.
+    /// </summary>
+    private readonly List<(string Path, ContentHashes Hashes, ContentClass Content)> _files = [];
+
+    /// <summary>
+    ///     The subject component.
+    /// </summary>
+    private Component _subject = new();
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FolderEngine"/> class.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    private FolderEngine(SbomGenerationOptions options)
+    {
+        _options = options;
+    }
+
+    /// <summary>
+    ///     Generates the model of a folder.
+    /// </summary>
+    /// <param name="options">The generation options, with <see cref="SbomGenerationOptions.PayloadDirectory"/> set.</param>
+    /// <returns>The model and the warnings of the run.</returns>
+    /// <exception cref="ArgumentException">Thrown when the subject kind is not known.</exception>
+    /// <exception cref="SbomException">Thrown with the error diagnostics when an input is missing or invalid.</exception>
+    public static (SbomModel Model, IReadOnlyList<SbomDiagnostic> Diagnostics) Run(SbomGenerationOptions options)
+    {
+        var engine = new FolderEngine(options);
+        engine.Execute();
+        return (engine._model, engine._diagnostics.ToList());
+    }
+
+    /// <summary>
+    ///     Runs the pipeline.
+    /// </summary>
+    private void Execute()
+    {
+        var kind = string.IsNullOrWhiteSpace(_options.SubjectKind)
+            ? ComponentKind.Application
+            : GenerationEngine.ParseKind(_options.SubjectKind);
+        var (name, version, timestamp) = ValidateInputs();
+        ThrowIfErrors();
+
+        var root = new DirectoryInfo(_options.PayloadDirectory!);
+        ReadFiles(root);
+        ThrowIfErrors();
+        if (_files.Count == 0)
+        {
+            _diagnostics.Add("SBM3008", root.Name);
+        }
+
+        _subject = CreateSubject(name!, version!, kind);
+        _model.Components[_subject.Key] = _subject;
+        _model.DescribedKeys.Add(_subject.Key);
+        _ownNames.Add(name!);
+        CreateCreationInfo(timestamp);
+        var read = AddDependencies(root);
+        _subject.DependencyCompleteness = read ? Completeness.Complete : Completeness.Unknown;
+        AddFiles();
+        AttributeBinaries();
+        _model.ArtifactType = ArtifactType.Folder;
+        _model.NamespaceBase = GenerationEngine.Clean(_options.NamespaceBase);
+        _model.RandomIdentity = _options.RandomIdentity;
+        _model.Timestamp = timestamp;
+        ReportUnresolvedVersions();
+    }
+
+    /// <summary>
+    ///     Validates the inputs that the engine needs before it reads the folder.
+    /// </summary>
+    /// <returns>The subject name and version, and the timestamp.</returns>
+    private (string? Name, string? Version, DateTimeOffset Timestamp) ValidateInputs()
+    {
+        if (!string.IsNullOrWhiteSpace(_options.PackagePath))
+        {
+            _diagnostics.Add("SBM3007", "set either PackagePath or PayloadDirectory, not both");
+        }
+
+        if (string.IsNullOrWhiteSpace(_options.PayloadDirectory) || !Directory.Exists(_options.PayloadDirectory))
+        {
+            _diagnostics.Add("SBM3007", _options.PayloadDirectory ?? "(no payload directory)");
+        }
+
+        var name = GenerationEngine.Clean(_options.SubjectName);
+        var version = GenerationEngine.Clean(_options.SubjectVersion);
+        if (name == null || version == null)
+        {
+            _diagnostics.Add("SBM3007", "a folder needs a subject name and a subject version");
+        }
+
+        if (GenerationEngine.Clean(_options.NamespaceBase) is { } namespaceBase &&
+            !GenerationEngine.IsValidNamespaceBase(namespaceBase))
+        {
+            _diagnostics.Add("SBM3011", _options.NamespaceBase);
+        }
+
+        return (name, version == null ? null : NuGetVersion.Normalize(version),
+            GenerationEngine.ResolveTimestamp(_options, _diagnostics));
+    }
+
+    /// <summary>
+    ///     Throws the error diagnostics collected so far, if any.
+    /// </summary>
+    /// <exception cref="SbomException">Thrown when an error diagnostic was added.</exception>
+    private void ThrowIfErrors()
+    {
+        var errors = _diagnostics.ToList().Where(d => d.Severity == SbomSeverity.Error).ToList();
+        if (errors.Count > 0)
+        {
+            throw new SbomException(errors, null);
+        }
+    }
+
+    /// <summary>
+    ///     Reads, hashes and classifies every file of the folder.
+    /// </summary>
+    /// <param name="root">The folder.</param>
+    private void ReadFiles(DirectoryInfo root)
+    {
+        var found = new List<(string Path, string FullName)>();
+        EnumerateFiles(root, string.Empty, found);
+
+        // Names that differ only by case extract ambiguously on a case-insensitive file system
+        var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, fullName) in found)
+        {
+            if (seen.TryGetValue(path, out var existing))
+            {
+                _diagnostics.Add("SBM3012", existing + " / " + path);
+                continue;
+            }
+
+            seen[path] = path;
+            using var stream = new FileStream(fullName, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var head = new byte[ContentSniffer.HeadLength];
+            var length = 0;
+            int read;
+            while (length < head.Length && (read = stream.Read(head, length, head.Length - length)) > 0)
+            {
+                length += read;
+            }
+
+            stream.Position = 0;
+            _files.Add((path, ContentHashes.ComputeFileHashes(stream), ContentSniffer.Sniff(path, head, length)));
+        }
+    }
+
+    /// <summary>
+    ///     Lists the files of a folder and its subfolders in ordinal order, leaving out links.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <param name="prefix">The relative path of the folder, ending in <c>/</c>, or empty for the root.</param>
+    /// <param name="files">Receives the relative path and the full name of each file.</param>
+    private void EnumerateFiles(DirectoryInfo directory, string prefix, List<(string Path, string FullName)> files)
+    {
+        foreach (var entry in directory.EnumerateFileSystemInfos().OrderBy(e => e.Name, StringComparer.Ordinal))
+        {
+            if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                _diagnostics.Add("SBM3020", prefix + entry.Name);
+            }
+            else if (entry is DirectoryInfo subdirectory)
+            {
+                EnumerateFiles(subdirectory, prefix + subdirectory.Name + "/", files);
+            }
+            else
+            {
+                files.Add((prefix + entry.Name, entry.FullName));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Creates the subject component.
+    /// </summary>
+    /// <param name="name">The subject name.</param>
+    /// <param name="version">The normalized subject version.</param>
+    /// <param name="kind">The subject kind.</param>
+    /// <returns>The subject.</returns>
+    private Component CreateSubject(string name, string version, ComponentKind kind)
+    {
+        var purl = PackageUrl.Parse("pkg:generic/" + Uri.EscapeDataString(name) + "@" + Uri.EscapeDataString(version));
+        var supplier = GenerationEngine.Clean(_options.Supplier);
+        var subject = new Component
+        {
+            Key = purl.Key,
+            Kind = kind,
+            Name = name,
+            Version = version,
+            Purl = purl.ToString(),
+            ContentCompleteness = Completeness.Complete,
+        };
+        if (supplier != null)
+        {
+            subject.Supplier = new Party { Name = supplier, Source = ValueSource.Caller };
+            subject.Manufacturer = new Party
+            {
+                Name = supplier,
+                Url = GenerationEngine.Clean(_options.ManufacturerUrl),
+                Source = ValueSource.Caller,
+            };
+        }
+        else
+        {
+            _diagnostics.Add("SBM3006", name);
+        }
+
+        // A folder is neither an executable nor an archive
+        subject.Classification.Executable = false;
+        subject.Classification.Archive = false;
+        subject.Classification.Structured = false;
+
+        // The license of a folder is not derivable; a decoration states it
+        _diagnostics.Add("SBM3010", name);
+        return subject;
+    }
+
+    /// <summary>
+    ///     Fills the creation information (decision D22).
+    /// </summary>
+    /// <param name="timestamp">The timestamp.</param>
+    private void CreateCreationInfo(DateTimeOffset timestamp)
+    {
+        var author = GenerationEngine.Clean(_options.Author) ?? _subject.Supplier?.Name;
+        if (author != null)
+        {
+            _model.Creation.Organizations.Add(new Party
+            {
+                Name = author,
+                Url = GenerationEngine.Clean(_options.AuthorUrl) ?? GenerationEngine.Clean(_options.ManufacturerUrl),
+                Email = GenerationEngine.Clean(_options.AuthorEmail),
+                Source = GenerationEngine.Clean(_options.Author) != null ? ValueSource.Caller : ValueSource.Declared,
+            });
+        }
+
+        _model.Creation.Tools.Add(new ToolInfo { Name = "SbomMark", Version = SbomMarkLibrary.Version, Vendor = "DEMA Consulting" });
+        _model.Creation.Lifecycle = LifecyclePhase.Build;
+        _model.Creation.Context = "Generated from the folder " + _subject.Name + " " + _subject.Version;
+        _model.Timestamp = timestamp;
+    }
+
+    /// <summary>
+    ///     Reads the <c>*.deps.json</c> files of the folder and records their components and relationships.
+    /// </summary>
+    /// <param name="root">The folder.</param>
+    /// <returns>True when at least one file was read.</returns>
+    private bool AddDependencies(DirectoryInfo root)
+    {
+        var read = false;
+        foreach (var (path, _, _) in _files.Where(f => f.Path.EndsWith(".deps.json", StringComparison.OrdinalIgnoreCase)))
+        {
+            var deps = DepsFile.Read(Path.Combine(root.FullName, path.Replace('/', Path.DirectorySeparatorChar)));
+            if (deps == null)
+            {
+                _diagnostics.Add("SBM3019", path);
+                continue;
+            }
+
+            read = true;
+            AddDeps(path, deps);
+        }
+
+        return read;
+    }
+
+    /// <summary>
+    ///     Records the components and relationships of one <c>*.deps.json</c> file.
+    /// </summary>
+    /// <param name="path">The folder-relative path of the file.</param>
+    /// <param name="deps">The parsed file.</param>
+    private void AddDeps(string path, DepsFile deps)
+    {
+        var slash = path.LastIndexOf('/');
+        var prefix = slash < 0 ? string.Empty : path.Substring(0, slash + 1);
+        _ownNames.Add(deps.ApplicationName);
+        foreach (var project in deps.ProjectNames)
+        {
+            _ownNames.Add(project);
+        }
+
+        // The entry of the application itself is the subject, not a component
+        var application = deps.Entries.FirstOrDefault(e => IsProject(e) && IsApplication(e, deps));
+        var components = new Dictionary<string, Component>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in deps.Entries.Where(e => e != application && IsComponent(e)))
+        {
+            var component = ComponentOf(entry.Library);
+            if (component.Key == _subject.Key)
+            {
+                continue;
+            }
+
+            components[entry.Library.Name] = component;
+            foreach (var file in entry.Files.Select(f => prefix + f).Where(f => !_owners.ContainsKey(f)))
+            {
+                _owners[file] = component;
+            }
+        }
+
+        foreach (var entry in deps.Entries.Where(e => components.ContainsKey(e.Library.Name) && e != application))
+        {
+            var from = components[entry.Library.Name];
+            foreach (var dependency in entry.Dependencies.Where(components.ContainsKey))
+            {
+                AddEdge(from.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, components[dependency].Key);
+            }
+        }
+
+        // The direct dependencies are those of the application, or the libraries that nothing else depends on
+        var directNames = application != null
+            ? application.Dependencies
+            : deps.Entries.Select(e => e.Library.Name)
+                .Except(deps.Entries.SelectMany(e => e.Dependencies), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        foreach (var component in directNames.Where(components.ContainsKey).Select(n => components[n]))
+        {
+            AddEdge(
+                _subject.Key,
+                component.Purl == null ? RelationshipKind.Contains : RelationshipKind.DependsOn,
+                component.Purl == null ? null : DependencyScope.Runtime,
+                component.Key);
+        }
+    }
+
+    /// <summary>
+    ///     Checks whether a library is a project.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>True for the type <c>project</c>.</returns>
+    private static bool IsProject(DepsEntry entry) =>
+        string.Equals(entry.Library.Type, "project", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Checks whether a library entry becomes a component: a package, a runtime pack or a project.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>True when it becomes a component.</returns>
+    private static bool IsComponent(DepsEntry entry) =>
+        IsProject(entry) ||
+        string.Equals(entry.Library.Type, "package", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(entry.Library.Type, "runtimepack", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Checks whether a project entry is the application that the deps file belongs to.
+    /// </summary>
+    /// <param name="entry">The project entry.</param>
+    /// <param name="deps">The deps file.</param>
+    /// <returns>True when its name is the file name of the deps file or the subject name.</returns>
+    private bool IsApplication(DepsEntry entry, DepsFile deps) =>
+        string.Equals(entry.Library.Name, deps.ApplicationName, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(entry.Library.Name, _subject.Name, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Gets the component of a library, creating it on first use.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <returns>The component.</returns>
+    private Component ComponentOf(DepsLibrary library)
+    {
+        var isProject = string.Equals(library.Type, "project", StringComparison.OrdinalIgnoreCase);
+        var version = library.Version.Length == 0 ? null : NuGetVersion.Normalize(library.Version);
+        string key;
+        string? purlText = null;
+        if (isProject)
+        {
+            // A project of the folder has no package identity, so it gets no NuGet purl (decision D28)
+            version = _subject.Version;
+            key = "component:" + library.Name + "@" + version;
+        }
+        else
+        {
+            var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(library.Name) +
+                                        (version == null ? string.Empty : "@" + Uri.EscapeDataString(version)));
+            key = purl.Key;
+            purlText = purl.ToString();
+        }
+
+        if (_model.Components.TryGetValue(key, out var existing))
+        {
+            return existing;
+        }
+
+        var component = new Component
+        {
+            Key = key,
+            Name = library.Name,
+            Version = version,
+            Purl = purlText,
+            DependencyCompleteness = Completeness.Complete,
+        };
+        if (isProject)
+        {
+            component.Supplier = Clone(_subject.Supplier);
+            component.Manufacturer = Clone(_subject.Manufacturer);
+            component.Properties[GenerationProperties.Provenance] = GenerationProperties.BuiltFromSource;
+        }
+        else
+        {
+            component.FileName = PackageMetadataResolver.PackageFileName(library.Name, version ?? string.Empty);
+            component.Classification.Executable = false;
+            component.Classification.Archive = true;
+            component.Classification.Structured = true;
+
+            // The SHA-512 of the package file is the deployable hash (BSI)
+            component.Hashes.TryAdd(HashAlgorithmId.Sha512, library.Sha512);
+        }
+
+        _model.Components[key] = component;
+        return component;
+    }
+
+    /// <summary>
+    ///     Adds the files and their contains relationships: each belongs to the component that contributes it, else to
+    ///     the subject.
+    /// </summary>
+    private void AddFiles()
+    {
+        foreach (var (path, hashes, content) in _files)
+        {
+            var file = new FileEntry { Key = "file:" + path, Path = path };
+            file.Hashes.AddMissing(hashes);
+            file.Classification.Executable = content.Executable;
+            file.Classification.Archive = content.Archive;
+            file.Classification.Structured = content.Structured;
+            _model.Files[file.Key] = file;
+            AddEdge((_owners.TryGetValue(path, out var owner) ? owner : _subject).Key, RelationshipKind.Contains, null, file.Key);
+        }
+    }
+
+    /// <summary>
+    ///     Reports every binary that no component contains and that is not an assembly of the folder's own projects
+    ///     (decision D6).
+    /// </summary>
+    private void AttributeBinaries()
+    {
+        foreach (var path in _files.Where(f => f.Content.IsBinary && !_owners.ContainsKey(f.Path)).Select(f => f.Path))
+        {
+            var stem = Path.GetFileNameWithoutExtension(path);
+            if (stem.EndsWith(".resources", StringComparison.OrdinalIgnoreCase))
+            {
+                stem = stem.Substring(0, stem.Length - ".resources".Length);
+            }
+
+            if (!_ownNames.Contains(stem))
+            {
+                _diagnostics.Add("SBM3016", path);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Reports the components that have no resolvable version (SBM3017).
+    /// </summary>
+    private void ReportUnresolvedVersions()
+    {
+        foreach (var component in _model.Components.Values.Where(c => c.Version == null))
+        {
+            _diagnostics.Add("SBM3017", component.Name);
+        }
+    }
+
+    /// <summary>
+    ///     Adds a relationship once.
+    /// </summary>
+    /// <param name="from">The source key.</param>
+    /// <param name="kind">The relationship kind.</param>
+    /// <param name="scope">The dependency scope, or null for contains.</param>
+    /// <param name="to">The target key.</param>
+    private void AddEdge(string from, RelationshipKind kind, DependencyScope? scope, string to)
+    {
+        if (from != to && _edges.Add(from + "|" + kind + "|" + to))
+        {
+            _model.Relationships.Add(new Relationship(from, kind, scope, to));
+        }
+    }
+
+    /// <summary>
+    ///     Copies a party.
+    /// </summary>
+    /// <param name="party">The party, or null.</param>
+    /// <returns>The copy, or null.</returns>
+    private static Party? Clone(Party? party) => party == null
+        ? null
+        : new Party { Kind = party.Kind, Name = party.Name, Email = party.Email, Url = party.Url, Source = party.Source };
+}
