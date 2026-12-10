@@ -175,6 +175,7 @@ sections:
           command-line tools; failing with an unhandled exception would lose the run's evidence.
         children:
           - SbomMarkTool-Utilities-OutputFolder
+          - SbomMarkTool-Utilities-SafePaths
         tests:
           - SbomMarkTool_OutputFiles_MissingFolder_CreatesFolders
           - SbomMarkTool_LogFlag_FolderCannotBeCreated_ReportsError
@@ -247,8 +248,7 @@ sections:
       - id: SbomMarkTool-System-Generate
         title: >-
           The tool shall write the CycloneDX and SPDX SBOMs of a .nupkg package, using its loose files and its restore
-          data, or embed them into the package, or write the SBOMs of a folder of files, when the generate command is
-          given.
+          data, when the generate command is given.
         tags: [system]
         justification: |
           Generation is the core purpose of SbomMark. The command gives build systems other than MSBuild, and people
@@ -259,41 +259,187 @@ sections:
           - SbomMarkTool-Program-Commands
         tests:
           - SbomMarkTool_Generate_Nupkg_WritesBothFormats
+
+      - id: SbomMarkTool-System-GenerateEmbed
+        title: >-
+          The tool shall embed the SBOMs of a .nupkg package into the package when the generate command is given with
+          the embed option.
+        tags: [system]
+        justification: |
+          The MSBuild extension runs the command to embed the SBOMs into the package that the build wrote.
+        children:
+          - SbomMarkTool-Commands-GenerateEmbed
+        tests:
           - SbomMarkTool_Generate_Embed_EmbedsSbomsIntoPackage
+
+      - id: SbomMarkTool-System-GenerateFolder
+        title: >-
+          The tool shall write the CycloneDX and SPDX SBOMs of a folder of files when the generate command is given a
+          folder.
+        tags: [system]
+        justification: |
+          Publish folders and installer payloads have no package file, so the tool takes a folder.
+        children:
+          - SbomMarkTool-Commands-GenerateFolder
+        tests:
+          - SbomMarkTool_Generate_Folder_WritesBothFormats
+
+      - id: SbomMarkTool-System-GenerateMsi
+        title: >-
+          The tool shall write the CycloneDX and SPDX SBOMs of an MSI installer when the generate command is given an
+          MSI, and label evidence that is not the installed bytes as what it is.
+        tags: [system]
+        justification: |
+          The MSBuild extension runs the command for WiX projects, and the evidence of an installer SBOM must say what
+          it is (decision D8).
+        children:
+          - SbomMarkTool-Commands-GenerateMsi
+        tests:
+          - SbomMarkTool_Generate_Msi_FallbackFolderIsLabeled
+          - windows@SbomMarkTool_Generate_Msi_AdministrativeImage_HashesInstalledBytes
+
+      - id: SbomMarkTool-System-GenerateDocuments
+        title: >-
+          The tool shall write the dependency report and the third-party notices files of the generated SBOM when the
+          generate command is given their file names.
+        tags: [system]
+        justification: |
+          The documentation build and the package include the report and the notices that the same generation
+          produced.
+        children:
+          - SbomMarkTool-Commands-GenerateDocuments
+        tests:
+          - SbomMarkTool_Generate_ReportAndNoticesFiles_WritesDocuments
 
       - id: SbomMarkTool-System-Report
         title: >-
-          The tool shall write the Markdown dependency report, or the third-party notices, of an SBOM or of the SBOM
-          embedded in a package when the report command is given, with options for the heading depth, the grouping, the
-          third-party-only filter, direct or direct and transitive dependencies (direct by default) and the listing
-          of build-time components (off by default).
+          The tool shall write the Markdown dependency report of an SBOM, or of the SBOM embedded in a package, at the
+          heading depth that the caller gives when the report command is given.
         tags: [system]
         justification: |
-          Release documents, OTS design documents and user guides include generated dependency lists and notices
-          instead of hand-maintained ones, and the text must fit under the heading level of the document that
-          includes it.
+          Release documents, OTS design documents and user guides include generated dependency lists instead of
+          hand-maintained ones, and the text must fit under the heading level of the document that includes it.
         children:
           - SbomMarkTool-Commands-Report
+          - SbomMarkTool-Commands-ReportInput
         tests:
           - SbomMarkTool_Report_Depth2_WritesMarkdown
-          - SbomMarkTool_Report_Default_DirectDependenciesOnly
+
+      - id: SbomMarkTool-System-ReportNotices
+        title: >-
+          The tool shall write the third-party notices of an SBOM without component versions when the report command is
+          given the notices option.
+        tags: [system]
+        justification: |
+          Version-free notices stay valid when a dependency is updated, and the package carries them.
+        children:
+          - SbomMarkTool-Commands-ReportNotices
+        tests:
           - SbomMarkTool_Report_Notices_WritesNoticesWithoutVersions
+
+      - id: SbomMarkTool-System-ReportDependencies
+        title: >-
+          The tool shall list direct dependencies only in the dependency report by default, and direct and transitive
+          dependencies when asked.
+        tags: [system]
+        justification: |
+          A document names the dependencies that people chose, and the full graph stays one option away.
+        children:
+          - SbomMarkTool-Commands-ReportOptions
+        tests:
+          - SbomMarkTool_Report_Default_DirectDependenciesOnly
+
+      - id: SbomMarkTool-System-ReportGrouping
+        title: >-
+          The tool shall group the components of the dependency report by license or by supplier when asked.
+        tags: [system]
+        justification: |
+          A document needs the report in the shape that it can include.
+        tests:
+          - SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport
+
+      - id: SbomMarkTool-System-ReportThirdPartyOnly
+        title: >-
+          The tool shall leave first-party components out of the dependency report when asked.
+        tags: [system]
+        justification: |
+          A design document names the dependencies of other parties.
+        tests:
+          - SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport
+
+      - id: SbomMarkTool-System-ReportBuildDependencies
+        title: >-
+          The tool shall list the build-time components in a separate section of the dependency report only when asked.
+        tags: [system]
+        justification: |
+          The build tools remain available when a document needs them, and are never mixed with what ships.
+        tests:
+          - SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport
 
       - id: SbomMarkTool-System-SelfValidation
         title: >-
-          The self-validation shall cover the generation of both SBOM formats from a small package, the determinism of
-          the generated files, the dependency report, and the verification and extraction of SBOMs, in addition to the
-          version and help output.
+          The self-validation shall cover the generation of both SBOM formats from a small package.
         tags: [system]
         justification: |
           Tool qualification evidence must exercise the behavior that the tool is used for, in the environment
           where it runs. The tests build their own small package in a temporary folder, so they need no input files.
         children:
           - SbomMarkTool-Validation-Generation
-          - SbomMarkTool-Validation-VerifyExtract
         tests:
           - SbomMarkTool_Validate_AllTestsPass
 
+      - id: SbomMarkTool-System-SelfValidationDeterminism
+        title: >-
+          The self-validation shall cover the determinism of the generated files.
+        tags: [system]
+        justification: |
+          Reproducible builds depend on identical files for identical inputs, so qualification must exercise it.
+        children:
+          - SbomMarkTool-Validation-Determinism
+        tests:
+          - SbomMarkTool_Validate_AllTestsPass
+
+      - id: SbomMarkTool-System-SelfValidationReport
+        title: >-
+          The self-validation shall cover the dependency report.
+        tags: [system]
+        justification: |
+          The report is generated and included in documents, so qualification must exercise it.
+        children:
+          - SbomMarkTool-Validation-Report
+        tests:
+          - SbomMarkTool_Validate_AllTestsPass
+
+      - id: SbomMarkTool-System-SelfValidationVerify
+        title: >-
+          The self-validation shall cover the verification of a package against its embedded SBOMs.
+        tags: [system]
+        justification: |
+          The release process relies on verification, so qualification must exercise it.
+        children:
+          - SbomMarkTool-Validation-Verify
+        tests:
+          - SbomMarkTool_Validate_AllTestsPass
+
+      - id: SbomMarkTool-System-SelfValidationExtract
+        title: >-
+          The self-validation shall cover the extraction of SBOMs from a package.
+        tags: [system]
+        justification: |
+          The release process relies on extraction, so qualification must exercise it.
+        children:
+          - SbomMarkTool-Validation-Extract
+        tests:
+          - SbomMarkTool_Validate_AllTestsPass
+
+      - id: SbomMarkTool-System-SelfValidationBasics
+        title: >-
+          The self-validation shall cover the version and help output.
+        tags: [system]
+        justification: |
+          The version and help output are the first thing that a qualification checks.
+        tests:
+          - SbomMarkTool_Validate_AllTestsPass
       - id: SbomMarkTool-System-MsbuildDiagnosticFormat
         title: >-
           The tool shall print diagnostics in the MSBuild canonical format, with their SBM codes, when the
@@ -304,6 +450,8 @@ sections:
           with their codes.
         children:
           - SbomMarkTool-Commands-Diagnostics
+          - SbomMarkTool-Commands-DiagnosticsFormat
+          - SbomMarkTool-Commands-DiagnosticsExit
         tests:
           - SbomMarkTool_Generate_MsbuildDiagnostics_PrintsCanonicalFormat
 
@@ -320,21 +468,44 @@ sections:
 
       - id: SbomMarkTool-System-Check
         title: >-
-          The tool shall evaluate the requested profiles and the license policy when the check command is given, and
-          exit with 1 on findings at or above the severity named by --fail-on.
+          The tool shall evaluate the requested profiles when the check command is given, and report the findings.
         tags: [system]
         justification: |
-          Policy gates (NTIA, BSI, license allow and deny) are useful only when a pipeline can fail on them. The exit
-          codes follow decision D18 (see the Design Decisions document).
+          Policy gates (NTIA, BSI) are useful only when the findings reach the people who can fix them. The profiles
+          follow decision D18 (see the Design Decisions document).
         children:
           - SbomMarkTool-Commands-Check
+          - SbomMarkTool-Commands-CheckInvalidInput
         tests:
+          - SbomMarkTool_Check_BsiFailing_ExitsOne
+
+      - id: SbomMarkTool-System-CheckPolicy
+        title: >-
+          The tool shall evaluate the license policy that the check command is given, and report a denied license as an
+          error.
+        tags: [system]
+        justification: |
+          License allow and deny gates are useful only when a pipeline can fail on them (decision D18).
+        tests:
+          - SbomMarkTool_Check_DeniedLicensePolicy_ExitsOne
+
+      - id: SbomMarkTool-System-CheckFailOn
+        title: >-
+          The tool shall exit with 1 when the check command finds a finding at or above the severity named by
+          --fail-on.
+        tags: [system]
+        justification: |
+          The exit codes follow decision D18 (see the Design Decisions document), so that a pipeline can fail on them.
+        children:
+          - SbomMarkTool-Commands-CheckFailOn
+        tests:
+          - SbomMarkTool_Check_FailOn_ThresholdSetsExitCode
           - SbomMarkTool_Check_BsiFailing_ExitsOne
 
       - id: SbomMarkTool-System-Verify
         title: >-
-          The tool shall exit with 0 when the payload of a package matches its embedded SBOM and with 1 on any
-          discrepancy when the verify command is given.
+          The tool shall exit with 1 on any discrepancy between the payload of a package and its embedded SBOM when the
+          verify command is given.
         tags: [system]
         justification: |
           A consumer or release pipeline needs a simple check that the package still holds what its SBOM says.
@@ -343,6 +514,17 @@ sections:
         tests:
           - SbomMarkTool_Verify_Tampered_ExitsOne
 
+      - id: SbomMarkTool-System-VerifyMatch
+        title: >-
+          The tool shall exit with 0 when the payload of a package matches its embedded SBOM when the verify command
+          is given.
+        tags: [system]
+        justification: |
+          A passing verification must be distinguishable from a failing one by the exit code.
+        children:
+          - SbomMarkTool-Commands-VerifyResult
+        tests:
+          - SbomMarkTool_Verify_Untouched_ExitsZero
       - id: SbomMarkTool-System-Extract
         title: >-
           The tool shall write the SBOMs of a final package as standalone files with the package hash when the extract

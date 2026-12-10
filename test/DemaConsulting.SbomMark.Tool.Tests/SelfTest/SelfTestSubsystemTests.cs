@@ -48,6 +48,47 @@ public class SelfTestSubsystemTests
     }
 
     /// <summary>
+    ///     Test that the self-test subsystem runs every qualification test (version, help, generation, determinism,
+    ///     report, verification and extraction) and that all of them pass.
+    /// </summary>
+    [Fact]
+    public void SelfTestSubsystem_ValidationWorkflow_RunsEveryQualificationTest()
+    {
+        // Arrange: a log file that captures the output of the silent context
+        var logFile = Path.Join(Path.GetTempPath(), $"qualification_{Guid.NewGuid()}.log");
+        try
+        {
+            int exitCode;
+            using (var context = Context.Create(["--silent", "--log", logFile]))
+            {
+                // Act
+                Validation.Run(context);
+                exitCode = context.ExitCode;
+            }
+
+            // Assert: all seven tests are listed as passed
+            var log = File.ReadAllText(logFile);
+            Assert.Equal(0, exitCode);
+            foreach (var name in new[]
+                     {
+                         "SbomMarkTool_VersionDisplay", "SbomMarkTool_HelpDisplay", "SbomMarkTool_GenerateBothFormats",
+                         "SbomMarkTool_GenerateDeterminism", "SbomMarkTool_ReportDependencies", "SbomMarkTool_VerifyPackage",
+                         "SbomMarkTool_ExtractSidecars"
+                     })
+            {
+                Assert.Contains($"{name} - Passed", log);
+            }
+        }
+        finally
+        {
+            if (File.Exists(logFile))
+            {
+                File.Delete(logFile);
+            }
+        }
+    }
+
+    /// <summary>
     ///     Test that self-test subsystem can run validation workflow with TRX result file.
     /// </summary>
     [Fact]

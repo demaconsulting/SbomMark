@@ -59,6 +59,114 @@ public class NupkgEmbedderTests
     }
 
     /// <summary>
+    ///     Proves that the changed copy is written next to the package, replaces it, and leaves no temporary file.
+    /// </summary>
+    [Fact]
+    public void NupkgEmbedder_Embed_Success_CopyBesidePackageReplacesItLeavingNoTemporaryFile()
+    {
+        // Arrange
+        using var fixture = new EmbedFixture();
+        var temporaryFilesWhileCopyExists = -1;
+
+        // Act: look at the folder when the copy is complete and before it replaces the package
+        NupkgEmbedder.Embed(
+            fixture.Package,
+            fixture.Document,
+            new SbomEmbedOptions(),
+            () => temporaryFilesWhileCopyExists = Directory.GetFiles(fixture.Folder, "*.tmp").Length);
+
+        // Assert: one copy beside the package while it was written, none afterward, and the package has the SBOMs
+        Assert.Equal(1, temporaryFilesWhileCopyExists);
+        Assert.Empty(Directory.GetFiles(fixture.Folder, "*.tmp"));
+        Assert.Contains(EmbedFixture.Entries(fixture.Package), e => e.Name == NupkgEmbedder.CycloneDxPath);
+    }
+
+    /// <summary>
+    ///     Proves that a package that another process holds is refused with SBM5009 and left as it was.
+    /// </summary>
+    [Fact]
+    public void NupkgEmbedder_Embed_LockedPackage_ErrorSbm5009()
+    {
+        // Arrange: another reader holds the package without sharing
+        using var fixture = new EmbedFixture();
+        var before = File.ReadAllBytes(fixture.Package);
+        SbomException exception;
+        using (new FileStream(fixture.Package, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            // Act
+            exception = Assert.Throws<SbomException>(() => NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions()));
+        }
+
+        // Assert
+        Assert.Equal("SBM5009", Assert.Single(exception.Diagnostics).Code);
+        Assert.Equal(before, File.ReadAllBytes(fixture.Package));
+    }
+
+    /// <summary>
+    ///     Proves that a failure and a cancellation after the copy is complete leave the package as it was and delete the
+    ///     temporary file.
+    /// </summary>
+    [Fact]
+    public void NupkgEmbedder_Embed_FailureOrCancellation_OriginalIntactTempRemoved()
+    {
+        // Arrange
+        using var fixture = new EmbedFixture();
+        var before = File.ReadAllBytes(fixture.Package);
+        using var cancellation = new CancellationTokenSource();
+
+        // Act: a failure, then a cancellation, each after the copy exists
+        Assert.Throws<IOException>(() => NupkgEmbedder.Embed(
+            fixture.Package,
+            fixture.Document,
+            new SbomEmbedOptions(),
+            () => throw new IOException("disk full")));
+        Assert.Throws<OperationCanceledException>(() => NupkgEmbedder.Embed(
+            fixture.Package,
+            fixture.Document,
+            new SbomEmbedOptions { CancellationToken = cancellation.Token },
+            cancellation.Cancel));
+
+        // Assert
+        Assert.Equal(before, File.ReadAllBytes(fixture.Package));
+        Assert.Empty(Directory.GetFiles(fixture.Folder, "*.tmp"));
+    }
+
+    /// <summary>
+    ///     Proves that the entries that SbomMark does not own keep their bytes and their metadata: name, time stamp,
+    ///     sizes, compression method and attributes.
+    /// </summary>
+    [Fact]
+    public void NupkgEmbedder_Embed_UnownedEntries_PreserveBytesAndMetadata()
+    {
+        // Arrange
+        using var fixture = new EmbedFixture();
+        var before = EntryMetadata(fixture.Package);
+
+        // Act
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions());
+
+        // Assert: every original entry is still there, in the same order, with the same metadata
+        var after = EntryMetadata(fixture.Package);
+        Assert.Equal(before, after.Take(before.Count));
+        Assert.Equal(before.Count + 2, after.Count);
+    }
+
+    /// <summary>
+    ///     Reads the metadata of every entry of a package, in package order.
+    /// </summary>
+    /// <param name="package">The package path.</param>
+    /// <returns>The metadata of the entries.</returns>
+    private static List<string> EntryMetadata(string package)
+    {
+        using var archive = ZipFile.OpenRead(package);
+        return
+        [
+            .. archive.Entries.Select(e =>
+                $"{e.FullName}|{e.LastWriteTime.UtcDateTime:O}|{e.Length}|{e.CompressedLength}|{e.ExternalAttributes}")
+        ];
+    }
+
+    /// <summary>
     ///     Proves that the embedded SBOMs are those of <see cref="SbomDocument.Save(Stream, SbomFormat)"/>.
     /// </summary>
     [Fact]

@@ -91,6 +91,50 @@ public class DocumentTests
     }
 
     /// <summary>
+    ///     Proves that the grouping property groups the report by license or by supplier.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ReportGrouping_GroupsByLicenseAndSupplier()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("ToolShaped");
+        var plain = workspace.PathOf("docs/plain.md");
+        var byLicense = workspace.PathOf("docs/license.md");
+        var bySupplier = workspace.PathOf("docs/supplier.md");
+        workspace.Pack("Sample.Tool/Sample.Tool.csproj", $"-p:SbomMarkReportFile={plain}").Succeeded();
+
+        // Act
+        workspace.Pack("Sample.Tool/Sample.Tool.csproj", $"-p:SbomMarkReportFile={byLicense}", "-p:SbomMarkReportGrouping=license").Succeeded();
+        workspace.Pack("Sample.Tool/Sample.Tool.csproj", $"-p:SbomMarkReportFile={bySupplier}", "-p:SbomMarkReportGrouping=supplier").Succeeded();
+
+        // Assert: a group heading under the shipped section only with the option
+        Assert.DoesNotMatch(@"(?m)^### ", File.ReadAllText(plain));
+        Assert.Contains("### MIT", File.ReadAllText(byLicense), StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^### \S", File.ReadAllText(bySupplier));
+    }
+
+    /// <summary>
+    ///     Proves that the third-party-only property leaves the first-party library out of the report.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ReportThirdPartyOnly_LeavesFirstPartyOut()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("ToolShaped");
+        var all = workspace.PathOf("docs/all.md");
+        var thirdParty = workspace.PathOf("docs/third-party.md");
+        workspace.Pack("Sample.Tool/Sample.Tool.csproj", $"-p:SbomMarkReportFile={all}").Succeeded();
+
+        // Act
+        workspace.Pack("Sample.Tool/Sample.Tool.csproj", $"-p:SbomMarkReportFile={thirdParty}", "-p:SbomMarkReportThirdPartyOnly=true").Succeeded();
+
+        // Assert: the first-party library is a row of the default report only
+        Assert.Matches(@"\| Sample\.Lib \|", File.ReadAllText(all));
+        Assert.DoesNotMatch(@"\| Sample\.Lib \|", File.ReadAllText(thirdParty));
+        Assert.Contains("Newtonsoft.Json", File.ReadAllText(thirdParty), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the third-party notices are written to the named file, cover the transitive third-party
     ///     component whatever the report options say, and carry no versions.
     /// </summary>

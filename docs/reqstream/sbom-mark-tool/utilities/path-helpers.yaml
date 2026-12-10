@@ -2,8 +2,8 @@
 # Software Unit Requirements for the PathHelpers Class
 #
 # The PathHelpers class provides safe path-combination utilities that protect
-# against path-traversal attacks by rejecting relative paths containing ".."
-# or absolute paths when a relative path is expected.
+# against path-traversal attacks by rejecting a relative path whose resolved location is outside the base folder (an
+# absolute path, or ".." segments that climb out of the base) when a relative path is expected.
 
 sections:
   - title: SbomMarkTool Requirements
@@ -13,11 +13,14 @@ sections:
           - title: PathHelpers Unit Requirements
             requirements:
               - id: SbomMarkTool-PathHelpers-SafeCombine
-                title: The PathHelpers class shall combine paths safely, preventing path traversal.
+                title: >-
+                  The PathHelpers class shall combine a base folder and a relative path, and reject a relative path
+                  whose resolved location is outside the base folder.
                 justification: |
                   Prevents path-traversal vulnerabilities when constructing file paths from
-                  user-supplied or external inputs. Paths containing ".." or rooted paths
-                  must be rejected to ensure the combined path remains under the base directory.
+                  user-supplied or external inputs. Rooted paths and paths that climb out of the base with ".." segments
+                  must be rejected to ensure the combined path remains under the base directory; ".." segments that
+                  stay inside the base are accepted.
                   Paths are compared with an ordinal comparison, because case sensitivity depends
                   on the volume, so a case variant of the base folder name is rejected rather than
                   assumed to be the base.
@@ -32,6 +35,7 @@ sections:
                   - PathHelpers_SafePathCombine_CurrentDirectoryReference_CombinesCorrectly
                   - PathHelpers_SafePathCombine_EmptyRelativePath_ReturnsBasePath
                   - PathHelpers_SafePathCombine_DotDotPrefixedName_CombinesCorrectly
+                  - PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_Accepted
                   - PathHelpers_SafePathCombine_NullBasePath_ThrowsArgumentNullException
                   - PathHelpers_SafePathCombine_NullRelativePath_ThrowsArgumentNullException
 

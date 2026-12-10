@@ -200,6 +200,143 @@ public class ReportingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the report starts with its title and a summary sentence that names the subject, the dependencies
+    ///     that it lists and the number of components, and that a title that the caller gives replaces the default.
+    /// </summary>
+    [Fact]
+    public void ReportingSubsystem_Report_TitleAndSummary()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var document = ToolDocument(fixture);
+        var report = Report(document);
+        var titled = Report(document, new SbomReportOptions { Title = "Release Dependencies" });
+
+        // Assert: the default title and a summary with the count of shipped components
+        Assert.StartsWith("# Dependency Report\n\nThis report lists the direct dependencies of ", report, StringComparison.Ordinal);
+        Assert.Contains("5 shipped components", report, StringComparison.Ordinal);
+        Assert.StartsWith("# Release Dependencies\n\nThis report lists the direct dependencies of ", titled, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the components are listed in a deterministic order: the same document gives the same text, and the
+    ///     names are in ordinal order.
+    /// </summary>
+    [Fact]
+    public void ReportingSubsystem_Report_DeterministicOrder()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var document = ToolDocument(fixture);
+        var options = new SbomReportOptions { Dependencies = SbomReportDependencies.All, IncludeBuildDependencies = true };
+
+        // Act
+        var first = Report(document, options);
+        var second = Report(document, options);
+        var names = Names(Report(document));
+
+        // Assert: repeatable text and sorted names
+        Assert.Equal(first, second);
+        Assert.Equal(names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList(), names);
+    }
+
+    /// <summary>
+    ///     Proves that grouping by license and by supplier splits the shipped components into one table per group, each
+    ///     under a heading that names the group.
+    /// </summary>
+    [Fact]
+    public void ReportingSubsystem_Report_GroupsByLicenseAndSupplier()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var document = ToolDocument(fixture);
+
+        // Act
+        var byLicense = Report(document, new SbomReportOptions { GroupBy = SbomReportGrouping.License });
+        var bySupplier = Report(document, new SbomReportOptions { GroupBy = SbomReportGrouping.Supplier });
+
+        // Assert: the headings of the groups, and every component is still listed once
+        Assert.Contains("### MIT", byLicense, StringComparison.Ordinal);
+        Assert.Contains("### BSD-3-Clause", byLicense, StringComparison.Ordinal);
+        Assert.Contains("### Jb Evain", bySupplier, StringComparison.Ordinal);
+        Assert.Contains("### Sam Harwell", bySupplier, StringComparison.Ordinal);
+        Assert.Equal(Names(Report(document)).OrderBy(n => n, StringComparer.Ordinal), Names(byLicense).OrderBy(n => n, StringComparer.Ordinal));
+        Assert.Equal(Names(Report(document)).OrderBy(n => n, StringComparer.Ordinal), Names(bySupplier).OrderBy(n => n, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the third-party filter removes the first-party project and keeps the third-party components.
+    /// </summary>
+    [Fact]
+    public void ReportingSubsystem_Report_ThirdPartyOnly_ExcludesFirstParty()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var document = ToolDocument(fixture);
+
+        // Act
+        var all = Names(Report(document));
+        var thirdParty = Names(Report(document, new SbomReportOptions { ThirdPartyOnly = true }));
+
+        // Assert
+        Assert.Contains("Fixture.Core", all);
+        Assert.DoesNotContain("Fixture.Core", thirdParty);
+        Assert.Contains("Mono.Cecil", thirdParty);
+    }
+
+    /// <summary>
+    ///     Proves that the options combine independently: transitive dependencies, the build section, grouping and the
+    ///     third-party filter together give the union of what each asks for.
+    /// </summary>
+    [Fact]
+    public void ReportingSubsystem_Report_OptionCombination_AppliesEachOption()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var document = ToolDocument(fixture);
+
+        // Act
+        var report = Report(
+            document,
+            new SbomReportOptions
+            {
+                Depth = 2,
+                GroupBy = SbomReportGrouping.License,
+                ThirdPartyOnly = true,
+                Dependencies = SbomReportDependencies.All,
+                IncludeBuildDependencies = true
+            });
+
+        // Assert: the depth, the grouping and the build section apply, and the first-party project is absent
+        Assert.StartsWith("## Dependency Report\n", report, StringComparison.Ordinal);
+        Assert.Contains("#### MIT", report, StringComparison.Ordinal);
+        Assert.Contains("### Build-Time and Development Dependencies", report, StringComparison.Ordinal);
+        Assert.Contains("SonarAnalyzer.CSharp", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("| Fixture.Core |", report, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the notices list each redistributed component with its license, then the license texts and the
+    ///     upstream notices, under the heading depth that the caller gives.
+    /// </summary>
+    [Fact]
+    public void ReportingSubsystem_Notices_CompleteContentAtDepth()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var notices = Notices(ToolDocument(fixture), new SbomNoticesOptions { Depth = 2, Title = "Notices" });
+
+        // Assert: title, component list, license texts and the manifest pointer, in that order, at the given depth
+        Assert.StartsWith("## Notices\n", notices, StringComparison.Ordinal);
+        var components = notices.IndexOf("### Components", StringComparison.Ordinal);
+        var licenses = notices.IndexOf("### License Texts", StringComparison.Ordinal);
+        Assert.True(components > 0 && licenses > components);
+        Assert.Contains("- **Antlr4.Runtime.Standard**: BSD-3-Clause", notices, StringComparison.Ordinal);
+        Assert.Contains("- **Mono.Cecil**: MIT", notices, StringComparison.Ordinal);
+        Assert.DoesNotContain("Fixture.Core", notices, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Counts the occurrences of a text.
     /// </summary>
     /// <param name="text">The text to search.</param>

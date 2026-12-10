@@ -155,6 +155,110 @@ public class ReportCommandTests
     }
 
     /// <summary>
+    ///     The CycloneDX document of the report option tests: a subject that depends on a first-party component, two
+    ///     third-party components under two licenses and suppliers, and a build tool.
+    /// </summary>
+    internal const string OptionsSbom = """
+        {
+          "bomFormat": "CycloneDX",
+          "specVersion": "1.6",
+          "version": 1,
+          "metadata": {
+            "timestamp": "2026-01-02T03:04:05Z",
+            "component": { "type": "library", "bom-ref": "app", "name": "App", "version": "1.0.0" }
+          },
+          "components": [
+            { "type": "library", "bom-ref": "own", "name": "Acme.Own", "version": "1.0.0",
+              "supplier": { "name": "Acme" }, "licenses": [ { "expression": "MIT" } ],
+              "properties": [ { "name": "sbommark:provenance", "value": "built-from-source" } ] },
+            { "type": "library", "bom-ref": "zed", "name": "Zed.Lib", "version": "2.0.0",
+              "supplier": { "name": "Zed Corp" }, "licenses": [ { "expression": "MIT" } ] },
+            { "type": "library", "bom-ref": "beta", "name": "Beta.Lib", "version": "3.0.0",
+              "supplier": { "name": "Beta Inc" }, "licenses": [ { "expression": "Apache-2.0" } ] },
+            { "type": "library", "bom-ref": "tool", "name": "Build.Tool", "version": "4.0.0", "scope": "excluded",
+              "supplier": { "name": "Tool Corp" }, "licenses": [ { "expression": "MIT" } ] }
+          ],
+          "dependencies": [ { "ref": "app", "dependsOn": [ "own", "zed", "beta", "tool" ] } ]
+        }
+        """;
+
+    /// <summary>
+    ///     Writes the SBOM of the report option tests.
+    /// </summary>
+    /// <param name="folder">The test folder.</param>
+    /// <returns>The path of the SBOM.</returns>
+    internal static string WriteOptionsSbom(TestFolder folder)
+    {
+        var path = folder.Combine("options.cdx.json");
+        File.WriteAllText(path, OptionsSbom);
+        return path;
+    }
+
+    /// <summary>
+    ///     Test that --group license and --group supplier give one table per group, and none is the default.
+    /// </summary>
+    [Fact]
+    public void ReportCommand_Run_Group_OneTablePerLicenseOrSupplier()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var sbom = WriteOptionsSbom(folder);
+
+        // Act: group by license, by supplier, and ungrouped
+        CommandRunner.Run(ReportCommand.Run, folder, out var byLicense, "report", sbom, "--group", "license");
+        CommandRunner.Run(ReportCommand.Run, folder, out var bySupplier, "report", sbom, "--group", "supplier");
+        CommandRunner.Run(ReportCommand.Run, folder, out var none, "report", sbom);
+
+        // Assert: a heading for each group, and none without the option
+        Assert.Contains("### Apache-2.0", byLicense, StringComparison.Ordinal);
+        Assert.Contains("### MIT", byLicense, StringComparison.Ordinal);
+        Assert.Contains("### Beta Inc", bySupplier, StringComparison.Ordinal);
+        Assert.Contains("### Zed Corp", bySupplier, StringComparison.Ordinal);
+        Assert.DoesNotContain("### MIT", none, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that --third-party-only leaves out the first-party component.
+    /// </summary>
+    [Fact]
+    public void ReportCommand_Run_ThirdPartyOnly_LeavesOutFirstParty()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var sbom = WriteOptionsSbom(folder);
+
+        // Act
+        CommandRunner.Run(ReportCommand.Run, folder, out var all, "report", sbom);
+        CommandRunner.Run(ReportCommand.Run, folder, out var thirdParty, "report", sbom, "--third-party-only");
+
+        // Assert
+        Assert.Contains("| Acme.Own |", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("| Acme.Own |", thirdParty, StringComparison.Ordinal);
+        Assert.Contains("| Zed.Lib |", thirdParty, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that --build-dependencies adds the build-time components in a separate section after the shipped ones.
+    /// </summary>
+    [Fact]
+    public void ReportCommand_Run_BuildDependencies_AddsSeparateSection()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var sbom = WriteOptionsSbom(folder);
+
+        // Act
+        CommandRunner.Run(ReportCommand.Run, folder, out var without, "report", sbom);
+        CommandRunner.Run(ReportCommand.Run, folder, out var with, "report", sbom, "--build-dependencies");
+
+        // Assert: the build tool appears only with the option, after the shipped components
+        Assert.DoesNotContain("| Build.Tool |", without, StringComparison.Ordinal);
+        var shipped = with.IndexOf("| Zed.Lib |", StringComparison.Ordinal);
+        var build = with.IndexOf("| Build.Tool |", StringComparison.Ordinal);
+        Assert.True(shipped >= 0 && build > shipped);
+    }
+
+    /// <summary>
     ///     Test that a package input is read through the SBOM embedded under _manifest/.
     /// </summary>
     [Fact]

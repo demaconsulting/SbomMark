@@ -21,6 +21,8 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 - A package without an SBOM is SBM6001; a supplied SBOM is compared with the payload; a foreign manifest is read when
   the owned entries are absent.
 - A missing package, a file that is not a zip archive, an empty path and an invalid embedded SBOM are rejected.
+- Many files of one kind of difference are one finding that gives their number and names five of them, and the package
+  is byte-identical after a verification.
 
 #### Test Scenarios
 
@@ -61,3 +63,11 @@ describes the package. This scenario is tested by `NupkgVerifier_ReadEmbedded_Pa
 
 **NupkgVerifier_ReadEmbedded_ForeignManifestOnly_ReturnsThatSbom**: With only a foreign manifest entry, that SBOM is
 read and verified against. This scenario is tested by `NupkgVerifier_ReadEmbedded_ForeignManifestOnly_ReturnsThatSbom`.
+
+**NupkgVerifier_Verify_ManyExtraFiles_OneFindingWithFiveExamples**: Eight files that the SBOMs do not list give one
+SBM6003 finding whose message gives the number 8 and names the first five files in order, and not the sixth. This
+scenario is tested by `NupkgVerifier_Verify_ManyExtraFiles_OneFindingWithFiveExamples`.
+
+**NupkgVerifier_Verify_PackageBytes_UnchangedAfterVerification**: The bytes of the package are compared before and after
+a verification that finds nothing and one that finds an extra file; both are identical. This scenario is tested by
+`NupkgVerifier_Verify_PackageBytes_UnchangedAfterVerification`.

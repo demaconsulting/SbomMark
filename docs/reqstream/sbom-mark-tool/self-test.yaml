@@ -25,6 +25,7 @@ sections:
               - SbomMarkTool-Validation-Run
             tests:
               - SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully
+              - SelfTestSubsystem_ValidationWorkflow_RunsEveryQualificationTest
 
           - id: SbomMarkTool-SelfTest-ResultsOutput
             title: >-

@@ -18,6 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.Json;
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Packaging;
+
 namespace DemaConsulting.SbomMark.Tests.Packaging;
 
 /// <summary>
@@ -57,6 +61,68 @@ public class PackagingVerifyExtractSubsystemTests
         NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions { Notices = new SbomNoticesOptions() });
 
         Assert.Empty(NupkgSbom.Verify(fixture.Package));
+    }
+
+    /// <summary>
+    ///     Proves that verification does not change the package, and that a signed package verifies without findings.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Verify_PackageBytes_UnchangedAndSignedVerifies()
+    {
+        // Arrange: a package with a difference, and the same package signed after the SBOMs were embedded
+        using var fixture = new VerifyFixture();
+        fixture.MarkSigned();
+        var signed = File.ReadAllBytes(fixture.Package);
+
+        // Act: verify the signed package, then one that also differs from its SBOMs
+        var signedFindings = NupkgSbom.Verify(fixture.Package);
+        var afterSigned = File.ReadAllBytes(fixture.Package);
+        fixture.Add("content/added.txt", "added");
+        var differing = File.ReadAllBytes(fixture.Package);
+        var differingFindings = NupkgSbom.Verify(fixture.Package);
+
+        // Assert: no findings for the signed package, a finding for the other, and no bytes written by either
+        Assert.Empty(signedFindings);
+        Assert.Equal(signed, afterSigned);
+        Assert.Contains(differingFindings, f => f.Code == "SBM6003");
+        Assert.Equal(differing, File.ReadAllBytes(fixture.Package));
+    }
+
+    /// <summary>
+    ///     Proves that the sidecars carry the SHA-512 of the package as the hash of the subject and are revisions of the
+    ///     embedded SBOMs: the CycloneDX serial number stays and its version increments, and the SPDX namespace changes.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Extract_Sidecars_CarryPackageHashAndRevisionMetadata()
+    {
+        // Arrange
+        using var fixture = new VerifyFixture();
+        var output = Path.Combine(fixture.Folder, "sidecars");
+        var name = Path.GetFileNameWithoutExtension(fixture.Package);
+
+        // Act
+        var diagnostics = NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+
+        // Assert: both sidecars carry the SHA-512 of the package file
+        Assert.DoesNotContain(diagnostics, d => d.Severity == SbomSeverity.Error);
+        foreach (var file in new[] { name + ".cdx.json", name + ".spdx.json" })
+        {
+            var document = SbomDocument.Load(Path.Combine(output, file));
+            Assert.Equal(fixture.PackageSha512(), document.Model.Subject!.Hashes[HashAlgorithmId.Sha512]);
+        }
+
+        // Assert: the revision metadata
+        using var embedded = JsonDocument.Parse(fixture.ReadText(NupkgEmbedder.CycloneDxPath));
+        using var extracted = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, name + ".cdx.json")));
+        Assert.Equal(embedded.RootElement.GetProperty("serialNumber").GetString(), extracted.RootElement.GetProperty("serialNumber").GetString());
+        Assert.Equal(
+            embedded.RootElement.GetProperty("version").GetInt32() + 1,
+            extracted.RootElement.GetProperty("version").GetInt32());
+        using var embeddedSpdx = JsonDocument.Parse(fixture.ReadText(NupkgEmbedder.SpdxPath));
+        using var extractedSpdx = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, name + ".spdx.json")));
+        Assert.NotEqual(
+            embeddedSpdx.RootElement.GetProperty("documentNamespace").GetString(),
+            extractedSpdx.RootElement.GetProperty("documentNamespace").GetString());
     }
 
     /// <summary>

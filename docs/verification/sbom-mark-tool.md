@@ -166,8 +166,9 @@ file holds the `generate` command line one argument per line with a comment, a b
 with a blank; both SBOM files are written there. This scenario is tested by
 `SbomMarkTool_Generate_ResponseFile_ReadsArguments`.
 
-**SbomMarkTool_Validate_AllTestsPass**: `--validate` exits with code 0, reports `Failed: 0` and shows the generation,
-determinism and report tests as passed. This scenario is tested by `SbomMarkTool_Validate_AllTestsPass`.
+**SbomMarkTool_Validate_AllTestsPass**: `--validate` exits with code 0, reports `Failed: 0` and shows all seven
+qualification tests (version, help, generation, determinism, report, verification and extraction) as passed. This
+scenario is tested by `SbomMarkTool_Validate_AllTestsPass`.
 
 **SbomMarkTool_Check_BsiFailing_ExitsOne**: A deficient CycloneDX file and a conformant one are written to a scratch
 folder and checked against the BSI profile with the built tool; the deficient one exits with 1 and prints SBM7201 with
@@ -182,3 +183,38 @@ after an entry is added to the package, it exits with 1 and prints SBM6003. This
 **SbomMarkTool_Extract_WritesSidecarsWithArtifactHash**: `extract --output` is run with the built tool on a package that
 embeds its SBOMs; both files exist and contain the SHA-512 of the package. This scenario is tested by
 `SbomMarkTool_Extract_WritesSidecarsWithArtifactHash`.
+
+**SbomMarkTool_Generate_Folder_WritesBothFormats**: The `generate` command is run on a publish folder with a subject
+name and version; both SBOM files named after the subject are written, load as their formats and describe the subject.
+This scenario is tested by `SbomMarkTool_Generate_Folder_WritesBothFormats`.
+
+**SbomMarkTool_Generate_ReportAndNoticesFiles_WritesDocuments**: The `generate` command is run with `--report-file` and
+`--notices-file`; both files exist and name the dependency. This scenario is tested by
+`SbomMarkTool_Generate_ReportAndNoticesFiles_WritesDocuments`.
+
+**SbomMarkTool_Generate_Msi_FallbackFolderIsLabeled**: The `generate` command is run on a file that is not an installer
+with a fallback folder; it exits with 0, prints SBM3022 and writes the SBOMs named after the installer. This scenario is
+tested by `SbomMarkTool_Generate_Msi_FallbackFolderIsLabeled`.
+
+**SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport**: A hand-written SBOM with a first-party, two
+third-party and a build-time component is reported with `--group license`, `--third-party-only` and
+`--build-dependencies`; each option changes the report and none of them does without it. This scenario is tested by
+`SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport`.
+
+**SbomMarkTool_Check_DeniedLicensePolicy_ExitsOne**: An SBOM with a GPL-3.0-only dependency is checked with a policy
+that denies it; the tool prints `error SBM7301:` and exits with 1. This scenario is tested by
+`SbomMarkTool_Check_DeniedLicensePolicy_ExitsOne`.
+
+**SbomMarkTool_Check_FailOn_ThresholdSetsExitCode**: A deficient SBOM whose findings are warnings is checked with
+`--fail-on warning`, which exits with 1, and with `--fail-on error`, which exits with 0. This scenario is tested by
+`SbomMarkTool_Check_FailOn_ThresholdSetsExitCode`.
+
+**SbomMarkTool_Verify_Untouched_ExitsZero**: `verify` is run with the built tool on a package that embeds its SBOMs and
+was not changed; the tool exits with 0 and prints that the package matches its embedded SBOM. This scenario is tested by
+`SbomMarkTool_Verify_Untouched_ExitsZero`.
+
+**SbomMarkTool_Generate_Msi_AdministrativeImage_HashesInstalledBytes**: On Windows, a small uncompressed installer that
+the test writes with the Windows Installer API is given to the built tool with `generate --msi`; the tool exits with 0
+without the fallback message, and the CycloneDX SBOM carries the SHA-256 of the installed file and no fallback label. On
+another operating system the test is skipped. This scenario is tested by
+`SbomMarkTool_Generate_Msi_AdministrativeImage_HashesInstalledBytes`.

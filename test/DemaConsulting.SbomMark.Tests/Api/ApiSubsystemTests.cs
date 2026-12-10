@@ -20,6 +20,7 @@
 
 
 using DemaConsulting.SbomMark.Tests.Corpus;
+using DemaConsulting.SbomMark.Tests.Packaging;
 using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
 
 namespace DemaConsulting.SbomMark.Tests.Api;
@@ -86,6 +87,122 @@ public class ApiSubsystemTests
         var diagnostic = Assert.Single(exception.Diagnostics);
         Assert.Equal("SBM1002", diagnostic.Code);
         Assert.Equal(SbomSeverity.Error, diagnostic.Severity);
+    }
+
+    /// <summary>
+    ///     Proves that the package entry point embeds both SBOMs of a document at their fixed paths and returns no error.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Package_Embed_AddsBothSbomsToPackage()
+    {
+        // Arrange: a package and the document that describes it
+        using var fixture = new EmbedFixture();
+
+        // Act
+        var diagnostics = NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions());
+
+        // Assert: both SBOMs are in the package
+        Assert.DoesNotContain(diagnostics, d => d.Severity == SbomSeverity.Error);
+        var names = EmbedFixture.Entries(fixture.Package).Select(e => e.Name).ToList();
+        Assert.Contains("_manifest/cyclonedx_1.6/manifest.cdx.json", names);
+        Assert.Contains("_manifest/spdx_2.3/manifest.spdx.json", names);
+    }
+
+    /// <summary>
+    ///     Proves that the package entry point reads the embedded SBOM back, and returns nothing for a package that
+    ///     embeds none.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Package_ReadEmbedded_ReturnsDocumentOrNothing()
+    {
+        // Arrange
+        using var fixture = new EmbedFixture();
+        Assert.Null(NupkgSbom.ReadEmbedded(fixture.Package));
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions());
+
+        // Act
+        var embedded = NupkgSbom.ReadEmbedded(fixture.Package);
+
+        // Assert: the document of the package
+        Assert.NotNull(embedded);
+        Assert.Equal(fixture.Document.Subject?.Name, embedded.Subject?.Name);
+    }
+
+    /// <summary>
+    ///     Proves that the package entry point verifies the payload against the embedded SBOMs and reports a change.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Package_Verify_ReportsDifferences()
+    {
+        // Arrange: a package with embedded SBOMs
+        using var fixture = new VerifyFixture();
+        Assert.Empty(NupkgSbom.Verify(fixture.Package));
+
+        // Act: add a file that the SBOMs do not list
+        fixture.Add("content/added.txt", "added");
+        var findings = NupkgSbom.Verify(fixture.Package);
+
+        // Assert: one coded error
+        Assert.Contains(findings, f => f.Code == "SBM6003" && f.Severity == SbomSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves that the package entry point verifies the payload against a document that the caller supplies, and
+    ///     reports a difference from it.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Package_Verify_SuppliedDocument_ReportsDifferences()
+    {
+        // Arrange: a package and the document that describes it
+        using var fixture = new VerifyFixture();
+        Assert.Empty(NupkgSbom.Verify(fixture.Package, fixture.Document));
+
+        // Act: add a file that the supplied document does not list
+        fixture.Add("content/added.txt", "added");
+        var findings = NupkgSbom.Verify(fixture.Package, fixture.Document);
+
+        // Assert: one coded error
+        Assert.Contains(findings, f => f.Code == "SBM6003" && f.Severity == SbomSeverity.Error);
+    }
+    /// <summary>
+    ///     Proves that the package entry point writes one file per requested format into the folder that the caller
+    ///     names.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Package_Extract_WritesOneFilePerFormat()
+    {
+        // Arrange
+        using var fixture = new VerifyFixture();
+        var output = Path.Combine(fixture.Folder, "sidecars");
+
+        // Act
+        NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx]);
+
+        // Assert: only the requested format
+        var files = Directory.GetFiles(output);
+        Assert.Single(files);
+        Assert.EndsWith(".cdx.json", files[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the package entry point rejects a null argument and an empty package path without touching the
+    ///     package.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Package_InvalidCall_RejectedWithoutTouchingPackage()
+    {
+        // Arrange
+        using var fixture = new EmbedFixture();
+        var before = File.ReadAllBytes(fixture.Package);
+
+        // Act and assert: each bad call is an argument exception
+        Assert.Throws<ArgumentNullException>(() => NupkgSbom.Embed(fixture.Package, null!, new SbomEmbedOptions()));
+        Assert.Throws<ArgumentException>(() => NupkgSbom.Embed(string.Empty, fixture.Document, new SbomEmbedOptions()));
+        Assert.Throws<ArgumentException>(() => NupkgSbom.Verify(string.Empty));
+        Assert.Throws<ArgumentException>(() => NupkgSbom.ReadEmbedded(string.Empty));
+
+        // Assert: the package was not changed
+        Assert.Equal(before, File.ReadAllBytes(fixture.Package));
     }
 
     /// <summary>

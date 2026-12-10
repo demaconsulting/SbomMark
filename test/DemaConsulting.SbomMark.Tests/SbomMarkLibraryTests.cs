@@ -26,10 +26,10 @@ namespace DemaConsulting.SbomMark.Tests;
 public class SbomMarkLibraryTests
 {
     /// <summary>
-    ///     Proves that the library reports the version of its assembly.
+    ///     Proves that the library reports the informational version of its assembly.
     /// </summary>
     [Fact]
-    public void SbomMarkLibrary_Version_Read_ReturnsAssemblyVersion()
+    public void SbomMarkLibrary_Version_Read_ReturnsInformationalVersion()
     {
         // Arrange: the expected version is the informational version of the core library assembly
         var expected = typeof(SbomMarkLibrary).Assembly

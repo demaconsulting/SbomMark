@@ -157,5 +157,25 @@ Review-sets: defined in `.reviewmark.yaml`
 
 ## References
 
-- SbomMark User Guide
-- SbomMark Repository (<https://github.com/demaconsulting/SbomMark>)
+- CycloneDX 1.6 JSON reference (<https://cyclonedx.org/docs/1.6/json/>); standardized as ECMA-424
+  (<https://ecma-international.org/publications-and-standards/standards/ecma-424/>)
+- SPDX Specification 2.3 (<https://spdx.github.io/spdx-spec/v2.3/>)
+- SPDX Specification 3.0.1 (<https://spdx.github.io/spdx-spec/v3.0.1/>), which BSI TR-03183-2 requires for SPDX
+- SPDX License List (<https://spdx.org/licenses/>)
+- NTIA, The Minimum Elements For a Software Bill of Materials, 2021
+  (<https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom>)
+- CISA, 2025 Minimum Elements for a Software Bill of Materials, draft
+  (<https://www.cisa.gov/resources-tools/resources/2025-minimum-elements-software-bill-materials-sbom>)
+- BSI TR-03183, Cyber Resilience Requirements for Manufacturers and Products, Part 2: Software Bill of Materials
+  (<https://www.bsi.bund.de/DE/Themen/Unternehmen-und-Organisationen/Standards-und-Zertifizierung/Technische-Richtlinien/TR-nach-Thema-sortiert/tr03183/TR-03183_node.html>)
+- Package URL specification (<https://github.com/package-url/purl-spec>)
+- NuGet `.nuspec` reference (<https://learn.microsoft.com/en-us/nuget/reference/nuspec>)
+- NuGet package restore, which writes `project.assets.json`
+  (<https://learn.microsoft.com/en-us/nuget/consume-packages/package-restore>)
+- .NET runtime configuration files, `*.deps.json`
+  (<https://github.com/dotnet/sdk/blob/main/documentation/specs/runtime-configuration-file.md>)
+- Windows Installer administrative installation
+  (<https://learn.microsoft.com/en-us/windows/win32/msi/administrative-installation>)
+
+The SbomMark User Guide and the SbomMark repository (<https://github.com/demaconsulting/SbomMark>) are not external
+specifications; the design decisions behind this design are in the Design Decisions document.

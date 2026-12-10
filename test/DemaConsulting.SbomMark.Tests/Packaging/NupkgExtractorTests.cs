@@ -103,6 +103,25 @@ public class NupkgExtractorTests
     }
 
     /// <summary>
+    ///     Proves that an extraction does not write into the package: its bytes are the same before and after, also
+    ///     when a requested format is missing.
+    /// </summary>
+    [Fact]
+    public void NupkgExtractor_Extract_BothFormatsTwice_PackageBytesUnchanged()
+    {
+        // Arrange
+        using var fixture = new VerifyFixture();
+        var before = File.ReadAllBytes(fixture.Package);
+
+        // Act: extract both formats, and extract again into another folder
+        NupkgSbom.Extract(fixture.Package, Path.Combine(fixture.Folder, "first"), [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+        NupkgSbom.Extract(fixture.Package, Path.Combine(fixture.Folder, "second"), [SbomFormat.Spdx]);
+
+        // Assert
+        Assert.Equal(before, File.ReadAllBytes(fixture.Package));
+    }
+
+    /// <summary>
     ///     Proves that a signed package is extracted from, and that the hash is that of the signed bytes.
     /// </summary>
     [Fact]

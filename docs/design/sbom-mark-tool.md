@@ -22,6 +22,9 @@ flowchart TD
     subgraph Commands
         GenerateCommand
         ReportCommand
+        CheckCommand
+        VerifyCommand
+        ExtractCommand
     end
     subgraph SelfTest
         Validation
@@ -29,26 +32,44 @@ flowchart TD
     subgraph Utilities
         PathHelpers
     end
+    Core["SbomMarkCore public API"]
     Program --> HelpCommand
     Program --> Context
     Program --> GenerateCommand
     Program --> ReportCommand
+    Program --> CheckCommand
+    Program --> VerifyCommand
+    Program --> ExtractCommand
     Program --> Validation
     Validation --> Program
     Validation --> PathHelpers
     Context --> PathHelpers
     GenerateCommand --> Context
     ReportCommand --> Context
+    CheckCommand --> Context
+    VerifyCommand --> Context
+    ExtractCommand --> Context
     GenerateCommand --> PathHelpers
     ReportCommand --> PathHelpers
+    CheckCommand --> PathHelpers
+    GenerateCommand -->|"SbomGenerator, NupkgSbom.Embed, SbomDecoration"| Core
+    ReportCommand -->|"SbomDocument reports"| Core
+    CheckCommand -->|"SbomDocument.Check"| Core
+    VerifyCommand -->|"NupkgSbom.Verify"| Core
+    ExtractCommand -->|"NupkgSbom.Extract"| Core
 ```
 
 `Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the
 `help` command from the built-in help cards; otherwise it creates a `Context` from the `Cli`
 subsystem (which also expands response files), dispatches to `Validation` when `--validate` is passed, to
-`GenerateCommand` or `ReportCommand` when the arguments name that command, and returns the exit code from
-`Context`. `Validation` calls `Program.Run` recursively to exercise the tool during self-testing,
-and uses `PathHelpers` to construct safe temporary file paths. `Context`, `Validation` and the commands
+the command unit (`GenerateCommand`, `ReportCommand`, `CheckCommand`, `VerifyCommand` or `ExtractCommand`) when the
+arguments name that command, and returns the exit code from
+`Context`. Each command unit calls the public API of SbomMarkCore: `generate` the generator (`SbomGenerator`), the
+embedding of `NupkgSbom` and the decoration, `report` the dependency report and the notices of `SbomDocument`, `check`
+`SbomDocument.Check` (the Conformance subsystem), and `verify` and `extract` `NupkgSbom` (the Packaging subsystem).
+`Validation` calls `Program.Run` recursively to exercise the tool during self-testing,
+and uses `PathHelpers` to construct safe temporary file paths. `Context`, `Validation` and the commands that write
+files (`generate`, `report` and `check`)
 use `PathHelpers` to create the folder of an output file before writing it. The commands `generate`, `report`,
 `check`, `verify` and `extract` are units of the `Commands` subsystem.
 
@@ -58,8 +79,8 @@ use `PathHelpers` to create the folder of an output file before writing it. The 
 
 - *Type*: CLI.
 - *Role*: Consumer (the host environment invokes the system with command-line arguments).
-- *Contract*: Accepts the `help` command as the first argument (see Help Command below), the `generate` and
-  `report` commands (see SBOM Commands below), or the
+- *Contract*: Accepts the `help` command as the first argument (see Help Command below), the `generate`, `report`,
+  `check`, `verify` and `extract` commands (see SBOM Commands below), or the
   arguments `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`,
   `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`,
   `--log <file>` and `--msbuild-diagnostics`. An argument that starts with `@` is replaced by the arguments
@@ -173,8 +194,10 @@ N/A - not a safety-classified software item.
      - `--help` flag → `PrintHelp(context)`, which ends with the pointer to the help command,
        then return.
      - `--validate` flag → `Validation.Run(context)`.
-     - An SBOM command as the first argument → `GenerateCommand.Run` or `ReportCommand.Run`, which reports
-       its diagnostics through the `Context`.
+     - An SBOM command as the first argument → `GenerateCommand.Run`, `ReportCommand.Run`, `CheckCommand.Run`,
+       `VerifyCommand.Run` or `ExtractCommand.Run`, which calls the public API of SbomMarkCore (the generator,
+       the report, the conformance check, or the packaging capability) and reports its diagnostics through the
+       `Context`.
      - No flags → `RunToolLogic(context)`.
 5. `Program.Main` returns `context.ExitCode` (0 if no errors were reported, 1 otherwise). An
    expected failure that escapes to `Program.Main` (an argument, operation, file-system, or

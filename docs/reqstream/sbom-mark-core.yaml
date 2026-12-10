@@ -4,9 +4,8 @@
 # PURPOSE:
 # - Define what the core library (package DemaConsulting.SbomMark) provides to its callers: the SbomMark MSBuild
 #   extension, the SbomMark tool, and other tools that embed the engine
-# - Current state: documents and formats (load and save of CycloneDX and SPDX through the neutral model), generation of
-#   the SBOM of a NuGet package, and the Markdown dependency report and third-party notices are implemented;
-#   decoration, packaging and conformance arrive in later PRs
+# - Current state: all eight subsystems are implemented: Model, Formats, Api, Generation, Decoration, Packaging,
+#   Conformance and Reporting
 
 sections:
   - title: SbomMarkCore Requirements
@@ -543,7 +542,15 @@ sections:
           is decision D25, an owner decision (see the Design Decisions document).
         children:
           - SbomMarkCore-Reporting-DependencyReport
+          - SbomMarkCore-Reporting-ReportOrder
+          - SbomMarkCore-Reporting-ReportTitleSummary
+          - SbomMarkCore-Reporting-ReportDepth
+          - SbomMarkCore-Reporting-ReportGrouping
+          - SbomMarkCore-Reporting-ReportThirdPartyOnly
           - SbomMarkCore-Reporting-ReportOptions
+          - SbomMarkCore-Reporting-ReportTransitive
+          - SbomMarkCore-Reporting-ReportBuildDependencies
+          - SbomMarkCore-Reporting-ReportOptionCombination
         tests:
           - SbomMarkCore_Report_Golden_MatchesExpected
           - SbomMarkCore_Report_Default_DirectShippedOnly
@@ -563,6 +570,10 @@ sections:
           the Design Decisions document).
         children:
           - SbomMarkCore-Reporting-Notices
+          - SbomMarkCore-Reporting-NoticesNoVersions
+          - SbomMarkCore-Reporting-NoticesLicenseText
+          - SbomMarkCore-Reporting-NoticesUpstream
+          - SbomMarkCore-Reporting-NoticesDepth
           - SbomMarkCore-Generation-NoticeTexts
         tests:
           - SbomMarkCore_Notices_Golden_NoVersions
@@ -620,9 +631,15 @@ sections:
           rule follows decisions D1, D19 and D25 (see the Design Decisions document).
         children:
           - SbomMarkCore-Packaging-AtomicEmbed
+          - SbomMarkCore-Packaging-EmbedLock
+          - SbomMarkCore-Packaging-EmbedCleanUp
           - SbomMarkCore-Packaging-Deterministic
           - SbomMarkCore-Packaging-Ownership
+          - SbomMarkCore-Packaging-ForeignManifest
+          - SbomMarkCore-Packaging-SymbolPackages
+          - SbomMarkCore-Packaging-SignedPackages
           - SbomMarkCore-Api-PackageFacade
+          - SbomMarkCore-Api-PackageGuards
         tests:
           - SbomMarkCore_Embed_Nupkg_OtherEntriesUnchanged
           - SbomMarkCore_Embed_FailureMidWrite_OriginalIntact
@@ -652,7 +669,9 @@ sections:
           the Design Decisions document).
         children:
           - SbomMarkCore-Packaging-ExtractSidecars
-          - SbomMarkCore-Api-PackageFacade
+          - SbomMarkCore-Packaging-ExtractRevisions
+          - SbomMarkCore-Packaging-ExtractReadOnly
+          - SbomMarkCore-Api-PackageExtract
         tests:
           - SbomMarkCore_Extract_SignedPackage_SidecarHasArtifactSha512
 
@@ -666,6 +685,8 @@ sections:
           hash list verification that assessors of off-the-shelf software ask for.
         children:
           - SbomMarkCore-Packaging-VerifyPayload
-          - SbomMarkCore-Api-PackageFacade
+          - SbomMarkCore-Packaging-VerifyReadOnly
+          - SbomMarkCore-Api-PackageReadEmbedded
+          - SbomMarkCore-Api-PackageVerify
         tests:
           - SbomMarkCore_Verify_TamperedFile_ReportsHashMismatch

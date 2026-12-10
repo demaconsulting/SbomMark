@@ -114,6 +114,7 @@ sections:
           migrating project must be told to remove them.
         children:
           - SbomMarkMsbuild-SbomMarkTask-WriteSettings
+          - SbomMarkMsbuild-SbomMarkTask-DeadProperties
         tests:
           - SbomMarkMsbuild_Pack_SbomGenerationNames_Honored
           - SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011
@@ -134,16 +135,26 @@ sections:
 
       - id: SbomMarkMsbuild-System-BsiInputs
         title: >-
-          SbomMarkMsbuild shall expose the SBOM author, author URL and email, the manufacturer URL and the
-          conclude-from-declared setting, with defaults from the project URL and the repository URL.
+          SbomMarkMsbuild shall expose the SBOM author, author URL and email and the manufacturer URL, with the URLs
+          defaulting from the project URL and then the repository URL.
         tags: [system]
         justification: |
           BSI TR-03183-2 needs a creator contact for the SBOM and for the component. Defaults from the project
-          metadata make the common case work without configuration. The conformance setting is added with the
-          conformance checks.
+          metadata make the common case work without configuration.
         tests:
           - SbomMarkMsbuild_Pack_Defaults_AuthorUrlFromProjectUrl
+          - SbomMarkMsbuild_Pack_NoProjectUrl_AuthorUrlFromRepositoryUrl
 
+      - id: SbomMarkMsbuild-System-ConcludeFromDeclared
+        title: >-
+          SbomMarkMsbuild shall conclude the license of a third-party component from its declared license only when
+          the project sets SbomMarkConcludeFromDeclared to true.
+        tags: [system]
+        justification: |
+          A concluded license asserts a determination, so copying the declared license is an explicit opt-in of the
+          project (decision D23).
+        tests:
+          - SbomMarkMsbuild_Pack_ConcludeFromDeclared_ConcludesThirdPartyLicense
       - id: SbomMarkMsbuild-System-Diagnostics
         title: SbomMarkMsbuild shall report diagnostics as MSBuild warnings and errors with codes.
         tags: [system]
@@ -152,25 +163,44 @@ sections:
           diagnostic needs one.
         children:
           - SbomMarkMsbuild-SbomMarkTask-RunTool
+          - SbomMarkMsbuild-SbomMarkTask-ToolLog
+          - SbomMarkMsbuild-SbomMarkTask-ToolHost
+          - SbomMarkMsbuild-SbomMarkTask-ToolFailure
+          - SbomMarkMsbuild-SbomMarkTask-SettingsWriteFailure
         tests:
           - SbomMarkMsbuild_Pack_UnresolvedLicense_WarningSbm3004InLog
 
       - id: SbomMarkMsbuild-System-Incremental
         title: >-
           A repeated pack with unchanged inputs, including the environment and the configuration, shall neither
-          regenerate nor rewrite the SBOMs, and any input change shall regenerate them; identical inputs shall give
-          identical SBOMs.
+          regenerate nor rewrite the SBOMs.
         tags: [system]
         justification: |
-          Unchanged packages should stay byte-identical and builds fast, while a changed timestamp source or
-          setting must never leave a stale SBOM.
+          Unchanged packages should stay byte-identical and builds fast.
         children:
           - SbomMarkMsbuild-SbomMarkTask-WriteSettings
+          - SbomMarkMsbuild-SbomMarkTask-SettingsIncremental
         tests:
           - SbomMarkMsbuild_Pack_Twice_SecondRunSkipped
-          - SbomMarkMsbuild_Pack_SourceDateEpochChanged_Regenerates
-          - SbomMarkMsbuild_Pack_RepackedFromScratch_IdenticalSbomBytes
 
+      - id: SbomMarkMsbuild-System-IncrementalRegenerate
+        title: >-
+          Any change of an input of the pack, including the time source and the configuration, shall regenerate the
+          SBOMs.
+        tags: [system]
+        justification: |
+          A changed timestamp source or setting must never leave a stale SBOM.
+        tests:
+          - SbomMarkMsbuild_Pack_SourceDateEpochChanged_Regenerates
+
+      - id: SbomMarkMsbuild-System-Deterministic
+        title: >-
+          Identical inputs shall give identical SBOMs.
+        tags: [system]
+        justification: |
+          Reproducible builds need reproducible SBOMs.
+        tests:
+          - SbomMarkMsbuild_Pack_RepackedFromScratch_IdenticalSbomBytes
       - id: SbomMarkMsbuild-System-SigningCompatible
         title: >-
           A package with SBOMs embedded by SbomMark shall be signable and verifiable with the NuGet tooling, and
@@ -194,37 +224,70 @@ sections:
 
       - id: SbomMarkMsbuild-System-ThirdPartyNotices
         title: >-
-          The third-party notices of the MSBuild and Tool packages shall be generated from the SBOM of the package,
-          without component versions, and cover every redistributed component.
+          The third-party notices that are generated from the SBOM of the MSBuild and Tool packages shall cover every
+          redistributed component and carry no component version.
         tags: [system]
         justification: |
           The packages redistribute libraries whose licenses (Apache-2.0 section 4(d), MIT) require attribution. The
-          notices are generated from the package's own SBOM, so a dependency update cannot invalidate them. The
-          released packages carry the generated notices when SbomMark is applied to its own packages; until then the
-          packages carry a hand-written file, and the tests prove on a copy of the package that the generated notices
-          cover its SBOM.
+          notices are generated from the package's own SBOM, so a dependency update cannot invalidate them. Applying
+          SbomMark to its own packages, so that the released packages carry the generated notices, is a later change;
+          until then the packages carry a hand-written file, and the tests prove on a copy of the package that the
+          generated notices cover its SBOM.
         tests:
           - SbomMarkMsbuild_Package_NoticesCoverOwnSbomComponents
           - SbomMarkMsbuild_Package_EmbeddedNotices_GeneratedFromPackageSbom
-
       - id: SbomMarkMsbuild-System-GenerateDocuments
         title: >-
           SbomMarkMsbuild shall write the Markdown dependency report and the third-party notices to the files that
-          the project names during the build, and embed the notices into the package when asked, with properties for
-          the heading depth, the grouping, the third-party-only filter, direct or direct and transitive dependencies
-          (direct by default), and the listing of build-time components (off by default).
+          the project names during the build, at the heading depth that the project names.
         tags: [system]
         justification: |
-          The documentation build and the package must include current dependency lists and notices without
-          hand-maintained files, so the build generates them. The report options are explicit properties with the
-          defaults of the command line.
+          The documentation build must include current dependency lists and notices without hand-maintained files, so
+          the build generates them.
         tests:
           - SbomMarkMsbuild_Pack_ReportFileSet_WritesDependencyReport
           - SbomMarkMsbuild_Pack_NoticesFileSet_WritesNotices
+
+      - id: SbomMarkMsbuild-System-EmbedNotices
+        title: >-
+          SbomMarkMsbuild shall embed the third-party notices into the package only when the project asks for it.
+        tags: [system]
+        justification: |
+          A package that redistributes third-party components carries their notices, and a package that does not ask
+          for them must not change.
+        tests:
           - SbomMarkMsbuild_Pack_EmbedNotices_PackageHasNotices
           - SbomMarkMsbuild_Pack_EmbedNoticesOff_PackageHasNoNotices
+
+      - id: SbomMarkMsbuild-System-ReportDependencies
+        title: >-
+          SbomMarkMsbuild shall list direct dependencies only in the dependency report by default, and direct and
+          transitive dependencies and the build-time components when the properties ask for them.
+        tags: [system]
+        justification: |
+          The report options are explicit properties with the defaults of the command line.
+        tests:
           - SbomMarkMsbuild_Pack_ReportDefaults_DirectDependenciesOnly
 
+      - id: SbomMarkMsbuild-System-ReportGrouping
+        title: >-
+          SbomMarkMsbuild shall group the components of the dependency report by license or by supplier when the
+          project sets the grouping property.
+        tags: [system]
+        justification: |
+          A document needs the report in the shape that it can include.
+        tests:
+          - SbomMarkMsbuild_Pack_ReportGrouping_GroupsByLicenseAndSupplier
+
+      - id: SbomMarkMsbuild-System-ReportThirdPartyOnly
+        title: >-
+          SbomMarkMsbuild shall leave first-party components out of the dependency report when the project sets the
+          third-party-only property.
+        tags: [system]
+        justification: |
+          A design document names the dependencies of other parties.
+        tests:
+          - SbomMarkMsbuild_Pack_ReportThirdPartyOnly_LeavesFirstPartyOut
       - id: SbomMarkMsbuild-System-BuildDependencies
         title: >-
           SbomMarkMsbuild shall include the build-time and development-only dependencies in the SBOMs by default and
@@ -311,6 +374,7 @@ sections:
           written from that image and compared with it by the tests.
         children:
           - SbomMarkMsbuild-SbomMarkTask-RunTool
+          - SbomMarkMsbuild-SbomMarkTask-ToolInputs
         tests:
           - windows@SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall
           - windows@SbomMarkMsbuild_BuildWixProject_InstallSboms_InstallerCarriesPayloadSboms

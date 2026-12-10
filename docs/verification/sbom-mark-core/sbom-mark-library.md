@@ -17,6 +17,6 @@ N/A - standard test environment.
 
 ### Test Scenarios
 
-**SbomMarkLibrary_Version_Read_ReturnsAssemblyVersion**: `Version` is read and compared with the
+**SbomMarkLibrary_Version_Read_ReturnsInformationalVersion**: `Version` is read and compared with the
 `AssemblyInformationalVersionAttribute` of the core library assembly; the two are equal and the version is
-not blank. This scenario is tested by `SbomMarkLibrary_Version_Read_ReturnsAssemblyVersion`.
+not blank. This scenario is tested by `SbomMarkLibrary_Version_Read_ReturnsInformationalVersion`.

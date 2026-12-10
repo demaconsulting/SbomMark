@@ -3,6 +3,8 @@
 #
 # The ExtractCommand class is the extract command: it calls the extraction of the core library for a package and reports
 # the files that were written.
+#
+# Each requirement states one observable behavior.
 
 sections:
   - title: SbomMarkTool Requirements
@@ -13,22 +15,52 @@ sections:
             requirements:
               - id: SbomMarkTool-ExtractCommand-Extract
                 title: >-
-                  The ExtractCommand class shall write the embedded SBOMs of the formats that --format names (both by
-                  default) into the folder that --output names, named after the package and carrying its SHA-512, from a
-                  package of any signing state, and report each file that it wrote.
+                  The ExtractCommand class shall write the embedded SBOMs of a package into the folder that --output
+                  names, named after the package, and report each file that it wrote.
                 justification: |
-                  Release assets need the SBOMs of the final, signed package, with the hash that an embedded SBOM
-                  cannot contain (decision D19).
+                  Release assets need the SBOMs of the final package (decision D19).
                 tests:
                   - ExtractCommand_Run_EmbeddedPackage_WritesSidecarsWithPackageHash
+
+              - id: SbomMarkTool-ExtractCommand-Hash
+                title: >-
+                  The ExtractCommand class shall write files that carry the SHA-512 of the package.
+                justification: |
+                  Release assets need the hash that an embedded SBOM cannot contain (decision D19).
+                tests:
+                  - ExtractCommand_Run_EmbeddedPackage_WritesSidecarsWithPackageHash
+
+              - id: SbomMarkTool-ExtractCommand-Format
+                title: >-
+                  The ExtractCommand class shall write only the formats that --format names, both by default.
+                justification: |
+                  A release publishes the formats that it promises.
+                tests:
+                  - ExtractCommand_Run_FormatOnSignedPackage_WritesOnlyThatFormat
+                  - ExtractCommand_Run_EmbeddedPackage_WritesSidecarsWithPackageHash
+
+              - id: SbomMarkTool-ExtractCommand-SignedPackages
+                title: >-
+                  The ExtractCommand class shall extract from a package of any signing state.
+                justification: |
+                  Release assets come from the final, possibly signed, package (decision D19).
+                tests:
                   - ExtractCommand_Run_FormatOnSignedPackage_WritesOnlyThatFormat
 
               - id: SbomMarkTool-ExtractCommand-InvalidInput
                 title: >-
-                  The ExtractCommand class shall reject a call without exactly one package, without --output or with an
-                  invalid --format, and fail with exit code 1 and the code of the reason, writing no file, when the
-                  package has no SBOM of a requested format.
+                  The ExtractCommand class shall fail with exit code 1 and the code of the reason, writing no file, when
+                  the package has no SBOM of a requested format.
                 justification: |
                   A partial set of release SBOMs must never look complete.
+                tests:
+                  - ExtractCommand_Run_InvalidInput_ExitsOneOrThrows
+
+              - id: SbomMarkTool-ExtractCommand-Arguments
+                title: >-
+                  The ExtractCommand class shall reject a call without exactly one package, without --output or with an
+                  invalid --format.
+                justification: |
+                  A wrong call must fail loudly instead of writing to a default place.
                 tests:
                   - ExtractCommand_Run_InvalidInput_ExitsOneOrThrows

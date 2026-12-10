@@ -24,6 +24,9 @@ test.
   components appear only when asked, independently of each other.
 - The notices contain no component version, write each license text once with the components that use it, and include
   the upstream notice text.
+- The report has a title and a summary, a deterministic order, groups by license or supplier, a third-party filter and
+  options that combine independently.
+- The notices list each component with its license, the license texts and the upstream notices at the given depth.
 
 ### Test Scenarios
 
@@ -56,3 +59,29 @@ use it. This scenario is tested by `ReportingSubsystem_Notices_LicenseTextWritte
 
 **ReportingSubsystem_Notices_UpstreamNoticeIncluded**: The upstream `NOTICE` text of a redistributed component is in the
 notices. This scenario is tested by `ReportingSubsystem_Notices_UpstreamNoticeIncluded`.
+
+**ReportingSubsystem_Report_TitleAndSummary**: The report of the tool scenario starts with `# Dependency Report`, a
+summary sentence that names the subject and `5 shipped components`; a title that the caller gives replaces the default.
+This scenario is tested by `ReportingSubsystem_Report_TitleAndSummary`.
+
+**ReportingSubsystem_Report_DeterministicOrder**: The report with every option is rendered twice and is identical, and
+the component names of the default report are in ordinal order. This scenario is tested by
+`ReportingSubsystem_Report_DeterministicOrder`.
+
+**ReportingSubsystem_Report_GroupsByLicenseAndSupplier**: Grouping by license gives the headings `MIT` and
+`BSD-3-Clause`, grouping by supplier gives `Jb Evain` and `Sam Harwell`, and every group report lists the same
+components as the ungrouped one. This scenario is tested by `ReportingSubsystem_Report_GroupsByLicenseAndSupplier`.
+
+**ReportingSubsystem_Report_ThirdPartyOnly_ExcludesFirstParty**: The default report lists the first-party project
+`Fixture.Core`; with the third-party filter it does not, and `Mono.Cecil` stays. This scenario is tested by
+`ReportingSubsystem_Report_ThirdPartyOnly_ExcludesFirstParty`.
+
+**ReportingSubsystem_Report_OptionCombination_AppliesEachOption**: Depth 2, grouping by license, the third-party filter,
+all dependencies and the build section together give a level-2 title, license groups, the build-time section with
+`SonarAnalyzer.CSharp` and no first-party row. This scenario is tested by
+`ReportingSubsystem_Report_OptionCombination_AppliesEachOption`.
+
+**ReportingSubsystem_Notices_CompleteContentAtDepth**: Notices of the tool scenario at depth 2 with a title start with
+that title, list `Antlr4.Runtime.Standard` and `Mono.Cecil` with their licenses, put the license texts after the
+component list, and do not list the first-party project. This scenario is tested by
+`ReportingSubsystem_Notices_CompleteContentAtDepth`.

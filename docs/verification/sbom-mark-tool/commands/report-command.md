@@ -18,6 +18,8 @@ N/A - standard test environment.
 - `--depth` and `--title` set the title; `--dependencies all` and `--notices` change the content.
 - A package input is read through its embedded SBOM.
 - A wrong input or option value is an error with a descriptive message.
+- `--group`, `--third-party-only` and `--build-dependencies` change the report as the options say, and have no effect
+  without them.
 
 #### Test Scenarios
 
@@ -52,3 +54,16 @@ exit code 1. This scenario is tested by `ReportCommand_Run_MissingSbomFile_Repor
 **ReportCommand_Run_InvalidArguments_ThrowsArgumentException**: no input, two inputs, an invalid `--group` and an
 invalid `--dependencies` each throw an `ArgumentException` with a descriptive message. This scenario is tested by
 `ReportCommand_Run_InvalidArguments_ThrowsArgumentException`.
+
+**ReportCommand_Run_Group_OneTablePerLicenseOrSupplier**: A hand-written CycloneDX SBOM with two licenses and suppliers
+is reported with `--group license`, `--group supplier` and without a group; the group headings (`Apache-2.0`, `MIT`,
+`Beta Inc`, `Zed Corp`) appear only with the option. This scenario is tested by
+`ReportCommand_Run_Group_OneTablePerLicenseOrSupplier`.
+
+**ReportCommand_Run_ThirdPartyOnly_LeavesOutFirstParty**: The first-party component of the same SBOM is a table row of
+the default report and not of the report with `--third-party-only`; a third-party component stays. This scenario is
+tested by `ReportCommand_Run_ThirdPartyOnly_LeavesOutFirstParty`.
+
+**ReportCommand_Run_BuildDependencies_AddsSeparateSection**: The build tool of the same SBOM is a table row only with
+`--build-dependencies`, and after the shipped components. This scenario is tested by
+`ReportCommand_Run_BuildDependencies_AddsSeparateSection`.

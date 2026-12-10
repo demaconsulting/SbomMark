@@ -23,6 +23,7 @@ N/A - standard test environment.
 - `Program.Version` returns a non-empty, non-null string.
 - `Program.Main` answers the `help` command before the options are parsed, and the usage
   information ends with the pointer to the help command.
+- The check, verify and extract commands are dispatched without the banner.
 
 ### Test Scenarios
 
@@ -111,10 +112,17 @@ row for every root topic, no banner, and
 the exit code is 0, confirming the help command is answered before the options are parsed. This
 scenario is tested by `Program_Main_WithHelpVerb_PrintsHelpIndex`.
 
-**Program_Run_WithHelpFlag_ListsCommands**: `Program.Run` is called with a context from `["--help"]`; the usage
-text lists the `generate` and `report` commands, `--msbuild-diagnostics` and the `@<file>` response file syntax. This
-scenario is tested by `Program_Run_WithHelpFlag_ListsCommands`.
+**Program_Run_WithHelpFlag_ListsCommands**: `Program.Run` is called with a context from `["--help"]`; the usage text
+lists the `generate`, `report`, `check`, `verify` and `extract` commands, `--msbuild-diagnostics` and the `@<file>`
+response file syntax. This scenario is tested by `Program_Run_WithHelpFlag_ListsCommands`.
 
 **Program_Run_Command_PrintsNoBanner**: `Program.Run` is called with a context from `["report", "missing-sbom.json"]`;
 the command ran and reported `error SBM1001:` on standard error, the exit code is 1, and nothing, no banner either, was
 written to standard output. This scenario is tested by `Program_Run_Command_PrintsNoBanner`.
+
+**Program_Run_CheckCommand_IsDispatchedWithoutBanner**, **Program_Run_VerifyCommand_IsDispatchedWithoutBanner** and
+**Program_Run_ExtractCommand_IsDispatchedWithoutBanner**: `Program.Run` is called with a context from `check
+missing-sbom.json`, `verify missing-package.nupkg` and `extract missing-package.nupkg --output out`; each command ran
+and reported an `error SBM` diagnostic, the exit code is 1 and no banner was written. These scenarios are tested by
+`Program_Run_CheckCommand_IsDispatchedWithoutBanner`, `Program_Run_VerifyCommand_IsDispatchedWithoutBanner` and
+`Program_Run_ExtractCommand_IsDispatchedWithoutBanner`.

@@ -66,16 +66,58 @@ sections:
 
           - id: SbomMarkCore-Api-PackageFacade
             title: >-
-              The Api subsystem shall expose embedding, reading, verifying and extracting the SBOMs of a NuGet package
-              through one public static entry point that checks its arguments and leaves the work to the Packaging
-              subsystem.
+              The Api subsystem shall let a caller embed the SBOMs of a document into a NuGet package.
             justification: |
-              The MSBuild extension, the tool and other embedding tools use only the public API of the core library,
-              so the Packaging units stay internal and one entry point carries the contract of the packaging
-              operations (decision D19).
+              The MSBuild extension, the tool and other embedding tools use only the public API of the core library, so
+              embedding must be reachable through it (decision D19).
             children:
               - SbomMarkCore-NupkgSbom-Embed
+            tests:
+              - ApiSubsystem_Package_Embed_AddsBothSbomsToPackage
+
+          - id: SbomMarkCore-Api-PackageReadEmbedded
+            title: >-
+              The Api subsystem shall let a caller read the SBOM that a NuGet package embeds, and tell a package that
+              embeds none.
+            justification: |
+              A caller needs the embedded document, for example to check or report it, without knowing the layout of the
+              package (decision D19).
+            children:
               - SbomMarkCore-NupkgSbom-ReadEmbedded
+            tests:
+              - ApiSubsystem_Package_ReadEmbedded_ReturnsDocumentOrNothing
+
+          - id: SbomMarkCore-Api-PackageVerify
+            title: >-
+              The Api subsystem shall let a caller check the payload of a NuGet package against its embedded SBOMs, or
+              against a document that the caller supplies, and return the findings.
+            justification: |
+              A recipient can confirm that the SBOM still describes the package that it ships in (decision D19).
+            children:
               - SbomMarkCore-NupkgSbom-Verify
+            tests:
+              - ApiSubsystem_Package_Verify_ReportsDifferences
+              - ApiSubsystem_Package_Verify_SuppliedDocument_ReportsDifferences
+
+          - id: SbomMarkCore-Api-PackageExtract
+            title: >-
+              The Api subsystem shall let a caller write the embedded SBOMs of a NuGet package as one file per requested
+              format into a folder.
+            justification: |
+              Release assets need standalone SBOMs of the final package (decision D19).
+            children:
               - SbomMarkCore-NupkgSbom-Extract
+            tests:
+              - ApiSubsystem_Package_Extract_WritesOneFilePerFormat
+
+          - id: SbomMarkCore-Api-PackageGuards
+            title: >-
+              The Api subsystem shall reject a package operation with a null argument or an empty package path before
+              it touches the package.
+            justification: |
+              A bad call must fail at the public boundary with a clear exception and must not open, lock or change a
+              package.
+            children:
               - SbomMarkCore-NupkgSbom-Guards
+            tests:
+              - ApiSubsystem_Package_InvalidCall_RejectedWithoutTouchingPackage

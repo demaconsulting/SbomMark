@@ -30,6 +30,8 @@ collection.
   findings printed.
 - The profiles and the license policy are evaluated in one run, and each finding is printed with its code.
 - An unknown command and an option of another command are errors with exit code 1.
+- The report and notices files of generate, the payload and fallback evidence of an MSI, the report of an embedded SBOM,
+  the report options and the match message of verify are reached through the tool.
 
 ### Test Scenarios
 
@@ -43,6 +45,7 @@ documents whose subject is `Fixture.Lib`. This scenario is tested by
 default profile and with `--conformance none`; the first prints `warning SBM72xx` lines with the BSI clause, one per
 rule, and the second prints none. This scenario is tested by
 `CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule`.
+
 **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run through `Program.Main` on
 the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that has a signature entry
 exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested by
@@ -94,3 +97,30 @@ scenario is tested by `CommandsSubsystem_Extract_SignedPackage_WritesSidecars`.
 subject name and version; the exit code is 0, standard error is empty, and the output folder holds
 `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`, which load as their formats. This scenario is tested by
 `CommandsSubsystem_Generate_Folder_WritesBothFormats`.
+
+**CommandsSubsystem_Generate_ReportAndNoticesFiles_Written**: `generate` with `--report-file`, `--notices-file` and
+`--notices-depth 2` exits with 0, prints nothing on standard error and writes a report that starts at level 1 and a
+notices file that starts at level 2, both naming the dependency. This scenario is tested by
+`CommandsSubsystem_Generate_ReportAndNoticesFiles_Written`.
+
+**CommandsSubsystem_Generate_Msi_PayloadAndFallbackAreLabeled**: `generate --folder` with `--msi-payload` prints SBM3023
+and writes the SBOMs named after the subject; `generate --msi` with a file that is not an installer and a fallback
+folder prints SBM3022 and writes the SBOMs named after the installer. This scenario is tested by
+`CommandsSubsystem_Generate_Msi_PayloadAndFallbackAreLabeled`.
+
+**CommandsSubsystem_Report_NupkgInput_ReportsEmbeddedSbom**: `report` on a package that embeds its SBOMs prints the
+report of the embedded SBOM. This scenario is tested by `CommandsSubsystem_Report_NupkgInput_ReportsEmbeddedSbom`.
+
+**CommandsSubsystem_Report_Options_GroupAndDependenciesChangeReport**: `report` with
+`--group license --dependencies all` lists the transitive dependency and the license headings that the plain report
+lacks. This scenario is tested by `CommandsSubsystem_Report_Options_GroupAndDependenciesChangeReport`.
+
+**CommandsSubsystem_Verify_UntouchedPackage_ReportsMatchAndExitsZero**: `verify` on an untouched package prints that it
+matches and exits with 0. This scenario is tested by
+`CommandsSubsystem_Verify_UntouchedPackage_ReportsMatchAndExitsZero`.
+
+**CommandsSubsystem_Generate_Msi_AdministrativeImage_HashesInstalledBytes**: On Windows, `generate --msi` runs through
+`Program.Main` on a small uncompressed installer that the test writes with the Windows Installer API; the exit code is
+0, no fallback message is printed and the SPDX SBOM named after the installer carries the SHA-256 of the installed file
+and no fallback label. On another operating system the test is skipped. This scenario is tested by
+`CommandsSubsystem_Generate_Msi_AdministrativeImage_HashesInstalledBytes`.

@@ -179,6 +179,51 @@ public class PackagingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the owned entries are replaced once and every other entry keeps its bytes, also after a second
+    ///     embedding with notices.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Embed_OwnedEntries_ReplacedOnceOthersKeptByteForByte()
+    {
+        // Arrange: a package that embeds its SBOMs, and a foreign entry
+        using var fixture = new EmbedFixture();
+        EmbedFixture.AddEntry(fixture.Package, "content/other.txt", "other");
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions());
+        var others = EmbedFixture.Entries(fixture.Package).Where(e => !e.Name.StartsWith("_manifest/", StringComparison.Ordinal)).ToList();
+
+        // Act: embed again, now with the notices
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions { Notices = new SbomNoticesOptions() });
+
+        // Assert: each owned entry once, the notices added, and the other entries as they were
+        var after = EmbedFixture.Entries(fixture.Package);
+        Assert.Single(after, e => e.Name == "_manifest/cyclonedx_1.6/manifest.cdx.json");
+        Assert.Single(after, e => e.Name == "_manifest/spdx_2.3/manifest.spdx.json");
+        Assert.Single(after, e => e.Name == "_manifest/notices/THIRD-PARTY-NOTICES.md");
+        var othersAfter = after.Where(e => !e.Name.StartsWith("_manifest/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(others.Select(e => e.Name), othersAfter.Select(e => e.Name));
+        for (var i = 0; i < others.Count; i++)
+        {
+            Assert.Equal(others[i].Content, othersAfter[i].Content);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a symbol package is refused and left as it was.
+    /// </summary>
+    [Fact]
+    public void PackagingSubsystem_Embed_SymbolPackage_Refused()
+    {
+        // Arrange: a copy of the package under the name of a symbol package
+        using var fixture = new EmbedFixture();
+        var symbols = fixture.Copy("x.1.0.0.snupkg");
+        var before = File.ReadAllBytes(symbols);
+
+        // Act and assert
+        Assert.Throws<ArgumentException>(() => NupkgSbom.Embed(symbols, fixture.Document, new SbomEmbedOptions { Notices = new SbomNoticesOptions() }));
+        Assert.Equal(before, File.ReadAllBytes(symbols));
+    }
+
+    /// <summary>
     ///     Proves that a signed package is refused with SBM5007 and left intact.
     /// </summary>
     [Fact]

@@ -96,6 +96,22 @@ public class PathHelpersTests
     }
 
     /// <summary>
+    ///     Test that SafePathCombine accepts a relative path whose double-dot segments stay inside the base folder.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_Accepted()
+    {
+        // Arrange: a path that goes down and up again, ending inside the base
+        var basePath = Path.GetFullPath(Path.Join(Path.GetTempPath(), "base-folder"));
+
+        // Act
+        var result = PathHelpers.SafePathCombine(basePath, "sub/../file.txt");
+
+        // Assert: the result resolves to the file below the base
+        Assert.Equal(Path.Join(basePath, "file.txt"), Path.GetFullPath(result));
+    }
+
+    /// <summary>
     ///     Test that SafePathCombine throws ArgumentException for a sibling folder that shares the base name prefix.
     /// </summary>
     [Fact]

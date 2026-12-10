@@ -4,7 +4,8 @@
 # PURPOSE:
 # - Define requirements for the SbomMarkCore Packaging subsystem: embedding SBOMs into NuGet packages, verifying the
 #   payload against them and extracting them as sidecar files
-# - Subsystem requirements describe the externally visible behavior of the subsystem; its unit has its own file
+# - Subsystem requirements describe the externally visible behavior of the subsystem; its units have their own files
+# - Each requirement states one observable behavior
 
 sections:
   - title: SbomMarkCore Requirements
@@ -13,18 +14,42 @@ sections:
         requirements:
           - id: SbomMarkCore-Packaging-AtomicEmbed
             title: >-
-              The Packaging subsystem shall embed through a same-directory temporary file and an atomic replace, under
-              an exclusive lock, and shall clean up on failure or cancellation.
+              The Packaging subsystem shall embed through a temporary file in the directory of the package and an atomic
+              replace, so that the package is either the old one or the new one.
             justification: |
-              A failed or cancelled build must not corrupt or truncate a package. The rule follows decision D19 (see
-              the Design Decisions document).
+              A failed build must not corrupt or truncate a package. The rule follows decision D19 (see the Design
+              Decisions document).
             children:
               - SbomMarkCore-NupkgEmbedder-AtomicReplace
+              - SbomMarkCore-NupkgEmbedder-StaleTemporary
+              - SbomMarkCore-NupkgEmbedder-InvalidInput
+            tests:
+              - PackagingSubsystem_Embed_FailureBeforeReplace_OriginalIntactTempRemoved
+
+          - id: SbomMarkCore-Packaging-EmbedLock
+            title: >-
+              The Packaging subsystem shall hold the package under an exclusive lock while it embeds, and refuse an
+              embedding while another process holds the package.
+            justification: |
+              Two builds that write the same package must not corrupt it. The rule follows decision D19 (see the
+              Design Decisions document).
+            children:
+              - SbomMarkCore-NupkgEmbedder-Lock
             tests:
               - PackagingSubsystem_Embed_LockedPackage_ErrorSbm5009
               - PackagingSubsystem_Embed_ConcurrentEmbed_SecondRefusedWhileFirstHoldsLock
+
+          - id: SbomMarkCore-Packaging-EmbedCleanUp
+            title: >-
+              The Packaging subsystem shall leave the package as it was and delete its temporary file when an embedding
+              is cancelled.
+            justification: |
+              A cancelled build must not leave a half-written package or a stray file. The rule follows decision D19
+              (see the Design Decisions document).
+            children:
+              - SbomMarkCore-NupkgEmbedder-CleanUp
+            tests:
               - PackagingSubsystem_Embed_Cancelled_OriginalIntactTempRemoved
-              - PackagingSubsystem_Embed_FailureBeforeReplace_OriginalIntactTempRemoved
 
           - id: SbomMarkCore-Packaging-Deterministic
             title: >-
@@ -35,46 +60,120 @@ sections:
               NuGet's deterministic timestamp. The rule follows decision D7 (see the Design Decisions document).
             children:
               - SbomMarkCore-NupkgEmbedder-EntryTimes
+              - SbomMarkCore-NupkgEmbedder-Repeatable
             tests:
               - PackagingSubsystem_Embed_Twice_IdenticalPackageBytes
 
           - id: SbomMarkCore-Packaging-Ownership
             title: >-
               The Packaging subsystem shall own and replace only the two SbomMark SBOM entries and, when notices are
-              embedded, the notices entry, keep foreign `_manifest/` entries with a warning, never modify symbol
-              packages, and refuse signed packages.
+              embedded, the notices entry, and keep every other entry byte for byte.
             justification: |
-              Other tools may have written their own manifest entries, and changing a signed package would invalidate
-              its signature. The rule follows decision D19 (see the Design Decisions document).
+              Other tools may have written their own entries, and an entry that SbomMark does not own is not its to
+              change. The rule follows decision D19 (see the Design Decisions document).
             children:
               - SbomMarkCore-NupkgEmbedder-OwnedEntries
+              - SbomMarkCore-NupkgEmbedder-NoticesEntry
+              - SbomMarkCore-NupkgEmbedder-ReplaceOwned
+              - SbomMarkCore-NupkgEmbedder-OtherEntriesKept
+            tests:
+              - PackagingSubsystem_Embed_OwnedEntries_ReplacedOnceOthersKeptByteForByte
+
+          - id: SbomMarkCore-Packaging-ForeignManifest
+            title: >-
+              The Packaging subsystem shall keep foreign `_manifest/` entries and report them with a warning.
+            justification: |
+              Other tools, such as Microsoft's SBOM tool, write their own manifest entries. The rule follows decision
+              D19 (see the Design Decisions document).
             tests:
               - PackagingSubsystem_ExistingSpdx22Manifest_KeptWithWarning
+
+          - id: SbomMarkCore-Packaging-SymbolPackages
+            title: >-
+              The Packaging subsystem shall never modify a symbol package.
+            justification: |
+              A symbol package is not the artifact that the SBOM describes. The rule follows decision D19 (see the
+              Design Decisions document).
+            children:
+              - SbomMarkCore-NupkgEmbedder-SymbolPackages
+            tests:
+              - PackagingSubsystem_Embed_SymbolPackage_Refused
+
+          - id: SbomMarkCore-Packaging-SignedPackages
+            title: >-
+              The Packaging subsystem shall refuse to embed into a signed package and leave it as it was.
+            justification: |
+              Changing a signed package would invalidate its signature. The rule follows decision D19 (see the Design
+              Decisions document).
+            tests:
               - PackagingSubsystem_SignedPackage_ErrorSbm5007
 
           - id: SbomMarkCore-Packaging-VerifyPayload
             title: >-
               The Packaging subsystem shall check the payload of a package against its embedded SBOMs and report each
-              changed, extra and missing file as an error, without changing the package, also when it is signed.
+              changed, extra and missing file as an error.
             justification: |
               A recipient can confirm that the SBOM still describes the package it ships in, which is the vendor hash
               list verification that assessors of off-the-shelf software ask for.
             children:
               - SbomMarkCore-NupkgVerifier-Compare
+              - SbomMarkCore-NupkgVerifier-ChangedFile
+              - SbomMarkCore-NupkgVerifier-ExtraFile
+              - SbomMarkCore-NupkgVerifier-MissingFile
+              - SbomMarkCore-NupkgVerifier-Aggregation
+              - SbomMarkCore-NupkgVerifier-SbomsAgree
               - SbomMarkCore-NupkgVerifier-Sources
+              - SbomMarkCore-NupkgVerifier-NoSbom
+              - SbomMarkCore-NupkgVerifier-SuppliedSbom
+              - SbomMarkCore-NupkgVerifier-InvalidInput
             tests:
               - PackagingSubsystem_Verify_ChangedExtraAndMissingFile_OneFindingEach
               - PackagingSubsystem_Verify_EmbeddedTwice_NoFindings
 
+          - id: SbomMarkCore-Packaging-VerifyReadOnly
+            title: >-
+              The Packaging subsystem shall verify a package, also when it is signed, without changing it.
+            justification: |
+              Verification is run on the final, possibly signed, package, and must not invalidate it.
+            children:
+              - SbomMarkCore-NupkgVerifier-PackageUnchanged
+            tests:
+              - PackagingSubsystem_Verify_PackageBytes_UnchangedAndSignedVerifies
+
           - id: SbomMarkCore-Packaging-ExtractSidecars
             title: >-
               The Packaging subsystem shall write the embedded SBOMs of a package as files that carry the SHA-512 of the
-              package, as revisions of the embedded SBOMs, without changing the package.
+              package.
             justification: |
               BSI wants the hash of the deployable component, and release assets need standalone SBOMs of the final
               package. The rule follows decision D19 (see the Design Decisions document).
             children:
               - SbomMarkCore-NupkgExtractor-Extract
-              - SbomMarkCore-NupkgExtractor-Inputs
+              - SbomMarkCore-NupkgExtractor-Hash
+              - SbomMarkCore-NupkgExtractor-SignedPackages
+              - SbomMarkCore-NupkgExtractor-FormatNotEmbedded
+              - SbomMarkCore-NupkgExtractor-InvalidInput
+            tests:
+              - PackagingSubsystem_Extract_Sidecars_CarryPackageHashAndRevisionMetadata
+
+          - id: SbomMarkCore-Packaging-ExtractRevisions
+            title: >-
+              The Packaging subsystem shall write the extracted SBOMs as revisions of the embedded SBOMs: the CycloneDX
+              serial number kept and its version incremented, and a new SPDX namespace.
+            justification: |
+              A sidecar is a later revision of the embedded document, not a different document (decision D21).
+            children:
+              - SbomMarkCore-NupkgExtractor-Revision
+              - SbomMarkCore-NupkgExtractor-Repeatable
+            tests:
+              - PackagingSubsystem_Extract_Sidecars_CarryPackageHashAndRevisionMetadata
+
+          - id: SbomMarkCore-Packaging-ExtractReadOnly
+            title: >-
+              The Packaging subsystem shall extract the SBOMs of a package without changing the package.
+            justification: |
+              Extraction is run on the final, possibly signed, package, and must not invalidate it.
+            children:
+              - SbomMarkCore-NupkgExtractor-PackageUnchanged
             tests:
               - PackagingSubsystem_Extract_Sidecars_PackageUnchangedAndSidecarsRoundTrip

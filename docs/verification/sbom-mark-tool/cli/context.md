@@ -23,6 +23,7 @@ N/A - standard test environment.
 - A command is parsed with its input and options, a repeated option keeps every value, a word that is not a command and
   an option of no command are `ArgumentException`s, and a diagnostic is written as its severity, code, message and
   clause with an error setting the exit code.
+- The verify and extract commands are parsed with their own input and options, and reject the options of other commands.
 
 #### Test Scenarios
 
@@ -240,3 +241,11 @@ written; the warning leaves the exit code 0, the error makes it 1, and the forma
 `warning SBM7202: The SBOM has no timestamp. [BSI TR-03183-2 v2.1.0, 5.2.1 (Timestamp)]` and an `error SBM1001:` line
 that ends with its location. This scenario is tested by
 `Context_WriteDiagnostic_ErrorAndWarning_FormattedAndExitCodeSet`.
+
+**Context_Create_VerifyCommand_ParsesInputAndSbomOption**: a `verify` command line with a package and `--sbom` exposes
+the command, the package as the positional argument and the value of `--sbom`; `--format` is rejected as an option of
+another command. This scenario is tested by `Context_Create_VerifyCommand_ParsesInputAndSbomOption`.
+
+**Context_Create_ExtractCommand_ParsesInputAndOptions**: an `extract` command line with a package, `--output` and
+`--format` exposes the command, the package and both option values; `--sbom` is rejected as an option of another
+command. This scenario is tested by `Context_Create_ExtractCommand_ParsesInputAndOptions`.

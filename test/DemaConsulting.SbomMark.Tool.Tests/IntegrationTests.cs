@@ -796,6 +796,10 @@ public class IntegrationTests
         Assert.Contains("SbomMarkTool_GenerateBothFormats - Passed", output);
         Assert.Contains("SbomMarkTool_GenerateDeterminism - Passed", output);
         Assert.Contains("SbomMarkTool_ReportDependencies - Passed", output);
+        Assert.Contains("SbomMarkTool_VerifyPackage - Passed", output);
+        Assert.Contains("SbomMarkTool_ExtractSidecars - Passed", output);
+        Assert.Contains("SbomMarkTool_VersionDisplay - Passed", output);
+        Assert.Contains("SbomMarkTool_HelpDisplay - Passed", output);
     }
 
     /// <summary>
@@ -820,5 +824,191 @@ public class IntegrationTests
         Assert.Contains("BSI TR-03183-2 v2.1.0", failingOutput);
         Assert.Equal(0, passing);
         Assert.Contains("No findings.", passingOutput);
+    }
+
+    /// <summary>
+    ///     Test that the generate command writes the SBOMs of a folder, named after the subject and its version.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_Folder_WritesBothFormats()
+    {
+        // Arrange: a publish folder
+        using var folder = new TestFolder();
+        var publish = Commands.GenerateCommandFolderTests.PublishFolder(folder);
+        var output = folder.Combine("sbom");
+
+        // Act: run the tool with the generate command on the folder
+        var exitCode = Runner.Run(
+            out var text,
+            "dotnet",
+            [_dllPath, .. Commands.GenerateCommandFolderTests.FolderArguments(publish, "--output", output)]);
+
+        // Assert: both files exist, load as their formats and describe the subject
+        Assert.True(exitCode == 0, text);
+        var cyclonedx = SbomDocument.Load(Path.Join(output, "MyApp.1.2.3.cdx.json"));
+        Assert.Equal(SbomFormat.CycloneDx, cyclonedx.Format);
+        Assert.Equal("MyApp", cyclonedx.Subject?.Name);
+        Assert.Equal(SbomFormat.Spdx, SbomDocument.Load(Path.Join(output, "MyApp.1.2.3.spdx.json")).Format);
+    }
+
+    /// <summary>
+    ///     Test that the generate command writes the report and the notices files of the generated document.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_ReportAndNoticesFiles_WritesDocuments()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var report = folder.Combine("dependencies.md");
+        var notices = folder.Combine("notices.md");
+
+        // Act: run the tool with the generate command and both files
+        var exitCode = Runner.Run(
+            out var text,
+            "dotnet",
+            [_dllPath, .. fixture.GenerateArguments(folder.Combine("sbom"), "--report-file", report, "--notices-file", notices)]);
+
+        // Assert: both documents exist and name the dependency
+        Assert.True(exitCode == 0, text);
+        Assert.Contains("Fixture.Dep", File.ReadAllText(report));
+        Assert.Contains("Fixture.Dep", File.ReadAllText(notices));
+    }
+
+    /// <summary>
+    ///     Test that the generate command describes the fallback folder of an installer that cannot be extracted, and
+    ///     labels it as fallback evidence.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_Msi_FallbackFolderIsLabeled()
+    {
+        // Arrange: a publish folder and a file that is not an installer
+        using var folder = new TestFolder();
+        var publish = Commands.GenerateCommandFolderTests.PublishFolder(folder);
+        var msi = folder.Combine("Setup.msi");
+        File.WriteAllText(msi, "this is not a Windows Installer package");
+        var output = folder.Combine("sbom");
+
+        // Act
+        var exitCode = Runner.Run(
+            out var text,
+            "dotnet",
+            _dllPath, "generate", "--msi", msi, "--fallback-folder", publish, "--subject-name", "MyApp", "--subject-version", "1.2.3",
+            "--supplier", "Fixture Corp", "--timestamp", GenerationFixture.Timestamp, "--output", output);
+
+        // Assert: the files are named after the installer, and the message says that the evidence is a fallback
+        Assert.True(exitCode == 0, text);
+        Assert.Contains("SBM3022", text);
+        Assert.True(File.Exists(Path.Join(output, "Setup.cdx.json")));
+        Assert.True(File.Exists(Path.Join(output, "Setup.spdx.json")));
+    }
+
+    /// <summary>
+    ///     Test that the generate command describes a real installer through its administrative image, in the built
+    ///     tool (Windows only).
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task SbomMarkTool_Generate_Msi_AdministrativeImage_HashesInstalledBytes()
+    {
+        // Arrange: a small uncompressed installer that the test writes with the Windows Installer API
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("An administrative install needs Windows.");
+        }
+
+        using var folder = new TestFolder();
+        var msi = Commands.GenerateCommandMsiImageTests.WriteInstaller(folder);
+        var output = folder.Combine("sbom");
+
+        // Act: run the tool; the Windows Installer service runs one installation at a time, so a collision is repeated
+        var exitCode = -1;
+        var text = string.Empty;
+        for (var attempt = 1; attempt <= 5 && exitCode != 0; attempt++)
+        {
+            exitCode = Runner.Run(
+                out text,
+                "dotnet",
+                _dllPath, "generate", "--msi", msi, "--subject-name", "MyApp", "--subject-version", "1.2.3",
+                "--supplier", "Fixture Corp", "--timestamp", GenerationFixture.Timestamp, "--output", output);
+            if (exitCode != 0)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            }
+        }
+
+        // Assert: the SBOMs carry the hash of the installed bytes and no fallback label
+        Assert.True(exitCode == 0, text);
+        Assert.DoesNotContain("SBM3022", text);
+        var expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Commands.GenerateCommandMsiImageTests.PayloadBytes));
+        var cyclonedx = await File.ReadAllTextAsync(Path.Join(output, "Setup.cdx.json"), TestContext.Current.CancellationToken);
+        Assert.Contains(expected, cyclonedx, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("fallback evidence", cyclonedx, StringComparison.Ordinal);
+    }
+    /// <summary>
+    ///     Test that the report options group the components, leave out the first-party ones and list the build-time
+    ///     ones, in the built tool.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport()
+    {
+        // Arrange: an SBOM with a first-party, two third-party and a build-time component
+        using var folder = new TestFolder();
+        var sbom = Commands.ReportCommandTests.WriteOptionsSbom(folder);
+
+        // Act
+        var grouped = Runner.Run(out var byLicense, "dotnet", _dllPath, "report", sbom, "--group", "license");
+        var third = Runner.Run(out var thirdParty, "dotnet", _dllPath, "report", sbom, "--third-party-only");
+        var build = Runner.Run(out var withBuild, "dotnet", _dllPath, "report", sbom, "--build-dependencies");
+        Runner.Run(out var plain, "dotnet", _dllPath, "report", sbom);
+
+        // Assert: the license groups, the filter, and the build section each appear only with their option
+        Assert.Equal(0, grouped);
+        Assert.Contains("### Apache-2.0", byLicense);
+        Assert.DoesNotContain("### Apache-2.0", plain);
+        Assert.Equal(0, third);
+        Assert.Contains("| Acme.Own |", plain);
+        Assert.DoesNotContain("| Acme.Own |", thirdParty);
+        Assert.Equal(0, build);
+        Assert.DoesNotContain("| Build.Tool |", plain);
+        Assert.Contains("| Build.Tool |", withBuild);
+    }
+
+    /// <summary>
+    ///     Test that the check command evaluates the license policy and fails on a denied license, in the built tool.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Check_DeniedLicensePolicy_ExitsOne()
+    {
+        // Arrange: an SBOM with a denied license and a policy that denies it
+        using var fixtures = new Commands.CheckFixtures();
+        var sbom = fixtures.WriteGood("gpl.cdx.json", "GPL-3.0-only");
+        var policy = fixtures.WriteDenyPolicy();
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "check", sbom, "--policy", policy);
+
+        // Assert: the denied license is an error with its code
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error SBM7301:", output);
+    }
+
+    /// <summary>
+    ///     Test that --fail-on sets the severity at which the check command fails, in the built tool.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Check_FailOn_ThresholdSetsExitCode()
+    {
+        // Arrange: a deficient SBOM, whose findings are warnings
+        using var fixtures = new Commands.CheckFixtures();
+        var deficient = fixtures.WriteDeficient();
+
+        // Act
+        var onWarning = Runner.Run(out _, "dotnet", _dllPath, "check", deficient, "--fail-on", "warning");
+        var onError = Runner.Run(out _, "dotnet", _dllPath, "check", deficient, "--fail-on", "error");
+
+        // Assert: warnings fail the first run and pass the second
+        Assert.Equal(1, onWarning);
+        Assert.Equal(0, onError);
     }
 }

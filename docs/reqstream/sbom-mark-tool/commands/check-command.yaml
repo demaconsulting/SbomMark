@@ -3,6 +3,8 @@
 #
 # The CheckCommand class is the check command: it loads an SBOM, calls the check of the core library and reports the
 # findings.
+#
+# Each requirement states one observable behavior.
 
 sections:
   - title: SbomMarkTool Requirements
@@ -13,25 +15,71 @@ sections:
             requirements:
               - id: SbomMarkTool-CheckCommand-Check
                 title: >-
-                  The CheckCommand class shall load an SBOM file, or the CycloneDX SBOM embedded in a package, check it
-                  against the profiles and the license policy that the options name (the BSI profile when neither is
-                  named), print one line per finding with its severity, code, message and clause, optionally write the
-                  findings as a Markdown table, and fail with exit code 1 when a finding reaches the severity of
-                  `--fail-on` (`warning` by default).
+                  The CheckCommand class shall load an SBOM file, check it against the profiles and the license policy
+                  that the options name, and print one line per finding with its severity, code, message and clause.
                 justification: |
-                  A pipeline gate needs the findings for people, a report for documents, and an exit code for the
-                  pipeline (decision D18, see the Design Decisions document).
+                  A pipeline gate needs the findings for people (decision D18, see the Design Decisions document).
                 tests:
                   - CheckCommand_Run_ConformantSbom_NoFindingsExitsZero
                   - CheckCommand_Run_DeficientSbom_PrintsFindingsWithClausesAndExitsOne
-                  - CheckCommand_Run_FailOnError_WarningsPassErrorsFail
-                  - CheckCommand_Run_PolicyOnly_NoDefaultProfile
+
+              - id: SbomMarkTool-CheckCommand-Input
+                title: >-
+                  The CheckCommand class shall check the CycloneDX SBOM that a package embeds when the input is a
+                  package, and report a package without an embedded CycloneDX SBOM as SBM6001.
+                justification: |
+                  Users check the SBOM that travels with the package, and BSI TR-03183-2 applies to CycloneDX
+                  (decision D22).
+                tests:
                   - CheckCommand_Run_NupkgInput_ChecksEmbeddedCycloneDx
                   - CheckCommand_Run_NupkgWithOnlySpdx_ReportsMissingCycloneDx
+
+              - id: SbomMarkTool-CheckCommand-DefaultProfile
+                title: >-
+                  The CheckCommand class shall check against the BSI profile when neither a profile nor a policy is
+                  named.
+                justification: |
+                  A check without options must still check something that matters (decision D22).
+                tests:
+                  - CheckCommand_Run_DeficientSbom_PrintsFindingsWithClausesAndExitsOne
+
+              - id: SbomMarkTool-CheckCommand-PolicyOnly
+                title: >-
+                  The CheckCommand class shall evaluate no profile when only a license policy is named.
+                justification: |
+                  A license gate must not fail on profile findings that nobody asked for.
+                tests:
+                  - CheckCommand_Run_PolicyOnly_NoDefaultProfile
+
+              - id: SbomMarkTool-CheckCommand-Report
+                title: >-
+                  The CheckCommand class shall write the findings as a Markdown table to the --report file, and say so
+                  when there is no profile, no policy and no finding.
+                justification: |
+                  Documents include the findings of a check, and an empty table must not look broken.
+                tests:
                   - CheckCommand_Run_ReportOption_WritesMarkdownTable
                   - CheckCommand_BuildReport_NoProfilesNoPolicyNoFindings_ReportsNone
+
+              - id: SbomMarkTool-CheckCommand-ReportText
+                title: >-
+                  The CheckCommand class shall write every text that comes from an SBOM into the report so that crafted
+                  metadata cannot add Markdown to it.
+                justification: |
+                  An SBOM comes from a third party, and the report is committed, published and rendered.
+                tests:
                   - CheckCommand_BuildReport_HostileNames_StayInsideCodeSpans
                   - CheckCommand_Run_HostileSbomMetadata_ReportCannotInjectMarkdown
+
+              - id: SbomMarkTool-CheckCommand-FailOn
+                title: >-
+                  The CheckCommand class shall exit with code 1 when a finding reaches the severity of --fail-on
+                  (warning by default), and with code 0 otherwise.
+                justification: |
+                  A pipeline gate needs an exit code for the pipeline (decision D18).
+                tests:
+                  - CheckCommand_Run_FailOnError_WarningsPassErrorsFail
+                  - CheckCommand_Run_DeficientSbom_PrintsFindingsWithClausesAndExitsOne
 
               - id: SbomMarkTool-CheckCommand-InvalidInput
                 title: >-

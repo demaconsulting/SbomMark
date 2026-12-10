@@ -15,4 +15,4 @@ sections:
               Callers such as the MSBuild extension and the tool report which core library they run, so a build log
               or a support request names the engine version.
             tests:
-              - SbomMarkLibrary_Version_Read_ReturnsAssemblyVersion
+              - SbomMarkLibrary_Version_Read_ReturnsInformationalVersion
