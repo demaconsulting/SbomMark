@@ -200,9 +200,9 @@ saved twice, and the serial numbers differ and are version 4 UUIDs. This scenari
 **SbomMarkCore_Save_BsiAttributedModel_CycloneDxCarriesBsiFields**: The BSI-attributed full-package document is saved as
 CycloneDX, and the output carries the SBOM creator with a URL and an email, the timestamp, the component creator, the
 `bsi:component:filename`, `bsi:component:executable`, `bsi:component:archive`, `bsi:component:structured` and
-`bsi:component:effectiveLicence` properties, the concluded license, the SHA-512 hash of the distribution reference,
-the source code URI and the completeness statements. This scenario is tested by
-`SbomMarkCore_Save_BsiAttributedModel_CycloneDxCarriesBsiFields`.
+`bsi:component:effectiveLicense` properties, the concluded license, the SHA-512 hash of the distribution reference, the
+source code URI (as `vcs` and `source-distribution` references) and the completeness statements. This scenario is tested
+by `SbomMarkCore_Save_BsiAttributedModel_CycloneDxCarriesBsiFields`.
 
 **SbomMarkCore_Load_Spdx_ExposesNtiaElements**: The annotated SPDX 2.3 document exposes its format, version, timestamp
 and authors, and a subject with its name, version, supplier, purl, license and depended-on components. This scenario

@@ -298,7 +298,23 @@ The generator fills every field that BSI TR-03183-2 needs and that can be derive
   recorded: CycloneDX has no field for them, so every save would warn with SBM2015.
 - *Files*: a file takes the version of its container and the supplier and manufacturer of its container. The writers
   resolve these from the container [D22].
-- *Source URI*: the nuspec repository url becomes the component's source repository.
+- *Source URI*: the nuspec repository url becomes the component's source repository, which the CycloneDX writer records
+  as a `vcs` reference and as the `source-distribution` reference that BSI maps the source code URI to.
+- *Original and distribution licenses*: the declared license is the original license (`acknowledgement: declared`) and
+  the concluded license is the distribution license (`acknowledgement: concluded`) [D23].
+- *Other unique identifiers*: the package URL of each package and published project.
+- *SBOM URI*: the CycloneDX serial number, always derived [D8].
+
+The BSI fields that the generator cannot yet derive, and the reasons, are:
+
+- the file name, SHA-512 and executable, archive and structured values of a project reference, because the build output
+  of the project is not examined (the subject has them; a package has them);
+- the deployable URI of a package from a feed other than nuget.org, because it cannot be derived offline (a decoration
+  can supply it);
+- the source URI of a package whose nuspec has no repository, and the original license of a package whose nuspec
+  names none that the license table recognizes;
+- the version of a component without one, which the guideline wants to be the modification date of the file, and the
+  security.txt URL (an optional field).
 
 #### Identity
 

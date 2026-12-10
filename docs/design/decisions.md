@@ -530,26 +530,36 @@ after final signing.
     `acknowledgement: concluded` (D23). When only one expression fits (the CycloneDX 1.6 single-expression rule), the
     **concluded** expression is kept and the declared one is dropped (SBM2003).
   - **Completeness**: `compositions` per D20.
-  - **Source URI**: Nuspec `repository/@url` becomes `externalReferences[{type: vcs}]` (and `source-distribution` when
-    the decoration gives a source archive).
+  - **Source URI**: Nuspec `repository/@url` becomes `externalReferences[{type: vcs}]` and, as the BSI mapping asks,
+    `externalReferences[{type: source-distribution}]` with the same address (the reader takes a `source-distribution`
+    reference as the repository when the document has no `vcs` reference). A decoration with a source archive can
+    add a further `source-distribution` reference.
   - **Build diagnostics**: Generation evaluates the profiles in `SbomMarkConformance` (default `bsi-tr-03183-2`) on the
     CycloneDX output. It reports **one warning per failed rule, with a count and up to five component names**
     (SBM72xx), so the output is not flooded. Users can escalate with `WarningsAsErrors`.
-  - **`check` profile**: `bsi-tr-03183-2` (the same rules), plus NTIA 2021 and CISA 2025 (draft). Rule tables, with TR
-    clause references, are confirmed in PR 8 with DocDown.
-- **Confirmed in PR 3**: The property literals come from the BSI CycloneDX property taxonomy (v0.1.2):
-  `bsi:component:filename`, `bsi:component:executable` (`executable`, `non-executable`), `bsi:component:archive`
-  (`archive`, `no archive`), `bsi:component:structured` (`structured`, `unstructured`) and
-  `bsi:component:effectiveLicence`. `effectiveLicence` is written with the concluded expression only when one exists
-  (D23); it is never derived from the declared license.
+  - **`check` profile**: `bsi-tr-03183-2` (the same rules), plus NTIA 2021 and CISA 2025 (draft). The rule tables, with
+    TR clause references, are in the Conformance design.
+- **Confirmed in PR 3, spelling corrected by the verification against the official PDF**: The property literals come
+  from the BSI CycloneDX property taxonomy: `bsi:component:filename`, `bsi:component:executable` (`executable`,
+  `non-executable`), `bsi:component:archive` (`archive`, `no archive`), `bsi:component:structured` (`structured`,
+  `unstructured`) and `bsi:component:effectiveLicense`. The guideline spells the last one with an *s* (an earlier
+  version of this decision wrote the British spelling of the last word). It is written with the concluded expression
+  only when one exists (D23); it is never derived from the declared license.
 - **Implemented in PR 8**: the rule tables with clause references are in the Conformance design. The rules examine the
   model, whose fields map one to one to the CycloneDX writer's placement (a round trip test pins this); an SPDX document
-  gets only SBM7210; rule findings are warnings. Five interpretations are flagged for the owner's review (the unknown
-  completeness of SBM7206, the "if it exists" tests of SBM7212 and SBM7213, files not examined, and the subject of a
-  generated document exempt from SBM7208 and SBM7213). The clause numbers (4, 3.1, 5.2.1, 5.2.2 and 5.2.4) come from
-  published summaries of v2.1.0, because the publisher refused the download of the PDF, and are to be re-checked against
-  it. The generation-time call runs in `SbomGenerator.Generate`, and its warnings are in the generation result;
-  surfacing them as MSBuild warnings is the MSBuild PR.
+  gets only SBM7210; rule findings are warnings. The generation-time call runs in `SbomGenerator.Generate`, and its
+  warnings are in the generation result; surfacing them as MSBuild warnings is the MSBuild PR.
+- **Verified against BSI TR-03183-2 v2.1.0 (official PDF)**: every rule, clause number and requirement level was
+  checked against the document. The clause numbers (4, 3.1, 5.2.1 and 5.2.2) and the field requirements were
+  confirmed; the clauses are all MUST (3.1 is a MUST NOT), the guideline has no SHOULD among the data fields, and every
+  rule keeps the warning severity of D13. The verification added SBM7214 (original license), SBM7215 (other unique
+  identifier) and SBM7216 (SBOM URI), which are the remaining MUST fields "if they exist" of clauses 5.2.3 and 5.2.4,
+  and corrected the writer in two places: the source URI is also written as a `source-distribution` reference, and the
+  effective license property is spelled `effectiveLicense`. Interpretations that stay with the owner: the unknown
+  completeness of SBM7206, the "if it exists" tests of SBM7212 to SBM7216, files not examined, the subject of a
+  generated document exempt from SBM7208 and SBM7213, and logical components not told apart. Fields that the generator
+  cannot yet populate: the file name, hash and classification of a project reference, and the source and
+  deployable URIs of a package from a feed other than nuget.org (see *Generation Design*).
 
 ### D23. Concluded (distribution) license
 

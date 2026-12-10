@@ -2,11 +2,13 @@
 
 #### Verification Approach
 
-`BsiProfile` is verified with unit tests defined in `BsiProfileTests.cs`. A theory over the codes SBM7201 to SBM7213
+`BsiProfile` is verified with unit tests defined in `BsiProfileTests.cs`. A theory over the codes SBM7201 to SBM7216
 checks the conformant sample and the sample with the defect of each rule through `SbomDocument.Check`, and a second
 theory checks that each finding cites the clause of the rule. Round trip tests save the conformant sample as CycloneDX
 or SPDX and load it, which proves that the rules check what the writer writes and the reader reads back. Further tests
-cover the interpretations of the guideline. No mocking is applied.
+cover the interpretations of the guideline. No mocking is applied. The clause of every rule and the field requirements
+were checked against BSI TR-03183-2 v2.1.0 (official PDF) when the rules were written and again by the verification
+that corrected them.
 
 #### Test Environment
 
@@ -15,17 +17,22 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- The conformant sample has no BSI finding, and each of the thirteen defects gives exactly its own finding, with the
+- The conformant sample has no BSI finding, and each of the sixteen defects gives exactly its own finding, with the
   clause of the rule.
 - A conformant document saved as CycloneDX and loaded passes the NTIA, CISA and BSI profiles.
 - An SPDX 2.3 document gets SBM7210 and no other BSI finding; CycloneDX 1.5 gets SBM7210 and CycloneDX 1.6 does not.
 - Vulnerability data in a loaded CycloneDX document gives SBM7211 with its count.
 - The subject of a generated document without a hash is exempt from SBM7208, and the subject of a loaded document is
   not.
+- A project that the build compiled is not reported by SBM7215 for its missing package URL in a generated model, a
+  loaded document cannot claim that exemption, and another component without an identifier is reported.
+- The source URI is written as a `source-distribution` reference, and a document that has only that reference is read
+  with its source repository. The earlier spelling of the effective license property is replaced on save, and a
+  reference with members of its own is not lost.
 
 #### Test Scenarios
 
-**BsiProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule**: For each of the thirteen codes, the conformant
+**BsiProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule**: For each of the sixteen codes, the conformant
 sample passes and the sample with the defect reports only that code. This scenario is tested by
 `BsiProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule`.
 
@@ -60,3 +67,22 @@ completeness is unknown is reported by SBM7206. This scenario is tested by
 **BsiProfile_SourceUri_OnlyWhenHomePageIsSourceHost_Reported**: A component with a company home page and no repository
 passes SBM7212, and one with a GitHub home page and no repository is reported. This scenario is tested by
 `BsiProfile_SourceUri_OnlyWhenHomePageIsSourceHost_Reported`.
+
+**BsiProfile_CompiledProject_WithoutPackageUrl_IsNotReportedBySbm7215**: A compiled first-party project without a
+package URL is not reported by SBM7215, while a component without any identifier is. This scenario is tested by
+`BsiProfile_CompiledProject_WithoutPackageUrl_IsNotReportedBySbm7215`.
+
+**BsiProfile_LoadedDocument_ClaimingCompiledProvenance_IsStillReportedBySbm7215**: A saved and loaded document whose
+component has no identifier but carries the provenance `built-from-source` is still reported by SBM7215, because only
+a generated model is trusted for that property. This scenario is tested by
+`BsiProfile_LoadedDocument_ClaimingCompiledProvenance_IsStillReportedBySbm7215`.
+
+**BsiProfile_LoadedDocument_EarlierPropertySpellingAndExtendedReference_Preserved**: A document with the earlier
+spelling of the effective license property and a second `source-distribution` reference that has a member of its own is
+loaded and saved; the output has only the spelling of the guideline, and both `source-distribution` references. This
+scenario is tested by `BsiProfile_LoadedDocument_EarlierPropertySpellingAndExtendedReference_Preserved`.
+
+**BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack**: The conformant sample is saved as CycloneDX, and a
+component has a `source-distribution` reference with its repository address. After the `vcs` reference is removed, the
+loaded document still has the source repository, so a source hosting home page raises no SBM7212. This scenario is
+tested by `BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack`.

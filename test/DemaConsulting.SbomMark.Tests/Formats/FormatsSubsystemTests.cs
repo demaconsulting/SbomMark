@@ -116,7 +116,7 @@ public class FormatsSubsystemTests
         Assert.All(values["bsi:component:archive"], v => Assert.Contains(v, new[] { "archive", "no archive" }));
         Assert.All(values["bsi:component:structured"], v => Assert.Contains(v, new[] { "structured", "unstructured" }));
         Assert.Contains("bsi:component:filename", values.Keys);
-        Assert.Contains("bsi:component:effectiveLicence", values.Keys);
+        Assert.Contains("bsi:component:effectiveLicense", values.Keys);
     }
 
     /// <summary>

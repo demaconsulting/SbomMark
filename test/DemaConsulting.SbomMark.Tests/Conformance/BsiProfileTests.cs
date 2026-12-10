@@ -21,6 +21,7 @@
 
 using System.Text;
 using System.Text.Json.Nodes;
+using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
 using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
@@ -50,6 +51,9 @@ public class BsiProfileTests
         ["SBM7211"] = "BSI TR-03183-2 v2.1.0, 3.1",
         ["SBM7212"] = "BSI TR-03183-2 v2.1.0, 5.2.4 (Source code URI)",
         ["SBM7213"] = "BSI TR-03183-2 v2.1.0, 5.2.4 (URI of the deployable form of the component)",
+        ["SBM7214"] = "BSI TR-03183-2 v2.1.0, 5.2.4 (Original licenses)",
+        ["SBM7215"] = "BSI TR-03183-2 v2.1.0, 5.2.4 (Other unique identifiers)",
+        ["SBM7216"] = "BSI TR-03183-2 v2.1.0, 5.2.3 (SBOM-URI)",
     };
 
     /// <summary>
@@ -60,7 +64,7 @@ public class BsiProfileTests
 
     /// <summary>
     ///     Proves that the conformant sample passes the rule and the sample with one defect fails exactly that rule,
-    ///     for each rule SBM7201 to SBM7213.
+    ///     for each rule SBM7201 to SBM7216.
     /// </summary>
     /// <param name="code">The code of the rule.</param>
     [Theory]
@@ -69,7 +73,7 @@ public class BsiProfileTests
         ConformanceFixtures.AssertDefectReported(code);
 
     /// <summary>
-    ///     Proves that each rule cites its clause of the guideline, and that the profile has the thirteen rules.
+    ///     Proves that each rule cites its clause of the guideline, and that the profile has the sixteen rules.
     /// </summary>
     /// <param name="code">The code of the rule.</param>
     [Theory]
@@ -85,7 +89,7 @@ public class BsiProfileTests
 
         // Assert: the clause is the one of the rule
         Assert.Equal(Clauses[code], finding.Clause);
-        Assert.Equal(13, Clauses.Count);
+        Assert.Equal(16, Clauses.Count);
     }
 
     /// <summary>
@@ -209,6 +213,132 @@ public class BsiProfileTests
         // Assert: SBM7206 names the container
         Assert.Equal("SBM7206", finding.Code);
         Assert.Contains(ConformanceFixtures.DefectName, finding.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a first-party project that the build compiled has no package identity, so SBM7215 does not
+    ///     report its missing package URL, while another component without an identifier is reported.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_CompiledProject_WithoutPackageUrl_IsNotReportedBySbm7215()
+    {
+        // Arrange: a compiled project without a package URL, and a component without any identifier
+        var model = ConformanceFixtures.ConformantModel();
+        ConformanceFixtures.AddDependency(model, "Compiled.Project", c =>
+        {
+            c.Purl = null;
+            c.Properties[GenerationProperties.Provenance] = GenerationProperties.BuiltFromSource;
+        }, true, true);
+        ConformanceFixtures.AddDependency(model, "Bare.Component", c => c.Purl = null, true, true);
+
+        // Act: check BSI
+        var finding = Assert.Single(ConformanceFixtures.Check(model, ConformanceFixtures.Bsi));
+
+        // Assert: only the component without an identifier is reported
+        Assert.Equal("SBM7215", finding.Code);
+        Assert.Contains("Bare.Component", finding.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Compiled.Project", finding.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the writer records the source URI as a source-distribution reference, as the guideline maps it,
+    ///     and that the reader takes that reference as the source address when no repository reference exists.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack()
+    {
+        // Arrange: the conformant sample saved as CycloneDX
+        var root = JsonNode.Parse(Save(Document(ConformanceFixtures.ConformantModel()), SbomFormat.CycloneDx).Bytes)!.AsObject();
+        var dependency = root["components"]!.AsArray()
+            .Select(c => c!.AsObject())
+            .First(c => c["name"]!.GetValue<string>() == "Good.Dependency");
+        var references = dependency["externalReferences"]!.AsArray();
+        var repository = references.First(r => r!["type"]!.GetValue<string>() == "vcs")!["url"]!.GetValue<string>();
+
+        // Assert: the same address is written as a source-distribution reference
+        Assert.Contains(references, r => r!["type"]!.GetValue<string>() == "source-distribution" &&
+                                          r["url"]!.GetValue<string>() == repository);
+
+        // Act: remove the repository reference and the home page, so only the source-distribution reference is left
+        var kept = references.Where(r => r!["type"]!.GetValue<string>() == "source-distribution").Select(r => r!.DeepClone()).ToList();
+        dependency["externalReferences"] = new JsonArray(kept.ToArray());
+        dependency["externalReferences"]!.AsArray().Add(new JsonObject
+        {
+            ["type"] = "website",
+            ["url"] = "https://github.com/example/good.dependency",
+        });
+        var loaded = Load(Encoding.UTF8.GetBytes(root.ToJsonString()));
+        var findings = loaded.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Bsi] });
+
+        // Assert: the source address was read, so a source hosting home page raises no SBM7212
+        Assert.DoesNotContain(findings, f => f.Code == "SBM7212");
+    }
+
+    /// <summary>
+    ///     Proves that a loaded document cannot claim the compiled-project exemption of SBM7215 with a property, because
+    ///     only a generated model is trusted for the provenance.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_LoadedDocument_ClaimingCompiledProvenance_IsStillReportedBySbm7215()
+    {
+        // Arrange: a document whose component has no identifier but claims the provenance of a compiled project
+        var model = ConformanceFixtures.ConformantModel();
+        ConformanceFixtures.AddDependency(model, "Claiming.Project", c =>
+        {
+            c.Purl = null;
+            c.Properties[GenerationProperties.Provenance] = GenerationProperties.BuiltFromSource;
+        }, true, true);
+        var loaded = Load(Save(Document(model), SbomFormat.CycloneDx).Bytes);
+
+        // Act: check BSI
+        var findings = loaded.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Bsi] });
+
+        // Assert: the claim does not exempt the component
+        var finding = Assert.Single(findings);
+        Assert.Equal("SBM7215", finding.Code);
+        Assert.Contains("Claiming.Project", finding.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the earlier spelling of the effective license property is upgraded when a document is loaded and
+    ///     saved, and that a reference with members of its own is kept next to the written source-distribution one.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_LoadedDocument_EarlierPropertySpellingAndExtendedReference_Preserved()
+    {
+        // Arrange: the saved sample with the earlier spelling and a source-distribution reference with an extension member
+        var root = JsonNode.Parse(Save(Document(ConformanceFixtures.ConformantModel()), SbomFormat.CycloneDx).Bytes)!.AsObject();
+        var dependency = root["components"]!.AsArray()
+            .Select(c => c!.AsObject())
+            .First(c => c["name"]!.GetValue<string>() == "Good.Dependency");
+        var repository = dependency["externalReferences"]!.AsArray()
+            .First(r => r!["type"]!.GetValue<string>() == "vcs")!["url"]!.GetValue<string>();
+        var effective = dependency["properties"]!.AsArray()
+            .Select(p => p!.AsObject())
+            .First(p => p["name"]!.GetValue<string>() == "bsi:component:effectiveLicense");
+        effective["name"] = "bsi:component:effectiveLicence";
+        dependency["externalReferences"]!.AsArray().Add(new JsonObject
+        {
+            ["type"] = "source-distribution",
+            ["url"] = repository,
+            ["x-note"] = "kept",
+        });
+
+        // Act: load and save the document
+        var saved = Encoding.UTF8.GetString(Save(Load(Encoding.UTF8.GetBytes(root.ToJsonString())), SbomFormat.CycloneDx).Bytes);
+
+        // Assert: one property with the spelling of the guideline, and both source-distribution references
+        Assert.Contains("bsi:component:effectiveLicense", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("bsi:component:effectiveLicence", saved, StringComparison.Ordinal);
+        var savedDependency = JsonNode.Parse(saved)!["components"]!.AsArray()
+            .Select(c => c!.AsObject())
+            .First(c => c["name"]!.GetValue<string>() == "Good.Dependency");
+        var distributions = savedDependency["externalReferences"]!.AsArray()
+            .Where(r => r!["type"]!.GetValue<string>() == "source-distribution")
+            .Select(r => r!.AsObject())
+            .ToList();
+        Assert.Equal(2, distributions.Count);
+        Assert.Contains(distributions, r => r["x-note"]?.GetValue<string>() == "kept");
     }
 
     /// <summary>

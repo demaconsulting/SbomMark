@@ -436,13 +436,14 @@ public class IntegrationTests
         Assert.Equal(["non-executable"], Properties(subject, "bsi:component:executable"));
         Assert.Equal(["archive"], Properties(subject, "bsi:component:archive"));
         Assert.Equal(["structured"], Properties(subject, "bsi:component:structured"));
-        Assert.Equal(["MIT"], Properties(subject, "bsi:component:effectiveLicence"));
+        Assert.Equal(["MIT"], Properties(subject, "bsi:component:effectiveLicense"));
         Assert.Contains(Array(subject, "licenses"), l => Text(l.GetProperty("license"), "acknowledgement") == "concluded");
 
         // Assert: the deployable hash and URI, and the source URI
         var distribution = Array(yaml, "externalReferences").Single(r => Text(r, "type") == "distribution");
         Assert.Equal("SHA-512", Text(Array(distribution, "hashes").Single(), "alg"));
         Assert.Contains(Array(subject, "externalReferences"), r => Text(r, "type") == "vcs");
+        Assert.Contains(Array(subject, "externalReferences"), r => Text(r, "type") == "source-distribution");
 
         // Assert: the completeness statements
         Assert.Contains(Array(root, "compositions"), c => Text(c, "aggregate") == "complete");

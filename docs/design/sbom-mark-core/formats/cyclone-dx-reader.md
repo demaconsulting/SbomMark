@@ -94,11 +94,13 @@ Each item names the CycloneDX data and the model field that receives it:
 - `author` (deprecated text): one organization originator when there are no `authors`.
 - `hashes`: `Hashes`; algorithms outside the neutral set count as `hash algorithms`, invalid values as `invalid hashes`.
 - `externalReferences` `distribution`, `vcs`, `website`: `Distribution` (URL and hashes), `SourceRepository`, `Homepage`
-  (the first of each type); other references are counted.
+  (the first of each type); a `source-distribution` reference is the `SourceRepository` when there is no `vcs`
+  reference; other references are counted.
 - `bsi:component:filename`: `FileName`.
 - `bsi:component:executable`, `archive`, `structured`: `Classification` (true for `executable`, `archive` and
   `structured`).
-- `bsi:component:effectiveLicence`: not read; it is derived from the concluded license on write.
+- `bsi:component:effectiveLicense`: not read; it is derived from the concluded license on write. The earlier spelling
+  of the name is read and ignored in the same way, so a re-saved document has only the spelling of the guideline.
 - `sbommark:kind`: `Kind` = `Archive` for `archive`, else `Other`.
 - `sbommark:supplierSource`, `sbommark:supplierKind`: `Supplier.Source`, `Supplier.Kind` (when there is a supplier).
 - `sbommark:licenseProvenance`: `ConcludedProvenance`.
@@ -161,9 +163,10 @@ and the dependency entries with `provides` or extra members under `dependencies`
 
 A component or file keeps `pedigree`, `evidence`, `releaseNotes`, `modelCard`, `swid`, `signature`, `data`,
 `cryptoProperties`, `publisher` and its unknown members as members of its bag, plus `properties` (the repeated and
-unnamed ones that the model did not take) and `externalReferences` (the ones other than `distribution`, `vcs` and
-`website`, and repeated ones) as arrays of the unmapped items. The hashes of algorithms outside the neutral set
-(Streebog) and invalid hash values are counted and kept nowhere (`SbomModel.UnrestoredCategories`).
+unnamed ones that the model did not take) and `externalReferences` (the ones other than `distribution`, `vcs`,
+`source-distribution` without a `vcs` reference, and `website`, and repeated ones) as arrays of the unmapped items. The
+hashes of algorithms outside the neutral set (Streebog) and invalid hash values are counted and kept nowhere
+(`SbomModel.UnrestoredCategories`).
 
 ##### CycloneDX 1.7
 

@@ -882,7 +882,7 @@
       ],
       "properties": [
         {
-          "name": "bsi:component:effectiveLicence",
+          "name": "bsi:component:effectiveLicense",
           "value": "MIT"
         },
         {
@@ -943,7 +943,7 @@
       ],
       "properties": [
         {
-          "name": "bsi:component:effectiveLicence",
+          "name": "bsi:component:effectiveLicense",
           "value": "GPL-2.0-only"
         },
         {

@@ -38,7 +38,7 @@ operating system of the CI build. No other setup is required.
 - CycloneDX output nests files under their container, keeps bundled components at top level with the container's
   dependency and assembly composition, acknowledges licenses and keeps the concluded license under the one-expression
   rule, writes completeness as compositions, and uses the BSI taxonomy literals including
-  `bsi:component:effectiveLicence`.
+  `bsi:component:effectiveLicense`.
 - SPDX output describes the subject with `DESCRIBES` only, maps the scopes to relationship types that read back to the
   same scopes, writes `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION`, writes `packageFileName` and the actual extracted
   license text, writes no verification code for packages without files, has a SHA-1 on every file of every corpus
@@ -81,7 +81,7 @@ compositions use the aggregates `complete`, `incomplete` and `unknown`, in that 
 
 **FormatsSubsystem_WriteCycloneDx_BsiProperties_TaxonomyLiterals**: The full package model is written as CycloneDX and
 the `bsi:` properties of every component are collected; every executable, archive and structured value is one of the
-taxonomy literals, and `bsi:component:filename` and `bsi:component:effectiveLicence` are present. This scenario is
+taxonomy literals, and `bsi:component:filename` and `bsi:component:effectiveLicense` are present. This scenario is
 tested by `FormatsSubsystem_WriteCycloneDx_BsiProperties_TaxonomyLiterals`.
 
 **FormatsSubsystem_WriteSpdx_Describes_NoDocumentDescribes**: The full package model is written as SPDX; there is

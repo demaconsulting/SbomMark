@@ -41,15 +41,15 @@ public class ConformanceSubsystemTests
         ConformanceFixtures.Defects.Where(d => d.Value.Profile == profile).Select(d => d.Key);
 
     /// <summary>
-    ///     Proves that each of the thirteen BSI rules passes the conformant sample, fails the sample with its defect,
+    ///     Proves that each of the sixteen BSI rules passes the conformant sample, fails the sample with its defect,
     ///     and cites its clause.
     /// </summary>
     [Fact]
     public void ConformanceSubsystem_BsiRules_EveryRule_PositiveAndNegativeFixture()
     {
-        // Act / Assert: the thirteen rules SBM7201 to SBM7213 each have a fixture pair
+        // Act / Assert: the sixteen rules SBM7201 to SBM7216 each have a fixture pair
         var codes = CodesOf(ConformanceFixtures.Bsi).ToList();
-        Assert.Equal(13, codes.Count);
+        Assert.Equal(16, codes.Count);
         foreach (var code in codes)
         {
             ConformanceFixtures.AssertDefectReported(code);

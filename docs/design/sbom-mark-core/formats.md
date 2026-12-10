@@ -62,7 +62,7 @@ The helpers are:
   and SPDX comment lines, so that writer and reader agree. The `bsi:component:*` names and values are the literals of
   the BSI CycloneDX property taxonomy: `bsi:component:filename`, `bsi:component:executable` (`executable`,
   `non-executable`), `bsi:component:archive` (`archive`, `no archive`), `bsi:component:structured` (`structured`,
-  `unstructured`) and `bsi:component:effectiveLicence`. The `sbommark:*` names carry data that the formats have no
+  `unstructured`) and `bsi:component:effectiveLicense`. The `sbommark:*` names carry data that the formats have no
   field for: `sbommark:kind`, `sbommark:supplierSource`, `sbommark:supplierKind`, `sbommark:containedBy`,
   `sbommark:dependencyScope`, `sbommark:versionSource`, `sbommark:licenseProvenance`, `sbommark:noticeText`,
   `sbommark:generationContext` and `sbommark:sourceRepository`. `KnownPrefixes` (`sbommark:` and `bsi:`) restricts
@@ -153,12 +153,13 @@ SBM1004 (see *FormatDetector Design*).
 - **Hashes** map to `hashes[]`.
 - **Distribution** maps to `externalReferences[{type: distribution, url, hashes}]` when a URL is known. Without a URL
   the hashes stay in `hashes`, and the BSI check flags it.
-- **SourceRepository and Homepage** map to `externalReferences[{type: vcs}]` and `externalReferences[{type: website}]`.
+- **SourceRepository and Homepage** map to `externalReferences[{type: vcs}]` (also written as `source-distribution`, the
+  BSI source code URI) and `externalReferences[{type: website}]`.
 - **FileName and Classification** map to the `properties` `bsi:component:filename`, `bsi:component:executable`
   (`executable` or `non-executable`), `bsi:component:archive` (`archive` or `no archive`) and
   `bsi:component:structured` (`structured` or `unstructured`), the literals of the BSI CycloneDX property taxonomy,
   confirmed in PR 3. Every known value is written [D22].
-- **ConcludedLicense** (an expression) also maps to the property `bsi:component:effectiveLicence`, whose value is the
+- **ConcludedLicense** (an expression) also maps to the property `bsi:component:effectiveLicense`, whose value is the
   concluded expression: the concluded license is the license under which the component is distributed [D23].
 - **Properties** map to `properties[]`. **NoticeText** maps to the property `sbommark:noticeText` [D25].
 - **FileEntry** maps to a component with `type: file`, `name` = Path, `version` = the container version plus
@@ -218,9 +219,10 @@ SBM1004 (see *FormatDetector Design*).
 - **`licenses`** (id, name plus text, expression, acknowledgement, properties) map to Declared and Concluded (plus
   provenance); several entries of one acknowledgment are joined with AND; a named license without an id becomes a
   `LicenseRef-` plus an ExtractedLicense with its text.
-- **externalReferences `distribution`, `vcs` and `website`** map to Distribution, SourceRepository and Homepage;
-  other references are unmapped.
-- **`bsi:*` properties** map to FileName and Classification; `bsi:component:effectiveLicence` is derived on write and
+- **externalReferences `distribution`, `vcs` and `website`** map to Distribution, SourceRepository and Homepage; a
+  `source-distribution` reference is the SourceRepository when the component has no `vcs` reference. Other references
+  are unmapped.
+- **`bsi:*` properties** map to FileName and Classification; `bsi:component:effectiveLicense` is derived on write and
   is not read.
 - **`services`, `vulnerabilities`, `annotations`, `formulation`, `declarations`, `definitions`, `signature`,
   `pedigree`, `evidence` and similar** are unmapped: counted, and carried by the extension bags (signature rules:

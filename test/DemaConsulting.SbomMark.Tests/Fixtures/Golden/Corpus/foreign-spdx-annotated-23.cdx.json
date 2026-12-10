@@ -56,7 +56,7 @@
       "purl": "pkg:nuget/Example.App@1.0.0",
       "properties": [
         {
-          "name": "bsi:component:effectiveLicence",
+          "name": "bsi:component:effectiveLicense",
           "value": "MIT"
         }
       ],

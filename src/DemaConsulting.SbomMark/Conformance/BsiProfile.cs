@@ -20,50 +20,54 @@
 
 
 using System.Globalization;
+using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Conformance;
 
 /// <summary>
-///     The BSI TR-03183-2 v2.1.0 profile (<c>bsi-tr-03183-2</c>): SBOM codes SBM7201 to SBM7213.
+///     The BSI TR-03183-2 v2.1.0 profile (<c>bsi-tr-03183-2</c>): SBOM codes SBM7201 to SBM7216.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         The profile applies to CycloneDX (decision D22). The writer places each BSI field in a fixed CycloneDX
 ///         location (the SBOM creator in <c>metadata.manufacturer</c>, the component creator in the component
 ///         <c>manufacturer</c>, the <c>bsi:component:*</c> properties, the distribution reference with its
-///         SHA-512, the concluded license and the compositions), and each model field below maps to exactly one of
-///         them, so the rules check what the writer writes. An SPDX 2.x input can never conform, because the guideline
-///         requires SPDX 3.0.1 or later: only SBM7210 is reported for it. A CycloneDX input before 1.6 is reported
-///         by SBM7210 and its other rules are evaluated as for 1.6.
+///         SHA-512, the source-distribution reference, the concluded and declared licenses and the compositions), and
+///         each model field below maps to exactly one of them, so the rules check what the writer writes. An SPDX 2.x
+///         input can never conform, because the guideline requires SPDX 3.0.1 or later: only SBM7210 is reported for
+///         it. A CycloneDX input before 1.6 is reported by SBM7210 and its other rules are evaluated as for 1.6.
 ///     </para>
 ///     <para>
 ///         Clause numbers are those of TR-03183-2 v2.1.0 (20 August 2025): 4 (formats), 3.1 (no vulnerability data),
-///         5.2.1 (data fields of the SBOM), 5.2.2 (required data fields of each component) and 5.2.4 (additional data
-///         fields of each component, required if they exist). The wording of the guideline itself could not be fetched
-///         while this profile was written (the publisher refused the download), so the numbers are confirmed against
-///         published summaries of v2.1.0 only. CLAUSE REFERENCES TO BE VERIFIED AGAINST THE OFFICIAL PDF (retried with
-///         several addresses; the publisher still answers 403).
+///         5.2.1 (required data fields of the SBOM), 5.2.2 (required data fields of each component), 5.2.3
+///         (additional data fields of the SBOM) and 5.2.4 (additional data fields of each component, required if they
+///         exist). They are verified against BSI TR-03183-2 v2.1.0 (official PDF). Every requirement of these clauses
+///         is a MUST; the guideline has no SHOULD among the data fields, so there is no severity difference to map
+///         (every finding is a warning, see the severity policy of decision D13).
 ///     </para>
 ///     <para>
 ///         Interpretations, flagged for the owner: (1) the guideline asks whether a dependency list is complete to be
-///         indicated clearly, and an <c>unknown</c> statement is not a clear indication, so SBM7206 flags it;
-///         (2) the source URI (SBM7212) "if it exists" is taken as existing when the home page is on a source hosting
-///         site (GitHub, GitLab, Bitbucket, Codeberg) and no repository is recorded; (3) the deployable URI (SBM7213)
-///         exists for every component with a SHA-512 of its deployable form, because the hash comes from the
-///         downloaded package, so a feed other than nuget.org without a decoration is flagged; (4) files are payload
-///         of their container, carry what the writer inherits, and are not examined; (5) the subject of a generated
-///         document is exempt from SBM7208 and SBM7213, because its hash and address cannot exist before the package
-///         does (decision D19: <c>extract</c> adds them). Stateless and thread-safe.
+///         indicated clearly, and an <c>unknown</c> statement is not a clear indication, so SBM7206 flags it, although
+///         the CycloneDX mapping of the guideline lists <c>unknown</c> among the values of a composition;
+///         (2) the "if it exists" fields of 5.2.3 and 5.2.4 are taken as existing as follows: the source URI
+///         (SBM7212) when the home page is on a source hosting site (GitHub, GitLab, Bitbucket, Codeberg) and no
+///         repository is recorded, the deployable URI (SBM7213) for every component with a SHA-512 of its deployable
+///         form, because the hash comes from the downloaded package, the original license (SBM7214) and the other
+///         unique identifier (SBM7215) for every component, except that a first-party project that this build compiled
+///         has no package identity (decision D28), which only a generated model can claim, and the SBOM URI (SBM7216) for every loaded document, because a
+///         generated document always gets one (decision D8); (3) files are payload of their container, carry what the
+///         writer inherits, and are not examined; (4) the subject of a generated document is exempt from SBM7208 and
+///         SBM7213, because its hash and address cannot exist before the package does (decision D19:
+///         <c>extract</c> adds them); (5) the logical components of the guideline (3.2.2, which need only the creator,
+///         name, version, dependencies, licenses and identifiers) are not told apart from other components, so every
+///         component is expected to carry the data of a deployable one. Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class BsiProfile
 {
-    // CLAUSE REFERENCES TO BE VERIFIED against the official BSI TR-03183-2 v2.1.0 PDF (see the remarks above): the
-    // constants below and the clause of every rule are confirmed only against published summaries.
-
     /// <summary>
-    ///     The clause of the data fields of the SBOM itself.
+    ///     The clause of the required data fields of the SBOM itself.
     /// </summary>
     private const string SbomFields = "BSI TR-03183-2 v2.1.0, 5.2.1";
 
@@ -71,6 +75,11 @@ internal static class BsiProfile
     ///     The clause of the required data fields of each component.
     /// </summary>
     private const string ComponentFields = "BSI TR-03183-2 v2.1.0, 5.2.2";
+
+    /// <summary>
+    ///     The clause of the additional data fields of the SBOM itself.
+    /// </summary>
+    private const string AdditionalSbomFields = "BSI TR-03183-2 v2.1.0, 5.2.3";
 
     /// <summary>
     ///     The clause of the additional data fields of each component.
@@ -156,6 +165,19 @@ internal static class BsiProfile
             (model, component) => !IsExemptSubject(model, component) &&
                                   Sha512Of(component) != null &&
                                   RuleText.IsBlank(component.Distribution?.Url)),
+        ConformanceRule.ForComponents(
+            "SBM7214",
+            AdditionalFields + " (Original licenses)",
+            (_, component) => !component.DeclaredLicense.IsExpression),
+        ConformanceRule.ForComponents(
+            "SBM7215",
+            AdditionalFields + " (Other unique identifiers)",
+            (model, component) => RuleText.IsBlank(component.Purl) && RuleText.IsBlank(component.Cpe) &&
+                                   !IsExemptProject(model, component)),
+        ConformanceRule.ForDocument(
+            "SBM7216",
+            AdditionalSbomFields + " (SBOM-URI)",
+            model => model.Origin == ModelOrigin.Loaded && RuleText.IsBlank(model.SourceIdentity?.SerialNumber) ? string.Empty : null),
     ];
 
     /// <summary>
@@ -204,6 +226,22 @@ internal static class BsiProfile
     /// <returns>The hash, or null.</returns>
     private static string? Sha512Of(Component component) =>
         component.Distribution?.Hashes[HashAlgorithmId.Sha512] ?? component.Hashes[HashAlgorithmId.Sha512];
+
+    /// <summary>
+    ///     Checks whether a component is a first-party project that this build compiled, which has no package identity
+    ///     (decision D28) and therefore no package URL.
+    /// </summary>
+    /// <remarks>
+    ///     Only a generated model is trusted for the provenance property: a loaded document can carry any property, so
+    ///     there it never exempts a component.
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="component">The component.</param>
+    /// <returns>True for a component of a generated model with the provenance <c>built-from-source</c>.</returns>
+    private static bool IsExemptProject(SbomModel model, Component component) =>
+        model.Origin == ModelOrigin.Generated &&
+        component.Properties.TryGetValue(GenerationProperties.Provenance, out var provenance) &&
+        string.Equals(provenance, GenerationProperties.BuiltFromSource, StringComparison.Ordinal);
 
     /// <summary>
     ///     Checks whether a component is the subject of a generated document, which is exempt from the rules about

@@ -381,7 +381,8 @@ The conformance codes (7xxx, severity per rule):
   creator email or URL; 7204 name and version; 7205 filename; 7206 dependency and containment completeness; 7207
   distribution (concluded) license; 7208 SHA-512 of the deployable component; 7209 executable, archive and structured;
   7210 format or version not accepted (SPDX 2.x, CycloneDX before 1.6); 7211 vulnerability data present (MUST NOT);
-  7212 source URI (if it exists); 7213 deployable URI (if it exists). The diagnostics cite the clause of the
+  7212 source URI (if it exists); 7213 deployable URI (if it exists); 7214 original (declared) license (if it exists);
+  7215 other unique identifier (if it exists); 7216 SBOM URI (if it exists). The diagnostics cite the clause of the
   guideline (PR 8).
 - **SBM73xx** (PR 8), license policy: 7301 (error) denied license; 7302 (error) license not on the allow list; 7303
   (error) and 7304 (warning) no license assertion, as the policy's `noassertion` setting says; 7305 (error) the policy

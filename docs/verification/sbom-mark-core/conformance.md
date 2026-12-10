@@ -17,7 +17,7 @@ N/A - standard test environment of the core test project.
 ### Acceptance Criteria
 
 - All integration tests pass with zero failures.
-- Each of the thirteen BSI rules passes the conformant sample, fails the sample with its defect, and cites its clause.
+- Each of the sixteen BSI rules passes the conformant sample, fails the sample with its defect, and cites its clause.
 - Each of the eight NTIA 2021 rules and the four CISA 2025 draft rules passes the conformant sample and fails the sample
   with its defect.
 - A model that fails several rules for twelve components each gives one diagnostic per failed rule at generation, with
@@ -28,7 +28,7 @@ N/A - standard test environment of the core test project.
 
 ### Test Scenarios
 
-**ConformanceSubsystem_BsiRules_EveryRule_PositiveAndNegativeFixture**: For each of the thirteen BSI rules, the
+**ConformanceSubsystem_BsiRules_EveryRule_PositiveAndNegativeFixture**: For each of the sixteen BSI rules, the
 conformant sample gives no finding and the sample with the defect of the rule gives exactly one finding, with the code
 of the rule, the warning severity and a clause; a rule about components names the one defective component. This
 scenario is tested by `ConformanceSubsystem_BsiRules_EveryRule_PositiveAndNegativeFixture`.
