@@ -151,3 +151,17 @@ sections:
                 tests:
                   - Context_WriteDiagnostic_Error_WritesErrorLineAndSetsExitCode
                   - Context_WriteDiagnostic_Warning_KeepsExitCodeZeroAndHonorsErrorStream
+
+              - id: SbomMarkTool-Context-CommandOptions
+                title: >-
+                  The Context class shall parse a command with its positional input and its options (a repeatable value,
+                  accepted only for that command), reject an unknown command or an option of another command, and write
+                  a diagnostic as its severity, code, message and clause, with an error diagnostic setting the exit
+                  code.
+                justification: |
+                  The check command takes an input and options of its own, a mistake in them must be an error and not a
+                  silent default, and the pipeline reads the severity and the clause of each finding from the output.
+                tests:
+                  - Context_Create_CheckCommand_ParsesInputAndOptions
+                  - Context_Create_CommandErrors_ThrowArgumentException
+                  - Context_WriteDiagnostic_ErrorAndWarning_FormattedAndExitCodeSet

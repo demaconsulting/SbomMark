@@ -33,8 +33,8 @@ temporary folder (see *Generation Verification*).
 - *Type*: In-process .NET static method of the public API (see *Api Design*).
 - *Role*: Provider.
 - *Contract*: Accepts an `SbomGenerationOptions` and returns an `SbomGenerationResult` holding the generated
-  `SbomDocument` and the diagnostics (warnings and information; the conformance findings are added when the
-  *Conformance Design* is implemented).
+  `SbomDocument` and the diagnostics (warnings and information, and the aggregated conformance findings of
+  `ConformanceProfiles`, see *Conformance Design*).
 - *Constraints*: A missing, unbound or invalid input is an error diagnostic; *Api Design* defines how errors surface
   (an `SbomException` carrying the diagnostics). Identical inputs and an identical timestamp give a byte-identical
   document.
@@ -54,9 +54,9 @@ temporary folder (see *Generation Verification*).
   - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
   - `Timestamp` and `DeterministicTimestamp`: strings, see *Timestamp*;
   - `NamespaceBase` (a string) and `RandomIdentity` [D8].
-- *Constraints*: The options carry no folder, MSI or conformance members yet; later pull requests add
-  them (`PayloadDirectory` in PR 9, `ConformanceProfiles` in PR 8). `Decoration` (an `SbomDecoration`, PR 7) is
-  applied by `SbomGenerator` as step 11. Unknown or missing
+- *Constraints*: The options carry no folder or MSI members yet; later pull requests add them (`PayloadDirectory` in
+  PR 9). `Decoration` (an `SbomDecoration`, PR 6) is applied by `SbomGenerator` as step 11, and `ConformanceProfiles`
+  (PR 8) names the profiles that are evaluated on the result. Unknown or missing
   required values give the SBM3xxx diagnostics listed below, and an unknown subject kind is an
   `ArgumentException`.
 
@@ -178,8 +178,10 @@ complete catalog.
 11. **Result**: the model carries the artifact type, the namespace base, the identity choice and the timestamp, and
     the components without a resolvable version are reported (SBM3017). The `SbomDocument` that wraps the model puts
     it in canonical order, and derives the identity when it is saved (see *Identity*). `SbomGenerator` applies the
-    decoration of the options (PR 7) to the model before the document wraps it, and adds its warnings to the returned
-    diagnostics; the conformance profiles (PR 8) are applied to the document by their own pull request.
+    decoration of the options (PR 6) to the model before the document wraps it, and adds its warnings to the returned
+    diagnostics. The conformance profiles of `ConformanceProfiles` (PR 8) are then evaluated on the document with
+    `RuleEngine.EvaluateForGeneration`, and the returned diagnostics are those of generation and decoration followed by
+    one warning per failed rule.
 
 **Offline guarantee**: The core library references no `System.Net` assembly, and generation reads only files (a system
 test checks both), so a run needs no network access.

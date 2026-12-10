@@ -367,24 +367,27 @@ public class DecorationSubsystemTests
         SbomMark.Decoration.DecorationFileReader.Read(text, "schema.json", null);
 
     /// <summary>
-    ///     Proves that only the Decoration subsystem references YamlDotNet (an architecture rule of the YamlDotNet
-    ///     design): no type outside the Decoration namespace uses a YamlDotNet type in a signature, a field, a base
-    ///     type or a call in its compiled code, while the Decoration types do.
+    ///     Proves that only the Decoration subsystem and the license policy of the Conformance subsystem reference
+    ///     YamlDotNet (an architecture rule of the YamlDotNet design): no other type uses a YamlDotNet type in a
+    ///     signature, a field, a base type or a call in its compiled code, while the Decoration types do.
     /// </summary>
     [Fact]
     public void DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration()
     {
-        // Arrange: every type of the library assembly, with the types of the Decoration namespace set apart
+        // Arrange: every type of the library assembly, with the types of the Decoration namespace and the license
+        // policy (the Conformance type that reads the policy file, with its nested types) set apart
         const string decorationNamespace = "DemaConsulting.SbomMark.Decoration";
+        const string licensePolicy = "DemaConsulting.SbomMark.Conformance.LicensePolicy";
         var types = typeof(SbomDecoration).Assembly.GetTypes();
         bool IsDecoration(Type type) => (type.Namespace ?? string.Empty).StartsWith(decorationNamespace, StringComparison.Ordinal);
+        bool IsLicensePolicy(Type type) => (type.FullName ?? string.Empty).StartsWith(licensePolicy, StringComparison.Ordinal);
 
         // Act: find the types that use YamlDotNet
         var users = types.Where(UsesYamlDotNet).ToList();
 
-        // Assert: the reader does, and nothing outside the Decoration namespace does
+        // Assert: the reader does, and nothing outside Decoration and the license policy does
         Assert.Contains(users, IsDecoration);
-        Assert.Empty(users.Where(t => !IsDecoration(t)).Select(t => t.FullName));
+        Assert.Empty(users.Where(t => !IsDecoration(t) && !IsLicensePolicy(t)).Select(t => t.FullName));
     }
 
     /// <summary>

@@ -1,0 +1,36 @@
+---
+# Software Unit Requirements for the RuleEngine Unit
+#
+# The RuleEngine class evaluates conformance profiles over a model and aggregates the findings into one diagnostic per
+# failed rule.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Conformance Subsystem Requirements
+        sections:
+          - title: RuleEngine Unit Requirements
+            requirements:
+              - id: SbomMarkCore-RuleEngine-Evaluate
+                title: >-
+                  The RuleEngine class shall evaluate the named profiles (`ntia-2021`, `cisa-2025` and
+                  `bsi-tr-03183-2`, in any letter case) over a model without modifying it, return the findings ordered
+                  by code, and reject an unknown profile name with SBM7306.
+                justification: |
+                  Callers name profiles as text, a typo must not silently check nothing, and an evaluation that changed
+                  the model would change the identity of the document that is checked.
+                tests:
+                  - RuleEngine_Evaluate_SeveralProfiles_OrderedByCodeAndDeduplicated
+                  - RuleEngine_Evaluate_UnknownProfile_ThrowsSbm7306
+                  - RuleEngine_Evaluate_Model_NotModified
+
+              - id: SbomMarkCore-RuleEngine-Aggregate
+                title: >-
+                  The RuleEngine class shall report a rule that fails for several components as one diagnostic with
+                  the number of failing components and their names, limited to five names for generation, and cite the
+                  clause of the rule.
+                justification: |
+                  A rule that fails for every component would otherwise flood the build log with one warning per
+                  component (decision D22, see the Design Decisions document).
+                tests:
+                  - RuleEngine_Evaluate_TwelveFailures_OneDiagnosticWithCountAndExamples

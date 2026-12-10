@@ -27,6 +27,9 @@ that write files use unique names in the temporary folder and delete them afterw
 - The view lists every component including the subject, and the authors are the organization and person creators.
 - A generated document has no format, no format version and no load diagnostics.
 - Problems found while reading are reported in `LoadDiagnostics`.
+- Checking a document returns the findings of the named profiles and the license policy ordered by code, with the
+  clauses, and leaves the document unmodified; no options check nothing; an unknown profile is SBM7306 and a missing
+  policy file SBM7305.
 
 #### Test Scenarios
 
@@ -89,3 +92,18 @@ scenario is tested by `SbomDocument_LoadDiagnostics_InvalidLicense_Reported`.
 changed, and then changed back; the document is not modified after the save, modified after the change and not modified
 after the change is undone, because only the revision digest counts. This scenario is tested by
 `SbomDocument_IsModified_ComparesRevisionDigests`.
+
+**SbomDocument_Check_ProfilesAndPolicy_ReturnsFindingsInCodeOrder**: The CycloneDX 1.4 fixture `hand-made-14.cdx.json`
+is checked against the BSI and NTIA profiles and a policy file that allows MIT and treats NOASSERTION as an error; the
+findings are ordered by code, include SBM7210 for CycloneDX 1.4, every SBM72xx finding has a clause, and the document is
+not modified. This scenario is tested by `SbomDocument_Check_ProfilesAndPolicy_ReturnsFindingsInCodeOrder`.
+
+**SbomDocument_Check_ProfilesChangedAfterCreation_SnapshotUsed**: Options are created from a list of profile names that
+is emptied afterwards; the check still evaluates the BSI profile, the options still report it, and a null list of names
+throws `ArgumentNullException`. This scenario is tested by
+`SbomDocument_Check_ProfilesChangedAfterCreation_SnapshotUsed`.
+
+**SbomDocument_Check_NoOptionsUnknownProfileMissingPolicy_EmptyOrRejected**: Default options give no finding, null
+options throw `ArgumentNullException`, the profile `nope` throws an `SbomException` with SBM7306, and a missing policy
+file throws one with SBM7305. This scenario is tested by
+`SbomDocument_Check_NoOptionsUnknownProfileMissingPolicy_EmptyOrRejected`.

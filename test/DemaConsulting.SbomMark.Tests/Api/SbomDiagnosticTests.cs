@@ -110,4 +110,21 @@ public class SbomDiagnosticTests
         Assert.Equal("SBM1101: Dangling references were dropped: ref (file.json)", located);
         Assert.Equal("SBM1101: Dangling references were dropped.", plain);
     }
+
+    /// <summary>
+    ///     Proves that a conformance finding carries the clause of its rule, and that other diagnostics have none.
+    /// </summary>
+    [Fact]
+    public void SbomDiagnostic_Clause_ConformanceFinding_CarriesClause()
+    {
+        // Act: create a finding with and without a clause
+        var finding = DiagnosticCatalog.Create("SBM7207", "1 affected (A)", null, "BSI TR-03183-2 v2.1.0, 5.2.2");
+        var plain = DiagnosticCatalog.Create("SBM1101", null, null);
+
+        // Assert: the clause, the fixed warning severity and no clause on the plain diagnostic
+        Assert.Equal("BSI TR-03183-2 v2.1.0, 5.2.2", finding.Clause);
+        Assert.Equal(SbomSeverity.Warning, finding.Severity);
+        Assert.Equal("SBM7207: Components have no distribution (concluded) license: 1 affected (A)", finding.ToString());
+        Assert.Null(plain.Clause);
+    }
 }

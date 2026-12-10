@@ -16,13 +16,15 @@ This document describes the designed state of the system. The design decisions b
 Decisions document (decisions are cited as [D1] to [D27]). The delivery order is in the roadmap; the PR numbers used
 below (for example PR 5) refer to that roadmap.
 
-**Implementation state (PR 5)**: the Api, Model, Formats, Generation and Reporting subsystems are implemented, so the
-library loads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, exposes the read-only view, and saves CycloneDX 1.6 and
-SPDX 2.3 natively from the neutral model. A document that is saved in its own format family keeps the data that the
-model does not represent (the extension bag), and a revised document gets a revision identity (the revision digest).
-The library also generates the SBOM of a NuGet package (`SbomGenerator`) and renders the Markdown dependency report
-and the third-party notices (`SbomDocument.WriteDependencyReport` and `WriteThirdPartyNotices`). Their units have
-unit design documents. Packaging and Conformance, and the planned units of Api, remain the designed
+**Implementation state (PR 8)**: the Api, Model, Formats, Generation, Conformance and Reporting subsystems are
+implemented, so the library loads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, exposes the read-only view, and saves
+CycloneDX 1.6 and SPDX 2.3 natively from the neutral model. A document that is saved in its own format family keeps the
+data that the model does not represent (the extension bag), and a revised document gets a revision identity (the
+revision digest). The library also generates the SBOM of a NuGet package (`SbomGenerator`) and renders the Markdown
+dependency report and the third-party notices (`SbomDocument.WriteDependencyReport` and `WriteThirdPartyNotices`). Their
+units have unit design documents. The library also checks a document against the NTIA 2021, CISA 2025 draft and BSI
+TR-03183-2 profiles and a license policy (`SbomDocument.Check`, PR 8), and generation reports the aggregated BSI
+conformance findings of the generated SBOM. Packaging, and the planned units of Api, remain the designed
 state described here.
 
 **Implementation state (PR 7)**: the Decoration subsystem is implemented. `SbomDecoration` loads and parses a decoration
@@ -51,8 +53,8 @@ implements it.
   See *Decoration Design*.
 - **Packaging** (planned): atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging
   Design*.
-- **Conformance** (planned): the rule engine, the NTIA, CISA and BSI profiles, and the license policy. See
-  *Conformance Design*.
+- **Conformance** (implemented): the rule engine, the NTIA, CISA and BSI profiles, and the license policy; generation
+  calls it at the end of the pipeline. See *Conformance Design*.
 - **Reporting** (implemented): the Markdown dependency report and the third-party notices. See *Reporting Design*.
 - **SbomMarkLibrary** (placeholder unit): the scaffold type that reports the library version. It stays a top-level unit
   of the system until the core library PR replaces it. See *SbomMarkLibrary Design*.
@@ -65,8 +67,9 @@ the reporter, and is designed to contain the decoration, packaging and conforman
 `net481`, which exercises the `netstandard2.0` build at run time.
 
 - **Core on `netstandard2.0`**: the `netstandard2.0` build references the System.Text.Json package, which brings
-  eight compatibility packages (the consumers' cost of `netstandard2.0`); the other builds have no package
-  dependencies. SbomMark's own CycloneDX and SPDX JSON types replace third-party SBOM format libraries [D29].
+  eight compatibility packages (the consumers' cost of `netstandard2.0`); every build references the YamlDotNet
+  package, which reads the license policy file. SbomMark's own CycloneDX and SPDX JSON types replace third-party SBOM
+  format libraries [D29].
   Language features such as `required`, `init`, records, the nullable attributes and the argument guards come from
   the Polyfill package at compile time.
 - **MSBuild stays out of process**: SbomMarkMsbuild runs the bundled tool as a separate process. Loading
@@ -119,8 +122,9 @@ flowchart TB
 - `Model` references no third-party library.
 - Only `Formats` knows the CycloneDX and SPDX serializations (its own JSON types [D29]). Only `Decoration` and
   `Conformance` (the license policy file) reference YamlDotNet.
-- `Conformance` evaluates the **model plus the CycloneDX projection** (the field placement that the CycloneDX writer
-  would produce), so the BSI rules check what is actually written.
+- `Conformance` evaluates the **model**, whose fields map one to one to the field placement that the CycloneDX writer
+  produces, so the BSI rules check what is actually written (a test round-trips a conformant document through
+  CycloneDX).
 - Generation uses no network API (a system test checks that the library references no `System.Net` assembly), and the
   JSON schemas are embedded: the library works
   offline.
@@ -250,8 +254,8 @@ integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platfor
   types, which read CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 and write CycloneDX 1.6 and SPDX 2.3 [D29]. It is part
   of the framework on `net10.0` and `net11.0`; the `netstandard2.0` build references the System.Text.Json package
   at a fixed version, because its escaping is part of the byte-identical output.
-- **YamlDotNet**: used by Decoration (and later Conformance), with the node model with marks under the strict
-  parsing profile [D3]; it is a package dependency of the library and listed in the third-party notices.
+- **YamlDotNet**: used by Decoration and by the Conformance license policy, with the node model with marks under the
+  strict parsing profile [D3]; it is a package dependency of the library and listed in the third-party notices.
 - **Polyfill**: used by the whole library at compile time. It provides modern language support and argument guards on
   `netstandard2.0`; its source is compiled into the assembly, and it is not a package dependency of the library.
 

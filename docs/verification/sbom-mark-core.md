@@ -91,6 +91,9 @@ and checks its target frameworks, its dependencies, its third-party notices, its
   `netstandard2.0` (no SBOM format library,
   not on Polyfill), and holds
   `THIRD-PARTY-NOTICES.md`, its readme and an SPDX SBOM under `_manifest/`.
+- Generation evaluates the BSI profile on the generated SBOM and reports each failed rule once, as a warning.
+- Checking an SBOM against the BSI profile reports an SPDX 2.3 document by format only (SBM7210), the NTIA profile
+  reports a component without a supplier by name, and a license policy reports a denied license as an error.
 
 ## Test Scenarios
 
@@ -243,6 +246,28 @@ rejected with two SBM4003 errors, one for each, with their positions. This scena
 **SbomMarkCore_Apply_LoadedDocument_SavesAsRevision**: A loaded CycloneDX document is decorated with a bundled
 component; the saved document lists it, the read-only view shows it, and the document version is the next one (a
 revision). This scenario is tested by `SbomMarkCore_Apply_LoadedDocument_SavesAsRevision`.
+
+**SbomMarkCore_Generate_ThirdPartyWithoutConcluded_WarnsSbm7207Once**: The package with a declared third-party
+dependency is generated with the default profile; the diagnostics hold exactly one SBM7207 warning that names
+`Declared.Pkg` and cites its clause, and no SBM72xx code appears twice. This scenario is tested by
+`SbomMarkCore_Generate_ThirdPartyWithoutConcluded_WarnsSbm7207Once`.
+
+**SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown**: The same package is generated with no profile (no
+SBM7xxx diagnostic), with `ntia-2021` (no SBM72xx diagnostic) and with an unknown profile (SBM7306). This scenario is
+tested by `SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown`.
+
+**SbomMarkCore_Check_BsiOnSpdx23_FormatFinding**: The SPDX 2.3 fixture `spdx-annotated-23.spdx.json` is loaded and
+checked against the BSI profile; the only finding is SBM7210, naming SPDX 2.3 and citing clause 4 of the guideline. This
+scenario is tested by `SbomMarkCore_Check_BsiOnSpdx23_FormatFinding`.
+
+**SbomMarkCore_Check_NtiaMissingSupplier_Finding**: The conformant sample, with and without the supplier of a
+dependency, is saved as CycloneDX, loaded and checked against the NTIA profile; the first has no finding and the second
+has SBM7001, naming the dependency and citing the NTIA clause. This scenario is tested by
+`SbomMarkCore_Check_NtiaMissingSupplier_Finding`.
+
+**SbomMarkCore_Check_DeniedLicense_Error**: An MIT package with a GPL-3.0-only dependency is saved as CycloneDX, loaded
+and checked against a policy that denies GPL-3.0-only; the only finding is the error SBM7301, naming
+`Gpl.Dependency (GPL-3.0-only)`. This scenario is tested by `SbomMarkCore_Check_DeniedLicense_Error`.
 
 **SbomMarkCore_Package_Layout**: FileAssert opens the packed `DemaConsulting.SbomMark` package and checks its entries
 and its package manifest against the acceptance criteria above. This scenario is tested by the FileAssert test

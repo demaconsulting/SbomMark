@@ -883,6 +883,70 @@ public class ContextTests
             File.Delete(blockingFile);
         }
     }
+
+    /// <summary>
+    ///     Test that the check command is parsed with its input, repeated options and global options in any position.
+    /// </summary>
+    [Fact]
+    public void Context_Create_CheckCommand_ParsesInputAndOptions()
+    {
+        // Act: a global option before the command, and the options of the command after it
+        using var context = Context.Create(["--silent", "check", "a.json", "--profile", "ntia-2021", "--policy", "p.yaml", "--profile", "bsi-tr-03183-2", "--depth", "3"]);
+
+        // Assert: the command, its input, its repeated and single options, and the global options
+        Assert.Equal("check", context.Command);
+        Assert.Equal(["a.json"], context.Arguments);
+        Assert.Equal(["ntia-2021", "bsi-tr-03183-2"], context.GetOptions("--profile"));
+        Assert.Equal("bsi-tr-03183-2", context.GetOption("--profile"));
+        Assert.Equal("p.yaml", context.GetOption("--policy"));
+        Assert.Null(context.GetOption("--report"));
+        Assert.Empty(context.GetOptions("--report"));
+        Assert.False(context.HasFlag("--anything"));
+        Assert.True(context.Silent);
+        Assert.Equal(3, context.HeadingDepth);
+    }
+
+    /// <summary>
+    ///     Test that an unknown command, a command option before the command, a command option without its value and an
+    ///     option of no command are rejected.
+    /// </summary>
+    [Fact]
+    public void Context_Create_CommandErrors_ThrowArgumentException()
+    {
+        // Act and assert: each mistake is an ArgumentException with its reason
+        Assert.Equal("Unknown command 'verify'", Assert.Throws<ArgumentException>(() => Context.Create(["verify", "a.json"])).Message);
+        Assert.Equal("Unsupported argument '--profile'", Assert.Throws<ArgumentException>(() => Context.Create(["--profile", "x", "check"])).Message);
+        Assert.Equal("--policy requires a value", Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--policy"])).Message);
+        Assert.Equal("--policy requires a value", Assert.Throws<ArgumentException>(() => Context.Create(["check", "--policy", "--silent"])).Message);
+        Assert.Equal("Unsupported argument '--nupkg'", Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--nupkg", "b"])).Message);
+    }
+
+    /// <summary>
+    ///     Test that a diagnostic is formatted with its severity, code, message, location and clause, and that an error
+    ///     diagnostic makes the exit code 1.
+    /// </summary>
+    [Fact]
+    public void Context_WriteDiagnostic_ErrorAndWarning_FormattedAndExitCodeSet()
+    {
+        // Arrange: the diagnostics of a missing policy (an error) and a failed rule (a warning)
+        var error = Assert.Throws<SbomException>(() => SbomDocument.Load("missing-" + Guid.NewGuid().ToString("N") + ".json")).Diagnostics[0];
+        using var good = new Commands.CheckFixtures();
+        var warning = SbomDocument.Load(good.WriteDeficient()).Check(new SbomCheckOptions { Profiles = ["bsi-tr-03183-2"] })
+            .First(d => d.Code == "SBM7202");
+        using var context = Context.Create(["--silent"]);
+
+        // Act: write the warning, then the error
+        context.WriteDiagnostic(warning);
+        var afterWarning = context.ExitCode;
+        context.WriteDiagnostic(error);
+
+        // Assert: the warning keeps the exit code, the error sets it, and the line shapes are as documented
+        Assert.Equal(0, afterWarning);
+        Assert.Equal(1, context.ExitCode);
+        Assert.Equal("warning SBM7202: The SBOM has no timestamp. [BSI TR-03183-2 v2.1.0, 5.2.1 (Timestamp)]", Context.FormatDiagnostic(warning));
+        Assert.StartsWith("error SBM1001:", Context.FormatDiagnostic(error), StringComparison.Ordinal);
+        Assert.EndsWith(")", Context.FormatDiagnostic(error), StringComparison.Ordinal);
+    }
 }
 
 

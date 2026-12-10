@@ -105,6 +105,42 @@ internal static class DiagnosticCatalog
             ["SBM4007"] = (SbomSeverity.Warning, "A decoration override matched no component"),
             ["SBM4008"] = (SbomSeverity.Warning, "A decoration file pattern matched no file"),
             ["SBM4009"] = (SbomSeverity.Error, "A decoration value is invalid"),
+            // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy (73xx).
+            // Every rule finding is a warning; the license policy findings that a policy forbids are errors.
+            ["SBM7001"] = (SbomSeverity.Warning, "Components have no supplier"),
+            ["SBM7002"] = (SbomSeverity.Warning, "Components have no name"),
+            ["SBM7003"] = (SbomSeverity.Warning, "Components have no version"),
+            ["SBM7004"] = (SbomSeverity.Warning, "Components have no unique identifier (package URL or CPE)"),
+            ["SBM7005"] = (SbomSeverity.Warning, "Components are not included by any dependency relationship"),
+            ["SBM7006"] = (SbomSeverity.Warning, "The SBOM names no author"),
+            ["SBM7007"] = (SbomSeverity.Warning, "The SBOM has no timestamp"),
+            ["SBM7008"] = (SbomSeverity.Warning,
+                "Components have no dependencies and no statement of whether that is complete (known unknowns)"),
+            ["SBM7101"] = (SbomSeverity.Warning, "Components have no hash"),
+            ["SBM7102"] = (SbomSeverity.Warning, "Components have no license"),
+            ["SBM7103"] = (SbomSeverity.Warning, "The SBOM names no generation tool"),
+            ["SBM7104"] = (SbomSeverity.Warning, "The SBOM records no generation context"),
+            ["SBM7201"] = (SbomSeverity.Warning, "The SBOM creator has neither an email address nor a URL"),
+            ["SBM7202"] = (SbomSeverity.Warning, "The SBOM has no timestamp"),
+            ["SBM7203"] = (SbomSeverity.Warning, "Components have no creator with an email address or a URL"),
+            ["SBM7204"] = (SbomSeverity.Warning, "Components have no name or no version"),
+            ["SBM7205"] = (SbomSeverity.Warning, "Components have no file name"),
+            ["SBM7206"] = (SbomSeverity.Warning,
+                "Components do not state whether their dependencies or their contents are complete"),
+            ["SBM7207"] = (SbomSeverity.Warning, "Components have no distribution (concluded) license"),
+            ["SBM7208"] = (SbomSeverity.Warning, "Components have no SHA-512 hash of the deployable form"),
+            ["SBM7209"] = (SbomSeverity.Warning,
+                "Components lack the executable, archive or structured property"),
+            ["SBM7210"] = (SbomSeverity.Warning, "The SBOM format or version is not accepted"),
+            ["SBM7211"] = (SbomSeverity.Warning, "The SBOM contains vulnerability data"),
+            ["SBM7212"] = (SbomSeverity.Warning, "Components point to a source repository that is not recorded as the source URI"),
+            ["SBM7213"] = (SbomSeverity.Warning, "Components have a deployable form without a distribution URI"),
+            ["SBM7301"] = (SbomSeverity.Error, "Components use a denied license"),
+            ["SBM7302"] = (SbomSeverity.Error, "Components use a license that the allow list does not permit"),
+            ["SBM7303"] = (SbomSeverity.Error, "Components have no license assertion, which the license policy forbids"),
+            ["SBM7304"] = (SbomSeverity.Warning, "Components have no license assertion"),
+            ["SBM7305"] = (SbomSeverity.Error, "The license policy file is missing or invalid"),
+            ["SBM7306"] = (SbomSeverity.Error, "The conformance profile is not known"),
 
             // Internal (9xxx)
             ["SBM9001"] = (SbomSeverity.Error, "An internal error occurred"),
@@ -139,11 +175,23 @@ internal static class DiagnosticCatalog
     /// <param name="location">The location, or null.</param>
     /// <returns>The diagnostic.</returns>
     /// <exception cref="ArgumentException">Thrown when the code is not in the catalog.</exception>
-    public static SbomDiagnostic Create(string code, string? detail, string? location)
+    public static SbomDiagnostic Create(string code, string? detail, string? location) =>
+        Create(code, detail, location, null);
+
+    /// <summary>
+    ///     Creates a diagnostic for a single finding that cites a clause of a specification.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="detail">A detail appended to the title, or null.</param>
+    /// <param name="location">The location, or null.</param>
+    /// <param name="clause">The clause of the specification behind the finding, or null.</param>
+    /// <returns>The diagnostic.</returns>
+    /// <exception cref="ArgumentException">Thrown when the code is not in the catalog.</exception>
+    public static SbomDiagnostic Create(string code, string? detail, string? location, string? clause)
     {
         var (severity, title) = Lookup(code);
         var message = detail == null ? title + "." : string.Format(CultureInfo.InvariantCulture, "{0}: {1}", title, detail);
-        return new SbomDiagnostic(code, severity, message, location);
+        return new SbomDiagnostic(code, severity, message, location, clause);
     }
 
     /// <summary>

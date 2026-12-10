@@ -385,6 +385,9 @@ after final signing.
 
 - **Status**: Proposed (unchanged).
 - **Recommendation**: 0 = pass; 1 = error or failed gate; 2 = unknown help topic.
+- **Implementation (PR 8)**: `check` exits 1 when a finding reaches the severity of `--fail-on` (`warning` by default,
+  so that any finding fails the gate; `error` fails only on errors), and when the input, a profile name or the policy
+  file is invalid. Rule findings are warnings; the license policy's denied and not-allowed licenses are errors.
 
 ### D19. Artifact lifecycle
 
@@ -513,6 +516,14 @@ after final signing.
   (`archive`, `no archive`), `bsi:component:structured` (`structured`, `unstructured`) and
   `bsi:component:effectiveLicence`. `effectiveLicence` is written with the concluded expression only when one exists
   (D23); it is never derived from the declared license.
+- **Implemented in PR 8**: the rule tables with clause references are in the Conformance design. The rules examine the
+  model, whose fields map one to one to the CycloneDX writer's placement (a round trip test pins this); an SPDX document
+  gets only SBM7210; rule findings are warnings. Five interpretations are flagged for the owner's review (the unknown
+  completeness of SBM7206, the "if it exists" tests of SBM7212 and SBM7213, files not examined, and the subject of a
+  generated document exempt from SBM7208 and SBM7213). The clause numbers (4, 3.1, 5.2.1, 5.2.2 and 5.2.4) come from
+  published summaries of v2.1.0, because the publisher refused the download of the PDF, and are to be re-checked against
+  it. The generation-time call runs in `SbomGenerator.Generate`, and its warnings are in the generation result;
+  surfacing them as MSBuild warnings is the MSBuild PR.
 
 ### D23. Concluded (distribution) license
 

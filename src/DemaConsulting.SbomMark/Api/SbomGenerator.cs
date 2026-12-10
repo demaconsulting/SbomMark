@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.SbomMark.Conformance;
 using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Generation;
 
@@ -36,13 +37,16 @@ public static class SbomGenerator
     ///     Generates the SBOM of a NuGet package.
     /// </summary>
     /// <param name="options">The generation inputs.</param>
-    /// <returns>The generated document and the warnings and information of the run.</returns>
+    /// <returns>
+    ///     The generated document and the warnings and information of the run, which include one conformance warning
+    ///     per failed rule of <see cref="SbomGenerationOptions.ConformanceProfiles"/>.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <see cref="SbomGenerationOptions.SubjectKind"/> is not known.</exception>
     /// <exception cref="SbomException">
     ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
-    ///     SBM3011 or SBM3012, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, or SBM9001 on an
-    ///     internal error.
+    ///     SBM3011 or SBM3012, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, SBM7306 for an unknown
+    ///     conformance profile, or SBM9001 on an internal error.
     /// </exception>
     public static SbomGenerationResult Generate(SbomGenerationOptions options)
     {
@@ -57,7 +61,11 @@ public static class SbomGenerator
                 diagnostics = [.. diagnostics, .. warnings];
             }
 
-            return new SbomGenerationResult(new SbomDocument(model, []), diagnostics);
+            var document = new SbomDocument(model, []);
+
+            // The conformance findings of the finished (decorated) model: one warning per failed rule (decision D22)
+            var conformance = RuleEngine.EvaluateForGeneration(document.Model, options.ConformanceProfiles);
+            return new SbomGenerationResult(document, [.. diagnostics, .. conformance]);
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))
         {

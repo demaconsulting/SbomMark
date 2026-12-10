@@ -44,12 +44,14 @@ public sealed class SbomDiagnostic
     /// <param name="severity">The fixed severity of the code.</param>
     /// <param name="message">The human-readable message.</param>
     /// <param name="location">The file, element or other location, or null.</param>
-    internal SbomDiagnostic(string code, SbomSeverity severity, string message, string? location)
+    /// <param name="clause">The clause of the specification behind a conformance finding, or null.</param>
+    internal SbomDiagnostic(string code, SbomSeverity severity, string message, string? location, string? clause = null)
     {
         Code = code;
         Severity = severity;
         Message = message;
         Location = location;
+        Clause = clause;
     }
 
     /// <summary>
@@ -71,6 +73,12 @@ public sealed class SbomDiagnostic
     ///     Gets the file, element or other location the finding refers to, or null when it has none.
     /// </summary>
     public string? Location { get; }
+
+    /// <summary>
+    ///     Gets the clause of the specification behind a conformance finding (for example
+    ///     <c>BSI TR-03183-2 v2.1.0, 5.2.2</c>), or null for any other diagnostic.
+    /// </summary>
+    public string? Clause { get; }
 
     /// <summary>
     ///     Formats the diagnostic as <c>CODE: message</c>, followed by the location when there is one.

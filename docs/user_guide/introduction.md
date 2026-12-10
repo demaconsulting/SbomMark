@@ -94,6 +94,9 @@ package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. Further options:
 - `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`
 - `--decoration <file>` applies a decoration file to the generated SBOMs, and `--variable <name>=<value>` (repeatable)
   gives its `${name}` variables (see *Decoration* below)
+- `--conformance <profiles>|none` (default `bsi-tr-03183-2`) names the profiles that are evaluated on the generated
+  SBOM; each failed rule is printed as one warning with the number of affected components (see
+  [Checking an SBOM](#checking-an-sbom))
 - `--timestamp`, `--deterministic-timestamp`, `--namespace-base` and `--random-identity` control the identity of the
   document; the same inputs and the same time stamp give identical files
 
@@ -273,6 +276,77 @@ The following command-line options are supported:
 | `--depth <#>` | Set heading depth for markdown output (default: 1) |
 | `--log <file>` | Write output to log file |
 
+The `check` command takes its own options after the command; see [Checking an SBOM](#checking-an-sbom).
+
+# Checking an SBOM
+
+`sbommark check <sbom|nupkg>` checks an SBOM against conformance profiles and a license policy. The input is an SBOM
+file (CycloneDX 1.4 to 1.7, SPDX 2.2 or 2.3), or a `.nupkg` package, whose embedded CycloneDX SBOM is checked.
+
+```bash
+sbommark check MyLibrary.1.0.0.nupkg --profile bsi-tr-03183-2 --profile ntia-2021 \
+  --policy license-policy.yaml --report check-report.md --fail-on warning
+```
+
+| Option | Description |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `--profile <name>` | A profile to evaluate; repeat it, or separate names with `;`. Default: `bsi-tr-03183-2` |
+| `--policy <file>` | A license policy file (YAML) |
+| `--report <file>` | Also write the findings as a Markdown table, at the heading depth of `--depth` |
+| `--fail-on <severity>` | `warning` (default) fails on any finding; `error` fails only on errors |
+
+With only `--policy`, no profile is checked. The tool prints one line per finding, as `severity CODE: message [clause]`,
+then a summary, and exits with 0 when no finding reaches the severity of `--fail-on`, and with 1 otherwise. It also
+exits with 1, with the reason, when the input cannot be loaded, a profile name is unknown (SBM7306) or the policy file
+is invalid (SBM7305).
+
+## Profiles
+
+Each profile is a set of rules, and each rule has a code and cites the clause of the specification behind it.
+
+- **`ntia-2021`** (SBM7001 to SBM7008): the NTIA 2021 minimum elements: supplier, component name, version, unique
+  identifier, dependency relationship, author, timestamp, and known unknowns (a component that lists no dependency must
+  state whether that is complete).
+- **`cisa-2025`** (SBM7101 to SBM7104): the four elements that the CISA 2025 draft adds: hash, license, tool name and
+  generation context. Name `ntia-2021` as well to check the whole draft. The name changes if the final version differs.
+- **`bsi-tr-03183-2`** (SBM7201 to SBM7213): BSI TR-03183-2 v2.1.0, the baseline for the EU Cyber Resilience Act:
+  the SBOM creator and timestamp, and for each component the creator, name and version, file name, completeness of the
+  dependencies, distribution (concluded) license, SHA-512 of the deployable form, the executable, archive and
+  structured properties, the source and deployable URIs, and no vulnerability data. The profile applies to CycloneDX
+  only: an SPDX 2.x document gets SBM7210, because BSI requires SPDX 3.0.1 or later. A rule that fails for many
+  components gives one finding with the number of components and their names. The rules flag information that is
+  missing; SbomMark does not invent it, so a third-party package has no distribution license until a decoration, the
+  license table or the opt-in `SbomMarkConcludeFromDeclared` provides it.
+
+All rule findings are warnings. Use `--fail-on warning` (the default) to gate a pipeline on them.
+
+## License Policy
+
+The policy file is YAML:
+
+```yaml
+schema: sbommark-license-policy/1
+allow: [MIT, Apache-2.0, BSD-3-Clause]
+deny: [GPL-3.0-only, AGPL-3.0-only]
+noassertion: warning
+exceptions:
+  - match: "Legacy.*"
+    reason: Reviewed by legal on the date of the review
+```
+
+- `allow` and `deny` list SPDX license identifiers. An empty or missing `allow` list allows every license that is not
+  denied.
+- A license expression is evaluated over its tree: `OR` passes when any branch passes, and `AND` needs every term to
+  pass. A GPL component in an MIT package is a finding, while a component licensed `GPL-3.0-only OR MIT` passes a
+  policy that allows MIT.
+- A denied license is SBM7301 and a license that the allow list does not permit is SBM7302; both are errors.
+- `noassertion` (`error`, `warning` or `ignore`; default `warning`) sets the severity (SBM7303 or SBM7304) of a
+  component with no license assertion.
+- An exception exempts the components that its `match` names (`*` and `?` wildcards, compared case-insensitively with
+  the name, with `name@version` and with the package URL), and a `reason` says why.
+
+The concluded license of a component is checked when it has one, and its declared license otherwise.
+
 # Core Library
 
 The core library, package `DemaConsulting.SbomMark`, is the engine that the tool and the MSBuild extension share, and
@@ -382,6 +456,26 @@ left out of the SBOM, an override that names one by purl (or by name together wi
 names it by `purl:`, keeps that package so that the decoration can promote it to shipped. The decoration properties of
 the MSBuild extension arrive with the MSBuild integration.
 
+## Checking a Document
+
+`SbomDocument.Check` evaluates the profiles and the license policy that an `SbomCheckOptions` names, and returns one
+`SbomDiagnostic` per failed rule, ordered by code. It does not modify the document.
+
+```csharp
+var findings = document.Check(new SbomCheckOptions
+{
+    Profiles = ["bsi-tr-03183-2", "ntia-2021"],
+    LicensePolicyPath = "license-policy.yaml",
+});
+foreach (var finding in findings)
+{
+    Console.WriteLine($"{finding.Severity} {finding.Code}: {finding.Message} [{finding.Clause}]");
+}
+```
+
+An unknown profile name throws an `SbomException` with SBM7306, and a policy file that is missing or invalid one with
+SBM7305. The profiles and the policy file are described under [Checking an SBOM](#checking-an-sbom).
+
 ## Formats
 
 - **Read**: CycloneDX 1.4 to 1.7 JSON, and SPDX 2.2 and 2.3 JSON.
@@ -406,9 +500,11 @@ the MSBuild extension arrive with the MSBuild integration.
 ## Diagnostics
 
 Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fixed severity (`Info`, `Warning` or
-`Error`), a message and, when known, a location. Its text form is `CODE: message`, followed by the location in
-parentheses. A load that fails throws an `SbomException` whose `Diagnostics` hold the error. The codes reported today:
+`Error`), a message and, when known, a location. A conformance finding also has the clause of its specification in
+`Clause`. Its text form is `CODE: message`, followed by the location in parentheses. A load that fails throws an
+`SbomException` whose `Diagnostics` hold the error. The codes reported today:
 
+- **SBM7001 to SBM7306**: conformance and license policy findings, returned by `SbomDocument.Check` (see below).
 - **SBM1001 to SBM1004** (errors, thrown by `Load`): the file was not found, the input is not valid JSON, the input is
   not an SBOM, or the format or version is not supported.
 - **SBM1101, SBM1102 and SBM1104** (warnings, in `LoadDiagnostics`): dangling references were dropped, duplicate

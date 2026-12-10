@@ -274,4 +274,81 @@ public class SbomDocumentTests
         component.Description = description;
         Assert.False(document.IsModified);
     }
+
+    /// <summary>
+    ///     Proves that checking a loaded document returns the findings of the named profiles and the license policy,
+    ///     ordered by code with their clauses, without modifying the document.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Check_ProfilesAndPolicy_ReturnsFindingsInCodeOrder()
+    {
+        // Arrange: a loaded hand-made CycloneDX 1.4 document, and a policy that allows MIT only
+        var document = SbomDocument.Load(Fixture("Foreign", "hand-made-14.cdx.json"));
+        var policy = Path.Combine(Path.GetTempPath(), $"check-{Guid.NewGuid():N}.yaml");
+        File.WriteAllText(policy, "schema: sbommark-license-policy/1\nallow: [MIT]\nnoassertion: error\n");
+        try
+        {
+            // Act: check the BSI and NTIA profiles with the policy
+            var findings = document.Check(new SbomCheckOptions
+            {
+                Profiles = ["bsi-tr-03183-2", "ntia-2021"],
+                LicensePolicyPath = policy,
+            });
+
+            // Assert: findings are ordered by code, the BSI ones cite clauses, the old version is reported, and the document is unchanged
+            Assert.NotEmpty(findings);
+            Assert.Equal(findings.Select(f => f.Code).OrderBy(c => c, StringComparer.Ordinal), findings.Select(f => f.Code));
+            Assert.Contains(findings, f => f.Code == "SBM7210" && f.Message.Contains("CycloneDX 1.4", StringComparison.Ordinal));
+            Assert.All(findings.Where(f => f.Code.StartsWith("SBM72", StringComparison.Ordinal)), f => Assert.NotNull(f.Clause));
+            Assert.False(document.IsModified);
+        }
+        finally
+        {
+            File.Delete(policy);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the options keep a snapshot of the profile names, so that a later change of the caller's list has
+    ///     no effect, and that null profile names are rejected.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Check_ProfilesChangedAfterCreation_SnapshotUsed()
+    {
+        // Arrange: a document that fails the BSI profile, and options created from a list that is emptied afterwards
+        var document = SbomDocument.Load(Fixture("Foreign", "dotnet-cyclonedx-16.cdx.json"));
+        var names = new List<string> { "bsi-tr-03183-2" };
+        var options = new SbomCheckOptions { Profiles = names };
+        names.Clear();
+
+        // Act: check with the options
+        var findings = document.Check(options);
+
+        // Assert: the profile of the snapshot was evaluated, and null names are rejected
+        Assert.NotEmpty(findings);
+        Assert.Equal(["bsi-tr-03183-2"], options.Profiles);
+        Assert.Throws<ArgumentNullException>(() => new SbomCheckOptions { Profiles = null! });
+    }
+
+    /// <summary>
+    ///     Proves that checking with no profile and no policy returns nothing, and that a null option object, an
+    ///     unknown profile and a missing policy file are rejected.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Check_NoOptionsUnknownProfileMissingPolicy_EmptyOrRejected()
+    {
+        // Arrange: a loaded document
+        var document = SbomDocument.Load(Fixture("Foreign", "dotnet-cyclonedx-16.cdx.json"));
+
+        // Act / Assert: nothing is checked by default
+        Assert.Empty(document.Check(new SbomCheckOptions()));
+        Assert.Throws<ArgumentNullException>(() => document.Check(null!));
+
+        // Assert: SBM7306 for an unknown profile and SBM7305 for a missing policy
+        var profile = Assert.Throws<SbomException>(() => document.Check(new SbomCheckOptions { Profiles = ["nope"] }));
+        Assert.Equal("SBM7306", Assert.Single(profile.Diagnostics).Code);
+        var missing = Assert.Throws<SbomException>(() =>
+            document.Check(new SbomCheckOptions { LicensePolicyPath = Path.Combine(Path.GetTempPath(), "missing-policy.yaml") }));
+        Assert.Equal("SBM7305", Assert.Single(missing.Diagnostics).Code);
+    }
 }

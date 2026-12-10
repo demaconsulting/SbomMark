@@ -46,6 +46,12 @@ includes:
   - docs/reqstream/sbom-mark-core/decoration.yaml
   - docs/reqstream/sbom-mark-core/decoration/decoration-file-reader.yaml
   - docs/reqstream/sbom-mark-core/decoration/decoration-engine.yaml
+  - docs/reqstream/sbom-mark-core/conformance.yaml
+  - docs/reqstream/sbom-mark-core/conformance/rule-engine.yaml
+  - docs/reqstream/sbom-mark-core/conformance/ntia-profile.yaml
+  - docs/reqstream/sbom-mark-core/conformance/cisa-profile.yaml
+  - docs/reqstream/sbom-mark-core/conformance/bsi-profile.yaml
+  - docs/reqstream/sbom-mark-core/conformance/license-policy.yaml
   - docs/reqstream/sbom-mark-msbuild.yaml
   - docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml
   - docs/reqstream/sbom-mark-tool.yaml
@@ -56,6 +62,7 @@ includes:
   - docs/reqstream/sbom-mark-tool/commands.yaml
   - docs/reqstream/sbom-mark-tool/commands/generate-command.yaml
   - docs/reqstream/sbom-mark-tool/commands/report-command.yaml
+  - docs/reqstream/sbom-mark-tool/commands/check-command.yaml
   - docs/reqstream/sbom-mark-tool/self-test.yaml
   - docs/reqstream/sbom-mark-tool/self-test/validation.yaml
   - docs/reqstream/sbom-mark-tool/utilities.yaml

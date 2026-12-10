@@ -1,0 +1,65 @@
+---
+# Conformance Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the SbomMarkCore Conformance subsystem: checking an SBOM against the BSI, NTIA and CISA
+#   profiles and against a license policy
+# - Subsystem requirements describe the externally visible behavior of the subsystem; its units have their own files
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Conformance Subsystem Requirements
+        requirements:
+          - id: SbomMarkCore-Conformance-BsiRules
+            title: >-
+              The Conformance subsystem shall implement the BSI TR-03183-2 v2.1.0 rules (SBM7201 to SBM7213), each
+              with a clause reference, over the CycloneDX projection.
+            justification: |
+              BSI is the de facto CRA baseline, and a clause reference lets a user find the requirement behind a
+              finding. The rule follows decision D22 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-BsiProfile-Rules
+              - SbomMarkCore-BsiProfile-Format
+            tests:
+              - ConformanceSubsystem_BsiRules_EveryRule_PositiveAndNegativeFixture
+              - ConformanceSubsystem_Spdx23_BsiFormatFindingOnly_NtiaEvaluated
+
+          - id: SbomMarkCore-Conformance-NtiaCisaRules
+            title: >-
+              The Conformance subsystem shall implement the NTIA 2021 rules (including known unknowns) and the CISA
+              2025 draft rules.
+            justification: |
+              NTIA 2021 and the CISA 2025 draft define the minimum elements that US consumers expect of an SBOM.
+            children:
+              - SbomMarkCore-NtiaProfile-Rules
+              - SbomMarkCore-CisaProfile-Rules
+            tests:
+              - ConformanceSubsystem_NtiaCisaRules_EveryRule_PositiveAndNegativeFixture
+
+          - id: SbomMarkCore-Conformance-Aggregation
+            title: >-
+              The Conformance subsystem shall report one diagnostic per failed rule, with the number of affected
+              components and their names, and at generation with up to five examples.
+            justification: |
+              A rule that fails for every component would otherwise flood the build log with one warning per
+              component.
+            children:
+              - SbomMarkCore-RuleEngine-Evaluate
+              - SbomMarkCore-RuleEngine-Aggregate
+            tests:
+              - ConformanceSubsystem_ManyFailures_OneDiagnosticPerRule
+
+          - id: SbomMarkCore-Conformance-LicensePolicy
+            title: >-
+              The Conformance subsystem shall evaluate licenses over the SPDX expression tree (`OR`: any branch;
+              `AND`: all terms).
+            justification: |
+              License policy applies to SPDX expressions, and an `OR` expression is satisfied by any allowed branch
+              while an `AND` expression requires every term to be allowed.
+            children:
+              - SbomMarkCore-LicensePolicy-Parse
+              - SbomMarkCore-LicensePolicy-Evaluate
+              - SbomMarkCore-LicensePolicy-Exceptions
+            tests:
+              - ConformanceSubsystem_OrExpressionOneAllowed_Passes

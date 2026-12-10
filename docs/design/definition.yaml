@@ -9,9 +9,11 @@ resource-path:
   - docs/design/sbom-mark-core/generation
   - docs/design/sbom-mark-core/reporting
   - docs/design/sbom-mark-core/decoration
+  - docs/design/sbom-mark-core/conformance
   - docs/design/sbom-mark-msbuild
   - docs/design/sbom-mark-tool
   - docs/design/sbom-mark-tool/cli
+  - docs/design/sbom-mark-tool/commands
   - docs/design/sbom-mark-tool/self-test
   - docs/design/sbom-mark-tool/utilities
   - docs/design/ots
@@ -61,6 +63,11 @@ input-files:
   - docs/design/sbom-mark-core/decoration/decoration-engine.md
   - docs/design/sbom-mark-core/packaging.md
   - docs/design/sbom-mark-core/conformance.md
+  - docs/design/sbom-mark-core/conformance/rule-engine.md
+  - docs/design/sbom-mark-core/conformance/ntia-profile.md
+  - docs/design/sbom-mark-core/conformance/cisa-profile.md
+  - docs/design/sbom-mark-core/conformance/bsi-profile.md
+  - docs/design/sbom-mark-core/conformance/license-policy.md
   - docs/design/sbom-mark-core/reporting.md
   - docs/design/sbom-mark-core/reporting/markdown-reporter.md
   - docs/design/sbom-mark-msbuild.md
@@ -73,6 +80,7 @@ input-files:
   - docs/design/sbom-mark-tool/commands.md
   - docs/design/sbom-mark-tool/commands/generate-command.md
   - docs/design/sbom-mark-tool/commands/report-command.md
+  - docs/design/sbom-mark-tool/commands/check-command.md
   - docs/design/sbom-mark-tool/self-test.md
   - docs/design/sbom-mark-tool/self-test/validation.md
   - docs/design/sbom-mark-tool/utilities.md

@@ -32,6 +32,9 @@ create them):
 - `Severity`: `SbomSeverity` — the fixed severity of the code.
 - `Message`: `string` — the human-readable message, which names counts and examples where data was dropped.
 - `Location`: `string?` — the file, element or other location the finding refers to, or null.
+- `Clause`: `string?` — the clause of the specification behind a conformance finding (for example `BSI TR-03183-2
+  v2.1.0, 5.2.2 (Distribution licenses)`), or null for any other diagnostic. `DiagnosticCatalog.Create` has an overload
+  that takes the clause.
 
 **SbomException** (public, derived from `Exception`):
 

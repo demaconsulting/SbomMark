@@ -157,6 +157,30 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate prints the aggregated BSI conformance findings as warnings, one line per failed rule, and
+    ///     that --conformance none prints none.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+
+        // Act: generate with the default profile, and with none
+        var exitCode = InProcessTool.Run(out var stdout, out _, fixture.GenerateArguments(folder.Combine("out")));
+        InProcessTool.Run(out var quiet, out _, fixture.GenerateArguments(folder.Combine("out-none"), "--conformance", "none"));
+
+        // Assert: warnings with the SBM72xx codes and their clauses, each code once, and none with the option
+        Assert.Equal(0, exitCode);
+        var lines = stdout.Split('\n').Where(l => l.StartsWith("warning SBM72", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(lines);
+        Assert.Contains(lines, l => l.Contains("[BSI TR-03183-2 v2.1.0", StringComparison.Ordinal));
+        Assert.Equal(lines.Count, lines.Select(l => l.Substring(0, 19)).Distinct(StringComparer.Ordinal).Count());
+        Assert.DoesNotContain("SBM72", quiet, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that an unknown command is an error with exit code 1.
     /// </summary>
     [Fact]
@@ -168,5 +192,63 @@ public class CommandsSubsystemTests
         // Assert: the error names the command
         Assert.Equal(1, exitCode);
         Assert.Contains("Error: Unknown command 'deploy'", stderr);
+    }
+
+    /// <summary>
+    ///     Proves that the check command fails on a finding that reaches <c>--fail-on</c>, and passes below it.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Check_FailOnWarning_ExitsOne()
+    {
+        // Arrange: a deficient SBOM, whose findings are warnings
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteDeficient();
+
+        // Act: check it with each threshold
+        var onWarning = CheckCommandTests.Run("check", sbom, "--fail-on", "warning");
+        var onError = CheckCommandTests.Run("check", sbom, "--fail-on", "error");
+
+        // Assert: warnings fail the first run and pass the second
+        Assert.Equal(1, onWarning.ExitCode);
+        Assert.Equal(0, onError.ExitCode);
+        Assert.Equal(onWarning.Output, onError.Output);
+    }
+
+    /// <summary>
+    ///     Proves that the check command evaluates the requested profiles and the license policy in one run, and
+    ///     reports each finding with its code.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Check_ProfilesAndPolicy_ReportedTogether()
+    {
+        // Arrange: an SBOM with a denied license
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteGood("gpl.cdx.json", "GPL-3.0-only");
+        var policy = fixtures.WriteDenyPolicy();
+
+        // Act: check the NTIA profile and the policy
+        var (exitCode, output, _) = CheckCommandTests.Run("check", sbom, "--profile", "ntia-2021", "--policy", policy);
+
+        // Assert: the denied license is reported with its code, and the run fails on the error
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error SBM7301:", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM72", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an unknown command is an error and that an option of another command is not accepted.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_UnknownCommandOrOption_ExitsOne()
+    {
+        // Act: run an unknown command, and the check command with an unknown option
+        var unknown = CheckCommandTests.Run("transmogrify", "x");
+        var option = CheckCommandTests.Run("check", "x.json", "--nupkg", "y");
+
+        // Assert: both are errors with exit code 1
+        Assert.Equal(1, unknown.ExitCode);
+        Assert.Contains("Unknown command 'transmogrify'", unknown.Error, StringComparison.Ordinal);
+        Assert.Equal(1, option.ExitCode);
+        Assert.Contains("Unsupported argument '--nupkg'", option.Error, StringComparison.Ordinal);
     }
 }

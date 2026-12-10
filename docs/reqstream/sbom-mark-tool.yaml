@@ -313,3 +313,16 @@ sections:
           - SbomMarkTool-Context-ResponseFiles
         tests:
           - SbomMarkTool_Generate_ResponseFile_ReadsArguments
+
+      - id: SbomMarkTool-System-Check
+        title: >-
+          The tool shall evaluate the requested profiles and the license policy when the check command is given, and
+          exit with 1 on findings at or above the severity named by --fail-on.
+        tags: [system]
+        justification: |
+          Policy gates (NTIA, BSI, license allow and deny) are useful only when a pipeline can fail on them. The exit
+          codes follow decision D18 (see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-Check
+        tests:
+          - SbomMarkTool_Check_BsiFailing_ExitsOne

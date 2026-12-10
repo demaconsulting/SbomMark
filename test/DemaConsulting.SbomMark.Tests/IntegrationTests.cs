@@ -991,4 +991,81 @@ public class IntegrationTests
         Assert.Equal("Rebuilt from the upstream sources.", Text(CdxComponent(root, "pkg:nuget/Example.Core@1.4.0").GetProperty("pedigree"), "notes"));
         Assert.Empty(await OfficialSchemas.ValidateCycloneDxAsync(text));
     }
+
+    /// <summary>
+    ///     Proves that an SPDX 2.3 document reports that it cannot conform to BSI TR-03183-2: SBM7210 with its clause
+    ///     and no other BSI finding.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Check_BsiOnSpdx23_FormatFinding()
+    {
+        // Arrange: an SPDX 2.3 document
+        var document = SbomDocument.Load(Fixture("Foreign", "spdx-annotated-23.spdx.json"));
+
+        // Act: check the BSI profile
+        var findings = document.Check(new SbomCheckOptions { Profiles = ["bsi-tr-03183-2"] });
+
+        // Assert: the format finding only, naming SPDX 2.3 and citing the format clause
+        var finding = Assert.Single(findings);
+        Assert.Equal("SBM7210", finding.Code);
+        Assert.Contains("SPDX 2.3", finding.Message, StringComparison.Ordinal);
+        Assert.Equal("BSI TR-03183-2 v2.1.0, 4", finding.Clause);
+    }
+
+    /// <summary>
+    ///     Proves that a component without a supplier is a finding of the NTIA 2021 profile, and that a document that
+    ///     names its supplier does not have it.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Check_NtiaMissingSupplier_Finding()
+    {
+        // Arrange: the same sample with and without the supplier of a dependency
+        var withSupplier = Conformance.ConformanceFixtures.ConformantModel();
+        var withoutSupplier = Conformance.ConformanceFixtures.ConformantModel();
+        Conformance.ConformanceFixtures.AddDefective(withoutSupplier, c => c.Supplier = null);
+
+        // Act: check NTIA on both, through a saved and loaded CycloneDX file
+        var options = new SbomCheckOptions { Profiles = ["ntia-2021"] };
+        var good = Load(Save(Document(withSupplier), SbomFormat.CycloneDx).Bytes).Check(options);
+        var bad = Load(Save(Document(withoutSupplier), SbomFormat.CycloneDx).Bytes).Check(options);
+
+        // Assert: only the document with the unnamed supplier has SBM7001, naming the component
+        Assert.Empty(good);
+        var finding = Assert.Single(bad);
+        Assert.Equal("SBM7001", finding.Code);
+        Assert.Contains(Conformance.ConformanceFixtures.DefectName, finding.Message, StringComparison.Ordinal);
+        Assert.Equal("NTIA 2021, Data Fields: Supplier Name", finding.Clause);
+    }
+
+    /// <summary>
+    ///     Proves that a GPL component in an MIT package is an error against a license policy that allows MIT only.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Check_DeniedLicense_Error()
+    {
+        // Arrange: an MIT package with a GPL dependency, saved and loaded, and a policy file
+        var model = Conformance.ConformanceFixtures.ConformantModel();
+        Conformance.ConformanceFixtures.AddDependency(model, "Gpl.Dependency", c =>
+        {
+            c.DeclaredLicense = LicenseValue.Parse("GPL-3.0-only");
+            c.ConcludedLicense = LicenseValue.Parse("GPL-3.0-only");
+        }, true, true);
+        var document = Load(Save(Document(model), SbomFormat.CycloneDx).Bytes);
+        var policy = Path.Combine(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
+        File.WriteAllText(policy, "schema: sbommark-license-policy/1\ndeny: [GPL-3.0-only, AGPL-3.0-only]\n");
+        try
+        {
+            // Act: check the license policy
+            var findings = document.Check(new SbomCheckOptions { LicensePolicyPath = policy });
+
+            // Assert: one error that names the component and its license
+            var finding = Assert.Single(findings);
+            Assert.Equal(("SBM7301", SbomSeverity.Error), (finding.Code, finding.Severity));
+            Assert.Contains("Gpl.Dependency (GPL-3.0-only)", finding.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(policy);
+        }
+    }
 }

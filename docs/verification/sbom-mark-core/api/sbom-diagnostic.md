@@ -22,6 +22,7 @@ N/A - standard test environment.
 - `SbomException` exposes its diagnostics and uses the formatted first diagnostic as its message; the standard
   constructors create an exception without diagnostics.
 - `ToString` gives `CODE: message`, followed by the location in parentheses when there is one.
+- A conformance finding carries the clause of its rule, and any other diagnostic has none.
 
 #### Test Scenarios
 
@@ -47,3 +48,8 @@ constructor keeps its message. This scenario is tested by
 detail `ref` and the location `file.json`, and without a detail or location; the results are
 `SBM1101: Dangling references were dropped: ref (file.json)` and `SBM1101: Dangling references were dropped.`. This
 scenario is tested by `SbomDiagnostic_ToString_WithLocation_IncludesCodeMessageAndLocation`.
+
+**SbomDiagnostic_Clause_ConformanceFinding_CarriesClause**: An SBM7207 diagnostic is created with the clause
+`BSI TR-03183-2 v2.1.0, 5.2.2`; it carries the clause and the warning severity, its `ToString` is
+`SBM7207: Components have no distribution (concluded) license: 1 affected (A)`, and an SBM1101 diagnostic has no clause.
+This scenario is tested by `SbomDiagnostic_Clause_ConformanceFinding_CarriesClause`.

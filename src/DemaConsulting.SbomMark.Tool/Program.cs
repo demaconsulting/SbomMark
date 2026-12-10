@@ -197,6 +197,10 @@ internal static class Program
                 ReportCommand.Run(context);
                 break;
 
+            case CheckCommand.Name:
+                CheckCommand.Run(context);
+                break;
+
             default:
                 // The parser accepts only the commands above; this guards a command added to it but not here
                 throw new ArgumentException($"Unknown command '{context.Command}'");
@@ -223,6 +227,7 @@ internal static class Program
         context.WriteLine($"Usage: {HelpCommand.ToolName} [options]");
         context.WriteLine($"       {HelpCommand.ToolName} generate --nupkg <file> --assets <file>[;tfm=<tfm>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} report <sbom|nupkg> [--output <md>] [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} check <sbom|nupkg> [--profile <name>] [--policy <file>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
         context.WriteLine("");
         context.WriteLine("Options:");
@@ -239,6 +244,7 @@ internal static class Program
         context.WriteLine("Commands:");
         context.WriteLine("  generate                   Write the CycloneDX and SPDX SBOMs of a .nupkg package");
         context.WriteLine("  report                     Write the dependency report or the third-party notices");
+        context.WriteLine("  check                      Check an SBOM against conformance profiles and a license policy");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }

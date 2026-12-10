@@ -58,6 +58,56 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves that generation evaluates the BSI profile on the finished SBOM and reports each failed rule once,
+    ///     with the count and the names: a third-party package without a concluded license gives one SBM7207 warning.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ThirdPartyWithoutConcluded_WarnsSbm7207Once()
+    {
+        // Arrange / Act: generate the package with a declared third-party dependency, under the default profile
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert: one warning for SBM7207 that names the dependency, and no rule is reported twice
+        var conformance = result.Diagnostics.Where(d => d.Code.StartsWith("SBM72", StringComparison.Ordinal)).ToList();
+        var finding = Assert.Single(conformance, d => d.Code == "SBM7207");
+        Assert.Equal(SbomSeverity.Warning, finding.Severity);
+        Assert.Contains("Declared.Pkg", finding.Message, StringComparison.Ordinal);
+        Assert.NotNull(finding.Clause);
+        Assert.Equal(conformance.Count, conformance.Select(d => d.Code).Distinct(StringComparer.Ordinal).Count());
+    }
+
+    /// <summary>
+    ///     Proves that an empty list of conformance profiles evaluates none, that a profile of another name is
+    ///     evaluated, and that an unknown profile is rejected with SBM7306.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        SbomGenerationOptions With(params string[] profiles) => new()
+        {
+            PackagePath = package,
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            ConformanceProfiles = profiles,
+        };
+
+        // Act: no profile, the NTIA profile, and an unknown profile
+        var none = SbomGenerator.Generate(With());
+        var ntia = SbomGenerator.Generate(With("ntia-2021"));
+        var unknown = Assert.Throws<SbomException>(() => SbomGenerator.Generate(With("pci-dss")));
+
+        // Assert: no conformance finding for none, only SBM70xx for NTIA, and SBM7306 for the unknown name
+        Assert.DoesNotContain(none.Diagnostics, d => d.Code.StartsWith("SBM7", StringComparison.Ordinal));
+        Assert.DoesNotContain(ntia.Diagnostics, d => d.Code.StartsWith("SBM72", StringComparison.Ordinal));
+        Assert.Equal("SBM7306", Assert.Single(unknown.Diagnostics).Code);
+    }
+
+    /// <summary>
     ///     Proves that the identity comes from the nuspec in the package, not from a project version.
     /// </summary>
     [Fact]

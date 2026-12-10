@@ -754,4 +754,28 @@ public class IntegrationTests
         Assert.Contains("SbomMarkTool_GenerateDeterminism - Passed", output);
         Assert.Contains("SbomMarkTool_ReportDependencies - Passed", output);
     }
+
+    /// <summary>
+    ///     Test that the check command exits 1 on the findings of a deficient SBOM and 0 on a conformant one, in the
+    ///     built tool.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Check_BsiFailing_ExitsOne()
+    {
+        // Arrange: a deficient and a conformant CycloneDX SBOM
+        using var fixtures = new Commands.CheckFixtures();
+        var deficient = fixtures.WriteDeficient();
+        var good = fixtures.WriteGood();
+
+        // Act: check both with the BSI profile
+        var failing = Runner.Run(out var failingOutput, "dotnet", _dllPath, "check", deficient, "--profile", "bsi-tr-03183-2");
+        var passing = Runner.Run(out var passingOutput, "dotnet", _dllPath, "check", good, "--profile", "bsi-tr-03183-2");
+
+        // Assert: the deficient SBOM fails with its findings and clauses; the conformant one passes
+        Assert.Equal(1, failing);
+        Assert.Contains("warning SBM7201:", failingOutput);
+        Assert.Contains("BSI TR-03183-2 v2.1.0", failingOutput);
+        Assert.Equal(0, passing);
+        Assert.Contains("No findings.", passingOutput);
+    }
 }

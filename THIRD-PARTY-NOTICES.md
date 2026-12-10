@@ -18,11 +18,11 @@ generates its third-party notices from its own SBOMs.
 Polyfill is source code compiled into the core library assembly rather than a separate assembly.
 
 The packages redistribute no third-party assemblies. SbomMark reads and writes CycloneDX and SPDX through its own JSON
-types. The `DemaConsulting.SbomMark` package depends on the YamlDotNet package (MIT), which reads the decoration file;
-NuGet restores it for the consumer as a package dependency with its own license and copyright notice, listed in the
-table above. The `netstandard2.0` build also depends on the Microsoft System.Text.Json
-package (MIT), which NuGet restores for the consumer as a package dependency with its own license; the other builds
-use the System.Text.Json of the .NET runtime.
+types. The `DemaConsulting.SbomMark` package depends on the YamlDotNet package (MIT), which reads the decoration file
+and the license policy file; NuGet restores it for the consumer as a package dependency with its own license and
+copyright notice, listed in the table above. The `netstandard2.0` build also depends on the Microsoft System.Text.Json
+package (MIT), which NuGet restores for the consumer as a package dependency with its own license; the other builds use
+the System.Text.Json of the .NET runtime.
 
 ## MIT License
 

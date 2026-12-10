@@ -43,8 +43,8 @@ tests:
               min: 1
               max: 1
               text:
-                # YamlDotNet is a dependency of every build (the decoration reader), and System.Text.Json of the
-                # netstandard2.0 build only (decision D29); no other package dependency
+                # YamlDotNet is a dependency of every build (the decoration reader and the license policy file), and
+                # System.Text.Json of the netstandard2.0 build only (decision D29); no other package dependency
                 - matches: '<group targetFramework="\.NETStandard2\.0">\s*<dependency id="System\.Text\.Json"
                     version="[^"]+" exclude="Build,Analyzers" />\s*<dependency id="YamlDotNet"
                     version="[^"]+" exclude="Build,Analyzers" />\s*</group>'

@@ -5,7 +5,7 @@ aliases:
   - validate
 tags:
   - reference
-order: 5
+order: 6
 see-also:
   - command-line
 examples:

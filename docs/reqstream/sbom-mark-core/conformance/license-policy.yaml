@@ -1,0 +1,49 @@
+---
+# Software Unit Requirements for the LicensePolicy Unit
+#
+# The LicensePolicy class reads a license policy file and evaluates it over the SPDX expression tree of each license.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Conformance Subsystem Requirements
+        sections:
+          - title: LicensePolicy Unit Requirements
+            requirements:
+              - id: SbomMarkCore-LicensePolicy-Parse
+                title: >-
+                  The LicensePolicy class shall read a YAML policy file with the schema `sbommark-license-policy/1`
+                  (allow and deny lists of license identifiers, the noassertion severity and exceptions), and reject a
+                  missing file, invalid YAML, an unknown key, a wrong schema and an invalid value with SBM7305.
+                justification: |
+                  A policy that is silently misread would allow what it should deny, so every mistake in the file is an
+                  error with its reason.
+                tests:
+                  - LicensePolicy_Parse_InvalidFile_ThrowsSbm7305
+                  - LicensePolicy_Load_FileAndMissingFile_ReadsOrThrows
+
+              - id: SbomMarkCore-LicensePolicy-Evaluate
+                title: >-
+                  The LicensePolicy class shall evaluate the concluded license of each component, or its declared
+                  license when it has no concluded one, over the SPDX expression tree (an `OR` passes when any branch
+                  passes, an `AND` when every term passes), and report a denied license as SBM7301, a license that the
+                  allow list does not permit as SBM7302, and a license of NOASSERTION as an error (SBM7303), a warning
+                  (SBM7304) or not at all, as the policy says.
+                justification: |
+                  A GPL component in an MIT package must be found, while a dual-licensed component with one allowed
+                  license must pass.
+                tests:
+                  - LicensePolicy_Evaluate_GplComponentInMitPackage_ReportedAsNotAllowedOrDenied
+                  - LicensePolicy_Evaluate_OrAndExpressions_AnyBranchOrAllTerms
+                  - LicensePolicy_Evaluate_WithExceptionAndOrLater_MatchBaseLicense
+                  - LicensePolicy_Evaluate_ConcludedLicense_PreferredOverDeclared
+                  - LicensePolicy_Evaluate_NoAssertion_SeverityFromPolicy
+
+              - id: SbomMarkCore-LicensePolicy-Exceptions
+                title: >-
+                  The LicensePolicy class shall exempt a component that an exception names, by a case-insensitive
+                  pattern with `*` and `?` that matches its name, its name and version, or its package URL.
+                justification: |
+                  A reviewed legacy component must not fail every build, and the reason on each exception records why.
+                tests:
+                  - LicensePolicy_Evaluate_ExceptionMatches_ExemptComponent
