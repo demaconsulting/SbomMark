@@ -110,4 +110,14 @@ public sealed class SbomGenerationOptions
     ///     Gets whether random identifiers replace the derived serial number and namespace (decision D8).
     /// </summary>
     public bool RandomIdentity { get; init; }
+
+    /// <summary>
+    ///     Gets the decoration to apply to the generated document, or null for none. The decoration is applied after
+    ///     the document is generated and before it is canonicalized (see the Decoration design), so its warnings
+    ///     (SBM4007, SBM4008) are part of <see cref="SbomGenerationResult.Diagnostics"/>. With
+    ///     <see cref="IncludeBuildDependencies"/> off, a decoration override that matches a build-only package by purl
+    ///     or by name keeps that package in the document, so that the override can reclassify it as shipped (decision
+    ///     D6).
+    /// </summary>
+    public SbomDecoration? Decoration { get; init; }
 }

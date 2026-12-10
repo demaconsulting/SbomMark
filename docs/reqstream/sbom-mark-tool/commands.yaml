@@ -23,6 +23,7 @@ sections:
             children:
               - SbomMarkTool-GenerateCommand-Generate
               - SbomMarkTool-GenerateCommand-InvalidOptions
+              - SbomMarkTool-GenerateCommand-Decoration
             tests:
               - CommandsSubsystem_Generate_Nupkg_WritesBothFormats
 

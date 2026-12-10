@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Globalization;
+using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Generation;
@@ -132,7 +133,10 @@ internal sealed class GenerationEngine
             declaredIds,
             new HashSet<string>(_options.PublishedProjects, StringComparer.OrdinalIgnoreCase),
             _options.IncludeBuildDependencies,
-            _diagnostics);
+            _diagnostics,
+            _options.Decoration == null
+                ? null
+                : node => DecorationEngine.Names(_options.Decoration.Data, node.Id, node.Version));
 
         // Subject, creation information, components and relationships
         _subject = CreateSubject(nuspec, kind, assets);

@@ -28,6 +28,15 @@ examples:
       {{tool}} generate --nupkg My.Lib.1.0.0.nupkg --format spdx \
         --assets "obj/project.assets.json;tfm=net10.0" \
         --timestamp 2026-01-01T00:00:00Z
+  - name: decoration
+    kind: snippet
+    language: shell
+    save-as: generate-decoration.sh
+    description: Add a bundled third-party binary that is declared in a decoration file.
+    content: |
+      {{tool}} generate --nupkg My.Tool.1.0.0.nupkg --output sbom \
+        --assets "obj/project.assets.json;tfm=net10.0" \
+        --decoration pandoc.decoration.yaml --variable pandoc-version=3.9
   - name: msbuild-format
     kind: command
     language: shell
@@ -63,6 +72,13 @@ that are published as packages in the same release.
 leaves out build-time and development-only packages.
 `--conclude-from-declared` copies the declared license of a third-party
 package to its concluded license.
+
+**Decoration.** `--decoration <file>` applies a decoration file to the
+generated document, to add what the build cannot know, such as a bundled
+third-party binary, a corrected supplier, or a license conclusion.
+`--variable <name>=<value>` (repeatable) gives the `${name}` variables of
+the file. [[#decoration]] shows a call. An invalid file is reported with
+its `SBM40xx` code, the file, and the line and column.
 
 **Identity.** `--timestamp` sets the creation time, and
 `--deterministic-timestamp` takes the value of NuGet's

@@ -22,13 +22,14 @@ SPDX 2.3 natively from the neutral model. A document that is saved in its own fo
 model does not represent (the extension bag), and a revised document gets a revision identity (the revision digest).
 The library also generates the SBOM of a NuGet package (`SbomGenerator`) and renders the Markdown dependency report
 and the third-party notices (`SbomDocument.WriteDependencyReport` and `WriteThirdPartyNotices`). Their units have
-unit design documents. Decoration, Packaging and Conformance, and the planned units of Api, remain the designed
+unit design documents. Packaging and Conformance, and the planned units of Api, remain the designed
 state described here.
 
 **Implementation state (PR 7)**: the Decoration subsystem is implemented. `SbomDecoration` loads and parses a decoration
-file (schema `sbommark-decoration/1`, strict YAML profile, variables), and `SbomDocument.Apply` applies it with the
-`DecorationEngine`. YamlDotNet is referenced for the first time. The MSBuild decoration properties and
-`generate --decoration` follow once generation (PR 5) and the MSBuild integration (PR 6) exist.
+file (schema `sbommark-decoration/1`, strict YAML profile, variables), `SbomDocument.Apply` applies it with the
+`DecorationEngine`, and `SbomGenerationOptions.Decoration` applies it during generation. YamlDotNet is referenced for
+the first time. `sbommark generate --decoration` is implemented; the MSBuild decoration properties follow with the
+MSBuild integration (PR 6).
 
 ### Subsystems
 

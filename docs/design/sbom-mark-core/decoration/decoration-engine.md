@@ -60,6 +60,17 @@ Phase 2 applies the operations in order:
 4. **Relationships**: `subject`, a component id or a purl reference resolve to model keys; an edge is added unless the
    same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge.
 
+**Names**: Checks whether a decoration names a NuGet package, for generation.
+
+- *Parameters*: `DecorationData data`, `string id`, `string version`.
+- *Returns*: `bool` — true when an override matches the package by purl, or by name (and optional version) while it
+  sets a `scope`, or a relationship end is the `purl:` of the package.
+- *Postconditions*: None; the method changes nothing. `DependencyClassifier` calls it for the build-only packages that
+  `IncludeBuildDependencies` would leave out, and keeps the packages for which it returns true.
+
+Purl comparison ignores qualifiers and subpath, so `pkg:nuget/Foo@1.0.0` names the package whose purl also carries
+`repository_url`.
+
 **DecorationGlob.ToRegex** and **IsMatch**: translate a glob into an anchored, culture-invariant regular expression:
 `**/` matches zero or more folders, `**` any characters, `*` any characters except `/`, `?` one character except `/`;
 every other character matches itself.

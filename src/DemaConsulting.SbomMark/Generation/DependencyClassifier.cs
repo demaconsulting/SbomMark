@@ -156,13 +156,18 @@ internal static class DependencyClassifier
     /// <param name="publishedProjects">The package ids published in the same release.</param>
     /// <param name="includeBuildDependencies">True to record build-only packages.</param>
     /// <param name="diagnostics">The diagnostics that receive SBM3013.</param>
+    /// <param name="keepBuildOnly">
+    ///     A predicate for the build-only packages that stay in the SBOM although <paramref name="includeBuildDependencies"/>
+    ///     is false (the packages that a decoration names), or null for none.
+    /// </param>
     public static void Classify(
         SortedDictionary<string, DependencyNode> nodes,
         PayloadContent payload,
         ISet<string> declaredIds,
         ISet<string> publishedProjects,
         bool includeBuildDependencies,
-        DiagnosticList diagnostics)
+        DiagnosticList diagnostics,
+        Func<DependencyNode, bool>? keepBuildOnly = null)
     {
         var declared = DeclaredReach(nodes, declaredIds);
         ClaimPayloadFiles(nodes, payload);
@@ -185,8 +190,10 @@ internal static class DependencyClassifier
             else
             {
                 node.Scope = IsBuildTool(node) ? DependencyScope.Build : DependencyScope.Development;
-                node.Included = includeBuildDependencies;
-                if (!includeBuildDependencies)
+
+                // A package that a decoration names stays in the SBOM, so that the decoration can reclassify it
+                node.Included = includeBuildDependencies || keepBuildOnly?.Invoke(node) == true;
+                if (!node.Included)
                 {
                     excluded.Add(node.Id);
                 }

@@ -6,8 +6,7 @@
 #   SBOM that cannot be derived from the build inputs
 # - Subsystem requirements describe the externally visible behavior of the subsystem; its units
 #   (DecorationFileReader and DecorationEngine) have their own files
-# - Not yet implemented, with generation and the MSBuild integration: reaching the build-only packages that a
-#   generation run left out of the SBOM
+# - The MSBuild decoration properties are added with the MSBuild integration
 
 sections:
   - title: SbomMarkCore Requirements
@@ -103,8 +102,8 @@ sections:
 
           - id: SbomMarkCore-Decoration-Reclassify
             title: >-
-              The Decoration subsystem shall allow overrides and relationships to reference build-only packages that
-              the SBOM contains, and to reclassify a component as shipped or build-only.
+              The Decoration subsystem shall allow overrides and relationships to reference build-only packages, also
+              those left out of the SBOM, and to reclassify a component as shipped or build-only.
             justification: |
               Dependency classification cannot detect every package that ships, such as a source generator or weaver
               whose output is compiled in, and a decoration is the caller's way to state it. The rule follows decision
@@ -113,3 +112,17 @@ sections:
               - SbomMarkCore-DecorationEngine-Overrides
             tests:
               - DecorationSubsystem_PromoteBuildOnlySourceGenerator_Shipped
+              - DecorationGeneration_BuildDependenciesOff_PurlOverridePromotesLeftOutPackage
+              - DecorationGeneration_BuildDependenciesOff_RelationshipKeepsPackageNamePatternDoesNot
+
+          - id: SbomMarkCore-Decoration-Generation
+            title: >-
+              The Decoration subsystem shall apply the decoration of the generation options to the generated
+              document, report its warnings with the diagnostics of the generation, and fail the generation with the
+              error code when the decoration cannot be applied.
+            justification: |
+              The build generates the SBOM in one step, so a decoration file must take part in it, without a second
+              pass over the written files.
+            tests:
+              - DecorationGeneration_Generate_DecorationApplied_WarningsInResult
+              - DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006

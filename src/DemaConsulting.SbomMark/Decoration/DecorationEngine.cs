@@ -100,6 +100,29 @@ internal static class DecorationEngine
     }
 
     /// <summary>
+    ///     Checks whether a decoration explicitly names a NuGet package, so that generation keeps the package in the
+    ///     SBOM even when it leaves out build-only packages (decision D6).
+    /// </summary>
+    /// <remarks>
+    ///     An override names a package by its purl, or by a name (and optional version) when it sets a scope; a
+    ///     relationship names it by a <c>purl:</c> reference. An override that only changes a supplier or a license by
+    ///     a name pattern does not keep a package, so a broad pattern cannot undo the exclusion.
+    /// </remarks>
+    /// <param name="data">The decoration.</param>
+    /// <param name="id">The NuGet package id.</param>
+    /// <param name="version">The package version.</param>
+    /// <returns>True when the decoration names the package.</returns>
+    public static bool Names(DecorationData data, string id, string version)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var purl = "pkg:nuget/" + Uri.EscapeDataString(id) + "@" + Uri.EscapeDataString(version);
+        return data.Overrides.Any(o => o.MatchPurl != null
+                   ? SamePurl(purl, o.MatchPurl)
+                   : o.Scope != null && Matches(o, id, version)) ||
+               data.Relationships.SelectMany(r => new[] { r.From, r.To }).Any(r => r.Purl != null && SamePurl(purl, r.Purl));
+    }
+
+    /// <summary>
     ///     Computes the model key of a decoration component: the identity key of its purl, or <c>component:</c> with
     ///     the name and version (decision D27).
     /// </summary>
@@ -231,7 +254,15 @@ internal static class DecorationEngine
     /// <returns>True when both parse and their identity keys are equal.</returns>
     private static bool SamePurl(string? left, string? right) =>
         PackageUrl.TryParse(left, out var a) && PackageUrl.TryParse(right, out var b) &&
-        string.Equals(a!.Key, b!.Key, StringComparison.Ordinal);
+        string.Equals(IdentityOf(a!), IdentityOf(b!), StringComparison.Ordinal);
+
+    /// <summary>
+    ///     Gets the identity of a purl without its qualifiers and subpath, so that a purl written without the
+    ///     <c>repository_url</c> qualifier that generation adds still names the package.
+    /// </summary>
+    /// <param name="purl">The purl.</param>
+    /// <returns>The identity text.</returns>
+    private static string IdentityOf(PackageUrl purl) => purl.Key.Split('?')[0].Split('#')[0];
 
     /// <summary>
     ///     Resolves a reference to an element key.
@@ -450,9 +481,19 @@ internal static class DecorationEngine
     private static bool Matches(DecorationOverride decorationOverride, Component component) =>
         decorationOverride.MatchPurl != null
             ? SamePurl(component.Purl, decorationOverride.MatchPurl)
-            : DecorationGlob.ToRegex(decorationOverride.MatchName!).IsMatch(component.Name) &&
-              (decorationOverride.MatchVersion == null ||
-               string.Equals(component.Version, decorationOverride.MatchVersion, StringComparison.Ordinal));
+            : Matches(decorationOverride, component.Name, component.Version);
+
+    /// <summary>
+    ///     Checks whether the name match of an override matches a name and a version.
+    /// </summary>
+    /// <param name="decorationOverride">The override, matched by name.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="version">The version, or null.</param>
+    /// <returns>True when it matches.</returns>
+    private static bool Matches(DecorationOverride decorationOverride, string name, string? version) =>
+        DecorationGlob.ToRegex(decorationOverride.MatchName!).IsMatch(name) &&
+        (decorationOverride.MatchVersion == null ||
+         string.Equals(version, decorationOverride.MatchVersion, StringComparison.Ordinal));
 
     /// <summary>
     ///     Changes the scope of every depends-on edge that points at a component; a component that nothing depends on

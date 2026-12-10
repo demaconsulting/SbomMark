@@ -14,11 +14,12 @@ The subsystem holds two units, `DecorationFileReader` and `DecorationEngine`, wh
 with a strict v1 profile, identified by `schema: sbommark-decoration/1`. `Decoration` is one of the two subsystems that
 reference YamlDotNet (the other is *Conformance*, for the license policy file).
 
-**Implementation state (PR 7)**: the reader, the engine, `SbomDecoration` and `SbomDocument.Apply` are implemented.
-`SbomGenerationOptions.Decoration` (and with it `sbommark generate --decoration` and the MSBuild decoration properties)
-arrives with generation, because the generator and the options type do not exist yet (PR 5 and PR 6). Overrides and
-relationships reach the components that the document contains, including build-only ones; reaching the build-only
-packages that a generation run left out of the SBOM needs the generator to keep them and is part of that follow-up.
+**Implementation state (PR 7)**: the reader, the engine, `SbomDecoration`, `SbomDocument.Apply`,
+`SbomGenerationOptions.Decoration` and `sbommark generate --decoration` are implemented. The MSBuild decoration
+properties are added with the MSBuild integration (PR 6). Overrides and relationships reach the components that the
+document contains, including build-only ones; when generation leaves build-only packages out, a purl override (or a
+name override with a `scope`, or a `purl:` relationship end) keeps the package it names in the SBOM, so that the
+decoration can reclassify it.
 
 ### Interfaces
 
@@ -42,13 +43,15 @@ packages that a generation run left out of the SBOM needs the generator to keep 
 - *Constraints*: Idempotent: applying the same decoration twice gives the same result as applying it once. Atomic: a
   decoration that fails with SBM4005, SBM4006 or SBM4009 changes nothing.
 
-**SbomGenerationOptions.Decoration** *(planned, with generation)*: Applies a decoration during generation.
+**SbomGenerationOptions.Decoration**: Applies a decoration during generation.
 
-- *Type*: Public .NET options property.
+- *Type*: Public .NET options property (PR 7).
 - *Role*: Provider.
-- *Contract*: When set, step 11 of the generation pipeline applies the decoration before the model is canonicalized
-  (see *Generation Design*).
-- *Constraints*: None beyond those of `Apply`.
+- *Contract*: When set, `SbomGenerator` applies the decoration (step 11 of the generation pipeline) to the generated
+  model before the document canonicalizes it, and adds the warnings of the decoration to the diagnostics of the
+  result. Before classification, the decoration tells the generator which build-only packages to keep even when
+  `IncludeBuildDependencies` is off (see *Semantics*).
+- *Constraints*: None beyond those of `Apply`; an error of the decoration fails the generation.
 
 **Decoration diagnostics**: The codes that the subsystem reports. The Api subsystem's Diagnostic Catalog holds the
 complete catalog.
@@ -137,8 +140,11 @@ reference forms.
    SBM4008.
 4. Apply the overrides. An override that matches nothing gives SBM4007. A `purl` match also matches build-only
    components, and an override can reclassify a component, so a decoration can promote a source generator or weaver
-   that SbomMark cannot detect to shipped [D6]. (Reaching the build-only packages that a generation run left out of the
-   SBOM, when `IncludeBuildDependencies` is off, comes with generation.)
+   that SbomMark cannot detect to shipped [D6]. When `IncludeBuildDependencies` is off, generation keeps the left-out
+   packages that the decoration names: an override with a `purl` match, an override that matches by name and sets a
+   `scope`, or a relationship end `purl:`. An override that matches by name pattern without a `scope` keeps nothing,
+   so a broad pattern cannot undo the exclusion. A purl written without qualifiers names the package whatever its
+   `repository_url` qualifier.
 5. Add the relationships.
 
 The operation is idempotent: a component that a decoration added carries the property `sbommark:decorationId` with its
@@ -234,6 +240,7 @@ The result in each format:
   canonicalizes purls per type [D27], and produces the data of an `SbomDecoration`. It reports SBM4001 to SBM4006 and
   SBM4009 with file, line and column.
 - **DecorationEngine** (see *DecorationEngine Design*): applies the data to a model in the order of *Semantics*:
-  components, `files` globs, overrides (including reclassification), and relationships. It sets the provenance
+  components, `files` globs, overrides (including reclassification), and relationships. It also tells generation which
+  packages a decoration names (`Names`). It sets the provenance
   `decoration` and the completeness, keeps the operation idempotent and atomic, and reports SBM4005 to SBM4009 (as
   errors where the decoration cannot be applied) and the warnings SBM4007 and SBM4008.

@@ -18,6 +18,10 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   (repeatable), `--timestamp`, `--deterministic-timestamp`, `--namespace-base` (values passed to
   `SbomGenerationOptions` unchanged);
 - `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared` and `--random-identity`;
+- `--decoration <file>` and `--variable <name>=<value>` (repeatable), which the command loads with
+  `SbomDecoration.Load(path, variables)` and passes as `SbomGenerationOptions.Decoration`; an invalid file is a
+  `SbomException` that is reported through `Context.WriteFailure` before any work, and a `--variable` that is not
+  `name=value`, or without `--decoration`, is an `ArgumentException`;
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder).
 
 #### Key Methods

@@ -19,8 +19,20 @@ N/A - standard test environment.
 - A bad option value is an `ArgumentException` with a descriptive message.
 - A diagnostic of the generator is reported with its severity and code, and an error leaves exit code 1 and no
   file.
+- A decoration file given with `--decoration` and `--variable` is applied to both SBOMs, and an invalid decoration is
+  reported with its code and position and writes nothing.
 
 #### Test Scenarios
+
+**GenerateCommand_Run_DecorationWithVariable_AppliedToSbom**: a decoration file that adds a bundled tool with a
+`${tool-version}` variable is given with `--variable tool-version=2.5`; both written SBOMs list the tool with the
+version 2.5 as a dependency of the subject. This scenario is tested by
+`GenerateCommand_Run_DecorationWithVariable_AppliedToSbom`.
+
+**GenerateCommand_Run_InvalidDecoration_ReportsErrorAndWritesNothing**: a decoration with a YAML anchor gives
+`error SBM4003:` with the file and line in the log, exit code 1 and no output folder; `--variable` without
+`--decoration`, and a `--variable` without `=`, throw an `ArgumentException`. This scenario is tested by
+`GenerateCommand_Run_InvalidDecoration_ReportsErrorAndWritesNothing`.
 
 **GenerateCommand_Run_FormatSpdx_WritesOnlySpdx**: `--format spdx` writes `Fixture.Lib.1.0.0.spdx.json` into a folder
 that did not exist, no CycloneDX file, and a `Wrote` line for the file. This scenario is tested by

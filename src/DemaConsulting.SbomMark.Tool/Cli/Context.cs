@@ -327,7 +327,8 @@ internal sealed class Context : IDisposable
                     {
                         "--nupkg", "--assets", "--kind", "--supplier", "--author", "--author-url", "--author-email",
                         "--manufacturer-url", "--published-project", "--format", "--output", "--timestamp",
-                        "--deterministic-timestamp", "--namespace-base", "--build-dependencies"
+                        "--deterministic-timestamp", "--namespace-base", "--build-dependencies", "--decoration",
+                        "--variable"
                     },
                     new HashSet<string>(StringComparer.Ordinal) { "--random-identity", "--conclude-from-declared" }),
                 ["report"] = (

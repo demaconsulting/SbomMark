@@ -32,6 +32,9 @@ outside the Decoration namespace are checked for YamlDotNet types.
 - The embedded JSON Schema accepts a valid decoration and rejects an unknown key, another schema version and a
   boolean written as text.
 - Only types of the Decoration namespace reference YamlDotNet.
+- A decoration in the generation options is applied with its warnings in the result, a colliding decoration fails the
+  generation with SBM4006, and with build-only packages left out a purl override or a `purl:` relationship keeps the
+  package it names (shipped after a `scope` override) while a name pattern without a scope keeps nothing.
 
 ### Test Scenarios
 
@@ -92,3 +95,23 @@ scenario is tested by `DecorationSubsystem_PromoteBuildOnlySourceGenerator_Shipp
 a component that collides with an existing package is rejected with SBM4006; the extra component was not added and the
 saved SPDX bytes are unchanged. This scenario is tested by
 `DecorationSubsystem_CollidingDecoration_RejectedDocumentUnchanged`.
+
+**DecorationGeneration_Generate_DecorationApplied_WarningsInResult**: A package from the tool-like fixture is generated
+with a decoration that adds Pandoc with a GitHub purl and a concluded license, relates the subject to it, corrects the
+supplier of Mono.Cecil, and has an override for an absent package; the document holds the component with the
+provenance decoration, the relationship and the supplier, and the result carries one SBM4007 warning. This scenario is
+tested by `DecorationGeneration_Generate_DecorationApplied_WarningsInResult`.
+
+**DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006**: A decoration component with the purl of a package
+that the build lists fails the generation with one SBM4006. This scenario is tested by
+`DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006`.
+
+**DecorationGeneration_BuildDependenciesOff_PurlOverridePromotesLeftOutPackage**: With build-only packages left out, an
+override that names the analyzer by purl and sets `scope: runtime` keeps it, as a shipped package; the other build tool
+stays out and is the only package named in SBM3013, and no SBM4007 is reported. This scenario is tested by
+`DecorationGeneration_BuildDependenciesOff_PurlOverridePromotesLeftOutPackage`.
+
+**DecorationGeneration_BuildDependenciesOff_RelationshipKeepsPackageNamePatternDoesNot**: With build-only packages left
+out, a relationship to the source-link package by `purl:` keeps it, while a supplier override by the name pattern
+`Sonar*` keeps nothing and gives SBM4007. This scenario is tested by
+`DecorationGeneration_BuildDependenciesOff_RelationshipKeepsPackageNamePatternDoesNot`.

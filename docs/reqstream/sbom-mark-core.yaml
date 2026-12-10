@@ -316,6 +316,7 @@ sections:
           owner decision (see the Design Decisions document).
         children:
           - SbomMarkCore-Generation-Classification
+          - SbomMarkCore-Decoration-Reclassify
         tests:
           - SbomMarkCore_Generate_PrivateSourceOnlyPackage_ListedAsEmbedded
           - SbomMarkCore_Generate_BundledToolDependency_ContainsMatchedFile
@@ -455,6 +456,7 @@ sections:
           - SbomMarkCore-Decoration-UnmatchedWarnings
           - SbomMarkCore-Decoration-Reclassify
           - SbomMarkCore-Decoration-Atomic
+          - SbomMarkCore-Decoration-Generation
         tests:
           - SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles
           - SbomMarkCore_Apply_LoadedDocument_SavesAsRevision

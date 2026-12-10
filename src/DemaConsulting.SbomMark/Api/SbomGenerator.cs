@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Generation;
 
 namespace DemaConsulting.SbomMark;
@@ -40,7 +41,8 @@ public static class SbomGenerator
     /// <exception cref="ArgumentException">Thrown when <see cref="SbomGenerationOptions.SubjectKind"/> is not known.</exception>
     /// <exception cref="SbomException">
     ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
-    ///     SBM3011 or SBM3012, or SBM9001 on an internal error.
+    ///     SBM3011 or SBM3012, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, or SBM9001 on an
+    ///     internal error.
     /// </exception>
     public static SbomGenerationResult Generate(SbomGenerationOptions options)
     {
@@ -48,6 +50,13 @@ public static class SbomGenerator
         try
         {
             var (model, diagnostics) = GenerationEngine.Run(options);
+            if (options.Decoration is { } decoration)
+            {
+                // Step 11 of the pipeline: decorate before the document canonicalizes the model
+                var warnings = DecorationEngine.Apply(model, decoration.Data, decoration.SourceName);
+                diagnostics = [.. diagnostics, .. warnings];
+            }
+
             return new SbomGenerationResult(new SbomDocument(model, []), diagnostics);
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))

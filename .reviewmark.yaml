@@ -476,6 +476,7 @@ reviews:
       - "docs/design/sbom-mark-core/decoration.md"
       - "docs/verification/sbom-mark-core/decoration.md"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationGenerationTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationSystemTests.cs"
 
   - id: SbomMarkCore-Decoration-DecorationFileReader

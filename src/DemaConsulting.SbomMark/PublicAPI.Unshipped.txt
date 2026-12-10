@@ -54,6 +54,8 @@ DemaConsulting.SbomMark.SbomGenerationOptions.AuthorUrl.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.AuthorUrl.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.ConcludeFromDeclared.get -> bool
 DemaConsulting.SbomMark.SbomGenerationOptions.ConcludeFromDeclared.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.Decoration.get -> DemaConsulting.SbomMark.SbomDecoration?
+DemaConsulting.SbomMark.SbomGenerationOptions.Decoration.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.DeterministicTimestamp.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.DeterministicTimestamp.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.IncludeBuildDependencies.get -> bool

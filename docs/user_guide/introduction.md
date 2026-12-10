@@ -92,6 +92,8 @@ package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. Further options:
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
 - `--published-project <id>` (repeatable) names projects that are published as packages in the same release
 - `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`
+- `--decoration <file>` applies a decoration file to the generated SBOMs, and `--variable <name>=<value>` (repeatable)
+  gives its `${name}` variables (see *Decoration* below)
 - `--timestamp`, `--deterministic-timestamp`, `--namespace-base` and `--random-identity` control the identity of the
   document; the same inputs and the same time stamp give identical files
 
@@ -372,8 +374,13 @@ Components are added with their files (matched case-sensitively; `*` stays withi
 overrides change the components they match by purl or by name glob (and optional exact version), and relationships
 join the subject, the components of the file and, by `purl:`, the components of the document. Applying the same
 decoration twice gives the same result as once, and a decoration that cannot be applied (a component that collides
-with an existing one, SBM4006; a reference that matches nothing, SBM4005) changes nothing. The decoration properties
-of the MSBuild extension and the `--decoration` option of the tool arrive with generation.
+with an existing one, SBM4006; a reference that matches nothing, SBM4005) changes nothing.
+
+During generation, set `SbomGenerationOptions.Decoration` (or give `--decoration` and `--variable` to
+`sbommark generate`) so that the decoration is applied before the document is written. When build-time packages are
+left out of the SBOM, an override that names one by purl (or by name together with a `scope`), or a relationship that
+names it by `purl:`, keeps that package so that the decoration can promote it to shipped. The decoration properties of
+the MSBuild extension arrive with the MSBuild integration.
 
 ## Formats
 

@@ -115,7 +115,7 @@ public sealed class SbomGenerationOptions                                       
     public string? NamespaceBase { get; init; }
     public bool RandomIdentity { get; init; }             // [D8]
     // public IReadOnlyList<string> ConformanceProfiles { get; init; } = ["bsi-tr-03183-2"];   // PR 8 [D22]
-    // public SbomDecoration? Decoration { get; init; }   // PR 7
+    public SbomDecoration? Decoration { get; init; }      // PR 7: applied as step 11 of the pipeline
 }
 
 public sealed class SbomAssetsBinding                                               // PR 5
