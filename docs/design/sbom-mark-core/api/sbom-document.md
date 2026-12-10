@@ -11,8 +11,8 @@ formats are written from the same content.
 
 A document keeps its origin [D21]: a loaded document reports its source format family and version and keeps its source
 identity when it is saved unchanged in the same family, and a revised one when it was modified or upgraded; a generated
-document has no source format. `SbomGenerator.Generate` creates generated documents through the internal constructor (see
-*SbomGenerator Design*); the library's tests also create them from corpus models.
+document has no source format. `SbomGenerator.Generate` creates generated documents through the internal constructor
+(see *SbomGenerator Design*); the library's tests also create them from corpus models.
 
 The unit is in `SbomDocument.cs` (a public sealed class in the root namespace `DemaConsulting.SbomMark`).
 
