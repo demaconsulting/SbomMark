@@ -162,11 +162,28 @@ public class DecorationFileReaderTests
         // Act: a flow mapping that is not closed, and an empty text
         var broken = Assert.Single(Fail(Header + "components: [\n  - id: a\n"));
         var empty = Assert.Single(Fail(string.Empty));
+        var explicitEmpty = Assert.Single(Fail("---\n"));
 
         // Assert: SBM4001 with a position
         Assert.Equal("SBM4001", broken.Code);
         Assert.StartsWith("test.yaml(", broken.Location);
         Assert.Equal("SBM4001", empty.Code);
+        Assert.Equal("SBM4001", explicitEmpty.Code);
+    }
+
+    /// <summary>
+    ///     Proves that variable names are ASCII letters, digits, dot, underscore and hyphen, as in the JSON Schema.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_VariableName_AsciiOnly()
+    {
+        // Act: a valid name, and a name with a non-ASCII letter
+        var valid = Read(Header + "variables: { a.b_c-1: x }\ncomponents:\n  - id: a\n    name: ${a.b_c-1}\n");
+        var invalid = Assert.Single(Fail(Header + "variables: { \"caf\u00e9\": x }\n"));
+
+        // Assert: the first is read, the second is SBM4009
+        Assert.Equal("x", valid.Components[0].Name);
+        Assert.Equal("SBM4009", invalid.Code);
     }
 
     /// <summary>

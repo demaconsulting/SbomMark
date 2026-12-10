@@ -8,13 +8,14 @@ from the corpus model builders of the core test project (a small package with a 
 the engine and the Api, Model and Formats subsystems work together; the outputs are saved as CycloneDX and SPDX where
 the format matters. No mocking is applied: the subsystem has no dependency outside the library except YamlDotNet,
 which is the real parser. One test validates JSON decorations against the embedded JSON Schema with NJsonSchema, and
-one test checks that only the Decoration folder of the source references YamlDotNet.
+one test checks that only the types of the Decoration namespace reference YamlDotNet.
 
 ### Test Environment
 
 The tests run in the standard test environment of the core test project, on `net481` (Windows only), `net10.0` and
-`net11.0`. The test that checks the references of YamlDotNet reads the source folder of the library, which it finds
-above the test output folder.
+`net11.0`. The `DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration` test reflects over the types of the compiled
+library: the base types, interfaces, fields, signatures and the member tokens of the compiled code (IL) of every type
+outside the Decoration namespace are checked for YamlDotNet types.
 
 ### Acceptance Criteria
 
@@ -30,7 +31,7 @@ above the test output folder.
 - A decoration that collides with an existing component is rejected with SBM4006 and the document is unchanged.
 - The embedded JSON Schema accepts a valid decoration and rejects an unknown key, another schema version and a
   boolean written as text.
-- Only files below `Decoration/` of the library source reference YamlDotNet.
+- Only types of the Decoration namespace reference YamlDotNet.
 
 ### Test Scenarios
 
@@ -62,8 +63,9 @@ valid against the embedded schema and is read by the reader; copies with an unkn
 boolean written as text are rejected by the schema. This scenario is tested by
 `DecorationSubsystem_EmbeddedJsonSchema_ValidatesDecorations`.
 
-**DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration**: Every source file of the library that mentions YamlDotNet
-is below `Decoration/`. This scenario is tested by `DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration`.
+**DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration**: The types of the compiled library are checked for
+YamlDotNet types in their base types, fields, signatures and compiled code; the reader uses it and no type outside the
+Decoration namespace does. This scenario is tested by `DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration`.
 
 **DecorationSubsystem_VariableWithYamlSyntax_NotInterpretedAsStructure**: A variable value that would add a component
 and an anchor if it were YAML is used as a version; the component's version is the literal text and no extra component

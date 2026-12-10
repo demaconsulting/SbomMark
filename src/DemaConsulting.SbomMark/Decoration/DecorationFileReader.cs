@@ -72,6 +72,12 @@ internal static class DecorationFileReader
         // Parse the events and build the tree; any forbidden construct is reported with its position
         var root = BuildTree(content, errors);
         errors.ThrowIfAny();
+        if (root is YamlScalarNode { IsPlain: true, Value.Length: 0 })
+        {
+            // An explicit empty document ("---" alone) is read as an empty plain scalar
+            throw errors.Single("SBM4001", root, "the document is empty");
+        }
+
         if (root is not YamlMappingNode map)
         {
             throw errors.Single("SBM4009", root, "the file must contain a mapping at its top level");
@@ -125,6 +131,11 @@ internal static class DecorationFileReader
         }
 
         cursor.Next();
+        if (cursor.Current is DocumentEnd empty)
+        {
+            // An explicit empty document ("---" alone)
+            throw errors.Single("SBM4001", (int)empty.Start.Line, (int)empty.Start.Column, "the document is empty");
+        }
         var root = BuildNode(cursor, errors);
         cursor.Next(); // document end
         if (cursor.Current is DocumentStart extra)
@@ -321,7 +332,7 @@ internal static class DecorationFileReader
     /// <param name="name">The name.</param>
     /// <returns>True when valid.</returns>
     private static bool IsVariableName(string name) =>
-        name.Length > 0 && name.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-');
+        name.Length > 0 && name.All(c => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '.' or '_' or '-');
 
     /// <summary>
     ///     Substitutes the variables inside the scalar values of a subtree.

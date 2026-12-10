@@ -73,6 +73,10 @@ an anchor is used as a version; one component exists and its version is the lite
 **DecorationFileReader_Read_VariablesSection_ValuesAreLiteral**: A default that mentions another variable is not
 expanded again. This scenario is tested by `DecorationFileReader_Read_VariablesSection_ValuesAreLiteral`.
 
+**DecorationFileReader_Read_VariableName_AsciiOnly**: A variable named `a.b_c-1` is used; a variable named with a
+non-ASCII letter is SBM4009, as the JSON Schema says. This scenario is tested by
+`DecorationFileReader_Read_VariableName_AsciiOnly`.
+
 **DecorationFileReader_Read_InvalidValue_RejectedSbm4009**: Eleven invalid component lines (a purl, a license
 expression, a hash, a kind, an address, a CPE, two globs, a supplier, a party with two names and a `LicenseRef-` license
 without text) each give only SBM4009 findings. This scenario is tested by
@@ -96,7 +100,7 @@ by purl with `supplier: unknown`, are read; an override without a match, with bo
 to set are rejected. This scenario is tested by `DecorationFileReader_Read_Overrides_MatchAndActions`.
 
 **DecorationFileReader_Read_InvalidYaml_Sbm4001WithPosition**: An unclosed flow sequence is SBM4001 located in
-`test.yaml`, and an empty text is SBM4001. This scenario is tested by
+`test.yaml`, and an empty text and an explicit empty document (`---`) are SBM4001. This scenario is tested by
 `DecorationFileReader_Read_InvalidYaml_Sbm4001WithPosition`.
 
 **SbomDecoration_Load_MissingFile_ThrowsSbm4001**: A path that does not exist gives one SBM4001 located at the path.

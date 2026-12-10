@@ -97,6 +97,8 @@ words:
   # SPDX 2.3 JSON property names (revieweds, seeAlsos) and the members of SbomMark's SPDX JSON types that hold them
   - Revieweds
   - Alsos
+  # The .NET API MethodBody.GetILAsByteArray, used by the architecture test of the YamlDotNet references
+  - ILAs
   # Copyright holders named in THIRD-PARTY-NOTICES.md
   - Cropp
   # Generation: target framework monikers, magic numbers, license URLs and package structure terms

@@ -51,6 +51,7 @@ sections:
                   - DecorationFileReader_Read_VariableWithYamlSyntax_NotInterpretedAsStructure
                   - DecorationFileReader_Read_Variables_UndefinedEscapedAndOpen
                   - DecorationFileReader_Read_VariablesSection_ValuesAreLiteral
+                  - DecorationFileReader_Read_VariableName_AsciiOnly
                   - SbomDecoration_Load_File_ReportsSchemaVersion
 
               - id: SbomMarkCore-DecorationFileReader-Validation

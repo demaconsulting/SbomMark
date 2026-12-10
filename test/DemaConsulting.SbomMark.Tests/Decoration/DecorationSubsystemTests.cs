@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 
+using System.Reflection;
 using System.Text.Json;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
@@ -367,30 +368,101 @@ public class DecorationSubsystemTests
 
     /// <summary>
     ///     Proves that only the Decoration subsystem references YamlDotNet (an architecture rule of the YamlDotNet
-    ///     design).
+    ///     design): no type outside the Decoration namespace uses a YamlDotNet type in a signature, a field, a base
+    ///     type or a call in its compiled code, while the Decoration types do.
     /// </summary>
     [Fact]
     public void DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration()
     {
-        // Arrange: the source folder of the core library, found above the test output
-        var folder = AppContext.BaseDirectory;
-        while (folder != null && !File.Exists(Path.Combine(folder, "src", "DemaConsulting.SbomMark", "DemaConsulting.SbomMark.csproj")))
+        // Arrange: every type of the library assembly, with the types of the Decoration namespace set apart
+        const string decorationNamespace = "DemaConsulting.SbomMark.Decoration";
+        var types = typeof(SbomDecoration).Assembly.GetTypes();
+        bool IsDecoration(Type type) => (type.Namespace ?? string.Empty).StartsWith(decorationNamespace, StringComparison.Ordinal);
+
+        // Act: find the types that use YamlDotNet
+        var users = types.Where(UsesYamlDotNet).ToList();
+
+        // Assert: the reader does, and nothing outside the Decoration namespace does
+        Assert.Contains(users, IsDecoration);
+        Assert.Empty(users.Where(t => !IsDecoration(t)).Select(t => t.FullName));
+    }
+
+    /// <summary>
+    ///     Checks whether a type uses a YamlDotNet type in its base type, interfaces, fields, signatures or the
+    ///     member references of its compiled code.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>True when it does.</returns>
+    private static bool UsesYamlDotNet(Type type)
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
+                                 BindingFlags.Static | BindingFlags.DeclaredOnly;
+        if (IsYaml(type.BaseType) || type.GetInterfaces().Any(IsYaml))
         {
-            folder = Path.GetDirectoryName(folder);
+            return true;
         }
 
-        Assert.NotNull(folder);
-        var source = Path.Combine(folder, "src", "DemaConsulting.SbomMark");
+        if (type.GetFields(all).Any(f => IsYaml(f.FieldType)) || type.GetProperties(all).Any(p => IsYaml(p.PropertyType)))
+        {
+            return true;
+        }
 
-        // Act: find the files that mention the library
-        var users = Directory.GetFiles(source, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar))
-            .Where(f => File.ReadAllText(f).Contains("YamlDotNet"))
-            .Select(f => f.Substring(source.Length + 1).Replace('\\', '/'))
-            .ToList();
+        var methods = type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all));
+        return methods.Any(m => m.GetParameters().Any(p => IsYaml(p.ParameterType)) ||
+                                (m is MethodInfo info && IsYaml(info.ReturnType)) ||
+                                CallsYamlDotNet(m));
+    }
 
-        // Assert: only the decoration reader does
-        Assert.All(users, u => Assert.StartsWith("Decoration/", u));
-        Assert.NotEmpty(users);
+    /// <summary>
+    ///     Checks whether a type, or a type argument of it, comes from the YamlDotNet assembly.
+    /// </summary>
+    /// <param name="type">The type, or null.</param>
+    /// <returns>True when it does.</returns>
+    private static bool IsYaml(Type? type) =>
+        type != null &&
+        (string.Equals(type.Assembly.GetName().Name, "YamlDotNet", StringComparison.Ordinal) ||
+         (type.HasElementType && IsYaml(type.GetElementType())) ||
+         (type.IsGenericType && type.GetGenericArguments().Any(IsYaml)));
+
+    /// <summary>
+    ///     Scans the IL of a method for member tokens (calls, object creation, field and type access) that resolve
+    ///     to a YamlDotNet member.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns>True when a token resolves to YamlDotNet.</returns>
+    private static bool CallsYamlDotNet(MethodBase method)
+    {
+        var il = method.GetMethodBody()?.GetILAsByteArray();
+        if (il == null)
+        {
+            return false;
+        }
+
+        // A metadata token follows an opcode in four bytes, little endian, with the table in the last byte (0x01
+        // TypeRef, 0x02 TypeDef, 0x04 Field, 0x06 MethodDef, 0x0A MemberRef, 0x1B TypeSpec, 0x2B MethodSpec)
+        var tables = new byte[] { 0x01, 0x02, 0x04, 0x06, 0x0A, 0x1B, 0x2B };
+        for (var i = 0; i + 4 < il.Length; i++)
+        {
+            if (!tables.Contains(il[i + 4]))
+            {
+                continue;
+            }
+
+            var token = BitConverter.ToInt32(il, i + 1);
+            try
+            {
+                var member = method.Module.ResolveMember(token, method.DeclaringType?.GetGenericArguments(), null);
+                if (member != null && (IsYaml(member.DeclaringType) || (member is Type resolved && IsYaml(resolved))))
+                {
+                    return true;
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or BadImageFormatException or NotSupportedException)
+            {
+                // A byte pattern that is not a token
+            }
+        }
+
+        return false;
     }
 }
