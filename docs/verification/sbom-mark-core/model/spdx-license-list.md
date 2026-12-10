@@ -33,6 +33,6 @@ license; it is found and reported as deprecated. This scenario is tested by
 `SpdxLicenseList_TryGetLicense_DeprecatedId_ReportsDeprecated`.
 
 **SpdxLicenseList_Version_EmbeddedList_Reported**: `Version`, `LicenseCount` and `ExceptionCount` are read; they equal
-the SPDX License List version recorded in the data file header (the version used by the CycloneDX library schema) and
+the SPDX License List version recorded in the data file header and
 the number of license and exception entries of the file. This scenario is tested by
 `SpdxLicenseList_Version_EmbeddedList_Reported`.

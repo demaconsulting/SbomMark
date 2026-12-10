@@ -39,7 +39,6 @@ sections:
         children:
           - SbomMarkCore-Formats-CycloneDxMapping
           - SbomMarkCore-Formats-UniqueReferences
-          - SbomMark-OTS-CycloneDxCore-SerializeValidate
         tests:
           - SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
           - PythonJsonSchema_Corpus_Validated
@@ -54,7 +53,6 @@ sections:
           - SbomMarkCore-Formats-SpdxMapping
           - SbomMarkCore-Formats-SpdxValidity
           - SbomMarkCore-Formats-UniqueReferences
-          - SbomMark-OTS-CycloneDxSpdx-Model23
         tests:
           - SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules
           - SpdxTools_Corpus_Validated

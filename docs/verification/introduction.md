@@ -58,8 +58,6 @@ This document covers the verification design for the following software items:
 
 - **BuildMark** — build-notes documentation tool
 - **CanvasNet** — diagram rendering tool run as a Pandoc filter
-- **CycloneDX.Core** — CycloneDX model, serializer and validator library
-- **CycloneDX.Spdx** — SPDX 2.3 model and serializer library
 - **FileAssert** — document assertion tool
 - **HelpCards** — built-in help library
 - **LintMark** — Markdown lint and auto-fix tool
@@ -82,7 +80,7 @@ This document covers the verification design for the following software items:
 - **xUnit** — unit-testing framework
 - **YamlLint** — YAML lint and auto-fix tool
 
-The runtime OTS libraries of the core library (CycloneDX.Core, CycloneDX.Spdx and Polyfill) are verified by the
+The runtime OTS library of the core library (Polyfill) is verified by the
 integration tests in `test/OtsSoftwareTests/`, including a `net481` leg on Windows; those of the tool (HelpCards and
 TestResults) by the tests of the tool. The SBOM validators (SpdxTools, PythonJsonSchema and Sbomqs) are verified by
 the evidence of their CI run: FileAssert checks the logs that `build.ps1 -Validators` writes, including the rejection

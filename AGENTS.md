@@ -23,9 +23,9 @@
   `test/DemaConsulting.SbomMark.Tool.Tests/` (`net10.0` and `net11.0`), and
   `test/DemaConsulting.SbomMark.MSBuild.PackageTests/` (`net10.0`), which packs the sample projects under `Fixtures/`
   against the packed MSBuild extension (`build.ps1` packs it into `test/packages/` first), and `test/OtsSoftwareTests/`
-  (`net481` on Windows, `net10.0` and `net11.0`), the integration tests of the runtime OTS items of the core library;
-  in the tool tests, `IntegrationTests.cs` holds the system tests, `{Subsystem}/{Subsystem}SubsystemTests.cs` the
-  subsystem tests, and `{Subsystem}/{Unit}Tests.cs` and `ProgramTests.cs` the unit tests
+  (`net481` on Windows, `net10.0` and `net11.0`), the integration tests of Polyfill, the runtime OTS item of the core
+  library; in the tool tests, `IntegrationTests.cs` holds the system tests, `{Subsystem}/{Subsystem}SubsystemTests.cs`
+  the subsystem tests, and `{Subsystem}/{Unit}Tests.cs` and `ProgramTests.cs` the unit tests
 - **naming**: project, assembly, and root namespace names match the package IDs (`DemaConsulting.SbomMark`,
   `DemaConsulting.SbomMark.MSBuild`, `DemaConsulting.SbomMark.Tool`; test projects add `.Tests`); systems
   `SbomMarkCore`, `SbomMarkMsbuild`, and `SbomMarkTool` (docs folders `sbom-mark-core`, `sbom-mark-msbuild`,

@@ -54,12 +54,13 @@ designed to contain the generator, decoration, packaging, conformance and report
 `netstandard2.0`, `net10.0` and `net11.0` [D9]. The Core tests run on `net10.0` and `net11.0` and, on Windows, also on
 `net481`, which exercises the `netstandard2.0` build at run time.
 
-- **Core on `netstandard2.0`**: both CycloneDX libraries ship a `netstandard2.0` build. That build brings
-  System.Text.Json and about 20 compatibility packages (the consumers' cost of `netstandard2.0`). Language features
-  such as `required`, `init`, records, the nullable attributes and the argument guards come from the Polyfill package
-  at compile time.
+- **Core on `netstandard2.0`**: the `netstandard2.0` build references the System.Text.Json package, which brings
+  eight compatibility packages (the consumers' cost of `netstandard2.0`); the other builds have no package
+  dependencies. SbomMark's own CycloneDX and SPDX JSON types replace third-party SBOM format libraries [D29].
+  Language features such as `required`, `init`, records, the nullable attributes and the argument guards come from
+  the Polyfill package at compile time.
 - **MSBuild stays out of process**: SbomMarkMsbuild runs the bundled tool as a separate process. Loading
-  System.Text.Json, JsonSchema.Net, protobuf-net and YamlDotNet into the .NET Framework MSBuild of Visual Studio is the
+  System.Text.Json and YamlDotNet into the .NET Framework MSBuild of Visual Studio is the
   version conflict to avoid (Microsoft ships separate `net472` binaries for the same reason).
 - **Guardrails**: SbomMarkTool and SbomMarkMsbuild use only the public API of SbomMarkCore. `InternalsVisibleTo` names
   only the Core test project. The public API analyzers are active, and the API is preview (everything stays
@@ -106,8 +107,8 @@ flowchart TB
 **Architecture rules** (an architecture test checks them):
 
 - `Model` references no third-party library.
-- Only `Formats` references CycloneDX.Core and CycloneDX.Spdx. Only `Decoration` and `Conformance` (the license policy
-  file) reference YamlDotNet.
+- Only `Formats` knows the CycloneDX and SPDX serializations (its own JSON types [D29]). Only `Decoration` and
+  `Conformance` (the license policy file) reference YamlDotNet.
 - `Conformance` evaluates the **model plus the CycloneDX projection** (the field placement that the CycloneDX writer
   would produce), so the BSI rules check what is actually written.
 - Generation uses no `System.Net.Http` (an architecture test), and the JSON schemas are embedded: the library works
@@ -228,19 +229,14 @@ the input package is identical. The ordering, the JSON bytes, the timestamp prec
 
 ## Dependencies
 
-The library is the only runtime consumer of the following off-the-shelf (OTS) items. See the OTS design documents for
-the integration of each item.
+The library is the only runtime consumer of the following dependencies. See the OTS design documents for the
+integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platform library and has none.
 
-- **CycloneDX.Core** (referenced): used by Formats only. `CycloneDX.Json.Serializer` reads CycloneDX 1.4 to 1.6 and
-  writes 1.6 from the `CycloneDX.Models` object model; the library never writes below 1.6, and `JsonOutput`
-  normalizes the text. Its `Json.Validator` checks the written documents in the tests. Reading 1.7 is designed for
+- **System.Text.Json** (.NET platform library, MIT): the serializer and source generator of the Formats JSON
+  types, which read CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3 and write CycloneDX 1.6 and SPDX 2.3 [D29]. It is part
+  of the framework on `net10.0` and `net11.0`; the `netstandard2.0` build references the System.Text.Json package
+  at a fixed version, because its escaping is part of the byte-identical output. Reading CycloneDX 1.7 is designed for
   PR 4.
-- **CycloneDX.Spdx** (referenced): used by Formats only. The `Models.v2_3` model and
-  `Serialization.JsonSerializer`, for reading SPDX 2.2 and 2.3 and writing 2.3; the conversion package
-  (`CycloneDX.Spdx.Interop`) is never used. Its validator checks the schema only (`pyspdxtools` is the real gate); the
-  written version is fixed at 2.3.
-- **System.Text.Json**: not referenced directly. It arrives with the CycloneDX libraries on `netstandard2.0` and is
-  part of the framework on `net10.0` and `net11.0`.
 - **YamlDotNet** (designed): to be used by Decoration and Conformance, with the node model with marks under the strict
   parsing profile [D3]; it is referenced from the PR that implements Decoration.
 - **Polyfill**: used by the whole library at compile time. It provides modern language support and argument guards on
@@ -313,8 +309,8 @@ See the subsystem documents for the detail of each step.
 - **Security**: untrusted input is the package payload, SBOM files and the decoration file. Package paths are
   validated (SBM3012), XML DTD processing is prohibited, YAML uses a strict profile without anchors, aliases or tags,
   and the package is replaced atomically.
-- **Library facts**: CycloneDX.Core and CycloneDX.Spdx bound the formats (CycloneDX 1.6 write, SPDX 2.3 write);
-  JSON properties that a library does not deserialize are lost. The readers count the data they cannot map, so that
-  the loss is reported, never silent.
+- **Format facts**: SbomMark's own JSON types bound the formats (CycloneDX 1.6 write, SPDX 2.3 write) [D29]. JSON
+  members the types do not model are kept as extension data but not yet written back (the round trip is PR 4). The
+  readers count the data they cannot map, so that the loss is reported, never silent.
 - **Regulatory**: BSI TR-03183-2 v2.1.0 (CycloneDX only), NTIA 2021 and CISA 2025 (draft) are checked as conformance
   profiles; the default generation profile is `bsi-tr-03183-2` [D22].

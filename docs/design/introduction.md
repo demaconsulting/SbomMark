@@ -39,8 +39,6 @@ OTS items:
 
 - **BuildMark**: integration and usage design.
 - **CanvasNet**: integration and usage design.
-- **CycloneDX.Core**: integration and usage design.
-- **CycloneDX.Spdx**: integration and usage design.
 - **FileAssert**: integration and usage design.
 - **HelpCards**: integration and usage design.
 - **LintMark**: integration and usage design.
@@ -83,8 +81,8 @@ The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to
 below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
 directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
 elsewhere in this document. The systems capture the shipped runtime composition only: their
-subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): CycloneDX.Core,
-CycloneDX.Spdx, YamlDotNet and Polyfill (source compiled into the `netstandard2.0` assembly) in SbomMarkCore, and
+subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): YamlDotNet and Polyfill (source
+compiled into the `netstandard2.0` assembly) in SbomMarkCore, and
 HelpCards and TestResults in SbomMarkTool.
 The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
 `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.

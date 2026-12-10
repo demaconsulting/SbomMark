@@ -44,8 +44,6 @@ includes:
   - docs/reqstream/sbom-mark-tool/utilities.yaml
   - docs/reqstream/sbom-mark-tool/utilities/path-helpers.yaml
   - docs/reqstream/sbom-mark-tool/platform-requirements.yaml
-  - docs/reqstream/ots/cyclonedx-core.yaml
-  - docs/reqstream/ots/cyclonedx-spdx.yaml
   - docs/reqstream/ots/polyfill.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml

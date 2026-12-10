@@ -42,7 +42,7 @@ and checks its target frameworks, its dependencies, its third-party notices, its
 - **Operating systems**: the system tests and the FileAssert package check run in the CI build job on Windows, Linux
   and macOS.
 - **Target frameworks**: the system tests run on .NET Framework 4.8.1 (`net481`, Windows only, which exercises the
-  `netstandard2.0` build of the library and of the CycloneDX libraries), .NET 10 (`net10.0`) and .NET 11 (`net11.0`).
+  `netstandard2.0` build of the library and of System.Text.Json), .NET 10 (`net10.0`) and .NET 11 (`net11.0`).
 - **Validators**: `build.ps1 -Validators` runs in the Ubuntu build job after Python is set up. It installs the pinned
   validators into `.validators/` (gitignored), verifies the downloaded sbomqs archive and schema files against pinned
   SHA-256 values, writes its logs to `artifacts/validators/`, and FileAssert (tag `validators`) checks them.
@@ -60,7 +60,8 @@ and checks its target frameworks, its dependencies, its third-party notices, its
 - The output matches the committed golden files byte for byte on every operating system and target framework, and the
   corpus written by each target framework is byte-identical.
 - The package holds `DemaConsulting.SbomMark.dll` under `lib/` for `netstandard2.0`, `net10.0` and `net11.0` and for
-  no other target framework, depends on CycloneDX.Core and CycloneDX.Spdx and not on Polyfill, and holds
+  no other target framework, depends only on System.Text.Json and only for `netstandard2.0` (no SBOM format library,
+  not on Polyfill), and holds
   `THIRD-PARTY-NOTICES.md`, its readme and an SPDX SBOM under `_manifest/`.
 
 ## Test Scenarios

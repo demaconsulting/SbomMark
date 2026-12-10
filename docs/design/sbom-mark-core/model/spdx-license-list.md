@@ -9,8 +9,10 @@ responsibility is to load the embedded list of license and license exception ide
 case-insensitive lookups with the canonical spelling and the deprecated flag, because SPDX matches identifiers
 case-insensitively.
 
-The list is the one that the CycloneDX library embeds in its JSON schema, so every identifier that SbomMark accepts
-also passes the CycloneDX schema validation. The unit consists of `SpdxLicenseList.cs` and the embedded data file
+The list is generated from a release of the SPDX License List data (the `spdx/license-list-data` repository; the
+release is recorded in the data file header). Every identifier on it is also in the license enumeration of the official
+CycloneDX `spdx.schema.json` that the schema checks apply, so every identifier that SbomMark accepts passes the
+CycloneDX schema validation. The unit consists of `SpdxLicenseList.cs` and the embedded data file
 `spdx-license-list.tsv`.
 
 #### Data Model
@@ -63,10 +65,11 @@ All members are thread-safe: `Lazy<T>` loads the list once, and the tables are n
 
 #### Update Procedure
 
-The list is updated by hand when the CycloneDX library moves to a newer SPDX License List:
+The list is updated by hand when a newer SPDX License List release is adopted:
 
-1. Determine the SPDX License List version that the JSON schema embedded in the CycloneDX library uses. The list of
-   SbomMark must stay that version, so that every identifier SbomMark accepts validates against the schema.
+1. Choose a release of the SPDX License List whose identifiers are all in the license enumeration of the official
+   CycloneDX `spdx.schema.json` that the schema checks apply (`build.ps1` and the vendored test schemas), so that
+   every identifier SbomMark accepts validates against the schema. Move the schema first when it lags behind.
 2. Download `json/licenses.json` and `json/exceptions.json` from the `spdx/license-list-data` repository at the tag of
    that version.
 3. Regenerate `spdx-license-list.tsv`: keep the header comments and update the tag they name, set the `list-version`

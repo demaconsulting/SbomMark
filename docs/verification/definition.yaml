@@ -53,8 +53,6 @@ input-files:
   - docs/verification/sbom-mark-tool/utilities.md
   - docs/verification/sbom-mark-tool/utilities/path-helpers.md
   - docs/verification/ots.md
-  - docs/verification/ots/cyclonedx-core.md
-  - docs/verification/ots/cyclonedx-spdx.md
   - docs/verification/ots/polyfill.md
   - docs/verification/ots/tools/buildmark.md
   - docs/verification/ots/tools/canvasnet.md

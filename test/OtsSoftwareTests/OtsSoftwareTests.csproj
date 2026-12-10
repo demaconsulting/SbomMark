@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <!-- Build Configuration -->
-    <!-- net481 (Windows only) runs the netstandard2.0 builds of the OTS libraries, as the core library's netstandard2.0
-         build does on .NET Framework -->
+    <!-- net481 (Windows only) runs the Polyfill source on .NET Framework, where the core library's netstandard2.0
+         build runs -->
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net481;net10.0;net11.0</TargetFrameworks>
     <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0;net11.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
@@ -50,13 +50,6 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-  </ItemGroup>
-
-  <!-- OTS Package Dependencies -->
-  <ItemGroup>
-    <!-- Same versions as the core library (src/DemaConsulting.SbomMark) -->
-    <PackageReference Include="CycloneDX.Core" Version="12.1.2" />
-    <PackageReference Include="CycloneDX.Spdx" Version="12.1.2" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->

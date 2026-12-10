@@ -75,7 +75,7 @@ entry points of the *Decoration* and *Conformance* subsystems and the identity a
 - *Type*: In-process internal .NET calls.
 - *Role*: Provider (the model) and consumer (decoration, identity, conformance).
 - *Contract*: The model it returns is canonicalized, carries a derived identity, and has `Origin` set to `Generated`.
-- *Constraints*: The subsystem never references the format libraries; only the *Formats* subsystem does.
+- *Constraints*: The subsystem never uses the CycloneDX and SPDX JSON types; only the *Formats* subsystem does.
 
 ### Design
 
@@ -192,7 +192,7 @@ packages of one release agree with each other.
   The subject is never its own dependency, and an unresolvable version gives SBM3017, never `0.0.0`.
 - **Worked example**, the three packages of SbomMark:
 
-  - *Core*: depends on CycloneDX.Core, CycloneDX.Spdx and YamlDotNet; contains Polyfill (embedded source).
+  - *Core*: depends on System.Text.Json (`netstandard2.0` only) and YamlDotNet; contains Polyfill (embedded source).
   - *Tool*: contains Core as `pkg:nuget/DemaConsulting.SbomMark@{version}` and the Core dependencies.
   - *MSBuild*: contains the Tool as `pkg:nuget/DemaConsulting.SbomMark.Tool@{version}`, Core and the Core dependencies.
 

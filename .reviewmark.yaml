@@ -651,23 +651,6 @@ reviews:
       - "test/**/Utilities/PathHelpersTests.cs"
 
   # OTS Items
-  - id: OTS-CycloneDxCore
-    title: Review that CycloneDX.Core Provides Required Functionality
-    paths:
-      - "docs/reqstream/ots/cyclonedx-core.yaml"
-      - "docs/design/ots/cyclonedx-core.md"
-      - "docs/verification/ots/cyclonedx-core.md"
-      - "test/OtsSoftwareTests/CycloneDxCoreTests.cs"
-      - "test/OtsSoftwareTests/AssemblyInfo.cs"
-
-  - id: OTS-CycloneDxSpdx
-    title: Review that CycloneDX.Spdx Provides Required Functionality
-    paths:
-      - "docs/reqstream/ots/cyclonedx-spdx.yaml"
-      - "docs/design/ots/cyclonedx-spdx.md"
-      - "docs/verification/ots/cyclonedx-spdx.md"
-      - "test/OtsSoftwareTests/CycloneDxSpdxTests.cs"
-
   - id: OTS-YamlDotNet
     title: Review that YamlDotNet Provides Required Functionality
     paths:
@@ -680,6 +663,7 @@ reviews:
       - "docs/design/ots/polyfill.md"
       - "docs/verification/ots/polyfill.md"
       - "test/OtsSoftwareTests/PolyfillTests.cs"
+      - "test/OtsSoftwareTests/AssemblyInfo.cs"
 
   - id: OTS-SpdxTools
     title: Review that spdx-tools Provides Required Functionality

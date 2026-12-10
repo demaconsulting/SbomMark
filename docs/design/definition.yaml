@@ -62,8 +62,6 @@ input-files:
   - docs/design/sbom-mark-tool/utilities.md
   - docs/design/sbom-mark-tool/utilities/path-helpers.md
   - docs/design/ots.md
-  - docs/design/ots/cyclonedx-core.md
-  - docs/design/ots/cyclonedx-spdx.md
   - docs/design/ots/yamldotnet.md
   - docs/design/ots/polyfill.md
   - docs/design/ots/tools/buildmark.md

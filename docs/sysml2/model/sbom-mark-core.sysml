@@ -39,8 +39,6 @@ package SbomMarkCore {
         part packaging : PackagingSubsystem;
         part conformance : ConformanceSubsystem;
         part reporting : ReportingSubsystem;
-        part cycloneDxCore : CycloneDxCore;
-        part cycloneDxSpdx : CycloneDxSpdx;
         part yamlDotNet : YamlDotNet;
         part polyfill : Polyfill;
     }

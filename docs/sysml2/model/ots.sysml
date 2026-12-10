@@ -3,26 +3,6 @@ package OtsDependencies {
 
     doc /* Off-the-shelf (OTS) runtime dependencies used by SbomMark. */
 
-    part def CycloneDxCore {
-        doc /* OTS: CycloneDX.Core, CycloneDX object model, JSON serializer and schema validator. */
-
-        metadata info : SoftwareInfo {
-            designFiles = ("docs/design/ots/cyclonedx-core.md");
-            verificationFiles = ("docs/verification/ots/cyclonedx-core.md");
-            requirementFiles = ("docs/reqstream/ots/cyclonedx-core.yaml");
-        }
-    }
-
-    part def CycloneDxSpdx {
-        doc /* OTS: CycloneDX.Spdx, SPDX 2.3 object model and JSON serializer. */
-
-        metadata info : SoftwareInfo {
-            designFiles = ("docs/design/ots/cyclonedx-spdx.md");
-            verificationFiles = ("docs/verification/ots/cyclonedx-spdx.md");
-            requirementFiles = ("docs/reqstream/ots/cyclonedx-spdx.yaml");
-        }
-    }
-
     part def YamlDotNet {
         doc /* OTS: YamlDotNet, YAML parser with a node model that has source marks. */
 

@@ -83,7 +83,7 @@ public class SpdxLicenseListTests
         // Act: read the list version and sizes
         var version = SpdxLicenseList.Version;
 
-        // Assert: the list version of the CycloneDX.Core schema, with every license and exception
+        // Assert: the SPDX License List data release of the data file, with every license and exception
         Assert.Equal("3.27.0", version);
         Assert.Equal(699, SpdxLicenseList.LicenseCount);
         Assert.Equal(79, SpdxLicenseList.ExceptionCount);

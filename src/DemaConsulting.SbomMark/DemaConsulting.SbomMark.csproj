@@ -49,16 +49,10 @@
     <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
   </PropertyGroup>
 
-  <!-- Runtime Dependencies: the CycloneDX object models, serializers and schema validators (used by Formats only).
-       System.Text.Json arrives with them on netstandard2.0 and is part of the framework on net10.0 and net11.0. -->
-  <ItemGroup>
-    <PackageReference Include="CycloneDX.Core" Version="12.1.2" />
-    <PackageReference Include="CycloneDX.Spdx" Version="12.1.2" />
-  </ItemGroup>
-
-  <!-- System.Text.Json for netstandard2.0 (part of the framework on net10.0 and net11.0): the serializer and the source
-       generator of SbomMark's own CycloneDX and SPDX JSON types (decision D29). The version fixes the JSON escaping of
-       the netstandard2.0 build, which the golden files pin on net481. -->
+  <!-- Runtime Dependencies: System.Text.Json for netstandard2.0 only (part of the framework on net10.0 and net11.0),
+       the serializer and the source generator of SbomMark's own CycloneDX and SPDX JSON types (decision D29). No SBOM
+       format library is referenced. The version fixes the JSON escaping of the netstandard2.0 build, which the golden
+       files pin on net481. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
     <PackageReference Include="System.Text.Json" Version="10.0.10" />
   </ItemGroup>

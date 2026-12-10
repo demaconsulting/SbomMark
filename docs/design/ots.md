@@ -15,8 +15,6 @@ Runtime OTS items are linked into, or compiled into, the shipped packages. They 
 `docs/sysml2/model/ots.sysml`, and each unit that uses one declares a dependency on it (subsystems are containers and
 declare none):
 
-- CycloneDX.Core (*cyclonedx-core.md*) — CycloneDX model, serializer and validator, used by the Formats subsystem
-- CycloneDX.Spdx (*cyclonedx-spdx.md*) — SPDX 2.3 model and serializer, used by the Formats subsystem
 - YamlDotNet (*yamldotnet.md*) — YAML node model, designed for the Decoration and Conformance subsystems (not yet
   referenced)
 - Polyfill (*polyfill.md*) — source-only language support compiled into the core library assembly for

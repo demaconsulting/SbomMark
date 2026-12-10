@@ -29,9 +29,10 @@ namespace DemaConsulting.SbomMark.Model;
 /// <remarks>
 ///     <para>
 ///         The identifiers come from the embedded resource <c>spdx-license-list.tsv</c>, generated from the SPDX
-///         license list data. The list is the one that CycloneDX.Core embeds in its schema, so every identifier that
-///         SbomMark accepts is also valid for the CycloneDX schema validation. Lookups ignore letter case and return
-///         the canonical spelling, because SPDX matches identifiers case-insensitively.
+///         License List data release 3.27.0 (<c>spdx/license-list-data</c>). Every identifier on it is also in the
+///         license enumeration of the official CycloneDX <c>spdx.schema.json</c>, so every identifier that SbomMark
+///         accepts is valid in the CycloneDX output. Lookups ignore letter case and return the canonical spelling,
+///         because SPDX matches identifiers case-insensitively.
 ///     </para>
 ///     <para>
 ///         The list is loaded once, on first use, and is read-only afterwards; all members are thread-safe.
