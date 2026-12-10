@@ -178,7 +178,8 @@ responsibility - invoke the lint-fix agent once before submitting a pull request
 ## CI Quality Tools
 
 CI runs `lint.ps1 -All` which checks: lintmark, textlint, yamllint, dotnet format,
-reqstream, versionmark, reviewmark, and sysml2tools.
+reqstream, versionmark, reviewmark, sysml2tools, and licenses (the license allow-list of the package
+dependencies).
 
 # Efficient Validation (ALL Agents)
 

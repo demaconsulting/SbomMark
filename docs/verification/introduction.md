@@ -87,6 +87,15 @@ the evidence of their CI run: FileAssert checks the logs that `build.ps1 -Valida
 of negative controls. NJsonSchema is verified by the core library schema system tests that use it, which contain
 negative controls, on every target framework.
 
+The licenses of the package dependencies (`Quality-DependencyLicenses`) are verified by the `licenses` check of
+`lint.ps1`, which runs in the CI merge gate. It reads the license metadata of the restored packages: every package
+that the core library, the tool and the MSBuild extension bring to their consumers must be under an allow-listed
+license (MIT, Apache-2.0, BSD-2-Clause or BSD-3-Clause, or a reviewed Microsoft license URL), and no project may use a
+package with a license file (custom license terms) outside the reviewed build-only exceptions. Its built-in negative
+controls (an end-user license agreement package and a GPL package) must be rejected on every run. FileAssert (test
+`SbomMark_DependencyLicenses_AllowListed`) checks the log `artifacts/licenses/dependency-licenses.log` that the check
+writes.
+
 The following topics are out of scope:
 
 - Verification documents are not produced for the test projects themselves — they are the

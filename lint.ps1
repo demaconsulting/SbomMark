@@ -71,6 +71,8 @@ $checks = [ordered]@{
     reviewmark  = @{ Title = 'reviewmark';       Skip = 'no reviewed files changed' }
     sysml2tools = @{ Title = 'sysml2tools';      Skip = 'no SysML2 model files changed' }
     format      = @{ Title = 'dotnet format';    Skip = 'no C# or project files changed' }
+    # [PROJECT-SPECIFIC] The license allow-list of the package dependencies (see DEPENDENCY LICENSES below)
+    licenses    = @{ Title = 'dependency licenses'; Skip = 'no project or package configuration changed' }
 }
 
 # ==============================================================================
@@ -159,6 +161,9 @@ if ($Changed) {
         $formatInclude = $formatScope.Include
 
         # [PROJECT-SPECIFIC] Add input filters for repository-specific checks here.
+
+        # Dependency licenses: the project files and everything that changes what NuGet restores
+        $inputsChanged.licenses = Test-AnyMatch $files '\.(csproj|props|targets)$|(^|/)nuget\.config$|^global\.json$|(^|/)packages\.lock\.json$'
 
         # A change to this script or the shared module changes the selection logic itself, so every selected
         # check runs over the whole repository (no input filter could say what it affects)
@@ -324,5 +329,289 @@ if ($run.format) {
 #       $result = clang-format --dry-run --Werror $_.FullName 2>&1
 #       if ($LASTEXITCODE -ne 0) { Write-Output $result; $lintError = $true }
 #   }
+
+# ==============================================================================
+# [PROJECT-SPECIFIC] DEPENDENCY LICENSES
+# Checks the license metadata (the nuspec of each restored package) against an allow-list and writes the evidence log
+# artifacts/licenses/dependency-licenses.log, which FileAssert (tag 'licenses') checks in CI.
+#
+# - Shipped closure: every package that the shipped projects (the core library, the tool and the MSBuild extension)
+#   bring to their consumers, per target framework: the direct package references that are not PrivateAssets="all"
+#   (build-only analyzers and tools are excluded) and the packages of referenced projects, with all their transitive
+#   dependencies. Packages referenced with ExcludeAssets="runtime" stay in, to err on the safe side. A package passes
+#   only with a license expression of allow-listed identifiers, or, for old packages without a license element, a
+#   reviewed license URL. A license file, any other expression, an unknown URL or no license is rejected.
+# - Every project (src and test, fixtures excluded): a package with a license file (custom license terms, such as an
+#   end-user license agreement) is rejected unless it is a reviewed build-only exception.
+# - Negative controls: an end-user license agreement package and a GPL package, held in memory, must be rejected on
+#   every run; if a control is accepted, the check itself is broken and fails.
+#
+# requireLicenseAcceptance is logged but is no criterion: many MIT-licensed Microsoft packages set it.
+# ==============================================================================
+
+# Shipped projects whose runtime dependency closure must be allow-listed
+$LicenseShippedProjects = @(
+    'src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj'
+    'src/DemaConsulting.SbomMark.Tool/DemaConsulting.SbomMark.Tool.csproj'
+    'src/DemaConsulting.SbomMark.MSBuild/DemaConsulting.SbomMark.MSBuild.csproj'
+)
+
+# SPDX license identifiers allowed in the shipped closure
+$LicenseAllowedIds = @('MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause')
+
+# Reviewed license URLs of old Microsoft packages that predate the license element, with the license they name
+$LicenseReviewedUrls = @{
+    'http://go.microsoft.com/fwlink/?LinkId=329770'              = 'MICROSOFT .NET LIBRARY License'
+    'https://github.com/dotnet/standard/blob/master/LICENSE.TXT' = 'MIT (dotnet/standard)'
+    'https://github.com/dotnet/corefx/blob/master/LICENSE.TXT'   = 'MIT (dotnet/corefx)'
+    'https://github.com/Microsoft/dotnet/blob/master/LICENSE'    = 'MIT (Microsoft/dotnet)'
+}
+
+# Reviewed packages with a license file; each is build-only and never ships
+$LicenseFileExceptions = @{
+    'SonarAnalyzer.CSharp' = 'SonarSource license, build-only analyzer'
+}
+
+# Reads the license metadata of a nuspec document
+function Get-NuspecLicense {
+    param([xml]$Nuspec)
+    $metadata = $Nuspec.package.metadata
+    $info = @{
+        Id      = [string]$metadata.id
+        Version = [string]$metadata.version
+        Kind    = 'none'
+        Value   = ''
+        Rla     = ([string]$metadata.requireLicenseAcceptance) -eq 'true'
+    }
+    $license = $metadata.license
+    if ($null -ne $license) {
+        if ($license -is [string]) {
+            $info.Kind = 'expression'
+            $info.Value = $license.Trim()
+        } else {
+            $info.Kind = [string]$license.type
+            $info.Value = ([string]$license.InnerText).Trim()
+        }
+    } elseif (-not [string]::IsNullOrWhiteSpace([string]$metadata.licenseUrl)) {
+        $info.Kind = 'url'
+        $info.Value = ([string]$metadata.licenseUrl).Trim()
+    }
+    return $info
+}
+
+# Describes license metadata for the log
+function Format-License {
+    param($Info)
+    $text = switch ($Info.Kind) {
+        'expression' { "license expression '$($Info.Value)'" }
+        'file' { "license file '$($Info.Value)'" }
+        'url' { "license URL '$($Info.Value)'" }
+        'none' { 'no license' }
+        default { "license of type '$($Info.Kind)' '$($Info.Value)'" }
+    }
+    if ($Info.Rla) { $text += ' (requireLicenseAcceptance)' }
+    return $text
+}
+
+# Decides whether a package may be in the shipped closure; returns the reason when it may not be, else $null
+function Test-ShippedLicense {
+    param($Info)
+    switch ($Info.Kind) {
+        'expression' {
+            $tokens = @($Info.Value -split '[\s()]+' | Where-Object { $_ })
+            if ($tokens.Count -eq 0) { return 'empty license expression' }
+            foreach ($token in $tokens) {
+                if ($token -in @('AND', 'OR')) { continue }
+                if ($token -cnotin $LicenseAllowedIds) { return "'$token' is not an allow-listed license" }
+            }
+            return $null
+        }
+        'url' {
+            if ($LicenseReviewedUrls.ContainsKey($Info.Value)) { return $null }
+            return 'license URL not reviewed'
+        }
+        'file' { return 'license file (custom license terms)' }
+        default { return 'no allow-listed license' }
+    }
+}
+
+# Decides whether a package may be used by any project; returns the reason when it may not be, else $null
+function Test-AnyProjectLicense {
+    param($Info)
+    if ($Info.Kind -eq 'file' -and -not $LicenseFileExceptions.ContainsKey($Info.Id)) {
+        return 'license file (custom license terms) outside the reviewed build-only exceptions'
+    }
+    return $null
+}
+
+# Reads the license metadata of a restored package from its nuspec in the package folder
+function Read-PackageLicense {
+    param($Assets, [string]$Key, [hashtable]$Cache)
+    if ($Cache.ContainsKey($Key)) { return $Cache[$Key] }
+    $library = $Assets.libraries[$Key]
+    $folder = @($Assets.packageFolders.Keys)[0]
+    $nuspecFile = @($library.files | Where-Object { $_ -like '*.nuspec' })[0]
+    $info = $null
+    if ($library -and $folder -and $nuspecFile) {
+        $path = Join-Path (Join-Path $folder $library.path) $nuspecFile
+        if (Test-Path $path) { $info = Get-NuspecLicense ([xml](Get-Content -Raw $path)) }
+    }
+    if ($null -eq $info) {
+        $parts = $Key -split '/'
+        $info = @{ Id = $parts[0]; Version = $parts[1]; Kind = 'none'; Value = 'nuspec not found'; Rla = $false }
+    }
+    $Cache[$Key] = $info
+    return $info
+}
+
+if ($run.licenses) {
+    Write-Host "Linting: dependency licenses..."
+    $licenseLog = [System.Collections.Generic.List[string]]::new()
+    $licenseChecked = 0
+    $licenseRejected = 0
+    $licenseControlsOk = $true
+
+    # Negative controls: the shape of an end-user license agreement package (the json-everything OSMF EULA of
+    # JsonSchema.Net 9.3.0) and a GPL package must both be rejected by the rules below
+    $controls = @(
+        @{
+            Name   = 'end-user license agreement package'
+            Rules  = @('shipped', 'any')
+            Nuspec = '<package><metadata><id>JsonSchema.Net</id><version>9.3.0</version>' +
+                '<requireLicenseAcceptance>true</requireLicenseAcceptance>' +
+                '<license type="file">OSMFEULA.txt</license></metadata></package>'
+        }
+        @{
+            Name   = 'GPL package'
+            Rules  = @('shipped')
+            Nuspec = '<package><metadata><id>Sample.Gpl</id><version>1.0.0</version>' +
+                '<license type="expression">GPL-3.0-only</license></metadata></package>'
+        }
+    )
+    foreach ($control in $controls) {
+        $info = Get-NuspecLicense ([xml]$control.Nuspec)
+        foreach ($rule in $control.Rules) {
+            $reason = ($rule -eq 'shipped') ? (Test-ShippedLicense $info) : (Test-AnyProjectLicense $info)
+            $label = ($rule -eq 'shipped') ? 'shipped-closure rule' : 'any-project rule'
+            if ($reason) {
+                $licenseLog.Add("Negative control rejected: $($control.Name) $($info.Id) $($info.Version), $(Format-License $info), by the ${label}: $reason")
+            } else {
+                $licenseLog.Add("Negative control ACCEPTED: $($control.Name) $($info.Id) $($info.Version), $(Format-License $info), by the $label")
+                $licenseControlsOk = $false
+            }
+        }
+    }
+
+    dotnet restore > $null
+    if ($LASTEXITCODE -ne 0) {
+        $licenseLog.Add('Restore failed: the dependency licenses could not be checked')
+        $licenseControlsOk = $false
+    } else {
+        $nuspecCache = @{}
+
+        # Shipped closure, per shipped project and target framework
+        foreach ($project in $LicenseShippedProjects) {
+            $assetsPath = Join-Path (Split-Path $project -Parent) 'obj/project.assets.json'
+            if (-not (Test-Path $assetsPath)) {
+                $licenseLog.Add("REJECT $project (assets file $assetsPath not found)")
+                $licenseRejected++
+                continue
+            }
+            $assets = Get-Content -Raw $assetsPath | ConvertFrom-Json -AsHashtable
+            if ($assets.version -ne 4) {
+                $licenseLog.Add("REJECT $project (assets file version $($assets.version) is not supported)")
+                $licenseRejected++
+                continue
+            }
+            foreach ($alias in $assets.project.frameworks.Keys) {
+                $target = $assets.targets[$alias]
+                if ($null -eq $target) {
+                    $licenseLog.Add("REJECT $project $alias (no restore target)")
+                    $licenseRejected++
+                    continue
+                }
+
+                # Roots: direct package references that flow to consumers, and the packages of referenced projects
+                $pending = [System.Collections.Generic.Queue[string]]::new()
+                $direct = $assets.project.frameworks[$alias].dependencies
+                foreach ($name in @($direct.Keys | Where-Object { $_ })) {
+                    $dependency = $direct[$name]
+                    if ($dependency.target -eq 'Package' -and $dependency.suppressParent -ne 'All') { $pending.Enqueue($name) }
+                }
+                foreach ($key in @($target.Keys)) {
+                    if ($target[$key].type -eq 'project' -and $target[$key].dependencies) {
+                        foreach ($name in @($target[$key].dependencies.Keys)) { $pending.Enqueue($name) }
+                    }
+                }
+
+                # Walk the transitive dependencies of the resolved packages
+                $seen = @{}
+                while ($pending.Count -gt 0) {
+                    $name = $pending.Dequeue()
+                    $key = @($target.Keys | Where-Object { ($_ -split '/')[0] -eq $name -and $target[$_].type -eq 'package' })[0]
+                    if (-not $key) {
+                        $licenseLog.Add("REJECT $project $alias $name (dependency not resolved)")
+                        $licenseRejected++
+                        continue
+                    }
+                    if ($seen.ContainsKey($key)) { continue }
+                    $seen[$key] = $true
+                    if ($target[$key].dependencies) {
+                        foreach ($next in @($target[$key].dependencies.Keys)) { $pending.Enqueue($next) }
+                    }
+
+                    $info = Read-PackageLicense $assets $key $nuspecCache
+                    $reason = Test-ShippedLicense $info
+                    $licenseChecked++
+                    $version = ($key -split '/')[1]
+                    if ($reason) {
+                        $licenseLog.Add("REJECT $project $alias $($info.Id) $version $(Format-License $info): $reason")
+                        $licenseRejected++
+                    } else {
+                        $licenseLog.Add("PASS $project $alias $($info.Id) $version $(Format-License $info)")
+                    }
+                }
+            }
+        }
+
+        # Every project: no license-file package outside the reviewed build-only exceptions
+        $allProjects = Get-ChildItem -Path src, test -Recurse -Filter *.csproj -File |
+            Where-Object { $_.FullName -notmatch '[\\/](Fixtures|bin|obj)[\\/]' } |
+            ForEach-Object { [System.IO.Path]::GetRelativePath((Get-Location).Path, $_.FullName) -replace '\\', '/' } |
+            Sort-Object
+        foreach ($project in $allProjects) {
+            $assetsPath = Join-Path (Split-Path $project -Parent) 'obj/project.assets.json'
+            if (-not (Test-Path $assetsPath)) {
+                $licenseLog.Add("REJECT $project (assets file $assetsPath not found)")
+                $licenseRejected++
+                continue
+            }
+            $assets = Get-Content -Raw $assetsPath | ConvertFrom-Json -AsHashtable
+            $projectCache = @{}
+            foreach ($key in @($assets.libraries.Keys | Sort-Object)) {
+                if ($assets.libraries[$key].type -ne 'package') { continue }
+                $info = Read-PackageLicense $assets $key $projectCache
+                $reason = Test-AnyProjectLicense $info
+                $licenseChecked++
+                $version = ($key -split '/')[1]
+                if ($reason) {
+                    $licenseLog.Add("REJECT $project (any) $($info.Id) $version $(Format-License $info): $reason")
+                    $licenseRejected++
+                } elseif ($info.Kind -eq 'file') {
+                    $licenseLog.Add("EXCEPTION $project (any) $($info.Id) $version $(Format-License $info): $($LicenseFileExceptions[$info.Id])")
+                }
+            }
+        }
+    }
+
+    $licenseLog.Add("Summary: $licenseChecked packages checked, rejected: $licenseRejected")
+    New-Item -ItemType Directory -Force -Path artifacts/licenses > $null
+    $licenseLog | Set-Content -Path artifacts/licenses/dependency-licenses.log -Encoding utf8
+    $licenseLog | Where-Object { $_ -match '^(REJECT|Negative control ACCEPTED|Restore failed)' } | ForEach-Object { Write-Host $_ }
+    Write-Host "Summary: $licenseChecked packages checked, rejected: $licenseRejected (log: artifacts/licenses/dependency-licenses.log)"
+    if ($licenseRejected -gt 0 -or -not $licenseControlsOk) { $lintError = $true }
+} else {
+    Write-Skipped 'licenses'
+}
 
 exit ($lintError ? 1 : 0)

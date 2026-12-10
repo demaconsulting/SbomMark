@@ -47,7 +47,7 @@ jobs:
           echo "Capturing tool versions..."
           dotnet versionmark --capture --job-id "quality" \
             --output "artifacts/versionmark-quality.json" -- \
-            dotnet git versionmark textlint lintmark yamllint
+            dotnet git versionmark textlint lintmark yamllint fileassert
           echo "✓ Tool versions captured"
 
       # === CAPTURE OTS SELF-VALIDATION RESULTS ===
@@ -86,6 +86,15 @@ jobs:
       - name: Run linters
         shell: pwsh
         run: ./lint.ps1 -All
+
+      # FileAssert checks the log of the dependency license check of lint.ps1 (evidence for Quality-DependencyLicenses).
+      # It also runs when the linters failed, so the evidence shows what was rejected.
+      - name: Assert dependency licenses with FileAssert
+        if: ${{ !cancelled() }}
+        run: >
+          dotnet fileassert
+          --results artifacts/fileassert-licenses.trx
+          licenses
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.

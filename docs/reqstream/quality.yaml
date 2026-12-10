@@ -150,3 +150,18 @@ sections:
           - SbomMark-OTS-PythonJsonSchema-Validate
           - SbomMark-OTS-NJsonSchema-Validate
           - SbomMark-OTS-Sbomqs-Consume
+      - id: Quality-DependencyLicenses
+        title: >-
+          Every CI run shall fail when a package that the SbomMark packages bring to their consumers is not under an
+          allow-listed license, or when any project uses a package under custom license terms outside the reviewed
+          build-only exceptions.
+        tags: [quality]
+        justification: |
+          SbomMark packages are redistributed and restored by their consumers, so every runtime dependency must be
+          under a permissive license that places no obligation on DEMA Consulting or the consumers beyond attribution.
+          A dependency moving to an end-user license agreement or a fee agreement (as the json-everything packages did,
+          decision D29) must stop the merge rather than ship unnoticed. The check reads the license metadata of the
+          restored packages, evaluates built-in negative controls (an end-user license agreement package and a GPL
+          package) on every run, and writes a log that is the evidence of the run.
+        tests:
+          - SbomMark_DependencyLicenses_AllowListed

@@ -1,8 +1,8 @@
 ---
 # FileAssert document validation tests for SbomMark.
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
-# Tags: sonarscanner, package, validators, build-notes, code-quality, code-review, design, verification, user-guide,
-# requirements.
+# Tags: sonarscanner, package, validators, licenses, build-notes, code-quality, code-review, design, verification,
+# user-guide, requirements.
 #
 # NOTE: the sonarscanner test runs in the build job after the SonarScanner 'end' step and
 # provides the OTS evidence for SonarScanner, which has no self-validation.
@@ -10,6 +10,8 @@
 # three packages; they are the evidence for the package requirements of the three systems.
 # NOTE: the validators tests run in the Ubuntu build job after 'build.ps1 -Validators' and check its logs; they are the
 # OTS evidence for spdx-tools, the Python jsonschema package and sbomqs.
+# NOTE: the licenses test runs in the quality job after 'lint.ps1 -All' and checks the log of its 'licenses' check; it
+# is the evidence for the dependency license requirement.
 # NOTE: build-notes through user-guide tests provide OTS evidence for Pandoc and WeasyPrint
 # and run before ReqStream. The requirements tests run after ReqStream and validate the
 # final outputs, but do not contribute to OTS requirements evidence.
@@ -219,6 +221,25 @@ tests:
           - contains: "Summary: "
           - contains: " documents checked, 0 failed"
           - does-not-contain: "FAIL "
+
+  # --- DEPENDENCY LICENSES ---
+  # Evidence of the 'licenses' check of 'lint.ps1': the shipped dependency closure is allow-listed, no project uses a
+  # package under custom license terms outside the reviewed exceptions, and the negative controls were rejected.
+
+  - name: SbomMark_DependencyLicenses_AllowListed
+    description: "Every package dependency passed the license allow-list and the negative controls were rejected"
+    tags: [licenses]
+    files:
+      - pattern: "artifacts/licenses/dependency-licenses.log"
+        count: 1
+        text:
+          - contains: "Summary: "
+          - contains: "rejected: 0"
+          - contains: "Negative control rejected: end-user license agreement package"
+          - contains: "Negative control rejected: GPL package"
+          - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj netstandard2.0 System.Text.Json "
+          - does-not-contain: "REJECT "
+          - does-not-contain: "Negative control ACCEPTED"
 
   # --- BUILD NOTES ---
 
