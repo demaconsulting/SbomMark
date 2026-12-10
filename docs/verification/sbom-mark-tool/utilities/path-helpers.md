@@ -25,6 +25,8 @@ N/A - standard test environment.
 - `CreateParentDirectory` creates every missing folder of an output file path, keeps an existing
   folder's contents, throws an `IOException` when a file has the folder's name, throws
   `ArgumentNullException` for a null path, and throws `ArgumentException` for an empty or blank path.
+- A relative path with double-dot segments that stay inside the base folder is accepted; only a path that
+  resolves outside the base is rejected.
 
 #### Test Scenarios
 
@@ -114,3 +116,7 @@ the file path; an `ArgumentNullException` is thrown. This scenario is tested by
 **PathHelpers_CreateParentDirectory_EmptyPath_ThrowsArgumentException**: An empty string and a
 blank string are passed as the file path; an `ArgumentException` is thrown for each. This
 scenario is tested by `PathHelpers_CreateParentDirectory_EmptyPath_ThrowsArgumentException`.
+
+**PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_Accepted**: `sub/../file.txt` combined with a base
+folder resolves to the base folder joined with `file.txt`. This scenario is tested by
+`PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_Accepted`.

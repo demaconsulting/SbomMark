@@ -17,8 +17,6 @@ sections:
                 justification: |
                   Provides a built-in mechanism to verify the tool is functioning correctly
                   in the deployment environment. A summary is printed for human review.
-                children:
-                  - SbomMarkTool-Utilities-SafePaths
                 tests:
                   - Validation_Run_WithSilentContext_PrintsSummary
                   - Validation_Run_InformationTable_AllRowsHaveSameWidth
@@ -63,22 +61,48 @@ sections:
 
               - id: SbomMarkTool-Validation-Generation
                 title: >-
-                  The Validation class shall run tests that generate both SBOM formats from a small package that it
-                  builds in a temporary folder, generate twice with a fixed time stamp and compare the files, and
-                  write the dependency report of the result.
+                  The Validation class shall run a test that generates both SBOM formats from a small package that it
+                  builds in a temporary folder.
                 justification: |
-                  Tool qualification evidence must exercise generation, determinism and reporting, which are what the
-                  tool is used for, without needing input files from the user.
+                  Tool qualification evidence must exercise generation, which is what the tool is used for, without
+                  needing input files from the user.
                 tests:
                   - Validation_Run_WithSilentContext_PassesGenerationAndReportTests
 
-              - id: SbomMarkTool-Validation-VerifyExtract
+              - id: SbomMarkTool-Validation-Determinism
                 title: >-
-                  The Validation class shall run tests that embed the SBOMs into a small package that it builds in a
-                  temporary folder, verify the package until a file is added to it and fails the verification, and
-                  extract the SBOMs and check that they carry the SHA-512 of the package.
+                  The Validation class shall run a test that generates twice with a fixed time stamp and compares the
+                  files.
                 justification: |
-                  Tool qualification evidence must exercise verification and extraction, which the release process
-                  relies on, without needing input files from the user.
+                  Reproducible builds depend on identical files for identical inputs, so qualification must exercise it.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesGenerationAndReportTests
+
+              - id: SbomMarkTool-Validation-Report
+                title: >-
+                  The Validation class shall run a test that writes the dependency report of the generated SBOM.
+                justification: |
+                  The report is generated and included in documents, so qualification must exercise it.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesGenerationAndReportTests
+
+              - id: SbomMarkTool-Validation-Verify
+                title: >-
+                  The Validation class shall run a test that embeds the SBOMs into a small package that it builds in a
+                  temporary folder, verifies the package, and verifies it again after a file was added to it, which must
+                  fail.
+                justification: |
+                  Tool qualification evidence must exercise verification, which the release process relies on, without
+                  needing input files from the user.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesVerifyAndExtractTests
+
+              - id: SbomMarkTool-Validation-Extract
+                title: >-
+                  The Validation class shall run a test that extracts the SBOMs of an embedded package and checks that
+                  they carry the SHA-512 of the package.
+                justification: |
+                  Tool qualification evidence must exercise extraction, which the release process relies on, without
+                  needing input files from the user.
                 tests:
                   - Validation_Run_WithSilentContext_PassesVerifyAndExtractTests

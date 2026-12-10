@@ -5,6 +5,7 @@
 # - Define requirements for the SbomMarkTool Commands subsystem
 # - The Commands subsystem holds the SBOM commands: generate, report, check, verify and extract
 # - Subsystem requirements describe the externally visible behavior of each command
+# - Each requirement states one observable behavior; the unit requirements hold the detail
 
 sections:
   - title: SbomMarkTool Requirements
@@ -13,82 +14,227 @@ sections:
         requirements:
           - id: SbomMarkTool-Commands-Generate
             title: >-
-              The Commands subsystem shall write the CycloneDX and SPDX SBOMs of the .nupkg package, the folder or the
-              MSI that the generate command names, in the formats and the folder that the caller chooses, or embed them
-              into the package, with the report and notices files that the caller asks for.
+              The Commands subsystem shall write the CycloneDX and SPDX SBOMs of the .nupkg package that the generate
+              command names, in the formats and the folder that the caller chooses.
             justification: |
               The generate command is the tool-side entry to the engine that the MSBuild extension also uses, so
-              every option of the engine must be reachable from the command line, and the MSBuild extension runs the
-              command to embed. Generation from a restored project is added by a later change.
+              every option of the engine must be reachable from the command line. Generation from a restored project is
+              added by a later change.
             children:
               - SbomMarkTool-GenerateCommand-Generate
+              - SbomMarkTool-GenerateCommand-Reproducible
               - SbomMarkTool-GenerateCommand-InvalidOptions
+              - SbomMarkTool-GenerateCommand-InvalidValues
+              - SbomMarkTool-GenerateCommand-GeneratorErrors
               - SbomMarkTool-GenerateCommand-Decoration
-              - SbomMarkTool-GenerateCommand-Embed
+              - SbomMarkTool-GenerateCommand-DecorationInvalid
               - SbomMarkTool-GenerateCommand-PackageInputs
-              - SbomMarkTool-GenerateCommand-Documents
-              - SbomMarkTool-GenerateCommand-Folder
-              - SbomMarkTool-GenerateCommand-Msi
+              - SbomMarkTool-GenerateCommand-AssemblyName
             tests:
               - CommandsSubsystem_Generate_Nupkg_WritesBothFormats
-              - CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule
+
+          - id: SbomMarkTool-Commands-GenerateEmbed
+            title: >-
+              The Commands subsystem shall embed the SBOMs that the generate command writes into the package, and report
+              an embedding that fails.
+            justification: |
+              The MSBuild extension runs the command to embed the SBOMs after the package is written, and a failed
+              embedding must be visible to the build.
+            children:
+              - SbomMarkTool-GenerateCommand-Embed
+              - SbomMarkTool-GenerateCommand-EmbedNotices
+              - SbomMarkTool-GenerateCommand-EmbedNoticesRequireEmbed
+              - SbomMarkTool-GenerateCommand-EmbedFailure
+              - SbomMarkTool-GenerateCommand-EmbedSidecars
+            tests:
               - CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures
+
+          - id: SbomMarkTool-Commands-GenerateDocuments
+            title: >-
+              The Commands subsystem shall write the dependency report and the third-party notices files that the
+              caller asks for from the document that the generate command generated.
+            justification: |
+              The documentation build and the package must include the report and the notices that the same generation
+              produced.
+            children:
+              - SbomMarkTool-GenerateCommand-Documents
+              - SbomMarkTool-GenerateCommand-ReportDefaults
+              - SbomMarkTool-GenerateCommand-ExpectedIdentity
+            tests:
+              - CommandsSubsystem_Generate_ReportAndNoticesFiles_Written
+
+          - id: SbomMarkTool-Commands-GenerateFolder
+            title: >-
+              The Commands subsystem shall write the SBOMs of the folder that the generate command names, named after
+              the subject and its version.
+            justification: |
+              Publish folders and installer payloads have no package file, so the command takes a folder.
+            children:
+              - SbomMarkTool-GenerateCommand-Folder
+              - SbomMarkTool-GenerateCommand-FolderRejected
+              - SbomMarkTool-GenerateCommand-FolderMissing
+            tests:
               - CommandsSubsystem_Generate_Folder_WritesBothFormats
+
+          - id: SbomMarkTool-Commands-GenerateMsi
+            title: >-
+              The Commands subsystem shall write the SBOMs of the MSI that the generate command names, and label the
+              evidence of a payload folder or a fallback folder as what it is.
+            justification: |
+              The MSBuild extension runs this command for WiX projects, and any evidence other than the installed bytes
+              must say what it is (decision D8).
+            children:
+              - SbomMarkTool-GenerateCommand-Msi
+              - SbomMarkTool-GenerateCommand-MsiFallback
+              - SbomMarkTool-GenerateCommand-MsiPayload
+              - SbomMarkTool-GenerateCommand-MsiRejected
+            tests:
+              - CommandsSubsystem_Generate_Msi_PayloadAndFallbackAreLabeled
 
           - id: SbomMarkTool-Commands-Report
             title: >-
-              The Commands subsystem shall write the Markdown dependency report or the third-party notices of an SBOM
-              or of the SBOM embedded in a package, at the heading depth that the caller gives, with the report options
-              of the Reporting subsystem.
+              The Commands subsystem shall write the Markdown dependency report of an SBOM at the heading depth that the
+              caller gives.
             justification: |
-              Documents embed the generated text under their own heading levels, and the command line exposes every
-              report option with the library defaults.
+              Documents embed the generated text under their own heading levels.
             children:
               - SbomMarkTool-ReportCommand-Report
-              - SbomMarkTool-ReportCommand-Input
+              - SbomMarkTool-ReportCommand-Output
+              - SbomMarkTool-ReportCommand-Depth
             tests:
               - CommandsSubsystem_Report_Depth_OffsetsHeadings
+
+          - id: SbomMarkTool-Commands-ReportNotices
+            title: >-
+              The Commands subsystem shall write the third-party notices of an SBOM instead of the dependency report
+              when the caller asks for them.
+            justification: |
+              A package that redistributes third-party components carries their notices.
+            children:
+              - SbomMarkTool-ReportCommand-Notices
+            tests:
               - CommandsSubsystem_Report_NoticesOption_WritesNotices
+
+          - id: SbomMarkTool-Commands-ReportInput
+            title: >-
+              The Commands subsystem shall report on the SBOM that is embedded in a package as well as on an SBOM file.
+            justification: |
+              Users report on the SBOM they have, whether it is a standalone file or travels inside the package, and a
+              bad input must produce a clear error.
+            children:
+              - SbomMarkTool-ReportCommand-Input
+              - SbomMarkTool-ReportCommand-NoSbom
+              - SbomMarkTool-ReportCommand-UnreadableSbom
+              - SbomMarkTool-ReportCommand-InvalidArguments
+            tests:
+              - CommandsSubsystem_Report_NupkgInput_ReportsEmbeddedSbom
+
+          - id: SbomMarkTool-Commands-ReportOptions
+            title: >-
+              The Commands subsystem shall apply the report options of the Reporting subsystem (grouping, third-party
+              filter, dependencies and build-time components) that the caller gives to the report command.
+            justification: |
+              The command line exposes every report option with the library defaults.
+            children:
+              - SbomMarkTool-ReportCommand-Grouping
+              - SbomMarkTool-ReportCommand-ThirdPartyOnly
+              - SbomMarkTool-ReportCommand-Dependencies
+              - SbomMarkTool-ReportCommand-BuildDependencies
+            tests:
+              - CommandsSubsystem_Report_Options_GroupAndDependenciesChangeReport
 
           - id: SbomMarkTool-Commands-Diagnostics
             title: >-
-              The Commands subsystem shall report every diagnostic of an SBOM operation with its code and severity,
-              in the MSBuild canonical format when requested, and exit with 1 when an error was reported.
+              The Commands subsystem shall report every diagnostic of an SBOM operation with its code and severity.
             justification: |
-              The MSBuild extension logs the tool output as warnings and errors with codes, and pipelines depend on
-              the exit code.
+              People and pipelines act on the code and the severity of each diagnostic.
             children:
               - SbomMarkTool-Context-Diagnostics
             tests:
-              - CommandsSubsystem_Generate_MsbuildDiagnostics_PrintsCanonicalFormat
               - CommandsSubsystem_Generate_PlainDiagnostics_PrintsSeverityAndCode
+              - CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule
+
+          - id: SbomMarkTool-Commands-DiagnosticsFormat
+            title: >-
+              The Commands subsystem shall report diagnostics in the MSBuild canonical format when requested.
+            justification: |
+              The MSBuild extension logs the tool output as warnings and errors with codes.
+            tests:
+              - CommandsSubsystem_Generate_MsbuildDiagnostics_PrintsCanonicalFormat
+
+          - id: SbomMarkTool-Commands-DiagnosticsExit
+            title: >-
+              The Commands subsystem shall exit with 1 when an error diagnostic was reported.
+            justification: |
+              Pipelines depend on the exit code.
+            tests:
+              - CommandsSubsystem_Generate_MsbuildDiagnostics_PrintsCanonicalFormat
 
           - id: SbomMarkTool-Commands-Check
             title: >-
-              The Commands subsystem shall evaluate the requested profiles and the license policy and report the
-              findings, and fail when a finding reaches the severity given by --fail-on.
+              The Commands subsystem shall evaluate the profiles and the license policy that the caller names and
+              report the findings.
             justification: |
-              A pipeline gate needs both the findings for people and an exit code for the pipeline.
+              A pipeline gate needs the findings for people.
             children:
               - SbomMarkTool-CheckCommand-Check
+              - SbomMarkTool-CheckCommand-Input
+              - SbomMarkTool-CheckCommand-DefaultProfile
+              - SbomMarkTool-CheckCommand-PolicyOnly
+              - SbomMarkTool-CheckCommand-Report
+              - SbomMarkTool-CheckCommand-ReportText
+            tests:
+              - CommandsSubsystem_Check_ProfilesAndPolicy_ReportedTogether
+
+          - id: SbomMarkTool-Commands-CheckFailOn
+            title: >-
+              The Commands subsystem shall fail the check command when a finding reaches the severity given by
+              --fail-on.
+            justification: |
+              A pipeline gate needs an exit code for the pipeline.
+            children:
+              - SbomMarkTool-CheckCommand-FailOn
+            tests:
+              - CommandsSubsystem_Check_FailOnWarning_ExitsOne
+
+          - id: SbomMarkTool-Commands-CheckInvalidInput
+            title: >-
+              The Commands subsystem shall fail with exit code 1 and the reason for an unknown command, an unknown
+              option, or an input that the check command cannot use.
+            justification: |
+              A check that cannot run must never look like a check that passed.
+            children:
               - SbomMarkTool-CheckCommand-InvalidInput
               - SbomMarkTool-Context-CommandOptions
             tests:
-              - CommandsSubsystem_Check_FailOnWarning_ExitsOne
-              - CommandsSubsystem_Check_ProfilesAndPolicy_ReportedTogether
               - CommandsSubsystem_UnknownCommandOrOption_ExitsOne
 
           - id: SbomMarkTool-Commands-Verify
             title: >-
               The Commands subsystem shall report each discrepancy between the payload of a package and its embedded
-              SBOM and fail when there is one.
+              SBOM.
             justification: |
               A verification that can pass despite a missing, extra or changed file would give false assurance.
             children:
               - SbomMarkTool-VerifyCommand-Verify
+              - SbomMarkTool-VerifyCommand-ExternalSbom
+              - SbomMarkTool-VerifyCommand-Findings
               - SbomMarkTool-VerifyCommand-InvalidInput
+              - SbomMarkTool-VerifyCommand-Arguments
             tests:
               - CommandsSubsystem_Verify_ModifiedPayload_ReportsFinding
+
+          - id: SbomMarkTool-Commands-VerifyResult
+            title: >-
+              The Commands subsystem shall fail the verify command when there is a discrepancy, and report that the
+              package matches and exit with 0 when there is none.
+            justification: |
+              A release pipeline needs an exit code for the pipeline and a passing message for the log.
+            children:
+              - SbomMarkTool-VerifyCommand-Match
+            tests:
+              - CommandsSubsystem_Verify_ModifiedPayload_ReportsFinding
+              - CommandsSubsystem_Verify_UntouchedPackage_ReportsMatchAndExitsZero
 
           - id: SbomMarkTool-Commands-Extract
             title: >-
@@ -98,6 +244,10 @@ sections:
               Standalone SBOMs with the package hash are produced from the final, possibly signed, package.
             children:
               - SbomMarkTool-ExtractCommand-Extract
+              - SbomMarkTool-ExtractCommand-Hash
+              - SbomMarkTool-ExtractCommand-Format
+              - SbomMarkTool-ExtractCommand-SignedPackages
               - SbomMarkTool-ExtractCommand-InvalidInput
+              - SbomMarkTool-ExtractCommand-Arguments
             tests:
               - CommandsSubsystem_Extract_SignedPackage_WritesSidecars

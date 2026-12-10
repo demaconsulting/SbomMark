@@ -4,8 +4,9 @@
 
 The `SelfTest` subsystem is verified by integration tests defined in
 `SelfTestSubsystemTests.cs`. Each test exercises `Validation.Run` with a real `Context` to
-confirm that the subsystem produces correct output and result files across the supported
-result-format options. No mocking is applied; `Context`, `Program`, and `PathHelpers` all
+confirm that the subsystem runs the seven qualification tests (version, help, generation of
+both SBOM formats, determinism, report, verification and extraction) and produces correct output and result files across
+the supported result-format options. No mocking is applied; `Context`, `Program`, and `PathHelpers` all
 execute their real implementations. Temporary directories are used for result file output to
 keep tests isolated and leave no permanent file-system side-effects.
 
@@ -20,6 +21,8 @@ N/A - standard test environment.
 - TRX and JUnit XML result files are generated with the correct XML root elements when valid
   file paths are supplied.
 - An unsupported result file extension produces exit code 1 and no file is created.
+- `Validation.Run` runs all seven qualification tests (version, help, generation of both formats, determinism, report,
+  verification and extraction) and lists each as passed.
 
 ### Test Scenarios
 
@@ -49,3 +52,9 @@ scenario is tested by
 is created at the specified path, `context.ExitCode` is 1, and an error message identifying the
 unsupported format is written via `context.WriteError`. This scenario is tested by
 `SelfTestSubsystem_ValidationWorkflow_WithUnsupportedExtension_EmitsErrorAndNoFile`.
+
+**SelfTestSubsystem_ValidationWorkflow_RunsEveryQualificationTest**: `Validation.Run` is called with a silent context
+that logs to a file; the exit code is 0 and the log lists `SbomMarkTool_VersionDisplay`, `SbomMarkTool_HelpDisplay`,
+`SbomMarkTool_GenerateBothFormats`, `SbomMarkTool_GenerateDeterminism`, `SbomMarkTool_ReportDependencies`,
+`SbomMarkTool_VerifyPackage` and `SbomMarkTool_ExtractSidecars` as passed. This scenario is tested by
+`SelfTestSubsystem_ValidationWorkflow_RunsEveryQualificationTest`.

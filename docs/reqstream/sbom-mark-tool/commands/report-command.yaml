@@ -3,6 +3,8 @@
 #
 # The ReportCommand class implements the `sbommark report` command: it loads an SBOM (or the SBOM embedded in a
 # package), calls the report writers of SbomDocument and writes the Markdown. It holds no report logic of its own.
+#
+# Each requirement states one observable behavior.
 
 sections:
   - title: SbomMarkTool Requirements
@@ -13,29 +15,108 @@ sections:
             requirements:
               - id: SbomMarkTool-ReportCommand-Report
                 title: >-
-                  The ReportCommand class shall write the dependency report, or with --notices the third-party
-                  notices, at the heading depth and with the title and report options that the caller gives, to
-                  standard output or to the --output file as UTF-8 text with LF line endings.
+                  The ReportCommand class shall write the dependency report to standard output when --output is not
+                  given.
                 justification: |
-                  The text is included in documents under their own heading levels, and identical text on every
-                  operating system keeps the documents reproducible.
+                  The text is included in documents and piped into tools, so standard output carries nothing else.
                 tests:
                   - ReportCommand_Run_NoOutputOption_WritesMarkdownToOutput
+
+              - id: SbomMarkTool-ReportCommand-Output
+                title: >-
+                  The ReportCommand class shall write the report to the --output file as UTF-8 text with LF line
+                  endings, creating the folder of the file.
+                justification: |
+                  Identical text on every operating system keeps the documents reproducible.
+                tests:
                   - ReportCommand_Run_OutputOption_WritesFileWithLfEndings
-                  - ReportCommand_Run_DepthAndTitle_OffsetsHeadings
-                  - ReportCommand_Run_DependenciesAll_ListsTransitiveDependencies
+
+              - id: SbomMarkTool-ReportCommand-Notices
+                title: >-
+                  The ReportCommand class shall write the third-party notices instead of the dependency report with
+                  --notices.
+                justification: |
+                  A package that redistributes third-party components carries their notices.
+                tests:
                   - ReportCommand_Run_NoticesFlag_WritesNotices
+
+              - id: SbomMarkTool-ReportCommand-Depth
+                title: >-
+                  The ReportCommand class shall write the report at the heading depth of --depth with the title of
+                  --title.
+                justification: |
+                  The text is included in documents under their own heading levels.
+                tests:
+                  - ReportCommand_Run_DepthAndTitle_OffsetsHeadings
+
+              - id: SbomMarkTool-ReportCommand-Grouping
+                title: >-
+                  The ReportCommand class shall group the components of the report by license or by supplier with
+                  --group, and not group them by default.
+                justification: |
+                  A document needs the report in the shape that it can include.
+                tests:
+                  - ReportCommand_Run_Group_OneTablePerLicenseOrSupplier
+
+              - id: SbomMarkTool-ReportCommand-ThirdPartyOnly
+                title: >-
+                  The ReportCommand class shall leave out first-party components of the report with
+                  --third-party-only.
+                justification: |
+                  A design document names the dependencies of other parties.
+                tests:
+                  - ReportCommand_Run_ThirdPartyOnly_LeavesOutFirstParty
+
+              - id: SbomMarkTool-ReportCommand-Dependencies
+                title: >-
+                  The ReportCommand class shall list direct dependencies only by default, and direct and transitive
+                  dependencies with --dependencies all.
+                justification: |
+                  A document names the dependencies that people chose, and the full graph stays one option away.
+                tests:
+                  - ReportCommand_Run_DependenciesAll_ListsTransitiveDependencies
+
+              - id: SbomMarkTool-ReportCommand-BuildDependencies
+                title: >-
+                  The ReportCommand class shall list the build-time components in a separate section only with
+                  --build-dependencies.
+                justification: |
+                  The build tools remain available when a document needs them, and are never mixed with what ships.
+                tests:
+                  - ReportCommand_Run_BuildDependencies_AddsSeparateSection
 
               - id: SbomMarkTool-ReportCommand-Input
                 title: >-
                   The ReportCommand class shall read the SBOM from an SBOM file or from the SBOM embedded under
-                  _manifest/ in a .nupkg package, and reject a wrong number of inputs, an invalid option value, a
-                  package without an SBOM and an SBOM that cannot be loaded.
+                  _manifest/ in a .nupkg package.
                 justification: |
-                  Users report on the SBOM they have, whether it is a standalone file or travels inside the package,
-                  and a bad input must produce a clear error instead of an empty document.
+                  Users report on the SBOM they have, whether it is a standalone file or travels inside the package.
                 tests:
                   - ReportCommand_Run_NupkgInput_ReadsEmbeddedSbom
+                  - ReportCommand_Run_NoOutputOption_WritesMarkdownToOutput
+
+              - id: SbomMarkTool-ReportCommand-NoSbom
+                title: >-
+                  The ReportCommand class shall reject a package without an SBOM with an error.
+                justification: |
+                  A bad input must produce a clear error instead of an empty document.
+                tests:
                   - ReportCommand_Run_NupkgWithoutSbom_ThrowsInvalidDataException
+
+              - id: SbomMarkTool-ReportCommand-UnreadableSbom
+                title: >-
+                  The ReportCommand class shall report an SBOM that cannot be loaded with its diagnostic and exit with
+                  code 1.
+                justification: |
+                  A bad input must produce a clear error instead of an empty document.
+                tests:
                   - ReportCommand_Run_MissingSbomFile_ReportsErrorAndExitsOne
+
+              - id: SbomMarkTool-ReportCommand-InvalidArguments
+                title: >-
+                  The ReportCommand class shall reject a wrong number of inputs and an invalid option value with a
+                  descriptive error.
+                justification: |
+                  A wrong option must fail loudly instead of falling back to a default.
+                tests:
                   - ReportCommand_Run_InvalidArguments_ThrowsArgumentException

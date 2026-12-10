@@ -166,10 +166,13 @@ public class ProgramTests
             // Act: print the usage text
             Program.Run(context);
 
-            // Assert: both commands, the diagnostics option and the response file syntax are listed
+            // Assert: all five commands, the diagnostics option and the response file syntax are listed
             var output = outWriter.ToString();
             Assert.Contains("generate --nupkg", output);
             Assert.Contains("report <sbom|nupkg>", output);
+            Assert.Contains("check <sbom|nupkg>", output);
+            Assert.Contains("verify <nupkg>", output);
+            Assert.Contains("extract <nupkg>", output);
             Assert.Contains("--msbuild-diagnostics", output);
             Assert.Contains("@<file>", output);
         }
@@ -203,6 +206,58 @@ public class ProgramTests
             Assert.Equal(1, context.ExitCode);
             Assert.Equal(string.Empty, outWriter.ToString());
             Assert.Contains("error SBM1001:", errWriter.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that the check command is dispatched, without the banner.
+    /// </summary>
+    [Fact]
+    public void Program_Run_CheckCommand_IsDispatchedWithoutBanner() => AssertCommandDispatched("check", "missing-sbom.json");
+
+    /// <summary>
+    ///     Test that the verify command is dispatched, without the banner.
+    /// </summary>
+    [Fact]
+    public void Program_Run_VerifyCommand_IsDispatchedWithoutBanner() => AssertCommandDispatched("verify", "missing-package.nupkg");
+
+    /// <summary>
+    ///     Test that the extract command is dispatched, without the banner.
+    /// </summary>
+    [Fact]
+    public void Program_Run_ExtractCommand_IsDispatchedWithoutBanner() => AssertCommandDispatched("extract", "missing-package.nupkg");
+
+    /// <summary>
+    ///     Runs a command on a missing input and asserts that it was dispatched, failed and printed no banner.
+    /// </summary>
+    /// <param name="command">The command word.</param>
+    /// <param name="input">The input that is missing, which is enough to dispatch the command.</param>
+    private static void AssertCommandDispatched(string command, string input)
+    {
+        // Arrange: capture the console output; the command fails on a missing file, which is enough to dispatch it
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+            string[] arguments = command == "extract" ? [command, input, "--output", "out"] : [command, input];
+            using var context = Context.Create(arguments);
+
+            // Act: run the command
+            Program.Run(context);
+
+            // Assert: the command ran and reported an error with exit code 1, and printed no banner
+            Assert.Equal(1, context.ExitCode);
+            Assert.DoesNotContain("Copyright", outWriter.ToString());
+            Assert.Contains("error SBM", errWriter.ToString() + outWriter.ToString());
         }
         finally
         {

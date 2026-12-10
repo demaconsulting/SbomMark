@@ -29,6 +29,8 @@ N/A - standard test environment.
 - An MSI is described through its administrative image, or, when none can be made and a fallback folder is given,
   through that folder with the label of fallback evidence; the payload that is bound into an installer is labeled as
   such; the options that do not fit are rejected.
+- A real installer that the test writes with the Windows Installer API is described through its administrative image,
+  and the SBOMs carry the hash of the installed bytes (Windows only).
 
 #### Test Scenarios
 
@@ -153,3 +155,10 @@ reason. This scenario is tested by `GenerateCommand_Run_MsiOptionMisuse_Rejected
 The administrative image of a real MSI is made by `msiexec /a`, which only a Windows host can run; it is verified
 against a built installer by the package tests of the MSBuild extension, which compare the SBOMs with an independent
 administrative install (see *SbomMarkMsbuild Verification*).
+
+**GenerateCommand_Run_MsiAdministrativeImage_HashesInstalledBytes**: On Windows, the test writes a small uncompressed
+installer with one file through the Windows Installer API (no WiX, no user interface), and `generate --msi` runs
+`msiexec /a` on it; the command exits with 0 without the fallback message, both SBOMs are named after the installer and
+list `payload.txt` with the SHA-256 of the bytes that the installer installs, and carry no fallback label. On another
+operating system the test is skipped. This scenario is tested by
+`GenerateCommand_Run_MsiAdministrativeImage_HashesInstalledBytes`.

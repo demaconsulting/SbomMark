@@ -908,6 +908,39 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that the verify command is parsed with its package input and its --sbom option.
+    /// </summary>
+    [Fact]
+    public void Context_Create_VerifyCommand_ParsesInputAndSbomOption()
+    {
+        // Act: parse the verify command
+        using var context = Context.Create(["verify", "a.nupkg", "--sbom", "b.json"]);
+
+        // Assert: the command, its input and its option
+        Assert.Equal("verify", context.Command);
+        Assert.Equal(["a.nupkg"], context.Arguments);
+        Assert.Equal("b.json", context.GetOption("--sbom"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["verify", "a.nupkg", "--format", "spdx"]));
+    }
+
+    /// <summary>
+    ///     Test that the extract command is parsed with its package input and its --output and --format options.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ExtractCommand_ParsesInputAndOptions()
+    {
+        // Act: parse the extract command
+        using var context = Context.Create(["extract", "a.nupkg", "--output", "out", "--format", "spdx"]);
+
+        // Assert: the command, its input and its options
+        Assert.Equal("extract", context.Command);
+        Assert.Equal(["a.nupkg"], context.Arguments);
+        Assert.Equal("out", context.GetOption("--output"));
+        Assert.Equal("spdx", context.GetOption("--format"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["extract", "a.nupkg", "--sbom", "b.json"]));
+    }
+
+    /// <summary>
     ///     Test that an unknown command, a command option before the command, a command option without its value and an
     ///     option of no command are rejected.
     /// </summary>

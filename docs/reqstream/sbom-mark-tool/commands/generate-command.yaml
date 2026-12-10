@@ -3,6 +3,8 @@
 #
 # The GenerateCommand class implements the `sbommark generate` command: it reads the options from the Context, calls
 # SbomGenerator and writes the SBOM files. It holds no SBOM logic of its own.
+#
+# Each requirement states one observable behavior, so that one test result cannot stand in for another behavior.
 
 sections:
   - title: SbomMarkTool Requirements
@@ -14,121 +16,235 @@ sections:
               - id: SbomMarkTool-GenerateCommand-Generate
                 title: >-
                   The GenerateCommand class shall write one SBOM file per requested format, named after the package
-                  file, into the output folder, creating the folder when it does not exist, and write the same bytes
-                  for the same inputs and time stamp.
+                  file, into the output folder, creating the folder when it does not exist.
                 justification: |
-                  Build pipelines collect the files from a known folder under a known name, and reproducible builds
-                  need identical files for identical inputs.
+                  Build pipelines collect the files from a known folder under a known name.
                 tests:
                   - GenerateCommand_Run_FormatSpdx_WritesOnlySpdx
+
+              - id: SbomMarkTool-GenerateCommand-Reproducible
+                title: >-
+                  The GenerateCommand class shall write the same bytes for the same inputs and time stamp.
+                justification: |
+                  Reproducible builds need identical files for identical inputs.
+                tests:
                   - GenerateCommand_Run_FixedTimestamp_WritesIdenticalFiles
-                  - GenerateCommand_Run_PackageWithoutLicense_ReportsWarningAndSucceeds
 
               - id: SbomMarkTool-GenerateCommand-InvalidOptions
                 title: >-
-                  The GenerateCommand class shall reject a missing --nupkg and --folder and an invalid --format,
-                  --build-dependencies or --assets value with a descriptive error, and report an error diagnostic of
-                  the generator with exit code 1 without writing a file.
+                  The GenerateCommand class shall reject a call that names neither --nupkg nor --folder nor --msi with
+                  a descriptive error.
                 justification: |
-                  A wrong option must fail loudly before any work is done, and an input that the generator rejects
-                  must not leave a partial or stale SBOM behind.
+                  A missing input must fail loudly before any work is done.
                 tests:
                   - GenerateCommand_Run_MissingNupkgOption_ThrowsArgumentException
+
+              - id: SbomMarkTool-GenerateCommand-InvalidValues
+                title: >-
+                  The GenerateCommand class shall reject an invalid --format, --build-dependencies, --assets or report
+                  option value with a descriptive error that names the option.
+                justification: |
+                  A wrong option value must fail loudly instead of falling back to a default.
+                tests:
                   - GenerateCommand_Run_InvalidOptionValue_ThrowsArgumentException
+                  - GenerateCommand_Run_InvalidReportOption_ThrowsArgumentException
+
+              - id: SbomMarkTool-GenerateCommand-GeneratorErrors
+                title: >-
+                  The GenerateCommand class shall report an error diagnostic of the generator with its code and exit
+                  with code 1 without writing a file.
+                justification: |
+                  An input that the generator rejects must not leave a partial or stale SBOM behind.
+                tests:
                   - GenerateCommand_Run_AssetsWithoutTfm_ReportsErrorAndWritesNothing
                   - GenerateCommand_Run_MissingPackage_ReportsErrorAndExitsOne
-                  - GenerateCommand_Run_EmbedNoticesWithoutEmbed_ThrowsArgumentException
-                  - GenerateCommand_Run_InvalidReportOption_ThrowsArgumentException
 
               - id: SbomMarkTool-GenerateCommand-Decoration
                 title: >-
                   The GenerateCommand class shall apply the decoration file named by --decoration, with the values of
-                  --variable name=value, to the SBOMs that it writes, report an invalid decoration file with its code
-                  and position without writing a file, and reject a malformed --variable or a --variable without
-                  --decoration.
+                  --variable name=value, to the SBOMs that it writes.
                 justification: |
                   Bundled third-party binaries are declared in a decoration file, and the variables give it the
                   versions of the build (decision D3, see the Design Decisions document).
                 tests:
                   - GenerateCommand_Run_DecorationWithVariable_AppliedToSbom
+
+              - id: SbomMarkTool-GenerateCommand-DecorationInvalid
+                title: >-
+                  The GenerateCommand class shall report an invalid decoration file with its code and position without
+                  writing a file, and reject a malformed --variable and a --variable without --decoration.
+                justification: |
+                  A decoration that cannot be applied must not produce an SBOM that silently lacks the declared
+                  components.
+                tests:
                   - GenerateCommand_Run_InvalidDecoration_ReportsErrorAndWritesNothing
 
               - id: SbomMarkTool-GenerateCommand-PackageInputs
                 title: >-
-                  The GenerateCommand class shall pass --package-folder (the NuGet package folders),
-                  --trust-assets-package-folders and --assembly-name to the generator, so that only the configured
-                  package folders are read and an assembly with a custom name is attributed to the package.
+                  The GenerateCommand class shall pass --package-folder and --trust-assets-package-folders to the
+                  generator, so that only the configured package folders are read.
                 justification: |
-                  The package folders and the assembly names of the build are known to the build and not to the assets
-                  file, which is untrusted (see the Generation design).
+                  The package folders of the build are known to the build and not to the assets file, which is untrusted
+                  (see the Generation design).
                 tests:
                   - GenerateCommand_Run_PackageFolderOptions_TrustOnlyConfiguredFolders
+
+              - id: SbomMarkTool-GenerateCommand-AssemblyName
+                title: >-
+                  The GenerateCommand class shall pass --assembly-name to the generator, so that an assembly with a
+                  custom name is attributed to the package.
+                justification: |
+                  The assembly names of the build are known to the build and not to the package, and an own binary must
+                  not be reported as a dependency.
+                tests:
                   - GenerateCommand_Run_AssemblyName_OwnBinaryNotReported
 
               - id: SbomMarkTool-GenerateCommand-Embed
                 title: >-
-                  The GenerateCommand class shall, with --embed, embed the SBOMs of the requested formats (and with
-                  --embed-notices the third-party notices) into the package through the core library, cancel the
-                  embedding on Ctrl+C and SIGTERM, report an embedding that fails with its diagnostic code and exit
-                  code 1, and write the sidecar files, when --output is given, only after the embedding succeeded.
+                  The GenerateCommand class shall, with --embed, embed the SBOMs of the requested formats into the
+                  package through the core library.
                 justification: |
-                  The MSBuild extension runs this command out of process after the package is written, so a failed or
-                  cancelled embedding must leave the package as it was and must not leave a sidecar that describes a
-                  package that was not changed (decision D19).
+                  The MSBuild extension runs this command out of process after the package is written, so the SBOMs
+                  must reach the package without a second tool.
                 tests:
                   - GenerateCommand_Run_Embed_AddsSbomsToPackage
-                  - GenerateCommand_Run_EmbedWithOutput_SidecarsEqualEmbeddedSboms
                   - GenerateCommand_Run_EmbedWithFormat_EmbedsOnlyThatFormat
+
+              - id: SbomMarkTool-GenerateCommand-EmbedNotices
+                title: >-
+                  The GenerateCommand class shall, with --embed-notices, embed the third-party notices into the package
+                  at the heading depth of --notices-depth.
+                justification: |
+                  A package that ships third-party binaries carries the notices that the same generation produced.
+                tests:
                   - GenerateCommand_Run_EmbedNotices_AddsNoticesEntry
+                  - GenerateCommand_Run_EmbedNoticesWithDepth_UsesNoticesDepth
+
+              - id: SbomMarkTool-GenerateCommand-EmbedNoticesRequireEmbed
+                title: >-
+                  The GenerateCommand class shall reject --embed-notices without --embed with a descriptive error.
+                justification: |
+                  Notices that are requested but cannot be embedded must not be dropped silently.
+                tests:
+                  - GenerateCommand_Run_EmbedNoticesWithoutEmbed_ThrowsArgumentException
+
+              - id: SbomMarkTool-GenerateCommand-EmbedFailure
+                title: >-
+                  The GenerateCommand class shall report an embedding that fails with its diagnostic code, exit with
+                  code 1 and leave the package as it was.
+                justification: |
+                  A failed embedding must leave the package as it was, so that a signed package is never half
+                  modified (decision D19).
+                tests:
                   - GenerateCommand_Run_EmbedIntoSignedPackage_ReportsSbm5007AndWritesNothing
+                  - GenerateCommand_Run_EmbedWithInvalidReportOption_LeavesPackageUnchanged
+
+              - id: SbomMarkTool-GenerateCommand-EmbedSidecars
+                title: >-
+                  The GenerateCommand class shall, with --embed and --output, write the sidecar files only after the
+                  embedding succeeded, as byte copies of the embedded SBOMs.
+                justification: |
+                  A sidecar that describes a package that was not changed would mislead the release process
+                  (decision D19).
+                tests:
+                  - GenerateCommand_Run_EmbedWithOutput_SidecarsEqualEmbeddedSboms
 
               - id: SbomMarkTool-GenerateCommand-Documents
                 title: >-
                   The GenerateCommand class shall write the Markdown dependency report to --report-file and the
-                  third-party notices to --notices-file from the generated document, with the report options of the
-                  report command and the heading depths of --depth and --notices-depth, as UTF-8 with LF line endings,
-                  and report an expected package identity that differs from the nuspec as SBM5003.
+                  third-party notices to --notices-file from the generated document, at the heading depths of --depth
+                  and --notices-depth, as UTF-8 with LF line endings.
                 justification: |
                   The documentation build and the package must include the report and the notices that the same
-                  generation produced, and a conflicting legacy name or version property is reported instead of
-                  silently resolved (decisions D10 and D25).
+                  generation produced, identical on every operating system.
                 tests:
                   - GenerateCommand_Run_ReportAndNoticesFiles_WritesDocuments
+
+              - id: SbomMarkTool-GenerateCommand-ReportDefaults
+                title: >-
+                  The GenerateCommand class shall write the dependency report with the report options of the report
+                  command and their defaults, which list direct dependencies only.
+                justification: |
+                  The report of the generate command and of the report command must not differ for the same options.
+                tests:
                   - GenerateCommand_Run_ReportFileDefaults_ListsDirectDependenciesOnly
+
+              - id: SbomMarkTool-GenerateCommand-ExpectedIdentity
+                title: >-
+                  The GenerateCommand class shall report an expected package identity that differs from the nuspec as
+                  the warning SBM5003.
+                justification: |
+                  A conflicting legacy name or version property is reported instead of silently resolved (decisions D10
+                  and D25).
+                tests:
                   - GenerateCommand_Run_ExpectedIdentityDiffers_ReportsWarningSbm5003
 
               - id: SbomMarkTool-GenerateCommand-Folder
                 title: >-
                   The GenerateCommand class shall, with --folder, --subject-name and --subject-version, write one SBOM
-                  file per requested format named after the subject and its version, from the SBOM of the folder, and
-                  shall reject --nupkg together with --folder, a missing subject name or version, the options of a
-                  package with a folder (--embed, --embed-notices, --assets, --expected-name, --expected-version and
-                  --published-project) and the options of a folder with a package, and report a folder that does not
-                  exist with exit code 1.
+                  file per requested format named after the subject and its version, from the SBOM of the folder.
                 justification: |
-                  Publish folders and installer payloads have no package file, and an option that does not apply to the
-                  chosen input must fail loudly instead of being ignored.
+                  Publish folders and installer payloads have no package file.
                 tests:
                   - GenerateCommand_Run_Folder_WritesSbomsOfDepsFile
+
+              - id: SbomMarkTool-GenerateCommand-FolderRejected
+                title: >-
+                  The GenerateCommand class shall reject --nupkg together with --folder, a missing subject name or
+                  version, the options of a package with a folder and the options of a folder with a package.
+                justification: |
+                  An option that does not apply to the chosen input must fail loudly instead of being ignored.
+                tests:
                   - GenerateCommand_Run_FolderOptionMisuse_Rejected
+
+              - id: SbomMarkTool-GenerateCommand-FolderMissing
+                title: >-
+                  The GenerateCommand class shall report a folder that does not exist with its code and exit with
+                  code 1.
+                justification: |
+                  A build that points at the wrong folder must fail instead of writing an empty SBOM.
+                tests:
                   - GenerateCommand_Run_MissingFolder_ErrorSbm3007
 
               - id: SbomMarkTool-GenerateCommand-Msi
                 title: >-
                   The GenerateCommand class shall, with --msi, --subject-name and --subject-version, describe the
-                  administrative image of the MSI (made with msiexec /a, which extracts the files without a user
-                  interface or an installation) and write one SBOM file per requested format named after the MSI,
-                  describe the folder of --fallback-folder instead, labeled as fallback evidence, when no image can be
-                  made, describe the folder of --folder with --msi-payload as the payload that is bound into an
-                  installer, and shall reject --msi together with another input, a missing subject, the options of a
-                  package and an unreadable MSI without a fallback folder.
+                  administrative image of the MSI (the files that the installer installs, extracted without a user
+                  interface or an installation) and write one SBOM file per requested format named after the MSI.
                 justification: |
                   The MSBuild extension runs this command for WiX projects. The hashes of an installer SBOM must be
-                  those of the bytes that the installer installs, so the files come from the administrative image, and
-                  any other evidence must say what it is (decision D8 and the roadmap of PR 10).
+                  those of the bytes that the installer installs, so the files come from the administrative image
+                  (decision D8 and the roadmap of PR 10). An administrative image can be made on Windows only.
+                tests:
+                  - windows@GenerateCommand_Run_MsiAdministrativeImage_HashesInstalledBytes
+
+              - id: SbomMarkTool-GenerateCommand-MsiFallback
+                title: >-
+                  The GenerateCommand class shall describe the folder of --fallback-folder instead of the MSI, labeled
+                  as fallback evidence, when no administrative image can be made.
+                justification: |
+                  Any evidence other than the installed bytes must say what it is (decision D8).
+                tests:
+                  - GenerateCommand_Run_MsiUnreadable_UsesFallbackFolder
+
+              - id: SbomMarkTool-GenerateCommand-MsiPayload
+                title: >-
+                  The GenerateCommand class shall describe the folder of --folder with --msi-payload as the payload
+                  that is bound into an installer, with the identity of an MSI.
+                justification: |
+                  The payload of an installer that is not built yet is evidence of another kind than the folder of a
+                  publish, and must say so (decision D8).
                 tests:
                   - GenerateCommand_Run_MsiPayload_LabelsPayloadEvidence
-                  - GenerateCommand_Run_MsiUnreadable_UsesFallbackFolder
+
+              - id: SbomMarkTool-GenerateCommand-MsiRejected
+                title: >-
+                  The GenerateCommand class shall reject --msi together with another input, a missing subject, the
+                  options of a package and an unreadable or missing MSI without a fallback folder.
+                justification: |
+                  An option or an installer that cannot be used must fail loudly instead of producing an SBOM of
+                  something else.
+                tests:
+                  - GenerateCommand_Run_MsiOptionMisuse_Rejected
                   - GenerateCommand_Run_MsiUnreadableWithoutFallback_Fails
                   - GenerateCommand_Run_MsiMissing_Fails
-                  - GenerateCommand_Run_MsiOptionMisuse_Rejected

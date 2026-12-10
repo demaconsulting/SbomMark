@@ -212,6 +212,129 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate writes the report and the notices files that the caller asks for, from the generated
+    ///     document.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_ReportAndNoticesFiles_Written()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var report = folder.Combine(Path.Join("docs", "dependencies.md"));
+        var notices = folder.Combine(Path.Join("docs", "notices.md"));
+
+        // Act
+        var exitCode = InProcessTool.Run(
+            out _,
+            out var stderr,
+            fixture.GenerateArguments(folder.Combine("out"), "--report-file", report, "--notices-file", notices, "--notices-depth", "2"));
+
+        // Assert: both documents exist, the report lists the direct dependency, the notices start at their own depth
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, stderr);
+        Assert.StartsWith("# ", File.ReadAllText(report));
+        Assert.Contains("Fixture.Dep", File.ReadAllText(report));
+        Assert.StartsWith("## ", File.ReadAllText(notices));
+        Assert.Contains("Fixture.Dep", File.ReadAllText(notices));
+    }
+
+    /// <summary>
+    ///     Test that generate describes the payload that is bound into an installer, and the fallback folder of an
+    ///     installer that cannot be extracted, each labeled as what it is.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_Msi_PayloadAndFallbackAreLabeled()
+    {
+        // Arrange: a publish folder, and a file that is not an installer
+        using var folder = new TestFolder();
+        var publish = GenerateCommandFolderTests.PublishFolder(folder);
+        var msi = folder.Combine("Setup.msi");
+        File.WriteAllText(msi, "this is not a Windows Installer package");
+
+        // Act
+        var payloadExit = InProcessTool.Run(
+            out var payloadOut,
+            out _,
+            GenerateCommandFolderTests.FolderArguments(publish, "--msi-payload", "--output", folder.Combine("payload")));
+        var fallbackExit = InProcessTool.Run(
+            out var fallbackOut,
+            out _,
+            "generate", "--msi", msi, "--fallback-folder", publish, "--subject-name", "MyApp", "--subject-version", "1.2.3",
+            "--supplier", "Fixture Corp", "--timestamp", GenerationFixture.Timestamp, "--output", folder.Combine("fallback"));
+
+        // Assert: the payload is labeled, the fallback is labeled, and the files are named after the input
+        Assert.Equal(0, payloadExit);
+        Assert.Contains("SBM3023", payloadOut);
+        Assert.True(File.Exists(Path.Join(folder.Combine("payload"), "MyApp.1.2.3.cdx.json")));
+        Assert.Equal(0, fallbackExit);
+        Assert.Contains("SBM3022", fallbackOut);
+        Assert.True(File.Exists(Path.Join(folder.Combine("fallback"), "Setup.spdx.json")));
+    }
+
+    /// <summary>
+    ///     Test that report reads the SBOM that a package embeds.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Report_NupkgInput_ReportsEmbeddedSbom()
+    {
+        // Arrange: a package that embeds its SBOMs
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder);
+
+        // Act
+        var exitCode = InProcessTool.Run(out var stdout, out _, "report", fixture.Package);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.StartsWith("# ", stdout);
+        Assert.Contains("Fixture.Dep", stdout);
+    }
+
+    /// <summary>
+    ///     Test that the report options of the Reporting subsystem are reachable from the command line: the grouping and
+    ///     the dependencies option change the report.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Report_Options_GroupAndDependenciesChangeReport()
+    {
+        // Arrange: a generated SBOM
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+        Assert.Equal(0, InProcessTool.Run(out _, out _, fixture.GenerateArguments(output)));
+        var sbom = Path.Join(output, GenerationFixture.BaseName + ".cdx.json");
+
+        // Act
+        InProcessTool.Run(out var plain, out _, "report", sbom);
+        InProcessTool.Run(out var grouped, out _, "report", sbom, "--group", "license", "--dependencies", "all");
+
+        // Assert: the transitive dependency and the license headings appear only with the options
+        Assert.DoesNotContain("Fixture.Transitive", plain);
+        Assert.Contains("Fixture.Transitive", grouped);
+        Assert.Contains("### MIT", grouped);
+        Assert.Contains("### Apache-2.0", grouped);
+    }
+
+    /// <summary>
+    ///     Test that verify says that an untouched package matches its SBOM and exits with 0.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Verify_UntouchedPackage_ReportsMatchAndExitsZero()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder);
+
+        // Act
+        var exitCode = InProcessTool.Run(out var stdout, out _, "verify", fixture.Package);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("matches", stdout);
+    }
+
+    /// <summary>
     ///     Test that an unknown command is an error with exit code 1.
     /// </summary>
     [Fact]

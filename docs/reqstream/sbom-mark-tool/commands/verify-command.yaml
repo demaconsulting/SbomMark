@@ -3,6 +3,8 @@
 #
 # The VerifyCommand class is the verify command: it calls the verification of the core library for a package and reports
 # the findings.
+#
+# Each requirement states one observable behavior.
 
 sections:
   - title: SbomMarkTool Requirements
@@ -13,23 +15,54 @@ sections:
             requirements:
               - id: SbomMarkTool-VerifyCommand-Verify
                 title: >-
-                  The VerifyCommand class shall verify the payload of a package against its embedded SBOMs, or against
-                  the SBOM file that --sbom names, print each finding with its code and the files concerned, exit with
-                  1 when there is an error finding, and print that the package matches when there is none.
+                  The VerifyCommand class shall verify the payload of a package against its embedded SBOMs.
+                justification: |
+                  A release pipeline needs to know that a package is still what its SBOMs say.
+                tests:
+                  - VerifyCommand_Run_UntouchedPackage_ExitsZero
+
+              - id: SbomMarkTool-VerifyCommand-ExternalSbom
+                title: >-
+                  The VerifyCommand class shall verify the payload of a package against the SBOM file that --sbom names
+                  instead of the embedded SBOMs.
+                justification: |
+                  A package that embeds nothing, or a signed package, is verified against a sidecar file.
+                tests:
+                  - VerifyCommand_Run_SbomOption_ComparesWithFile
+
+              - id: SbomMarkTool-VerifyCommand-Findings
+                title: >-
+                  The VerifyCommand class shall print each finding with its code and the files concerned, and exit with
+                  code 1 when there is an error finding.
                 justification: |
                   A release pipeline needs the discrepancies for people and an exit code for the pipeline, and a
                   verification must never pass with a missing, extra or changed file.
                 tests:
-                  - VerifyCommand_Run_UntouchedPackage_ExitsZero
                   - VerifyCommand_Run_ModifiedPayload_PrintsEachFindingAndExitsOne
+
+              - id: SbomMarkTool-VerifyCommand-Match
+                title: >-
+                  The VerifyCommand class shall print that the package matches its SBOM and exit with code 0 when there
+                  is no finding.
+                justification: |
+                  A passing verification must say so, so that a pipeline log shows what was checked.
+                tests:
+                  - VerifyCommand_Run_UntouchedPackage_ExitsZero
                   - VerifyCommand_Run_SbomOption_ComparesWithFile
 
               - id: SbomMarkTool-VerifyCommand-InvalidInput
                 title: >-
                   The VerifyCommand class shall fail with exit code 1 and the code of the reason when the package is
-                  missing, not a package, without an SBOM, or the SBOM file is missing, and reject a call without
-                  exactly one package.
+                  missing, not a package or without an SBOM, or the SBOM file is missing.
                 justification: |
                   A verification that cannot run must never look like a verification that passed.
+                tests:
+                  - VerifyCommand_Run_InvalidInput_ExitsOneWithCode
+
+              - id: SbomMarkTool-VerifyCommand-Arguments
+                title: >-
+                  The VerifyCommand class shall reject a call without exactly one package.
+                justification: |
+                  A wrong call must fail loudly instead of verifying something else.
                 tests:
                   - VerifyCommand_Run_InvalidInput_ExitsOneWithCode
