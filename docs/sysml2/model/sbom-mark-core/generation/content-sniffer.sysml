@@ -6,7 +6,7 @@ package SbomMarkCore_ContentSniffer {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/ContentSniffer.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/ContentSnifferTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/content-sniffer.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/content-sniffer.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/content-sniffer.yaml");

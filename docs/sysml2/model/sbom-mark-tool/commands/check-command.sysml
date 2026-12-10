@@ -1,5 +1,10 @@
 package SbomMarkTool_CheckCommand {
     private import SoftwareItemMetadata::*;
+    private import SbomMarkCore_MarkdownText::*;
+    private import SbomMarkCore_SbomDiagnostic::*;
+    private import SbomMarkCore_SbomDocument::*;
+    private import SbomMarkTool_Context::*;
+    private import SbomMarkTool_PathHelpers::*;
 
     part def CheckCommand {
         doc /* The check command: checks an SBOM against conformance profiles and a license policy, prints the findings and exits with 1 on findings at or above --fail-on. */
@@ -12,4 +17,17 @@ package SbomMarkTool_CheckCommand {
             requirementFiles = ("docs/reqstream/sbom-mark-tool/commands/check-command.yaml");
         }
     }
+
+    // Reads the options and writes the output and the diagnostics
+    dependency CheckCommand to Context;
+
+    // Creates the folder of the report file
+    dependency CheckCommand to PathHelpers;
+
+    // Loads the SBOM and checks it through the public API
+    dependency CheckCommand to SbomDocument;
+    dependency CheckCommand to SbomDiagnostic;
+
+    // Writes the check report as inert Markdown; the tool compiles the source file of this unit
+    dependency CheckCommand to MarkdownText;
 }

@@ -16,17 +16,17 @@ package SbomMarkCore {
      * SbomMarkCore is the core library (package DemaConsulting.SbomMark): the engine that SbomMarkMsbuild and
      * SbomMarkTool share, and that other tools can embed. It exposes capabilities through a minimal public API
      * and is organized into eight subsystems (Api, Model, Formats, Generation, Decoration, Packaging,
-     * Conformance, and Reporting). Api, Model, Formats, Generation, Reporting and the embedding unit of
-     * Packaging are implemented (documents, formats, generation of the SBOM of a NuGet package, the Markdown
-     * dependency report and notices, and embedding into a package); the others are designed for later pull requests. The scaffold's placeholder SbomMarkLibrary unit stays until the
-     * core library implementation replaces it.
+     * Conformance, and Reporting), all implemented, and one top-level unit, SbomMarkLibrary, which reports the
+     * version of the library. It reads and writes CycloneDX and SPDX documents, generates the SBOM of a NuGet
+     * package or of a folder, decorates and checks documents, embeds, verifies and extracts SBOMs of a package, and
+     * renders the dependency report and notices. Its runtime OTS items are YamlDotNet, Polyfill and FileScope.
      */
 
     part def SbomMarkCoreSystem {
         doc /* The SbomMarkCore system as a whole. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/CorpusModels.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/TestSupport.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingSystemTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/CorpusModels.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/TestSupport.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/OfficialSchemas.cs", "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationSystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingSystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingVerifyExtractSystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs");
             designFiles = ("docs/design/sbom-mark-core.md");
             verificationFiles = ("docs/verification/sbom-mark-core.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core.yaml");
