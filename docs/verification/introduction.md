@@ -18,8 +18,30 @@ This document covers the verification design for the following software items:
 
 **Local items:**
 
-- **SbomMarkCore** — system and unit verification:
+- **SbomMarkCore** — system, subsystem, and unit verification:
   - **SbomMarkLibrary** — placeholder public type reporting the library version
+  - **Api** subsystem
+    - **SbomDocument** — loading, read-only view and saving of SBOMs
+    - **ComponentInfo** — read-only view of a component
+    - **SbomDiagnostic** — coded diagnostics, `SbomException` and the diagnostic catalog
+  - **Model** subsystem
+    - **SbomModel** — neutral SBOM model and its data types
+    - **ContentHashes** — content hashes and payload file hashes
+    - **LicenseExpression** — license values and SPDX license expressions
+    - **SpdxLicenseList** — embedded SPDX License List identifiers
+    - **PackageUrl** — package URL parsing and canonical rendering
+    - **SbomIdentity** — serial numbers and document namespaces
+    - **ModelOrdering** — canonical ordering
+  - **Formats** subsystem
+    - **FormatDetector** — format detection from the content
+    - **FormatRegistry** — the format adapters and their registry
+    - **CycloneDxWriter** — CycloneDX 1.6 writer
+    - **CycloneDxReader** — CycloneDX 1.4 to 1.6 reader
+    - **SpdxWriter** — SPDX 2.3 writer
+    - **SpdxReader** — SPDX 2.2 and 2.3 reader
+    - **JsonOutput** — deterministic JSON bytes
+    - **CycloneDxJsonModel** — SbomMark's own CycloneDX JSON data types
+    - **SpdxJsonModel** — SbomMark's own SPDX JSON data types
 - **SbomMarkMsbuild** — system and unit verification:
   - **SbomMarkTask** — MSBuild task run during `dotnet pack`
 - **SbomMarkTool** — system, subsystem, and unit verification:
@@ -39,12 +61,17 @@ This document covers the verification design for the following software items:
 - **FileAssert** — document assertion tool
 - **HelpCards** — built-in help library
 - **LintMark** — Markdown lint and auto-fix tool
+- **NJsonSchema** — JSON Schema engine that validates the written SBOMs in process against the official schemas
 - **Pandoc** — Markdown-to-HTML conversion tool
+- **Polyfill** — source-only language support for the `netstandard2.0` build
+- **PythonJsonSchema** — the Python `jsonschema` package, which applies the official CycloneDX 1.6 schema
 - **ReqStream** — requirements traceability tool
 - **ReviewMark** — file review enforcement tool
 - **SarifMark** — SARIF report conversion tool
+- **Sbomqs** — SBOM quality scoring tool, a downstream consumer of the CycloneDX output
 - **SonarMark** — SonarCloud quality report tool
 - **SonarScanner** — SonarCloud static-analysis submission tool
+- **SpdxTools** — SPDX validator (`pyspdxtools`)
 - **SysML2Tools** — architecture model validation and diagram rendering tool
 - **TestResults** — test-results serialization library
 - **TextLint** — spell-checking tool
@@ -52,6 +79,22 @@ This document covers the verification design for the following software items:
 - **WeasyPrint** — HTML-to-PDF conversion tool
 - **xUnit** — unit-testing framework
 - **YamlLint** — YAML lint and auto-fix tool
+
+The runtime OTS library of the core library (Polyfill) is verified by the
+integration tests in `test/OtsSoftwareTests/`, including a `net481` leg on Windows; those of the tool (HelpCards and
+TestResults) by the tests of the tool. The SBOM validators (SpdxTools, PythonJsonSchema and Sbomqs) are verified by
+the evidence of their CI run: FileAssert checks the logs that `build.ps1 -Validators` writes, including the rejection
+of negative controls. NJsonSchema is verified by the core library schema system tests that use it, which contain
+negative controls, on every target framework.
+
+The licenses of the package dependencies (`Quality-DependencyLicenses`) are verified by the `licenses` check of
+`lint.ps1`, which runs in the CI merge gate. It reads the license metadata of the restored packages: every package
+that the core library, the tool and the MSBuild extension bring to their consumers must be under an allow-listed
+license (MIT, Apache-2.0, BSD-2-Clause or BSD-3-Clause, or a reviewed Microsoft license URL), and no project may use a
+package with a license file (custom license terms) outside the reviewed build-only exceptions. Its built-in negative
+controls (an end-user license agreement package and a GPL package) must be rejected on every run. FileAssert (test
+`SbomMark_DependencyLicenses_AllowListed`) checks the log `artifacts/licenses/dependency-licenses.log` that the check
+writes.
 
 The following topics are out of scope:
 
@@ -67,10 +110,14 @@ The test folder structure mirrors the source subsystem breakdown:
 
 ```text
 test/
-├── DemaConsulting.SbomMark.Tests/            — SbomMarkCore unit tests
+├── DemaConsulting.SbomMark.Tests/                 — SbomMarkCore system, subsystem and unit tests
+│   ├── Api/, Model/, Formats/                     — subsystem and unit tests, one folder per subsystem
+│   ├── Corpus/                                    — corpus models and shared test support
+│   └── Fixtures/                                  — foreign, unsupported and golden SBOM files
 ├── DemaConsulting.SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)
 ├── DemaConsulting.SbomMark.MSBuild.Tests/         — SbomMarkMsbuild unit tests
-└── DemaConsulting.SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests
+├── DemaConsulting.SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests
+└── OtsSoftwareTests/                              — integration tests of the runtime OTS items of SbomMarkCore
 ```
 
 ## Companion Artifact Structure
@@ -82,13 +129,16 @@ In-house items have corresponding artifacts in parallel directory trees:
 - Verification design: `docs/verification/{system}/.../{item}.md` (kebab-case)
 - Source code: `src/{Project}/.../{Item}.cs` (PascalCase for C#), where `{Project}` is `DemaConsulting.SbomMark`
   (SbomMarkCore), `DemaConsulting.SbomMark.MSBuild` (SbomMarkMsbuild), or `DemaConsulting.SbomMark.Tool` (SbomMarkTool)
-- Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
+- Tests: `test/{Project}.Tests/.../{Item}Tests.cs` (PascalCase for C#); system tests in `IntegrationTests.cs` and
+  subsystem tests in `{Subsystem}/{Subsystem}SubsystemTests.cs`
 
 OTS items have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` (kebab-case)
-- OTS tools use the same paths under an `ots/tools/` subfolder
+- Tests of the runtime OTS items of SbomMarkCore: `test/OtsSoftwareTests/{Item}Tests.cs`
+- OTS tools use the same paths under an `ots/tools/` subfolder; their evidence is the FileAssert tests in
+  `.fileassert.yaml` or their own self-validation
 
 Review-sets: defined in `.reviewmark.yaml`
 

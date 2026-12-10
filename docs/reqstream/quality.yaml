@@ -133,3 +133,35 @@ sections:
           - SbomMark-OTS-LintMark-Lint
           - SbomMark-OTS-LintMark-Fix
           - SbomMark-OTS-TextLint-SpellCheck
+
+      - id: Quality-SbomValidation
+        title: >-
+          The repository shall validate the SBOMs that SbomMark generates with independent validators and a
+          downstream consumer.
+        tags: [quality]
+        justification: |
+          SBOMs that pass only the checks of the library that wrote them can still be rejected by recipients. An
+          independent SPDX validator, independent engines applying the official CycloneDX and SPDX schemas (in process
+          on every target framework, and in CI), and a downstream consumer of the CycloneDX output give evidence that
+          recipients can use the documents. This grouping requirement links the OTS requirements of these tools to the
+          quality root so they participate in orphan detection.
+        children:
+          - SbomMark-OTS-SpdxTools-Validate
+          - SbomMark-OTS-PythonJsonSchema-Validate
+          - SbomMark-OTS-NJsonSchema-Validate
+          - SbomMark-OTS-Sbomqs-Consume
+      - id: Quality-DependencyLicenses
+        title: >-
+          Every CI run shall fail when a package that the SbomMark packages bring to their consumers is not under an
+          allow-listed license, or when any project uses a package under custom license terms outside the reviewed
+          build-only exceptions.
+        tags: [quality]
+        justification: |
+          SbomMark packages are redistributed and restored by their consumers, so every runtime dependency must be
+          under a permissive license that places no obligation on DEMA Consulting or the consumers beyond attribution.
+          A dependency moving to an end-user license agreement or a fee agreement (as the json-everything packages did,
+          decision D29) must stop the merge rather than ship unnoticed. The check reads the license metadata of the
+          restored packages, evaluates built-in negative controls (an end-user license agreement package and a GPL
+          package) on every run, and writes a log that is the evidence of the run.
+        tests:
+          - SbomMark_DependencyLicenses_AllowListed

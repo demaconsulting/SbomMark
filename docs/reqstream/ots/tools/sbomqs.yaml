@@ -1,0 +1,20 @@
+---
+# sbomqs OTS Software Requirements
+#
+# Requirements for the sbomqs tool, which consumes the CycloneDX documents that SbomMark generates and scores them
+# as a downstream consumer would. The tool never ships. Evidence: the FileAssert test Sbomqs_Corpus_Consumed over the
+# log of 'build.ps1 -Validators' in the Ubuntu build job.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: Sbomqs Requirements
+        requirements:
+          - id: SbomMark-OTS-Sbomqs-Consume
+            title: sbomqs shall read the CycloneDX documents that SbomMark generates and report their quality score.
+            justification: |
+              A document that is valid against the schema can still be unusable by downstream tools. A consumer run
+              shows that bundled components and completeness statements are visible to them.
+            tags: [ots]
+            tests:
+              - Sbomqs_Corpus_Consumed

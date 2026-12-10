@@ -1,0 +1,114 @@
+### SpdxWriter
+
+#### Verification Approach
+
+`SpdxWriter` is verified with unit tests defined in `SpdxWriterTests.cs`. The tests build internal models with the
+shared test corpus `CorpusModels` (`FullPackage`, `EveryDropKind` and `Minimal`) or construct small loaded models
+directly to exercise `AssignIds`. The helper `FormatsTestSupport.WriteSpdx` canonicalizes the model, calls `Write` with
+a fixed identity and parses the output; the JSON helpers of the corpus `TestSupport` class find packages, files and
+relationships. `VerificationCode` is used as the oracle for the package verification code. The real Model types and
+SbomMark's own SPDX JSON types are used; no mocking or test doubles are required. Checking the output with the official
+SPDX validator is outside the scope of these unit tests. The shared helpers of `FormatShared.cs` that the unit uses
+(`PropertyNames` and `FormatText`) are verified through these unit tests: for example
+`SpdxWriter_Write_Package_SupplierLicensesRefsAndPurpose` checks the license provenance comment, and
+`SpdxWriter_Write_UnsupportedHash_WarnsSbm2009` the report of unmapped data.
+
+#### Test Environment
+
+N/A - standard test environment.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- The document is SPDX 2.3 with `SPDXRef-DOCUMENT`, the given namespace, the derived name, the creators, the
+  whole-second timestamp, the lifecycle and context comment and the `major.minor` license list version.
+- The subject is described by a `DESCRIBES` relationship, and `documentDescribes` is not written.
+- Packages carry the supplier and originator actors, the licenses with the provenance comment, the purl reference, the
+  purpose, the download location, the file name and the BSI comment lines.
+- Generated SPDXIDs combine the name, the version and a hash of the key; loaded SPDX keys are kept verbatim; colliding
+  ids, including the reserved document id, get unique suffixes.
+- A package with files is analyzed, lists its files and has the correct verification code; a package without files is
+  not analyzed and has no verification code or file list.
+- Files carry the `./` path, three checksums, their types and NOASSERTION defaults.
+- The scopes map to `DEPENDS_ON`, `DEV_DEPENDENCY_OF` and `BUILD_TOOL_OF`, contained components to `CONTAINS`, and
+  completeness to `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION`.
+- A used license reference gets an extracted-licensing entry with its actual text.
+- SBM2009, SBM2010, SBM2011, SBM2012 and SBM2018 are reported for the corresponding drops.
+
+#### Test Scenarios
+
+**SpdxWriter_Write_Document_NamespaceCreatorsAndWholeSecondTimestamp**: The full package model with a timestamp that
+has 750 milliseconds is written; `spdxVersion` is `SPDX-2.3`, the SPDXID is `SPDXRef-DOCUMENT`, the namespace is the
+given one, the name is `DemaConsulting.Sample 1.2.3`, `created` is `2026-12-01T12:00:00Z`, the creators are the
+organization with its email and `Tool: SbomMark-0.0.0`, the comment holds the lifecycle and context lines, and the
+license list version has two components. This scenario is tested by
+`SpdxWriter_Write_Document_NamespaceCreatorsAndWholeSecondTimestamp`.
+
+**SpdxWriter_Write_DescribedSubject_DescribesWithoutDocumentDescribes**: The full package model is written; exactly one
+`DESCRIBES` relationship leads from the document to the subject package, and `documentDescribes` is absent. This
+scenario is tested by `SpdxWriter_Write_DescribedSubject_DescribesWithoutDocumentDescribes`.
+
+**SpdxWriter_Write_Package_SupplierLicensesRefsAndPurpose**: The full package model is written; the subject has the
+supplier and originator `Organization: DEMA Consulting`, the concluded license `MIT` with
+`sbommark:licenseProvenance=first-party` in the license comments, the purpose `LIBRARY`, the package file name and the
+comment line `bsi:component:archive=archive`; `YamlDotNet` has the declared license `MIT OR Apache-2.0`, the concluded
+license `NOASSERTION`, a NuGet download location and one `PACKAGE-MANAGER` purl reference. This scenario is tested by
+`SpdxWriter_Write_Package_SupplierLicensesRefsAndPurpose`.
+
+**SpdxWriter_AssignIds_GeneratedAndLoaded_DerivedOrVerbatim**: SPDXIDs are assigned for the minimal generated model
+and for a loaded SPDX model with the key `SPDXRef-Package-Kept`; the generated id matches
+`SPDXRef-Package-Demo.Minimal-1.0.0-` followed by eight lowercase hexadecimal digits, and the loaded key is kept
+verbatim. This scenario is tested by `SpdxWriter_AssignIds_GeneratedAndLoaded_DerivedOrVerbatim`.
+
+**SpdxWriter_AssignIds_CollidingIds_Suffixed**: SPDXIDs are assigned for a loaded SPDX model with a component keyed
+`SPDXRef-DOCUMENT` and a file keyed `SPDXRef-DOCUMENT-2`; the component gets `SPDXRef-DOCUMENT-2`, the file gets
+`SPDXRef-DOCUMENT-2-2`, and every id is unique. This scenario is tested by
+`SpdxWriter_AssignIds_CollidingIds_Suffixed`.
+
+**SpdxWriter_Write_PackageWithFiles_FilesAnalyzedWithVerificationCode**: The full package model is written; the subject
+has `filesAnalyzed` true, three `hasFiles` entries, and a verification code equal to `VerificationCode` over the SHA-1
+checksums of those files. This scenario is tested by
+`SpdxWriter_Write_PackageWithFiles_FilesAnalyzedWithVerificationCode`.
+
+**SpdxWriter_Write_PackageWithoutFiles_NoVerificationCode**: The full package model is written; `YamlDotNet` has
+`filesAnalyzed` false and neither a verification code nor `hasFiles`. This scenario is tested by
+`SpdxWriter_Write_PackageWithoutFiles_NoVerificationCode`.
+
+**SpdxWriter_Write_Files_PathChecksumsAndTypes**: The full package model is written; the file `./README.md` has the
+SHA1, SHA256 and SHA512 checksums, the file type `TEXT` and the concluded license `NOASSERTION`. This scenario is
+tested by `SpdxWriter_Write_Files_PathChecksumsAndTypes`.
+
+**SpdxWriter_Write_Scopes_DependsOnDevDependencyAndBuildTool**: The full package model is written; there is exactly
+one `DEPENDS_ON` from the subject to `YamlDotNet`, one `DEV_DEPENDENCY_OF` from `xunit.v3` to the subject, one
+`BUILD_TOOL_OF` from `Microsoft.SourceLink.GitHub` to the subject, and one `CONTAINS` from the subject to
+`Bundled.Tool`. This scenario is tested by `SpdxWriter_Write_Scopes_DependsOnDevDependencyAndBuildTool`.
+
+**SpdxWriter_Write_Completeness_NoneAndNoAssertion**: The full package model is written; the known-empty `YamlDotNet`
+has `DEPENDS_ON NONE`, the unknown `xunit.v3` and the incomplete `Bundled.Tool` have `DEPENDS_ON NOASSERTION`, and the
+subject, which has dependencies, has no `DEPENDS_ON NONE`. This scenario is tested by
+`SpdxWriter_Write_Completeness_NoneAndNoAssertion`.
+
+**SpdxWriter_Write_LicenseRef_ExtractedTextWritten**: The full package model is written; the single extracted-licensing
+entry has the id `LicenseRef-Bundled-Tool`, the name `Bundled Tool License` and the license text of the model. This
+scenario is tested by `SpdxWriter_Write_LicenseRef_ExtractedTextWritten`.
+
+**SpdxWriter_Write_ExtraOriginators_WarnsSbm2010**: The every-drop model is written; exactly one SBM2010 warning names
+`pkg:nuget/other.package@1.0.0`. This scenario is tested by `SpdxWriter_Write_ExtraOriginators_WarnsSbm2010`.
+
+**SpdxWriter_Write_FileWithoutSha1_WarnsSbm2011AndSbm2012**: The every-drop model, which has the file
+`lib/no-sha1.dll` without SHA-1, is written; one SBM2011 warning names the file, one SBM2012 warning names its
+container `pkg:nuget/platform.package@1.0.0`, the file is absent from `files`, and `Platform.Package` has
+`filesAnalyzed` false. This scenario is tested by `SpdxWriter_Write_FileWithoutSha1_WarnsSbm2011AndSbm2012`.
+
+**SpdxWriter_Write_PlatformKind_WarnsSbm2018Other**: The every-drop model is written; `Platform.Package` has the
+purpose `OTHER`, the comment line `sbommark:kind=platform`, and one SBM2018 warning is reported. This scenario is tested
+by `SpdxWriter_Write_PlatformKind_WarnsSbm2018Other`.
+
+**SpdxWriter_Write_UnsupportedHash_WarnsSbm2009**: The every-drop model, whose unmapped counts hold one hash algorithm
+outside the neutral set, is written; exactly one SBM2009 warning reports `hash algorithms (1 occurrence(s))`. This
+scenario is tested by `SpdxWriter_Write_UnsupportedHash_WarnsSbm2009`.
+
+**SpdxWriter_Write_EveryHashAlgorithm_SpecificationSpelling**: The minimal model's subject gets a hash of every neutral
+algorithm and is written; the checksum algorithms are `MD5`, `SHA1`, `SHA256`, `SHA384`, `SHA512`, `SHA3-256`,
+`SHA3-384`, `SHA3-512`, `BLAKE2b-256`, `BLAKE2b-384`, `BLAKE2b-512` and `BLAKE3`, in that order. This scenario is tested
+by `SpdxWriter_Write_EveryHashAlgorithm_SpecificationSpelling`.

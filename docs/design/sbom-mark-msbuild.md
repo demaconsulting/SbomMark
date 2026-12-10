@@ -9,7 +9,7 @@ NuGet package. It is a single-unit system: `SbomMarkTask`, an MSBuild `ToolTask`
 produced the package and runs the bundled `sbommark` tool **out of process**. The tool uses SbomMarkCore through its
 public API, so the extension and the tool share one engine.
 
-Running out of process is deliberate. Loading System.Text.Json, JsonSchema.Net, protobuf-net and YamlDotNet into the
+Running out of process is deliberate. Loading System.Text.Json and YamlDotNet into the
 .NET Framework MSBuild of Visual Studio is the version conflict to avoid (Microsoft ships separate `net472` binaries of
 its own SBOM task for the same reason). The task assembly therefore targets `netstandard2.0`, references only the
 MSBuild assemblies, and starts the tool with `dotnet`; the tool targets `net10.0`.

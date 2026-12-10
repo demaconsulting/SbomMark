@@ -1,0 +1,52 @@
+---
+# Software Unit Requirements for the SbomDocument Unit
+#
+# The SbomDocument class is the public SBOM document: it loads CycloneDX and SPDX, exposes the read-only view, and saves
+# either format.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Api Subsystem Requirements
+        sections:
+          - title: SbomDocument Unit Requirements
+            requirements:
+              - id: SbomMarkCore-SbomDocument-Load
+                title: >-
+                  The SbomDocument class shall load an SBOM from a file path or a stream, detecting the format from the
+                  content, and shall reject a missing file, content that is not JSON, and JSON that is not a usable SBOM
+                  with coded errors.
+                justification: |
+                  Callers hold SBOMs on disk and in memory, and need a coded reason when a file cannot be loaded.
+                tests:
+                  - SbomDocument_Load_CycloneDxStream_ReturnsDocument
+                  - SbomDocument_Load_MissingFile_ThrowsSbm1001
+                  - SbomDocument_Load_NotJson_ThrowsSbm1002
+                  - SbomDocument_Load_SchemaMismatch_ThrowsSbm1003
+                  - SbomDocument_LoadDiagnostics_InvalidLicense_Reported
+
+              - id: SbomMarkCore-SbomDocument-Save
+                title: >-
+                  The SbomDocument class shall save the document as CycloneDX 1.6 or SPDX 2.3 to a file path or a
+                  stream, returning the coded diagnostics of the save, including an information diagnostic when an older
+                  source version is written as the current version.
+                justification: |
+                  The save is where data the target format cannot carry is dropped, so the diagnostics are returned to
+                  the caller, and an upgrade of the source version is made visible.
+                tests:
+                  - SbomDocument_Save_SpdxToStream_WritesSpdx23
+                  - SbomDocument_Save_ToPath_CreatesFile
+                  - SbomDocument_Save_UndefinedFormat_ThrowsArgumentOutOfRange
+                  - SbomDocument_Save_OlderSourceVersion_UpgradeInformation
+                  - SbomDocument_Save_SpdxCreatorsZetaThenAlpha_ZetaIsCycloneDxManufacturer
+
+              - id: SbomMarkCore-SbomDocument-View
+                title: >-
+                  The SbomDocument class shall expose the source format and version (none for a generated document), the
+                  timestamp, the authors, the subject and every component of the document.
+                justification: |
+                  These are the document-level NTIA minimum elements that callers read without a format library.
+                tests:
+                  - SbomDocument_Components_LoadedDocument_ListsEveryComponent
+                  - SbomDocument_Authors_LoadedSpdx_ListsCreators
+                  - SbomDocument_Format_GeneratedDocument_IsNull

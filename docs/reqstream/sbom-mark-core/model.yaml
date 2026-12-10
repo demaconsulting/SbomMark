@@ -1,0 +1,94 @@
+---
+# Model Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the SbomMarkCore Model subsystem: the format-neutral SBOM document model, its license
+#   expressions, identifiers, identity and canonical order
+# - Subsystem requirements describe the externally visible behavior of the subsystem; its units have their own files
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Model Subsystem Requirements
+        requirements:
+          - id: SbomMarkCore-Model-RelationshipSet
+            title: >-
+              The Model subsystem shall represent describes, contains and depends-on relationships, with the scopes
+              runtime, development and build for dependencies.
+            justification: |
+              Both output formats express these relationships, and the scopes let the generator distinguish shipped
+              dependencies from build tools (decision D6, see the Design Decisions document).
+            children:
+              - SbomMarkCore-SbomModel-Elements
+              - SbomMarkCore-SbomModel-Invariants
+            tests:
+              - ModelSubsystem_DependsOn_EachScope_HeldThroughCanonicalization
+
+          - id: SbomMarkCore-Model-Completeness
+            title: >-
+              The Model subsystem shall represent dependency completeness and content completeness (complete,
+              incomplete or unknown) per component.
+            justification: |
+              BSI requires the completeness of dependencies to be indicated, and NTIA requires known unknowns. The
+              rule follows decision D20 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-SbomModel-Elements
+            tests:
+              - ModelSubsystem_Completeness_KnownEmptyAndUnknown_HeldDistinctly
+
+          - id: SbomMarkCore-Model-BsiAttributes
+            title: >-
+              The Model subsystem shall represent the creator and manufacturer contact (URL and email), the file name,
+              the executable, archive and structured classification, the deployable reference with hashes, the source
+              repository, and the license provenance.
+            justification: |
+              These are the BSI TR-03183-2 v2.1.0 attributes that the writers must be able to emit. The rule follows
+              decision D22 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-SbomModel-Elements
+              - SbomMarkCore-ContentHashes-Compute
+              - SbomMarkCore-ContentHashes-Validate
+            tests:
+              - ModelSubsystem_BsiAttributes_AllSet_HeldThroughCanonicalization
+
+          - id: SbomMarkCore-Model-CanonicalOrder
+            title: >-
+              The Model subsystem shall order everything canonically (ordinal and culture-independent).
+            justification: |
+              Byte-identical output on every operating system requires an order that does not depend on the input
+              order or on the culture of the machine.
+            children:
+              - SbomMarkCore-ModelOrdering-Canonical
+            tests:
+              - ModelSubsystem_Order_ShuffledInput_SameOutput
+              - ModelSubsystem_Order_TurkishCulture_SameOutput
+
+          - id: SbomMarkCore-Model-LicenseExpressions
+            title: >-
+              The Model subsystem shall hold, parse and validate SPDX license expressions against an embedded license
+              list, and shall distinguish `NOASSERTION` from `NONE`.
+            justification: |
+              Both formats carry SPDX license expressions, an invalid expression makes the SBOM invalid, and the two
+              values mean different things ("no determination was made" versus "there is no license").
+            children:
+              - SbomMarkCore-LicenseExpression-Parse
+              - SbomMarkCore-LicenseExpression-Canonical
+              - SbomMarkCore-LicenseExpression-SpecialValues
+              - SbomMarkCore-SpdxLicenseList-Lookup
+            tests:
+              - ModelSubsystem_License_InvalidExpression_Rejected
+              - ModelSubsystem_License_NoAssertionAndNone_Distinct
+
+          - id: SbomMarkCore-Model-UniqueIdentifiers
+            title: >-
+              The Model subsystem shall keep element keys unique, deduplicate NuGet ids case-insensitively, and
+              canonicalize package URLs per type.
+            justification: |
+              NuGet ids are case-insensitive, and duplicate or inconsistently cased identifiers produce duplicate
+              components and broken references. The rule follows decision D27 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-PackageUrl-Canonicalize
+              - SbomMarkCore-ModelOrdering-Deduplicate
+            tests:
+              - ModelSubsystem_Canonicalize_NuGetIdCaseVariants_OneComponent
+              - ModelSubsystem_Purl_GithubMixedCase_Lowercased

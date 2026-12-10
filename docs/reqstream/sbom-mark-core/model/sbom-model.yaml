@@ -1,0 +1,38 @@
+---
+# Software Unit Requirements for the SbomModel Unit
+#
+# The SbomModel unit is the root of the neutral SBOM model and its element types.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Model Subsystem Requirements
+        sections:
+          - title: SbomModel Unit Requirements
+            requirements:
+              - id: SbomMarkCore-SbomModel-Elements
+                title: >-
+                  The SbomModel unit shall hold the origin and identity of the document, its creation information, the
+                  described elements with the subject first, the components with their BSI attributes, licenses and
+                  completeness, the files, the contains and depends-on relationships with scopes, the extracted
+                  licenses, and the counts of source data that the model cannot represent.
+                justification: |
+                  Both writers produce their format from this one content, so it must hold every element that either
+                  format carries.
+                tests:
+                  - SbomModel_Subject_FirstDescribedComponent_Returned
+                  - SbomModel_CountUnmapped_RepeatedCategory_Accumulates
+                  - SbomModel_Validate_ValidModel_NoProblems
+
+              - id: SbomMarkCore-SbomModel-Invariants
+                title: >-
+                  The SbomModel unit shall report the violations of its invariants: references that do not resolve,
+                  depends-on relationships that touch a file, contains relationships that start at a file, keys shared
+                  by a component and a file, and concluded license expressions without a recorded basis.
+                justification: |
+                  The writers rely on a valid model, and the invariants follow decisions D20, D23 and D27 (see the
+                  Design Decisions document).
+                tests:
+                  - SbomModel_Relationship_DependsOnFile_Rejected
+                  - SbomModel_Validate_DanglingReference_Reported
+                  - SbomModel_ConcludedLicense_WithoutProvenance_Rejected

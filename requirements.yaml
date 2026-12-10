@@ -10,6 +10,28 @@ includes:
   - docs/reqstream/quality.yaml
   - docs/reqstream/sbom-mark-core.yaml
   - docs/reqstream/sbom-mark-core/sbom-mark-library.yaml
+  - docs/reqstream/sbom-mark-core/api.yaml
+  - docs/reqstream/sbom-mark-core/api/sbom-document.yaml
+  - docs/reqstream/sbom-mark-core/api/component-info.yaml
+  - docs/reqstream/sbom-mark-core/api/sbom-diagnostic.yaml
+  - docs/reqstream/sbom-mark-core/model.yaml
+  - docs/reqstream/sbom-mark-core/model/sbom-model.yaml
+  - docs/reqstream/sbom-mark-core/model/content-hashes.yaml
+  - docs/reqstream/sbom-mark-core/model/license-expression.yaml
+  - docs/reqstream/sbom-mark-core/model/spdx-license-list.yaml
+  - docs/reqstream/sbom-mark-core/model/package-url.yaml
+  - docs/reqstream/sbom-mark-core/model/sbom-identity.yaml
+  - docs/reqstream/sbom-mark-core/model/model-ordering.yaml
+  - docs/reqstream/sbom-mark-core/formats.yaml
+  - docs/reqstream/sbom-mark-core/formats/format-detector.yaml
+  - docs/reqstream/sbom-mark-core/formats/format-registry.yaml
+  - docs/reqstream/sbom-mark-core/formats/cyclone-dx-writer.yaml
+  - docs/reqstream/sbom-mark-core/formats/cyclone-dx-reader.yaml
+  - docs/reqstream/sbom-mark-core/formats/spdx-writer.yaml
+  - docs/reqstream/sbom-mark-core/formats/spdx-reader.yaml
+  - docs/reqstream/sbom-mark-core/formats/json-output.yaml
+  - docs/reqstream/sbom-mark-core/formats/cyclone-dx-json-model.yaml
+  - docs/reqstream/sbom-mark-core/formats/spdx-json-model.yaml
   - docs/reqstream/sbom-mark-msbuild.yaml
   - docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml
   - docs/reqstream/sbom-mark-tool.yaml
@@ -22,6 +44,7 @@ includes:
   - docs/reqstream/sbom-mark-tool/utilities.yaml
   - docs/reqstream/sbom-mark-tool/utilities/path-helpers.yaml
   - docs/reqstream/sbom-mark-tool/platform-requirements.yaml
+  - docs/reqstream/ots/polyfill.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/tools/xunit.yaml
@@ -40,3 +63,7 @@ includes:
   - docs/reqstream/ots/tools/lintmark.yaml
   - docs/reqstream/ots/tools/canvasnet.yaml
   - docs/reqstream/ots/tools/sonarscanner.yaml
+  - docs/reqstream/ots/tools/spdx-tools.yaml
+  - docs/reqstream/ots/tools/sbomqs.yaml
+  - docs/reqstream/ots/tools/python-jsonschema.yaml
+  - docs/reqstream/ots/tools/njsonschema.yaml

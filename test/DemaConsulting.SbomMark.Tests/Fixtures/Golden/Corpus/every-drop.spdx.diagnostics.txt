@@ -1,0 +1,7 @@
+save SBM2001 Warning Relationship types that the model cannot represent were dropped: relationship types (3 occurrence(s))
+save SBM2006 Warning Source data that the model does not carry was dropped: annotations (2 occurrence(s))
+save SBM2009 Warning Hash algorithms that the target format does not support were dropped: hash algorithms (1 occurrence(s))
+save SBM2010 Warning Extra originators were dropped; SPDX holds one originator: 1 occurrence(s), for example pkg:nuget/other.package@1.0.0
+save SBM2011 Warning Files without a SHA-1 hash were dropped; SPDX requires one: 1 occurrence(s), for example lib/no-sha1.dll
+save SBM2012 Warning Packages were written with filesAnalyzed false; their file containment is not written: 1 occurrence(s), for example pkg:nuget/platform.package@1.0.0
+save SBM2018 Warning Component kinds that SPDX cannot represent were written as primaryPackagePurpose OTHER: 1 occurrence(s), for example pkg:nuget/platform.package@1.0.0

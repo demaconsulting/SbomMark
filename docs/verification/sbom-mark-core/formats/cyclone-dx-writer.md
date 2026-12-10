@@ -1,0 +1,121 @@
+### CycloneDxWriter
+
+#### Verification Approach
+
+`CycloneDxWriter` is verified with unit tests defined in `CycloneDxWriterTests.cs`. The tests build internal models with
+the shared test corpus `CorpusModels` (`FullPackage`, a BSI-attributed package with nested files, a bundled component,
+the three dependency scopes and every completeness state; `EveryDropKind`, a model that holds every kind of data a
+writer must drop; and `Minimal` with added packages). The helper `FormatsTestSupport.WriteCycloneDx` canonicalizes the
+model, calls `Write` with a fixed identity, so that the tests do not depend on the identity derivation, and parses the
+output; the JSON helpers of the corpus `TestSupport` class find components, properties and array entries. The real Model
+types and SbomMark's own CycloneDX JSON types are used; no mocking or test doubles are required. The shared helpers of
+`FormatShared.cs` that the unit uses (`PropertyNames` and `FormatText`) are verified through these unit tests: for
+example `CycloneDxWriter_Write_File_NestedWithContainerVersionAndBsiProperties` checks the property literals,
+`CycloneDxWriter_Write_Licenses_AcknowledgedEntriesAndLicenseRefText` the license provenance text, and
+`CycloneDxWriter_Write_UnmappedSourceData_WarnsSbm2006` the report of unmapped data.
+
+#### Test Environment
+
+N/A - standard test environment.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- The document is CycloneDX 1.6 with the given serial number, the whole-second timestamp, the lifecycle, the tools,
+  the creator organization, the generation context and the subject with its supplier.
+- Files are nested in their container with the container's version, supplier and manufacturer, three hashes and the
+  BSI properties, and never at top level when they have a container.
+- Components carry the supplier with its provenance, the hashes and the distribution, source repository and home page
+  references; the archive kind is a library with `sbommark:kind=archive`.
+- Licenses are acknowledged entries, the concluded one with its provenance, and a single license reference keeps its
+  text.
+- A bundled component stays at top level, is a dependency of its container, its container is an assembly, and it
+  carries `sbommark:containedBy`.
+- Runtime dependencies are `required`; build and development dependencies are `excluded` with
+  `sbommark:dependencyScope`.
+- Completeness is written as compositions grouped by aggregate and kind.
+- Each kind of dropped data (SBM2002 to SBM2008, SBM2013 to SBM2015) gives exactly one warning naming the data.
+
+#### Test Scenarios
+
+**CycloneDxWriter_Write_Document_Spec16IdentityTimestampAndCreators**: The full package model is written;
+`specVersion` is `1.6`, `serialNumber` is the given identity, `metadata.timestamp` is `2026-12-01T12:00:00Z`, the
+lifecycle phase is `post-build`, the single tool is an application `SbomMark` `0.0.0`, the manufacturer is
+`DEMA Consulting`, the generation context property is set, and the metadata component and supplier are the subject's.
+This scenario is tested by `CycloneDxWriter_Write_Document_Spec16IdentityTimestampAndCreators`.
+
+**CycloneDxWriter_Write_File_NestedWithContainerVersionAndBsiProperties**: The full package model is written; the
+subject's file `lib/net10.0/DemaConsulting.Sample.dll` is nested in the metadata component as type `file` with the
+version `1.2.3`, `sbommark:versionSource=container`, the supplier `DEMA Consulting`, SHA-1, SHA-256 and SHA-512 hashes,
+`bsi:component:filename` = the leaf name and `bsi:component:executable=executable`; no top-level component is a file.
+This scenario is tested by `CycloneDxWriter_Write_File_NestedWithContainerVersionAndBsiProperties`.
+
+**CycloneDxWriter_Write_Component_SupplierHashesAndReferences**: The full package model is written; `YamlDotNet` has
+its purl, `sbommark:supplierSource=inferred`, one SHA-512 hash and a distribution reference, and the subject has `vcs`
+and `website` references. This scenario is tested by `CycloneDxWriter_Write_Component_SupplierHashesAndReferences`.
+
+**CycloneDxWriter_Write_ArchiveKind_LibraryWithKindProperty**: The minimal model gets a package of the archive kind and
+is written; the component has the type `library` and the property `sbommark:kind=archive`. This scenario is tested by
+`CycloneDxWriter_Write_ArchiveKind_LibraryWithKindProperty`.
+
+**CycloneDxWriter_Write_Licenses_AcknowledgedEntriesAndLicenseRefText**: The full package model is written; the
+subject has two license objects acknowledged `declared` and `concluded`, the concluded one with
+`sbommark:licenseProvenance=first-party`, and `Bundled.Tool` has one license named `LicenseRef-Bundled-Tool` with its
+license text. This scenario is tested by `CycloneDxWriter_Write_Licenses_AcknowledgedEntriesAndLicenseRefText`.
+
+**CycloneDxWriter_Write_BundledComponent_TopLevelDependencyAndAssembly**: The full package model is written;
+`Bundled.Tool` is a top-level component, the subject's dependency entry lists it, an `assemblies` composition lists
+the subject, and `Bundled.Tool` carries `sbommark:containedBy` with the subject key. This scenario is tested by
+`CycloneDxWriter_Write_BundledComponent_TopLevelDependencyAndAssembly`.
+
+**CycloneDxWriter_Write_DependencyScopes_RequiredAndExcluded**: The full package model is written; `YamlDotNet` is
+`required`, `Microsoft.SourceLink.GitHub` is `excluded` with `sbommark:dependencyScope=build`, and `xunit.v3` has
+`sbommark:dependencyScope=development`. This scenario is tested by
+`CycloneDxWriter_Write_DependencyScopes_RequiredAndExcluded`.
+
+**CycloneDxWriter_Write_Completeness_GroupedCompositions**: The full package model is written; `YamlDotNet` is in a
+`complete` dependencies composition, `xunit.v3` in an `unknown` one, `Bundled.Tool` in an `incomplete` dependencies
+composition and a `complete` assemblies composition, and the dependency entry of the known-empty `YamlDotNet` has no
+`dependsOn`. This scenario is tested by `CycloneDxWriter_Write_Completeness_GroupedCompositions`.
+
+**CycloneDxWriter_Write_RelationshipComment_WarnsSbm2002WithCount**: The every-drop model is written; exactly one
+SBM2002 warning reports `1 occurrence(s)`. This scenario is tested by
+`CycloneDxWriter_Write_RelationshipComment_WarnsSbm2002WithCount`.
+
+**CycloneDxWriter_Write_TwoCompoundLicenses_WarnsSbm2003**: The every-drop model, whose subject has two licenses that
+cannot share the licenses array, is written; exactly one SBM2003 warning names `pkg:nuget/demo.drops@3.0.0`. This
+scenario is tested by `CycloneDxWriter_Write_TwoCompoundLicenses_WarnsSbm2003`.
+
+**CycloneDxWriter_Write_LicenseRefInCompound_WarnsSbm2004**: The every-drop model is written; exactly one SBM2004
+warning names the expression with `LicenseRef-Drops`. This scenario is tested by
+`CycloneDxWriter_Write_LicenseRefInCompound_WarnsSbm2004`.
+
+**CycloneDxWriter_Write_ExtraDescribed_WarnsSbm2005**: The every-drop model is written; exactly one SBM2005 warning
+names the extra described element `pkg:nuget/other.package@1.0.0`. This scenario is tested by
+`CycloneDxWriter_Write_ExtraDescribed_WarnsSbm2005`.
+
+**CycloneDxWriter_Write_UnmappedSourceData_WarnsSbm2006**: The every-drop model is written; exactly one SBM2006 warning
+reports `annotations (2 occurrence(s))`. This scenario is tested by
+`CycloneDxWriter_Write_UnmappedSourceData_WarnsSbm2006`.
+
+**CycloneDxWriter_Write_TwoContainers_WarnsSbm2007**: The every-drop model is written; exactly one SBM2007 warning
+names the file `file:lib/shared.dll`, which has two containers. This scenario is tested by
+`CycloneDxWriter_Write_TwoContainers_WarnsSbm2007`.
+
+**CycloneDxWriter_Write_MixedScopes_WarnsSbm2008**: The every-drop model is written; exactly one SBM2008 warning names
+`pkg:nuget/other.package@1.0.0`, which is reached with two scopes. This scenario is tested by
+`CycloneDxWriter_Write_MixedScopes_WarnsSbm2008`.
+
+**CycloneDxWriter_Write_ExtraOrganizations_WarnsSbm2013**: The every-drop model is written; exactly one SBM2013 warning
+names `Second Organization`. This scenario is tested by `CycloneDxWriter_Write_ExtraOrganizations_WarnsSbm2013`.
+
+**CycloneDxWriter_Write_CreationComment_WarnsSbm2014**: The every-drop model is written; exactly one SBM2014 warning
+reports `1 occurrence(s)`. This scenario is tested by `CycloneDxWriter_Write_CreationComment_WarnsSbm2014`.
+
+**CycloneDxWriter_Write_FileKinds_WarnsSbm2015**: The every-drop model is written; exactly one SBM2015 warning names
+the file path `lib/shared.dll`. This scenario is tested by `CycloneDxWriter_Write_FileKinds_WarnsSbm2015`.
+
+**CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling**: The minimal model's subject gets a hash of every
+neutral algorithm and is written; the hash algorithms are `MD5`, `SHA-1`, `SHA-256`, `SHA-384`, `SHA-512`, `SHA3-256`,
+`SHA3-384`, `SHA3-512`, `BLAKE2b-256`, `BLAKE2b-384`, `BLAKE2b-512` and `BLAKE3`, in that order. This scenario is tested
+by `CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling`.

@@ -1,0 +1,472 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using System.Text;
+using System.Text.Json;
+using DemaConsulting.SbomMark.Formats;
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
+using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
+
+namespace DemaConsulting.SbomMark.Tests.Formats;
+
+/// <summary>
+///     Subsystem tests of the Formats subsystem: detection, the two readers, the two writers and the byte
+///     normalization working together on models and documents.
+/// </summary>
+public class FormatsSubsystemTests
+{
+    /// <summary>
+    ///     Proves that files are nested under their container in CycloneDX.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteCycloneDx_FullPackage_NestsFilesUnderContainer()
+    {
+        // Act: write the full package
+        var root = Write(CorpusModels.FullPackage(), FormatFamily.CycloneDx).Root;
+
+        // Assert: the bundled component's file is nested in it, the subject's files in the metadata component
+        var bundled = CdxComponent(root, "pkg:nuget/bundled.tool@2.0.0");
+        Assert.Equal(["tools/bundled/bundled-tool.exe"], Array(bundled, "components").Select(c => Text(c, "name")));
+        Assert.Equal(3, Array(root.GetProperty("metadata").GetProperty("component"), "components").Count());
+    }
+
+    /// <summary>
+    ///     Proves that a bundled component stays at top level with its container's dependency and assembly composition.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteCycloneDx_BundledComponent_TopLevelWithAssembly()
+    {
+        // Act: write the full package
+        var root = Write(CorpusModels.FullPackage(), FormatFamily.CycloneDx).Root;
+
+        // Assert: top level, dependency and assembly
+        Assert.Contains(Array(root, "components"), c => Text(c, "bom-ref") == "pkg:nuget/bundled.tool@2.0.0");
+        Assert.Contains(
+            Array(Array(root, "dependencies").Single(d => Text(d, "ref") == "pkg:nuget/demaconsulting.sample@1.2.3"), "dependsOn"),
+            d => d.GetString() == "pkg:nuget/bundled.tool@2.0.0");
+        Assert.Contains(Array(root, "compositions"), c => Array(c, "assemblies").Any(a => a.GetString() == "pkg:nuget/demaconsulting.sample@1.2.3"));
+    }
+
+    /// <summary>
+    ///     Proves that licenses carry acknowledgments, and that the concluded license is kept under the
+    ///     one-expression rule.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteCycloneDx_Licenses_AcknowledgedWithConcludedPreferred()
+    {
+        // Act: write the model with two compound licenses
+        var (root, diagnostics) = Write(CorpusModels.EveryDropKind(), FormatFamily.CycloneDx);
+        var subject = root.GetProperty("metadata").GetProperty("component");
+
+        // Assert: one expression, the concluded one, with SBM2003
+        var license = Array(subject, "licenses").Single();
+        Assert.Equal("MIT AND Apache-2.0", Text(license, "expression"));
+        Assert.Equal("concluded", Text(license, "acknowledgement"));
+        Assert.Contains(diagnostics, d => d.Code == "SBM2003");
+    }
+
+    /// <summary>
+    ///     Proves that completeness is written as compositions.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteCycloneDx_Completeness_Compositions()
+    {
+        // Act: write the full package
+        var root = Write(CorpusModels.FullPackage(), FormatFamily.CycloneDx).Root;
+
+        // Assert: complete, incomplete and unknown groups
+        var aggregates = Array(root, "compositions").Select(c => Text(c, "aggregate")).Distinct().ToList();
+        Assert.Equal(["complete", "incomplete", "unknown"], aggregates);
+    }
+
+    /// <summary>
+    ///     Proves that the BSI properties use the literals of the BSI CycloneDX property taxonomy.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteCycloneDx_BsiProperties_TaxonomyLiterals()
+    {
+        // Act: write the full package
+        var root = Write(CorpusModels.FullPackage(), FormatFamily.CycloneDx).Root;
+
+        // Assert: every BSI value is one of the taxonomy literals
+        var values = AllCdxComponents(root).SelectMany(c => Array(c, "properties"))
+            .Where(p => Text(p, "name")!.StartsWith("bsi:", StringComparison.Ordinal))
+            .GroupBy(p => Text(p, "name")!)
+            .ToDictionary(g => g.Key, g => g.Select(p => Text(p, "value")).Distinct().ToList());
+        Assert.All(values["bsi:component:executable"], v => Assert.Contains(v, new[] { "executable", "non-executable" }));
+        Assert.All(values["bsi:component:archive"], v => Assert.Contains(v, new[] { "archive", "no archive" }));
+        Assert.All(values["bsi:component:structured"], v => Assert.Contains(v, new[] { "structured", "unstructured" }));
+        Assert.Contains("bsi:component:filename", values.Keys);
+        Assert.Contains("bsi:component:effectiveLicence", values.Keys);
+    }
+
+    /// <summary>
+    ///     Proves that SPDX describes the subject with DESCRIBES and not with documentDescribes.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteSpdx_Describes_NoDocumentDescribes()
+    {
+        // Act: write the full package
+        var root = Write(CorpusModels.FullPackage(), FormatFamily.Spdx).Root;
+
+        // Assert: DESCRIBES only
+        Assert.Single(SpdxRelationships(root, "SPDXRef-DOCUMENT", "DESCRIBES", null));
+        Assert.False(root.TryGetProperty("documentDescribes", out _));
+    }
+
+    /// <summary>
+    ///     Proves that the scopes map to SPDX relationship types and read back to the same scopes.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteSpdx_Scopes_MapToRelationshipTypes()
+    {
+        // Act: write the full package and read it back
+        var (root, _) = Write(CorpusModels.FullPackage(), FormatFamily.Spdx);
+        var model = Read(root);
+
+        // Assert: the types and the scopes after the round trip
+        Assert.NotEmpty(SpdxRelationships(root, null, "DEV_DEPENDENCY_OF", null));
+        Assert.NotEmpty(SpdxRelationships(root, null, "BUILD_TOOL_OF", null));
+        Assert.Equal(
+            [DependencyScope.Runtime, DependencyScope.Development, DependencyScope.Build],
+            model.Relationships.Where(r => r.From == model.Subject!.Key && r.Kind == RelationshipKind.DependsOn)
+                .Select(r => r.Scope!.Value).Distinct().OrderBy(s => s));
+    }
+
+    /// <summary>
+    ///     Proves that known-empty and unknown dependencies are written as NONE and NOASSERTION.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteSpdx_Completeness_NoneAndNoAssertion()
+    {
+        // Act: write the full package
+        var root = Write(CorpusModels.FullPackage(), FormatFamily.Spdx).Root;
+
+        // Assert: both statements are present
+        Assert.NotEmpty(SpdxRelationships(root, null, "DEPENDS_ON", "NONE"));
+        Assert.NotEmpty(SpdxRelationships(root, null, "DEPENDS_ON", "NOASSERTION"));
+    }
+
+    /// <summary>
+    ///     Proves that the file name of the deployable form is the SPDX packageFileName.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteSpdx_FileName_PackageFileName()
+    {
+        // Act: write the full package
+        var root = Write(CorpusModels.FullPackage(), FormatFamily.Spdx).Root;
+
+        // Assert: the package file name
+        Assert.Equal("yamldotnet.16.3.0.nupkg", Text(SpdxPackage(root, "YamlDotNet"), "packageFileName"));
+    }
+
+    /// <summary>
+    ///     Proves that the extracted text of a license reference is the actual license text.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteSpdx_LicenseRef_ExtractedTextIsActualText()
+    {
+        // Act: write the full package
+        var root = Write(CorpusModels.FullPackage(), FormatFamily.Spdx).Root;
+
+        // Assert: the text of the model's extracted license
+        Assert.Equal(
+            "Permission is granted to redistribute Bundled.Tool unchanged.",
+            Text(Array(root, "hasExtractedLicensingInfos").Single(), "extractedText"));
+    }
+
+    /// <summary>
+    ///     Proves that packages without files are not analyzed and have no verification code.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteSpdx_PackageWithoutFiles_NoVerificationCode()
+    {
+        // Act: write the full package
+        var root = Write(CorpusModels.FullPackage(), FormatFamily.Spdx).Root;
+
+        // Assert: every package without files
+        foreach (var package in Array(root, "packages").Where(p => !Array(p, "hasFiles").Any()))
+        {
+            Assert.False(package.GetProperty("filesAnalyzed").GetBoolean());
+            Assert.False(package.TryGetProperty("packageVerificationCode", out _));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that every written file has a SHA-1 checksum.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteSpdx_EveryFile_HasSha1()
+    {
+        foreach (var (name, build) in CorpusModels.Cases)
+        {
+            // Act: write the corpus model
+            var root = Write(build(), FormatFamily.Spdx).Root;
+
+            // Assert: every file has SHA-1
+            Assert.All(Array(root, "files"), f => Assert.Contains(Array(f, "checksums"), c => Text(c, "algorithm") == "SHA1"));
+            Assert.NotNull(name);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that suppliers are prefixed actors and timestamps whole seconds, the formats the validator accepts.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteSpdx_SupplierAndTimestamp_ValidatorFormats()
+    {
+        // Arrange: a person supplier and a timestamp with a fraction
+        var model = CorpusModels.FullPackage();
+        model.Subject!.Supplier = new Party { Kind = PartyKind.Person, Name = "Jane Doe", Email = "jane@example.com" };
+        model.Timestamp = CorpusModels.Timestamp.AddTicks(1234567);
+
+        // Act: write the model
+        var root = Write(model, FormatFamily.Spdx).Root;
+
+        // Assert: the actor and the timestamp formats
+        Assert.Equal("Person: Jane Doe (jane@example.com)", Text(SpdxPackage(root, "DemaConsulting.Sample"), "supplier"));
+        Assert.Equal("2026-12-01T12:00:00Z", Text(root.GetProperty("creationInfo"), "created"));
+    }
+
+    /// <summary>
+    ///     Proves that a dependency on a component with the containedBy hint of an assembly reads as contains.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_ReadCycloneDx_AssemblyComposition_MappedToContains()
+    {
+        // Act: write the full package as CycloneDX and read it back
+        var model = Read(Write(CorpusModels.FullPackage(), FormatFamily.CycloneDx).Root);
+
+        // Assert: the bundled component is contained by the subject
+        Assert.Contains(
+            new Relationship("pkg:nuget/demaconsulting.sample@1.2.3", RelationshipKind.Contains, null, "pkg:nuget/bundled.tool@2.0.0"),
+            model.Relationships);
+    }
+
+    /// <summary>
+    ///     Proves that the legacy tools and the deprecated manufacture of CycloneDX 1.4 are read.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_ReadCycloneDx_LegacyToolsAndManufacture_Mapped()
+    {
+        // Act: detect and read the CycloneDX 1.4 fixture
+        var model = Read(File.ReadAllBytes(Fixture("Foreign", "hand-made-14.cdx.json")));
+
+        // Assert: the tool and the manufacturer
+        Assert.Equal("legacy-generator", Assert.Single(model.Creation.Tools).Name);
+        Assert.Equal("Legacy Manufacturing Inc.", model.Subject!.Manufacturer!.Name);
+        Assert.Equal(new FormatId(FormatFamily.CycloneDx, "1.4"), model.SourceFormat);
+    }
+
+    /// <summary>
+    ///     Proves that DEPENDS_ON NONE reads as a known-empty dependency set.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_ReadSpdx_DependsOnNone_KnownEmpty()
+    {
+        // Act: detect and read the annotated SPDX fixture
+        var model = Read(File.ReadAllBytes(Fixture("Foreign", "spdx-annotated-23.spdx.json")));
+
+        // Assert: complete without dependencies
+        var runtime = model.Components["SPDXRef-Package-runtime"];
+        Assert.Equal(Completeness.Complete, runtime.DependencyCompleteness);
+        Assert.DoesNotContain(model.Relationships, r => r.From == runtime.Key && r.Kind == RelationshipKind.DependsOn);
+    }
+
+    /// <summary>
+    ///     Proves that BUILD_TOOL_OF reads as the build scope.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_ReadSpdx_BuildToolOf_BuildScope()
+    {
+        // Act: detect and read the annotated SPDX fixture
+        var model = Read(File.ReadAllBytes(Fixture("Foreign", "spdx-annotated-23.spdx.json")));
+
+        // Assert: the build dependency
+        Assert.Contains(
+            new Relationship("SPDXRef-Package-app", RelationshipKind.DependsOn, DependencyScope.Build, "SPDXRef-Package-build-tool"),
+            model.Relationships);
+    }
+
+    /// <summary>
+    ///     Proves that the output of both writers is UTF-8 without a byte order mark with LF line endings and one
+    ///     final newline, whatever the operating system.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_Write_OnAnyOs_LfOnlyNoBom()
+    {
+        foreach (var family in new[] { FormatFamily.CycloneDx, FormatFamily.Spdx })
+        {
+            // Act: write the full package
+            var bytes = WriteBytes(CorpusModels.FullPackage(), family).Bytes;
+
+            // Assert: no carriage return, no byte order mark, one final newline
+            Assert.DoesNotContain((byte)'\r', bytes);
+            Assert.Equal((byte)'{', bytes[0]);
+            Assert.Equal((byte)'\n', bytes[bytes.Length - 1]);
+            Assert.NotEqual((byte)'\n', bytes[bytes.Length - 2]);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that each kind of dropped data gives exactly one warning with its count, in both formats.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_Save_EveryDropKind_OneWarningPerKindWithCount()
+    {
+        // Act: write the every-drop model in both formats
+        var cdx = Write(CorpusModels.EveryDropKind(), FormatFamily.CycloneDx).Diagnostics;
+        var spdx = Write(CorpusModels.EveryDropKind(), FormatFamily.Spdx).Diagnostics;
+
+        // Assert: the codes of each writer, once per kind, each with a count
+        Assert.Equal(
+            ["SBM2001", "SBM2002", "SBM2003", "SBM2004", "SBM2005", "SBM2006", "SBM2007", "SBM2008", "SBM2009", "SBM2013", "SBM2014", "SBM2015"],
+            Codes(cdx).Distinct());
+        Assert.Equal(["SBM2001", "SBM2006", "SBM2009", "SBM2010", "SBM2011", "SBM2012", "SBM2018"], Codes(spdx).Distinct());
+        Assert.All(cdx.Concat(spdx), d => Assert.Contains("occurrence(s)", d.Message, StringComparison.Ordinal));
+        Assert.Equal(cdx.Count, cdx.Select(d => d.Message).Distinct().Count());
+    }
+
+    /// <summary>
+    ///     Proves that a repeated bom-ref in an input document is reported as SBM1102.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_ReadCycloneDx_DuplicateBomRef_WarnsSbm1102()
+    {
+        // Arrange: a CycloneDX document with a repeated bom-ref
+        var bytes = Encoding.UTF8.GetBytes(
+            "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"components\":[" +
+            "{\"type\":\"library\",\"bom-ref\":\"x\",\"name\":\"A\"},{\"type\":\"library\",\"bom-ref\":\"x\",\"name\":\"B\"}]}");
+
+        // Act: detect and read it
+        var diagnostics = new DiagnosticList();
+        var model = CycloneDxReader.Read(FormatDetector.Detect(bytes), diagnostics);
+
+        // Assert: both components with unique keys and the warning
+        Assert.Equal(2, model.Components.Count);
+        Assert.Contains(diagnostics.ToList(), d => d.Code == "SBM1102");
+    }
+
+    /// <summary>
+    ///     Proves that the writers emit unique references: SPDXIDs of colliding names are unique, and the bom-refs and
+    ///     SPDXIDs of a document have no duplicate.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_WriteSpdx_CollidingIds_MadeUnique()
+    {
+        // Arrange: two components whose names and versions sanitize to the same text
+        var model = CorpusModels.Minimal("1.0.0");
+        model.Components["k1"] = new SbomMark.Model.Component { Key = "k1", Name = "A B", Version = "1" };
+        model.Components["k2"] = new SbomMark.Model.Component { Key = "k2", Name = "A-B", Version = "1" };
+
+        // Act: write both formats
+        var spdx = Write(model, FormatFamily.Spdx).Root;
+        var cdx = Write(model, FormatFamily.CycloneDx).Root;
+
+        // Assert: unique SPDXIDs and bom-refs
+        var ids = Array(spdx, "packages").Select(p => Text(p, "SPDXID")).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        var refs = AllCdxComponents(cdx).Select(c => Text(c, "bom-ref")).ToList();
+        Assert.Equal(refs.Count, refs.Distinct().Count());
+    }
+
+    /// <summary>
+    ///     Proves that every readable version is dispatched through the format registry: each foreign fixture is
+    ///     detected, read by the registry's reader of its version, written by the registry's writer of its family, and
+    ///     the output is detected as the writer's version and read back with the same components.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_Registry_EveryReadableVersion_RoundTripsThroughWriter()
+    {
+        foreach (var fixture in IntegrationTests.ForeignFixtures)
+        {
+            // Arrange: detect the fixture and find its reader
+            var detected = FormatDetector.Detect(File.ReadAllBytes(Fixture("Foreign", fixture)));
+            var reader = FormatRegistry.FindReader(detected.Format);
+            Assert.NotNull(reader);
+
+            // Act: read, write with the writer of the same family, detect and read the output again
+            var model = reader.Read(detected, new DiagnosticList());
+            ModelOrdering.Canonicalize(model);
+            var writer = FormatRegistry.GetWriter(detected.Format.Family == FormatFamily.CycloneDx ? SbomFormat.CycloneDx : SbomFormat.Spdx);
+            var json = writer.Write(model, SbomIdentity.ForLoaded(model, writer.Output.Family), new DiagnosticList());
+            var redetected = FormatDetector.Detect(JsonOutput.Normalize(json));
+            var reloaded = FormatRegistry.FindReader(redetected.Format)!.Read(redetected, new DiagnosticList());
+
+            // Assert: the written version is the writer's, and the components come back
+            Assert.Equal(writer.Output, redetected.Format);
+            Assert.Equal(model.Components.Count, reloaded.Components.Count);
+        }
+    }
+
+    /// <summary>
+    ///     Writes a model through the subsystem: canonical order, generated identity, writer and normalization.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="family">The family.</param>
+    /// <returns>The bytes and the diagnostics.</returns>
+    private static (byte[] Bytes, IReadOnlyList<SbomDiagnostic> Diagnostics) WriteBytes(SbomModel model, FormatFamily family)
+    {
+        ModelOrdering.Canonicalize(model);
+        var identity = SbomIdentity.ForGenerated(model);
+        var diagnostics = new DiagnosticList();
+        var json = family == FormatFamily.CycloneDx
+            ? CycloneDxWriter.Write(model, identity, diagnostics)
+            : SpdxWriter.Write(model, identity, diagnostics);
+        return (JsonOutput.Normalize(json), diagnostics.ToList());
+    }
+
+    /// <summary>
+    ///     Writes a model through the subsystem and parses the output.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="family">The family.</param>
+    /// <returns>The parsed output and the diagnostics.</returns>
+    private static (JsonElement Root, IReadOnlyList<SbomDiagnostic> Diagnostics) Write(SbomModel model, FormatFamily family)
+    {
+        var (bytes, diagnostics) = WriteBytes(model, family);
+        return (JsonDocument.Parse(bytes).RootElement.Clone(), diagnostics);
+    }
+
+    /// <summary>
+    ///     Detects and reads a document through the subsystem.
+    /// </summary>
+    /// <param name="bytes">The document bytes.</param>
+    /// <returns>The canonical model.</returns>
+    private static SbomModel Read(byte[] bytes)
+    {
+        var detected = FormatDetector.Detect(bytes);
+        var diagnostics = new DiagnosticList();
+        var model = detected.Format.Family == FormatFamily.CycloneDx
+            ? CycloneDxReader.Read(detected, diagnostics)
+            : SpdxReader.Read(detected, diagnostics);
+        ModelOrdering.Canonicalize(model);
+        return model;
+    }
+
+    /// <summary>
+    ///     Reads a written document back through the subsystem.
+    /// </summary>
+    /// <param name="root">The parsed document.</param>
+    /// <returns>The canonical model.</returns>
+    private static SbomModel Read(JsonElement root) => Read(Encoding.UTF8.GetBytes(root.GetRawText()));
+}

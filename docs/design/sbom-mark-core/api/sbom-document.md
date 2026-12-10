@@ -1,0 +1,170 @@
+### SbomDocument
+
+![Api Structure](ApiView.svg)
+
+#### Purpose
+
+`SbomDocument` is the public SBOM document of the core library. Its single responsibility is to load a CycloneDX or
+SPDX JSON document into the internal neutral model, expose a read-only view of it, and save it natively in either
+format. The document wraps the model, so no model type and no format library type appears in the public API, and both
+formats are written from the same content.
+
+A document keeps its origin [D21]: a loaded document reports its source format family and version and keeps its source
+identity when it is saved in the same family; a generated document has no source format. In PR 3 there is no public
+way to generate a document: generated documents are created through the internal constructor by the library's tests
+until `SbomGenerator` arrives in PR 5.
+
+The unit is in `SbomDocument.cs` (a public sealed class in the root namespace `DemaConsulting.SbomMark`).
+
+#### Data Model
+
+**_model**: `SbomModel` (private, read-only) — the wrapped neutral model; canonicalized when the document is created
+and again before each save.
+
+**Format**: `SbomFormat?` — `CycloneDx` or `Spdx` from the family of `model.SourceFormat`; null for a generated
+document [D21]. Set once by the constructor.
+
+**FormatVersion**: `string?` (derived) — `model.SourceFormat.Version` (for example `1.5` or `2.2`), or null for a
+generated document.
+
+**Timestamp**: `DateTimeOffset?` (derived) — `model.Timestamp` (UTC, whole seconds), or null when the document has
+none.
+
+**Authors**: `IReadOnlyList<string>` — the names of the creating organizations followed by the creating persons
+(`model.Creation.Organizations` then `model.Creation.Persons`), in canonical order. Tools are not authors.
+
+**Subject**: `ComponentInfo?` — the view of `model.Subject`, which is the same object as its entry in `Components`;
+null when the document describes no component.
+
+**Components**: `IReadOnlyList<ComponentInfo>` — one view per model component, including the subject, in canonical
+(key) order. Files are not components and are not exposed.
+
+**LoadDiagnostics**: `IReadOnlyList<SbomDiagnostic>` — the warnings of the load (dropped dangling references,
+renamed duplicates, invalid license expressions); empty for a generated document.
+
+**Model**: `SbomModel` (internal) — the wrapped model, for the library's own subsystems and tests.
+
+Invariants: the view (`Authors`, `Subject`, `Components` and every `DependsOn`) is built once by the constructor and
+never changes afterwards, so it is safe to read from several threads. Concurrent saves of one instance are not
+supported, because `Save` canonicalizes the shared model.
+
+#### Key Methods
+
+**SbomDocument (internal constructor)**: Wraps a model and builds the read-only view.
+
+- *Parameters*: `SbomModel model` — the model; `IReadOnlyList<SbomDiagnostic> loadDiagnostics` — the diagnostics of
+  the load, or an empty list.
+- *Returns*: the new document.
+- *Preconditions*: `model` is a valid model whose subject, if any, is one of its components.
+- *Postconditions*: The model is in canonical order; `Format`, `Authors`, `Subject` and `Components` are set.
+
+The constructor calls `ModelOrdering.Canonicalize` so that the view is in canonical order, then maps the source format
+family to `SbomFormat`. The view is built in two phases, so that dependencies can reference views that are created
+later and a cyclic graph needs no special handling:
+
+1. One `ComponentInfo` is created per model component, keyed by the component key (ordinal comparison).
+2. For each view, `SetDependsOn` receives the views of the distinct targets of the model's *depends-on* relationships
+   from that component (all scopes), skipping targets that are not components. *Contains* relationships are not
+   dependencies and are not part of the view.
+
+**Load(string path)**: Loads an SBOM from a file, detecting the format from the content.
+
+- *Parameters*: `string path` — the path of a CycloneDX 1.4 to 1.6 or SPDX 2.2 or 2.3 JSON file.
+- *Returns*: `SbomDocument` — the loaded document.
+- *Preconditions*: `path` is not null.
+- *Postconditions*: The file is read completely and not changed.
+
+When the file does not exist, the method throws SBM1001 with the path as detail and location. Otherwise it reads the
+bytes and calls the private `Read` with the path as location. The file name plays no part in the detection.
+
+**Load(Stream stream)**: Loads an SBOM from a stream, detecting the format from the content.
+
+- *Parameters*: `Stream stream` — a readable stream.
+- *Returns*: `SbomDocument` — the loaded document.
+- *Preconditions*: `stream` is not null and readable.
+- *Postconditions*: The stream is read from its current position to its end and is not closed.
+
+The content is copied into a memory buffer and passed to `Read` without a location.
+
+**Read (private)**: Detects, reads and wraps a document.
+
+- *Parameters*: `byte[] content` — the raw content; `string? location` — the file path, or null for a stream.
+- *Returns*: `SbomDocument`.
+
+`FormatDetector.Detect` probes the content and selects the family and version; the reader adapter that
+`FormatRegistry.FindReader` returns for that format (`CycloneDxReader.Read` or `SpdxReader.Read`) then maps it into a
+new model whose `Origin` is `Loaded` and records the mapping warnings in a
+`DiagnosticList`; the document is created with the model and the list's diagnostics as `LoadDiagnostics`.
+
+**Save(Stream stream, SbomFormat format)**: Saves the document to a stream in a format.
+
+- *Parameters*: `Stream stream` — a writable stream; `SbomFormat format` — `CycloneDx` (written as CycloneDX 1.6) or
+  `Spdx` (written as SPDX 2.3).
+- *Returns*: `IReadOnlyList<SbomDiagnostic>` — one aggregated diagnostic per kind of data the format cannot carry,
+  plus the upgrade information; empty when nothing was dropped.
+- *Preconditions*: `stream` is not null and writable; `format` is a defined value.
+- *Postconditions*: The complete JSON is written at the current position of the stream, which is not closed; the
+  model is in canonical order.
+
+The steps are:
+
+1. Validate the arguments and take the writer adapter of the format from `FormatRegistry.GetWriter`; an undefined
+   `format` is rejected before anything is written.
+2. Canonicalize the model with `ModelOrdering.Canonicalize`.
+3. Derive the identity: `SbomIdentity.ForGenerated` for a model whose `Origin` is `Generated`, otherwise
+   `SbomIdentity.ForLoaded` for the family that the writer writes.
+4. Write the JSON text with the writer adapter (`CycloneDxWriter.Write` or `SpdxWriter.Write`), which adds the warnings
+   of dropped data to a new `DiagnosticList`.
+5. Add the upgrade information of a same-family save of an older source version: SBM1103 for an SPDX 2.2 source
+   written as SPDX, SBM1105 for a CycloneDX 1.4 or 1.5 source written as CycloneDX. A save into the other family, or
+   of a generated document, adds neither.
+6. Write the text with `JsonOutput.Write` (UTF-8 without a byte order mark, LF line endings, one final newline), so
+   identical documents give byte-identical output on every operating system and target framework.
+
+**Save(string path, SbomFormat format)**: Saves the document to a file, replacing an existing file.
+
+- *Parameters*: `string path` — the file path, whose folder must exist; `SbomFormat format` — the format.
+- *Returns*: the diagnostics, as for the stream overload.
+- *Preconditions*: `path` is not null.
+- *Postconditions*: The file holds the complete output.
+
+The document is first saved to a memory buffer, then the bytes are written to the file with one call, so a failed
+save does not leave a truncated file behind.
+
+#### Error Handling
+
+- `Load` and `Save` throw `ArgumentNullException` for a null path or stream.
+- `Save` throws `ArgumentOutOfRangeException` (parameter `format`) for a value that is not `CycloneDx` or `Spdx`, as
+  `FormatRegistry.GetWriter` reports it; nothing is written.
+- `Load(string)` throws `SbomException` with SBM1001 when the file does not exist.
+- `FormatDetector` throws `SbomException` with SBM1002 (not JSON), SBM1003 (JSON that is not an SBOM) or SBM1004
+  (unsupported format or version, naming both); these propagate unchanged.
+- A `JsonException` raised by a reader means valid JSON that does not match the format's data types (for example a
+  `components` value that is not an array, or an enumerated value outside the specification); it is wrapped as SBM1003,
+  with the path as location for a file load.
+- Any other exception raised while reading, except `SbomException`, is wrapped as SBM9001 (internal error) with the
+  original exception as inner exception.
+- Any exception raised while canonicalizing, deriving the identity or writing, except `SbomException`, is wrapped as
+  SBM9001.
+- I/O errors of `Save(string)` (`IOException`, `UnauthorizedAccessException`) and of the caller's stream propagate
+  unchanged.
+
+Non-fatal findings are not exceptions: they are returned as `LoadDiagnostics` or as the result of `Save`. Every
+`SbomException` that the unit throws carries diagnostics created by the diagnostic catalog (see *SbomDiagnostic
+Design*).
+
+#### Dependencies
+
+- **ComponentInfo** — the read-only component views.
+- **SbomDiagnostic** — `SbomDiagnostic`, `SbomException`, `SbomFormat`, `DiagnosticCatalog` and `DiagnosticList`.
+- **Model** — `SbomModel`, `ModelOrdering.Canonicalize` and `SbomIdentity` (see *Model Design*).
+- **Formats** — `FormatDetector`, `FormatRegistry` (and through it the readers and writers) and `JsonOutput` (see
+  *Formats Design*).
+- **.NET BCL** — `File`, `MemoryStream` and `System.Text.Json.JsonException`.
+
+#### Callers
+
+- **External callers** — users of the public API load, inspect and save documents. SbomMarkTool and SbomMarkMsbuild
+  do not call the unit yet; they adopt it in later PRs.
+- **Tests** — the core library tests create generated documents through the internal constructor and read the
+  internal `Model` property.

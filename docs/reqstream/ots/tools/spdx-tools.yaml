@@ -1,0 +1,20 @@
+---
+# spdx-tools OTS Software Requirements
+#
+# Requirements for the SPDX Python tools (the pyspdxtools command), the independent validator of the SPDX documents
+# that SbomMark generates. The tool never ships. Evidence: the FileAssert test SpdxTools_Corpus_Validated over the log
+# of 'build.ps1 -Validators' in the Ubuntu build job.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: SpdxTools Requirements
+        requirements:
+          - id: SbomMark-OTS-SpdxTools-Validate
+            title: pyspdxtools shall validate SPDX 2.3 JSON documents and report whether they are valid.
+            justification: |
+              The SPDX library validates the schema only. The official validator also checks the semantic rules,
+              so it is the real gate for the SPDX output.
+            tags: [ots]
+            tests:
+              - SpdxTools_Corpus_Validated

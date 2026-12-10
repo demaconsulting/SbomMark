@@ -1,0 +1,203 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "2026-12-09T02:52:04Z",
+    "creators": [
+      "Organization: DEMA Consulting",
+      "Tool: CycloneDX module for .NET-6.3.2.0"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "name": "x 1",
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://spdx.org/spdxdocs/x-1-209d3212-8474-54bf-b157-0bae0d2a0c90",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-Microsoft.Build.Tasks.Git-10.0.403-1ed6022e",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "548fd0c805d28a20333e6880ebbf43f72cae0f361773f9175ed76ffcd8d50dbbc4278b6c7ccdae267134acc0e405ba603c1c2e59d3e028e061945a2bd9b8b3cc"
+        }
+      ],
+      "comment": "sbommark:sourceRepository=https://github.com/dotnet/dotnet",
+      "copyrightText": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "description": "MSBuild tasks providing git repository information.",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Microsoft.Build.Tasks.Git@10.0.403",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "homepage": "https://github.com/dotnet/dotnet",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "Microsoft.Build.Tasks.Git",
+      "originator": "Person: Microsoft",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "10.0.403"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Microsoft.SourceLink.Common-10.0.403-f9ccadd9",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "f0c98ca44f81523090e137921e85c21437f58396f8a03d4c9a9ddf591da826b9e49146773ffca5fcff44e05a9bd401cad9226cd439566aae41f36a90addb7870"
+        }
+      ],
+      "comment": "sbommark:sourceRepository=https://github.com/dotnet/dotnet",
+      "copyrightText": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "description": "MSBuild tasks providing source control information.",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Microsoft.SourceLink.Common@10.0.403",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "homepage": "https://github.com/dotnet/dotnet",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "Microsoft.SourceLink.Common",
+      "originator": "Person: Microsoft",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "10.0.403"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.403-8a17f1a4",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "86431b826a89de42af0f48364bc0ccde528aaa746c4d8c30a8ce817e616c7257944841659582c57e3109c594d716d2efb515e63401d71d2de1569075ef6e8cc4"
+        }
+      ],
+      "comment": "sbommark:sourceRepository=https://github.com/dotnet/dotnet",
+      "copyrightText": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "description": "Generates source link for GitHub repositories.",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.403",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "homepage": "https://github.com/dotnet/dotnet",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "Microsoft.SourceLink.GitHub",
+      "originator": "Person: Microsoft",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "10.0.403"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-System.IO.Hashing-10.0.14-ace33092",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "e29aef5a5aa53b44751ed20d560f3c4d53d3f313ad4cc73823e56b90b15b75005bdc49104002eaa72170356e6fd4506e5cc8a7f51c13dc50a29a203faf726532"
+        }
+      ],
+      "comment": "sbommark:sourceRepository=https://github.com/dotnet/dotnet",
+      "copyrightText": "\u00A9 Microsoft Corporation. All rights reserved.",
+      "description": "Provides non-cryptographic hash algorithms, such as CRC-32.\n\nCommonly Used Types:\nSystem.IO.Hashing.Crc32\nSystem.IO.Hashing.XxHash32",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/System.IO.Hashing@10.0.14",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "homepage": "https://dot.net/",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "System.IO.Hashing",
+      "originator": "Person: Microsoft",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "10.0.14"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-x-1-db6d6117",
+      "comment": "sbommark:sourceRepository=https://github.com/demaconsulting/HelpCards",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "x",
+      "primaryPackagePurpose": "APPLICATION",
+      "supplier": "Organization: DEMA Consulting",
+      "versionInfo": "1"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-x-1-db6d6117"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.Build.Tasks.Git-10.0.403-1ed6022e",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-System.IO.Hashing-10.0.14-ace33092"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.403-8a17f1a4",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Microsoft.Build.Tasks.Git-10.0.403-1ed6022e"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.403-8a17f1a4",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Microsoft.SourceLink.Common-10.0.403-f9ccadd9"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.403-8a17f1a4",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-System.IO.Hashing-10.0.14-ace33092"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-x-1-db6d6117",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.403-8a17f1a4"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.Build.Tasks.Git-10.0.403-1ed6022e",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.SourceLink.Common-10.0.403-f9ccadd9",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Microsoft.SourceLink.GitHub-10.0.403-8a17f1a4",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-System.IO.Hashing-10.0.14-ace33092",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-x-1-db6d6117",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    }
+  ]
+}

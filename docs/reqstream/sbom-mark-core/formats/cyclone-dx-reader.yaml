@@ -1,0 +1,67 @@
+---
+# Software Unit Requirements for the CycloneDxReader Unit
+#
+# The CycloneDxReader class reads CycloneDX 1.4 to 1.6 JSON into the neutral model.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        sections:
+          - title: CycloneDxReader Unit Requirements
+            requirements:
+              - id: SbomMarkCore-CycloneDxReader-Read
+                title: >-
+                  The CycloneDxReader class shall read the metadata (including the legacy tools, the deprecated
+                  manufacture and the author text), the subject with its nested files and components, the dependencies
+                  with their scopes, the assembly compositions with the containedBy hint as contains, the compositions
+                  as completeness, the licenses with their acknowledgement and provenance, the external references and
+                  the BSI and SbomMark properties.
+                justification: |
+                  Loaded documents must give the same model as generated ones so that every operation works on them.
+                tests:
+                  - CycloneDxReader_Read_Version14LegacyTools_MapsTools
+                  - CycloneDxReader_Read_NestedFiles_ContainedBySubject
+                  - CycloneDxReader_Read_AssemblyAndExcludedScope_ContainsAndBuild
+                  - CycloneDxReader_Read_Compositions_SetCompleteness
+                  - CycloneDxReader_Read_NamedLicenseWithText_LicenseRefWithText
+                  - CycloneDxReader_Read_ConcludedLicense_ProvenanceRecorded
+                  - CycloneDxReader_Read_BsiAndSbomMarkProperties_RestoreFields
+                  - CycloneDxReader_Read_InvalidLicense_WarnsSbm1104NoAssertion
+
+              - id: SbomMarkCore-CycloneDxReader-References
+                title: >-
+                  The CycloneDxReader class shall drop references to missing elements (SBM1101) and rename a repeated
+                  bom-ref with a deterministic suffix (SBM1102).
+                justification: |
+                  A model with dangling or duplicate references cannot be written validly (decision D27).
+                tests:
+                  - CycloneDxReader_Read_DanglingDependency_WarnsSbm1101
+                  - CycloneDxReader_Read_DuplicateBomRef_WarnsSbm1102Renamed
+
+              - id: SbomMarkCore-CycloneDxReader-Unmapped
+                title: >-
+                  The CycloneDxReader class shall count the source data that the model cannot represent per category.
+                justification: |
+                  The counts let every save report what it cannot write, so no data is dropped silently.
+                tests:
+                  - CycloneDxReader_Read_Services_CountedUnmapped
+                  - CycloneDxReader_Read_NullSections_NotCounted
+
+              - id: SbomMarkCore-CycloneDxReader-Values
+                title: >-
+                  The CycloneDxReader class shall accept the metadata tools as an array or an object, enumerated values
+                  in any letter case and with a hyphen or an underscore, timestamps with an offset (read as UTC in whole
+                  seconds), and members it does not read; and shall reject tools of another shape and enumerated values
+                  outside the specification as not matching the format.
+                justification: |
+                  SBOMs from other tools vary in letter case, tools shape and time zone; reading them alike keeps the
+                  model the same, while values outside the specification cannot be mapped and must not be guessed.
+                tests:
+                  - CycloneDxReader_Read_ToolsArrayAndObject_BothMapped
+                  - CycloneDxReader_Read_ToolsOfWrongShape_ThrowsJsonException
+                  - CycloneDxReader_Read_TimestampWithOffset_UtcWholeSeconds
+                  - CycloneDxReader_Read_EnumeratedValuesAnyCase_Mapped
+                  - CycloneDxReader_Read_UnknownEnumeratedValue_ThrowsJsonException
+                  - CycloneDxReader_Read_UnknownDocumentEnumeratedValue_ThrowsJsonException
+                  - CycloneDxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic

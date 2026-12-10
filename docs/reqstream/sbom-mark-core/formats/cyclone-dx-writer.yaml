@@ -1,0 +1,82 @@
+---
+# Software Unit Requirements for the CycloneDxWriter Unit
+#
+# The CycloneDxWriter class writes the neutral model as CycloneDX 1.6 JSON.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        sections:
+          - title: CycloneDxWriter Unit Requirements
+            requirements:
+              - id: SbomMarkCore-CycloneDxWriter-Document
+                title: >-
+                  The CycloneDxWriter class shall write CycloneDX 1.6 with the serial number and version, the timestamp
+                  in whole seconds, the lifecycle, the tools as application components, the first creating organization
+                  as the manufacturer, the persons as authors, the generation context, and the subject with its supplier
+                  as the metadata component.
+                justification: |
+                  These are the document-level fields of the Formats design mapping and the BSI SBOM creator (decision
+                  D22).
+                tests:
+                  - CycloneDxWriter_Write_Document_Spec16IdentityTimestampAndCreators
+
+              - id: SbomMarkCore-CycloneDxWriter-Components
+                title: >-
+                  The CycloneDxWriter class shall write each component with its key as bom-ref, its type, identifiers,
+                  supplier and manufacturer, hashes, distribution, source repository and home page references, and the
+                  BSI and SbomMark properties, and each file as a file component that inherits the version, supplier and
+                  manufacturer of its container.
+                justification: |
+                  These are the component rows of the Formats design mapping (decisions D14 and D22).
+                tests:
+                  - CycloneDxWriter_Write_File_NestedWithContainerVersionAndBsiProperties
+                  - CycloneDxWriter_Write_Component_SupplierHashesAndReferences
+                  - CycloneDxWriter_Write_ArchiveKind_LibraryWithKindProperty
+                  - CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling
+
+              - id: SbomMarkCore-CycloneDxWriter-Licenses
+                title: >-
+                  The CycloneDxWriter class shall write the declared and concluded licenses as acknowledged entries,
+                  with the provenance of the concluded license, a single license reference with its text, and the
+                  concluded expression kept when only one expression fits.
+                justification: |
+                  BSI maps the original and distribution licenses to the acknowledgments, and CycloneDX 1.6 allows only
+                  one expression (decisions D22 and D23).
+                tests:
+                  - CycloneDxWriter_Write_Licenses_AcknowledgedEntriesAndLicenseRefText
+
+              - id: SbomMarkCore-CycloneDxWriter-Relationships
+                title: >-
+                  The CycloneDxWriter class shall nest files under their container, keep bundled components at top level
+                  with their container's dependency, assembly composition and containedBy hint, write one dependency
+                  entry per component, mark dependency scopes as required or excluded with the scope property, and write
+                  completeness as compositions.
+                justification: |
+                  These are the relationship rows of the Formats design mapping (decisions D6, D14 and D20).
+                tests:
+                  - CycloneDxWriter_Write_BundledComponent_TopLevelDependencyAndAssembly
+                  - CycloneDxWriter_Write_DependencyScopes_RequiredAndExcluded
+                  - CycloneDxWriter_Write_Completeness_GroupedCompositions
+
+              - id: SbomMarkCore-CycloneDxWriter-Drops
+                title: >-
+                  The CycloneDxWriter class shall report each kind of data that CycloneDX 1.6 cannot carry once, with a
+                  count: relationship comments (SBM2002), a dropped license (SBM2003), license reference texts in
+                  compound expressions (SBM2004), extra described elements (SBM2005), unmapped source data (SBM2001,
+                  SBM2006, SBM2009), files with several containers (SBM2007), mixed scopes (SBM2008), extra
+                  organizations (SBM2013), the creation comment (SBM2014) and file types (SBM2015).
+                justification: |
+                  Data must never be dropped silently, and one warning per kind keeps the output readable.
+                tests:
+                  - CycloneDxWriter_Write_RelationshipComment_WarnsSbm2002WithCount
+                  - CycloneDxWriter_Write_TwoCompoundLicenses_WarnsSbm2003
+                  - CycloneDxWriter_Write_LicenseRefInCompound_WarnsSbm2004
+                  - CycloneDxWriter_Write_ExtraDescribed_WarnsSbm2005
+                  - CycloneDxWriter_Write_UnmappedSourceData_WarnsSbm2006
+                  - CycloneDxWriter_Write_TwoContainers_WarnsSbm2007
+                  - CycloneDxWriter_Write_MixedScopes_WarnsSbm2008
+                  - CycloneDxWriter_Write_ExtraOrganizations_WarnsSbm2013
+                  - CycloneDxWriter_Write_CreationComment_WarnsSbm2014
+                  - CycloneDxWriter_Write_FileKinds_WarnsSbm2015

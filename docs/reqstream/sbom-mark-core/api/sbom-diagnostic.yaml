@@ -1,0 +1,34 @@
+---
+# Software Unit Requirements for the SbomDiagnostic Unit
+#
+# The SbomDiagnostic and SbomException classes carry the coded findings of SbomMark operations, created from the
+# diagnostic catalog.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Api Subsystem Requirements
+        sections:
+          - title: SbomDiagnostic Unit Requirements
+            requirements:
+              - id: SbomMarkCore-SbomDiagnostic-Codes
+                title: >-
+                  The SbomDiagnostic class shall carry a code of the form SBM plus four digits with the fixed severity
+                  of the code, a message and an optional location, and repeated findings of one kind shall be aggregated
+                  into one diagnostic with a count and up to five examples.
+                justification: |
+                  Fixed codes and severities let callers filter and escalate findings (decision D13), and aggregation
+                  keeps the build output readable.
+                tests:
+                  - SbomDiagnostic_Catalog_EveryCode_FormattedWithFixedSeverity
+                  - SbomDiagnostic_List_RepeatedFinding_AggregatedWithCountAndExamples
+                  - SbomDiagnostic_ToString_WithLocation_IncludesCodeMessageAndLocation
+
+              - id: SbomMarkCore-SbomDiagnostic-Exception
+                title: >-
+                  The SbomException class shall carry the diagnostics that explain why an operation could not produce a
+                  result, with the first diagnostic as its message.
+                justification: |
+                  Callers report the same codes whether an operation fails or returns diagnostics.
+                tests:
+                  - SbomException_Diagnostics_Constructed_ExposesDiagnosticsAndMessage

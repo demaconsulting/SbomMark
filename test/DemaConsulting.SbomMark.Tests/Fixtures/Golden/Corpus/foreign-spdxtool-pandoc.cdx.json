@@ -1,0 +1,1009 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:0fe3f842-8b07-5843-8239-7a1c5938e4bc",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-23T02:55:22Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "DemaConsulting.SpdxTool",
+          "version": "2.10.1\u002B0178daf80008dcdca11866edb94be5a6c563f714"
+        },
+        {
+          "type": "application",
+          "name": "Microsoft.SBOMTool",
+          "version": "4.1.13"
+        }
+      ]
+    },
+    "component": {
+      "type": "library",
+      "bom-ref": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "supplier": {
+        "name": "DemaConsulting"
+      },
+      "name": "DemaConsulting.PandocTool",
+      "version": "3.14.0",
+      "purl": "pkg:swid/DemaConsulting/demaconsulting.com/DemaConsulting.PandocTool@3.14.0?tag_id=b1854761-19b0-491e-bd4d-f43bb547428e",
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--DemaConsulting.PandocTool.csproj-43648D1C85988F7909B357EE9A6CC6DC0969D060",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "DemaConsulting.PandocTool.csproj",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "43648d1c85988f7909b357ee9a6cc6dc0969d060"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "bace2986d42275dbb516b734ca4d1ec87078bc4a819d771a555c63697ed76094"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.PandocTool.csproj"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--DemaConsulting.PandocTool.nuspec-5F6EB0E84C23D90871F1F306B9BE15B958F70C1C",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "DemaConsulting.PandocTool.nuspec",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "5f6eb0e84c23d90871f1f306b9be15b958f70c1c"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "fd790d7f7e6f5a8036cdae7147509b912e3b9a3f3282b08fc8255f337cd53f5a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.PandocTool.nuspec"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--docs-COPYING.rtf-35FED6D6C93BD70AC327E3985556040F3CFD7D9C",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "docs/COPYING.rtf",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "35fed6d6c93bd70ac327e3985556040f3cfd7d9c"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "b2e44b72220d84e7ec7d5c7ed2b76e42b2c239ae1f179a2a2a9a34d1e40f315e"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "COPYING.rtf"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--docs-COPYRIGHT.txt-AF4A49B9F8F603D3E4F5573C6382F5BA74777646",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "docs/COPYRIGHT.txt",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "af4a49b9f8f603d3e4f5573c6382f5ba74777646"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "43575d901fd50cc06f49042b82f114667a82c17d63b429e99635ae9430c977c4"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "COPYRIGHT.txt"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--docs-MANUAL.html-6F33694BFE8391BB16FAAEAD9932AF9989728AF0",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "docs/MANUAL.html",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "6f33694bfe8391bb16faaead9932af9989728af0"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "6b9df18b08173fda03aa3552f85141f1bd725438bcf5ed0af71750427a649f66"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "MANUAL.html"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--linux-x64-pandoc-E0E4A2943CB4C57AE658C48DC7C74F364E823994",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "linux-x64/pandoc",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "e0e4a2943cb4c57ae658c48dc7c74f364e823994"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "c6049d8f9f0bb8131d139193683bc91985a50e8fc57e05de865f010647a9d899"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "pandoc"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.deps.json-0781D87CFF8990E2D8DB697A796DF47C9B340B53",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "0781d87cff8990e2d8db697a796df47c9b340b53"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "24a6452ce340ebd95b5252e206434c70ad9a8921702df3fbdd0b649e43b02349"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.deps.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.dll-67B4ED9EFA3E71A714C93155701E399DCD4C27AA",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.DotnetToolWrapper.dll",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "67b4ed9efa3e71a714c93155701e399dcd4c27aa"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "3a4b94d0d8ec4f4262261715ce061d7b3977abe7e294236ca5671f8ba34bb0ba"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-6DE87CF3375A530EB7A11B4D1307719A5C786220",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net10.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "6de87cf3375a530eb7a11b4d1307719a5c786220"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "9950d4583cfc9a106857c0d5b8a75b53e8774852b57b80bc3823a74d44a4d87f"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.runtimeconfig.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net10.0/any/DotnetToolSettings.xml",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "76deaa993539eb2f8ec61b4d1957215a9367ab75"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "57df628b8eaf62564c2998f67718d121249499e80ec20afdd61e243aa85d7e63"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolSettings.xml"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net10.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net10.0/any/DotnetToolWrapper.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "02a4e095af168cb311614363ad69ced8bc00a653"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "ef5745983e8795cbadb655cae4de582e98157bc92d6ecc5d49a5e6b997ee4678"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolWrapper.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.deps.json-F27AEF6F76C23D4477F4DCD2AB8FED976D889BFA",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "f27aef6f76c23d4477f4dcd2ab8fed976d889bfa"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "2342b8905f16b80591e98b6cc1a61ba0307f6b63528dd4c9ff090c79ef756c03"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.deps.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.dll-B2015FD6A3AEC131A0BC717DCCEF52884960399C",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.DotnetToolWrapper.dll",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "b2015fd6a3aec131a0bc717dccef52884960399c"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "55986e1309709ca1e07009845a800d8db9fcda769b22939d3af87f682db1bc2c"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-E772F83E2DA431DE225503375DC957B185DEE44E",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net11.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "e772f83e2da431de225503375dc957b185dee44e"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "8c019e2c7c9acc0440d8b263897f7b0079b1c6895307921604be20e732900366"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.runtimeconfig.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net11.0/any/DotnetToolSettings.xml",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "76deaa993539eb2f8ec61b4d1957215a9367ab75"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "57df628b8eaf62564c2998f67718d121249499e80ec20afdd61e243aa85d7e63"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolSettings.xml"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net11.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net11.0/any/DotnetToolWrapper.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "02a4e095af168cb311614363ad69ced8bc00a653"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "ef5745983e8795cbadb655cae4de582e98157bc92d6ecc5d49a5e6b997ee4678"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolWrapper.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.deps.json-E480ADB56653A35CC9B3ADC54358902333403AF6",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net8.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "e480adb56653a35cc9b3adc54358902333403af6"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "1a142b03c9d4055248b3a8a36ef2873dbb2d81a91b5fead7b68c0d31ed276205"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.deps.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.dll-6AA0575705E19AFABC0DDFCF62621482C8961D7B",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net8.0/any/DemaConsulting.DotnetToolWrapper.dll",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "6aa0575705e19afabc0ddfcf62621482c8961d7b"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "c7ba729819ddbcfb6ded9da69909eafbf3f4b8f851b4eda5667a8f6f8a3f4574"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net8.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-3C2C1EC39E5FFEDCD20EC7B78A3D38825CF0F0B5",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net8.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "3c2c1ec39e5ffedcd20ec7b78a3d38825cf0f0b5"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "97c9700542b659150b230c3578b29530fd76ab01ec66a92cd16945e0245713df"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.runtimeconfig.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net8.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net8.0/any/DotnetToolSettings.xml",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "76deaa993539eb2f8ec61b4d1957215a9367ab75"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "57df628b8eaf62564c2998f67718d121249499e80ec20afdd61e243aa85d7e63"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolSettings.xml"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net8.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net8.0/any/DotnetToolWrapper.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "02a4e095af168cb311614363ad69ced8bc00a653"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "ef5745983e8795cbadb655cae4de582e98157bc92d6ecc5d49a5e6b997ee4678"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolWrapper.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.deps.json-361803B9AE593F922B0E5C9ED71B0103139E4790",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net9.0/any/DemaConsulting.DotnetToolWrapper.deps.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "361803b9ae593f922b0e5c9ed71b0103139e4790"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "e6ede0cffc7f76119315609cd64091a8effcfef27698f2847ea42fe68f496bb2"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.deps.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.dll-57F804F5DBA1EACB20F817C71E20B285E2E2B8E2",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net9.0/any/DemaConsulting.DotnetToolWrapper.dll",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "57f804f5dba1eacb20f817c71e20b285e2e2b8e2"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "5ef30e016edb1a7465d1c8874a5b2014126e220d06453ce3e3a134532491686e"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.dll"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net9.0-any-DemaConsulting.DotnetToolWrapper.runtimeconfig.json-B6E10AF08355D2DEB472A6159A61DF7AD1365E5A",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net9.0/any/DemaConsulting.DotnetToolWrapper.runtimeconfig.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "b6e10af08355d2deb472a6159a61df7ad1365e5a"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "4719954ee973dde9617a64d30002c1df89df2f75ab40e6b01db8b3126388ce5f"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.DotnetToolWrapper.runtimeconfig.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net9.0-any-DotnetToolSettings.xml-76DEAA993539EB2F8EC61B4D1957215A9367AB75",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net9.0/any/DotnetToolSettings.xml",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "76deaa993539eb2f8ec61b4d1957215a9367ab75"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "57df628b8eaf62564c2998f67718d121249499e80ec20afdd61e243aa85d7e63"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolSettings.xml"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--tools-net9.0-any-DotnetToolWrapper.json-02A4E095AF168CB311614363AD69CED8BC00A653",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "tools/net9.0/any/DotnetToolWrapper.json",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "02a4e095af168cb311614363ad69ced8bc00a653"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "ef5745983e8795cbadb655cae4de582e98157bc92d6ecc5d49a5e6b997ee4678"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "DotnetToolWrapper.json"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "SPDXRef-File--win-x64-pandoc.exe-C580B190F0F8BEB3605B6034E1451BE15280C67B",
+          "supplier": {
+            "name": "DemaConsulting"
+          },
+          "name": "win-x64/pandoc.exe",
+          "version": "3.14.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "c580b190f0f8beb3605b6034e1451be15280c67b"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "81b551129ae36faa420e07223390252547af92e00e2cc570bc57fee61ccbc623"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:filename",
+              "value": "pandoc.exe"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        }
+      ]
+    },
+    "manufacturer": {
+      "name": "DemaConsulting"
+    },
+    "supplier": {
+      "name": "DemaConsulting"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-DemaConsulting-DotnetToolWrapper",
+      "supplier": {
+        "name": "DemaConsulting"
+      },
+      "name": "DemaConsulting.DotnetToolWrapper",
+      "version": "1.4.0",
+      "scope": "required",
+      "purl": "pkg:swid/DemaConsulting/demaconsulting.com/DemaConsulting.DotnetToolWrapper@1.4.0?tag_id=e7ea7985-8d73-4fba-915c-8fcb96c3b696",
+      "properties": [
+        {
+          "name": "sbommark:containedBy",
+          "value": "SPDXRef-DemaConsulting-PandocTool-3.14.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-DotNet-11.0.100",
+      "supplier": {
+        "name": "Microsoft Corporation"
+      },
+      "authors": [
+        {
+          "name": ".NET Foundation"
+        }
+      ],
+      "name": ".NET SDK",
+      "version": "11.0.100",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        },
+        {
+          "license": {
+            "id": "MIT",
+            "properties": [
+              {
+                "name": "sbommark:licenseProvenance",
+                "value": "source"
+              }
+            ],
+            "acknowledgement": "concluded"
+          }
+        }
+      ],
+      "copyright": "Copyright (c) .NET Foundation and Contributors",
+      "externalReferences": [
+        {
+          "url": "https://dotnet.microsoft.com/",
+          "type": "website"
+        }
+      ],
+      "properties": [
+        {
+          "name": "bsi:component:effectiveLicence",
+          "value": "MIT"
+        },
+        {
+          "name": "sbommark:dependencyScope",
+          "value": "build"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-FE1212D52B63F5188FEA3799BD64D5A3529ECA2274E92C7C8FF3F77DEEF9D83C",
+      "name": "SonarAnalyzer.CSharp",
+      "version": "10.37.0.15768",
+      "scope": "required",
+      "purl": "pkg:nuget/SonarAnalyzer.CSharp@10.37.0.15768"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-FE2F20E868BF863F81881DE1BE1C4CA6B392AC41707BA8C14EC0CBDC6DC6690C",
+      "name": "Microsoft.CodeAnalysis.NetAnalyzers",
+      "version": "11.0.100",
+      "scope": "required",
+      "purl": "pkg:nuget/Microsoft.CodeAnalysis.NetAnalyzers@11.0.100"
+    },
+    {
+      "type": "library",
+      "bom-ref": "SPDXRef-Package-Pandoc-3.14",
+      "name": "Pandoc",
+      "version": "3.14",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only",
+            "acknowledgement": "declared"
+          }
+        },
+        {
+          "license": {
+            "id": "GPL-2.0-only",
+            "properties": [
+              {
+                "name": "sbommark:licenseProvenance",
+                "value": "source"
+              }
+            ],
+            "acknowledgement": "concluded"
+          }
+        }
+      ],
+      "copyright": "Copyright (C) 2006-2024 John MacFarlane \u003Cjgm at berkeley dot edu\u003E",
+      "purl": "pkg:github/jgm/pandoc@3.14",
+      "externalReferences": [
+        {
+          "url": "https://pandoc.org/",
+          "type": "website"
+        }
+      ],
+      "properties": [
+        {
+          "name": "bsi:component:effectiveLicence",
+          "value": "GPL-2.0-only"
+        },
+        {
+          "name": "bsi:component:filename",
+          "value": "NOASSERTION"
+        },
+        {
+          "name": "sbommark:containedBy",
+          "value": "SPDXRef-DemaConsulting-PandocTool-3.14.0"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "SPDXRef-DemaConsulting-DotnetToolWrapper",
+      "dependsOn": [
+        "SPDXRef-Package-DotNet-11.0.100",
+        "SPDXRef-Package-FE1212D52B63F5188FEA3799BD64D5A3529ECA2274E92C7C8FF3F77DEEF9D83C",
+        "SPDXRef-Package-FE2F20E868BF863F81881DE1BE1C4CA6B392AC41707BA8C14EC0CBDC6DC6690C"
+      ]
+    },
+    {
+      "ref": "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+      "dependsOn": [
+        "SPDXRef-DemaConsulting-DotnetToolWrapper",
+        "SPDXRef-Package-DotNet-11.0.100",
+        "SPDXRef-Package-Pandoc-3.14"
+      ]
+    },
+    {
+      "ref": "SPDXRef-Package-DotNet-11.0.100"
+    },
+    {
+      "ref": "SPDXRef-Package-FE1212D52B63F5188FEA3799BD64D5A3529ECA2274E92C7C8FF3F77DEEF9D83C"
+    },
+    {
+      "ref": "SPDXRef-Package-FE2F20E868BF863F81881DE1BE1C4CA6B392AC41707BA8C14EC0CBDC6DC6690C"
+    },
+    {
+      "ref": "SPDXRef-Package-Pandoc-3.14"
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "unknown",
+      "assemblies": [
+        "SPDXRef-DemaConsulting-PandocTool-3.14.0"
+      ]
+    },
+    {
+      "aggregate": "unknown",
+      "dependencies": [
+        "SPDXRef-DemaConsulting-DotnetToolWrapper",
+        "SPDXRef-DemaConsulting-PandocTool-3.14.0",
+        "SPDXRef-Package-DotNet-11.0.100",
+        "SPDXRef-Package-FE1212D52B63F5188FEA3799BD64D5A3529ECA2274E92C7C8FF3F77DEEF9D83C",
+        "SPDXRef-Package-FE2F20E868BF863F81881DE1BE1C4CA6B392AC41707BA8C14EC0CBDC6DC6690C",
+        "SPDXRef-Package-Pandoc-3.14"
+      ]
+    }
+  ]
+}

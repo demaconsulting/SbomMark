@@ -1,0 +1,1 @@
+save SBM2018 Warning Component kinds that SPDX cannot represent were written as primaryPackagePurpose OTHER: 5 occurrence(s), for example pkg:nuget/kind.cryptographicasset@1.0.0, pkg:nuget/kind.data@1.0.0, pkg:nuget/kind.devicedriver@1.0.0, pkg:nuget/kind.machinelearningmodel@1.0.0, pkg:nuget/kind.platform@1.0.0

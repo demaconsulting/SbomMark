@@ -1,0 +1,81 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+namespace DemaConsulting.SbomMark;
+
+/// <summary>
+///     A coded finding of an SbomMark operation.
+/// </summary>
+/// <remarks>
+///     <para>
+///         Operations that find non-fatal problems return their diagnostics; an <see cref="SbomException"/> carries
+///         them when an operation cannot produce a result. The code is <c>SBM</c> plus four digits (decision D13),
+///         grouped by area (1xxx input, 2xxx conversion, 9xxx internal), and each code has one fixed severity, so
+///         callers can filter and escalate by code.
+///     </para>
+///     <para>
+///         Instances are immutable and thread-safe. Callers cannot create diagnostics; they receive them.
+///     </para>
+/// </remarks>
+public sealed class SbomDiagnostic
+{
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="SbomDiagnostic"/> class.
+    /// </summary>
+    /// <param name="code">The code, for example <c>SBM2006</c>.</param>
+    /// <param name="severity">The fixed severity of the code.</param>
+    /// <param name="message">The human-readable message.</param>
+    /// <param name="location">The file, element or other location, or null.</param>
+    internal SbomDiagnostic(string code, SbomSeverity severity, string message, string? location)
+    {
+        Code = code;
+        Severity = severity;
+        Message = message;
+        Location = location;
+    }
+
+    /// <summary>
+    ///     Gets the code: <c>SBM</c> followed by four digits.
+    /// </summary>
+    public string Code { get; }
+
+    /// <summary>
+    ///     Gets the severity, which is fixed for each code.
+    /// </summary>
+    public SbomSeverity Severity { get; }
+
+    /// <summary>
+    ///     Gets the human-readable message, which names counts and examples where data was dropped.
+    /// </summary>
+    public string Message { get; }
+
+    /// <summary>
+    ///     Gets the file, element or other location the finding refers to, or null when it has none.
+    /// </summary>
+    public string? Location { get; }
+
+    /// <summary>
+    ///     Formats the diagnostic as <c>CODE: message</c>, followed by the location when there is one.
+    /// </summary>
+    /// <returns>The formatted diagnostic.</returns>
+    public override string ToString() =>
+        Location == null ? $"{Code}: {Message}" : $"{Code}: {Message} ({Location})";
+}

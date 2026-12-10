@@ -3,8 +3,8 @@
   <PropertyGroup>
     <!-- Build Configuration -->
     <OutputType>Exe</OutputType>
-    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net481;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
-    <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net481;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0;net11.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -47,6 +47,12 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- Test Tool Dependencies: NJsonSchema (MIT) validates the written SBOMs in process against the official CycloneDX
+       1.6 and SPDX 2.3 JSON schemas vendored under Fixtures/Schemas (test only, never shipped) -->
+  <ItemGroup>
+    <PackageReference Include="NJsonSchema" Version="11.6.2" />
+  </ItemGroup>
+
   <!-- Code Analysis Dependencies -->
   <ItemGroup>
     <!-- Analyzer packages use child-element form to configure both PrivateAssets and IncludeAssets:
@@ -62,6 +68,15 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <!-- Test fixtures (foreign, unsupported and golden SBOM files, and the official schemas) are read from the output
+       folder; they are already default None items of the SDK, so Update sets their copy behavior without adding
+       duplicate items -->
+  <ItemGroup>
+    <None Update="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The README of the vendored schemas documents the fixtures; the tests do not read it -->
+    <None Update="Fixtures\Schemas\README.md" CopyToOutputDirectory="Never" />
   </ItemGroup>
 
   <!-- Project References -->

@@ -39,7 +39,9 @@ combinations. Temporary files and directories are created and cleaned up within 
 
 **SbomMarkTool_Package_Layout**: FileAssert opens the packed `DemaConsulting.SbomMark.Tool` package in the CI
 build job and checks that it is a .NET tool package with the tool and the bundled core library for .NET 10 and
-.NET 11, its readme, and an SPDX SBOM under `_manifest/`. This scenario is tested by the FileAssert test
+.NET 11, its readme, and an SPDX SBOM under `_manifest/`. It also checks that the third-party notices name CycloneDX
+and the Apache License and that their code fences are well formed, so that no notice section is hidden inside a code
+block. This scenario is tested by the FileAssert test
 `SbomMarkTool_Package_Layout` in `.fileassert.yaml`.
 
 **SbomMarkTool_VersionFlag_Provided_OutputsVersion**: The `--version` flag is passed as

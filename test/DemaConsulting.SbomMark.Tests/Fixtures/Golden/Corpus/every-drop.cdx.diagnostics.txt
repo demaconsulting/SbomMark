@@ -1,0 +1,12 @@
+save SBM2001 Warning Relationship types that the model cannot represent were dropped: relationship types (3 occurrence(s))
+save SBM2002 Warning Relationship comments were dropped; CycloneDX has no field for them: 1 occurrence(s)
+save SBM2003 Warning Declared licenses were dropped under the CycloneDX one-expression rule; the concluded license is kept: 1 occurrence(s), for example pkg:nuget/demo.drops@3.0.0
+save SBM2004 Warning LicenseRef texts inside compound expressions were dropped: 1 occurrence(s), for example MIT OR LicenseRef-Drops
+save SBM2005 Warning Extra described elements are not marked as described in CycloneDX: 1 occurrence(s), for example pkg:nuget/other.package@1.0.0
+save SBM2006 Warning Source data that the model does not carry was dropped: annotations (2 occurrence(s))
+save SBM2007 Warning Files with more than one container were nested under the first one: 1 occurrence(s), for example file:lib/shared.dll
+save SBM2008 Warning Mixed dependency scopes were collapsed to one scope per component: 1 occurrence(s), for example pkg:nuget/other.package@1.0.0
+save SBM2009 Warning Hash algorithms that the target format does not support were dropped: hash algorithms (1 occurrence(s))
+save SBM2013 Warning Extra creating organizations were dropped; CycloneDX holds one: 1 occurrence(s), for example Second Organization
+save SBM2014 Warning The creation comment was dropped; CycloneDX has no field for it: 1 occurrence(s)
+save SBM2015 Warning File types were dropped; CycloneDX has no field for them: 1 occurrence(s), for example lib/shared.dll

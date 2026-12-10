@@ -1,0 +1,3 @@
+load SBM1101 Warning Dangling references were dropped: 1 occurrence(s), for example pkg:nuget/Missing@9.9.9
+save SBM1105 Info A CycloneDX 1.4 or 1.5 source was written as CycloneDX 1.6: 1 occurrence(s)
+save SBM2006 Warning Source data that the model does not carry was dropped: services (1 occurrence(s))

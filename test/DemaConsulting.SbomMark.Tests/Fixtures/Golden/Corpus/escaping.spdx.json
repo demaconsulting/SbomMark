@@ -1,0 +1,86 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "comment": "Lifecycle: post-build\nContext: Context Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline",
+    "created": "2026-12-01T12:00:00Z",
+    "creators": [
+      "Organization: DEMA Consulting (sbom@demaconsulting.com)",
+      "Person: Zo\u00EB \u6771\u4EAC \uD83D\uDE00 O\u0027Brien \u0026 \u0022Sons\u0022 \u003Cx\u003E",
+      "Tool: SbomMark-0.0.0"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "name": "Demo.Escaping 1.0.0",
+  "dataLicense": "CC0-1.0",
+  "hasExtractedLicensingInfos": [
+    {
+      "licenseId": "LicenseRef-Escaping",
+      "extractedText": "License Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline",
+      "name": "Escaping License"
+    }
+  ],
+  "documentNamespace": "https://spdx.org/spdxdocs/Demo.Escaping-1.0.0-e29315d7-97e5-5936-abba-5a3c93aa23fe",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-Escape-Plus-1.0.0-build-86051736",
+      "copyrightText": "NOASSERTION",
+      "description": "An empty-looking description: \u0027\u0027",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "Escape\u002BPlus",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "Organization: Z\u00FCrich \u003CTools\u003E \u0026 \u0022Partners\u0022",
+      "versionInfo": "1.0.0\u002Bbuild"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Demo.Escaping-1.0.0-65d424f5",
+      "attributionTexts": [
+        "Notice Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline"
+      ],
+      "comment": "custom:hostile=Value Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline",
+      "copyrightText": "Copyright Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline",
+      "description": "Description Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Demo.Escaping@1.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "LicenseRef-Escaping",
+      "name": "Demo.Escaping",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "Organization: DEMA Consulting",
+      "versionInfo": "1.0.0"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Demo.Escaping-1.0.0-65d424f5"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Demo.Escaping-1.0.0-65d424f5",
+      "comment": "Comment Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Escape-Plus-1.0.0-build-86051736"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Escape-Plus-1.0.0-build-86051736",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Demo.Escaping-1.0.0-65d424f5",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    }
+  ]
+}

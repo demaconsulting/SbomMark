@@ -1,0 +1,160 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "2025-01-02T03:04:05Z",
+    "creators": [
+      "Organization: Example Org (sbom@example.com)",
+      "Person: John Smith",
+      "Tool: example-tool-1.0.0"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "name": "Annotated Sample",
+  "dataLicense": "CC0-1.0",
+  "hasExtractedLicensingInfos": [
+    {
+      "licenseId": "LicenseRef-Runtime",
+      "extractedText": "The Example Runtime may be redistributed with applications.",
+      "name": "Example Runtime License"
+    }
+  ],
+  "documentNamespace": "https://example.com/spdx/annotated-sample-1",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-app",
+      "copyrightText": "Copyright Example Org",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Example.App@1.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": true,
+      "licenseComments": "Concluded license taken from the source document.\nsbommark:licenseProvenance=source",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "name": "Example.App",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "9ef2bdeea2b1bae79b9ddb930427d0b2c880bdac"
+      },
+      "primaryPackagePurpose": "APPLICATION",
+      "hasFiles": [
+        "SPDXRef-File-app"
+      ],
+      "supplier": "Organization: Example Org (sbom@example.com)",
+      "versionInfo": "1.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-build-tool",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "name": "Example.BuildTool",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "4.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-devtool",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "name": "Example.DevTool",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "3.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-runtime",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "ee26b0dd4af7e749aa1a8ee3c10ae9923f618980772e473f8819a5d4940e0db27ac185f8a0e1d5f84f88bc887fd67b143732c304cc5fa9ad8e6f57f50028a8ff"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://example.com/runtime-2.0.0.nupkg",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Example.Runtime@2.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "LicenseRef-Runtime",
+      "name": "Example.Runtime",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "Person: Jane Roe (jane@example.com)",
+      "versionInfo": "2.0.0"
+    }
+  ],
+  "files": [
+    {
+      "SPDXID": "SPDXRef-File-app",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "a9993e364706816aba3e25717850c26c9cd0d89d"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./bin/Example.App.dll",
+      "fileTypes": [
+        "BINARY"
+      ],
+      "licenseConcluded": "MIT"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-app"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-app",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-app"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-app",
+      "comment": "loaded at startup",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-runtime"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-devtool",
+      "relationshipType": "DEV_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-Package-app"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-build-tool",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-Package-app"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-build-tool",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-devtool",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-runtime",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    }
+  ]
+}

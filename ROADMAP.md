@@ -37,8 +37,10 @@ Notes:
 - Validators in CI: `pyspdxtools`, the official CycloneDX 1.6 schema, and `sbomqs` as a downstream consumer.
 - Requirements introduced: Core formats and documents (write CycloneDX and SPDX, native formats, read foreign SBOMs,
   reject unsupported input, report dropped data, deterministic documents, package identity, BSI fields in the writers,
-  public API view, streams, target frameworks); the Api, Model and Formats subsystems; the CycloneDX.Core,
-  CycloneDX.Spdx and Polyfill OTS requirements; the validator and consumer tool requirements and their quality root.
+  public API view, streams, target frameworks); the Api, Model and Formats subsystems, including SbomMark's own
+  CycloneDX 1.6 and SPDX 2.3 JSON models and the format adapter registry (decision D29, no third-party SBOM format
+  library); the Polyfill OTS requirements; the validator and consumer tool requirements and their quality root; the
+  dependency license requirement and its allow-list check in the merge gate.
 
 ### PR 4: Foreign round trip and revision
 

@@ -47,7 +47,7 @@ jobs:
           echo "Capturing tool versions..."
           dotnet versionmark --capture --job-id "quality" \
             --output "artifacts/versionmark-quality.json" -- \
-            dotnet git versionmark textlint lintmark yamllint
+            dotnet git versionmark textlint lintmark yamllint fileassert
           echo "✓ Tool versions captured"
 
       # === CAPTURE OTS SELF-VALIDATION RESULTS ===
@@ -87,6 +87,15 @@ jobs:
         shell: pwsh
         run: ./lint.ps1 -All
 
+      # FileAssert checks the log of the dependency license check of lint.ps1 (evidence for Quality-DependencyLicenses).
+      # It also runs when the linters failed, so the evidence shows what was rejected.
+      - name: Assert dependency licenses with FileAssert
+        if: ${{ !cancelled() }}
+        run: >
+          dotnet fileassert
+          --results artifacts/fileassert-licenses.trx
+          licenses
+
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
       # Downstream projects: Add any additional artifact uploads here.
@@ -124,13 +133,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The core library tests also run on .NET 8 and .NET 9 (and on .NET Framework on Windows)
+      # The core library tests run on .NET 10 and .NET 11 (and on .NET Framework on Windows, which exercises the
+      # netstandard2.0 build)
       - name: Setup dotnet
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
-            8.x
-            9.x
             10.x
             11.x
 
@@ -247,6 +255,38 @@ jobs:
           dotnet fileassert
           --results artifacts/fileassert-package-${{ matrix.os }}.trx
           package
+
+      # The SBOM validators run on Ubuntu only: the core library tests export the SBOM corpus, which pyspdxtools, the
+      # official CycloneDX 1.6 schema and sbomqs then check (build.ps1 -Validators). The build is incremental with the
+      # same version, so the packed packages are not changed.
+      - name: Setup Python
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Validate generated SBOMs
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: pwsh
+        run: ./build.ps1 -Project DemaConsulting.SbomMark.Tests -Validators -Property "Version=$env:VERSION"
+
+      - name: Capture validator versions
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: >
+          dotnet versionmark --capture --job-id "validators"
+          --output "artifacts/versionmark-validators.json" --
+          pyspdxtools jsonschema sbomqs
+
+      # FileAssert checks the validator logs (OTS evidence for spdx-tools, jsonschema and sbomqs)
+      - name: Assert SBOM validation with FileAssert
+        if: matrix.os == 'ubuntu-latest'
+        run: >
+          dotnet fileassert
+          --results artifacts/fileassert-validators.trx
+          validators
 
       - name: Collect packages
         shell: bash

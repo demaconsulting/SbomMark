@@ -1,3 +1,42 @@
 #nullable enable
+DemaConsulting.SbomMark.ComponentInfo
+DemaConsulting.SbomMark.ComponentInfo.Cpe.get -> string?
+DemaConsulting.SbomMark.ComponentInfo.DependsOn.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.ComponentInfo!>!
+DemaConsulting.SbomMark.ComponentInfo.License.get -> string?
+DemaConsulting.SbomMark.ComponentInfo.Name.get -> string!
+DemaConsulting.SbomMark.ComponentInfo.Purl.get -> string?
+DemaConsulting.SbomMark.ComponentInfo.Supplier.get -> string?
+DemaConsulting.SbomMark.ComponentInfo.Version.get -> string?
+DemaConsulting.SbomMark.SbomDiagnostic
+DemaConsulting.SbomMark.SbomDiagnostic.Code.get -> string!
+DemaConsulting.SbomMark.SbomDiagnostic.Location.get -> string?
+DemaConsulting.SbomMark.SbomDiagnostic.Message.get -> string!
+DemaConsulting.SbomMark.SbomDiagnostic.Severity.get -> DemaConsulting.SbomMark.SbomSeverity
+DemaConsulting.SbomMark.SbomDocument
+DemaConsulting.SbomMark.SbomDocument.Authors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomDocument.Components.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.ComponentInfo!>!
+DemaConsulting.SbomMark.SbomDocument.Format.get -> DemaConsulting.SbomMark.SbomFormat?
+DemaConsulting.SbomMark.SbomDocument.FormatVersion.get -> string?
+DemaConsulting.SbomMark.SbomDocument.LoadDiagnostics.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomDocument.Save(string! path, DemaConsulting.SbomMark.SbomFormat format) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomDocument.Save(System.IO.Stream! stream, DemaConsulting.SbomMark.SbomFormat format) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomDocument.Subject.get -> DemaConsulting.SbomMark.ComponentInfo?
+DemaConsulting.SbomMark.SbomDocument.Timestamp.get -> System.DateTimeOffset?
+DemaConsulting.SbomMark.SbomException
+DemaConsulting.SbomMark.SbomException.Diagnostics.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
+DemaConsulting.SbomMark.SbomException.SbomException() -> void
+DemaConsulting.SbomMark.SbomException.SbomException(string! message, System.Exception! innerException) -> void
+DemaConsulting.SbomMark.SbomException.SbomException(string! message) -> void
+DemaConsulting.SbomMark.SbomFormat
+DemaConsulting.SbomMark.SbomFormat.CycloneDx = 1 -> DemaConsulting.SbomMark.SbomFormat
+DemaConsulting.SbomMark.SbomFormat.Spdx = 2 -> DemaConsulting.SbomMark.SbomFormat
 DemaConsulting.SbomMark.SbomMarkLibrary
+DemaConsulting.SbomMark.SbomSeverity
+DemaConsulting.SbomMark.SbomSeverity.Error = 2 -> DemaConsulting.SbomMark.SbomSeverity
+DemaConsulting.SbomMark.SbomSeverity.Info = 0 -> DemaConsulting.SbomMark.SbomSeverity
+DemaConsulting.SbomMark.SbomSeverity.Warning = 1 -> DemaConsulting.SbomMark.SbomSeverity
+override DemaConsulting.SbomMark.ComponentInfo.ToString() -> string!
+override DemaConsulting.SbomMark.SbomDiagnostic.ToString() -> string!
+static DemaConsulting.SbomMark.SbomDocument.Load(string! path) -> DemaConsulting.SbomMark.SbomDocument!
+static DemaConsulting.SbomMark.SbomDocument.Load(System.IO.Stream! stream) -> DemaConsulting.SbomMark.SbomDocument!
 static DemaConsulting.SbomMark.SbomMarkLibrary.Version.get -> string!

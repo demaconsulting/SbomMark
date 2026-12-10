@@ -26,7 +26,9 @@ Local items:
   catalog), Model (the internal neutral SBOM model), Formats (the CycloneDX and SPDX adapters), Generation (the SBOM
   generator), Decoration (the decoration engine), Packaging (embedding in and verifying `.nupkg` files), Conformance
   (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown dependency report and
-  third-party notices). The classes that each subsystem will contain are planned units, described inside the subsystem
+  third-party notices). Api, Model and Formats are implemented: their units have unit design documents, and the units
+  that later pull requests add stay described inside the subsystem design. Generation, Decoration, Packaging,
+  Conformance and Reporting are designed and planned: their classes are planned units, described inside the subsystem
   design until the implementing pull requests give them their own documents. The placeholder unit `SbomMarkLibrary` of
   the scaffold stays until the core library implementation replaces it.
 - **SbomMarkMsbuild**: system and unit design of the MSBuild extension.
@@ -37,13 +39,13 @@ OTS items:
 
 - **BuildMark**: integration and usage design.
 - **CanvasNet**: integration and usage design.
-- **CycloneDX.Core**: integration and usage design.
-- **CycloneDX.Spdx**: integration and usage design.
 - **FileAssert**: integration and usage design.
 - **HelpCards**: integration and usage design.
 - **LintMark**: integration and usage design.
+- **NJsonSchema**: integration and usage design of the test-only JSON Schema engine.
 - **Pandoc**: integration and usage design.
 - **Polyfill**: integration and usage design.
+- **PythonJsonSchema**: integration and usage design of the Python `jsonschema` package.
 - **ReqStream**: integration and usage design.
 - **ReviewMark**: integration and usage design.
 - **SarifMark**: integration and usage design.
@@ -60,6 +62,10 @@ OTS items:
 - **YamlDotNet**: integration and usage design.
 - **YamlLint**: integration and usage design.
 
+The third-party material that the packages embed or redistribute is acknowledged in `THIRD-PARTY-NOTICES.md` at the
+repository root, which every package carries at its root. The file is written by hand and lists no versions; it is
+interim until the Reporting subsystem generates the notices from the package's own SBOM [D25].
+
 The design decisions that fix the contracts of SbomMark (file paths, formats, property names, identity and defaults)
 are recorded in the *Design Decisions* chapter at the end of this document. Decisions with the status Proposed or
 Revised await the owner's sign-off.
@@ -75,8 +81,8 @@ The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to
 below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
 directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
 elsewhere in this document. The systems capture the shipped runtime composition only: their
-subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): CycloneDX.Core,
-CycloneDX.Spdx, YamlDotNet and Polyfill (source compiled into the `netstandard2.0` assembly) in SbomMarkCore, and
+subsystems, units, and the runtime OTS libraries (`docs/sysml2/model/ots.sysml`): YamlDotNet and Polyfill (source
+compiled into the `netstandard2.0` assembly) in SbomMarkCore, and
 HelpCards and TestResults in SbomMarkTool.
 The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
 `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
@@ -94,8 +100,13 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 
 - **src/** - source files and projects
   - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
-    declarations of its public API; one folder per subsystem (`Api`, `Model`, `Formats`, `Generation`, `Decoration`,
-    `Packaging`, `Conformance`, `Reporting`) is added by the implementing pull requests
+    declarations of its public API; one folder per subsystem, of which the folders of the planned subsystems
+    (`Generation`, `Decoration`, `Packaging`, `Conformance`, `Reporting`) are added by the implementing pull requests
+    - **Api/** - public API subsystem: `SbomDocument`, `ComponentInfo`, the diagnostics and the diagnostic catalog
+    - **Model/** - neutral SBOM model subsystem, with `spdx-license-list.tsv`, the SPDX License List identifiers
+      embedded as a resource
+    - **Formats/** - format detection, the format adapter registry, SbomMark's own CycloneDX and SPDX JSON models,
+      and the CycloneDX and SPDX readers and writers
   - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source
     - **build/** - props and targets packed into `build/` of the package
     - **buildTransitive/** - props and targets packed into `buildTransitive/`, which import those of `build/`
@@ -132,12 +143,14 @@ OTS items have integration/usage design documentation parallel to system folders
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md`
-- OTS tools use the same paths under an `ots/tools/` subfolder
+- Tests of the runtime OTS items of SbomMarkCore: `test/OtsSoftwareTests/{Item}Tests.cs`
+- OTS tools use the same paths under an `ots/tools/` subfolder; they are verified by the evidence of their CI run
 
 Review-sets: defined in `.reviewmark.yaml`
 
-Subsystems and units that are designed but not yet implemented (the eight subsystems of SbomMarkCore and the Commands
-subsystem of SbomMarkTool) have design documents now. Their requirements are introduced phase by phase, with the
+Subsystems and units that are designed but not yet implemented (the Generation, Decoration, Packaging, Conformance and
+Reporting subsystems of SbomMarkCore, the planned units of its Api and Model subsystems, and the Commands subsystem of
+SbomMarkTool) have design documents now. Their requirements are introduced phase by phase, with the
 implementation and the tests that prove them (see the roadmap in `ROADMAP.md`, which lists the requirement groups of
 each pull request); their verification design, source, tests and unit documents arrive in the same pull requests.
 

@@ -1,13 +1,17 @@
 ---
 # FileAssert document validation tests for SbomMark.
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
-# Tags: sonarscanner, package, build-notes, code-quality, code-review, design, verification, user-guide,
-# requirements.
+# Tags: sonarscanner, package, validators, licenses, build-notes, code-quality, code-review, design, verification,
+# user-guide, requirements.
 #
 # NOTE: the sonarscanner test runs in the build job after the SonarScanner 'end' step and
 # provides the OTS evidence for SonarScanner, which has no self-validation.
 # NOTE: the package tests run in the build job after 'dotnet pack' and check the layout of the
 # three packages; they are the evidence for the package requirements of the three systems.
+# NOTE: the validators tests run in the Ubuntu build job after 'build.ps1 -Validators' and check its logs; they are the
+# OTS evidence for spdx-tools, the Python jsonschema package and sbomqs.
+# NOTE: the licenses test runs in the quality job after 'lint.ps1 -All' and checks the log of its 'licenses' check; it
+# is the evidence for the dependency license requirement.
 # NOTE: build-notes through user-guide tests provide OTS evidence for Pandoc and WeasyPrint
 # and run before ReqStream. The requirements tests run after ReqStream and validate the
 # final outputs, but do not contribute to OTS requirements evidence.
@@ -35,13 +39,26 @@ tests:
         count: 1
         zip:
           files:
+            - pattern: "DemaConsulting.SbomMark.nuspec"
+              min: 1
+              max: 1
+              text:
+                # System.Text.Json is the only package dependency, and only of the netstandard2.0 build (decision D29)
+                - matches: '<group targetFramework="\.NETStandard2\.0">\s*<dependency id="System\.Text\.Json"
+                    version="[^"]+" exclude="Build,Analyzers" />\s*</group>'
+                - contains: "<group targetFramework=\"net10.0\" />"
+                - contains: "<group targetFramework=\"net11.0\" />"
+                - does-not-contain-regex: '<dependency id="(?!System\.Text\.Json")'
+                - does-not-contain: "id=\"CycloneDX"
+                - does-not-contain: "Polyfill"
+            - pattern: "THIRD-PARTY-NOTICES.md"
+              min: 1
+              max: 1
+              text:
+                - contains: "Polyfill"
+                - does-not-contain: "CycloneDX.Core"
+                - does-not-contain: "JsonSchema.Net"
             - pattern: "lib/netstandard2.0/DemaConsulting.SbomMark.dll"
-              min: 1
-              max: 1
-            - pattern: "lib/net8.0/DemaConsulting.SbomMark.dll"
-              min: 1
-              max: 1
-            - pattern: "lib/net9.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
             - pattern: "lib/net10.0/DemaConsulting.SbomMark.dll"
@@ -50,6 +67,10 @@ tests:
             - pattern: "lib/net11.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
+            - pattern: "lib/net8.0/**"
+              max: 0
+            - pattern: "lib/net9.0/**"
+              max: 0
             - pattern: "README.md"
               min: 1
               max: 1
@@ -91,8 +112,13 @@ tests:
             - pattern: "tools/netstandard2.0/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
+            - pattern: "tools/**/CycloneDX*.dll"
+              max: 0
             - pattern: "lib/**"
               max: 0
+            - pattern: "THIRD-PARTY-NOTICES.md"
+              min: 1
+              max: 1
             - pattern: "README.md"
               min: 1
               max: 1
@@ -130,12 +156,90 @@ tests:
             - pattern: "tools/net11.0/any/DemaConsulting.SbomMark.dll"
               min: 1
               max: 1
+            # No third-party SBOM format library or its dependencies is bundled any more (decision D29)
+            - pattern: "tools/**/CycloneDX*.dll"
+              max: 0
+            - pattern: "tools/**/Json*.dll"
+              max: 0
+            - pattern: "tools/**/protobuf-net*.dll"
+              max: 0
+            - pattern: "tools/**/Humanizer*.dll"
+              max: 0
+            - pattern: "THIRD-PARTY-NOTICES.md"
+              min: 1
+              max: 1
+              text:
+                - contains: "Polyfill"
+                - contains: "MIT License"
+                - does-not-contain: "CycloneDX.Core"
+                - does-not-contain: "JsonSchema.Net"
+                - does-not-contain: "OSMF"
+                # Every code fence of the notices is a bare closing fence or an opening ```text fence, so a mistyped
+                # fence (such as ```n) cannot hide the sections that follow it inside a code block.
+                - does-not-contain-regex: '(?m)^```(?!text\r?$)\S'
             - pattern: "README.md"
               min: 1
               max: 1
             - pattern: "_manifest/spdx_2.2/manifest.spdx.json"
               min: 1
               max: 1
+
+  # --- SBOM VALIDATORS ---
+  # Evidence of 'build.ps1 -Validators': each log lists every exported corpus document and ends with its summary.
+
+  - name: SpdxTools_Corpus_Validated
+    description: "pyspdxtools validated every exported SPDX document and rejected the negative control"
+    tags: [validators]
+    files:
+      - pattern: "artifacts/validators/pyspdxtools.log"
+        count: 1
+        text:
+          - contains: "Summary: "
+          - contains: " documents checked, 0 failed"
+          - contains: "Negative control rejected"
+          - does-not-contain: "FAIL "
+
+  - name: PythonJsonSchema_Corpus_Validated
+    description: "The official CycloneDX 1.6 schema accepted every exported CycloneDX document and rejected the control"
+    tags: [validators]
+    files:
+      - pattern: "artifacts/validators/cyclonedx-schema.log"
+        count: 1
+        text:
+          - contains: "Summary: "
+          - contains: " documents checked, 0 failed"
+          - contains: "Negative control rejected"
+          - does-not-contain: "FAIL "
+
+  - name: Sbomqs_Corpus_Consumed
+    description: "sbomqs read every exported CycloneDX document as CycloneDX 1.6 with its components"
+    tags: [validators]
+    files:
+      - pattern: "artifacts/validators/sbomqs.log"
+        count: 1
+        text:
+          - contains: "Summary: "
+          - contains: " documents checked, 0 failed"
+          - does-not-contain: "FAIL "
+
+  # --- DEPENDENCY LICENSES ---
+  # Evidence of the 'licenses' check of 'lint.ps1': the shipped dependency closure is allow-listed, no project uses a
+  # package under custom license terms outside the reviewed exceptions, and the negative controls were rejected.
+
+  - name: SbomMark_DependencyLicenses_AllowListed
+    description: "Every package dependency passed the license allow-list and the negative controls were rejected"
+    tags: [licenses]
+    files:
+      - pattern: "artifacts/licenses/dependency-licenses.log"
+        count: 1
+        text:
+          - contains: "Summary: "
+          - contains: "rejected: 0"
+          - contains: "Negative control rejected: end-user license agreement package"
+          - contains: "Negative control rejected: GPL package"
+          - contains: "PASS src/DemaConsulting.SbomMark/DemaConsulting.SbomMark.csproj netstandard2.0 System.Text.Json "
+          - does-not-contain: "REJECT "
+          - does-not-contain: "Negative control ACCEPTED"
 
   # --- BUILD NOTES ---
 

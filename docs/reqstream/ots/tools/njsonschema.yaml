@@ -1,0 +1,31 @@
+---
+# NJsonSchema OTS Software Requirements
+#
+# Requirements for NJsonSchema, the JSON Schema engine that the core library tests use to validate the CycloneDX and
+# SPDX documents that SbomMark writes against the official CycloneDX 1.6 and SPDX 2.3 JSON schemas, in process and
+# offline. The package is a test-only dependency (MIT) and never ships. Evidence: the schema system tests on every
+# target framework of the core library tests; each contains a negative control.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: NJsonSchema Requirements
+        requirements:
+          - id: SbomMark-OTS-NJsonSchema-Validate
+            title: >-
+              NJsonSchema shall validate JSON documents in process against the official CycloneDX 1.6 JSON schema with
+              its referenced schemas and against the official SPDX 2.3 JSON schema, offline, and report every
+              violation.
+            justification: |
+              The written SBOMs must be valid against the official schemas, and an engine that is independent of the
+              code that writes them applies the official schema files on every target framework of the tests, so a
+              writer cannot pass by checking its own assumptions. The engine is MIT-licensed and is not under a fee
+              agreement or EULA (decision D29).
+            tags: [ots]
+            tests:
+              - net481@SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
+              - net10.0@SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
+              - net11.0@SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
+              - net481@SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules
+              - net10.0@SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules
+              - net11.0@SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules

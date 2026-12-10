@@ -1,0 +1,169 @@
+---
+# Formats Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the SbomMarkCore Formats subsystem: format detection and the readers and writers for
+#   CycloneDX and SPDX
+# - Subsystem requirements describe the externally visible behavior of the subsystem; its units have their own files
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        requirements:
+          - id: SbomMarkCore-Formats-CycloneDxMapping
+            title: >-
+              The Formats subsystem shall write CycloneDX 1.6 according to the design mapping table: files nested in
+              their container; bundled components at top level, and in the container's dependencies and assembly
+              composition; BSI fields and properties; license acknowledgments, with the concluded license preferred
+              under the one-expression rule; and completeness compositions.
+            justification: |
+              The mapping table fixes where each model element appears in CycloneDX so that the output is valid and
+              carries the BSI TR-03183-2 data. The rule follows decisions D14 and D22 (see the Design Decisions
+              document).
+            children:
+              - SbomMarkCore-CycloneDxWriter-Document
+              - SbomMarkCore-CycloneDxWriter-Components
+              - SbomMarkCore-CycloneDxWriter-Licenses
+              - SbomMarkCore-CycloneDxWriter-Relationships
+              - SbomMarkCore-CycloneDxJsonModel-Write
+            tests:
+              - FormatsSubsystem_WriteCycloneDx_FullPackage_NestsFilesUnderContainer
+              - FormatsSubsystem_WriteCycloneDx_BundledComponent_TopLevelWithAssembly
+              - FormatsSubsystem_WriteCycloneDx_Licenses_AcknowledgedWithConcludedPreferred
+              - FormatsSubsystem_WriteCycloneDx_Completeness_Compositions
+              - FormatsSubsystem_WriteCycloneDx_BsiProperties_TaxonomyLiterals
+
+          - id: SbomMarkCore-Formats-SpdxMapping
+            title: >-
+              The Formats subsystem shall write SPDX 2.3 according to the design mapping table: DESCRIBES
+              relationships, and no deprecated `documentDescribes`; `DEPENDS_ON`, `DEV_DEPENDENCY_OF` and
+              `BUILD_TOOL_OF`; `DEPENDS_ON NONE` for known-empty and `DEPENDS_ON NOASSERTION` for unknown
+              dependencies; and `packageFileName`.
+            justification: |
+              The mapping table fixes how each model element is expressed in SPDX 2.3, including the relationship
+              types for dependency scopes. The rule follows decision D6 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-SpdxWriter-Document
+              - SbomMarkCore-SpdxWriter-Packages
+              - SbomMarkCore-SpdxWriter-Relationships
+              - SbomMarkCore-SpdxJsonModel-Write
+            tests:
+              - FormatsSubsystem_WriteSpdx_Describes_NoDocumentDescribes
+              - FormatsSubsystem_WriteSpdx_Scopes_MapToRelationshipTypes
+              - FormatsSubsystem_WriteSpdx_Completeness_NoneAndNoAssertion
+              - FormatsSubsystem_WriteSpdx_FileName_PackageFileName
+
+          - id: SbomMarkCore-Formats-SpdxValidity
+            title: >-
+              The Formats subsystem shall satisfy the SPDX 2.3 semantic rules: a SHA-1 on every file;
+              `filesAnalyzed: true` only with files, and no verification code without files (the code is optional and
+              is emitted when there are files); a creator; a DESCRIBES relationship from `SPDXRef-DOCUMENT`;
+              suppliers prefixed with `Organization:` or `Person:`; whole-second timestamps; and, for every
+              `LicenseRef-`, an extracted-licensing entry with the actual license text.
+            justification: |
+              SPDX converted from other tools is often invalid. These are the rules of the SPDX 2.3 specification
+              that the official SPDX validator checks.
+            children:
+              - SbomMarkCore-SpdxWriter-Files
+              - SbomMarkCore-SpdxWriter-Document
+            tests:
+              - FormatsSubsystem_WriteSpdx_LicenseRef_ExtractedTextIsActualText
+              - FormatsSubsystem_WriteSpdx_PackageWithoutFiles_NoVerificationCode
+              - FormatsSubsystem_WriteSpdx_EveryFile_HasSha1
+              - FormatsSubsystem_WriteSpdx_SupplierAndTimestamp_ValidatorFormats
+
+          - id: SbomMarkCore-Formats-ReadCycloneDx
+            title: >-
+              The Formats subsystem shall read CycloneDX 1.4 to 1.6, including the legacy `tools`, nesting,
+              assemblies (contains), compositions (completeness), the deprecated `metadata.manufacture` (as the
+              subject's manufacturer) and the BSI properties.
+            justification: |
+              SBOMs from other tools use the older and the newer CycloneDX versions, and the operations on loaded
+              documents must see the same model as for generated ones. CycloneDX 1.7 input follows with the
+              round-trip work (decision D24).
+            children:
+              - SbomMarkCore-CycloneDxReader-Read
+              - SbomMarkCore-CycloneDxReader-Unmapped
+              - SbomMarkCore-CycloneDxReader-Values
+              - SbomMarkCore-CycloneDxJsonModel-Read
+              - SbomMarkCore-CycloneDxJsonModel-Enumerations
+              - SbomMarkCore-CycloneDxJsonModel-UnknownMembers
+            tests:
+              - FormatsSubsystem_ReadCycloneDx_AssemblyComposition_MappedToContains
+              - FormatsSubsystem_ReadCycloneDx_LegacyToolsAndManufacture_Mapped
+
+          - id: SbomMarkCore-Formats-ReadSpdx
+            title: >-
+              The Formats subsystem shall read SPDX 2.2 and 2.3 relationships onto the relationship set
+              (`BUILD_TOOL_OF` as build, and `BUILD_DEPENDENCY_OF` as runtime per clause 11), including `NONE` and
+              `NOASSERTION` targets as completeness.
+            justification: |
+              SPDX relationship types map onto the model's scopes and completeness states, so that loaded SPDX
+              documents can be checked, reported and decorated like generated ones.
+            children:
+              - SbomMarkCore-SpdxReader-Read
+              - SbomMarkCore-SpdxReader-Relationships
+              - SbomMarkCore-SpdxReader-Unmapped
+              - SbomMarkCore-SpdxReader-Values
+              - SbomMarkCore-SpdxJsonModel-Read
+              - SbomMarkCore-SpdxJsonModel-Enumerations
+              - SbomMarkCore-SpdxJsonModel-UnknownMembers
+            tests:
+              - FormatsSubsystem_ReadSpdx_DependsOnNone_KnownEmpty
+              - FormatsSubsystem_ReadSpdx_BuildToolOf_BuildScope
+
+          - id: SbomMarkCore-Formats-FormatAdapters
+            title: >-
+              The Formats subsystem shall read and write every supported format through one registry of format adapters,
+              which decides the supported versions for detection, loading and saving alike.
+            justification: |
+              Detection, loading and saving must agree on the supported formats, and new serializations (CycloneDX XML,
+              SPDX 3.0.1 JSON-LD) must be addable over the same neutral model without changing the callers (decision
+              D29, see the Design Decisions document).
+            children:
+              - SbomMarkCore-FormatRegistry-Readers
+              - SbomMarkCore-FormatRegistry-Writers
+            tests:
+              - FormatsSubsystem_Registry_EveryReadableVersion_RoundTripsThroughWriter
+
+          - id: SbomMarkCore-Formats-StableBytes
+            title: >-
+              The Formats subsystem shall write UTF-8 without a BOM, LF line endings, a final newline, and UTC
+              whole-second timestamps.
+            justification: |
+              Byte-identical output on every operating system requires fixed encoding, line endings and timestamp
+              precision.
+            children:
+              - SbomMarkCore-JsonOutput-Normalize
+            tests:
+              - FormatsSubsystem_Write_OnAnyOs_LfOnlyNoBom
+              - FormatsSubsystem_WriteSpdx_SupplierAndTimestamp_ValidatorFormats
+
+          - id: SbomMarkCore-Formats-DroppedDataWarnings
+            title: >-
+              The Formats subsystem shall emit one coded warning, with a count, per kind of dropped data (as listed in
+              the design).
+            justification: |
+              Data that the target format cannot represent must never be lost silently, and one warning per kind
+              keeps the diagnostics readable.
+            children:
+              - SbomMarkCore-CycloneDxWriter-Drops
+              - SbomMarkCore-SpdxWriter-Drops
+            tests:
+              - FormatsSubsystem_Save_EveryDropKind_OneWarningPerKindWithCount
+
+          - id: SbomMarkCore-Formats-UniqueReferences
+            title: >-
+              The Formats subsystem writers shall emit unique `bom-ref` values and SPDXIDs, and its readers shall
+              report duplicates.
+            justification: |
+              Duplicate references make a document ambiguous or invalid in both formats. The rule follows decision D27
+              (see the Design Decisions document).
+            children:
+              - SbomMarkCore-CycloneDxReader-References
+              - SbomMarkCore-SpdxReader-References
+              - SbomMarkCore-SpdxWriter-Packages
+            tests:
+              - FormatsSubsystem_ReadCycloneDx_DuplicateBomRef_WarnsSbm1102
+              - FormatsSubsystem_WriteSpdx_CollidingIds_MadeUnique

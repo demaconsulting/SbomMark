@@ -1,0 +1,25 @@
+---
+# Software Unit Requirements for the SpdxLicenseList Unit
+#
+# The SpdxLicenseList class gives the license and exception identifiers of the embedded SPDX License List.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Model Subsystem Requirements
+        sections:
+          - title: SpdxLicenseList Unit Requirements
+            requirements:
+              - id: SbomMarkCore-SpdxLicenseList-Lookup
+                title: >-
+                  The SpdxLicenseList class shall look up license and exception identifiers of the embedded SPDX License
+                  List case-insensitively, returning the canonical spelling and whether the identifier is deprecated,
+                  and shall report the list version.
+                justification: |
+                  Expressions are validated offline against a released SPDX License List whose identifiers the official
+                  CycloneDX license enumeration contains, so every accepted identifier is valid in the output.
+                tests:
+                  - SpdxLicenseList_TryGetLicense_MixedCase_ReturnsCanonicalId
+                  - SpdxLicenseList_TryGetException_KnownException_Found
+                  - SpdxLicenseList_TryGetLicense_DeprecatedId_ReportsDeprecated
+                  - SpdxLicenseList_Version_EmbeddedList_Reported

@@ -1,0 +1,77 @@
+---
+# Software Unit Requirements for the SpdxReader Unit
+#
+# The SpdxReader class reads SPDX 2.2 and 2.3 JSON into the neutral model.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        sections:
+          - title: SpdxReader Unit Requirements
+            requirements:
+              - id: SbomMarkCore-SpdxReader-Read
+                title: >-
+                  The SpdxReader class shall read the creation information, the packages and files with their actors,
+                  references, checksums, file lists and licenses, the extracted licenses, the comment lines and
+                  provenance written by the SPDX writer, and the union of documentDescribes, DESCRIBES and DESCRIBED_BY
+                  as the described elements.
+                justification: |
+                  Loaded documents must give the same model as generated ones so that every operation works on them.
+                tests:
+                  - SpdxReader_Read_DocumentDescribesAndDescribes_Union
+                  - SpdxReader_Read_PackagesAndFiles_Mapped
+                  - SpdxReader_Read_WriterComments_RestoreFields
+
+              - id: SbomMarkCore-SpdxReader-Relationships
+                title: >-
+                  The SpdxReader class shall read CONTAINS and CONTAINED_BY as contains, the dependency relationship
+                  types as depends-on with the runtime, development or build scope, DEPENDS_ON NONE as known-empty and
+                  DEPENDS_ON NOASSERTION as unknown or incomplete, and the dependencies of the other elements of a
+                  document with such statements as complete.
+                justification: |
+                  SPDX relationship types map onto the model scopes (decision D6) and completeness states (decision D20,
+                  SPDX clause 11.1 known unknowns).
+                tests:
+                  - SpdxReader_Read_DevDependencyOf_DevelopmentScope
+                  - SpdxReader_Read_BuildToolOfAndBuildDependencyOf_Scopes
+                  - SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness
+                  - SpdxReader_Read_NoStatements_UnknownCompleteness
+
+              - id: SbomMarkCore-SpdxReader-References
+                title: >-
+                  The SpdxReader class shall drop relationships to missing elements (SBM1101) and rename a repeated
+                  SPDXID with a deterministic suffix (SBM1102).
+                justification: |
+                  A model with dangling or duplicate references cannot be written validly (decision D27).
+                tests:
+                  - SpdxReader_Read_DanglingRelationship_WarnsSbm1101
+                  - SpdxReader_Read_DuplicateSpdxId_WarnsSbm1102
+
+              - id: SbomMarkCore-SpdxReader-Unmapped
+                title: >-
+                  The SpdxReader class shall count the source data that the model cannot represent per category,
+                  including annotations, unsupported checksum algorithms and other relationship types.
+                justification: |
+                  The counts let every save report what it cannot write, so no data is dropped silently.
+                tests:
+                  - SpdxReader_Read_Annotations_CountedUnmapped
+                  - SpdxReader_Read_Spdx22Reviews_CountedUnmapped
+
+              - id: SbomMarkCore-SpdxReader-Values
+                title: >-
+                  The SpdxReader class shall accept enumerated values in any letter case, checksum algorithms and
+                  external reference categories with a hyphen or an underscore, creation times with an offset (read as
+                  UTC in whole seconds), and members it does not read; and shall reject enumerated values outside the
+                  specification as not matching the format.
+                justification: |
+                  SBOMs from other tools vary in letter case, separators and time zone; reading them alike keeps the
+                  model the same, while values outside the specification cannot be mapped and must not be guessed.
+                tests:
+                  - SpdxReader_Read_ReferenceCategoryHyphenOrUnderscore_Accepted
+                  - SpdxReader_Read_ChecksumAlgorithmSpellings_Mapped
+                  - SpdxReader_Read_CreatedWithOffset_UtcWholeSeconds
+                  - SpdxReader_Read_EnumeratedValuesAnyCase_Mapped
+                  - SpdxReader_Read_UnknownEnumeratedValue_ThrowsJsonException
+                  - SpdxReader_Read_UnknownFileType_ThrowsJsonException
+                  - SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic

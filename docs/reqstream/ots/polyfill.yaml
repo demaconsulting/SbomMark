@@ -1,0 +1,23 @@
+---
+# Polyfill OTS Software Requirements
+#
+# Requirements for the Polyfill source package, which supplies modern language support to the netstandard2.0 build
+# of SbomMarkCore at compile time. Nothing of it is shipped as a separate assembly. Verified by the integration test
+# in test/OtsSoftwareTests/PolyfillTests.cs and by the core library tests on .NET Framework.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: Polyfill Requirements
+        requirements:
+          - id: SbomMark-OTS-Polyfill-Compile
+            title: >-
+              Polyfill shall provide the language support that the core library source needs when it is compiled for
+              netstandard2.0.
+            justification: |
+              The core library uses records, init accessors, nullable attributes and argument guards, which the
+              netstandard2.0 reference assemblies lack.
+            tags: [ots]
+            tests:
+              - net481@Polyfill_RequiredInitMembers_OnTargetFramework_Construct
+              - net481@SbomMarkCore_SaveLoad_Stream_RoundTripsContent

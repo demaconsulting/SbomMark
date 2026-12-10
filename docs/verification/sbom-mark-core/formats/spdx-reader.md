@@ -1,0 +1,116 @@
+### SpdxReader
+
+#### Verification Approach
+
+`SpdxReader` is verified with unit tests defined in `SpdxReaderTests.cs`. The tests read the foreign fixtures
+`Fixtures/Foreign/spdx-annotated-23.spdx.json` (SPDX 2.3: creators of the three kinds, a person supplier, an application
+with a binary file, a development tool, a build tool, `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION` statements,
+annotations, an unsupported checksum algorithm, an unmapped relationship type, an extracted license and a dependency on
+a missing package) and `Fixtures/Foreign/microsoft-reqstream.spdx.json` (an SPDX 2.2 manifest without completeness
+statements), and small inline SPDX 2.3 documents built with the `FormatsTestSupport` helpers `SpdxDocument`,
+`SpdxPackage` and `SpdxRelationship`. The helper `FormatsTestSupport.ReadSpdx` wraps the text in a `DetectedFormat` of
+the given version and calls `Read` directly. The real Model types and SbomMark's own SPDX JSON types are used; no
+mocking or test doubles are required. The shared helpers of `FormatShared.cs` that the unit uses (`PropertyNames`,
+`FormatText` and `KeyAllocator`) are verified through these unit tests: for example
+`SpdxReader_Read_DuplicateSpdxId_WarnsSbm1102` checks the key allocation, and
+`SpdxReader_Read_WriterComments_RestoreFields` the property literals and the license provenance text.
+
+#### Test Environment
+
+The fixture files under `test/DemaConsulting.SbomMark.Tests/Fixtures/` are copied to the test output folder by the test
+project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.Fixture`. No other setup is required.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- The described elements are the union of `documentDescribes`, `DESCRIBES` and `DESCRIBED_BY`.
+- Packages, files, creators, actors, purls, download locations, purposes, file types, file lists and extracted
+  licenses are mapped.
+- `DEV_DEPENDENCY_OF`, `BUILD_TOOL_OF` and `BUILD_DEPENDENCY_OF` read as the development, build and runtime scopes.
+- `DEPENDS_ON NONE` reads as known-empty and `DEPENDS_ON NOASSERTION` as unknown; in a document with such statements
+  unmarked components read as complete, and in a document without any statement every component stays unknown.
+- Duplicate SPDXIDs (SBM1102) and dangling references (SBM1101) are reported, and the model stays consistent.
+- Annotations, unsupported checksum algorithms and unmapped relationship types are counted.
+- The comment lines and the provenance line written by the SPDX writer are read back into fields.
+- Enumerated values are read in any letter case, checksum algorithms and external reference categories with a hyphen
+  or an underscore, and a creation time with an offset as UTC in whole seconds; unknown members are ignored without a
+  diagnostic; enumerated values outside the specification fail the read with a `JsonException`; the reviews of an SPDX
+  2.2 document are counted.
+
+#### Test Scenarios
+
+**SpdxReader_Read_DocumentDescribesAndDescribes_Union**: An inline document describes package A by
+`documentDescribes` and by `DESCRIBES`, B by `DESCRIBES` and C by `DESCRIBED_BY`; after canonicalization the described
+keys are exactly `SPDXRef-A`, `SPDXRef-B` and `SPDXRef-C`. This scenario is tested by
+`SpdxReader_Read_DocumentDescribesAndDescribes_Union`.
+
+**SpdxReader_Read_PackagesAndFiles_Mapped**: The annotated fixture is read; the organization creator has its name and
+email, the person creator and the tool with its version are read, the runtime package has a person supplier, its purl
+and its download location, the application package has the application kind, its file has the path
+`bin/Example.App.dll` and the binary kind and is contained by the application, and the extracted license keeps its text.
+This scenario is tested by `SpdxReader_Read_PackagesAndFiles_Mapped`.
+
+**SpdxReader_Read_DevDependencyOf_DevelopmentScope**: The annotated fixture is read; the application depends on the
+development tool with the development scope. This scenario is tested by
+`SpdxReader_Read_DevDependencyOf_DevelopmentScope`.
+
+**SpdxReader_Read_BuildToolOfAndBuildDependencyOf_Scopes**: An inline document with `Tool BUILD_TOOL_OF App` and
+`Lib BUILD_DEPENDENCY_OF App` is read; the application depends on the tool with the build scope and on the library with
+the runtime scope. This scenario is tested by `SpdxReader_Read_BuildToolOfAndBuildDependencyOf_Scopes`.
+
+**SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness**: The annotated fixture is read; the runtime package with
+`DEPENDS_ON NONE` is complete, the development tool with `DEPENDS_ON NOASSERTION` is unknown, and the application,
+which has no statement, is complete by the known-unknowns convention. This scenario is tested by
+`SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness`.
+
+**SpdxReader_Read_NoStatements_UnknownCompleteness**: The SPDX 2.2 Microsoft manifest, which states no completeness,
+is read; every component has unknown dependency completeness. This scenario is tested by
+`SpdxReader_Read_NoStatements_UnknownCompleteness`.
+
+**SpdxReader_Read_DuplicateSpdxId_WarnsSbm1102**: An inline document with two packages with the SPDXID `SPDXRef-A` is
+read; the components `SPDXRef-A` and `SPDXRef-A-2` exist, and exactly one SBM1102 warning is reported. This scenario is
+tested by `SpdxReader_Read_DuplicateSpdxId_WarnsSbm1102`.
+
+**SpdxReader_Read_DanglingRelationship_WarnsSbm1101**: The annotated fixture, which depends on the missing
+`SPDXRef-Package-missing`, is read; exactly one SBM1101 warning names the reference, and no relationship leads to it.
+This scenario is tested by `SpdxReader_Read_DanglingRelationship_WarnsSbm1101`.
+
+**SpdxReader_Read_Annotations_CountedUnmapped**: The annotated fixture is read; `UnmappedCounts` holds 2 for
+`annotations`, 1 for `hash algorithms` and 1 for `relationship types`. This scenario is tested by
+`SpdxReader_Read_Annotations_CountedUnmapped`.
+
+**SpdxReader_Read_WriterComments_RestoreFields**: An inline package with the license comments line
+`sbommark:licenseProvenance=declared-copy` and the comment lines `bsi:component:executable=executable`,
+`sbommark:kind=platform`, `sbommark:sourceRepository=...`, `sbommark:supplierSource=inferred` and
+`sbommark:custom=value` is read; the component is executable, has the platform kind, the source repository, an
+inferred supplier and the declared-copy provenance, and keeps `sbommark:custom` in `Properties`. This scenario is
+tested by `SpdxReader_Read_WriterComments_RestoreFields`.
+
+**SpdxReader_Read_ReferenceCategoryHyphenOrUnderscore_Accepted**: Two packages with purl references of the categories
+`PACKAGE_MANAGER` and `PACKAGE-MANAGER` are read; both purls are read. This scenario is tested by
+`SpdxReader_Read_ReferenceCategoryHyphenOrUnderscore_Accepted`.
+
+**SpdxReader_Read_ChecksumAlgorithmSpellings_Mapped**: A package with the checksum algorithms `SHA3-256`, `sha256`,
+`BLAKE2b_256` and `ADLER32` is read; the first three are mapped, and `ADLER32` counts as an unsupported hash
+algorithm. This scenario is tested by `SpdxReader_Read_ChecksumAlgorithmSpellings_Mapped`.
+
+**SpdxReader_Read_CreatedWithOffset_UtcWholeSeconds**: The creation time `2025-01-02T03:04:05.678+02:00` is read as
+`2025-01-02T01:04:05Z`. This scenario is tested by `SpdxReader_Read_CreatedWithOffset_UtcWholeSeconds`.
+
+**SpdxReader_Read_EnumeratedValuesAnyCase_Mapped**: The purpose `application`, the file type `binary` and the
+relationship type `depends_on` are read as the application kind, the binary file kind and a runtime dependency. This
+scenario is tested by `SpdxReader_Read_EnumeratedValuesAnyCase_Mapped`.
+
+**SpdxReader_Read_UnknownEnumeratedValue_ThrowsJsonException**: A package with the purpose `GADGET`, the checksum
+algorithm `SHA999` or the reference category `ELSEWHERE`, or a relationship of the type `DESCRIBES_SOMETHING`, fails the
+read with a `JsonException`. This scenario is tested by `SpdxReader_Read_UnknownEnumeratedValue_ThrowsJsonException`.
+
+**SpdxReader_Read_UnknownFileType_ThrowsJsonException**: A file with the type `HOLOGRAM` fails the read with a
+`JsonException`. This scenario is tested by `SpdxReader_Read_UnknownFileType_ThrowsJsonException`.
+
+**SpdxReader_Read_Spdx22Reviews_CountedUnmapped**: An SPDX 2.2 document with one review is read; `UnmappedCounts` holds
+1 for `reviews`. This scenario is tested by `SpdxReader_Read_Spdx22Reviews_CountedUnmapped`.
+
+**SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic**: A document with unknown members at the top level, in the
+creation information and in a package is read; the package exists, and there are no diagnostics and no unmapped
+counts. This scenario is tested by `SpdxReader_Read_UnknownMembers_IgnoredWithoutDiagnostic`.

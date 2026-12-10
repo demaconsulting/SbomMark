@@ -10,7 +10,9 @@ package OtsTools {
         part canvasNet : CanvasNet;
         part fileAssert : FileAssert;
         part lintMark : LintMark;
+        part nJsonSchema : NJsonSchema;
         part pandoc : Pandoc;
+        part pythonJsonSchema : PythonJsonSchema;
         part reqStream : ReqStream;
         part reviewMark : ReviewMark;
         part sarifMark : SarifMark;
@@ -66,6 +68,16 @@ package OtsTools {
         }
     }
 
+    part def NJsonSchema {
+        doc /* OTS tool: NJsonSchema (MIT), the test-only JSON Schema engine that validates the written CycloneDX and SPDX documents in process against the vendored official CycloneDX 1.6 and SPDX 2.3 schemas. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/njsonschema.md");
+            verificationFiles = ("docs/verification/ots/tools/njsonschema.md");
+            requirementFiles = ("docs/reqstream/ots/tools/njsonschema.yaml");
+        }
+    }
+
     part def Pandoc {
         doc /* OTS tool: DemaConsulting.PandocTool, Markdown-to-HTML conversion tool. */
 
@@ -73,6 +85,16 @@ package OtsTools {
             designFiles = ("docs/design/ots/tools/pandoc.md");
             verificationFiles = ("docs/verification/ots/tools/pandoc.md");
             requirementFiles = ("docs/reqstream/ots/tools/pandoc.yaml");
+        }
+    }
+
+    part def PythonJsonSchema {
+        doc /* OTS tool: the Python jsonschema package, which applies the official CycloneDX 1.6 schema to the generated CycloneDX documents. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/python-jsonschema.md");
+            verificationFiles = ("docs/verification/ots/tools/python-jsonschema.md");
+            requirementFiles = ("docs/reqstream/ots/tools/python-jsonschema.yaml");
         }
     }
 
@@ -131,6 +153,8 @@ package OtsTools {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/tools/sbomqs.md");
+            verificationFiles = ("docs/verification/ots/tools/sbomqs.md");
+            requirementFiles = ("docs/reqstream/ots/tools/sbomqs.yaml");
         }
     }
 
@@ -139,6 +163,8 @@ package OtsTools {
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/tools/spdx-tools.md");
+            verificationFiles = ("docs/verification/ots/tools/spdx-tools.md");
+            requirementFiles = ("docs/reqstream/ots/tools/spdx-tools.yaml");
         }
     }
 

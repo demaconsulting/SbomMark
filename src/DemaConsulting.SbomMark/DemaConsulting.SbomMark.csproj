@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks>netstandard2.0;net10.0;net11.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -48,6 +48,19 @@
     <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
     <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
   </PropertyGroup>
+
+  <!-- Runtime Dependencies: System.Text.Json for netstandard2.0 only (part of the framework on net10.0 and net11.0),
+       the serializer and the source generator of SbomMark's own CycloneDX and SPDX JSON types (decision D29). No SBOM
+       format library is referenced. The version fixes the JSON escaping of the netstandard2.0 build, which the golden
+       files pin on net481. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Text.Json" Version="10.0.10" />
+  </ItemGroup>
+
+  <!-- Embedded Resources: the SPDX License List identifiers (Model/spdx-license-list.tsv) -->
+  <ItemGroup>
+    <EmbeddedResource Include="Model\spdx-license-list.tsv" LogicalName="DemaConsulting.SbomMark.Model.spdx-license-list.tsv" />
+  </ItemGroup>
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
@@ -97,6 +110,8 @@
 
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <!-- The third-party notices of the components the package embeds or redistributes (decision D25) -->
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
     <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 

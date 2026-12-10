@@ -1,0 +1,25 @@
+---
+# Software Unit Requirements for the PackageUrl Unit
+#
+# The PackageUrl class parses and canonicalizes package URLs.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Model Subsystem Requirements
+        sections:
+          - title: PackageUrl Unit Requirements
+            requirements:
+              - id: SbomMarkCore-PackageUrl-Canonicalize
+                title: >-
+                  The PackageUrl class shall parse package URLs, reject invalid ones, and write the canonical form per
+                  type (lowercase github names, sorted qualifiers, canonical encoding), with an identity key that
+                  ignores the letter case of NuGet ids and versions.
+                justification: |
+                  Inconsistently cased or encoded purls produce duplicate components and broken references (decision
+                  D27, see the Design Decisions document).
+                tests:
+                  - PackageUrl_Parse_GithubMixedCase_Lowercased
+                  - PackageUrl_Key_NuGetCaseVariants_Equal
+                  - PackageUrl_Parse_Invalid_Fails
+                  - PackageUrl_Parse_QualifiersAndEncoding_Canonical

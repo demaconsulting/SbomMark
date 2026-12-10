@@ -1,0 +1,116 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:0d6ab3e6-5b3a-4d8e-9a43-0c2d9b4f1a14",
+  "version": 3,
+  "metadata": {
+    "timestamp": "2025-03-04T05:06:07Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "manufacturer": {
+            "name": "Legacy Vendor"
+          },
+          "name": "legacy-generator",
+          "version": "2.1.0"
+        }
+      ]
+    },
+    "authors": [
+      {
+        "name": "Jane Doe",
+        "email": "jane@example.com"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "app-14",
+      "manufacturer": {
+        "name": "Legacy Manufacturing Inc.",
+        "url": [
+          "https://legacy.example.com"
+        ]
+      },
+      "authors": [
+        {
+          "name": "Legacy Authors"
+        }
+      ],
+      "name": "Legacy.App",
+      "version": "4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "purl": "pkg:nuget/Legacy.App@4.0.0"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "bad-license-14",
+      "name": "Legacy.BadLicense",
+      "version": "0.1.0",
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "bom-ref": "lib-14",
+      "supplier": {
+        "name": "Library Supplier"
+      },
+      "name": "Legacy.Lib",
+      "version": "1.2.0",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-Custom-Legacy-License",
+            "text": {
+              "contentType": "text/plain",
+              "content": "You may use this library in legacy applications."
+            },
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "purl": "pkg:nuget/Legacy.Lib@1.2.0"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app-14",
+      "dependsOn": [
+        "bad-license-14",
+        "lib-14"
+      ]
+    },
+    {
+      "ref": "bad-license-14"
+    },
+    {
+      "ref": "lib-14"
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "unknown",
+      "dependencies": [
+        "app-14",
+        "bad-license-14",
+        "lib-14"
+      ]
+    }
+  ]
+}

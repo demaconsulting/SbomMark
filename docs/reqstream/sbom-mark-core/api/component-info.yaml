@@ -1,0 +1,34 @@
+---
+# Software Unit Requirements for the ComponentInfo Unit
+#
+# The ComponentInfo class is the read-only view of one component of an SBOM.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Api Subsystem Requirements
+        sections:
+          - title: ComponentInfo Unit Requirements
+            requirements:
+              - id: SbomMarkCore-ComponentInfo-Fields
+                title: >-
+                  The ComponentInfo class shall expose the name, version, supplier, purl, CPE and license of a
+                  component, with the concluded license preferred over the declared one, NONE when there is no license,
+                  and no value when no determination was made.
+                justification: |
+                  These are the component-level NTIA minimum elements, and the license that applies to a distribution is
+                  the concluded one where a conclusion exists (decision D23).
+                tests:
+                  - ComponentInfo_Properties_LoadedComponent_MatchModel
+                  - ComponentInfo_License_ConcludedAndDeclared_ReturnsConcluded
+                  - ComponentInfo_License_NoAssertion_IsNull
+                  - ComponentInfo_License_None_IsNoneText
+
+              - id: SbomMarkCore-ComponentInfo-DependsOn
+                title: >-
+                  The ComponentInfo class shall expose the components that a component depends on as references to the
+                  views of the same document.
+                justification: |
+                  References to shared views let callers traverse cyclic dependency graphs without nesting copies.
+                tests:
+                  - ComponentInfo_DependsOn_Cycle_ReferencesSameInstances

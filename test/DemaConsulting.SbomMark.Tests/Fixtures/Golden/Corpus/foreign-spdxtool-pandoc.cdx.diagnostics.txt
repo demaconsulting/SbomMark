@@ -1,0 +1,2 @@
+save SBM2002 Warning Relationship comments were dropped; CycloneDX has no field for them: 4 occurrence(s)
+save SBM2006 Warning Source data that the model does not carry was dropped: package details (2 occurrence(s))

@@ -1,0 +1,1 @@
+save SBM2002 Warning Relationship comments were dropped; CycloneDX has no field for them: 1 occurrence(s)

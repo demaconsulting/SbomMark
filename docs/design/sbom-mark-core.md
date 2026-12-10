@@ -16,38 +16,51 @@ This document describes the designed state of the system. The design decisions b
 Decisions document (decisions are cited as [D1] to [D27]). The delivery order is in the roadmap; the PR numbers used
 below (for example PR 5) refer to that roadmap.
 
+**Implementation state (PR 3)**: the Api, Model and Formats subsystems are implemented, so the library loads CycloneDX
+1.4 to 1.6 and SPDX 2.2 and 2.3, exposes the read-only view, and saves CycloneDX 1.6 and SPDX 2.3 natively from the
+neutral model. Their units have unit design documents. Generation, Decoration, Packaging, Conformance and Reporting,
+and the planned units of Api and Model, remain the designed state described here; in particular the public API has no
+generation yet (PR 5).
+
 ### Subsystems
 
-SbomMarkCore consists of eight subsystems and one top-level placeholder unit. At this design stage the named classes
-of each subsystem are *planned units*: they are documented inside the design document of their subsystem, and each
-gets its own unit design document in the PR that implements it.
+SbomMarkCore consists of eight subsystems and one top-level placeholder unit. The units of the implemented subsystems
+have their own unit design documents; the named classes of the other subsystems are *planned units*: they are
+documented inside the design document of their subsystem, and each gets its own unit design document in the PR that
+implements it.
 
-- **Api**: the public API surface (`SbomDocument`, `ComponentInfo`, `SbomGenerator`, `SbomGenerationOptions`,
-  `SbomDecoration`, `NupkgSbom`, `SbomDiagnostic`, `SbomException`). See *Api Design*.
-- **Model**: the internal neutral SBOM model, identity, canonical ordering and the extension bag. See *Model Design*.
-- **Formats**: format detection and the CycloneDX and SPDX readers and writers. See *Formats Design*.
-- **Generation**: payload and restore graph reading, metadata and license resolution, dependency classification and
-  the generation engine. See *Generation Design*.
-- **Decoration**: the decoration file reader and the decoration engine. See *Decoration Design*.
-- **Packaging**: atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging Design*.
-- **Conformance**: the rule engine, the NTIA, CISA and BSI profiles, and the license policy. See *Conformance Design*.
-- **Reporting**: the Markdown dependency report and the third-party notices. See *Reporting Design*.
+- **Api** (implemented): the public API surface. `SbomDocument`, `ComponentInfo` and `SbomDiagnostic` (with
+  `SbomException`, `SbomSeverity`, `SbomFormat` and the internal diagnostic catalog) are implemented; `SbomGenerator`,
+  `SbomGenerationOptions`, `SbomDecoration` and `NupkgSbom` are planned. See *Api Design*.
+- **Model** (implemented): the internal neutral SBOM model, content hashes, license expressions with the embedded SPDX
+  License List, package URLs, identity and canonical ordering. The extension bag and the canonical projection are
+  planned (PR 4). See *Model Design*.
+- **Formats** (implemented): format detection and the CycloneDX and SPDX readers and writers. See *Formats Design*.
+- **Generation** (planned): payload and restore graph reading, metadata and license resolution, dependency
+  classification and the generation engine. See *Generation Design*.
+- **Decoration** (planned): the decoration file reader and the decoration engine. See *Decoration Design*.
+- **Packaging** (planned): atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging
+  Design*.
+- **Conformance** (planned): the rule engine, the NTIA, CISA and BSI profiles, and the license policy. See
+  *Conformance Design*.
+- **Reporting** (planned): the Markdown dependency report and the third-party notices. See *Reporting Design*.
 - **SbomMarkLibrary** (placeholder unit): the scaffold type that reports the library version. It stays a top-level unit
   of the system until the core library PR replaces it. See *SbomMarkLibrary Design*.
 
 ### Package and target frameworks
 
-The package `DemaConsulting.SbomMark` contains the public API, the neutral model, the format adapters, the generator,
-decoration, packaging, conformance and reporting. Its designed target frameworks are `netstandard2.0`, `net10.0` and
-`net11.0` [D9]. The Core tests run on the same frameworks and, on the Windows leg, also on `net481`, which exercises
-the `netstandard2.0` build at run time. The scaffold still multi-targets `net8.0` and `net9.0`; the core library PR
-changes the targets to the designed set.
+The package `DemaConsulting.SbomMark` contains the public API, the neutral model and the format adapters, and is
+designed to contain the generator, decoration, packaging, conformance and reporting. Its target frameworks are
+`netstandard2.0`, `net10.0` and `net11.0` [D9]. The Core tests run on `net10.0` and `net11.0` and, on Windows, also on
+`net481`, which exercises the `netstandard2.0` build at run time.
 
-- **Core on `netstandard2.0`**: both CycloneDX libraries ship a `netstandard2.0` build. That build brings
-  System.Text.Json and about 20 compatibility packages (the consumers' cost of `netstandard2.0`). Language features
-  such as `required`, `init` and the nullable attributes come from the Polyfill package at compile time.
+- **Core on `netstandard2.0`**: the `netstandard2.0` build references the System.Text.Json package, which brings
+  eight compatibility packages (the consumers' cost of `netstandard2.0`); the other builds have no package
+  dependencies. SbomMark's own CycloneDX and SPDX JSON types replace third-party SBOM format libraries [D29].
+  Language features such as `required`, `init`, records, the nullable attributes and the argument guards come from
+  the Polyfill package at compile time.
 - **MSBuild stays out of process**: SbomMarkMsbuild runs the bundled tool as a separate process. Loading
-  System.Text.Json, JsonSchema.Net, protobuf-net and YamlDotNet into the .NET Framework MSBuild of Visual Studio is the
+  System.Text.Json and YamlDotNet into the .NET Framework MSBuild of Visual Studio is the
   version conflict to avoid (Microsoft ships separate `net472` binaries for the same reason).
 - **Guardrails**: SbomMarkTool and SbomMarkMsbuild use only the public API of SbomMarkCore. `InternalsVisibleTo` names
   only the Core test project. The public API analyzers are active, and the API is preview (everything stays
@@ -56,6 +69,11 @@ changes the targets to the designed set.
   Reporting subsystem generates a Markdown dependency report and version-free third-party notices from the SBOM; the
   Tool and MSBuild packages ship the generated notices (`_manifest/notices/THIRD-PARTY-NOTICES.md`), and a CI test
   checks that they were generated from the package's own SBOM.
+- **Interim notices**: until the generated notices replace it in PR 6, a hand-written, version-free
+  `THIRD-PARTY-NOTICES.md` at the repository root is packed at the root of all three packages. It names the Polyfill
+  source and the SPDX License List identifiers that the core library embeds, and the libraries that the Tool package
+  redistributes; the exact versions are in the SBOM embedded in each package. `_manifest/notices/` stays reserved for
+  the generated notices.
 
 ### Core layers
 
@@ -89,8 +107,8 @@ flowchart TB
 **Architecture rules** (an architecture test checks them):
 
 - `Model` references no third-party library.
-- Only `Formats` references CycloneDX.Core and CycloneDX.Spdx. Only `Decoration` and `Conformance` (the license policy
-  file) reference YamlDotNet.
+- Only `Formats` knows the CycloneDX and SPDX serializations (its own JSON types [D29]). Only `Decoration` and
+  `Conformance` (the license policy file) reference YamlDotNet.
 - `Conformance` evaluates the **model plus the CycloneDX projection** (the field placement that the CycloneDX writer
   would produce), so the BSI rules check what is actually written.
 - Generation uses no `System.Net.Http` (an architecture test), and the JSON schemas are embedded: the library works
@@ -98,24 +116,36 @@ flowchart TB
 
 ### Software items
 
-- **Api**: SbomDocument, ComponentInfo, SbomGenerator, SbomGenerationOptions, SbomDecoration, NupkgSbom,
-  SbomDiagnostic and SbomException.
-- **Model**: SbomModel, Component, FileEntry, Relationship, Party, HashSet, LicenseValue and LicenseExpression,
-  Completeness, SbomIdentity, ExtensionBag, ModelOrdering, CanonicalProjection.
-- **Formats**: FormatDetector, CycloneDxWriter, CycloneDxReader, SpdxWriter, SpdxReader, JsonOutput.
+Implemented units (each with its own unit design document):
+
+- **Api**: SbomDocument, ComponentInfo, and SbomDiagnostic (with SbomException, SbomSeverity, SbomFormat and the
+  internal DiagnosticCatalog and DiagnosticList).
+- **Model**: SbomModel (with its data types Component, FileEntry, Relationship, Party and Completeness), ContentHashes
+  (with HashAlgorithmId), LicenseExpression (with LicenseValue), SpdxLicenseList, PackageUrl, SbomIdentity (with the
+  `Uuid5` helper) and ModelOrdering.
+- **Formats**: FormatDetector, FormatRegistry, CycloneDxWriter, CycloneDxReader, SpdxWriter, SpdxReader, JsonOutput,
+  CycloneDxJsonModel and SpdxJsonModel.
+- **SbomMarkLibrary**: the scaffold placeholder unit.
+
+Planned units (described inside their subsystem design):
+
+- **Api**: SbomGenerator, SbomGenerationOptions, SbomDecoration and NupkgSbom.
+- **Model**: ExtensionBag and CanonicalProjection (PR 4).
 - **Generation**: PayloadReader, ContentSniffer, AssetsFileReader, PackageMetadataResolver, LicenseResolver,
   DependencyClassifier, GenerationEngine.
 - **Decoration**: DecorationFileReader, DecorationEngine.
 - **Packaging**: NupkgEmbedder, NupkgVerifier, NupkgExtractor.
 - **Conformance**: RuleEngine, the NTIA, CISA and BSI profiles, LicensePolicy.
 - **Reporting**: MarkdownReporter.
-- **Diagnostics**: the diagnostic catalog and the aggregation of findings, exposed through the Api subsystem.
-- **SbomMarkLibrary**: the scaffold placeholder unit.
+
+The diagnostic catalog and the aggregation of findings belong to the Api subsystem; the codes that the implemented
+subsystems report are listed in *Api Design*.
 
 ### Public API at system level
 
 The public API is the only surface that SbomMarkMsbuild, SbomMarkTool and other callers use. See *Api Design* for the
-full sketch, the rules and the diagnostic catalog.
+full sketch, the rules and the diagnostic catalog. In PR 3, `SbomDocument` (load, read-only view and save),
+`ComponentInfo`, `SbomDiagnostic` and `SbomException` are implemented; the other types and members are planned.
 
 - **SbomDocument** loads an SBOM (CycloneDX or SPDX, detected from the content), exposes a read-only view (timestamp,
   authors, subject, components) and saves it in either format. It also applies a decoration, runs conformance checks
@@ -130,16 +160,27 @@ full sketch, the rules and the diagnostic catalog.
 ### Deterministic output
 
 Identical inputs and timestamp give byte-identical SBOMs on Windows, Linux and macOS, and a byte-identical package when
-the input package is identical.
+the input package is identical. The ordering, the JSON bytes, the timestamp precision and the identity are implemented
+(PR 3); the timestamp sources arrive with generation and the zip entries with packaging.
 
-- **Canonical ordering** is applied by the Model subsystem before identity derivation, conformance and writing.
-- **JSON bytes** are normalized by the Formats subsystem (LF, a single final newline, UTF-8 without a BOM).
-- **Timestamp** [D7]: `SbomMarkTimestamp`, then `DeterministicTimestamp` (when it is a date or epoch value), then
-  `SOURCE_DATE_EPOCH`, then the current time. It is in whole seconds UTC, with an epoch range of `[0, 9999999999]`; an
-  invalid value gives SBM3009.
-- **Zip entries**: the `LastWriteTime` of an embedded entry is copied from the package's `.nuspec` entry, clamped to
-  the DOS range (1980-01-01 to 2107-12-31) and rounded down to an even second. Entries are written with
-  `CompressionLevel.Optimal` after all existing entries.
+- **Canonical ordering** is applied by the Model subsystem (`ModelOrdering`) before identity derivation, conformance
+  and writing, with ordinal string comparison and the invariant culture.
+- **JSON bytes** are normalized by the Formats subsystem (`JsonOutput`: LF, a single final newline, UTF-8 without a
+  BOM). Committed golden files are compared on every operating system and target framework.
+- **Timestamp precision**: timestamps are written in whole seconds UTC; fractions of a loaded timestamp are truncated.
+- **Timestamp** [D7] (designed for generation): `SbomMarkTimestamp`, then `DeterministicTimestamp` (when it is a date
+  or epoch value), then `SOURCE_DATE_EPOCH`, then the current time. It is in whole seconds UTC, with an epoch range of
+  `[0, 9999999999]`; an invalid value gives SBM3009.
+- **Identity of generated documents** [D8]: the CycloneDX serial number and the SPDX document namespace share one
+  UUIDv5 derived from the artifact type and the package identity, including its version; a caller opt-in requests
+  random identifiers (UUIDv4). This deliberately deviates from the CycloneDX recommendation of a unique serial number
+  per generated BOM. See *Model Design*.
+- **Identity of loaded documents** (interim rule until the revision identity of PR 4 [D21]): a save in the same format
+  family keeps the source identity (the CycloneDX serial number and version, or the SPDX document namespace); a save
+  in the other family derives the identity deterministically from the source identity. See *Model Design*.
+- **Zip entries** (designed for packaging): the `LastWriteTime` of an embedded entry is copied from the package's
+  `.nuspec` entry, clamped to the DOS range (1980-01-01 to 2107-12-31) and rounded down to an even second. Entries are
+  written with `CompressionLevel.Optimal` after all existing entries.
 - **Tool version string**: `SbomMark-{package version without build metadata}`.
 - No absolute paths, user names or machine names appear anywhere in the output.
 
@@ -155,11 +196,14 @@ the input package is identical.
 **SBOM files**: the documents that the library reads and writes.
 
 - *Type*: JSON files, read and written.
-- *Formats read*: CycloneDX 1.4, 1.5, 1.6 and 1.7 (1.7 only through the extension bag [D24]); SPDX 2.2 and 2.3.
+- *Formats read*: CycloneDX 1.4, 1.5 and 1.6, and SPDX 2.2 and 2.3. CycloneDX 1.7 is designed to be read through the
+  extension bag [D24] and arrives with PR 4; until then it is rejected with SBM1004.
 - *Formats written*: CycloneDX 1.6 and SPDX 2.3. The writer never writes below CycloneDX 1.6. SPDX 2.3 does not meet
   BSI TR-03183-2 (which requires SPDX 3.0.1 or later), and the documentation says so.
 - *Constraints*: the format is detected from the content, not the file name; output is deterministic; output is UTF-8
-  without a BOM.
+  without a BOM. Source data that the neutral model does not carry is counted per kind and reported on save (SBM2006,
+  with SBM2001 for relationship types and SBM2009 for hash algorithms); it is not restored until the extension bag of
+  PR 4 [D21].
 
 **Decoration file**: the input that adds facts the build cannot know.
 
@@ -185,25 +229,34 @@ the input package is identical.
 
 ## Dependencies
 
-The library is the only runtime consumer of the following off-the-shelf (OTS) items. See the OTS design documents for
-the integration of each item.
+The library is the only runtime consumer of the following dependencies. See the OTS design documents for the
+integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platform library and has none.
 
-- **CycloneDX.Core**: used by Formats. `Json.Serializer` and `Json.Validator` for CycloneDX 1.6; the library never
-  writes below 1.6; output is normalized to LF; it reads 1.7.
-- **CycloneDX.Spdx**: used by Formats. The `Models.v2_3` model and `JsonSerializer`; its validator checks the schema
-  only (`pyspdxtools` is the real gate); the written version is fixed at 2.3.
-- **YamlDotNet**: used by Decoration and Conformance. The node model with marks, under the strict parsing profile [D3].
-- **Polyfill**: used by the whole library at compile time. It provides modern language support on `netstandard2.0`.
+- **System.Text.Json** (.NET platform library, MIT): the serializer and source generator of the Formats JSON
+  types, which read CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3 and write CycloneDX 1.6 and SPDX 2.3 [D29]. It is part
+  of the framework on `net10.0` and `net11.0`; the `netstandard2.0` build references the System.Text.Json package
+  at a fixed version, because its escaping is part of the byte-identical output. Reading CycloneDX 1.7 is designed for
+  PR 4.
+- **YamlDotNet** (designed): to be used by Decoration and Conformance, with the node model with marks under the strict
+  parsing profile [D3]; it is referenced from the PR that implements Decoration.
+- **Polyfill**: used by the whole library at compile time. It provides modern language support and argument guards on
+  `netstandard2.0`; its source is compiled into the assembly, and it is not a package dependency of the library.
 
 The Tool and MSBuild systems have their own OTS items (DemaConsulting.TestResults, DemaConsulting.HelpCards and the
 Microsoft.Build packages for the task, compile-only); they are described in their system documents.
 
-**OTS tools used at test time** (pinned; Python tools run in CI):
+**OTS tools used at test time** (pinned in `build.ps1`; the Python tools run in CI):
 
 - **spdx-tools** (`pyspdxtools`): the official SPDX validator for the SPDX 2.3 output.
-- **sbomqs**: a consumer test of the SBOM quality (PR 3).
+- **Python `jsonschema`**: applies the official CycloneDX 1.6 JSON schema files to the CycloneDX output, independently
+  of the library that wrote it.
+- **sbomqs**: a downstream consumer of the CycloneDX output that reports its quality score.
 - **PublicApiAnalyzers**: tracks the public API files.
 - **The template toolchain**: the documentation, review, requirements and lint tools shared by the repository.
+
+The three SBOM validators run through the opt-in `build.ps1 -Validators` switch: the core library tests export the
+test corpus, the validators check every document and reject negative controls, and FileAssert checks their logs in the
+Ubuntu build job as evidence.
 
 ## Risk Control Measures
 
@@ -232,6 +285,9 @@ The main flow is generation; the other flows are variations that reuse the same 
 
 Other flows:
 
+- **Load and save** (implemented in PR 3): Formats detects the format from the content and reads the file into the
+  model (load diagnostics SBM1101 to SBM1104), the model is put in canonical order, and a save derives the identity
+  (the interim rule for loaded documents) and writes the target format with one diagnostic per kind of dropped data.
 - **Load, decorate, save**: Formats reads a file into the model, Decoration applies changes, and Formats writes the
   result with a revision identity [D21].
 - **Verify and extract**: Packaging reads the embedded SBOMs, compares them with the package content, and extracts
@@ -243,8 +299,7 @@ See the subsystem documents for the detail of each step.
 ## Design Constraints
 
 - **Platform**: the library targets `netstandard2.0`, `net10.0` and `net11.0` [D9] and must run on Windows, Linux and
-  macOS and in the .NET Framework MSBuild host. The scaffold still multi-targets `net8.0` and `net9.0`; the core
-  library PR changes the targets.
+  macOS and in the .NET Framework MSBuild host.
 - **Offline**: no network access in generation or in any other operation; the schemas are embedded.
 - **Determinism**: identical inputs and timestamp give byte-identical output (see *Deterministic output* in the
   *Architecture* section).
@@ -254,7 +309,8 @@ See the subsystem documents for the detail of each step.
 - **Security**: untrusted input is the package payload, SBOM files and the decoration file. Package paths are
   validated (SBM3012), XML DTD processing is prohibited, YAML uses a strict profile without anchors, aliases or tags,
   and the package is replaced atomically.
-- **Library facts**: CycloneDX.Core and CycloneDX.Spdx bound the formats (CycloneDX 1.6 write, SPDX 2.3 write);
-  JSON properties that a library does not deserialize are lost.
+- **Format facts**: SbomMark's own JSON types bound the formats (CycloneDX 1.6 write, SPDX 2.3 write) [D29]. JSON
+  members the types do not model are kept as extension data but not yet written back (the round trip is PR 4). The
+  readers count the data they cannot map, so that the loss is reported, never silent.
 - **Regulatory**: BSI TR-03183-2 v2.1.0 (CycloneDX only), NTIA 2021 and CISA 2025 (draft) are checked as conformance
   profiles; the default generation profile is `bsi-tr-03183-2` [D22].

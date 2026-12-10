@@ -1,0 +1,499 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:9b617863-56b0-53c4-8c49-9a3623834de8",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-01T12:00:00Z",
+    "lifecycles": [
+      {
+        "phase": "post-build"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "manufacturer": {
+            "name": "DEMA Consulting"
+          },
+          "name": "SbomMark",
+          "version": "0.0.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "library",
+      "bom-ref": "pkg:nuget/demaconsulting.sample@1.2.3",
+      "supplier": {
+        "name": "DEMA Consulting"
+      },
+      "manufacturer": {
+        "name": "DEMA Consulting",
+        "url": [
+          "https://www.demaconsulting.com"
+        ]
+      },
+      "name": "DemaConsulting.Sample",
+      "version": "1.2.3",
+      "description": "A sample library with a non-ASCII description: Z\u00FCrich, \u00C6r\u00F8, \u6771\u4EAC.",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        },
+        {
+          "license": {
+            "id": "MIT",
+            "properties": [
+              {
+                "name": "sbommark:licenseProvenance",
+                "value": "first-party"
+              }
+            ],
+            "acknowledgement": "concluded"
+          }
+        }
+      ],
+      "copyright": "Copyright DEMA Consulting",
+      "purl": "pkg:nuget/DemaConsulting.Sample@1.2.3",
+      "externalReferences": [
+        {
+          "url": "https://github.com/demaconsulting/Sample.git",
+          "type": "vcs"
+        },
+        {
+          "url": "https://github.com/demaconsulting/Sample",
+          "type": "website"
+        }
+      ],
+      "properties": [
+        {
+          "name": "bsi:component:archive",
+          "value": "archive"
+        },
+        {
+          "name": "bsi:component:effectiveLicence",
+          "value": "MIT"
+        },
+        {
+          "name": "bsi:component:executable",
+          "value": "non-executable"
+        },
+        {
+          "name": "bsi:component:filename",
+          "value": "demaconsulting.sample.1.2.3.nupkg"
+        },
+        {
+          "name": "bsi:component:structured",
+          "value": "structured"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "file:README.md",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "manufacturer": {
+            "name": "DEMA Consulting",
+            "url": [
+              "https://www.demaconsulting.com"
+            ]
+          },
+          "name": "README.md",
+          "version": "1.2.3",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "f78a71af8bbf8cc2f6f313549d4da14bd3771359"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "711a6108ba2ce6ca93dd47d6817f2361db10d8ab6eec89460b2dfc2c325efabe"
+            },
+            {
+              "alg": "SHA-512",
+              "content": "23212176b2645404ff70eaaa2a448ff01241b7bf47589e9446caa22a0fd01d32bb2aaa6aa4a795704a154d74bc209931b3bccacaec1f6746f765ebe4b4c89464"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:archive",
+              "value": "no archive"
+            },
+            {
+              "name": "bsi:component:executable",
+              "value": "non-executable"
+            },
+            {
+              "name": "bsi:component:filename",
+              "value": "README.md"
+            },
+            {
+              "name": "bsi:component:structured",
+              "value": "unstructured"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "file:lib/net10.0/DemaConsulting.Sample.dll",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "manufacturer": {
+            "name": "DEMA Consulting",
+            "url": [
+              "https://www.demaconsulting.com"
+            ]
+          },
+          "name": "lib/net10.0/DemaConsulting.Sample.dll",
+          "version": "1.2.3",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "7b1f9a1e82af90aafbb5b384fec46951aaeebaa6"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "fb39300a19db5f667335b5fc53c4db913682497cc9b70cc83e35fa7b5e4fb582"
+            },
+            {
+              "alg": "SHA-512",
+              "content": "33f06ecbb773c6a4e45aa12ef6faecd0e4fd86307a40e0ea0e8746962ad41158385667c3a4f3fe0346a768e7e57347e34015dfbbe81331d248869117744a2b08"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:archive",
+              "value": "no archive"
+            },
+            {
+              "name": "bsi:component:executable",
+              "value": "executable"
+            },
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.Sample.dll"
+            },
+            {
+              "name": "bsi:component:structured",
+              "value": "unstructured"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "file:lib/netstandard2.0/DemaConsulting.Sample.dll",
+          "supplier": {
+            "name": "DEMA Consulting"
+          },
+          "manufacturer": {
+            "name": "DEMA Consulting",
+            "url": [
+              "https://www.demaconsulting.com"
+            ]
+          },
+          "name": "lib/netstandard2.0/DemaConsulting.Sample.dll",
+          "version": "1.2.3",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "d4d394504e76e4a59986f996721743cd2bea86dd"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "a5baf798918410a98ce79b62b07716aa9b8aef6c6ca6dd4a94f1c1db7fa257f0"
+            },
+            {
+              "alg": "SHA-512",
+              "content": "2cf37c99acc780f1fbb830e97c8688e008d292848957df7a21ce3b77fa7e2b9dafbe255c917ce587dd80e5d7ad0cee4e62667cb2e34300ccd34b2ee2322371e3"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:archive",
+              "value": "no archive"
+            },
+            {
+              "name": "bsi:component:executable",
+              "value": "executable"
+            },
+            {
+              "name": "bsi:component:filename",
+              "value": "DemaConsulting.Sample.dll"
+            },
+            {
+              "name": "bsi:component:structured",
+              "value": "unstructured"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        }
+      ]
+    },
+    "manufacturer": {
+      "name": "DEMA Consulting",
+      "url": [
+        "https://www.demaconsulting.com"
+      ],
+      "contact": [
+        {
+          "email": "sbom@demaconsulting.com"
+        }
+      ]
+    },
+    "supplier": {
+      "name": "DEMA Consulting"
+    },
+    "properties": [
+      {
+        "name": "sbommark:generationContext",
+        "value": "Generated by the SbomMark test corpus"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "pkg:nuget/bundled.tool@2.0.0",
+      "supplier": {
+        "name": "Z\u00FCrich Tools GmbH"
+      },
+      "name": "Bundled.Tool",
+      "version": "2.0.0",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-Bundled-Tool",
+            "text": {
+              "contentType": "text/plain",
+              "content": "Permission is granted to redistribute Bundled.Tool unchanged."
+            },
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "purl": "pkg:nuget/Bundled.Tool@2.0.0",
+      "properties": [
+        {
+          "name": "sbommark:containedBy",
+          "value": "pkg:nuget/demaconsulting.sample@1.2.3"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "file:tools/bundled/bundled-tool.exe",
+          "supplier": {
+            "name": "Z\u00FCrich Tools GmbH"
+          },
+          "name": "tools/bundled/bundled-tool.exe",
+          "version": "2.0.0",
+          "hashes": [
+            {
+              "alg": "SHA-1",
+              "content": "49729513f39d94ac1722eef8115da6bdb801c7f9"
+            },
+            {
+              "alg": "SHA-256",
+              "content": "59e3e7581ee6768c8d3f61c3f373692889b6b1ee965f08b7011e6b309b14d1b1"
+            },
+            {
+              "alg": "SHA-512",
+              "content": "b5d8045a6ee97ef93b65f15ca3407fe80ac96ff5879994a5cce92d0934aac87e81590a1f220fc3808c0ed836a8fecc2bc1142242c68181a469c5d7ba960bbafa"
+            }
+          ],
+          "properties": [
+            {
+              "name": "bsi:component:archive",
+              "value": "no archive"
+            },
+            {
+              "name": "bsi:component:executable",
+              "value": "executable"
+            },
+            {
+              "name": "bsi:component:filename",
+              "value": "bundled-tool.exe"
+            },
+            {
+              "name": "bsi:component:structured",
+              "value": "unstructured"
+            },
+            {
+              "name": "sbommark:versionSource",
+              "value": "container"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/microsoft.sourcelink.github@10.0.403",
+      "supplier": {
+        "name": "Microsoft"
+      },
+      "name": "Microsoft.SourceLink.GitHub",
+      "version": "10.0.403",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "purl": "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.403",
+      "properties": [
+        {
+          "name": "sbommark:dependencyScope",
+          "value": "build"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/xunit.v3@4.0.3",
+      "supplier": {
+        "name": "xUnit Contributors"
+      },
+      "name": "xunit.v3",
+      "version": "4.0.3",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0",
+            "acknowledgement": "declared"
+          }
+        }
+      ],
+      "purl": "pkg:nuget/xunit.v3@4.0.3",
+      "properties": [
+        {
+          "name": "sbommark:dependencyScope",
+          "value": "development"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/yamldotnet@16.3.0",
+      "supplier": {
+        "name": "YamlDotNet Contributors"
+      },
+      "name": "YamlDotNet",
+      "version": "16.3.0",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7b8ea971acc0508ced840f993cf660c5cf7b2d0798e2aa241e5b6e57eca30fac857d2afc7f7830b90f78c2ae60130614a72009dffedf0074f30f8be27764f1c6"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0",
+          "acknowledgement": "declared"
+        }
+      ],
+      "purl": "pkg:nuget/YamlDotNet@16.3.0",
+      "externalReferences": [
+        {
+          "url": "https://api.nuget.org/v3-flatcontainer/yamldotnet/16.3.0/yamldotnet.16.3.0.nupkg",
+          "type": "distribution",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "7b8ea971acc0508ced840f993cf660c5cf7b2d0798e2aa241e5b6e57eca30fac857d2afc7f7830b90f78c2ae60130614a72009dffedf0074f30f8be27764f1c6"
+            }
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "name": "bsi:component:filename",
+          "value": "yamldotnet.16.3.0.nupkg"
+        },
+        {
+          "name": "sbommark:supplierSource",
+          "value": "inferred"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:nuget/bundled.tool@2.0.0",
+      "dependsOn": [
+        "pkg:nuget/yamldotnet@16.3.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/demaconsulting.sample@1.2.3",
+      "dependsOn": [
+        "pkg:nuget/bundled.tool@2.0.0",
+        "pkg:nuget/microsoft.sourcelink.github@10.0.403",
+        "pkg:nuget/xunit.v3@4.0.3",
+        "pkg:nuget/yamldotnet@16.3.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/microsoft.sourcelink.github@10.0.403"
+    },
+    {
+      "ref": "pkg:nuget/xunit.v3@4.0.3"
+    },
+    {
+      "ref": "pkg:nuget/yamldotnet@16.3.0"
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "complete",
+      "assemblies": [
+        "pkg:nuget/bundled.tool@2.0.0",
+        "pkg:nuget/demaconsulting.sample@1.2.3"
+      ]
+    },
+    {
+      "aggregate": "complete",
+      "dependencies": [
+        "pkg:nuget/demaconsulting.sample@1.2.3",
+        "pkg:nuget/microsoft.sourcelink.github@10.0.403",
+        "pkg:nuget/yamldotnet@16.3.0"
+      ]
+    },
+    {
+      "aggregate": "incomplete",
+      "dependencies": [
+        "pkg:nuget/bundled.tool@2.0.0"
+      ]
+    },
+    {
+      "aggregate": "unknown",
+      "dependencies": [
+        "pkg:nuget/xunit.v3@4.0.3"
+      ]
+    }
+  ]
+}

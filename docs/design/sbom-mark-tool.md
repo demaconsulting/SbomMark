@@ -139,6 +139,12 @@ use `PathHelpers` to create the folder of an output file before writing it.
   integration design).
 - **DemaConsulting.HelpCards**: loads, validates, and serves the built-in help cards for the
   `help` command (see *HelpCards*, the OTS integration design).
+- **Embedded third-party material**: the tool package redistributes no third-party assemblies (SbomMarkCore uses its
+  own CycloneDX and SPDX JSON types, decision D29); the core library assembly embeds the Polyfill source and the SPDX
+  License List identifiers. The package carries `THIRD-PARTY-NOTICES.md` at its root for them: an interim,
+  hand-written and version-free file that names each component with its license and copyright and reproduces the
+  required license texts. The SBOM embedded in the package gives the exact versions, and the notices generated
+  from that SBOM replace the file in PR 6 (decision D25).
 
 ## Risk Control Measures
 

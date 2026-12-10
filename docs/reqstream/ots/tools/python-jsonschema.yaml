@@ -1,0 +1,24 @@
+---
+# Python jsonschema OTS Software Requirements
+#
+# Requirements for the Python jsonschema package, which applies the official CycloneDX 1.6 JSON schema to the
+# CycloneDX documents that SbomMark generates, offline and independently of the library that wrote them. The tool
+# never ships. Evidence: the FileAssert test PythonJsonSchema_Corpus_Validated over the log of
+# 'build.ps1 -Validators' in the Ubuntu build job.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: PythonJsonSchema Requirements
+        requirements:
+          - id: SbomMark-OTS-PythonJsonSchema-Validate
+            title: >-
+              The Python jsonschema package shall validate JSON documents against the official CycloneDX 1.6 schema and
+              its referenced schemas, offline, and report every violation.
+            justification: |
+              The in-process schema tests run in the same .NET test process as the writer, so a second engine in a
+              separate runtime applies the official schema files again to the exported documents, with its own format
+              checks.
+            tags: [ots]
+            tests:
+              - PythonJsonSchema_Corpus_Validated

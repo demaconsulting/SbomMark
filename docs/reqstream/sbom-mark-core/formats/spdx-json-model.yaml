@@ -1,0 +1,61 @@
+---
+# Software Unit Requirements for the SpdxJsonModel Unit
+#
+# The SpdxJsonModel unit is SbomMark's own data types of SPDX JSON (decision D29), authored from the official SPDX 2.3
+# JSON schema, with their source-generated serialization context and value converters.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        sections:
+          - title: SpdxJsonModel Unit Requirements
+            requirements:
+              - id: SbomMarkCore-SpdxJsonModel-Write
+                title: >-
+                  The SpdxJsonModel unit shall write SPDX JSON with the property names of the SPDX 2.3 schema in a fixed
+                  order, members without a value omitted, empty strings kept, two-space indentation, non-ASCII and
+                  HTML-sensitive characters escaped as upper-case `\uXXXX`, and the creation time in ISO 8601.
+                justification: |
+                  The writers must produce valid SPDX 2.3 whose bytes stay identical across implementations and target
+                  frameworks (decision D29), so the name, order, omission and escaping of every written member is fixed
+                  by the data types.
+                tests:
+                  - SpdxJsonModel_Serialize_FullDocument_SpecificationNamesAndOrder
+                  - SpdxJsonModel_Serialize_HostileText_DefaultEscaping
+                  - SpdxJsonModel_WrittenProperties_AllPinnedByGoldenFiles
+
+              - id: SbomMarkCore-SpdxJsonModel-Read
+                title: >-
+                  The SpdxJsonModel unit shall read SPDX 2.2 and 2.3 JSON, including the creation time in ISO 8601 with
+                  an offset, and the sections that SbomMark only counts whatever their content.
+                justification: |
+                  Documents of both supported SPDX versions must read into the same data, and counted sections must not
+                  fail a read because of content that SbomMark does not use.
+                tests:
+                  - SpdxJsonModel_Created_IsoReadAndMissingDefault
+                  - SpdxJsonModel_Deserialize_CountedSections_KeptAsRawJson
+
+              - id: SbomMarkCore-SpdxJsonModel-Enumerations
+                title: >-
+                  The SpdxJsonModel unit shall read the enumerated values of the SPDX 2.3 schema in any letter case
+                  (checksum algorithms and external reference categories also with a hyphen or an underscore) as their
+                  specification spelling, and shall reject any other value, including a value that is not a string, as
+                  not matching the format.
+                justification: |
+                  SPDX 2.2 and 2.3 documents spell some values with underscores and others with hyphens, and other tools
+                  vary the letter case; reading them as one spelling keeps the mapping simple, while unknown values
+                  cannot be mapped and must not be guessed.
+                tests:
+                  - SpdxJsonModel_Deserialize_EnumeratedValues_Canonicalized
+                  - SpdxJsonModel_Deserialize_InvalidEnumeratedValue_ThrowsJsonException
+
+              - id: SbomMarkCore-SpdxJsonModel-UnknownMembers
+                title: >-
+                  The SpdxJsonModel unit shall keep every member that its types do not declare, at every level and
+                  including the deprecated members of SPDX 2.2, with its raw JSON.
+                justification: |
+                  The round trip of decision D21 must preserve data that SbomMark does not model, so the data types
+                  keep it instead of dropping it.
+                tests:
+                  - SpdxJsonModel_Deserialize_UnknownMembers_KeptWithRawJson

@@ -1,0 +1,74 @@
+---
+# Software Unit Requirements for the SpdxWriter Unit
+#
+# The SpdxWriter class writes the neutral model as SPDX 2.3 JSON through SbomMark's own SPDX JSON types.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Formats Subsystem Requirements
+        sections:
+          - title: SpdxWriter Unit Requirements
+            requirements:
+              - id: SbomMarkCore-SpdxWriter-Document
+                title: >-
+                  The SpdxWriter class shall write SPDX 2.3 with the document name, the namespace, the creators, the
+                  creation time in whole seconds, the lifecycle and context comment, the license list version, and
+                  DESCRIBES relationships for the described elements without documentDescribes.
+                justification: |
+                  These are the document-level rows of the Formats design mapping and SPDX 2.3 semantic rules.
+                tests:
+                  - SpdxWriter_Write_Document_NamespaceCreatorsAndWholeSecondTimestamp
+                  - SpdxWriter_Write_DescribedSubject_DescribesWithoutDocumentDescribes
+
+              - id: SbomMarkCore-SpdxWriter-Packages
+                title: >-
+                  The SpdxWriter class shall write each component as a package with a unique SPDXID (derived from the
+                  name and a hash of the key, or the loaded SPDXID), prefixed supplier and originator, licenses with the
+                  provenance comment, references, checksums, purpose, download location, file name and comment lines.
+                justification: |
+                  These are the package rows of the Formats design mapping, with unique references (decision D27) that
+                  match across sibling SBOMs (decision D28).
+                tests:
+                  - SpdxWriter_Write_Package_SupplierLicensesRefsAndPurpose
+                  - SpdxWriter_AssignIds_GeneratedAndLoaded_DerivedOrVerbatim
+                  - SpdxWriter_AssignIds_CollidingIds_Suffixed
+                  - SpdxWriter_Write_EveryHashAlgorithm_SpecificationSpelling
+
+              - id: SbomMarkCore-SpdxWriter-Files
+                title: >-
+                  The SpdxWriter class shall write each file with its path, checksums and types, list the files of a
+                  package with filesAnalyzed true and the verification code, and write packages without files with
+                  filesAnalyzed false and no verification code, with an extracted-licensing entry for every license
+                  reference used.
+                justification: |
+                  These are the SPDX 2.3 rules that the official validator checks.
+                tests:
+                  - SpdxWriter_Write_PackageWithFiles_FilesAnalyzedWithVerificationCode
+                  - SpdxWriter_Write_PackageWithoutFiles_NoVerificationCode
+                  - SpdxWriter_Write_Files_PathChecksumsAndTypes
+                  - SpdxWriter_Write_LicenseRef_ExtractedTextWritten
+
+              - id: SbomMarkCore-SpdxWriter-Relationships
+                title: >-
+                  The SpdxWriter class shall write runtime dependencies as DEPENDS_ON, development dependencies as
+                  DEV_DEPENDENCY_OF, build dependencies as BUILD_TOOL_OF, contained components as CONTAINS, known-empty
+                  dependencies as DEPENDS_ON NONE, and unknown or incomplete dependencies as DEPENDS_ON NOASSERTION.
+                justification: |
+                  These are the relationship rows of the Formats design mapping (decisions D6 and D20).
+                tests:
+                  - SpdxWriter_Write_Scopes_DependsOnDevDependencyAndBuildTool
+                  - SpdxWriter_Write_Completeness_NoneAndNoAssertion
+
+              - id: SbomMarkCore-SpdxWriter-Drops
+                title: >-
+                  The SpdxWriter class shall report each kind of data that SPDX 2.3 cannot carry once, with a count:
+                  extra originators (SBM2010), files without SHA-1 (SBM2011) and their packages (SBM2012), kinds without
+                  a package purpose (SBM2018), and unmapped source data (SBM2001, SBM2006, SBM2009).
+                justification: |
+                  Data must never be dropped silently, and one warning per kind keeps the output readable.
+                tests:
+                  - SpdxWriter_Write_ExtraOriginators_WarnsSbm2010
+                  - SpdxWriter_Write_FileWithoutSha1_WarnsSbm2011AndSbm2012
+                  - SpdxWriter_Write_PlatformKind_WarnsSbm2018Other
+                  - SpdxWriter_Write_UnsupportedHash_WarnsSbm2009

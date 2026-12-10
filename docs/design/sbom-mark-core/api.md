@@ -11,28 +11,40 @@ internal, so files, hashes and format library types never become public.
 
 The subsystem owns the public types, the rules for evolving them, and the diagnostic catalog. It does no format
 work itself: each public member forwards to the Model, Formats, Generation, Decoration, Packaging, Conformance or
-Reporting subsystem. The subsystem is designed to contain these units, which are planned and are documented in this
-document until the implementing PRs give each one its own unit design document:
+Reporting subsystem. The subsystem is designed to contain these units. The units implemented in PR 3 have their own
+unit design documents; the planned units are documented in this document until the implementing PRs give each one its
+own unit design document:
 
-- `SbomDocument`
-- `ComponentInfo`
-- `SbomGenerator` (with `SbomGenerationResult`)
-- `SbomGenerationOptions` (with `SbomAssetsBinding`)
-- `SbomDecoration`
-- `NupkgSbom`
-- `SbomDiagnostic` and `SbomException` (with the enumerations `SbomSeverity`, `SbomFormat` and `SbomComponentKind`)
+- `SbomDocument` (implemented; see *SbomDocument Design*)
+- `ComponentInfo` (implemented; see *ComponentInfo Design*)
+- `SbomGenerator` (with `SbomGenerationResult`; planned)
+- `SbomGenerationOptions` (with `SbomAssetsBinding`; planned)
+- `SbomDecoration` (planned)
+- `NupkgSbom` (planned)
+- `SbomDiagnostic` and `SbomException` (with the enumerations `SbomSeverity` and `SbomFormat`, the internal
+  `DiagnosticCatalog` and `DiagnosticList`; implemented, see *SbomDiagnostic Design*), and the planned enumeration
+  `SbomComponentKind`
 
 ### Interfaces
 
 The public API sketch follows. The PR comments name the SbomMark PR that adds the member; the other members arrive in
 the core library PR (PR 3 and PR 4 for documents and formats, PR 5 for generation).
 
+PR 3 implements the public types `SbomFormat`, `SbomSeverity`, `SbomDiagnostic`, `SbomException`, `SbomDocument` and
+`ComponentInfo` with the members shown, except the `SbomDocument` members marked with a later PR. `SbomException` also
+has the three standard exception constructors (`SbomException()`, `SbomException(string)` and
+`SbomException(string, Exception)`), which create an exception without diagnostics; the library itself always throws
+it with diagnostics. `SbomComponentKind` is not added yet: it arrives with generation, which uses it. The placeholder
+class `SbomMarkLibrary` (its `Version` property) stays public for now: SbomMarkTool and SbomMarkMsbuild print its
+version. Every other type of the sketch is planned. `PublicAPI.Unshipped.txt` lists the implemented public API, so
+every public change shows in the diff [D15].
+
 ```csharp
 namespace DemaConsulting.SbomMark;
 
 public enum SbomFormat { CycloneDx = 1, Spdx = 2 }
 public enum SbomSeverity { Info = 0, Warning = 1, Error = 2 }
-public enum SbomComponentKind { Library = 0, Application = 1, Framework = 2, Other = 3 }
+public enum SbomComponentKind { Library = 0, Application = 1, Framework = 2, Other = 3 }   // PR 5
 
 public sealed class SbomDiagnostic
 {
@@ -44,6 +56,9 @@ public sealed class SbomDiagnostic
 
 public sealed class SbomException : Exception
 {
+    public SbomException();                                   // standard constructors: no diagnostics
+    public SbomException(string message);
+    public SbomException(string message, Exception innerException);
     public IReadOnlyList<SbomDiagnostic> Diagnostics { get; }
 }
 
@@ -195,13 +210,14 @@ The rules for the public API:
 
 #### Units
 
-- **SbomDocument**: the loaded or generated SBOM. It wraps the internal model and keeps the origin state: a
-  generated document has no source format (`Format` is null) until it is saved, and a loaded document keeps its
-  source family, version and identity [D21]. `Save` canonicalizes the model, derives the identity, and calls the
-  Formats writers; the returned diagnostics report the data dropped for the target format. `Apply`, `Check` and
-  `WriteDependencyReport` and `WriteThirdPartyNotices` forward to Decoration, Conformance and Reporting.
-- **ComponentInfo**: a read-only projection of one component (name, version, supplier, purl, cpe, license, and the
-  dependency references). It exposes no internal model type.
+- **SbomDocument** (implemented in PR 3; see *SbomDocument Design*): the loaded or generated SBOM. It wraps the
+  internal model and keeps the origin state: a generated document has no source format (`Format` is null) until it is
+  saved, and a loaded document keeps its source family, version and identity [D21]. `Save` canonicalizes the model,
+  derives the identity, and calls the Formats writers; the returned diagnostics report the data dropped for the target
+  format. `Apply`, `Check` and `WriteDependencyReport` and `WriteThirdPartyNotices` forward to Decoration, Conformance
+  and Reporting (planned).
+- **ComponentInfo** (implemented in PR 3; see *ComponentInfo Design*): a read-only projection of one component (name,
+  version, supplier, purl, cpe, license, and the dependency references). It exposes no internal model type.
 - **SbomGenerator**: the entry point of generation. `Generate` validates the options, runs the Generation engine on the
   inputs, and returns the document and the diagnostics.
 - **SbomGenerationOptions**: the options data object (with `SbomAssetsBinding`). It holds the artifact, subject,
@@ -210,9 +226,11 @@ The rules for the public API:
   variables, and fail with the SBM4001 to SBM4009 diagnostics. `SchemaVersion` reports the schema version.
 - **NupkgSbom**: the static package operations. `Embed` writes both SBOMs, and optionally the notices, atomically;
   `ReadEmbedded`, `Verify` and `Extract` read, check and extract the embedded SBOMs. All forward to Packaging.
-- **SbomDiagnostic and SbomException**: the coded finding (`Code`, `Severity`, `Message`, `Location`) and the exception
-  that carries a list of findings. The catalog below defines the codes. The internal Diagnostics unit creates the
-  findings and aggregates conformance findings (one finding per failed rule, with a count and up to five names).
+- **SbomDiagnostic and SbomException** (implemented in PR 3; see *SbomDiagnostic Design*): the coded finding (`Code`,
+  `Severity`, `Message`, `Location`) and the exception that carries a list of findings. The catalog below defines the
+  codes. The internal `DiagnosticCatalog` creates the findings with their fixed severity, and the internal
+  `DiagnosticList` aggregates repeated findings (one finding per code and subject, with a count and up to five
+  names); conformance findings will be aggregated the same way.
 
 #### Collaboration
 
@@ -222,40 +240,42 @@ The rules for the public API:
 #### Diagnostic Catalog
 
 The format is `SBM` plus four digits [D13], with a fixed severity per code. An information finding is an MSBuild
-message. The numbering is grouped: 1xxx input, 2xxx conversion, 3xxx generation, 4xxx decoration, 5xxx MSBuild and
-packaging, 6xxx verification, 7xxx conformance, 9xxx internal.
+message. The codes marked *(PR 3)* are implemented in `DiagnosticCatalog` (see *SbomDiagnostic Design*); SBM1106,
+SBM2016 and SBM2017 arrive with PR 4, and the other codes with the PRs that raise them. The numbering is grouped: 1xxx
+input, 2xxx conversion, 3xxx generation, 4xxx decoration, 5xxx MSBuild and packaging, 6xxx verification, 7xxx
+conformance, 9xxx internal.
 
 The input and loading codes (1xxx):
 
-- **SBM1001 to SBM1004** (error): not found; invalid JSON; not an SBOM; unsupported format or version.
-- **SBM1101** (warning): dangling reference dropped.
-- **SBM1102** (warning): duplicate `bom-ref` or SPDXID in the input; the later one is renamed [D27].
-- **SBM1103** (info): SPDX 2.2 source written as 2.3 (revision).
-- **SBM1104** (warning): invalid license expression; the license becomes NOASSERTION.
-- **SBM1105** (info): CycloneDX 1.4 or 1.5 source written as 1.6 (revision).
+- **SBM1001 to SBM1004** (error) *(PR 3)*: not found; invalid JSON; not an SBOM; unsupported format or version.
+- **SBM1101** (warning) *(PR 3)*: dangling reference dropped.
+- **SBM1102** (warning) *(PR 3)*: duplicate `bom-ref` or SPDXID in the input; the later one is renamed [D27].
+- **SBM1103** (info) *(PR 3)*: SPDX 2.2 source written as 2.3 (revision).
+- **SBM1104** (warning) *(PR 3)*: invalid license expression; the license becomes NOASSERTION.
+- **SBM1105** (info) *(PR 3)*: CycloneDX 1.4 or 1.5 source written as 1.6 (revision).
 - **SBM1106** (info): CycloneDX 1.7 source written as 1.6 (revision) [D24].
 
 The conversion and writing codes (2xxx):
 
-- **SBM2001** (warning): relationship types not representable.
-- **SBM2002** (warning): relationship comments dropped (CycloneDX).
-- **SBM2003** (warning): a license expression dropped under the CycloneDX one-expression rule (the concluded
+- **SBM2001** (warning) *(PR 3)*: relationship types not representable.
+- **SBM2002** (warning) *(PR 3)*: relationship comments dropped (CycloneDX).
+- **SBM2003** (warning) *(PR 3)*: a license expression dropped under the CycloneDX one-expression rule (the concluded
   expression is kept).
-- **SBM2004** (warning): LicenseRef text inside a compound expression dropped (CycloneDX).
-- **SBM2005** (warning): extra described elements (CycloneDX).
-- **SBM2006** (warning): source-family data dropped (category and count).
-- **SBM2007** (warning): element with more than one container.
-- **SBM2008** (warning): mixed dependency scopes collapsed (CycloneDX).
-- **SBM2009** (warning): hash algorithm not supported by the target format.
-- **SBM2010** (warning): extra originators dropped (SPDX).
-- **SBM2011** (warning): file without SHA-1 dropped (SPDX).
-- **SBM2012** (warning): `filesAnalyzed` false (SPDX).
-- **SBM2013** (warning): extra creating organizations (CycloneDX).
-- **SBM2014** (warning): creation comment dropped (CycloneDX).
-- **SBM2015** (warning): file types dropped (CycloneDX).
+- **SBM2004** (warning) *(PR 3)*: LicenseRef text inside a compound expression dropped (CycloneDX).
+- **SBM2005** (warning) *(PR 3)*: extra described elements (CycloneDX).
+- **SBM2006** (warning) *(PR 3)*: source-family data dropped (category and count).
+- **SBM2007** (warning) *(PR 3)*: element with more than one container.
+- **SBM2008** (warning) *(PR 3)*: mixed dependency scopes collapsed (CycloneDX).
+- **SBM2009** (warning) *(PR 3)*: hash algorithm not supported by the target format.
+- **SBM2010** (warning) *(PR 3)*: extra originators dropped (SPDX).
+- **SBM2011** (warning) *(PR 3)*: file without SHA-1 dropped (SPDX).
+- **SBM2012** (warning) *(PR 3)*: `filesAnalyzed` false (SPDX).
+- **SBM2013** (warning) *(PR 3)*: extra creating organizations (CycloneDX).
+- **SBM2014** (warning) *(PR 3)*: creation comment dropped (CycloneDX).
+- **SBM2015** (warning) *(PR 3)*: file types dropped (CycloneDX).
 - **SBM2016** (warning): restored relationship to a removed element dropped.
 - **SBM2017** (warning): signature removed because the document was revised [D21].
-- **SBM2018** (warning): component kind not representable in SPDX `primaryPackagePurpose`; written as OTHER.
+- **SBM2018** (warning) *(PR 3)*: component kind not representable in SPDX `primaryPackagePurpose`; written as OTHER.
 
 The generation codes (3xxx):
 
@@ -321,7 +341,7 @@ The conformance codes (7xxx, severity per rule):
 
 The internal code (9xxx):
 
-- **SBM9001** (error): internal error.
+- **SBM9001** (error) *(PR 3)*: internal error.
 
 **Aggregation at generation** [D22]: conformance produces one diagnostic per failed rule, aggregated, with the count and
 up to five component names. For example: "SBM7207: 14 components have no distribution (concluded) license: YamlDotNet,

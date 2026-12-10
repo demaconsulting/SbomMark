@@ -16,14 +16,15 @@ package SbomMarkCore {
      * SbomMarkCore is the core library (package DemaConsulting.SbomMark): the engine that SbomMarkMsbuild and
      * SbomMarkTool share, and that other tools can embed. It exposes capabilities through a minimal public API
      * and is organized into eight subsystems (Api, Model, Formats, Generation, Decoration, Packaging,
-     * Conformance, and Reporting). The scaffold's placeholder SbomMarkLibrary unit stays until the core library
-     * implementation replaces it.
+     * Conformance, and Reporting). Api, Model and Formats are implemented (documents and formats); the others are
+     * designed for later pull requests. The scaffold's placeholder SbomMarkLibrary unit stays until generation replaces it.
      */
 
     part def SbomMarkCoreSystem {
         doc /* The SbomMarkCore system as a whole. */
 
         metadata info : SoftwareInfo {
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/CorpusModels.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/TestSupport.cs");
             designFiles = ("docs/design/sbom-mark-core.md");
             verificationFiles = ("docs/verification/sbom-mark-core.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core.yaml");
@@ -38,8 +39,6 @@ package SbomMarkCore {
         part packaging : PackagingSubsystem;
         part conformance : ConformanceSubsystem;
         part reporting : ReportingSubsystem;
-        part cycloneDxCore : CycloneDxCore;
-        part cycloneDxSpdx : CycloneDxSpdx;
         part yamlDotNet : YamlDotNet;
         part polyfill : Polyfill;
     }

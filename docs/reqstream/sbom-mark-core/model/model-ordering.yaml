@@ -1,0 +1,34 @@
+---
+# Software Unit Requirements for the ModelOrdering Unit
+#
+# The ModelOrdering class puts a model into canonical form before identity derivation and writing.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Model Subsystem Requirements
+        sections:
+          - title: ModelOrdering Unit Requirements
+            requirements:
+              - id: SbomMarkCore-ModelOrdering-Canonical
+                title: >-
+                  The ModelOrdering class shall put a model into one canonical form whatever the input order and machine
+                  culture: trimmed values with blank values removed, ordinal order of elements, relationships, creators
+                  (keeping the first organization, the SBOM creator, first) and tools, and no duplicate relationships;
+                  applying it again shall change nothing.
+                justification: |
+                  Byte-identical output needs a canonical form that depends only on the content.
+                tests:
+                  - ModelOrdering_Canonicalize_ShuffledInput_SameOrder
+                  - ModelOrdering_Canonicalize_WhitespaceStrings_TrimmedToNull
+                  - ModelOrdering_Canonicalize_TwiceInARow_Idempotent
+
+              - id: SbomMarkCore-ModelOrdering-Deduplicate
+                title: >-
+                  The ModelOrdering class shall merge components whose NuGet package URLs differ only in letter case
+                  into one component and redirect their references.
+                justification: |
+                  NuGet ids are case-insensitive, so case variants are one package (decision D27, see the Design
+                  Decisions document).
+                tests:
+                  - ModelOrdering_Canonicalize_NuGetCaseVariants_Merged

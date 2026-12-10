@@ -1,0 +1,288 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using System.Text.Json;
+using DemaConsulting.SbomMark.Formats;
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark;
+
+/// <summary>
+///     An SBOM document: loaded from CycloneDX or SPDX JSON, viewed read-only, and saved in either format.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The document wraps the internal neutral model, so both formats are written natively from the same content
+///         and no format library type appears in the API. <see cref="Load(string)"/> detects the format from the
+///         content, never from the file name. <see cref="Save(Stream, SbomFormat)"/> puts the model in canonical
+///         order, derives the identity and writes deterministic bytes (UTF-8 without a byte order mark, LF line
+///         endings, one final newline), returning one coded warning per kind of data the target format cannot carry.
+///     </para>
+///     <para>
+///         A document keeps its origin: a loaded document reports its source format and version and keeps its source
+///         identity when it is saved in the same family (decision D21). Instances are not thread-safe for concurrent
+///         saves; the read-only view is safe to read from several threads once created.
+///     </para>
+/// </remarks>
+public sealed class SbomDocument
+{
+    /// <summary>
+    ///     The wrapped model.
+    /// </summary>
+    private readonly SbomModel _model;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="SbomDocument"/> class around a model.
+    /// </summary>
+    /// <param name="model">The model; it is canonicalized here so that the view is in canonical order.</param>
+    /// <param name="loadDiagnostics">The diagnostics of the load, or an empty list.</param>
+    internal SbomDocument(SbomModel model, IReadOnlyList<SbomDiagnostic> loadDiagnostics)
+    {
+        ModelOrdering.Canonicalize(model);
+        _model = model;
+        LoadDiagnostics = loadDiagnostics;
+        Format = model.SourceFormat?.Family switch
+        {
+            FormatFamily.CycloneDx => SbomFormat.CycloneDx,
+            FormatFamily.Spdx => SbomFormat.Spdx,
+            _ => null,
+        };
+
+        // Build the read-only view once; dependencies reference the shared component objects
+        var infos = model.Components.Values.ToDictionary(c => c.Key, c => new ComponentInfo(c), StringComparer.Ordinal);
+        foreach (var info in infos.Values)
+        {
+            info.SetDependsOn(model.Relationships
+                .Where(r => r.Kind == RelationshipKind.DependsOn && r.From == info.Key && infos.ContainsKey(r.To))
+                .Select(r => r.To)
+                .Distinct(StringComparer.Ordinal)
+                .Select(k => infos[k])
+                .ToList());
+        }
+
+        Components = infos.Values.ToList();
+        Subject = model.Subject is { } subject ? infos[subject.Key] : null;
+        Authors = model.Creation.Organizations.Concat(model.Creation.Persons).Select(p => p.Name).ToList();
+    }
+
+    /// <summary>
+    ///     Gets the format family of the source, or null for a generated document (decision D21).
+    /// </summary>
+    public SbomFormat? Format { get; }
+
+    /// <summary>
+    ///     Gets the format version of the source (for example <c>1.5</c> or <c>2.2</c>), or null for a generated
+    ///     document.
+    /// </summary>
+    public string? FormatVersion => _model.SourceFormat?.Version;
+
+    /// <summary>
+    ///     Gets the creation timestamp (UTC, whole seconds), or null when the document has none.
+    /// </summary>
+    public DateTimeOffset? Timestamp => _model.Timestamp;
+
+    /// <summary>
+    ///     Gets the names of the organizations and persons that created the document (the NTIA author), in canonical
+    ///     order: organizations first.
+    /// </summary>
+    public IReadOnlyList<string> Authors { get; }
+
+    /// <summary>
+    ///     Gets the component that the document describes, or null when it describes no component.
+    /// </summary>
+    public ComponentInfo? Subject { get; }
+
+    /// <summary>
+    ///     Gets every component of the document, including the subject, in canonical (key) order. Files are not
+    ///     components.
+    /// </summary>
+    public IReadOnlyList<ComponentInfo> Components { get; }
+
+    /// <summary>
+    ///     Gets the diagnostics of the load: dropped dangling references, renamed duplicates and invalid licenses.
+    ///     Empty for a generated document.
+    /// </summary>
+    public IReadOnlyList<SbomDiagnostic> LoadDiagnostics { get; }
+
+    /// <summary>
+    ///     Gets the wrapped model, for the library's own subsystems and tests.
+    /// </summary>
+    internal SbomModel Model => _model;
+
+    /// <summary>
+    ///     Loads an SBOM from a file, detecting the format from the content.
+    /// </summary>
+    /// <param name="path">The path of a CycloneDX 1.4 to 1.6 or SPDX 2.2 or 2.3 JSON file.</param>
+    /// <returns>The loaded document.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM1001 when the file does not exist, SBM1002 when it is not JSON, SBM1003 when it is not an
+    ///     SBOM, SBM1004 when its format or version is unsupported (naming both), and SBM9001 on an internal error.
+    /// </exception>
+    public static SbomDocument Load(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (!File.Exists(path))
+        {
+            throw DiagnosticCatalog.Exception("SBM1001", path, path, null);
+        }
+
+        return Read(File.ReadAllBytes(path), path);
+    }
+
+    /// <summary>
+    ///     Loads an SBOM from a stream, detecting the format from the content.
+    /// </summary>
+    /// <remarks>
+    ///     The stream is read from its current position to its end and is not closed.
+    /// </remarks>
+    /// <param name="stream">The readable stream.</param>
+    /// <returns>The loaded document.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM1002 when the content is not JSON, SBM1003 when it is not an SBOM, SBM1004 when its format or
+    ///     version is unsupported (naming both), and SBM9001 on an internal error.
+    /// </exception>
+    public static SbomDocument Load(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return Read(buffer.ToArray(), null);
+    }
+
+    /// <summary>
+    ///     Saves the document to a stream in a format.
+    /// </summary>
+    /// <remarks>
+    ///     CycloneDX is written as 1.6 and SPDX as 2.3. Identical documents give byte-identical output on every
+    ///     operating system. The stream is written at its current position and is not closed.
+    /// </remarks>
+    /// <param name="stream">The writable stream.</param>
+    /// <param name="format">The format to write.</param>
+    /// <returns>
+    ///     One diagnostic per kind of data that the format cannot carry (with a count), and information diagnostics
+    ///     for version upgrades (SBM1103, SBM1105). Empty when nothing was dropped.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="format"/> is not defined.</exception>
+    /// <exception cref="SbomException">Thrown with SBM9001 on an internal error.</exception>
+    public IReadOnlyList<SbomDiagnostic> Save(Stream stream, SbomFormat format)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var writer = FormatRegistry.GetWriter(format);
+
+        var diagnostics = new DiagnosticList();
+        string json;
+        try
+        {
+            // Canonicalize, derive the identity and write natively from the model with the format's writer adapter
+            ModelOrdering.Canonicalize(_model);
+            var family = writer.Output.Family;
+            var identity = _model.Origin == ModelOrigin.Generated
+                ? SbomIdentity.ForGenerated(_model)
+                : SbomIdentity.ForLoaded(_model, family);
+            json = writer.Write(_model, identity, diagnostics);
+            AddUpgradeDiagnostic(family, diagnostics);
+        }
+        catch (Exception ex) when (ex is not SbomException)
+        {
+            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, null, ex);
+        }
+
+        JsonOutput.Write(json, stream);
+        return diagnostics.ToList();
+    }
+
+    /// <summary>
+    ///     Saves the document to a file in a format, replacing an existing file.
+    /// </summary>
+    /// <param name="path">The file path; the folder must exist.</param>
+    /// <param name="format">The format to write.</param>
+    /// <returns>The diagnostics, as for <see cref="Save(Stream, SbomFormat)"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="format"/> is not defined.</exception>
+    /// <exception cref="IOException">Thrown when the file cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when access to the file is denied.</exception>
+    /// <exception cref="SbomException">Thrown with SBM9001 on an internal error.</exception>
+    public IReadOnlyList<SbomDiagnostic> Save(string path, SbomFormat format)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        // Write to memory first, so that a failed save does not leave a truncated file behind
+        using var buffer = new MemoryStream();
+        var diagnostics = Save(buffer, format);
+        File.WriteAllBytes(path, buffer.ToArray());
+        return diagnostics;
+    }
+
+    /// <summary>
+    ///     Detects, reads and wraps a document.
+    /// </summary>
+    /// <param name="content">The raw content.</param>
+    /// <param name="location">The file path for diagnostics, or null for a stream.</param>
+    /// <returns>The document.</returns>
+    /// <exception cref="SbomException">Thrown with SBM1002 to SBM1004 or SBM9001.</exception>
+    private static SbomDocument Read(byte[] content, string? location)
+    {
+        var detected = FormatDetector.Detect(content);
+        var diagnostics = new DiagnosticList();
+        try
+        {
+            // The detector accepts only formats that the registry has a reader for
+            var reader = FormatRegistry.FindReader(detected.Format) ??
+                         throw new InvalidOperationException("No reader is registered for " + detected.Format + ".");
+            var model = reader.Read(detected, diagnostics);
+            return new SbomDocument(model, diagnostics.ToList());
+        }
+        catch (JsonException ex)
+        {
+            // Valid JSON that does not match the format's data types is not a usable SBOM
+            throw DiagnosticCatalog.Exception("SBM1003", ex.Message, location, ex);
+        }
+        catch (Exception ex) when (ex is not SbomException)
+        {
+            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, location, ex);
+        }
+    }
+
+    /// <summary>
+    ///     Adds the information diagnostic of a same-family save of an older source version.
+    /// </summary>
+    /// <param name="family">The family being written.</param>
+    /// <param name="diagnostics">The diagnostics.</param>
+    private void AddUpgradeDiagnostic(FormatFamily family, DiagnosticList diagnostics)
+    {
+        if (_model.SourceFormat is not { } source || source.Family != family)
+        {
+            return;
+        }
+
+        if (family == FormatFamily.Spdx && source.Version == "2.2")
+        {
+            diagnostics.Add("SBM1103", null);
+        }
+        else if (family == FormatFamily.CycloneDx && source.Version is "1.4" or "1.5")
+        {
+            diagnostics.Add("SBM1105", null);
+        }
+    }
+}

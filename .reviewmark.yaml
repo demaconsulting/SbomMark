@@ -7,6 +7,7 @@
 # Processed in order; prefix a pattern with '!' to exclude.
 needs-review:
   - "README.md"                   # Root README file
+  - "THIRD-PARTY-NOTICES.md"      # Hand-written third-party notices packed into the packages
   - "requirements.yaml"           # Root requirements file
   - "**/*.cs"                     # All C# source and test files
   - "docs/reqstream/**/*.yaml"    # Requirements files
@@ -73,6 +74,26 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/sbom-mark-core.md"
       - "src/DemaConsulting.SbomMark/PublicAPI.*.txt"
+      - "test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Corpus/**/*.cs"
+
+  - id: SbomMarkCore-Design
+    title: Review that SbomMarkCore Design is Consistent and Complete
+    context:
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/design/introduction.md"
+      - "docs/design/sbom-mark-core/**/*.md"
+      - "docs/design/ots.md"
+      - "docs/verification/ots.md"
+
+  - id: SbomMarkCore-AllRequirements
+    title: Review that All SbomMarkCore Requirements are Complete
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/**/*.yaml"
 
   # SbomMarkCore - SbomMarkLibrary
   - id: SbomMarkCore-SbomMarkLibrary
@@ -87,14 +108,17 @@ reviews:
       - "src/DemaConsulting.SbomMark/SbomMarkLibrary.cs"
       - "test/DemaConsulting.SbomMark.Tests/SbomMarkLibraryTests.cs"
 
-  # SbomMarkCore - Subsystems (designed; verification documents, source and tests are added by the implementing PRs)
+  # SbomMarkCore - Subsystems (Api, Model and Formats are implemented; the others are designed for later PRs)
   - id: SbomMarkCore-Api
     title: Review that SbomMarkCore Api Satisfies Subsystem Requirements
     context:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
+      - "docs/reqstream/sbom-mark-core/api.yaml"
       - "docs/design/sbom-mark-core/api.md"
+      - "docs/verification/sbom-mark-core/api.md"
+      - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemTests.cs"
 
   - id: SbomMarkCore-Model
     title: Review that SbomMarkCore Model Satisfies Subsystem Requirements
@@ -102,7 +126,10 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
+      - "docs/reqstream/sbom-mark-core/model.yaml"
       - "docs/design/sbom-mark-core/model.md"
+      - "docs/verification/sbom-mark-core/model.md"
+      - "test/DemaConsulting.SbomMark.Tests/Model/ModelSubsystemTests.cs"
 
   - id: SbomMarkCore-Formats
     title: Review that SbomMarkCore Formats Satisfies Subsystem Requirements
@@ -110,7 +137,298 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
+      - "docs/reqstream/sbom-mark-core/formats.yaml"
       - "docs/design/sbom-mark-core/formats.md"
+      - "docs/verification/sbom-mark-core/formats.md"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/FormatsTestSupport.cs"
+
+  # SbomMarkCore - Units of the implemented subsystems
+  - id: SbomMarkCore-Api-SbomDocument
+    title: Review that SbomMarkCore Api SbomDocument Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/api.md
+      - docs/reqstream/sbom-mark-core/api.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/api/sbom-document.yaml"
+      - "docs/design/sbom-mark-core/api/sbom-document.md"
+      - "docs/verification/sbom-mark-core/api/sbom-document.md"
+      - "src/DemaConsulting.SbomMark/Api/SbomDocument.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Api/SbomDocumentTests.cs"
+
+  - id: SbomMarkCore-Api-ComponentInfo
+    title: Review that SbomMarkCore Api ComponentInfo Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/api.md
+      - docs/reqstream/sbom-mark-core/api.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/api/component-info.yaml"
+      - "docs/design/sbom-mark-core/api/component-info.md"
+      - "docs/verification/sbom-mark-core/api/component-info.md"
+      - "src/DemaConsulting.SbomMark/Api/ComponentInfo.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Api/ComponentInfoTests.cs"
+
+  - id: SbomMarkCore-Api-SbomDiagnostic
+    title: Review that SbomMarkCore Api SbomDiagnostic Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/api.md
+      - docs/reqstream/sbom-mark-core/api.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/api/sbom-diagnostic.yaml"
+      - "docs/design/sbom-mark-core/api/sbom-diagnostic.md"
+      - "docs/verification/sbom-mark-core/api/sbom-diagnostic.md"
+      - "src/DemaConsulting.SbomMark/Api/SbomDiagnostic.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomException.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomFormat.cs"
+      - "src/DemaConsulting.SbomMark/Api/DiagnosticCatalog.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Api/SbomDiagnosticTests.cs"
+
+  - id: SbomMarkCore-Model-SbomModel
+    title: Review that SbomMarkCore Model SbomModel Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/model.md
+      - docs/reqstream/sbom-mark-core/model.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/model/sbom-model.yaml"
+      - "docs/design/sbom-mark-core/model/sbom-model.md"
+      - "docs/verification/sbom-mark-core/model/sbom-model.md"
+      - "src/DemaConsulting.SbomMark/Model/SbomModel.cs"
+      - "src/DemaConsulting.SbomMark/Model/Component.cs"
+      - "src/DemaConsulting.SbomMark/Model/ElementKinds.cs"
+      - "src/DemaConsulting.SbomMark/Model/Completeness.cs"
+      - "src/DemaConsulting.SbomMark/Model/FormatId.cs"
+      - "src/DemaConsulting.SbomMark/Model/Party.cs"
+      - "src/DemaConsulting.SbomMark/Model/CreationInfo.cs"
+      - "src/DemaConsulting.SbomMark/Model/BsiClass.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Model/SbomModelTests.cs"
+
+  - id: SbomMarkCore-Model-ContentHashes
+    title: Review that SbomMarkCore Model ContentHashes Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/model.md
+      - docs/reqstream/sbom-mark-core/model.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/model/content-hashes.yaml"
+      - "docs/design/sbom-mark-core/model/content-hashes.md"
+      - "docs/verification/sbom-mark-core/model/content-hashes.md"
+      - "src/DemaConsulting.SbomMark/Model/ContentHashes.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Model/ContentHashesTests.cs"
+
+  - id: SbomMarkCore-Model-LicenseExpression
+    title: Review that SbomMarkCore Model LicenseExpression Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/model.md
+      - docs/reqstream/sbom-mark-core/model.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/model/license-expression.yaml"
+      - "docs/design/sbom-mark-core/model/license-expression.md"
+      - "docs/verification/sbom-mark-core/model/license-expression.md"
+      - "src/DemaConsulting.SbomMark/Model/LicenseExpression.cs"
+      - "src/DemaConsulting.SbomMark/Model/LicenseValue.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Model/LicenseExpressionTests.cs"
+
+  - id: SbomMarkCore-Model-SpdxLicenseList
+    title: Review that SbomMarkCore Model SpdxLicenseList Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/model.md
+      - docs/reqstream/sbom-mark-core/model.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/model/spdx-license-list.yaml"
+      - "docs/design/sbom-mark-core/model/spdx-license-list.md"
+      - "docs/verification/sbom-mark-core/model/spdx-license-list.md"
+      - "src/DemaConsulting.SbomMark/Model/SpdxLicenseList.cs"
+      - "src/DemaConsulting.SbomMark/Model/spdx-license-list.tsv"
+      - "test/DemaConsulting.SbomMark.Tests/Model/SpdxLicenseListTests.cs"
+
+  - id: SbomMarkCore-Model-PackageUrl
+    title: Review that SbomMarkCore Model PackageUrl Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/model.md
+      - docs/reqstream/sbom-mark-core/model.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/model/package-url.yaml"
+      - "docs/design/sbom-mark-core/model/package-url.md"
+      - "docs/verification/sbom-mark-core/model/package-url.md"
+      - "src/DemaConsulting.SbomMark/Model/PackageUrl.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Model/PackageUrlTests.cs"
+
+  - id: SbomMarkCore-Model-SbomIdentity
+    title: Review that SbomMarkCore Model SbomIdentity Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/model.md
+      - docs/reqstream/sbom-mark-core/model.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/model/sbom-identity.yaml"
+      - "docs/design/sbom-mark-core/model/sbom-identity.md"
+      - "docs/verification/sbom-mark-core/model/sbom-identity.md"
+      - "src/DemaConsulting.SbomMark/Model/SbomIdentity.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Model/SbomIdentityTests.cs"
+
+  - id: SbomMarkCore-Model-ModelOrdering
+    title: Review that SbomMarkCore Model ModelOrdering Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/model.md
+      - docs/reqstream/sbom-mark-core/model.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/model/model-ordering.yaml"
+      - "docs/design/sbom-mark-core/model/model-ordering.md"
+      - "docs/verification/sbom-mark-core/model/model-ordering.md"
+      - "src/DemaConsulting.SbomMark/Model/ModelOrdering.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Model/ModelOrderingTests.cs"
+
+  - id: SbomMarkCore-Formats-FormatDetector
+    title: Review that SbomMarkCore Formats FormatDetector Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/format-detector.yaml"
+      - "docs/design/sbom-mark-core/formats/format-detector.md"
+      - "docs/verification/sbom-mark-core/formats/format-detector.md"
+      - "src/DemaConsulting.SbomMark/Formats/FormatDetector.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/FormatDetectorTests.cs"
+
+  - id: SbomMarkCore-Formats-FormatRegistry
+    title: Review that SbomMarkCore Formats FormatRegistry Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/format-registry.yaml"
+      - "docs/design/sbom-mark-core/formats/format-registry.md"
+      - "docs/verification/sbom-mark-core/formats/format-registry.md"
+      - "src/DemaConsulting.SbomMark/Formats/FormatRegistry.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/FormatRegistryTests.cs"
+
+  - id: SbomMarkCore-Formats-CycloneDxWriter
+    title: Review that SbomMarkCore Formats CycloneDxWriter Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/cyclone-dx-writer.yaml"
+      - "docs/design/sbom-mark-core/formats/cyclone-dx-writer.md"
+      - "docs/verification/sbom-mark-core/formats/cyclone-dx-writer.md"
+      - "src/DemaConsulting.SbomMark/Formats/CycloneDxWriter.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/CycloneDxWriterTests.cs"
+
+  - id: SbomMarkCore-Formats-CycloneDxReader
+    title: Review that SbomMarkCore Formats CycloneDxReader Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/cyclone-dx-reader.yaml"
+      - "docs/design/sbom-mark-core/formats/cyclone-dx-reader.md"
+      - "docs/verification/sbom-mark-core/formats/cyclone-dx-reader.md"
+      - "src/DemaConsulting.SbomMark/Formats/CycloneDxReader.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/CycloneDxReaderTests.cs"
+
+  - id: SbomMarkCore-Formats-SpdxWriter
+    title: Review that SbomMarkCore Formats SpdxWriter Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/spdx-writer.yaml"
+      - "docs/design/sbom-mark-core/formats/spdx-writer.md"
+      - "docs/verification/sbom-mark-core/formats/spdx-writer.md"
+      - "src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs"
+
+  - id: SbomMarkCore-Formats-SpdxReader
+    title: Review that SbomMarkCore Formats SpdxReader Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/spdx-reader.yaml"
+      - "docs/design/sbom-mark-core/formats/spdx-reader.md"
+      - "docs/verification/sbom-mark-core/formats/spdx-reader.md"
+      - "src/DemaConsulting.SbomMark/Formats/SpdxReader.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxReaderTests.cs"
+
+  - id: SbomMarkCore-Formats-JsonOutput
+    title: Review that SbomMarkCore Formats JsonOutput Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/json-output.yaml"
+      - "docs/design/sbom-mark-core/formats/json-output.md"
+      - "docs/verification/sbom-mark-core/formats/json-output.md"
+      - "src/DemaConsulting.SbomMark/Formats/JsonOutput.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/JsonOutputTests.cs"
+
+  - id: SbomMarkCore-Formats-CycloneDxJsonModel
+    title: Review that SbomMarkCore Formats CycloneDxJsonModel Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/cyclone-dx-json-model.yaml"
+      - "docs/design/sbom-mark-core/formats/cyclone-dx-json-model.md"
+      - "docs/verification/sbom-mark-core/formats/cyclone-dx-json-model.md"
+      - "src/DemaConsulting.SbomMark/Formats/CycloneDxJsonModel.cs"
+      - "src/DemaConsulting.SbomMark/Formats/CycloneDxJsonContext.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/CycloneDxJsonModelTests.cs"
+
+  - id: SbomMarkCore-Formats-SpdxJsonModel
+    title: Review that SbomMarkCore Formats SpdxJsonModel Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/formats.md
+      - docs/reqstream/sbom-mark-core/formats.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/formats/spdx-json-model.yaml"
+      - "docs/design/sbom-mark-core/formats/spdx-json-model.md"
+      - "docs/verification/sbom-mark-core/formats/spdx-json-model.md"
+      - "src/DemaConsulting.SbomMark/Formats/SpdxJsonModel.cs"
+      - "src/DemaConsulting.SbomMark/Formats/SpdxJsonContext.cs"
+      - "src/DemaConsulting.SbomMark/Formats/FormatShared.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxJsonModelTests.cs"
 
   - id: SbomMarkCore-Generation
     title: Review that SbomMarkCore Generation Satisfies Subsystem Requirements
@@ -193,7 +511,8 @@ reviews:
       - "docs/design/sbom-mark-tool.md"
       - "docs/verification/introduction.md"
       - "docs/verification/sbom-mark-tool.md"
-      - "test/**/IntegrationTests.cs"
+      - "test/DemaConsulting.SbomMark.Tool.Tests/IntegrationTests.cs"
+      - "THIRD-PARTY-NOTICES.md"
       - "test/DemaConsulting.SbomMark.Tool.Tests/Runner.cs"
       - "test/DemaConsulting.SbomMark.Tool.Tests/AssemblyInfo.cs"
 
@@ -332,16 +651,6 @@ reviews:
       - "test/**/Utilities/PathHelpersTests.cs"
 
   # OTS Items
-  - id: OTS-CycloneDxCore
-    title: Review that CycloneDX.Core Provides Required Functionality
-    paths:
-      - "docs/design/ots/cyclonedx-core.md"
-
-  - id: OTS-CycloneDxSpdx
-    title: Review that CycloneDX.Spdx Provides Required Functionality
-    paths:
-      - "docs/design/ots/cyclonedx-spdx.md"
-
   - id: OTS-YamlDotNet
     title: Review that YamlDotNet Provides Required Functionality
     paths:
@@ -350,17 +659,40 @@ reviews:
   - id: OTS-Polyfill
     title: Review that Polyfill Provides Required Functionality
     paths:
+      - "docs/reqstream/ots/polyfill.yaml"
       - "docs/design/ots/polyfill.md"
+      - "docs/verification/ots/polyfill.md"
+      - "test/OtsSoftwareTests/PolyfillTests.cs"
+      - "test/OtsSoftwareTests/AssemblyInfo.cs"
 
   - id: OTS-SpdxTools
     title: Review that spdx-tools Provides Required Functionality
     paths:
+      - "docs/reqstream/ots/tools/spdx-tools.yaml"
       - "docs/design/ots/tools/spdx-tools.md"
+      - "docs/verification/ots/tools/spdx-tools.md"
 
   - id: OTS-Sbomqs
     title: Review that sbomqs Provides Required Functionality
     paths:
+      - "docs/reqstream/ots/tools/sbomqs.yaml"
       - "docs/design/ots/tools/sbomqs.md"
+      - "docs/verification/ots/tools/sbomqs.md"
+
+  - id: OTS-PythonJsonSchema
+    title: Review that Python jsonschema Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/python-jsonschema.yaml"
+      - "docs/design/ots/tools/python-jsonschema.md"
+      - "docs/verification/ots/tools/python-jsonschema.md"
+
+  - id: OTS-NJsonSchema
+    title: Review that NJsonSchema Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/njsonschema.yaml"
+      - "docs/design/ots/tools/njsonschema.md"
+      - "docs/verification/ots/tools/njsonschema.md"
+
   - id: OTS-BuildMark
     title: Review that BuildMark Provides Required Functionality
     paths:

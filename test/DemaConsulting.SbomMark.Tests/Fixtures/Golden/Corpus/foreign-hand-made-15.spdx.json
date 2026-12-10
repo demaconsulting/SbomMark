@@ -1,0 +1,136 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "comment": "Lifecycle: build",
+    "created": "2025-06-07T08:09:10Z",
+    "creators": [
+      "Tool: modern-generator-5.0.0"
+    ],
+    "licenseListVersion": "3.27"
+  },
+  "name": "Modern.Lib 2.0.0",
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://spdx.org/spdxdocs/Modern.Lib-2.0.0-5c1f4a7e-2b8d-4c3e-8f9a-1b2c3d4e5f15",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-Build.Tool-3.0.0-3dc3280e",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Build.Tool@3.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "Build.Tool",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "3.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Bundled.Dep-1.0.0-539d46f6",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Bundled.Dep@1.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "Bundled.Dep",
+      "primaryPackagePurpose": "LIBRARY",
+      "supplier": "NOASSERTION",
+      "versionInfo": "1.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-Modern.Lib-2.0.0-d111ecde",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:nuget/Modern.Lib@2.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": true,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "Modern.Lib",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "9ef2bdeea2b1bae79b9ddb930427d0b2c880bdac"
+      },
+      "primaryPackagePurpose": "LIBRARY",
+      "hasFiles": [
+        "SPDXRef-File-Modern.Lib.dll-48b1b62b"
+      ],
+      "supplier": "Organization: Modern Supplier",
+      "versionInfo": "2.0.0"
+    }
+  ],
+  "files": [
+    {
+      "SPDXID": "SPDXRef-File-Modern.Lib.dll-48b1b62b",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "a9993e364706816aba3e25717850c26c9cd0d89d"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "fileName": "./lib/net10.0/Modern.Lib.dll",
+      "licenseConcluded": "NOASSERTION"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Modern.Lib-2.0.0-d111ecde"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Modern.Lib-2.0.0-d111ecde",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-File-Modern.Lib.dll-48b1b62b"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Modern.Lib-2.0.0-d111ecde",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-Bundled.Dep-1.0.0-539d46f6"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Modern.Lib-2.0.0-d111ecde",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-Bundled.Dep-1.0.0-539d46f6"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Build.Tool-3.0.0-3dc3280e",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-Package-Modern.Lib-2.0.0-d111ecde"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Build.Tool-3.0.0-3dc3280e",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Bundled.Dep-1.0.0-539d46f6",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NONE"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Modern.Lib-2.0.0-d111ecde",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "NOASSERTION"
+    }
+  ]
+}

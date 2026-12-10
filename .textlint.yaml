@@ -82,6 +82,27 @@ words:
   - unidirectionality
   - venv
   - yamlfix
+  # Package, assembly and format terms
+  - mscorlib
+  - pypi
+  - swid
+  # Values of the CycloneDX external reference type enumeration (penetration test report, plan of action and milestones)
+  - pentest
+  - poam
+  # The json-everything Open Source Maintenance Fee and its license file name (decision D29)
+  - osmf
+  - osmfeula
+  # The test-only JSON Schema engine (package NJsonSchema; its artifact files are named njsonschema)
+  - njsonschema
+  # SPDX 2.3 JSON property names (revieweds, seeAlsos) and the members of SbomMark's SPDX JSON types that hold them
+  - Revieweds
+  - Alsos
+  # Copyright holders named in THIRD-PARTY-NOTICES.md
+  - Cropp
+
+# The BSI TR-03183-2 CycloneDX property taxonomy spells this property name in British English
+ignoreRegExpList:
+  - /effectiveLicence/
 
 # Exclude common build artifacts, dependencies, and vendored third-party code
 ignorePaths:
@@ -96,3 +117,10 @@ ignorePaths:
   - "**/.agent-logs/**"
   - "**/bin/**"
   - "**/obj/**"
+  - "**/artifacts/**"
+  - "**/.validators/**"
+
+overrides:
+  # Skipped: the test fixtures are machine-written SBOM data (hashes, SPDXIDs, purls and third-party names)
+  - filename: test/**/Fixtures/**
+    enabled: false
