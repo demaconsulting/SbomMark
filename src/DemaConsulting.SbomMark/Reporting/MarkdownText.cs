@@ -232,12 +232,14 @@ internal static class MarkdownText
     /// <param name="orderedMarker">Whether the word is an ordered-list marker, whose last character is escaped.</param>
     /// <returns>True for the delimiter of an ordered-list marker, the second slash of <c>://</c> and the dot of <c>www.</c>.</returns>
     /// <remarks>
-    ///     Escaping <c>://</c> and <c>www.</c> keeps renderers from auto-linking the text.
+    ///     Escaping <c>://</c> and <c>www.</c> keeps renderers from auto-linking the text. <c>www.</c> counts wherever it
+    ///     is not the tail of a longer word, so <c>(www.example.com)</c> and <c>see,www.example.com</c> are broken too.
     /// </remarks>
     private static bool NeedsEscape(string text, int index, bool orderedMarker) =>
         (orderedMarker && index == text.Length - 1) ||
         (text[index] == '/' && index >= 1 && text[index - 1] == ':' && index + 1 < text.Length && text[index + 1] == '/') ||
-        (text[index] == '.' && index == 3 && text.StartsWith("www", StringComparison.OrdinalIgnoreCase));
+        (text[index] == '.' && index >= 3 && string.Compare(text, index - 3, "www", 0, 3, StringComparison.OrdinalIgnoreCase) == 0 &&
+         (index == 3 || !char.IsLetterOrDigit(text[index - 4])));
 
     /// <summary>
     ///     Tests for a word that is a list marker, a thematic break or a setext underline when it starts a line.

@@ -83,6 +83,54 @@ public class PackageFolderTrustTests
     }
 
     /// <summary>
+    ///     Proves that a value of <c>packageFolders</c> that is not a usable path is not read and is reported with
+    ///     SBM3019 like any other untrusted folder.
+    /// </summary>
+    [Fact]
+    public void PackageFolderTrust_Select_InvalidPathValue_SkippedAndReported()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+
+        // Act: a value with an embedded null character, and a blank value
+        var selected = PackageFolderTrust.Select(["bad\0folder", "  "], PackageFolderTrust.TrustedFolders([]), false, [], diagnostics);
+
+        // Assert: only the invalid, non-blank value is reported
+        Assert.Empty(selected);
+        var warning = Assert.Single(diagnostics.ToList(), d => d.Code == "SBM3019");
+        Assert.Contains("1 occurrence(s)", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that where letter case matters (everywhere but Windows) a folder that differs from a trusted one only
+    ///     by case is not trusted, is reported separately from its case variant, and that a relative package path
+    ///     cannot reach the case-variant sibling of the package folder.
+    /// </summary>
+    [Fact]
+    public void PackageFolderTrust_Select_CaseVariantFolder_NotTrustedWhereCaseMatters()
+    {
+        // Arrange
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows file systems ignore letter case.");
+        }
+
+        using var fixture = new PackageFixture();
+        var trusted = PackageFolderTrust.TrustedFolders([fixture.Packages]);
+        var variant = Path.Combine(fixture.Root, "Packages");
+        var diagnostics = new DiagnosticList();
+        var reported = new HashSet<string>(PackageFolderTrust.PathComparer);
+
+        // Act
+        var selected = PackageFolderTrust.Select([variant, fixture.Packages, variant.ToUpperInvariant()], trusted, false, reported, diagnostics);
+
+        // Assert: only the exact folder is selected, and the two variants are two reports
+        Assert.Equal([fixture.Packages], selected);
+        Assert.Contains("2 occurrence(s)", Assert.Single(diagnostics.ToList(), d => d.Code == "SBM3019").Message, StringComparison.Ordinal);
+        Assert.Null(PackageMetadataResolver.ConfinedPath(fixture.Packages, "../Packages/pkg/1.0.0"));
+    }
+
+    /// <summary>
     ///     Proves that the opt-in trusts the folders of the assets file as they are, without a diagnostic.
     /// </summary>
     [Fact]

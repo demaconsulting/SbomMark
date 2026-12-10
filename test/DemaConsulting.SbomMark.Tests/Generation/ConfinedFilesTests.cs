@@ -517,14 +517,23 @@ public class ConfinedFilesTests
     /// <exception cref="InvalidOperationException">Thrown in continuous integration.</exception>
     private static void SkipOrFail(string reason)
     {
-        if (string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase))
+        if (IsContinuousIntegration("GITHUB_ACTIONS") || IsContinuousIntegration("CI"))
         {
             throw new InvalidOperationException("A link test cannot run in continuous integration: " + reason);
         }
 
         Assert.Skip(reason);
     }
+
+    /// <summary>
+    ///     Tests whether a continuous integration variable is set to a value other than empty, <c>false</c> or <c>0</c>.
+    /// </summary>
+    /// <param name="name">The variable name.</param>
+    /// <returns>True when the variable marks a continuous integration run.</returns>
+    private static bool IsContinuousIntegration(string name) =>
+        Environment.GetEnvironmentVariable(name) is { Length: > 0 } value &&
+        !value.Equals("false", StringComparison.OrdinalIgnoreCase) &&
+        value != "0";
 
     /// <summary>
     ///     Creates a hard link with the platform tool, or skips the test where that is not possible.

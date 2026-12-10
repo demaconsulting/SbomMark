@@ -41,13 +41,20 @@ namespace DemaConsulting.SbomMark.Generation;
 internal static class PackageFolderTrust
 {
     /// <summary>
-    ///     The comparison of two folder paths: letter case is ignored on the file systems that are case-insensitive by
-    ///     default (Windows and macOS), and significant elsewhere.
+    ///     Gets the comparison of two folder paths: letter case is ignored only on Windows, whose file systems are
+    ///     case-insensitive; elsewhere (Linux, and macOS where a volume can be case-sensitive) two paths that differ
+    ///     only by case are different folders, so the check can refuse a folder but never trusts another one.
     /// </summary>
-    private static readonly StringComparison PathComparison =
-        System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux)
-            ? StringComparison.Ordinal
-            : StringComparison.OrdinalIgnoreCase;
+    internal static StringComparison PathComparison { get; } =
+        System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+    /// <summary>
+    ///     Gets the comparer that matches <see cref="PathComparison"/>.
+    /// </summary>
+    internal static StringComparer PathComparer { get; } =
+        PathComparison == StringComparison.OrdinalIgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     /// <summary>
     ///     Gets the trusted package folders of a run.
@@ -91,6 +98,12 @@ internal static class PackageFolderTrust
             var normalized = Normalize(folder);
             if (normalized == null)
             {
+                // A value that is not a usable path is never read, and is reported like any other untrusted folder
+                if (!string.IsNullOrWhiteSpace(folder) && reported.Add(folder))
+                {
+                    diagnostics.Add("SBM3019", folder);
+                }
+
                 continue;
             }
 

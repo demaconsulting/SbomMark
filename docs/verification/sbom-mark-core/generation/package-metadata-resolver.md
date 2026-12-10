@@ -48,6 +48,12 @@ folder, a subfolder and a parent of a trusted folder are skipped and reported on
 every folder; and the trusted folders are the configured ones, without duplicates, and the default global packages
 folder. These scenarios are tested by the four tests of the same names.
 
+**PackageFolderTrust_Select_InvalidPathValue_SkippedAndReported** and
+**PackageFolderTrust_Select_CaseVariantFolder_NotTrustedWhereCaseMatters**: A `packageFolders` value that is not a usable
+path is skipped and reported with SBM3019; where letter case matters (everywhere but Windows) a case variant of a
+trusted folder is not trusted and is reported on its own, and a relative package path cannot reach the case-variant
+sibling of the package folder. These scenarios are tested by the two tests of the same names.
+
 **PackageFolderTrust_Generate_FolderOnlyInAssetsFile_NotReadAndReported**,
 **PackageFolderTrust_Generate_ConfiguredFolder_ReadWithoutWarning**,
 **PackageFolderTrust_Generate_AssetsNameDecoyFolder_DecoyNotRead** and

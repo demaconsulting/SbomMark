@@ -104,6 +104,10 @@ public class MarkdownTextTests
     {
         Assert.Equal("see https:\\//evil.example/x", MarkdownText.Inline("see https://evil.example/x"));
         Assert.Equal("www\\.evil.example", MarkdownText.Inline("www.evil.example"));
+        Assert.Equal("(www\\.example.com)", MarkdownText.Inline("(www.example.com)"));
+        Assert.Equal("see,www\\.example.com", MarkdownText.Inline("see,www.example.com"));
+        Assert.Equal("a(https:\\//x.example)", MarkdownText.Inline("a(https://x.example)"));
+        Assert.Equal("awww.example.com", MarkdownText.Inline("awww.example.com"));
     }
 
     /// <summary>

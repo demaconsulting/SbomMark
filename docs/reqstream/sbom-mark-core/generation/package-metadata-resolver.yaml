@@ -58,6 +58,8 @@ sections:
                   - PackageFolderTrust_Select_TrustedFolder_SelectedWhateverTheSpelling
                   - PackageFolderTrust_Select_UntrustedFolders_SkippedAndReportedOnce
                   - PackageFolderTrust_Select_TrustAssets_SelectsEveryFolder
+                  - PackageFolderTrust_Select_InvalidPathValue_SkippedAndReported
+                  - PackageFolderTrust_Select_CaseVariantFolder_NotTrustedWhereCaseMatters
                   - PackageFolderTrust_TrustedFolders_ConfiguredEnvironmentAndDefault
                   - PackageFolderTrust_Generate_FolderOnlyInAssetsFile_NotReadAndReported
                   - PackageFolderTrust_Generate_ConfiguredFolder_ReadWithoutWarning

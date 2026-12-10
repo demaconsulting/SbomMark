@@ -367,7 +367,7 @@ internal sealed class GenerationEngine
         }
 
         var trusted = PackageFolderTrust.TrustedFolders(_options.PackageFolders);
-        var reportedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var reportedFolders = new HashSet<string>(PackageFolderTrust.PathComparer);
         foreach (var binding in _options.Assets.Where(b => b.TargetFrameworks.Count > 0))
         {
             var file = AssetsFile.Read(binding.Path, _diagnostics);
