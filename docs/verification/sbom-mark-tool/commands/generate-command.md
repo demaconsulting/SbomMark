@@ -26,6 +26,9 @@ N/A - standard test environment.
   SBM5007 and left as it was, with no sidecar file; sidecar files are byte copies of the embedded SBOMs.
 - The report and notices files are written with LF line endings and no byte order mark, at the depths that the options
   give, with the report defaults of the report command; a legacy identity that differs from the nuspec is SBM5003.
+- An MSI is described through its administrative image, or, when none can be made and a fallback folder is given,
+  through that folder with the label of fallback evidence; the payload that is bound into an installer is labeled as
+  such; the options that do not fit are rejected.
 
 #### Test Scenarios
 
@@ -125,3 +128,28 @@ of the assets file is refused (`SBM3021`, then `SBM3003`); with `--package-folde
 **GenerateCommand_Run_AssemblyName_OwnBinaryNotReported**: a package whose binary is named `Custom.Name.dll` gives
 `SBM3016` without `--assembly-name Custom.Name` and not with it. This scenario is tested by
 `GenerateCommand_Run_AssemblyName_OwnBinaryNotReported`.
+
+**GenerateCommand_Run_MsiPayload_LabelsPayloadEvidence**: Defined in `GenerateCommandMsiTests.cs`. `--folder` with
+`--msi-payload` gives the message SBM3023 and a document that says that the payload is bound into the installer, with
+a serial number that differs from that of the same folder without the flag. This scenario is tested by
+`GenerateCommand_Run_MsiPayload_LabelsPayloadEvidence`.
+
+**GenerateCommand_Run_MsiUnreadable_UsesFallbackFolder**: A file that is not an installer cannot be extracted on any
+operating system, so with `--fallback-folder` the command describes that folder, prints the reason, reports SBM3022,
+names the evidence in both documents and writes `Setup.cdx.json` and `Setup.spdx.json`, named after the MSI. This
+scenario is tested by `GenerateCommand_Run_MsiUnreadable_UsesFallbackFolder`.
+
+**GenerateCommand_Run_MsiUnreadableWithoutFallback_Fails**: The same file without a fallback folder gives an error that
+names the MSI, exit code 1 and no output folder. This scenario is tested by
+`GenerateCommand_Run_MsiUnreadableWithoutFallback_Fails`.
+
+**GenerateCommand_Run_MsiMissing_Fails**: An MSI that does not exist is an error that names it, with exit code 1. This
+scenario is tested by `GenerateCommand_Run_MsiMissing_Fails`.
+
+**GenerateCommand_Run_MsiOptionMisuse_Rejected**: `--msi` without a subject, with `--folder`, with `--embed`, a
+`--fallback-folder` without `--msi` and `--msi-payload` without `--folder` are each an `ArgumentException` with the
+reason. This scenario is tested by `GenerateCommand_Run_MsiOptionMisuse_Rejected`.
+
+The administrative image of a real MSI is made by `msiexec /a`, which only a Windows host can run; it is verified
+against a built installer by the package tests of the MSBuild extension, which compare the SBOMs with an independent
+administrative install (see *SbomMarkMsbuild Verification*).

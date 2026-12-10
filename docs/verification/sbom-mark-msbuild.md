@@ -34,8 +34,11 @@ and every test that restores a package from a pack output uses a version that no
 ## Test Environment
 
 The package tests run on .NET 10 on Windows, Linux, and macOS, and need the .NET SDK and network access to nuget.org
-on the path (the fixtures restore a few packages, and the tool fixtures restore the apphost packs). The signing test
-creates a throwaway self-signed code-signing certificate. The FileAssert package check runs in the CI build job after
+on the path (the fixtures restore a few packages, and the tool fixtures restore the apphost packs). The installer tests
+of `MsiTests.cs` run on Windows only and are skipped elsewhere: they build the `Wix` fixture with the WiX SDK (restored
+from nuget.org) and run `msiexec /a`, the administrative install, which extracts the files into a temporary folder
+without a user interface and installs nothing. No test installs a product. The signing test creates a throwaway
+self-signed code-signing certificate. The FileAssert package check runs in the CI build job after
 `dotnet pack`.
 
 ## Acceptance Criteria
@@ -56,6 +59,8 @@ creates a throwaway self-signed code-signing certificate. The FileAssert package
   embedded only when asked.
 - A tool-shaped repository is described by kind, with the same identities in the sibling SBOMs and every shipped binary
   under a component.
+- A WiX project gets SBOMs next to its MSI whose file hashes are those of an independent administrative install of that
+  MSI, with the dependencies of the payload as components, and the installer carries SBOMs of its payload when asked.
 
 ## Test Scenarios
 
@@ -245,3 +250,20 @@ scenario is tested by `SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatPro
 
 **SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails**: An unknown profile fails the pack with SBM7306. This scenario
 is tested by `SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails`.
+
+**SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall**: Windows only. The `Wix` project, an installer for a
+payload of a deps file, a package, a runtime pack and loose files, is built with a fixed timestamp. The test makes its
+own administrative image of the MSI and hashes every extracted file except the copy of the MSI. The CycloneDX and SPDX
+sidecars next to the MSI list exactly those files with exactly those SHA-256 hashes, say that the hashes are those of
+the installed bytes, and have the package and the runtime pack as components. This scenario is tested by
+`SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall`.
+
+**SbomMarkMsbuild_BuildWixProject_InstallSboms_InstallerCarriesPayloadSboms**: Windows only. With
+`SbomMarkMsiInstallSboms`, the administrative image holds both SBOMs of the payload in `_manifest`; the hashes in the
+installed SBOM are those of the installed payload files, the document says that the payload is bound into the installer,
+and the sidecar next to the MSI lists the installed SBOM files too. This scenario is tested by
+`SbomMarkMsbuild_BuildWixProject_InstallSboms_InstallerCarriesPayloadSboms`.
+
+**SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing**: Windows only. A project without a subject
+version fails with SBM5013; with `SbomMarkEnabled` set to `false` the MSI is built and no SBOM is written. This scenario
+is tested by `SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing`.

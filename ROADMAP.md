@@ -147,6 +147,11 @@ arrive with generation (PR 5) and the MSBuild integration (PR 6), not with the l
 - Windows-only tests that compare an administrative install with the SBOM. Fallback evidence, if needed, is labeled
   as such.
 - Requirements introduced: the MSBuild requirement for MSI generation.
+- Delivered: the spike (decision D30: the bytes that WiX binds are the bytes that an administrative install extracts),
+  the WiX hook of the MSBuild package (sidecars next to the `.msi` from its administrative image, dependencies and
+  runtime packs from the deps files in it, `SbomMarkMsiInstallSboms` for the SBOMs in the product), the tool options
+  `generate --msi`, `--fallback-folder` and `--msi-payload`, `SbomGenerationOptions.InstallerEvidence`, and the
+  Windows-only package tests. Evidence that is not the installed bytes is labeled as fallback evidence (SBM3022).
 
 ---
 

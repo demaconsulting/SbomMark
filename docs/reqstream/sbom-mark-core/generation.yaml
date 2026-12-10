@@ -226,6 +226,7 @@ sections:
             children:
               - SbomMarkCore-FolderEngine-Generate
               - SbomMarkCore-FolderEngine-Inputs
+              - SbomMarkCore-FolderEngine-Installer
               - SbomMarkCore-DepsFile-Read
             tests:
               - GenerationSubsystem_Folder_BothFormatsRoundTrip

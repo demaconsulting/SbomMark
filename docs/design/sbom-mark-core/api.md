@@ -53,6 +53,7 @@ diff [D15].
 namespace DemaConsulting.SbomMark;
 
 public enum SbomFormat { CycloneDx = 1, Spdx = 2 }
+public enum SbomInstallerEvidence { None = 0, InstalledBytes = 1, PayloadFolder = 2, FallbackFolder = 3 }   // PR 10
 public enum SbomSeverity { Info = 0, Warning = 1, Error = 2 }
 
 public sealed class SbomDiagnostic
@@ -105,8 +106,9 @@ public sealed class SbomGenerationOptions                                       
 {
     public string? PackagePath { get; init; }             // .nupkg: identity from its nuspec [D10]
     public string? PayloadDirectory { get; init; }        // PR 9: a folder instead of a package (deps.json components)
-    public string? SubjectName { get; init; }             // PR 9: required with PayloadDirectory (MSI follows in PR 10)
+    public string? SubjectName { get; init; }             // PR 9: required with PayloadDirectory
     public string? SubjectVersion { get; init; }          // PR 9: required with PayloadDirectory
+    public SbomInstallerEvidence InstallerEvidence { get; init; } // PR 10: the folder stands for an MSI [D8, D30]
     public string? SubjectKind { get; init; }             // "library" (default), "application", "framework", ...
     public string? ExpectedName { get; init; }            // cross-checked against the nuspec only, SBM5003 [D10]
     public string? ExpectedVersion { get; init; }         // cross-checked against the nuspec only, SBM5003 [D10]
@@ -330,6 +332,9 @@ The generation codes (3xxx):
 - **SBM3020** (warning) *(PR 9)*: links in a folder were not followed and are not part of the payload.
 - **SBM3021** (warning): a package folder named only by the assets file is not one of the package folders of the NuGet
   configuration of the build, so it was skipped and its packages were not read [D12].
+- **SBM3022** (warning) *(PR 10)*: an installer SBOM hashes the payload files, which are not verified against the
+  installed bytes (fallback evidence).
+- **SBM3023** (info) *(PR 10)*: an installer SBOM describes the payload folder that is bound into the installer.
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 
@@ -344,8 +349,8 @@ The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 - **SBM4009**: invalid value, including an invalid purl.
 
 The MSBuild and packaging codes (5xxx), all implemented in PR 6. SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010 come
-from the core library; SBM5001, SBM5002, SBM5004, SBM5005 and SBM5011 come from the MSBuild extension, which logs them
-with the same codes (the catalog holds all of them, so there is one place for a severity):
+from the core library; SBM5001, SBM5002, SBM5004, SBM5005, SBM5011, SBM5012 and SBM5013 come from the MSBuild extension,
+which logs them with the same codes (the catalog holds all of them, so there is one place for a severity):
 
 - **SBM5001** (error): no `.nupkg` in the pack output items (no guessed path).
 - **SBM5002** (warning): `Microsoft.Sbom.Targets` is also active.
@@ -357,6 +362,10 @@ with the same codes (the catalog holds all of them, so there is one place for a 
 - **SBM5009** (error): package in use (lock not acquired) [D19].
 - **SBM5010** (info): stale temporary file removed.
 - **SBM5011** (warning): a dead `SBOMPackage*` property is set; Microsoft.Sbom.Targets ignores it [D10].
+- **SBM5012** (warning) *(PR 10)*: no SBOM was written for an installer: an administrative image needs Windows and no
+  payload folder was given.
+- **SBM5013** (error) *(PR 10)*: an installer has no subject version, or `SbomMarkMsiInstallSboms` has no payload
+  folder.
 
 The verification codes (6xxx):
 

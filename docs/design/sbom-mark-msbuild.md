@@ -61,6 +61,46 @@ a multi-targeting project is handled once, in the outer build where pack runs. `
 - **Signing order**: embed before any signing. A package that already has a signature is refused (SBM5007), so a build
   that signs inside `Pack` would have to sign in a later target; the user guide documents the order.
 
+### WiX Installer Hook
+
+A WiX project (`.wixproj` with `OutputType` `Package`) that references the package gets the SBOMs of its MSI. The hook
+is part of the same shared targets and runs in the build that produces the installer:
+
+```text
+Build (WixToolset.Sdk): ... CoreCompile (wix build: compile, link and bind the MSI)
+  BeforeTargets="CoreCompile" SbomMarkMsiPayloadSboms   only with SbomMarkMsiInstallSboms=true
+    _SbomMarkMsiPrepare     name, version and payload; writes settings.rsp (no package options); SBM5013, SBM5012
+    SbomMarkTask            dotnet DemaConsulting.SbomMark.Tool.dll generate --folder <payload> --msi-payload
+                            --subject-name .. --subject-version .. --output obj/.../sbommark/payload @settings.rsp
+    _SbomMarkMsiDefineSbomDirectory   adds the define SbomMarkSbomDirectory=<that folder> for the WiX source
+  AfterTargets="Build" SbomMarkGenerateMsi
+    _SbomMarkMsiFindInstallers   the .msi files of $(TargetPath) that exist (one per culture)
+    SbomMarkTask            once per MSI: generate --msi <msi> --fallback-folder <payload> --subject-name ..
+                            --subject-version .. --output <folder of the msi> @settings.rsp
+```
+
+The evidence of an installer SBOM (decision D30) is the point of the hook:
+
+- **Sidecars next to the MSI** are written after the MSI is bound, from its administrative image (`msiexec /a`), so
+  their hashes are those of the bytes that the installer installs. They are named after the MSI, `{msi}.cdx.json` and
+  `{msi}.spdx.json`, and are rewritten when the MSI, the settings or the tool change.
+- **Runtime packs and every other dependency** come from the `*.deps.json` files that the installer installs, as in a
+  publish folder: a self-contained application records its `runtimepack` library, which becomes a component with the
+  files that it contributes.
+- **SBOMs in the product** (`SbomMarkMsiInstallSboms`) are generated before binding, because a file cannot hold its own
+  hash or that of the installer that contains it. They describe the payload files that the installer is built to
+  install, and say so in their creation context (SBM3023); the SBOMs next to the MSI also list them as installed
+  files. The WiX source includes them with `$(var.SbomMarkSbomDirectory)`.
+- **Fallback**: only Windows can make an administrative image. Elsewhere, or when `msiexec` fails, the folder of
+  `SbomMarkMsiPayloadDirectory` is described instead and the SBOM says that its hashes are fallback evidence, not
+  verified against the installed bytes (SBM3022). Without a payload folder, a build on another operating system writes
+  no SBOM and warns with SBM5012.
+- **No installation**: the administrative install only extracts the files into a temporary folder. It runs without a
+  user interface, registers nothing and needs no elevation.
+
+The hook leaves the MSI as the build wrote it and signs nothing. Sign the MSI after the build: the SBOMs are not part
+of the MSI signature, and a signature does not change the installed bytes.
+
 ### Package Layout
 
 The package is a development dependency with this layout:
@@ -154,7 +194,7 @@ the nuspec of the consumer.
   (the package folders of the NuGet configuration, the only roots that the tool reads package files from) and
   `AssemblyName` (the name of the project's own binary). `SbomMarkTrustAssetsPackageFolders` (default `false`) trusts
   the package folders that `project.assets.json` names as well; without it another folder there is skipped with the
-  warning SBM3021.
+  warning SBM3022.
 - `SbomMarkTimestamp`: none by default (decision D7); else NuGet's `DeterministicTimestamp`, then `SOURCE_DATE_EPOCH`.
 - `SbomMarkNamespaceBaseUri`: defaults to `SbomGenerationNamespaceBaseUri`, then `https://spdx.org/spdxdocs`; the
   fleet sets a DEMA base (decision D8).
@@ -189,7 +229,19 @@ the nuspec of the consumer.
   by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
   metadata the value), which is the form for a value that contains a semicolon.
 
-The installer properties of the design arrive with their pull request.
+The installer properties (PR 10, see *WiX Installer Hook*):
+
+- `SbomMarkMsiName` (default `OutputName`) and `SbomMarkMsiVersion` (default `Version`): the name and the version of the
+  subject of the installer SBOMs. A missing version is SBM5013.
+- `SbomMarkMsiPayloadDirectory`: none; the folder that the installer harvests its files from, for example a publish
+  folder. It is the stand-in for the administrative image where none can be made, and the source of the SBOMs that the
+  installer carries.
+- `SbomMarkMsiInstallSboms`: `false`; `true` also writes SBOMs of the payload before the installer is bound and
+  defines `SbomMarkSbomDirectory` for the WiX source, so that the installer carries them.
+- `SbomMarkMsiSubjectKind`: `application`. `SbomMarkFormats`, `SbomMarkSupplier`, `SbomMarkAuthor*`,
+  `SbomMarkManufacturerUrl`, `SbomMarkTimestamp`, `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity`,
+  `SbomMarkIncludeBuildDependencies`, `SbomMarkConcludeFromDeclared`, `SbomMarkConformance` and the decoration
+  properties apply to installers as they do to packages.
 
 **Migration** from `Microsoft.Sbom.Targets`: swap the `PackageReference` to `DemaConsulting.SbomMark.MSBuild`, marked
 as a development dependency. The legacy property lines may stay; the build log names the dead ones. The user guide

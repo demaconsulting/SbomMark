@@ -14,13 +14,12 @@ subsystems finish the document.
 
 The subsystem holds nine units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
 `PackageMetadataResolver`, `LicenseResolver`, `DependencyClassifier`, `GenerationEngine`, `FolderEngine` and `DepsFile`.
-The design planned the unit
-`AssetsFileReader`; it is named `AssetsFile` (see *AssetsFile Design*), and its helper `NuGetVersion` is documented
-there. The helpers `NuspecInfo` (see *PackageMetadataResolver Design*) and `GenerationProperties` (see
-*GenerationEngine Design*) are documented with the units that use them. Generation covers a `.nupkg` artifact
-(`GenerationEngine`) and a folder of files such as a publish folder (`FolderEngine`, with `DepsFile`, PR 9; see
-*Folder generation*); MSI generation follows in PR 10. Decoration and conformance are applied to the generated document
-by `SbomGenerator` for both.
+The design planned the unit `AssetsFileReader`; it is named `AssetsFile` (see *AssetsFile Design*), and its helper
+`NuGetVersion` is documented there. The helpers `NuspecInfo` (see *PackageMetadataResolver Design*) and
+`GenerationProperties` (see *GenerationEngine Design*) are documented with the units that use them. Generation covers a
+`.nupkg` artifact (`GenerationEngine`) and a folder of files such as a publish folder (`FolderEngine`, with `DepsFile`,
+PR 9; see *Folder generation*); MSI generation is the folder engine with installer evidence (PR 10). Decoration and
+conformance are applied to the generated document by `SbomGenerator` for both.
 
 The subsystem implements decisions D5 (licenses), D6 (dependency classification), D7 (timestamp), D8 (identity), D10
 (identity authority), D11 (supplier and manufacturer), D12 (payload paths), D20 (input authority and completeness), D22
@@ -58,7 +57,7 @@ temporary folder (see *Generation Verification*).
   - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
   - `Timestamp` and `DeterministicTimestamp`: strings, see *Timestamp*;
   - `NamespaceBase` (a string) and `RandomIdentity` [D8].
-- *Constraints*: The options carry no MSI members yet; a later pull request adds them. `Decoration` (an
+- *Constraints*: `InstallerEvidence` (PR 10) marks a folder as an MSI. `Decoration` (an
   `SbomDecoration`, PR 6) is applied by `SbomGenerator` as step 11, and `ConformanceProfiles`
   (PR 8) names the profiles that are evaluated on the result. Unknown or missing
   required values give the SBM3xxx diagnostics listed below, and an unknown subject kind is an
@@ -74,8 +73,9 @@ complete catalog.
   missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not
   declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found),
   SBM3016 (a shipped binary cannot be attributed to a component), SBM3017 (a component has no resolvable
-  version), SBM3019 (a `*.deps.json` file of a folder cannot be read), SBM3020 (links in a folder were not followed) and
-  SBM3021 (a package folder that only the assets file names is not trusted and was skipped).
+  version), SBM3019 (a `*.deps.json` file of a folder cannot be read), SBM3020 (links in a folder were not followed),
+  SBM3021 (a package folder that only the assets file names is not trusted and was skipped) and SBM3022 (installer
+  evidence that is not the installed bytes).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed) and SBM3018 (package folders read with reduced file-access
   guarantees because their file system is not classified as local).

@@ -20,8 +20,12 @@ names of the folder's own assemblies.
 
 The subject is a component of the kind that the options give (an application by default) with the purl
 `pkg:generic/{name}@{version}` and the artifact type `Folder` of decision D8, so the identity of a folder SBOM never
-equals that of a package with the same name and version. The subject has no file name, and is classified as neither an
-executable nor an archive. The subject has contains-complete content.
+equals that of a package with the same name and version. When `SbomGenerationOptions.InstallerEvidence` is not `None`
+(PR 10), the folder stands for an MSI: the artifact type is `Msi`, so the identity of decision D8 differs from that of
+a folder with the same name and version, and the creation context names the evidence: the installed bytes (the folder
+is an administrative image), the payload that is bound into the installer, or fallback evidence (decision D30). The
+subject has no file name, and is classified as neither an executable nor an archive. The subject has contains-complete
+content.
 
 #### Key Methods
 
@@ -40,8 +44,10 @@ The steps are:
    reported as SBM3020, so a link cannot lead the generator outside the folder or into a loop. Hash each file with
    SHA-1, SHA-256 and SHA-512 and classify it from its first bytes, as the payload reader does. An empty folder is
    SBM3008.
-3. Create the subject. Without a supplier the warning is SBM3006, and the license of a folder, which nothing in it
-   declares, is SBM3010; a decoration states both.
+3. Create the subject. With installer evidence the diagnostic is SBM3022 for `FallbackFolder` (a warning: the hashes
+   are those of the payload files and not verified against the installed bytes) and SBM3023 for `PayloadFolder`
+   (information: the payload that is bound into an installer); `InstalledBytes` adds none. Without a supplier the
+   warning is SBM3006, and the license of a folder, which nothing in it declares, is SBM3010; a decoration states both.
 4. Read each `*.deps.json` file with `DepsFile`; a file that cannot be read is SBM3019. For each library of type
    `package` or `runtimepack` create a NuGet component with its package SHA-512 as the deployable hash; for each project
    other than the application of the deps file create a first-party component without a NuGet purl, with the version of

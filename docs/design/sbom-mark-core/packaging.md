@@ -144,7 +144,7 @@ All of these are errors. Each finding is aggregated: one diagnostic per code wit
 them in path order, and a file that both embedded SBOMs get wrong is counted once. The command is
 `sbommark verify <nupkg> [--sbom <file>]`; with `--sbom` the payload is compared with that SBOM file (for example a
 sidecar from `extract`) instead of the embedded SBOMs, and SBM6001 and SBM6005 cannot occur. The payload findings of
-the reader (SBM3008, SBM3012) are reported too. When MSI evidence is hashed from the publish folder instead of the
+the reader (SBM3008, SBM3012) are reported too. When MSI evidence is hashed from the payload folder instead of the
 installed bytes (PR 10), `verify` does not claim MSI payload verification.
 
 #### Extraction

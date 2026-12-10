@@ -47,3 +47,17 @@ sections:
                   - FolderEngine_Generate_InvalidDepsFile_WarnsSbm3019
                   - FolderEngine_Generate_NoDepsFile_OnlySubjectWithUnknownDependencies
                   - FolderEngine_Generate_NoSupplier_WarnsSbm3006AndSbm3010
+
+              - id: SbomMarkCore-FolderEngine-Installer
+                title: >-
+                  The FolderEngine class shall, when the options say that the folder stands for an MSI, identify the
+                  document by the MSI identity of decision D8 and state in the creation context whether the file
+                  hashes are those of the installed bytes, those of the payload that is bound into the installer, or
+                  fallback evidence, and warn about fallback evidence with SBM3022.
+                justification: |
+                  Hashes of anything other than the installed bytes would be misleading evidence, so the document says
+                  which evidence it holds, and an MSI never has the identity of a folder of the same name and version.
+                tests:
+                  - FolderEngine_Generate_InstalledBytes_HasMsiIdentityAndInstalledContext
+                  - FolderEngine_Generate_PayloadFolder_LabelsPayloadEvidence
+                  - FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence

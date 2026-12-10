@@ -25,6 +25,8 @@ developer mode); it is not linked to a requirement.
 - A binary that nothing claims is SBM3016.
 - Two runs give identical bytes, and the CycloneDX serial number is derived from the folder identity.
 - Bad inputs are rejected with their codes, and the warnings of decision D6 and D22 appear.
+- With installer evidence, the document has the identity of an MSI and a creation context that names the evidence: the\n
+  installed bytes, the payload that is bound into the installer, or fallback evidence, which is SBM3022.
 
 #### Test Scenarios
 
@@ -70,6 +72,19 @@ is tested by `FolderEngine_Generate_BadInput_Rejected`.
 
 **FolderEngine_Generate_SubjectKind_ChosenOrApplication**: The kind that the caller names is used, and the default is an
 application. This scenario is tested by `FolderEngine_Generate_SubjectKind_ChosenOrApplication`.
+
+**FolderEngine_Generate_InstalledBytes_HasMsiIdentityAndInstalledContext**: With the evidence of the installed bytes the
+serial number is the UUID of the MSI derivation, which differs from that of a folder of the same name and version, and
+the creation context of both formats says that the hashes are those of the installed bytes, without SBM3022. This
+scenario is tested by `FolderEngine_Generate_InstalledBytes_HasMsiIdentityAndInstalledContext`.
+
+**FolderEngine_Generate_PayloadFolder_LabelsPayloadEvidence**: With the evidence of a payload that is bound into an
+installer, the context says so and the message is SBM3023, not the warning of a fallback. This scenario is tested by
+`FolderEngine_Generate_PayloadFolder_LabelsPayloadEvidence`.
+
+**FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence**: With the evidence of a fallback folder, the warning is
+SBM3022 and the context says that the hashes are fallback evidence, not verified against the installed bytes. This
+scenario is tested by `FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence`.
 
 **FolderEngine_Generate_Symlink_NotFollowedWarnsSbm3020**: A link in the folder is not listed and is SBM3020; skipped
 where links cannot be created.

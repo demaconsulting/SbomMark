@@ -7,8 +7,8 @@
 # - The requirements cover the package layout, the hook after dotnet pack, the embedded SBOMs and notices, the
 #   migration from Microsoft.Sbom.Targets, the generated documents and the build behavior (incremental builds,
 #   signing order)
-# - Planned requirements of later pull requests (decoration, conformance, MSI and the dogfooding of the released
-#   packages) are added with their implementing pull requests
+# - Planned requirements of later pull requests (the dogfooding of the released packages) are added with their
+#   implementing pull requests
 # - System requirements are verified by the package tests, which pack sample projects that consume the packed
 #   extension, and by the FileAssert checks of the package
 
@@ -298,3 +298,20 @@ sections:
           - SbomMarkMsbuild_Pack_ConformanceNone_NoWarnings
           - SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile
           - SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails
+
+      - id: SbomMarkMsbuild-System-GenerateForMsi
+        title: >-
+          For WiX projects, SbomMarkMsbuild shall write CycloneDX and SPDX SBOMs next to the MSI whose file hashes are
+          those of the installed bytes, and optionally install them, and shall label any fallback evidence as such.
+        tags: [system]
+        justification: |
+          Installers are the second artifact type of the fleet. Hashes of anything other than the installed bytes
+          would be misleading evidence, so a fallback must say what it is. The bytes that an installer installs are
+          those of an administrative install, which extracts the files without installing anything, so the SBOMs are
+          written from that image and compared with it by the tests.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-RunTool
+        tests:
+          - windows@SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall
+          - windows@SbomMarkMsbuild_BuildWixProject_InstallSboms_InstallerCarriesPayloadSboms
+          - windows@SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing

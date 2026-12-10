@@ -20,10 +20,11 @@ property, so that an empty property needs no special case:
 - the cross-check values `ExpectedName` and `ExpectedVersion`, and the dead properties `DeadPackageName`,
   `DeadPackageVersion` and `DeadPackageSupplier`.
 
-**SbomMarkTask** derives from `Microsoft.Build.Utilities.ToolTask` (`netstandard2.0`). Its inputs are `ToolDllPath`,
-`Package` and `SettingsFile` (required), `AssetsFile`, `TargetFrameworks`, `RuntimeIdentifier`, `ExtraAssets` (items
-with `TargetFramework` and `RuntimeIdentifier` metadata), `SidecarDirectory`, `ReportFile`, `NoticesFile` and
-`DotNetHostPath`. Everything else reaches the tool through the settings file.
+**SbomMarkTask** derives from `Microsoft.Build.Utilities.ToolTask` (`netstandard2.0`). Its inputs are `ToolDllPath` and
+`SettingsFile` (required), exactly one of `Package`, `Msi` and `PayloadFolder` (an installer, PR 10, with
+`FallbackFolder`, `SubjectName` and `SubjectVersion`), `AssetsFile`, `TargetFrameworks`, `RuntimeIdentifier`,
+`ExtraAssets` (items with `TargetFramework` and `RuntimeIdentifier` metadata), `SidecarDirectory`, `ReportFile`,
+`NoticesFile` and `DotNetHostPath`. Everything else reaches the tool through the settings file.
 
 ### Key Methods
 
@@ -42,6 +43,11 @@ then `PATH`); none is the error SBM5004. Otherwise it runs
 ... --notices-file ... @{SettingsFile}`, with each argument quoted when it has blanks, quotes or semicolons. The
 `--assets` value of the project is `{AssetsFile};tfm={TargetFrameworks joined by commas}[;rid={RuntimeIdentifier}]`,
 and each extra assets item adds one with its own metadata.
+
+`Msi` and `PayloadFolder` change the command: `dotnet {ToolDllPath} generate --msi {Msi} [--fallback-folder ...]
+--subject-name ... --subject-version ... --msbuild-diagnostics [--output ...] @{SettingsFile}`, or `generate --folder
+{PayloadFolder} --msi-payload` with the same subject options. The assets and the embedding of a package do not apply.
+A task that has none or more than one of the three inputs fails with SBM5005 before it looks for the host.
 
 **SbomMarkTask output handling**: the tool prints its diagnostics as `SbomMark : {severity} {code}: {message}`, which
 `ToolTask` logs as an MSBuild warning or error with the code. A line that starts with `Error:` is an error of the tool
