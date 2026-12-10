@@ -264,3 +264,36 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNamedFormat
           - SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms
+
+      - id: SbomMarkMsbuild-System-Decoration
+        title: >-
+          SbomMarkMsbuild shall apply the decoration file that the SbomMarkDecorationFile property names, with the
+          variables of the SbomMarkDecorationVariables property and the SbomMarkDecorationVariable items, to the
+          SBOMs that it embeds.
+        tags: [system]
+        justification: |
+          A bundled third-party binary, a corrected supplier or a license conclusion cannot be derived from the build
+          inputs (decision D6). The decoration is applied at generation, so the embedded SBOMs, the report and the
+          notices agree. The decoration file is an input of the incremental build, and an invalid file fails the pack
+          with its SBM40xx code instead of embedding an undecorated SBOM.
+        tests:
+          - SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent
+          - SbomMarkMsbuild_Pack_DecorationVariableItem_ReplacesVariable
+          - SbomMarkMsbuild_Pack_DecorationChanged_Regenerates
+          - SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode
+
+      - id: SbomMarkMsbuild-System-ConformanceDiagnostics
+        title: >-
+          SbomMarkMsbuild shall report the conformance findings of the generated SBOM as MSBuild warnings, one per
+          failed rule, for the profiles that the SbomMarkConformance property names (default bsi-tr-03183-2), and
+          none when the property is none.
+        tags: [system]
+        justification: |
+          A package that does not meet the BSI TR-03183-2 elements should say so while it is built, not when a customer
+          checks it (decision D22). Warnings do not fail the build, so a project turns them off with none or chooses
+          other profiles, and an unknown profile name fails the pack because a typo must not silently check nothing.
+        tests:
+          - SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule
+          - SbomMarkMsbuild_Pack_ConformanceNone_NoWarnings
+          - SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile
+          - SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails

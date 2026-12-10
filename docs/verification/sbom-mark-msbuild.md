@@ -214,3 +214,29 @@ This scenario is tested by `SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNa
 **SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms**: The sidecar folder holds both SBOMs,
 byte-identical to the embedded ones. This scenario is tested by
 `SbomMarkMsbuild_Pack_SidecarDirectory_HoldsByteCopiesOfEmbeddedSboms`.
+
+**SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent**: The decoration file, given relative to the project
+with the variable property, adds the Pandoc component with the version of the variable. This scenario is tested by
+`SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent`.
+
+**SbomMarkMsbuild_Pack_DecorationVariableItem_ReplacesVariable**: A `SbomMarkDecorationVariable` item replaces the
+default of the file. This scenario is tested by `SbomMarkMsbuild_Pack_DecorationVariableItem_ReplacesVariable`.
+
+**SbomMarkMsbuild_Pack_DecorationChanged_Regenerates**: A changed decoration file and a changed variable each give new
+SBOMs for the same package. This scenario is tested by `SbomMarkMsbuild_Pack_DecorationChanged_Regenerates`.
+
+**SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode**: A decoration file without the schema line fails the
+pack with an `SBM40xx` error, and the package has no embedded SBOM. This scenario is tested by
+`SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode`.
+
+**SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule**: By default the pack succeeds with BSI `SBM72xx` warnings,
+one message per rule. This scenario is tested by `SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule`.
+
+**SbomMarkMsbuild_Pack_ConformanceNone_NoWarnings**: `SbomMarkConformance=none` gives no conformance warning and the
+SBOMs are embedded. This scenario is tested by `SbomMarkMsbuild_Pack_ConformanceNone_NoWarnings`.
+
+**SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile**: With `ntia-2021` no BSI warning is given. This
+scenario is tested by `SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile`.
+
+**SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails**: An unknown profile fails the pack with SBM7306. This scenario
+is tested by `SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails`.

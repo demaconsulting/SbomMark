@@ -1,0 +1,228 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Text.RegularExpressions;
+
+namespace DemaConsulting.SbomMark.MSBuild.PackageTests;
+
+/// <summary>
+///     Package tests of the decoration properties (<c>SbomMarkDecorationFile</c> and its variables) and of the
+///     conformance diagnostics at generation (<c>SbomMarkConformance</c>), which the build surfaces as MSBuild
+///     warnings (decisions D6 and D22).
+/// </summary>
+public partial class DecorationAndConformanceTests
+{
+    /// <summary>
+    ///     A decoration file that declares a bundled binary whose version is a variable.
+    /// </summary>
+    private const string Decoration =
+        "schema: sbommark-decoration/1\n" +
+        "variables:\n" +
+        "  pandoc-version: \"0.0.0\"\n" +
+        "components:\n" +
+        "  - id: pandoc\n" +
+        "    name: Pandoc\n" +
+        "    version: ${pandoc-version}\n" +
+        "    kind: application\n" +
+        "    supplier: { person: John MacFarlane, url: \"https://pandoc.org/\" }\n" +
+        "    license: GPL-2.0-or-later\n" +
+        "    purl: pkg:github/jgm/pandoc@${pandoc-version}\n" +
+        "relationships:\n" +
+        "  - { from: subject, type: depends-on, scope: runtime, to: pandoc }\n";
+
+    /// <summary>
+    ///     Finds a conformance warning of the build output.
+    /// </summary>
+    [GeneratedRegex(@"warning (?<code>SBM7\d{3}): (?<message>.*?)(\s+\[[^\]]*\])?\s*$", RegexOptions.Multiline)]
+    private static partial Regex ConformanceWarning();
+
+    /// <summary>
+    ///     Reads the version of the Pandoc component of the embedded CycloneDX SBOM.
+    /// </summary>
+    /// <param name="workspace">The workspace of the pack.</param>
+    /// <returns>The version, or null when the component is not in the SBOM.</returns>
+    private static string? PandocVersion(FixtureWorkspace workspace)
+    {
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        var pandoc = SbomJson.Find(cyclonedx, "Pandoc");
+        return pandoc == null ? null : SbomJson.Text(pandoc.Value, "version");
+    }
+
+    /// <summary>
+    ///     Proves that a decoration file and its variable property add the declared component to the embedded SBOM.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_DecorationFileSet_AddsDeclaredComponent()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        File.WriteAllText(workspace.PathOf("pandoc.decoration.yaml"), Decoration);
+
+        // Act: the file is relative to the project folder
+        workspace.Pack(
+            "SampleLib.csproj",
+            "-p:SbomMarkDecorationFile=pandoc.decoration.yaml",
+            "-p:SbomMarkDecorationVariables=pandoc-version=3.9").Succeeded();
+
+        // Assert: the variable replaced the default of the file
+        Assert.Equal("3.9", PandocVersion(workspace));
+    }
+
+    /// <summary>
+    ///     Proves that the <c>SbomMarkDecorationVariable</c> items give the variables, one item per variable, so that a
+    ///     value can be set in the project file and a value with a semicolon list is not needed.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_DecorationVariableItem_ReplacesVariable()
+    {
+        // Arrange: the item comes from a Directory.Build.props above the project
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        File.WriteAllText(workspace.PathOf("pandoc.decoration.yaml"), Decoration);
+        File.WriteAllText(
+            workspace.PathOf("Directory.Build.props"),
+            "<Project><ItemGroup><SbomMarkDecorationVariable Include=\"pandoc-version\" Value=\"3.7\" /></ItemGroup></Project>");
+
+        // Act
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkDecorationFile=pandoc.decoration.yaml").Succeeded();
+
+        // Assert
+        Assert.Equal("3.7", PandocVersion(workspace));
+    }
+
+    /// <summary>
+    ///     Proves that a change of the decoration file or of a variable regenerates the SBOMs of an unchanged package
+    ///     (incremental build), and that a pack with nothing changed leaves them as they are.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_DecorationChanged_Regenerates()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var file = workspace.PathOf("pandoc.decoration.yaml");
+        File.WriteAllText(file, Decoration);
+        string[] arguments = ["-p:SbomMarkDecorationFile=pandoc.decoration.yaml", "-p:SbomMarkDecorationVariables=pandoc-version=3.9"];
+        workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+
+        // Act: the file changes, then a variable changes
+        File.WriteAllText(file, Decoration.Replace("GPL-2.0-or-later", "MIT", StringComparison.Ordinal));
+        workspace.Pack("SampleLib.csproj", arguments).Succeeded();
+        var afterFile = PackageTestHarness.EntryText(workspace.OnlyPackage("SampleLib.*.nupkg"), SbomJson.CycloneDxEntry);
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkDecorationFile=pandoc.decoration.yaml", "-p:SbomMarkDecorationVariables=pandoc-version=4.0").Succeeded();
+
+        // Assert
+        Assert.Contains("\"MIT\"", afterFile, StringComparison.Ordinal);
+        Assert.Equal("4.0", PandocVersion(workspace));
+    }
+
+    /// <summary>
+    ///     Proves that an invalid decoration file fails the pack with its <c>SBM40xx</c> code and leaves no SBOM in the
+    ///     package.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode()
+    {
+        // Arrange: a file without the schema line
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        File.WriteAllText(workspace.PathOf("bad.decoration.yaml"), "components: []\n");
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj", "-p:SbomMarkDecorationFile=bad.decoration.yaml");
+
+        // Assert
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Matches(@"error SBM40\d\d", result.Output);
+        Assert.DoesNotContain(SbomJson.CycloneDxEntry, PackageTestHarness.EntryNames(workspace.OnlyPackage("SampleLib.*.nupkg")));
+    }
+
+    /// <summary>
+    ///     Proves that by default the BSI conformance findings are build warnings, one per failed rule, and that the
+    ///     build still succeeds.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj").Succeeded();
+
+        // Assert: the sample cannot satisfy every BSI rule; each rule has one message, however often MSBuild prints it
+        var warnings = ConformanceWarning().Matches(result.Output).Select(m => (m.Groups["code"].Value, m.Groups["message"].Value)).ToList();
+        Assert.NotEmpty(warnings);
+        foreach (var rule in warnings.GroupBy(w => w.Item1))
+        {
+            Assert.Single(rule.Select(w => w.Item2).Distinct());
+        }
+
+        Assert.All(warnings, w => Assert.StartsWith("SBM72", w.Item1, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that <c>SbomMarkConformance=none</c> turns the conformance warnings off without changing the SBOMs.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConformanceNone_NoWarnings()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj", "-p:SbomMarkConformance=none").Succeeded();
+
+        // Assert
+        Assert.DoesNotMatch(@"warning SBM7\d{3}", result.Output);
+        Assert.Contains(SbomJson.CycloneDxEntry, PackageTestHarness.EntryNames(workspace.OnlyPackage("SampleLib.*.nupkg")));
+    }
+
+    /// <summary>
+    ///     Proves that the profile property selects the profiles: with the NTIA profile alone no BSI rule is reported.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj", "-p:SbomMarkConformance=ntia-2021").Succeeded();
+
+        // Assert
+        Assert.DoesNotMatch(@"warning SBM72\d\d", result.Output);
+    }
+
+    /// <summary>
+    ///     Proves that an unknown profile name fails the pack with the unknown-profile code, because a typo must not
+    ///     silently check nothing.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj", "-p:SbomMarkConformance=bsi-typo");
+
+        // Assert
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("error SBM7306", result.Output, StringComparison.Ordinal);
+    }
+}

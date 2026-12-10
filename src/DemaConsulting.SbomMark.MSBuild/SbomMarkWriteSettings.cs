@@ -153,6 +153,21 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? ReportIncludeBuildDependencies { get; set; }
 
     /// <summary>
+    ///     Gets or sets the conformance profiles that are evaluated at generation, separated by semicolons, or <c>none</c>.
+    /// </summary>
+    public string? Conformance { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the path of the decoration file.
+    /// </summary>
+    public string? DecorationFile { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the variables of the decoration file as <c>name=value</c> entries separated by semicolons.
+    /// </summary>
+    public string? DecorationVariables { get; set; }
+
+    /// <summary>
     ///     Gets or sets the package id that the caller expects (a legacy name property); the nuspec wins.
     /// </summary>
     public string? ExpectedName { get; set; }
@@ -245,6 +260,13 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         Add(arguments, "--timestamp", Timestamp);
         Add(arguments, "--deterministic-timestamp", DeterministicTimestamp);
         Add(arguments, "--namespace-base", NamespaceBase);
+        Add(arguments, "--conformance", Conformance);
+        Add(arguments, "--decoration", DecorationFile);
+        foreach (var variable in Split(DecorationVariables))
+        {
+            Add(arguments, "--variable", variable);
+        }
+
         Add(arguments, "--expected-name", ExpectedName);
         Add(arguments, "--expected-version", ExpectedVersion);
         foreach (var id in Split(PublishedProjects))

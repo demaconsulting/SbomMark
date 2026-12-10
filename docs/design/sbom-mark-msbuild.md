@@ -172,7 +172,17 @@ the nuspec of the consumer.
   `RuntimeIdentifier` (decision D20). The `project.assets.json` of the project is bound to `$(TargetFrameworks)` or
   `$(TargetFramework)` without a declaration.
 
-The conformance, decoration and installer properties of the design arrive with their pull requests.
+- `SbomMarkConformance`: `bsi-tr-03183-2`; the conformance profiles that are evaluated on the generated SBOM,
+  separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` (decision D22). Each failed rule is
+  one MSBuild warning with its `SBM7xxx` code, which does not fail the build unless the project treats warnings as
+  errors. An unknown profile name fails the pack with SBM7306.
+- `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6). It is an input of
+  the incremental build, and an invalid file fails the pack with its `SBM40xx` code.
+- `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
+  by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
+  metadata the value), which is the form for a value that contains a semicolon.
+
+The installer properties of the design arrive with their pull request.
 
 **Migration** from `Microsoft.Sbom.Targets`: swap the `PackageReference` to `DemaConsulting.SbomMark.MSBuild`, marked
 as a development dependency. The legacy property lines may stay; the build log names the dead ones. The user guide

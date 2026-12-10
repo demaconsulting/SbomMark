@@ -41,6 +41,7 @@ sections:
               alone. A dead property is reported because it has no effect in Microsoft.Sbom.Targets (decision D10).
             tests:
               - SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions
+              - SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions
               - SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments
               - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
               - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved

@@ -26,6 +26,35 @@ namespace DemaConsulting.SbomMark.MSBuild.Tests;
 public class SbomMarkWriteSettingsTests
 {
     /// <summary>
+    ///     Proves that the conformance profiles, the decoration file and its variables map to the tool options, and that
+    ///     a blank variable entry from an empty item list is dropped.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions()
+    {
+        // Arrange: the variable list starts with the empty property and ends with an item
+        var task = new SbomMarkWriteSettings
+        {
+            Conformance = "bsi-tr-03183-2;ntia-2021",
+            DecorationFile = "C:\\repo\\pandoc.decoration.yaml",
+            DecorationVariables = ";pandoc-version=3.9;channel=stable"
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert
+        Assert.Equal(
+            [
+                "--conformance", "bsi-tr-03183-2;ntia-2021",
+                "--decoration", "C:\\repo\\pandoc.decoration.yaml",
+                "--variable", "pandoc-version=3.9",
+                "--variable", "channel=stable"
+            ],
+            arguments);
+    }
+
+    /// <summary>
     ///     Proves that every setting maps to its tool option, in a fixed order, one argument per element.
     /// </summary>
     [Fact]

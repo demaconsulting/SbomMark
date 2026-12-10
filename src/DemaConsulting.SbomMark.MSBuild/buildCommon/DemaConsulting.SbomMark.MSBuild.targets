@@ -39,6 +39,7 @@
     <SbomMarkReportThirdPartyOnly Condition="'$(SbomMarkReportThirdPartyOnly)' == ''">false</SbomMarkReportThirdPartyOnly>
     <SbomMarkReportIncludeBuildDependencies Condition="'$(SbomMarkReportIncludeBuildDependencies)' == ''">false</SbomMarkReportIncludeBuildDependencies>
     <SbomMarkNoticesDepth Condition="'$(SbomMarkNoticesDepth)' == ''">1</SbomMarkNoticesDepth>
+    <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
   </PropertyGroup>
 
   <!--
@@ -114,6 +115,12 @@
              Text="Microsoft.Sbom.Targets is also referenced by '$(MSBuildProjectName)'. SbomMark runs after it and keeps its _manifest/spdx_2.2 entries; remove the Microsoft.Sbom.Targets reference when you migrate."
              Condition="'@(PackageReference->AnyHaveMetadataValue('Identity', 'Microsoft.Sbom.Targets'))' == 'true' and '$(GenerateSBOM)' == 'true'" />
 
+    <!-- The decoration file is resolved against the project folder; its variables come from the property and the items -->
+    <PropertyGroup>
+      <_SbomMarkDecorationFile Condition="'$(SbomMarkDecorationFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkDecorationFile)'))</_SbomMarkDecorationFile>
+      <_SbomMarkDecorationVariables>$(SbomMarkDecorationVariables);@(SbomMarkDecorationVariable->'%(Identity)=%(Value)')</_SbomMarkDecorationVariables>
+    </PropertyGroup>
+
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkSettingsFile)"
                            Formats="$(SbomMarkFormats)"
                            Supplier="$(SbomMarkSupplier)"
@@ -136,6 +143,9 @@
                            ReportDependencies="$(SbomMarkReportDependencies)"
                            ReportThirdPartyOnly="$(SbomMarkReportThirdPartyOnly)"
                            ReportIncludeBuildDependencies="$(SbomMarkReportIncludeBuildDependencies)"
+                           Conformance="$(SbomMarkConformance)"
+                           DecorationFile="$(_SbomMarkDecorationFile)"
+                           DecorationVariables="$(_SbomMarkDecorationVariables)"
                            ExpectedName="$(_SbomMarkExpectedName)"
                            ExpectedVersion="$(_SbomMarkExpectedVersion)"
                            DeadPackageName="$(SBOMPackageName)"
@@ -146,6 +156,7 @@
       <_SbomMarkInput Include="@(_SbomMarkPackage)" />
       <_SbomMarkInput Include="$(ProjectAssetsFile)" Condition="Exists('$(ProjectAssetsFile)')" />
       <_SbomMarkInput Include="@(SbomMarkAssetsFile)" />
+      <_SbomMarkInput Include="$(_SbomMarkDecorationFile)" Condition="'$(_SbomMarkDecorationFile)' != '' and Exists('$(_SbomMarkDecorationFile)')" />
       <_SbomMarkInput Include="$(_SbomMarkSettingsFile)" />
       <_SbomMarkInput Include="$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)" />
 
