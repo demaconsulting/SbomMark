@@ -1,0 +1,73 @@
+---
+# Software Unit Requirements for the DecorationFileReader Unit
+#
+# The DecorationFileReader class reads a decoration file under the strict YAML profile and validates it against
+# schema v1.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Decoration Subsystem Requirements
+        sections:
+          - title: DecorationFileReader Unit Requirements
+            requirements:
+              - id: SbomMarkCore-DecorationFileReader-StrictProfile
+                title: >-
+                  The DecorationFileReader class shall read every scalar as a string (a boolean only for the plain
+                  values true and false of the boolean keys), accept JSON, and reject duplicate keys, anchors and
+                  aliases, tags, merge keys, complex keys, several documents and unknown keys with SBM4003 and the
+                  position.
+                justification: |
+                  Only an unambiguous subset of YAML may decide what a decoration says (decision D3, see the Design
+                  Decisions document).
+                tests:
+                  - DecorationFileReader_Read_VersionScalar110_StaysString
+                  - DecorationFileReader_Read_BooleanKey_OnlyPlainTrueAndFalse
+                  - DecorationFileReader_Read_DuplicateKey_RejectedWithPosition
+                  - DecorationFileReader_Read_ForbiddenConstruct_RejectedSbm4003
+                  - DecorationFileReader_Read_UnknownKeys_RejectedSbm4003
+                  - DecorationFileReader_Read_Json_Accepted
+
+              - id: SbomMarkCore-DecorationFileReader-SchemaVersion
+                title: >-
+                  The DecorationFileReader class shall accept only the schema identifier sbommark-decoration/1 and
+                  report any other with SBM4002, and the library shall embed the JSON Schema of version 1.
+                justification: |
+                  A versioned schema lets the format evolve without silently misreading a file of another version.
+                tests:
+                  - DecorationFileReader_Read_SchemaVersion_UnsupportedSbm4002
+                  - SbomDecoration_Load_File_ReportsSchemaVersion
+                  - DecorationFileReader_Schema_EmbeddedResource_IsVersion1
+
+              - id: SbomMarkCore-DecorationFileReader-Variables
+                title: >-
+                  The DecorationFileReader class shall substitute ${name} inside parsed scalar values only, take the
+                  caller's values over the file's defaults, treat $${ as an escape, and report an undefined variable
+                  with SBM4004.
+                justification: |
+                  A variable value must never add structure to the file, and a mistyped name must not pass silently
+                  (decision D3, see the Design Decisions document).
+                tests:
+                  - DecorationFileReader_Read_VariableWithYamlSyntax_NotInterpretedAsStructure
+                  - DecorationFileReader_Read_Variables_UndefinedEscapedAndOpen
+                  - DecorationFileReader_Read_VariablesSection_ValuesAreLiteral
+                  - SbomDecoration_Load_File_ReportsSchemaVersion
+
+              - id: SbomMarkCore-DecorationFileReader-Validation
+                title: >-
+                  The DecorationFileReader class shall validate the values of schema v1 (licenses as SPDX
+                  expressions, purls canonicalized per type, hashes, kinds, scopes, addresses, globs, ids, references
+                  between entries and the text of local licenses), report each problem with the file, line and column,
+                  and report a missing file and invalid YAML with SBM4001.
+                justification: |
+                  A wrong value in a decoration must fail where it is written, not later in an SBOM that a consumer
+                  rejects. Purl canonicalization follows decision D27 (see the Design Decisions document).
+                tests:
+                  - DecorationFileReader_Read_InvalidValue_RejectedSbm4009
+                  - DecorationFileReader_Read_ComponentIds_SyntaxAndDuplicates
+                  - DecorationFileReader_Read_PurlsAndReferences_CanonicalAndChecked
+                  - DecorationFileReader_Read_LicenseRef_NeedsText
+                  - DecorationFileReader_Read_Overrides_MatchAndActions
+                  - DecorationFileReader_Read_InvalidYaml_Sbm4001WithPosition
+                  - SbomDecoration_Load_MissingFile_ThrowsSbm4001
+                  - SbomDecoration_Parse_NullArguments_Throw

@@ -3,7 +3,8 @@
 ## Verification Approach
 
 System-level verification of the core library proves its behavior through the public API, as a caller sees it. The
-system tests in `test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs` load, view and save SBOMs with the real Api,
+system tests in `test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs` (and `Decoration/DecorationSystemTests.cs` for
+decoration) load, view and save SBOMs with the real Api,
 Model and Formats subsystems; nothing is mocked. Their inputs are:
 
 - **The corpus models** (`Corpus/CorpusModels.cs`): internal model builders for the cases `minimal`, `full-package` (a
@@ -74,6 +75,9 @@ and checks its target frameworks, its dependencies, its third-party notices, its
   the content), and a revision removes a signature with SBM2017.
 - A CycloneDX 1.7 document is saved as valid CycloneDX 1.6, with SBM1106 and a warning that counts the 1.7-only data.
 - Each validator log ends with `Summary: N documents checked, 0 failed`, and the negative controls are rejected.
+- A PandocTool-shaped package decorated with the Pandoc decoration lists Pandoc, the wrapper and the SDK, moves the
+  binaries under the components that contain them, matches the declared hash to the file hash, and writes valid
+  CycloneDX 1.6 and SPDX 2.3 documents; a decoration with an unsupported schema version or a YAML anchor is rejected.
 - The output matches the committed golden files byte for byte on every operating system and target framework, and the
   corpus written by each target framework is byte-identical.
 - The generated SBOM of a package describes its subject, files and dependencies with the NTIA minimum elements and the
@@ -83,7 +87,8 @@ and checks its target frameworks, its dependencies, its third-party notices, its
 - The dependency report and the third-party notices of the tool scenario match their golden files, and the options of
   the report list what they promise and no more.
 - The package holds `DemaConsulting.SbomMark.dll` under `lib/` for `netstandard2.0`, `net10.0` and `net11.0` and for
-  no other target framework, depends only on System.Text.Json and only for `netstandard2.0` (no SBOM format library,
+  no other target framework, depends on YamlDotNet for every target framework and on System.Text.Json only for
+  `netstandard2.0` (no SBOM format library,
   not on Polyfill), and holds
   `THIRD-PARTY-NOTICES.md`, its readme and an SPDX SBOM under `_manifest/`.
 
@@ -215,6 +220,29 @@ loaded back, and the format, the subject and the component purls come back; the 
 **SbomMarkCore_SaveLoad_FilePath_RoundTripsContent**: The full-package document is saved to a temporary file as SPDX
 and loaded back, and the subject and the number of components come back. This scenario is tested by
 `SbomMarkCore_SaveLoad_FilePath_RoundTripsContent`.
+
+**SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles**: A generated model shaped on the PandocTool package (a
+bundled Pandoc binary, its license text, the wrapper DLL and a Microsoft package) is decorated with the Pandoc
+decoration of the Decoration design, with the variables given by the caller (including the SHA-256 of the binary). The
+document lists Pandoc (GPL-2.0-or-later, concluded with the provenance decoration, incomplete dependencies, a GitHub
+purl and John MacFarlane as supplier), the wrapper and the .NET SDK (a build dependency), the Microsoft package gets
+its corrected supplier, the binary sits under Pandoc and the wrapper DLL under the wrapper while the license text stays
+with the subject, and the declared hash of Pandoc equals the hash of the binary. The CycloneDX output is valid against
+the official 1.6 schema and shows Pandoc with its nested file and the SDK as excluded; the SPDX output passes the
+schema and semantic rules and shows Pandoc as a package with its file and a CONTAINS relationship. This scenario is
+tested by `SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles`.
+
+**SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected**: A decoration file that declares `sbommark-decoration/2` is
+rejected with one SBM4002 error that names the version, the supported identifier and the position. This scenario is
+tested by `SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected`.
+
+**SbomMarkCore_Apply_YamlAnchor_Rejected**: A decoration file that shares a party through an anchor and an alias is
+rejected with two SBM4003 errors, one for each, with their positions. This scenario is tested by
+`SbomMarkCore_Apply_YamlAnchor_Rejected`.
+
+**SbomMarkCore_Apply_LoadedDocument_SavesAsRevision**: A loaded CycloneDX document is decorated with a bundled
+component; the saved document lists it, the read-only view shows it, and the document version is the next one (a
+revision). This scenario is tested by `SbomMarkCore_Apply_LoadedDocument_SavesAsRevision`.
 
 **SbomMarkCore_Package_Layout**: FileAssert opens the packed `DemaConsulting.SbomMark` package and checks its entries
 and its package manifest against the acceptance criteria above. This scenario is tested by the FileAssert test

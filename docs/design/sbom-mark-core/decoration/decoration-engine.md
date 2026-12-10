@@ -1,0 +1,79 @@
+### DecorationEngine
+
+![Decoration Structure](DecorationView.svg)
+
+#### Purpose
+
+`DecorationEngine` applies a validated decoration to the neutral model: it adds the bundled third-party components,
+moves their files, sets suppliers, manufacturers, licenses and completeness, reclassifies dependencies, and adds
+relationships. It works on a generated model and on a loaded foreign model alike. Its single responsibility is to make
+the same change to a model every time: the operation is idempotent, and a decoration that cannot be applied changes
+nothing.
+
+The unit is the static class `DecorationEngine`, with the glob matcher `DecorationGlob` in the same folder. Both are
+stateless and thread-safe; the model passed in is mutated. `SbomDocument.Apply` calls the engine, canonicalizes the
+model and rebuilds the read-only view.
+
+#### Data Model
+
+The engine holds no state. The property `sbommark:decorationId` (a component property) records the local id of the
+decoration component that added a component; it makes a second application replace the component in place instead of
+colliding with it.
+
+**Keys**: a decoration component gets the identity key of its purl (decision D27), or `component:{name}@{version}`
+(`component:{name}` without a version) when it has no purl.
+
+#### Key Methods
+
+**Apply**: Applies a decoration to a model.
+
+- *Parameters*: `SbomModel model`, `DecorationData data`, `string sourceName`.
+- *Returns*: `IReadOnlyList<SbomDiagnostic>` — the warnings SBM4007 and SBM4008.
+- *Preconditions*: `model` and `data` are not null.
+- *Postconditions*: On return the model holds the decoration. On an `SbomException` it is unchanged.
+
+Phase 1 plans and checks without touching the model:
+
+- SBM4006 for a component whose key or purl is that of an existing component or file (unless the existing component
+  carries the marker of the same local id), and for two components of the file with the same identity.
+- SBM4005 for a relationship end that matches nothing: `subject` in a document without a subject, or a `purl:`
+  reference that no component of the document or of the decoration has.
+- SBM4009 for an override license with a `LicenseRef-` id whose text neither the document's extracted licenses nor a
+  decoration component supplies.
+
+Phase 2 applies the operations in order:
+
+1. **Components**: each is created with its values (suppliers and manufacturers get the source `Decorated`; the
+   download address becomes the distribution reference; hashes, file name and completeness are set; a
+   `dependencies-complete` of true or false gives complete or incomplete, and no statement leaves it unknown [D20])
+   and gets the marker
+   property. A concluded license is stored with the provenance `decoration` [D23]. The text of a `LicenseRef-`
+   license is stored as an extracted license.
+2. **Files**: for each component with `files`, the subject gets a *contains* relationship to it, and each file whose
+   path matches a glob (case-sensitive; `*` and `?` stay within a folder, `**` crosses folders) loses its *contains*
+   edge from the subject and gains one from the component. A glob that matches no file is SBM4008 (aggregated).
+3. **Overrides**: an override matches by purl (the identity key) or by name glob with an optional exact version, and
+   sets the supplier (or `unknown`, which clears it), manufacturer, declared license, concluded license (provenance
+   `decoration`) and completeness of every component it matches. A `scope` reclassifies the depends-on edges that
+   point at the component, so a build-only source generator becomes shipped; a component that nothing depends on gets
+   an edge from the subject. An override that matches nothing is SBM4007 (aggregated).
+4. **Relationships**: `subject`, a component id or a purl reference resolve to model keys; an edge is added unless the
+   same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge.
+
+**DecorationGlob.ToRegex** and **IsMatch**: translate a glob into an anchored, culture-invariant regular expression:
+`**/` matches zero or more folders, `**` any characters, `*` any characters except `/`, `?` one character except `/`;
+every other character matches itself.
+
+#### Error Handling
+
+The errors SBM4005, SBM4006 and SBM4009 are collected in phase 1 and thrown together in one `SbomException`, with the
+decoration's source name as the location. Phase 2 cannot fail for a checked decoration. The warnings are returned.
+
+#### Dependencies
+
+- **SbomModel**, **Component**, **Relationship**, **PackageUrl**, **LicenseValue** (Model subsystem).
+- **DiagnosticCatalog** and **DiagnosticList** (Api subsystem) — diagnostics with fixed severity and aggregation.
+
+#### Callers
+
+- **SbomDocument** (Api subsystem) — `Apply`.

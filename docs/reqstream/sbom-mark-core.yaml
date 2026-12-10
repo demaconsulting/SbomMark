@@ -439,6 +439,43 @@ sections:
           - SbomMarkCore_Generate_ConcludeFromDeclared_ConcludedWithProvenance
           - SbomMarkCore_Generate_Subject_ConcludedFirstParty
 
+      # ---- Decoration (PR 7) ----
+
+      - id: SbomMarkCore-System-ApplyDecoration
+        title: >-
+          The library shall apply a decoration file to an SBOM to add components (with contained files), set suppliers
+          and manufacturers, override declared and concluded licenses, state completeness, and add relationships.
+        tags: [system]
+        justification: |
+          Data that cannot be derived from the inputs, such as bundled third-party tools, must be added by a
+          reviewable decoration file instead of by editing the generated SBOM by hand.
+        children:
+          - SbomMarkCore-Decoration-Operations
+          - SbomMarkCore-Decoration-Idempotent
+          - SbomMarkCore-Decoration-UnmatchedWarnings
+          - SbomMarkCore-Decoration-Reclassify
+          - SbomMarkCore-Decoration-Atomic
+        tests:
+          - SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles
+          - SbomMarkCore_Apply_LoadedDocument_SavesAsRevision
+
+      - id: SbomMarkCore-System-VersionedDecorationSchema
+        title: >-
+          The library shall accept only decoration files that declare a supported schema version, and shall interpret
+          them under a strict, unambiguous YAML profile.
+        tags: [system]
+        justification: |
+          A versioned schema lets the file format evolve, and a strict YAML profile prevents the ambiguous
+          interpretations of untyped scalars, anchors and duplicate keys. The rule follows decision D3 (see the
+          Design Decisions document).
+        children:
+          - SbomMarkCore-Decoration-StrictYaml
+          - SbomMarkCore-Decoration-Variables
+          - SbomMark-OTS-YamlDotNet-NodeModel
+        tests:
+          - SbomMarkCore_Apply_UnsupportedSchemaVersion_Rejected
+          - SbomMarkCore_Apply_YamlAnchor_Rejected
+
       - id: SbomMarkCore-System-ExposeNtiaView
         title: >-
           The library shall expose read-only the format (none for a generated document), format version, timestamp,

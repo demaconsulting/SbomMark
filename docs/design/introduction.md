@@ -26,9 +26,9 @@ Local items:
   catalog), Model (the internal neutral SBOM model), Formats (the CycloneDX and SPDX adapters), Generation (the SBOM
   generator), Decoration (the decoration engine), Packaging (embedding in and verifying `.nupkg` files), Conformance
   (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown dependency report and
-  third-party notices). Api, Model, Formats, Generation and Reporting are implemented: their units have unit design
-  documents, and the units that later pull requests add stay described inside the subsystem design. Decoration,
-  Packaging and Conformance are designed and planned: their classes are planned units, described inside the subsystem
+  third-party notices). Api, Model, Formats, Generation, Reporting and Decoration are implemented: their units have unit
+  design documents, and the units that later pull requests add stay described inside the subsystem design. Packaging
+  and Conformance are designed and planned: their classes are planned units, described inside the subsystem
   design until the implementing pull requests give them their own documents. The placeholder unit `SbomMarkLibrary` of
   the scaffold stays until the core library implementation replaces it.
 - **SbomMarkMsbuild**: system and unit design of the MSBuild extension.
@@ -101,9 +101,11 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 - **src/** - source files and projects
   - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
     declarations of its public API; one folder per subsystem, of which the folders of the planned subsystems
-    (`Decoration`, `Packaging`, `Conformance`) are added by the implementing pull requests
+    (`Packaging`, `Conformance`) are added by the implementing pull requests
     - **Api/** - public API subsystem: `SbomDocument`, `ComponentInfo`, `SbomGenerator` with its options and result
-      types, the diagnostics and the diagnostic catalog
+      types, `SbomDecoration`, the diagnostics and the diagnostic catalog
+    - **Decoration/** - decoration subsystem: the decoration file reader, the engine, the glob matcher, and
+      `sbommark-decoration-1.schema.json`, the JSON Schema of the file embedded as a resource
     - **Model/** - neutral SBOM model subsystem, with `spdx-license-list.tsv`, the SPDX License List identifiers
       embedded as a resource
     - **Formats/** - format detection, the format adapter registry, SbomMark's own CycloneDX and SPDX JSON models,
@@ -153,7 +155,7 @@ OTS items have integration/usage design documentation parallel to system folders
 
 Review-sets: defined in `.reviewmark.yaml`
 
-Subsystems and units that are designed but not yet implemented (the Decoration, Packaging and Conformance subsystems of
+Subsystems and units that are designed but not yet implemented (the Packaging and Conformance subsystems of
 SbomMarkCore, the planned units of its Api and Model subsystems, and the check, verify and extract commands of the
 Commands subsystem of SbomMarkTool) have design documents now. Their requirements are
 introduced phase by phase, with the

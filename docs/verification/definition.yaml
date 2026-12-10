@@ -7,6 +7,7 @@ resource-path:
   - docs/verification/sbom-mark-core/formats
   - docs/verification/sbom-mark-core/generation
   - docs/verification/sbom-mark-core/reporting
+  - docs/verification/sbom-mark-core/decoration
   - docs/verification/sbom-mark-msbuild
   - docs/verification/sbom-mark-tool
   - docs/verification/sbom-mark-tool/cli
@@ -54,6 +55,9 @@ input-files:
   - docs/verification/sbom-mark-core/generation/generation-engine.md
   - docs/verification/sbom-mark-core/reporting.md
   - docs/verification/sbom-mark-core/reporting/markdown-reporter.md
+  - docs/verification/sbom-mark-core/decoration.md
+  - docs/verification/sbom-mark-core/decoration/decoration-file-reader.md
+  - docs/verification/sbom-mark-core/decoration/decoration-engine.md
   - docs/verification/sbom-mark-msbuild.md
   - docs/verification/sbom-mark-msbuild/sbom-mark-task.md
   - docs/verification/sbom-mark-tool.md
@@ -69,6 +73,7 @@ input-files:
   - docs/verification/sbom-mark-tool/utilities.md
   - docs/verification/sbom-mark-tool/utilities/path-helpers.md
   - docs/verification/ots.md
+  - docs/verification/ots/yamldotnet.md
   - docs/verification/ots/polyfill.md
   - docs/verification/ots/tools/buildmark.md
   - docs/verification/ots/tools/canvasnet.md

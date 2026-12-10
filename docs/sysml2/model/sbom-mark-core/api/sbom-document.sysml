@@ -9,9 +9,10 @@ package SbomMarkCore_SbomDocument {
     private import SbomMarkCore_SbomDiagnostic::*;
     private import SbomMarkCore_SbomIdentity::*;
     private import SbomMarkCore_SbomModel::*;
+    private import SbomMarkCore_DecorationEngine::*;
 
     part def SbomDocument {
-        doc /* The public SBOM document: loads CycloneDX or SPDX detected from the content, exposes the read-only view, and saves either format with coded diagnostics. */
+        doc /* The public SBOM document: loads CycloneDX or SPDX detected from the content, exposes the read-only view, saves either format with coded diagnostics, and applies a decoration. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Api/SbomDocument.cs");
@@ -35,6 +36,9 @@ package SbomMarkCore_SbomDocument {
     dependency SbomDocument to SbomModel;
     dependency SbomDocument to ComponentInfo;
     dependency SbomDocument to SbomDiagnostic;
+
+    // Apply: the decoration engine changes the model
+    dependency SbomDocument to DecorationEngine;
 
     // Argument guards on netstandard2.0
     dependency SbomDocument to Polyfill;

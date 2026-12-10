@@ -15,8 +15,8 @@ Runtime OTS items are linked into, or compiled into, the shipped packages. They 
 `docs/sysml2/model/ots.sysml`, and each unit that uses one declares a dependency on it (subsystems are containers and
 declare none):
 
-- YamlDotNet (*yamldotnet.md*) — YAML node model, designed for the Decoration and Conformance subsystems (not yet
-  referenced)
+- YamlDotNet (*yamldotnet.md*) — YAML parsing events with source marks, used by the Decoration subsystem (and, later,
+  the Conformance license policy)
 - Polyfill (*polyfill.md*) — source-only language support compiled into the core library assembly for
   `netstandard2.0`, so it ships as embedded code
 - HelpCards (*help-cards.md*) — built-in help library, used by `HelpCommand`

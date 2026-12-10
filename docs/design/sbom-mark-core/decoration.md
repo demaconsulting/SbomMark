@@ -9,10 +9,16 @@ the build inputs: bundled third-party tools such as a Pandoc binary, corrected s
 conclusions about licenses, and extra relationships. It works on a generated model (see *Generation Design*) and on a
 loaded foreign model alike, so the same file can correct either.
 
-The subsystem is planned to hold two units, `DecorationFileReader` and `DecorationEngine`, documented under *Units*
-below until the implementing pull request (PR 7) adds a design file per unit. The file format is decision D3: YAML 1.2
-(JSON accepted) with a strict v1 profile, identified by `schema: sbommark-decoration/1`. `Decoration` is one of the two
-subsystems that reference YamlDotNet (the other is *Conformance*, for the license policy file).
+The subsystem holds two units, `DecorationFileReader` and `DecorationEngine`, which have their own design documents
+(*DecorationFileReader Design* and *DecorationEngine Design*). The file format is decision D3: YAML 1.2 (JSON accepted)
+with a strict v1 profile, identified by `schema: sbommark-decoration/1`. `Decoration` is one of the two subsystems that
+reference YamlDotNet (the other is *Conformance*, for the license policy file).
+
+**Implementation state (PR 7)**: the reader, the engine, `SbomDecoration` and `SbomDocument.Apply` are implemented.
+`SbomGenerationOptions.Decoration` (and with it `sbommark generate --decoration` and the MSBuild decoration properties)
+arrives with generation, because the generator and the options type do not exist yet (PR 5 and PR 6). Overrides and
+relationships reach the components that the document contains, including build-only ones; reaching the build-only
+packages that a generation run left out of the SBOM needs the generator to keep them and is part of that follow-up.
 
 ### Interfaces
 
@@ -21,21 +27,24 @@ subsystems that reference YamlDotNet (the other is *Conformance*, for the licens
 - *Type*: In-process .NET static methods of the public API (PR 7).
 - *Role*: Provider.
 - *Contract*: `Load(path)` and `Load(path, variables)` read a file; `Parse(content, sourceName, variables)` reads
-  text. The `variables` dictionary supplies values for `${name}` references. The result is an `SbomDecoration` with a
-  `SchemaVersion` property.
-- *Constraints*: Reports SBM4001 to SBM4009 with the file, line and column. The schema version must be 1 (SBM4002).
+  text. The `variables` dictionary supplies values for `${name}` references, and takes precedence over the defaults in
+  the file's own `variables` section. The result is an `SbomDecoration` with a `SchemaVersion` property.
+- *Constraints*: Reports SBM4001 to SBM4006 and SBM4009 with the file, line and column, all findings of one file in one
+  `SbomException`. The schema version must be 1 (SBM4002).
 
 **SbomDocument.Apply**: Applies a decoration to a document.
 
 - *Type*: In-process .NET instance method of the public API (PR 7).
 - *Role*: Provider.
-- *Contract*: Accepts an `SbomDecoration`, changes the document's model as described in *Semantics*, and returns the
-  diagnostics. Applying a decoration is a revision of a loaded document (see *Model Design*).
-- *Constraints*: Idempotent: applying the same decoration twice gives the same result as applying it once.
+- *Contract*: Accepts an `SbomDecoration`, changes the document's model as described in *Semantics*, refreshes the
+  read-only view, and returns the warnings (SBM4007, SBM4008). Applying a decoration is a revision of a loaded
+  document (see *Model Design*).
+- *Constraints*: Idempotent: applying the same decoration twice gives the same result as applying it once. Atomic: a
+  decoration that fails with SBM4005, SBM4006 or SBM4009 changes nothing.
 
-**SbomGenerationOptions.Decoration**: Applies a decoration during generation.
+**SbomGenerationOptions.Decoration** *(planned, with generation)*: Applies a decoration during generation.
 
-- *Type*: Public .NET options property (PR 7).
+- *Type*: Public .NET options property.
 - *Role*: Provider.
 - *Contract*: When set, step 11 of the generation pipeline applies the decoration before the model is canonicalized
   (see *Generation Design*).
@@ -48,11 +57,12 @@ complete catalog.
 - SBM4002: unsupported schema version (error).
 - SBM4003: unknown key, or a forbidden YAML construct (error).
 - SBM4004: undefined variable (error).
-- SBM4005: unknown reference (error).
+- SBM4005: unknown reference (error): a relationship end that names an id the file does not define, or a `purl:` or
+  `subject` reference that matches nothing in the document.
 - SBM4006: duplicate, including a component id collision (error).
 - SBM4007: override that matches nothing (warning).
 - SBM4008: glob that matches nothing (warning).
-- SBM4009: invalid value, including a non-canonical purl (error).
+- SBM4009: invalid value, including an invalid purl (error).
 
 ### Design
 
@@ -67,8 +77,11 @@ The reader accepts a strict subset of YAML [D3]:
   than one document.
 - `${name}` is substituted inside the parsed scalar values before schema validation, so a variable can never inject
   structure. `$${` escapes the substitution.
-- Errors carry the file, line and column (SBM4001 to SBM4009).
-- A JSON Schema, `sbommark-decoration-1.schema.json`, is published and embedded in the library.
+- Errors carry the file, line and column (SBM4001 to SBM4006 and SBM4009), and one `SbomException` carries all the
+  findings of a file.
+- A JSON Schema, `sbommark-decoration-1.schema.json`, is published and embedded in the library. It describes the JSON
+  view of the file; the reader applies the same rules in code, plus the checks that a JSON Schema cannot express
+  (license syntax, purl canonicalization, references between entries). A test validates documents against it.
 
 #### Schema v1
 
@@ -101,6 +114,7 @@ overrides:
     license: <expr>
     concluded-license: <expr>
     dependencies-complete: true|false
+    scope: runtime|development|build     # reclassifies the dependency edges that point at the component
 relationships:
   - from: subject|<id>|purl:<purl>
     type: contains|depends-on
@@ -123,14 +137,19 @@ reference forms.
    SBM4008.
 4. Apply the overrides. An override that matches nothing gives SBM4007. A `purl` match also matches build-only
    components, and an override can reclassify a component, so a decoration can promote a source generator or weaver
-   that SbomMark cannot detect to shipped [D6]. When `IncludeBuildDependencies` is off, a `purl` match still reaches
-   the build-only packages that generation left out.
+   that SbomMark cannot detect to shipped [D6]. (Reaching the build-only packages that a generation run left out of the
+   SBOM, when `IncludeBuildDependencies` is off, comes with generation.)
 5. Add the relationships.
 
-The operation is idempotent. Provenance of a concluded license that a decoration sets is `decoration`, and a
+The operation is idempotent: a component that a decoration added carries the property `sbommark:decorationId` with its
+local id, so a second application replaces it in place instead of colliding with it, and relationships are added only
+when absent. Provenance of a concluded license that a decoration sets is `decoration`, and a
 `concluded-license` is the basis that D23 allows for third-party components. Components that a decoration adds have
-Unknown dependency completeness unless they declare `dependencies-complete: true` [D20]. Glob matching uses FileScope
-if it has shipped, and otherwise a matcher with the documented semantics (case-sensitive).
+Unknown dependency completeness unless they say `dependencies-complete` [D20]. An override `scope` reclassifies every
+*depends-on* edge that points at the component, and gives a component that nothing depends on an edge from the subject.
+The checks that can fail run before anything changes, so a rejected decoration leaves the document untouched. Glob
+matching uses a matcher with the documented semantics (case-sensitive, `/` separators, `*`, `?` and `**`); it is
+replaced by FileScope when that ships.
 
 #### PandocTool example
 
@@ -209,13 +228,12 @@ The result in each format:
 
 #### Units
 
-The units are planned and get their own design files in PR 7.
-
-- **DecorationFileReader**: parses the YAML or JSON text into the node model with source marks, enforces the strict
-  profile (scalar typing, the rejected constructs), substitutes the variables inside parsed scalars, validates the
-  result against the embedded JSON Schema, canonicalizes purls per type [D27], and produces an `SbomDecoration`. It
-  reports SBM4001 to SBM4005 and SBM4009 with file, line and column.
-- **DecorationEngine**: applies a parsed decoration to a model in the order of *Semantics*: components, `files` globs,
-  overrides (including reclassification and build-only candidates), and relationships. It sets the provenance
-  `decoration` and the
-  completeness, keeps the operation idempotent, and reports SBM4006 to SBM4008.
+- **DecorationFileReader** (see *DecorationFileReader Design*): parses the YAML or JSON text into events with source
+  marks, builds its own tree of strings, mappings and sequences while it enforces the strict profile (scalar typing,
+  the rejected constructs), substitutes the variables inside parsed scalars, validates the result against schema v1,
+  canonicalizes purls per type [D27], and produces the data of an `SbomDecoration`. It reports SBM4001 to SBM4006 and
+  SBM4009 with file, line and column.
+- **DecorationEngine** (see *DecorationEngine Design*): applies the data to a model in the order of *Semantics*:
+  components, `files` globs, overrides (including reclassification), and relationships. It sets the provenance
+  `decoration` and the completeness, keeps the operation idempotent and atomic, and reports SBM4005 to SBM4009 (as
+  errors where the decoration cannot be applied) and the warnings SBM4007 and SBM4008.

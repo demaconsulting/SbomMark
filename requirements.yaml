@@ -43,6 +43,9 @@ includes:
   - docs/reqstream/sbom-mark-core/generation/generation-engine.yaml
   - docs/reqstream/sbom-mark-core/reporting.yaml
   - docs/reqstream/sbom-mark-core/reporting/markdown-reporter.yaml
+  - docs/reqstream/sbom-mark-core/decoration.yaml
+  - docs/reqstream/sbom-mark-core/decoration/decoration-file-reader.yaml
+  - docs/reqstream/sbom-mark-core/decoration/decoration-engine.yaml
   - docs/reqstream/sbom-mark-msbuild.yaml
   - docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml
   - docs/reqstream/sbom-mark-tool.yaml
@@ -59,6 +62,7 @@ includes:
   - docs/reqstream/sbom-mark-tool/utilities/path-helpers.yaml
   - docs/reqstream/sbom-mark-tool/platform-requirements.yaml
   - docs/reqstream/ots/polyfill.yaml
+  - docs/reqstream/ots/yamldotnet.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/tools/xunit.yaml

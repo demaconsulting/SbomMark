@@ -109,8 +109,8 @@ reviews:
       - "src/DemaConsulting.SbomMark/SbomMarkLibrary.cs"
       - "test/DemaConsulting.SbomMark.Tests/SbomMarkLibraryTests.cs"
 
-  # SbomMarkCore - Subsystems (Api, Model, Formats, Generation and Reporting are implemented; the others are designed
-  # for later PRs)
+  # SbomMarkCore - Subsystems (Api, Model, Formats, Generation, Reporting and Decoration are implemented; the others
+  # are designed for later PRs)
   - id: SbomMarkCore-Api
     title: Review that SbomMarkCore Api Satisfies Subsystem Requirements
     context:
@@ -472,7 +472,45 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
+      - "docs/reqstream/sbom-mark-core/decoration.yaml"
       - "docs/design/sbom-mark-core/decoration.md"
+      - "docs/verification/sbom-mark-core/decoration.md"
+      - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationSystemTests.cs"
+
+  - id: SbomMarkCore-Decoration-DecorationFileReader
+    title: Review that SbomMarkCore Decoration DecorationFileReader Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/decoration.md
+      - docs/reqstream/sbom-mark-core/decoration.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/decoration/decoration-file-reader.yaml"
+      - "docs/design/sbom-mark-core/decoration/decoration-file-reader.md"
+      - "docs/verification/sbom-mark-core/decoration/decoration-file-reader.md"
+      - "src/DemaConsulting.SbomMark/Decoration/DecorationFileReader.cs"
+      - "src/DemaConsulting.SbomMark/Decoration/DecorationValidator.cs"
+      - "src/DemaConsulting.SbomMark/Decoration/DecorationData.cs"
+      - "src/DemaConsulting.SbomMark/Decoration/YamlNodes.cs"
+      - "src/DemaConsulting.SbomMark/Decoration/sbommark-decoration-1.schema.json"
+      - "src/DemaConsulting.SbomMark/Api/SbomDecoration.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationFileReaderTests.cs"
+
+  - id: SbomMarkCore-Decoration-DecorationEngine
+    title: Review that SbomMarkCore Decoration DecorationEngine Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/decoration.md
+      - docs/reqstream/sbom-mark-core/decoration.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/decoration/decoration-engine.yaml"
+      - "docs/design/sbom-mark-core/decoration/decoration-engine.md"
+      - "docs/verification/sbom-mark-core/decoration/decoration-engine.md"
+      - "src/DemaConsulting.SbomMark/Decoration/DecorationEngine.cs"
+      - "src/DemaConsulting.SbomMark/Decoration/DecorationGlob.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationEngineTests.cs"
 
   - id: SbomMarkCore-Packaging
     title: Review that SbomMarkCore Packaging Satisfies Subsystem Requirements
@@ -837,7 +875,10 @@ reviews:
   - id: OTS-YamlDotNet
     title: Review that YamlDotNet Provides Required Functionality
     paths:
+      - "docs/reqstream/ots/yamldotnet.yaml"
       - "docs/design/ots/yamldotnet.md"
+      - "docs/verification/ots/yamldotnet.md"
+      - "test/OtsSoftwareTests/YamlDotNetTests.cs"
 
   - id: OTS-Polyfill
     title: Review that Polyfill Provides Required Functionality

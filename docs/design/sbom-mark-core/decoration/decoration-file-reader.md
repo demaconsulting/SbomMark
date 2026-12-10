@@ -1,0 +1,83 @@
+### DecorationFileReader
+
+![Decoration Structure](DecorationView.svg)
+
+#### Purpose
+
+`DecorationFileReader` reads a decoration file under the strict YAML profile of decision D3 and produces the validated
+data that `DecorationEngine` applies. Its single responsibility is to make the file unambiguous: every scalar is a
+string, the YAML constructs that hide meaning are rejected, variables never change structure, and every error names the
+file, line and column. The public entry points `SbomDecoration.Load` and `SbomDecoration.Parse` (Api subsystem) forward
+to it and wrap the result in an `SbomDecoration`.
+
+The unit is the static class `DecorationFileReader` (reading and variable substitution) with two helpers in the same
+folder: `DecorationValidator` (schema v1 validation) and the tree node types in `YamlNodes.cs`. It is stateless and
+thread-safe, and it is the only code of the library, with the later license policy reader of the Conformance
+subsystem, that references YamlDotNet.
+
+#### Data Model
+
+**DecorationData**: the result — the schema version (1) and the lists of `DecoratedComponent`, `DecorationOverride`
+and `DecorationRelationship` entries, all in file order with variables substituted and values validated (licenses
+parsed, purls canonical, hashes valid hexadecimal, kinds and scopes resolved).
+
+**YamlNode**: the reader's own tree — `YamlScalarNode` (text and whether it was plain), `YamlMappingNode` (unique-key
+entries in file order) and `YamlSequenceNode` — each with its line and column.
+
+**DecorationErrors**: collects the diagnostics with their positions (`file(line,column)`) and throws them together in
+one `SbomException`.
+
+#### Key Methods
+
+**Read**: Reads and validates decoration text.
+
+- *Parameters*: `string content`, `string sourceName` (for the location of diagnostics), and
+  `IReadOnlyDictionary<string, string>? suppliedVariables`.
+- *Returns*: `DecorationData`.
+- *Preconditions*: None.
+- *Postconditions*: On return the data is valid under schema v1; otherwise an `SbomException` carries every error found.
+
+The steps:
+
+1. **Parse**: YamlDotNet's `Parser` produces the parsing events. A YAML syntax error (`YamlException`) is SBM4001 at
+   its position; an empty file is SBM4001.
+2. **Build the tree** from the events. Anchors, aliases, tags, merge keys (`<<`), complex keys, duplicate keys and a
+   second document are each SBM4003 at their position. Only strings, mappings and sequences enter the tree, so no YAML
+   core-schema typing happens: `1.10` stays `"1.10"` and `NO` is text. JSON is YAML flow style and passes the same way.
+3. **Check the schema**: the top level must be a mapping with `schema: sbommark-decoration/1`. A missing key, another
+   version (`sbommark-decoration/2`) or another identifier is SBM4002, and nothing else is read.
+4. **Collect the variables**: the `variables` section gives defaults (valid names are letters, digits, `.`, `_`, `-`),
+   and the caller's values override them.
+5. **Substitute** `${name}` inside the scalar values of everything except the `variables` section and the keys. The
+   values are inserted as text, never read again, so a variable cannot add a key, a list entry or an anchor. `$${` is
+   the escape for a literal `${`. An undefined name is SBM4004; an unclosed reference is SBM4009.
+6. **Validate** with `DecorationValidator`: keys are checked against the schema (an unknown key is SBM4003), values
+   are typed (the boolean key `dependencies-complete` accepts only the plain scalars `true` and `false`), licenses
+   are parsed as SPDX expressions, purls are parsed and canonicalized per type [D27], hashes must be valid
+   hexadecimal of the right length, web addresses must be absolute, `files` globs must be relative with `/`
+   separators, component ids must match `[a-z0-9-]+` and not be `subject`, a `LicenseRef-` license needs its
+   `license-text` (and a `license-text` needs exactly one `LicenseRef-`), an override needs a `match` (a purl, or a
+   name with an optional exact version) and something to set, and a relationship needs `from`, `type` and `to`
+   (`scope` applies to `depends-on` only and defaults to `runtime`). Invalid values are SBM4009, a duplicated component
+   id is SBM4006, and a relationship end that is neither `subject`, a `purl:` reference nor the id of a component of
+   the file is SBM4005. Validation continues after an error, so one run reports all problems.
+
+The embedded JSON Schema `sbommark-decoration-1.schema.json` states the same structural rules for the JSON view of
+the file, for editors and other tools.
+
+#### Error Handling
+
+Every problem of the file is an error diagnostic (SBM4001 to SBM4006, SBM4009) collected with its position and thrown
+in one `SbomException`. A YAML syntax error stops the read, as does a wrong schema identifier; the other errors are
+collected. Unexpected exceptions are wrapped as SBM9001 by `SbomDecoration`.
+
+#### Dependencies
+
+- **YamlDotNet** (OTS) — `Parser` and the parsing events with their marks, anchors, tags and scalar styles.
+- **PackageUrl**, **LicenseValue** and **ContentHashes** (Model subsystem) — canonical purls, license expression
+  parsing and hash validation.
+- **DiagnosticCatalog** (Api subsystem) — creates the diagnostics with their fixed severity.
+
+#### Callers
+
+- **SbomDecoration** (Api subsystem) — `Load` and `Parse`.
