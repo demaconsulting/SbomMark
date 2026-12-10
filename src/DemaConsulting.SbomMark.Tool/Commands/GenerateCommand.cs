@@ -66,8 +66,9 @@ internal static class GenerateCommand
         ArgumentNullException.ThrowIfNull(context);
 
         // Read and check every option before any work is done
-        var nupkg = context.GetOption("--nupkg") ??
-                    throw new ArgumentException("generate requires --nupkg <file>");
+        var nupkg = context.GetOption("--nupkg");
+        var folder = context.GetOption("--folder");
+        CheckInputOptions(context, nupkg, folder);
         var formats = ParseFormats(context.GetOption("--format"));
         SbomDecoration? decoration;
         try
@@ -90,6 +91,9 @@ internal static class GenerateCommand
         var options = new SbomGenerationOptions
         {
             PackagePath = nupkg,
+            PayloadDirectory = folder,
+            SubjectName = context.GetOption("--subject-name"),
+            SubjectVersion = context.GetOption("--subject-version"),
             ExpectedName = context.GetOption("--expected-name"),
             ExpectedVersion = context.GetOption("--expected-version"),
             SubjectKind = context.GetOption("--kind"),
@@ -129,7 +133,7 @@ internal static class GenerateCommand
         }
 
         // Embed into the package first, so that no sidecar describes a package that was not changed
-        if (embed && !Embed(context, nupkg, result.Document, formats, documents.Notices))
+        if (embed && !Embed(context, nupkg!, result.Document, formats, documents.Notices))
         {
             return;
         }
@@ -137,13 +141,15 @@ internal static class GenerateCommand
         // Write the documents that the build includes, from the same document that was embedded
         WriteDocuments(context, result.Document, documents);
 
-        // Write one file per format, named after the package file
+        // Write one file per format, named after the package file or the subject of the folder
         if (outputFolder == null)
         {
             return;
         }
 
-        var baseName = Path.GetFileNameWithoutExtension(nupkg);
+        var baseName = nupkg != null
+            ? Path.GetFileNameWithoutExtension(nupkg)
+            : FileNameOf(options.SubjectName!.Trim() + "." + options.SubjectVersion!.Trim());
         foreach (var format in formats)
         {
             var path = Path.Join(outputFolder, baseName + (format == SbomFormat.CycloneDx ? ".cdx.json" : ".spdx.json"));
@@ -156,6 +162,59 @@ internal static class GenerateCommand
             context.WriteLine($"Wrote {path}");
         }
     }
+
+    /// <summary>
+    ///     Checks the options that choose and describe the input: a package, or a folder with a subject.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <param name="nupkg">The value of <c>--nupkg</c>, or null.</param>
+    /// <param name="folder">The value of <c>--folder</c>, or null.</param>
+    /// <exception cref="ArgumentException">Thrown when the options do not name exactly one input or do not fit it.</exception>
+    private static void CheckInputOptions(Context context, string? nupkg, string? folder)
+    {
+        if (nupkg == null && folder == null)
+        {
+            throw new ArgumentException("generate requires --nupkg <file> or --folder <dir>");
+        }
+
+        if (nupkg != null && folder != null)
+        {
+            throw new ArgumentException("--nupkg and --folder cannot be combined");
+        }
+
+        // The options of the other kind of input would be ignored silently, so they are errors
+        string[] folderOnly = ["--subject-name", "--subject-version"];
+        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project"];
+        var misplaced = (nupkg != null ? folderOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);
+        if (misplaced != null)
+        {
+            throw new ArgumentException($"{misplaced} applies only with {(nupkg != null ? "--folder" : "--nupkg")}");
+        }
+
+        if (folder == null)
+        {
+            return;
+        }
+
+        var packageFlag = new[] { "--embed", "--embed-notices" }.FirstOrDefault(context.HasFlag);
+        if (packageFlag != null)
+        {
+            throw new ArgumentException($"{packageFlag} applies only with --nupkg");
+        }
+
+        if (context.GetOption("--subject-name") == null || context.GetOption("--subject-version") == null)
+        {
+            throw new ArgumentException("--folder requires --subject-name <name> and --subject-version <version>");
+        }
+    }
+
+    /// <summary>
+    ///     Makes a file name of a text by replacing the characters that a file name cannot hold.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The file name.</returns>
+    private static string FileNameOf(string text) =>
+        string.Concat(text.Select(c => Array.IndexOf(Path.GetInvalidFileNameChars(), c) >= 0 ? '_' : c));
 
     /// <summary>
     ///     Reads the decoration file named by <c>--decoration</c>, with the <c>--variable</c> values.
@@ -347,7 +406,7 @@ internal static class GenerateCommand
     /// <param name="value">The value, or null for the default.</param>
     /// <returns>The formats to write.</returns>
     /// <exception cref="ArgumentException">Thrown when the value is not <c>cyclonedx</c>, <c>spdx</c> or <c>all</c>.</exception>
-    private static SbomFormat[] ParseFormats(string? value) =>
+    internal static SbomFormat[] ParseFormats(string? value) =>
         value?.ToLowerInvariant() switch
         {
             null or "all" => [SbomFormat.CycloneDx, SbomFormat.Spdx],

@@ -1,0 +1,39 @@
+---
+title: Extract SBOMs from a package
+summary: Write the SBOMs of a final package as files that carry its hash.
+aliases:
+  - sidecar
+  - sidecars
+tags:
+  - reference
+order: 6
+see-also:
+  - generate
+  - verify
+  - command-line
+examples:
+  - name: no-output
+    kind: command
+    language: shell
+    description: The command needs an output folder. Without it the tool exits 1.
+    content: '{{tool}} extract My.Lib.1.0.0.nupkg'
+    exit: 1
+    expect: 'extract requires --output'
+  - name: extract
+    kind: snippet
+    language: shell
+    save-as: extract.sh
+    description: Sign the package, then write the SBOM files of the signed package for the release assets.
+    content: |
+      dotnet nuget sign My.Lib.1.0.0.nupkg --certificate-path cert.pfx
+      {{tool}} extract My.Lib.1.0.0.nupkg --output release
+---
+`{{tool}} extract <nupkg> --output <folder>` writes the SBOMs that a package embeds as standalone files, named like the
+package (`My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`), and adds the SHA-512 of the package as the hash of its
+subject. That is the hash of the deployable component that BSI TR-03183-2 asks for and that an embedded SBOM cannot
+contain. [[#extract]] shows the call, after signing.
+
+Each file is a revision of the embedded SBOM: a CycloneDX file keeps its serial number and increments its version, and
+an SPDX file gets a new namespace. `--format cyclonedx`, `spdx` or `all` (default) chooses the files. A requested format
+that the package does not embed is an error (`SBM6001`), and no file is written. The package is only read, so run the
+command after signing and the hash is that of the signed package ([[#no-output]] shows the error without a folder).

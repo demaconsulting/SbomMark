@@ -1,0 +1,76 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Tool.Tests.Commands;
+
+namespace DemaConsulting.SbomMark.Tool.Tests;
+
+/// <summary>
+///     System-level integration tests of the verify and extract commands that run the SbomMark application via dotnet.
+/// </summary>
+[Collection("Sequential")]
+public class VerifyExtractIntegrationTests
+{
+    /// <summary>
+    ///     The path of the tool assembly.
+    /// </summary>
+    private readonly string _dllPath = Path.Join(AppContext.BaseDirectory, "DemaConsulting.SbomMark.Tool.dll");
+
+    /// <summary>
+    ///     Test that verify exits 0 for an untouched package and 1 for a tampered one.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Verify_Tampered_ExitsOne()
+    {
+        // Arrange: a package that embeds its SBOMs
+        Assert.True(File.Exists(_dllPath), $"Could not find SbomMark DLL at {_dllPath}");
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder);
+
+        // Act and assert: the untouched package passes, and a package with an extra file fails with its code
+        Assert.Equal(0, Runner.Run(out var passed, "dotnet", _dllPath, "verify", fixture.Package));
+        Assert.Contains("matches its embedded SBOM", passed);
+        PackageTools.AddEntry(fixture.Package, "content/extra.txt", [4]);
+        Assert.Equal(1, Runner.Run(out var failed, "dotnet", _dllPath, "verify", fixture.Package));
+        Assert.Contains("SBM6003", failed);
+    }
+
+    /// <summary>
+    ///     Test that extract writes the SBOMs with the SHA-512 of the package.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Extract_WritesSidecarsWithArtifactHash()
+    {
+        // Arrange
+        Assert.True(File.Exists(_dllPath), $"Could not find SbomMark DLL at {_dllPath}");
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder);
+        var output = folder.Combine("release");
+
+        // Act
+        var exitCode = Runner.Run(out _, "dotnet", _dllPath, "extract", fixture.Package, "--output", output);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        var hash = PackageTools.Sha512Of(fixture.Package);
+        Assert.Contains(hash, File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        Assert.Contains(hash, File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")));
+    }
+}

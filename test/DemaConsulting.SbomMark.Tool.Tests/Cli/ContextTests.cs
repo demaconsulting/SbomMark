@@ -914,7 +914,7 @@ public class ContextTests
     public void Context_Create_CommandErrors_ThrowArgumentException()
     {
         // Act and assert: each mistake is an ArgumentException with its reason
-        Assert.Equal("Unknown command 'verify'", Assert.Throws<ArgumentException>(() => Context.Create(["verify", "a.json"])).Message);
+        Assert.Equal("Unknown command 'deploy'", Assert.Throws<ArgumentException>(() => Context.Create(["deploy", "a.json"])).Message);
         Assert.Equal("Unsupported argument '--profile'", Assert.Throws<ArgumentException>(() => Context.Create(["--profile", "x", "check"])).Message);
         Assert.Equal("--policy requires a value", Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--policy"])).Message);
         Assert.Equal("--policy requires a value", Assert.Throws<ArgumentException>(() => Context.Create(["check", "--policy", "--silent"])).Message);

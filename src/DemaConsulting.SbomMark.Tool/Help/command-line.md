@@ -7,12 +7,14 @@ aliases:
   - response-files
 tags:
   - reference
-order: 5
+order: 7
 see-also:
   - generate
   - report
   - self-validation
   - check
+  - verify
+  - extract
 examples:
   - name: usage
     kind: command
@@ -47,7 +49,7 @@ examples:
     expect: "Response file 'missing.rsp' was not found"
 ---
 Options start with `--` (or a single letter after `-`) and may be given in
-any order. A command (see [[generate]], [[report]] and [[check]]) comes first, after
+any order. A command (see [[generate]], [[report]], [[check]], [[verify]] and [[extract]]) comes first, after
 any global option, and has options of its own.
 
 | Option | Meaning |

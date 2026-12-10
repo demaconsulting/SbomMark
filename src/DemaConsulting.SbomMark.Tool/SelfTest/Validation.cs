@@ -67,7 +67,9 @@ internal static class Validation
         RunDeterminismTest(context, testResults);
         RunReportTest(context, testResults);
 
-        // Calculate totals
+        // Run the verification and extraction tests, which embed into the package that they build
+        RunVerifyTest(context, testResults);
+        RunExtractTest(context, testResults);
         var totalTests = testResults.Results.Count;
         var passedTests = testResults.Results.Count(t => t.Outcome == DemaConsulting.TestResults.TestOutcome.Passed);
         var failedTests = testResults.Results.Count(t => t.Outcome == DemaConsulting.TestResults.TestOutcome.Failed);
@@ -387,6 +389,59 @@ internal static class Validation
             return text.StartsWith("## ", StringComparison.Ordinal) && text.Contains("Fixture.Dep", StringComparison.Ordinal)
                 ? null
                 : "The report has no level-2 title or does not list Fixture.Dep";
+        });
+
+    /// <summary>
+    ///     Runs a test that verification accepts an untouched package and rejects a package with an extra file.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunVerifyTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_VerifyPackage", directory =>
+        {
+            // Embed the SBOMs into the fixture package, then verify it before and after a file is added
+            var fixture = CreateFixture(directory);
+            if (RunProgram([.. GenerateArguments(fixture, Path.Join(directory, "out")), "--embed"]) != 0)
+            {
+                return "Embedding failed";
+            }
+
+            if (RunProgram("verify", fixture.Package) != 0)
+            {
+                return "An untouched package did not verify";
+            }
+
+            using (var archive = ZipFile.Open(fixture.Package, ZipArchiveMode.Update))
+            {
+                AddEntry(archive, "content/added.txt", "added"u8.ToArray());
+            }
+
+            return RunProgram("verify", fixture.Package) == 1 ? null : "A package with an extra file did not fail verification";
+        });
+
+    /// <summary>
+    ///     Runs a test that the extracted SBOMs carry the SHA-512 of the package.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunExtractTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_ExtractSidecars", directory =>
+        {
+            // Embed, extract, and look for the hash of the package in the sidecar
+            var fixture = CreateFixture(directory);
+            var sidecars = Path.Join(directory, "sidecars");
+            if (RunProgram([.. GenerateArguments(fixture, Path.Join(directory, "out")), "--embed"]) != 0 ||
+                RunProgram("extract", fixture.Package, "--output", sidecars) != 0)
+            {
+                return "Embedding or extraction failed";
+            }
+
+            using var sha512 = System.Security.Cryptography.SHA512.Create();
+            var hash = Convert.ToHexString(sha512.ComputeHash(File.ReadAllBytes(fixture.Package))).ToLowerInvariant();
+            var sidecar = File.ReadAllText(Path.Join(sidecars, "Fixture.Lib.1.0.0.cdx.json"));
+            return sidecar.Contains(hash, StringComparison.Ordinal) && File.Exists(Path.Join(sidecars, "Fixture.Lib.1.0.0.spdx.json"))
+                ? null
+                : "The sidecar does not carry the SHA-512 of the package";
         });
 
     /// <summary>

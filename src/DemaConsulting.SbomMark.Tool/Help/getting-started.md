@@ -11,6 +11,8 @@ order: 1
 see-also:
   - generate
   - report
+  - verify
+  - extract
   - command-line
   - self-validation
 examples:
@@ -78,8 +80,9 @@ It reads and writes only the files that options name (creating their folders), a
    The command from [[#validate]] runs the built-in self-tests and exits 0
    when all pass; see [[self-validation]].
 3. **Generate.** [[generate]] writes the CycloneDX and SPDX SBOMs of a
-   built `.nupkg` package, and [[report]] turns an SBOM into a Markdown
-   dependency report or third-party notices.
+   built `.nupkg` package or a publish folder, and [[report]] turns an SBOM into a Markdown
+   dependency report or third-party notices. [[verify]] checks that the SBOMs of a package still describe its files,
+   and [[extract]] writes them as files with the package hash.
 4. **Learn the options.** [[command-line]] lists every option. With no
    arguments, the tool prints a banner and the version of the core library
    it uses, and points to the commands.

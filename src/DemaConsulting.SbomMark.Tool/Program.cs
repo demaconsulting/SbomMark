@@ -201,6 +201,14 @@ internal static class Program
                 CheckCommand.Run(context);
                 break;
 
+            case VerifyCommand.Name:
+                VerifyCommand.Run(context);
+                break;
+
+            case ExtractCommand.Name:
+                ExtractCommand.Run(context);
+                break;
+
             default:
                 // The parser accepts only the commands above; this guards a command added to it but not here
                 throw new ArgumentException($"Unknown command '{context.Command}'");
@@ -226,8 +234,11 @@ internal static class Program
     {
         context.WriteLine($"Usage: {HelpCommand.ToolName} [options]");
         context.WriteLine($"       {HelpCommand.ToolName} generate --nupkg <file> --assets <file>[;tfm=<tfm>] [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} generate --folder <dir> --subject-name <name> --subject-version <version> [options]");
         context.WriteLine($"       {HelpCommand.ToolName} report <sbom|nupkg> [--output <md>] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} check <sbom|nupkg> [--profile <name>] [--policy <file>] [options]");
+        context.WriteLine($"       {HelpCommand.ToolName} verify <nupkg> [--sbom <file>]");
+        context.WriteLine($"       {HelpCommand.ToolName} extract <nupkg> --output <dir> [--format <cyclonedx|spdx|all>]");
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
         context.WriteLine("");
         context.WriteLine("Options:");
@@ -242,9 +253,11 @@ internal static class Program
         context.WriteLine("  @<file>                    Read arguments from a response file, one per line");
         context.WriteLine("");
         context.WriteLine("Commands:");
-        context.WriteLine("  generate                   Write the CycloneDX and SPDX SBOMs of a .nupkg package");
+        context.WriteLine("  generate                   Write the CycloneDX and SPDX SBOMs of a .nupkg package or a folder");
         context.WriteLine("  report                     Write the dependency report or the third-party notices");
         context.WriteLine("  check                      Check an SBOM against conformance profiles and a license policy");
+        context.WriteLine("  verify                     Check that the SBOMs of a package still describe its files");
+        context.WriteLine("  extract                    Write the SBOMs of a final package as files with the package hash");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }
