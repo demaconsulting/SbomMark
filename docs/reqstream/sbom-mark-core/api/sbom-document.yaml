@@ -52,3 +52,17 @@ sections:
                   - SbomDocument_Components_LoadedDocument_ListsEveryComponent
                   - SbomDocument_Authors_LoadedSpdx_ListsCreators
                   - SbomDocument_Format_GeneratedDocument_IsNull
+
+              - id: SbomMarkCore-SbomDocument-Check
+                title: >-
+                  The SbomDocument class shall check the document against the conformance profiles and the license
+                  policy that a `SbomCheckOptions` names, return the findings ordered by code with the clause of the
+                  rule behind each, reject an unknown profile with SBM7306 and an invalid policy file with SBM7305,
+                  and leave the document unmodified.
+                justification: |
+                  Callers gate builds on the findings, so the check is part of the document API and its failures are
+                  coded like every other operation.
+                tests:
+                  - SbomDocument_Check_ProfilesAndPolicy_ReturnsFindingsInCodeOrder
+                  - SbomDocument_Check_ProfilesChangedAfterCreation_SnapshotUsed
+                  - SbomDocument_Check_NoOptionsUnknownProfileMissingPolicy_EmptyOrRejected

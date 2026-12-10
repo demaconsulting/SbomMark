@@ -1,0 +1,26 @@
+---
+# Software Unit Requirements for the NtiaProfile Unit
+#
+# The NtiaProfile class holds the rules of the NTIA 2021 minimum elements profile.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Conformance Subsystem Requirements
+        sections:
+          - title: NtiaProfile Unit Requirements
+            requirements:
+              - id: SbomMarkCore-NtiaProfile-Rules
+                title: >-
+                  The NtiaProfile class shall report a component that has no supplier, name, version or unique
+                  identifier, a component that no relationship includes, a component that lists no dependencies and
+                  does not state whether that is complete (known unknowns), an SBOM without an author, and an SBOM
+                  without a timestamp, as SBM7001 to SBM7008 with the NTIA 2021 clause.
+                justification: |
+                  The NTIA 2021 minimum elements are the baseline that US consumers expect of an SBOM, and known
+                  unknowns make an incomplete dependency list visible.
+                tests:
+                  - NtiaProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule
+                  - NtiaProfile_Rules_AllEight_HaveFixtures
+                  - NtiaProfile_KnownUnknowns_IncompleteOrListedDependencies_Pass
+                  - NtiaProfile_Relationship_ContainedComponent_CountsAsIncluded

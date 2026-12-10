@@ -20,6 +20,9 @@ N/A - standard test environment.
   the tool given in place of a required value, and its message has no parameter-name suffix.
 - `ExitCode` is 1 after `WriteError` is called and 0 otherwise.
 - Silent mode suppresses console output but does not affect the log file.
+- A command is parsed with its input and options, a repeated option keeps every value, a word that is not a command and
+  an option of no command are `ArgumentException`s, and a diagnostic is written as its severity, code, message and
+  clause with an error setting the exit code.
 
 #### Test Scenarios
 
@@ -220,3 +223,20 @@ This scenario is tested by `Context_WriteDiagnostic_Error_WritesErrorLineAndSets
 **Context_WriteDiagnostic_Warning_KeepsExitCodeZeroAndHonorsErrorStream**: a warning diagnostic goes to standard
 output, or to standard error on request, and the exit code stays 0. This scenario is tested by
 `Context_WriteDiagnostic_Warning_KeepsExitCodeZeroAndHonorsErrorStream`.
+
+**Context_Create_CheckCommand_ParsesInputAndOptions**: `Context.Create` is called with `--silent`, the command `check`,
+an input, two `--profile` options, `--policy` and a global `--depth` after the command; `Command` is `check`,
+`Arguments` holds the input, `GetOptions` returns both profiles in order and `GetOption` the last, an option that was
+not given is null or empty, and the global options are set. This scenario is tested by
+`Context_Create_CheckCommand_ParsesInputAndOptions`.
+
+**Context_Create_CommandErrors_ThrowArgumentException**: An unknown command, a command option before the command, a
+command option without its value (also when another option stands in its place), and an option of another command each
+throw an `ArgumentException` with the documented message. This scenario is tested by
+`Context_Create_CommandErrors_ThrowArgumentException`.
+
+**Context_WriteDiagnostic_ErrorAndWarning_FormattedAndExitCodeSet**: A warning finding and an error diagnostic are
+written; the warning leaves the exit code 0, the error makes it 1, and the formatted lines are
+`warning SBM7202: The SBOM has no timestamp. [BSI TR-03183-2 v2.1.0, 5.2.1 (Timestamp)]` and an `error SBM1001:` line
+that ends with its location. This scenario is tested by
+`Context_WriteDiagnostic_ErrorAndWarning_FormattedAndExitCodeSet`.

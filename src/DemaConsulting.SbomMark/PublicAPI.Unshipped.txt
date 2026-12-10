@@ -17,7 +17,14 @@ DemaConsulting.SbomMark.SbomAssetsBinding.TargetFrameworks.get -> System.Collect
 DemaConsulting.SbomMark.SbomAssetsBinding.TargetFrameworks.init -> void
 DemaConsulting.SbomMark.SbomDecoration
 DemaConsulting.SbomMark.SbomDecoration.SchemaVersion.get -> int
+DemaConsulting.SbomMark.SbomCheckOptions
+DemaConsulting.SbomMark.SbomCheckOptions.LicensePolicyPath.get -> string?
+DemaConsulting.SbomMark.SbomCheckOptions.LicensePolicyPath.init -> void
+DemaConsulting.SbomMark.SbomCheckOptions.Profiles.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomCheckOptions.Profiles.init -> void
+DemaConsulting.SbomMark.SbomCheckOptions.SbomCheckOptions() -> void
 DemaConsulting.SbomMark.SbomDiagnostic
+DemaConsulting.SbomMark.SbomDiagnostic.Clause.get -> string?
 DemaConsulting.SbomMark.SbomDiagnostic.Code.get -> string!
 DemaConsulting.SbomMark.SbomDiagnostic.Location.get -> string?
 DemaConsulting.SbomMark.SbomDiagnostic.Message.get -> string!
@@ -25,6 +32,7 @@ DemaConsulting.SbomMark.SbomDiagnostic.Severity.get -> DemaConsulting.SbomMark.S
 DemaConsulting.SbomMark.SbomDocument
 DemaConsulting.SbomMark.SbomDocument.Apply(DemaConsulting.SbomMark.SbomDecoration! decoration) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 DemaConsulting.SbomMark.SbomDocument.Authors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomDocument.Check(DemaConsulting.SbomMark.SbomCheckOptions! options) -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDiagnostic!>!
 DemaConsulting.SbomMark.SbomDocument.Components.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.ComponentInfo!>!
 DemaConsulting.SbomMark.SbomDocument.Format.get -> DemaConsulting.SbomMark.SbomFormat?
 DemaConsulting.SbomMark.SbomDocument.FormatVersion.get -> string?

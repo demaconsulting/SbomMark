@@ -1,0 +1,67 @@
+### BsiProfile
+
+![Conformance Structure](ConformanceView.svg)
+
+#### Purpose
+
+`BsiProfile` holds the rules of the BSI TR-03183-2 v2.1.0 profile (`bsi-tr-03183-2`), SBM7201 to SBM7213, the de facto
+baseline for the EU Cyber Resilience Act (decision D22). Its single responsibility is to define, for each requirement
+of the guideline, where the CycloneDX writer puts the data and what a missing or misplaced value means, so that the
+rule engine can flag missing information instead of the generator inventing it.
+
+#### Data Model
+
+`Rules` is the list of thirteen `ConformanceRule` objects, in code order, and `RulesFor` selects those that apply to a
+model. Each rule cites its clause of the guideline as `BSI TR-03183-2 v2.1.0, {section} ({field})`:
+
+| Code | Clause | The rule fails when |
+| --- | --- | --- |
+| SBM7201 | 5.2.1 | the first creating organization (`metadata.manufacturer`) has no email address and no URL |
+| SBM7202 | 5.2.1 | the document has no timestamp |
+| SBM7203 | 5.2.2 | a component's manufacturer (the component creator) has no email address and no URL |
+| SBM7204 | 5.2.2 | a component has no name or no version |
+| SBM7205 | 5.2.2 | a component has no file name (`bsi:component:filename`) |
+| SBM7206 | 5.2.2 | a component's dependency completeness, or a container's content completeness, is unknown |
+| SBM7207 | 5.2.2 | a component has no concluded (distribution) license expression |
+| SBM7208 | 5.2.2 | a component has no SHA-512 of its deployable form (hashes or distribution reference) |
+| SBM7209 | 5.2.2 | a component lacks the executable, archive or structured property |
+| SBM7210 | 4 | the document is SPDX, or CycloneDX before 1.6 |
+| SBM7211 | 3.1 | the source document carried vulnerability data (a MUST NOT) |
+| SBM7212 | 5.2.4 | no source repository is recorded, while the home page is on a source hosting site |
+| SBM7213 | 5.2.4 | a component has a SHA-512 but its distribution reference has no URL |
+
+`RulesFor` returns only the format rule (SBM7210) for a model whose source is SPDX, because BSI requires SPDX 3.0.1 or
+later and an SPDX 2.x document can never conform. For a CycloneDX source before 1.6 the format rule reports the
+version and the other rules are evaluated as for 1.6, which is what the writer produces.
+
+The clause numbers are those of v2.1.0 of 20 August 2025 and are confirmed against published summaries of the
+guideline; the PDF itself could not be downloaded when the profile was written. The interpretations, flagged for the
+owner's review, are listed in *Conformance Design*: unknown completeness is flagged (SBM7206); the source URI exists
+when the home page is on a source hosting site (SBM7212); the deployable URI exists for every component with a
+SHA-512 (SBM7213); files are not examined; and the subject of a generated document is exempt from SBM7208 and SBM7213.
+
+SBM7211 sums the counts of the unmapped categories `vulnerabilities` and `vulnerability compositions` of the model: the
+reader of a CycloneDX document counts the vulnerability entries and the compositions about vulnerabilities there.
+
+#### Key Methods
+
+**RulesFor**: Selects the rules for a model.
+
+- *Parameters*: `SbomModel model`.
+- *Returns*: `[SBM7210 rule]` for an SPDX source; otherwise all thirteen rules.
+- *Preconditions*: None.
+- *Postconditions*: None.
+
+#### Error Handling
+
+The rules do not throw for any valid model. An unparsable CycloneDX version is not reported.
+
+#### Dependencies
+
+- **RuleEngine** — `ConformanceRule` and `RuleText`.
+- **Model** — `SbomModel`, `Component`, `ContentHashes`, `DistributionRef`, `BsiClass`, `FormatId` and `Completeness`.
+- **.NET BCL** — `Version` and `Uri`.
+
+#### Callers
+
+- **RuleEngine** — evaluates the rules for the profile `bsi-tr-03183-2`.

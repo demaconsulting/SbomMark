@@ -8,13 +8,13 @@ The `Commands` subsystem holds the SBOM commands of the tool: `generate`, `check
 (`decorate`, `merge` and `diff` are later). Each command parses its options from the `Context`, calls the public API
 of SbomMarkCore, writes its results and reports the diagnostics that the API returns. A command contains no SBOM logic
 of its own, so the MSBuild extension, the tool and other embedders get the same behavior from one engine. The
-subsystem is implemented from PR 5 to PR 9 (see the roadmap); `generate` (for a `.nupkg`) and `report` exist.
+subsystem is implemented from PR 5 to PR 9 (see the roadmap); `generate` (for a `.nupkg`), `report` and `check` exist.
 
-The subsystem contains two units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5) and
-`ReportCommand` (`report`, PR 5), which have their own design files. Planned are `CheckCommand` (PR 8),
-`VerifyCommand` (PR 9) and `ExtractCommand` (PR 9), and the later stages of `generate` (`--embed`, `--embed-notices`
-and the report files in PR 6; folder and project in PR 9). Until they are implemented, their design is documented
-here and the units get their own design files in the implementing PRs.
+The subsystem contains three units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5),
+`ReportCommand` (`report`, PR 5) and `CheckCommand` (`check`, PR 8; see *CheckCommand Design*), which have their own
+design files. Planned are `VerifyCommand` (PR 9) and `ExtractCommand` (PR 9), and the later stages of `generate`
+(`--embed`, `--embed-notices` and the report files in PR 6; folder and project in PR 9). Until they are implemented,
+their design is documented here and the units get their own design files in the implementing PRs.
 
 ### Interfaces
 
@@ -70,11 +70,19 @@ holds only the Markdown. A command prints no banner.
 
 - *Synopsis*: `sbommark verify <nupkg> [--sbom <file>]`. Findings carry the codes SBM6001 to SBM6005.
 
-**check**: evaluates profiles and policy.
+**check**: evaluates profiles and policy (PR 8).
 
 - *Synopsis*: `sbommark check <sbom|nupkg> [--profile ntia-2021|cisa-2025|bsi-tr-03183-2]... [--policy <file>]
   [--report <md>] [--fail-on error|warning]`.
-- *Behavior*: exits with 1 on findings at or above the `--fail-on` severity.
+- *Input*: an SBOM file, or a `.nupkg` whose embedded CycloneDX SBOM is checked (the CycloneDX SBOM is the one that
+  BSI TR-03183-2 applies to).
+- *Profiles*: `--profile` repeats, and one value may hold several names separated by `;` or `,`. Without `--profile`
+  and without `--policy`, the profile `bsi-tr-03183-2` is checked; with only `--policy`, no profile is.
+- *Behavior*: prints one line per finding to standard output (`severity CODE: message [clause]`), a summary line, and
+  with `--report` a Markdown table of the findings. Exits with 1 on findings at or above the `--fail-on` severity,
+  which is `warning` by default, so that any finding fails the run; `--fail-on error` fails only on errors (a denied
+  license, for example). It also exits with 1, with the diagnostic, when the input cannot be loaded, a profile name is
+  unknown (SBM7306) or the policy file is invalid (SBM7305).
 
 ### Design
 

@@ -162,13 +162,28 @@ The method calls `DecorationEngine.Apply` on the model, canonicalizes the model 
 the same two-phase construction as the constructor. The engine checks the decoration before it changes anything, so
 when it throws the document is unchanged.
 
+**Check(SbomCheckOptions options)**: Checks the document against conformance profiles and a license policy.
+
+- *Parameters*: `SbomCheckOptions options` — the profile names and the optional license policy path.
+- *Returns*: the findings, one diagnostic per failed rule, ordered by code, each with the clause of its rule in
+  `Clause`; empty when everything passes.
+- *Preconditions*: `options` is not null.
+- *Postconditions*: The document is not modified.
+
+The method validates the profile names (`RuleEngine.NormalizeProfiles`) and reads the license policy
+(`LicensePolicy.Load`) before any rule runs, so that a bad option fails the whole call. It then evaluates the profiles
+over the model with `RuleEngine.Evaluate`, listing every failing component, and the policy with
+`LicensePolicy.Evaluate`, and merges the findings in code order. See *Conformance Design*.
+
 #### Error Handling
 
-- `Load` and `Save` throw `ArgumentNullException` for a null path or stream; `WriteDependencyReport` and
+- `Load` and `Save` throw `ArgumentNullException` for a null path or stream, `Check` for null options; `WriteDependencyReport` and
   `WriteThirdPartyNotices` throw it for a null writer or options, and `ArgumentOutOfRangeException` for a heading
   depth outside 1 to 6 (nothing is written). `Apply` throws it for a null decoration.
 - `Apply` throws `SbomException` with SBM4005, SBM4006 or SBM4009 when the decoration cannot be applied to the document
   (the document is unchanged), and wraps any other exception as SBM9001.
+- `Check` throws `SbomException` with SBM7306 for an unknown profile name and SBM7305 for a policy file that is
+  missing or invalid; any other exception is wrapped as SBM9001.
 - `Save` throws `ArgumentOutOfRangeException` (parameter `format`) for a value that is not `CycloneDx` or `Spdx`, as
   `FormatRegistry.GetWriter` reports it; nothing is written.
 - `Load(string)` throws `SbomException` with SBM1001 when the file does not exist.
@@ -197,12 +212,13 @@ Design*).
 - **Formats** — `FormatDetector`, `FormatRegistry` (and through it the readers and writers) and `JsonOutput` (see
   *Formats Design*).
 - **Reporting** — `MarkdownReporter` for the report and the notices (see *Reporting Design*).
+- **Conformance** — `RuleEngine`, `LicensePolicy` and `SbomCheckOptions` for `Check` (see *Conformance Design*).
 - **.NET BCL** — `File`, `MemoryStream`, `TextWriter` and `System.Text.Json.JsonException`.
 
 #### Callers
 
-- **External callers** — users of the public API load, inspect, save and report on documents. SbomMarkTool calls
-  `Load`, `Save` and the two report methods through its `generate` and `report` commands.
+- **External callers** — users of the public API load, inspect, check, save and report on documents. SbomMarkTool calls
+  `Load`, `Save`, `Check` and the two report methods through its `generate`, `check` and `report` commands.
 - **SbomGenerator** — wraps each generated model in a document.
 - **Tests** — the core library tests create generated documents through the internal constructor and read the
   internal `Model` property.

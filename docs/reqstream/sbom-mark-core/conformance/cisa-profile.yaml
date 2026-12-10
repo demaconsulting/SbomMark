@@ -1,0 +1,24 @@
+---
+# Software Unit Requirements for the CisaProfile Unit
+#
+# The CisaProfile class holds the rules that the CISA 2025 draft adds to the NTIA 2021 minimum elements.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Conformance Subsystem Requirements
+        sections:
+          - title: CisaProfile Unit Requirements
+            requirements:
+              - id: SbomMarkCore-CisaProfile-Rules
+                title: >-
+                  The CisaProfile class shall report a component without a hash or without a license, an SBOM that
+                  names no generation tool, and an SBOM that records no generation context, as SBM7101 to SBM7104 with
+                  the CISA 2025 draft clause.
+                justification: |
+                  The CISA 2025 draft adds these four elements to the NTIA 2021 minimum elements, and consumers of US
+                  public-sector SBOMs will expect them.
+                tests:
+                  - CisaProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule
+                  - CisaProfile_Rules_AllFour_HaveFixtures
+                  - CisaProfile_Interpretations_DistributionHashNoneLicenseContextText_Apply

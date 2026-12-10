@@ -159,6 +159,7 @@ reviews:
       - "docs/design/sbom-mark-core/api/sbom-document.md"
       - "docs/verification/sbom-mark-core/api/sbom-document.md"
       - "src/DemaConsulting.SbomMark/Api/SbomDocument.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomCheckOptions.cs"
       - "test/DemaConsulting.SbomMark.Tests/Api/SbomDocumentTests.cs"
 
   - id: SbomMarkCore-Api-ComponentInfo
@@ -527,7 +528,82 @@ reviews:
       - docs/design/sbom-mark-core.md
       - docs/reqstream/sbom-mark-core.yaml
     paths:
+      - "docs/reqstream/sbom-mark-core/conformance.yaml"
       - "docs/design/sbom-mark-core/conformance.md"
+      - "docs/verification/sbom-mark-core/conformance.md"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/ConformanceSubsystemTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/ConformanceFixtures.cs"
+
+  - id: SbomMarkCore-Conformance-RuleEngine
+    title: Review that SbomMarkCore Conformance RuleEngine Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/conformance.md
+      - docs/reqstream/sbom-mark-core/conformance.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/conformance/rule-engine.yaml"
+      - "docs/design/sbom-mark-core/conformance/rule-engine.md"
+      - "docs/verification/sbom-mark-core/conformance/rule-engine.md"
+      - "src/DemaConsulting.SbomMark/Conformance/RuleEngine.cs"
+      - "src/DemaConsulting.SbomMark/Conformance/ConformanceRule.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/RuleEngineTests.cs"
+
+  - id: SbomMarkCore-Conformance-NtiaProfile
+    title: Review that SbomMarkCore Conformance NtiaProfile Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/conformance.md
+      - docs/reqstream/sbom-mark-core/conformance.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/conformance/ntia-profile.yaml"
+      - "docs/design/sbom-mark-core/conformance/ntia-profile.md"
+      - "docs/verification/sbom-mark-core/conformance/ntia-profile.md"
+      - "src/DemaConsulting.SbomMark/Conformance/NtiaProfile.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/NtiaProfileTests.cs"
+
+  - id: SbomMarkCore-Conformance-CisaProfile
+    title: Review that SbomMarkCore Conformance CisaProfile Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/conformance.md
+      - docs/reqstream/sbom-mark-core/conformance.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/conformance/cisa-profile.yaml"
+      - "docs/design/sbom-mark-core/conformance/cisa-profile.md"
+      - "docs/verification/sbom-mark-core/conformance/cisa-profile.md"
+      - "src/DemaConsulting.SbomMark/Conformance/CisaProfile.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/CisaProfileTests.cs"
+
+  - id: SbomMarkCore-Conformance-BsiProfile
+    title: Review that SbomMarkCore Conformance BsiProfile Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/conformance.md
+      - docs/reqstream/sbom-mark-core/conformance.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/conformance/bsi-profile.yaml"
+      - "docs/design/sbom-mark-core/conformance/bsi-profile.md"
+      - "docs/verification/sbom-mark-core/conformance/bsi-profile.md"
+      - "src/DemaConsulting.SbomMark/Conformance/BsiProfile.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/BsiProfileTests.cs"
+
+  - id: SbomMarkCore-Conformance-LicensePolicy
+    title: Review that SbomMarkCore Conformance LicensePolicy Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/conformance.md
+      - docs/reqstream/sbom-mark-core/conformance.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/conformance/license-policy.yaml"
+      - "docs/design/sbom-mark-core/conformance/license-policy.md"
+      - "docs/verification/sbom-mark-core/conformance/license-policy.md"
+      - "src/DemaConsulting.SbomMark/Conformance/LicensePolicy.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/LicensePolicyTests.cs"
 
   - id: SbomMarkCore-Reporting
     title: Review that SbomMarkCore Reporting Satisfies Subsystem Requirements
@@ -820,6 +896,20 @@ reviews:
       - "src/**/Commands/ReportCommand.cs"
       - "test/**/Commands/ReportCommandTests.cs"
 
+  - id: SbomMarkTool-Commands-CheckCommand
+    title: Review that SbomMarkTool Commands CheckCommand Implementation is Correct
+    context:
+      - docs/design/sbom-mark-tool.md
+      - docs/reqstream/sbom-mark-tool.yaml
+      - docs/design/sbom-mark-tool/commands.md
+      - docs/reqstream/sbom-mark-tool/commands.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-tool/commands/check-command.yaml"
+      - "docs/design/sbom-mark-tool/commands/check-command.md"
+      - "docs/verification/sbom-mark-tool/commands/check-command.md"
+      - "src/**/Commands/CheckCommand.cs"
+      - "test/**/Commands/CheckCommandTests.cs"
+      - "test/**/Commands/CheckFixtures.cs"
   # SbomMarkTool - SelfTest
   - id: SbomMarkTool-SelfTest
     title: Review that SbomMarkTool SelfTest Satisfies Subsystem Requirements

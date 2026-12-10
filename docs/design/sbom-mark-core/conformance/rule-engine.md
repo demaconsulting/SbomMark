@@ -1,0 +1,77 @@
+### RuleEngine
+
+![Conformance Structure](ConformanceView.svg)
+
+#### Purpose
+
+`RuleEngine` evaluates conformance profiles over a model and aggregates the findings into one diagnostic per failed
+rule. Its single responsibility is to turn rules into diagnostics: it knows the profile names, picks the rules of each
+profile, runs them, and formats the result, but it holds no rule of its own. `ConformanceRule`, the class that carries
+one rule (its code, its clause and the function that finds the failing elements), is part of the unit, with the text
+helpers `RuleText` that the profiles share.
+
+#### Data Model
+
+**ConformanceRule** (internal, immutable, thread-safe):
+
+- `Code`: `string` — the catalog code of the rule.
+- `Clause`: `string` — the clause of the specification behind the rule.
+- `DocumentLevel`: `bool` — whether the rule is about the document as a whole. Such a rule returns at most one entry,
+  which is empty or a short detail.
+- `Evaluate(SbomModel)`: `IReadOnlyList<string>` — the names of the failing components, or the one detail.
+
+`ForComponents` creates a rule from a predicate over a component, and `ForDocument` creates a rule from a function that
+returns null when the document passes. A component is named by its name, or by its key when the name is empty.
+
+**RuleEngine** (internal static, thread-safe):
+
+- `ProfileNames`: `ntia-2021`, `cisa-2025` and `bsi-tr-03183-2`.
+- `GenerationExamples`: 5, the number of names in a generation-time diagnostic.
+
+#### Key Methods
+
+**NormalizeProfiles**: Validates profile names.
+
+- *Parameters*: `IEnumerable<string> profiles`.
+- *Returns*: the distinct names in lowercase, in the order given.
+- *Preconditions*: None.
+- *Postconditions*: Every returned name is a known profile.
+
+**Evaluate**: Evaluates profiles over a model.
+
+- *Parameters*: `SbomModel model`, `IEnumerable<string> profiles`, `int maxExamples`.
+- *Returns*: one diagnostic per failed rule, ordered by code.
+- *Preconditions*: The model and the names are not null.
+- *Postconditions*: The model is not modified.
+
+For each normalized profile the engine takes the rules of the profile (the BSI rules of a model from SPDX are only the
+format rule) and evaluates each over the model; a rule with failures becomes one diagnostic through `Aggregate`.
+
+**EvaluateForGeneration**: Calls `Evaluate` with `GenerationExamples`; it is the hook that the generation pipeline
+calls once the model is complete.
+
+**Aggregate**: Creates the diagnostic of one rule or code.
+
+- *Parameters*: the code, the clause, whether the rule is about the document, the failures and `maxExamples`.
+- *Returns*: the diagnostic, made by `DiagnosticCatalog.Create` with the clause.
+
+A document-level failure gives the title of the code, with the detail when there is one. A component rule gives the
+title with `{count} affected ({names})`: the count is the number of failing components, the names are the distinct
+names in order of first occurrence, up to `maxExamples`, followed by `, and {n} more` for the rest.
+
+#### Error Handling
+
+An unknown or empty profile name throws `SbomException` with SBM7306, which names the name and the known profiles.
+Null arguments throw `ArgumentNullException`. The engine does not catch exceptions of the rules.
+
+#### Dependencies
+
+- **NtiaProfile**, **CisaProfile** and **BsiProfile** — the rules of each profile.
+- **SbomDiagnostic** — `DiagnosticCatalog` for the severity, the title and the exception.
+- **Model** — `SbomModel` and its components.
+
+#### Callers
+
+- **SbomDocument** — `Check` calls `NormalizeProfiles` and `Evaluate`.
+- **LicensePolicy** — calls `Aggregate` for its findings.
+- **Generation** (planned) — calls `EvaluateForGeneration` at the end of the pipeline.

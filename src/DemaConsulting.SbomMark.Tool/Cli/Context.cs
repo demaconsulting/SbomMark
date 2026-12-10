@@ -333,7 +333,10 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal) { "--random-identity", "--conclude-from-declared" }),
                 ["report"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--output", "--title", "--group", "--dependencies" },
-                    new HashSet<string>(StringComparer.Ordinal) { "--notices", "--third-party-only", "--build-dependencies" })
+                    new HashSet<string>(StringComparer.Ordinal) { "--notices", "--third-party-only", "--build-dependencies" }),
+                ["check"] = (
+                    new HashSet<string>(StringComparer.Ordinal) { "--profile", "--policy", "--report", "--fail-on" },
+                    new HashSet<string>(StringComparer.Ordinal))
             };
 
         /// <summary>
@@ -553,14 +556,14 @@ internal sealed class Context : IDisposable
         {
             if (Command != null && !arg.StartsWith('-'))
             {
-                // The first word is the command itself; the report command takes its input after it
+                // The first word is the command itself; the report and check commands take their input after it
                 if (!_commandConsumed)
                 {
                     _commandConsumed = true;
                     return index;
                 }
 
-                if (Command == "report")
+                if (Command is "report" or "check")
                 {
                     Arguments.Add(arg);
                     return index;
@@ -721,16 +724,7 @@ internal sealed class Context : IDisposable
     {
         ArgumentNullException.ThrowIfNull(diagnostic);
 
-        var severity = diagnostic.Severity switch
-        {
-            SbomSeverity.Error => "error",
-            SbomSeverity.Warning => "warning",
-            _ => "info"
-        };
-        var message = diagnostic.Location == null
-            ? diagnostic.Message
-            : $"{diagnostic.Message} ({diagnostic.Location})";
-        var line = $"{severity} {diagnostic.Code}: {message}";
+        var line = FormatDiagnostic(diagnostic);
         if (MsbuildDiagnostics)
         {
             line = $"{DiagnosticOrigin} : {line}";
@@ -756,6 +750,31 @@ internal sealed class Context : IDisposable
         }
     }
 
+    /// <summary>
+    ///     Formats a diagnostic as <c>severity CODE: message</c>, then <c> (location)</c> when it has a location and
+    ///     <c> [clause]</c> when it has a clause of a specification.
+    /// </summary>
+    /// <param name="diagnostic">The diagnostic.</param>
+    /// <returns>The line, without the MSBuild origin.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="diagnostic"/> is null.</exception>
+    public static string FormatDiagnostic(SbomDiagnostic diagnostic)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostic);
+
+        var severity = diagnostic.Severity switch
+        {
+            SbomSeverity.Error => "error",
+            SbomSeverity.Warning => "warning",
+            _ => "info"
+        };
+        var line = $"{severity} {diagnostic.Code}: {diagnostic.Message}";
+        if (diagnostic.Location != null)
+        {
+            line += $" ({diagnostic.Location})";
+        }
+
+        return diagnostic.Clause == null ? line : $"{line} [{diagnostic.Clause}]";
+    }
     /// <summary>
     ///     Writes the diagnostics of a failed SBOM operation, or its message when it carries none.
     /// </summary>

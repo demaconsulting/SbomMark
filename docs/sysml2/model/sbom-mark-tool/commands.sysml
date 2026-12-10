@@ -1,10 +1,11 @@
 package SbomMarkTool_CommandsSubsystem {
     public import SbomMarkTool_GenerateCommand::*;
     public import SbomMarkTool_ReportCommand::*;
+    public import SbomMarkTool_CheckCommand::*;
     private import SoftwareItemMetadata::*;
 
     part def CommandsSubsystem {
-        doc /* The SBOM commands of the tool: generate and report, each a thin caller of the public API of SbomMarkCore. Planned units, documented in the subsystem design until implemented: CheckCommand, VerifyCommand, ExtractCommand. */
+        doc /* The SBOM commands of the tool: generate, check and report, each a thin caller of the public API of SbomMarkCore. Planned units, documented in the subsystem design until implemented: VerifyCommand, ExtractCommand. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/Commands/CommandsSubsystemTests.cs");
@@ -15,5 +16,6 @@ package SbomMarkTool_CommandsSubsystem {
 
         part generateCommand : GenerateCommand;
         part reportCommand : ReportCommand;
+        part checkCommand : CheckCommand;
     }
 }

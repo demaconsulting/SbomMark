@@ -10,12 +10,14 @@ package SbomMarkCore_SbomDocument {
     private import SbomMarkCore_SbomIdentity::*;
     private import SbomMarkCore_SbomModel::*;
     private import SbomMarkCore_DecorationEngine::*;
+    private import SbomMarkCore_RuleEngine::*;
+    private import SbomMarkCore_LicensePolicy::*;
 
     part def SbomDocument {
-        doc /* The public SBOM document: loads CycloneDX or SPDX detected from the content, exposes the read-only view, saves either format with coded diagnostics, and applies a decoration. */
+        doc /* The public SBOM document: loads CycloneDX or SPDX detected from the content, exposes the read-only view, saves either format with coded diagnostics, applies a decoration, and checks the document against conformance profiles and a license policy. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Api/SbomDocument.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Api/SbomDocument.cs", "src/DemaConsulting.SbomMark/Api/SbomCheckOptions.cs");
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Api/SbomDocumentTests.cs");
             designFiles = ("docs/design/sbom-mark-core/api/sbom-document.md");
             verificationFiles = ("docs/verification/sbom-mark-core/api/sbom-document.md");
@@ -42,4 +44,8 @@ package SbomMarkCore_SbomDocument {
 
     // Argument guards on netstandard2.0
     dependency SbomDocument to Polyfill;
+
+    // Check: evaluates the profiles and the license policy
+    dependency SbomDocument to RuleEngine;
+    dependency SbomDocument to LicensePolicy;
 }

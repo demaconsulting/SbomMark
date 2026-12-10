@@ -20,6 +20,7 @@
 
 
 using System.Text.Json;
+using DemaConsulting.SbomMark.Conformance;
 using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
@@ -321,6 +322,51 @@ public sealed class SbomDocument
         catch (Exception ex) when (ex is not SbomException)
         {
             throw DiagnosticCatalog.Exception("SBM9001", ex.Message, decoration.SourceName, ex);
+        }
+    }
+
+    /// <summary>
+    ///     Checks the document against conformance profiles and a license policy.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Each profile is a set of rules from a published minimum-elements specification, and each failed rule
+    ///         gives one finding with the rule's code (SBM70xx NTIA 2021, SBM71xx CISA 2025 draft, SBM72xx BSI
+    ///         TR-03183-2), a message with the number of affected components and their names, and the clause of the
+    ///         specification in <see cref="SbomDiagnostic.Clause"/>. The BSI profile applies to CycloneDX only: an
+    ///         SPDX 2.x document gets SBM7210, because the guideline requires SPDX 3.0.1 or later. The license
+    ///         policy gives SBM73xx findings. A document that passes everything returns an empty list. The document is
+    ///         not modified.
+    ///     </para>
+    /// </remarks>
+    /// <param name="options">The profiles and the license policy file.</param>
+    /// <returns>The findings, ordered by code.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM7306 when a profile name is not known, SBM7305 when the license policy file is missing or
+    ///     invalid, and SBM9001 on an internal error.
+    /// </exception>
+    public IReadOnlyList<SbomDiagnostic> Check(SbomCheckOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        try
+        {
+            // Validate the names and read the policy before any rule runs, so that a bad option fails the whole call
+            var profiles = RuleEngine.NormalizeProfiles(options.Profiles);
+            var policy = options.LicensePolicyPath == null ? null : LicensePolicy.Load(options.LicensePolicyPath);
+
+            var findings = new List<SbomDiagnostic>();
+            findings.AddRange(RuleEngine.Evaluate(_model, profiles, int.MaxValue));
+            if (policy != null)
+            {
+                findings.AddRange(policy.Evaluate(_model, int.MaxValue));
+            }
+
+            return findings.OrderBy(d => d.Code, StringComparer.Ordinal).ToList();
+        }
+        catch (Exception ex) when (ex is not SbomException)
+        {
+            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, null, ex);
         }
     }
 

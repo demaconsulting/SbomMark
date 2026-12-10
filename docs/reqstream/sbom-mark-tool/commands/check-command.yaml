@@ -1,0 +1,41 @@
+---
+# Software Unit Requirements for the CheckCommand Unit
+#
+# The CheckCommand class is the check command: it loads an SBOM, calls the check of the core library and reports the
+# findings.
+
+sections:
+  - title: SbomMarkTool Requirements
+    sections:
+      - title: Commands Subsystem Requirements
+        sections:
+          - title: CheckCommand Unit Requirements
+            requirements:
+              - id: SbomMarkTool-CheckCommand-Check
+                title: >-
+                  The CheckCommand class shall load an SBOM file, or the CycloneDX SBOM embedded in a package, check it
+                  against the profiles and the license policy that the options name (the BSI profile when neither is
+                  named), print one line per finding with its severity, code, message and clause, optionally write the
+                  findings as a Markdown table, and fail with exit code 1 when a finding reaches the severity of
+                  `--fail-on` (`warning` by default).
+                justification: |
+                  A pipeline gate needs the findings for people, a report for documents, and an exit code for the
+                  pipeline (decision D18, see the Design Decisions document).
+                tests:
+                  - CheckCommand_Run_ConformantSbom_NoFindingsExitsZero
+                  - CheckCommand_Run_DeficientSbom_PrintsFindingsWithClausesAndExitsOne
+                  - CheckCommand_Run_FailOnError_WarningsPassErrorsFail
+                  - CheckCommand_Run_PolicyOnly_NoDefaultProfile
+                  - CheckCommand_Run_NupkgInput_ChecksEmbeddedCycloneDx
+                  - CheckCommand_Run_ReportOption_WritesMarkdownTable
+                  - CheckCommand_BuildReport_NoProfilesNoPolicyNoFindings_ReportsNone
+
+              - id: SbomMarkTool-CheckCommand-InvalidInput
+                title: >-
+                  The CheckCommand class shall fail with exit code 1 and the reason when the input is missing or not an
+                  SBOM, a profile name is unknown, the policy file is invalid, or `--fail-on` is not `error` or
+                  `warning`.
+                justification: |
+                  A check that cannot run must never look like a check that passed.
+                tests:
+                  - CheckCommand_Run_InvalidInputOrOptions_ExitsOneWithMessage

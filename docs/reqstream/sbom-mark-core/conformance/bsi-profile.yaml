@@ -1,0 +1,44 @@
+---
+# Software Unit Requirements for the BsiProfile Unit
+#
+# The BsiProfile class holds the rules of the BSI TR-03183-2 v2.1.0 profile.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Conformance Subsystem Requirements
+        sections:
+          - title: BsiProfile Unit Requirements
+            requirements:
+              - id: SbomMarkCore-BsiProfile-Rules
+                title: >-
+                  The BsiProfile class shall report the missing or misplaced BSI TR-03183-2 v2.1.0 data of a CycloneDX
+                  document as SBM7201 to SBM7209 and SBM7211 to SBM7213, each citing its clause of the guideline:
+                  the SBOM creator and timestamp, the component creator, name, version, file name, completeness,
+                  distribution license, SHA-512 of the deployable form, the executable, archive and structured
+                  properties, vulnerability data, the source URI and the deployable URI.
+                justification: |
+                  BSI is the de facto CRA baseline, and the owner decided to flag missing information instead of
+                  inventing it (decision D22, see the Design Decisions document). The clause reference lets a user find
+                  the requirement behind a finding.
+                tests:
+                  - BsiProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule
+                  - BsiProfile_Rule_DeficientSample_CitesClause
+                  - BsiProfile_RoundTrip_ConformantCycloneDx_PassesAllProfiles
+                  - BsiProfile_SubjectWithoutHash_GeneratedExemptLoadedFlagged
+                  - BsiProfile_Container_UnknownContentCompleteness_ReportsSbm7206
+                  - BsiProfile_SourceUri_OnlyWhenHomePageIsSourceHost_Reported
+                  - BsiProfile_LoadedCycloneDx_WithVulnerabilities_ReportsSbm7211
+
+              - id: SbomMarkCore-BsiProfile-Format
+                title: >-
+                  The BsiProfile class shall report an SPDX 2.x document as non-conformant by format (SBM7210) and
+                  evaluate no other BSI rule for it, and shall report a CycloneDX document before version 1.6 as
+                  SBM7210 and evaluate its other rules as for 1.6.
+                justification: |
+                  BSI requires CycloneDX 1.6 or later or SPDX 3.0.1 or later, so an SPDX 2.3 document can never
+                  conform, and the owner decided that it reports exactly that (decision D22, see the Design Decisions
+                  document).
+                tests:
+                  - BsiProfile_Spdx23_ReportsFormatFindingOnly
+                  - BsiProfile_CycloneDxVersion_BeforeOnePointSix_ReportsFormatFinding

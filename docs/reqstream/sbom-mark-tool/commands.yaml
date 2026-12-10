@@ -3,8 +3,8 @@
 #
 # PURPOSE:
 # - Define requirements for the SbomMarkTool Commands subsystem
-# - The Commands subsystem holds the SBOM commands; generate and report are implemented, and check, verify and extract
-#   are added with their implementing pull requests
+# - The Commands subsystem holds the SBOM commands; generate, report and check are implemented, and verify and
+#   extract are added with their implementing pull requests
 # - Subsystem requirements describe the externally visible behavior of each command
 
 sections:
@@ -54,3 +54,18 @@ sections:
             tests:
               - CommandsSubsystem_Generate_MsbuildDiagnostics_PrintsCanonicalFormat
               - CommandsSubsystem_Generate_PlainDiagnostics_PrintsSeverityAndCode
+
+          - id: SbomMarkTool-Commands-Check
+            title: >-
+              The Commands subsystem shall evaluate the requested profiles and the license policy and report the
+              findings, and fail when a finding reaches the severity given by --fail-on.
+            justification: |
+              A pipeline gate needs both the findings for people and an exit code for the pipeline.
+            children:
+              - SbomMarkTool-CheckCommand-Check
+              - SbomMarkTool-CheckCommand-InvalidInput
+              - SbomMarkTool-Context-CommandOptions
+            tests:
+              - CommandsSubsystem_Check_FailOnWarning_ExitsOne
+              - CommandsSubsystem_Check_ProfilesAndPolicy_ReportedTogether
+              - CommandsSubsystem_UnknownCommandOrOption_ExitsOne

@@ -34,6 +34,7 @@ combinations. Temporary files and directories are created and cleaned up within 
 - The `help` command lists the topics with exit code 0, and exits with code 2 for an unknown
   topic.
 - Every command example in the help cards gives the exit code and output that its card states.
+- The `check` command exits with 1 on the findings of a deficient SBOM and with 0 on a conformant one.
 
 ## Test Scenarios
 
@@ -167,3 +168,8 @@ with a blank; both SBOM files are written there. This scenario is tested by
 
 **SbomMarkTool_Validate_AllTestsPass**: `--validate` exits with code 0, reports `Failed: 0` and shows the generation,
 determinism and report tests as passed. This scenario is tested by `SbomMarkTool_Validate_AllTestsPass`.
+
+**SbomMarkTool_Check_BsiFailing_ExitsOne**: A deficient CycloneDX file and a conformant one are written to a scratch
+folder and checked against the BSI profile with the built tool; the deficient one exits with 1 and prints SBM7201 with
+the guideline clause, and the conformant one exits with 0 and prints `No findings.`. This scenario is tested by
+`SbomMarkTool_Check_BsiFailing_ExitsOne`.

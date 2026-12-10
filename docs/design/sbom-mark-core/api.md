@@ -235,10 +235,10 @@ The rules for the public API:
 - **NupkgSbom**: the static package operations. `Embed` writes both SBOMs, and optionally the notices, atomically;
   `ReadEmbedded`, `Verify` and `Extract` read, check and extract the embedded SBOMs. All forward to Packaging.
 - **SbomDiagnostic and SbomException** (implemented in PR 3; see *SbomDiagnostic Design*): the coded finding (`Code`,
-  `Severity`, `Message`, `Location`) and the exception that carries a list of findings. The catalog below defines the
-  codes. The internal `DiagnosticCatalog` creates the findings with their fixed severity, and the internal
-  `DiagnosticList` aggregates repeated findings (one finding per code and subject, with a count and up to five
-  names); conformance findings will be aggregated the same way.
+  `Severity`, `Message`, `Location`, and the `Clause` of a conformance finding) and the exception that carries a list of
+  findings. The catalog below defines the codes. The internal `DiagnosticCatalog` creates the findings with their fixed
+  severity, and the internal `DiagnosticList` aggregates repeated findings (one finding per code and subject, with a
+  count and up to five names); conformance findings will be aggregated the same way.
 
 #### Collaboration
 
@@ -351,8 +351,12 @@ The conformance codes (7xxx, severity per rule):
   creator email or URL; 7204 name and version; 7205 filename; 7206 dependency and containment completeness; 7207
   distribution (concluded) license; 7208 SHA-512 of the deployable component; 7209 executable, archive and structured;
   7210 format or version not accepted (SPDX 2.x, CycloneDX before 1.6); 7211 vulnerability data present (MUST NOT);
-  7212 source URI (if it exists); 7213 deployable URI (if it exists). Clause references are added in PR 8.
-- **SBM73xx**: license policy.
+  7212 source URI (if it exists); 7213 deployable URI (if it exists). The diagnostics cite the clause of the
+  guideline (PR 8).
+- **SBM73xx** (PR 8), license policy: 7301 (error) denied license; 7302 (error) license not on the allow list; 7303
+  (error) and 7304 (warning) no license assertion, as the policy's `noassertion` setting says; 7305 (error) the policy
+  file is missing or invalid; 7306 (error) the profile name is not known. Every rule finding of the SBM70xx to SBM72xx
+  ranges is a warning.
 
 The internal code (9xxx):
 

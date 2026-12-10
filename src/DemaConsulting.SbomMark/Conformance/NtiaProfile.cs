@@ -1,0 +1,114 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Conformance;
+
+/// <summary>
+///     The NTIA 2021 minimum elements profile (<c>ntia-2021</c>): SBOM codes SBM7001 to SBM7008.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The rules follow "The Minimum Elements For a Software Bill of Materials" (NTIA, July 2021): the seven data
+///         fields (supplier name, component name, version, other unique identifiers, dependency relationship, author
+///         of SBOM data, timestamp) and the known unknowns of the dependency relationship. Files carry the version
+///         and supplier of their container, so only components are examined.
+///     </para>
+///     <para>
+///         Interpretations (the model keeps an absent completeness statement and an <c>unknown</c> one as the same
+///         state): the dependency-relationship rule (SBM7005) flags a component that no relationship includes, except
+///         the subject; the known-unknowns rule (SBM7008) flags a component that lists no dependency and does not
+///         state that its dependencies are complete (known empty) or incomplete. Stateless and thread-safe.
+///     </para>
+/// </remarks>
+internal static class NtiaProfile
+{
+    /// <summary>
+    ///     Gets the rules of the profile, in code order.
+    /// </summary>
+    public static IReadOnlyList<ConformanceRule> Rules { get; } =
+    [
+        ConformanceRule.ForComponents(
+            "SBM7001",
+            "NTIA 2021, Data Fields: Supplier Name",
+            (_, component) => component.Supplier == null || RuleText.IsBlank(component.Supplier.Name)),
+        ConformanceRule.ForComponents(
+            "SBM7002",
+            "NTIA 2021, Data Fields: Component Name",
+            (_, component) => RuleText.IsBlank(component.Name)),
+        ConformanceRule.ForComponents(
+            "SBM7003",
+            "NTIA 2021, Data Fields: Version of the Component",
+            (_, component) => RuleText.IsBlank(component.Version)),
+        ConformanceRule.ForComponents(
+            "SBM7004",
+            "NTIA 2021, Data Fields: Other Unique Identifiers",
+            (_, component) => RuleText.IsBlank(component.Purl) && RuleText.IsBlank(component.Cpe)),
+        ConformanceRule.ForComponents(
+            "SBM7005",
+            "NTIA 2021, Data Fields: Dependency Relationship",
+            (model, component) => !ReferenceEquals(component, model.Subject) && !IsIncluded(model, component)),
+        ConformanceRule.ForDocument(
+            "SBM7006",
+            "NTIA 2021, Data Fields: Author of SBOM Data",
+            model => model.Creation.Organizations.Count == 0 && model.Creation.Persons.Count == 0 ? string.Empty : null),
+        ConformanceRule.ForDocument(
+            "SBM7007",
+            "NTIA 2021, Data Fields: Timestamp",
+            model => model.Timestamp == null ? string.Empty : null),
+        ConformanceRule.ForComponents(
+            "SBM7008",
+            "NTIA 2021, Data Fields: Dependency Relationship (known unknowns)",
+            (model, component) => component.DependencyCompleteness == Completeness.Unknown &&
+                                  !model.Relationships.Any(r => r.Kind == RelationshipKind.DependsOn && r.From == component.Key)),
+    ];
+
+    /// <summary>
+    ///     Checks whether any relationship includes a component, as a dependency or as contained content.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="component">The component.</param>
+    /// <returns>True when a relationship from another element reaches the component.</returns>
+    private static bool IsIncluded(SbomModel model, Component component) =>
+        model.Relationships.Any(r => r.To == component.Key && r.From != component.Key);
+}
+
+/// <summary>
+///     Text helpers shared by the rules.
+/// </summary>
+internal static class RuleText
+{
+    /// <summary>
+    ///     Checks whether a text is null, empty or white space.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>True when the text has no content.</returns>
+    public static bool IsBlank(string? text) => string.IsNullOrWhiteSpace(text);
+
+    /// <summary>
+    ///     Checks whether a party has an email address or a URL.
+    /// </summary>
+    /// <param name="party">The party, or null.</param>
+    /// <returns>True when the party has a contact an SBOM consumer can use.</returns>
+    public static bool HasContact(Party? party) =>
+        party != null && (!IsBlank(party.Email) || !IsBlank(party.Url));
+}

@@ -33,13 +33,13 @@ supplied via `--depth`.
 **MsbuildDiagnostics**: `bool` — `true` when `--msbuild-diagnostics` was present; diagnostics are
 then written in the MSBuild canonical format.
 
-**Command**: `string?` — The command (`generate` or `report`), or `null` when the arguments name none.
+**Command**: `string?` — The command (`generate`, `report` or `check`), or `null` when the arguments name none.
 The command is the first argument that is neither an option nor the value of a global option
 (`--log`, `--results`, `--result`, `--depth`); any other word is an `ArgumentException`
 ("Unknown command '{word}'").
 
-**Arguments**: `IReadOnlyList<string>` — The positional arguments after the command; only `report` takes one
-(its input).
+**Arguments**: `IReadOnlyList<string>` — The positional arguments after the command; `report` and `check` take one
+(their input).
 
 **_optionValues**: dictionary of option name to the values given, in order, and **_flags**: the set of
 options given without a value. They hold the options of the command, which the parser accepts only for the
@@ -102,7 +102,7 @@ generated documents.
   standard error.
 - *Returns*: `void`.
 - *Postconditions*: The line is `{severity} {code}: {message}`, with `({location})` after the message when
-  there is one, and the severity is `error`, `warning` or `info`. With `--msbuild-diagnostics` the line starts
+  there is one and `[{clause}]` after that for a conformance finding, and the severity is `error`, `warning` or `info`. With `--msbuild-diagnostics` the line starts
   with `SbomMark : `, the MSBuild canonical form that MSBuild logs as an error or a warning with its code (an
   `info` line as a message). An error goes through `WriteError`, so `ExitCode` becomes 1; a warning or
   information line goes to standard output, or to standard error when `useErrorStream` is set, and does not
@@ -110,6 +110,8 @@ generated documents.
 
 **WriteFailure**: Writes the diagnostics of a `SbomException`, or its message when it carries none, so that
 `ExitCode` becomes 1.
+
+**FormatDiagnostic** (static): Formats a diagnostic as `severity CODE: message`, then ` (location)` when it has a location and ` [clause]` when it has a clause, without the MSBuild origin.
 
 **Dispose**: Disposes the log file writer.
 
@@ -138,6 +140,11 @@ exceptions propagate to `Program.Main`.
 `WriteLine`, `WriteText`, `WriteDiagnostic` and `WriteError` do not throw; they write to whichever output
 channels are available.
 
+The parser also throws `ArgumentException` for a first word that is not a known command ("Unknown command '{word}'"),
+for an option of a command before the command word or for another command ("Unsupported argument '{arg}'"), and for a
+command option without its value ("{option} requires a value"). The command decides which options are valid, so the
+command is found before any option is parsed.
+
 `Dispose` does not throw; any disposal errors are silently ignored.
 
 #### Dependencies
@@ -149,6 +156,8 @@ channels are available.
 #### Callers
 
 - **Program** — creates `Context` via `Context.Create` and calls `WriteLine` and `WriteError`.
+- **CheckCommand** — reads the command, its input and options, and calls `WriteLine`, `WriteError`, `WriteDiagnostic`
+  and `FormatDiagnostic`.
 - **Validation** — receives `Context` from `Program` and calls `WriteLine` and `WriteError`.
 - **GenerateCommand** and **ReportCommand** — read the command's options and positional arguments, and call
   `WriteLine`, `WriteText`, `WriteDiagnostic` and `WriteFailure`.

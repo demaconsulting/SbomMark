@@ -4,7 +4,7 @@
 
 The `Commands` subsystem is verified by integration tests defined in `CommandsSubsystemTests.cs`. Each test runs
 `Program.Main` in the test process with the console output captured, so the arguments go through `Context.Create`
-and `Program.Run` to `GenerateCommand` and `ReportCommand`, the real SbomMarkCore library and the file system; no
+and `Program.Run` to `GenerateCommand`, `ReportCommand` and `CheckCommand`, the real SbomMarkCore library (the check command runs on sample SBOM files that `CheckFixtures` writes) and the file system; no
 mocking is applied at any level. The tests build a small package fixture (a `.nupkg` with a nuspec and an assembly,
 a `project.assets.json` with a direct and a transitive dependency, and the package folders of both) in a temporary
 folder, so no input file needs to be maintained.
@@ -22,6 +22,11 @@ collection.
 - Diagnostics are written with their severity and code, in the MSBuild canonical format when requested, and an
   error diagnostic gives exit code 1.
 - An unknown command is an error with exit code 1.
+
+- The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
+  findings printed.
+- The profiles and the license policy are evaluated in one run, and each finding is printed with its code.
+- An unknown command and an option of another command are errors with exit code 1.
 
 ### Test Scenarios
 
@@ -52,3 +57,16 @@ option as `warning SBM3010: ...`, without the origin. This scenario is tested by
 **CommandsSubsystem_UnknownCommand_Provided_ReturnsError**: the word `deploy` is given as a command; standard
 error has `Error: Unknown command 'deploy'` and the exit code is 1. This scenario is tested by
 `CommandsSubsystem_UnknownCommand_Provided_ReturnsError`.
+
+
+**CommandsSubsystem_Check_FailOnWarning_ExitsOne**: A deficient SBOM, whose findings are warnings, is checked with
+`--fail-on warning` and with `--fail-on error`; the first exits with 1, the second with 0, and the printed findings are
+the same. This scenario is tested by `CommandsSubsystem_Check_FailOnWarning_ExitsOne`.
+
+**CommandsSubsystem_Check_ProfilesAndPolicy_ReportedTogether**: An SBOM with a GPL dependency is checked against the
+NTIA profile and a policy that denies GPL-3.0-only; the output has the error SBM7301, no SBM72xx line, and the run exits
+with 1. This scenario is tested by `CommandsSubsystem_Check_ProfilesAndPolicy_ReportedTogether`.
+
+**CommandsSubsystem_UnknownCommandOrOption_ExitsOne**: The command `transmogrify` and `check` with the option `--nupkg`
+each exit with 1 and report `Unknown command 'transmogrify'` and `Unsupported argument '--nupkg'`. This scenario is
+tested by `CommandsSubsystem_UnknownCommandOrOption_ExitsOne`.

@@ -567,3 +567,28 @@ sections:
         tests:
           - SbomMarkCore_Notices_Golden_NoVersions
           - SbomMarkCore_Notices_BundledTransitive_Covered
+
+      # ---- Conformance ----
+
+      - id: SbomMarkCore-System-CheckProfiles
+        title: >-
+          The library shall check an SBOM against the named profiles `ntia-2021`, `cisa-2025` and `bsi-tr-03183-2`,
+          and against a license allow/deny policy, returning findings with a stable code, severity and message. The
+          BSI profile shall report SPDX 2.x input as non-conformant by format.
+        tags: [system]
+        justification: |
+          Callers gate builds on the NTIA, CISA and BSI minimum elements and on license policy, and stable finding
+          codes let them suppress or escalate individual findings. SPDX 2.x cannot satisfy BSI TR-03183-2. The BSI
+          profile is fixed by an owner decision (decision D22, see the Design Decisions document). The findings that
+          the generation pipeline reports as build warnings (the BSI conformance at generation requirement) arrive
+          with the generation hook, after the Generation subsystem.
+        children:
+          - SbomMarkCore-SbomDocument-Check
+          - SbomMarkCore-Conformance-NtiaCisaRules
+          - SbomMarkCore-Conformance-LicensePolicy
+          - SbomMarkCore-Conformance-BsiRules
+          - SbomMarkCore-Conformance-Aggregation
+        tests:
+          - SbomMarkCore_Check_BsiOnSpdx23_FormatFinding
+          - SbomMarkCore_Check_NtiaMissingSupplier_Finding
+          - SbomMarkCore_Check_DeniedLicense_Error

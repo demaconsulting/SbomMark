@@ -7,37 +7,41 @@
 The `Conformance` subsystem checks an SBOM against a conformance profile and against a license policy. A profile is a
 named set of rules from a published minimum-elements specification: `ntia-2021`, `cisa-2025` (the CISA 2025 draft; the
 name changes if the final differs) and `bsi-tr-03183-2` (BSI TR-03183-2 v2.1.0, the de facto baseline for the EU Cyber
-Resilience Act). Each rule has a diagnostic code, so that a user can find the requirement behind a finding.
+Resilience Act). Each rule has a diagnostic code and cites the clause of its specification, so that a user can find the
+requirement behind a finding.
 
 The subsystem is used in two places: the `check` command and `SbomDocument.Check`, which evaluate any documents the
 caller supplies, and the end of the generation pipeline, which evaluates the profiles named in the generation options
-and reports the findings as build warnings. Both use the same rules [D22].
+and reports the findings as build warnings. Both use the same rules [D22]. `SbomDocument.Check` and the `check` command
+are implemented (PR 8). The generation-time call, `RuleEngine.EvaluateForGeneration`, is implemented and tested, and
+the generation pipeline calls it when the Generation subsystem arrives (PR 5); until then no generated document is
+evaluated at build time, and the MSBuild warnings of conformance findings are not yet produced.
 
-The subsystem is planned to hold these units: `RuleEngine`, the three profiles (NTIA, CISA and BSI) and
-`LicensePolicy`. They are documented under *Units* below until the implementing pull request (PR 8) adds a design file
-per unit. `Conformance` is one of the two subsystems that reference YamlDotNet (the other is *Decoration*), for the
-license policy file.
+The subsystem holds these units: `RuleEngine`, the three profiles (`NtiaProfile`, `CisaProfile` and `BsiProfile`) and
+`LicensePolicy`. `Conformance` is one of the two subsystems that reference YamlDotNet (the other is *Decoration*), for
+the license policy file.
 
 ### Interfaces
 
 **SbomDocument.Check**: Evaluates profiles and a license policy over a document.
 
-- *Type*: In-process .NET instance method of the public API (PR 8).
+- *Type*: In-process .NET instance method of the public API.
 - *Role*: Provider.
-- *Contract*: Accepts an `SbomCheckOptions` with `Profiles` (a list of profile names) and `LicensePolicyPath`, and
-  returns the diagnostics of the failed rules. It backs `sbommark check <sbom|nupkg> [--profile ...] [--policy <file>]
-  [--report <md>] [--fail-on error|warning]`.
-- *Constraints*: Does not modify the document. An unknown profile name is an error. Whether a finding is an error or a
-  warning in `check` output, and how `--fail-on` maps to the exit code, is designed in PR 8; at generation, the
-  findings are warnings.
+- *Contract*: Accepts an `SbomCheckOptions` with `Profiles` (a list of profile names, matched in any letter case) and
+  `LicensePolicyPath`, and returns one diagnostic per failed rule, ordered by code. It backs
+  `sbommark check <sbom|nupkg> [--profile ...] [--policy <file>] [--report <md>] [--fail-on error|warning]`.
+- *Constraints*: Does not modify the document. An unknown profile name is SBM7306 and an invalid or missing policy file
+  is SBM7305, both errors that the call throws as an `SbomException`. A check lists every failing component by name.
+  Every rule finding has the fixed severity *warning* and the license policy findings that a policy forbids are
+  *errors* (see *Severities*); how `--fail-on` maps to the exit code is designed in the *Commands* subsystem.
 
 **Generation-time conformance**: The call that the generation pipeline makes.
 
-- *Type*: In-process internal .NET call.
+- *Type*: In-process internal .NET call (`RuleEngine.EvaluateForGeneration`).
 - *Role*: Provider.
 - *Contract*: Evaluates the profiles of `SbomGenerationOptions.ConformanceProfiles` (default `bsi-tr-03183-2`; the
-  MSBuild property `SbomMarkConformance` takes a `;`-separated list or `none`) and returns the aggregated findings
-  as warnings.
+  MSBuild property `SbomMarkConformance` takes a `;`-separated list or `none`) over the model and returns the aggregated
+  findings, which are warnings.
 - *Constraints*: See *Aggregation*.
 
 **Diagnostic codes**: Each rule reports a code from its profile's range. The Api subsystem's Diagnostic Catalog holds
@@ -46,31 +50,40 @@ the complete catalog.
 - SBM7001 to SBM7008: NTIA 2021.
 - SBM7101 to SBM7104: CISA 2025.
 - SBM7201 to SBM7213: BSI TR-03183-2.
-- SBM73xx: license policy; the codes are fixed in PR 8.
+- SBM7301 to SBM7306: license policy and options (see *License policy*).
 
 ### Design
 
 #### Rule evaluation
 
-`RuleEngine` evaluates a profile as a list of rules. A rule examines a document and returns the components or
-elements that fail it. The engine evaluates the **model plus the CycloneDX projection**, which is the field placement
-that the CycloneDX writer would produce. The BSI rules therefore check what is actually written, for example the
-`bsi:component:*` properties, the distribution reference and the compositions. A generated document has no source
-format, so the projection is computed from the model; a loaded CycloneDX document is evaluated from its model, in
-the same way.
+`RuleEngine` evaluates a profile as a list of rules. A rule (`ConformanceRule`) examines the model and returns the
+components or elements that fail it. The engine evaluates the **model**, whose fields map one to one to the CycloneDX
+field placement that the CycloneDX writer produces. The BSI rules therefore check what is actually written, for example
+the `bsi:component:*` properties, the distribution reference and the compositions. A generated document has no source
+format, and a loaded CycloneDX document is evaluated from its model in the same way; a test saves a conformant document
+as CycloneDX, loads it and checks that it passes every profile, which pins the correspondence.
 
 A profile that applies to CycloneDX only reports a format finding for input in another format (see *BSI profile*).
-Every rule documents its clause reference in the specification. Interpretations of the specification are flagged in
-the rule documentation.
+Every rule carries the clause of its specification. Interpretations of a specification are flagged in the rule
+documentation of the profile.
+
+#### Severities
+
+The catalog fixes one severity per code (D13). Every rule finding is a *warning*, because generation reports them as
+warnings (D22) and a consumer escalates them with `WarningsAsErrors` or `--fail-on warning`. The license policy
+findings that a policy can forbid are *errors*: SBM7301 (denied license), SBM7302 (license not on the allow list) and
+SBM7303 (a license of NOASSERTION that the policy treats as an error). SBM7304 is the same finding as a warning, so the
+`noassertion` setting of the policy chooses between two codes. SBM7305 (the policy file) and SBM7306 (the profile name)
+are errors of the options that make the check impossible.
 
 #### Aggregation
 
-At generation, one diagnostic is reported per failed rule, with the count of the failing elements and up to five
-component names, so that a rule that fails for every component does not flood the build log [D22]. For example:
+One diagnostic is reported per failed rule, with the number of failing elements and their names, so that a rule that
+fails for every component does not flood the build log [D22]. At generation the diagnostic names up to five components
+and counts the rest; a check names every component, because the user needs the list to fix them. For example:
 
 ```text
-SBM7207: 14 components have no distribution (concluded) license: YamlDotNet, … — set SbomMarkConcludeFromDeclared or
-decorate
+SBM7207: Components have no distribution (concluded) license: 14 affected (YamlDotNet, …, and 9 more)
 ```
 
 Users can escalate the warnings with `WarningsAsErrors`. The BSI rules do not flag fields that the generator
@@ -86,47 +99,69 @@ The profile follows the NTIA minimum elements and includes known unknowns:
 - SBM7001: supplier.
 - SBM7002: component name.
 - SBM7003: version.
-- SBM7004: unique identifier.
-- SBM7005: dependency relationship.
+- SBM7004: unique identifier (a package URL or a CPE).
+- SBM7005: dependency relationship (a component that no relationship includes, except the subject).
 - SBM7006: SBOM author.
 - SBM7007: timestamp.
-- SBM7008: known unknowns.
+- SBM7008: known unknowns (a component that lists no dependency and does not state that its dependencies are complete
+  or incomplete).
 
 Files carry the version, supplier and manufacturer of their container, which satisfies checkers that iterate every
-component [D22].
+component [D22]; the rules therefore examine components only.
 
 #### CISA 2025 profile
 
-The CISA 2025 draft adds four rules, and the profile is named `cisa-2025`:
+The CISA 2025 draft adds four rules to the NTIA elements, and the profile is named `cisa-2025`; it holds only the four,
+and a caller that wants the whole draft names `ntia-2021` as well:
 
-- SBM7101: hash.
-- SBM7102: license.
+- SBM7101: hash (of the component or of its distribution reference).
+- SBM7102: license (a declared or concluded license expression; NOASSERTION and NONE are not a license).
 - SBM7103: tool name.
-- SBM7104: generation context (recorded in the creation info; see *Generation Design*).
+- SBM7104: generation context (the lifecycle phase or the context text of the creation information; see *Generation
+  Design*).
 
 #### BSI profile
 
 The BSI TR-03183-2 v2.1.0 profile applies to CycloneDX only. SPDX 2.x input is reported as non-conformant by format
-(SBM7210), because BSI requires SPDX 3.0.1 or later, so an SPDX 2.3 document can never conform [D22]. The rules are:
+(SBM7210), and no other BSI rule is evaluated for it, because BSI requires SPDX 3.0.1 or later, so an SPDX 2.3 document
+can never conform [D22]. A CycloneDX document before 1.6 gets SBM7210 too, and its other rules are evaluated as for 1.6.
+The rules, with their clauses of the guideline, are:
 
-- SBM7201: SBOM creator email or URL.
-- SBM7202: timestamp.
-- SBM7203: component creator email or URL.
-- SBM7204: component name and version.
-- SBM7205: file name.
-- SBM7206: dependency and containment completeness.
-- SBM7207: distribution (concluded) license.
-- SBM7208: SHA-512 of the deployable component.
-- SBM7209: executable, archive and structured properties.
-- SBM7210: format or version not accepted (SPDX 2.x, or CycloneDX before 1.6).
-- SBM7211: vulnerability data present (a MUST NOT).
-- SBM7212: source URI (if it exists).
-- SBM7213: deployable URI (if it exists).
+- SBM7201: SBOM creator email or URL (5.2.1).
+- SBM7202: timestamp (5.2.1).
+- SBM7203: component creator email or URL (5.2.2).
+- SBM7204: component name and version (5.2.2).
+- SBM7205: file name (5.2.2).
+- SBM7206: dependency and containment completeness (5.2.2).
+- SBM7207: distribution (concluded) license (5.2.2).
+- SBM7208: SHA-512 of the deployable component (5.2.2).
+- SBM7209: executable, archive and structured properties (5.2.2).
+- SBM7210: format or version not accepted (4): SPDX 2.x, or CycloneDX before 1.6.
+- SBM7211: vulnerability data present (3.1, a MUST NOT).
+- SBM7212: source URI, if it exists (5.2.4).
+- SBM7213: deployable URI, if it exists (5.2.4).
 
-The clause reference of every rule is added in PR 8, confirmed against the technical guideline when the pull request
-starts. A component with a SHA-512 but without a distribution URL (for a feed other than nuget.org, where no URL can
-be derived offline) is flagged by the deployable-URI rule, and a decoration can supply the URL. Whether file
-components need a distribution URI is an interpretation that PR 8 flags for the owner's review.
+The clause numbers are those of v2.1.0 of 20 August 2025. The publisher refused the download of the guideline while the
+rules were written, so the numbers are confirmed against published summaries of the guideline and are to be re-checked
+against the PDF.
+
+Interpretations, flagged for the owner's review:
+
+1. SBM7206: the guideline requires whether a dependency list is complete to be indicated clearly. The model holds an
+   absent statement and an `unknown` one as the same state, and an unknown statement is not a clear indication, so the
+   rule flags a component whose dependency completeness is unknown, and a container whose content completeness is
+   unknown.
+2. SBM7212: the source URI is required "if it exists". It is taken as existing when the home page of a component is on
+   a source hosting site (GitHub, GitLab, Bitbucket or Codeberg) and no repository is recorded, so a package without
+   any repository address is not flagged.
+3. SBM7213: the deployable URI is taken as existing for every component that has a SHA-512 of its deployable form,
+   because the hash comes from the package that was downloaded. A component with a SHA-512 but without a distribution
+   URL (for a feed other than nuget.org, where no URL can be derived offline) is therefore flagged, and a decoration
+   can supply the URL.
+4. Files need no distribution URI and are not examined: they are payload of their container, and the writer gives them
+   the version, supplier and manufacturer of the container.
+5. The subject of a generated document is exempt from SBM7208 and SBM7213, because its hash and address cannot exist
+   before the package does (D19: `extract` adds them); the subject of a loaded document is not exempt.
 
 #### License policy
 
@@ -142,25 +177,32 @@ exceptions:
     reason: <string>
 ```
 
-`noassertion` sets the severity of a component whose license is `NOASSERTION`. Each entry of `exceptions` names the
-component that it exempts and a reason. The form of `match` is fixed in PR 8.
+Each `allow` and `deny` entry is one license term that parses as an SPDX license expression without `AND` or `OR`: an
+identifier, an identifier with `+`, a `WITH` exception or a `LicenseRef-`. `noassertion` (default `warning`) sets the
+severity of a component whose license is `NOASSERTION` or `NONE`. Each entry of `exceptions` names the components that
+it exempts and a reason. The `match` is a pattern with `*` and `?` wildcards, compared case-insensitively with the
+component name, with `name@version` and with the package URL.
 
-The policy is evaluated over the SPDX expression tree of each license, not over its text:
+The policy is evaluated over the SPDX expression tree of the license of each component, which is its concluded license
+when it has one and otherwise its declared license, not over its text:
 
 - An `OR` expression passes if any branch passes.
 - An `AND` expression needs every term to pass.
+- A term passes if it is not on the deny list and, when the allow list is not empty, is on the allow list. A `WITH`
+  term also matches the entry of its license without the exception, and a `+` term also matches the `-or-later`
+  identifier.
 
-The license policy's own diagnostics use the SBM73xx range.
+An expression that fails because a term is denied is SBM7301; one that fails only because no allowed term satisfies it
+is SBM7302. The license policy's own diagnostics use the SBM73xx range (SBM7301 to SBM7306, see *Severities*).
 
 #### Units
 
-The units are planned and get their own design files in PR 8.
-
-- **RuleEngine**: evaluates a profile over the model and the CycloneDX projection, aggregates the findings per rule
-  (the count and up to five examples), and returns the diagnostics.
-- **NTIA profile**: the rules SBM7001 to SBM7008.
-- **CISA profile**: the rules SBM7101 to SBM7104.
-- **BSI profile**: the rules SBM7201 to SBM7213, each with a clause reference, including the format rule for SPDX 2.x
-  input.
+- **RuleEngine**: evaluates a profile over the model, aggregates the findings per rule (the count and the names, up to
+  five at generation), and returns the diagnostics. See *RuleEngine Design*.
+- **NtiaProfile**: the rules SBM7001 to SBM7008. See *NtiaProfile Design*.
+- **CisaProfile**: the rules SBM7101 to SBM7104. See *CisaProfile Design*.
+- **BsiProfile**: the rules SBM7201 to SBM7213, each with a clause reference, including the format rule for SPDX 2.x
+  input. See *BsiProfile Design*.
 - **LicensePolicy**: reads the policy file with YamlDotNet, validates its schema, and evaluates allow, deny,
-  `noassertion` and exceptions over the SPDX expression tree. It reports the SBM73xx diagnostics.
+  `noassertion` and exceptions over the SPDX expression tree. It reports the SBM73xx diagnostics. See *LicensePolicy
+  Design*.

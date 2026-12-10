@@ -14,15 +14,18 @@ sections:
               - id: SbomMarkCore-SbomDiagnostic-Codes
                 title: >-
                   The SbomDiagnostic class shall carry a code of the form SBM plus four digits with the fixed severity
-                  of the code, a message and an optional location, and repeated findings of one kind shall be aggregated
-                  into one diagnostic with a count and up to five examples.
+                  of the code, a message, an optional location and, for a conformance finding, the clause of the
+                  specification behind it, and repeated findings of one kind shall be aggregated into one diagnostic
+                  with a count and up to five examples.
                 justification: |
-                  Fixed codes and severities let callers filter and escalate findings (decision D13), and aggregation
-                  keeps the build output readable.
+                  Fixed codes and severities let callers filter and escalate findings (decision D13), a clause lets a
+                  user find the requirement behind a conformance finding, and aggregation keeps the build output
+                  readable.
                 tests:
                   - SbomDiagnostic_Catalog_EveryCode_FormattedWithFixedSeverity
                   - SbomDiagnostic_List_RepeatedFinding_AggregatedWithCountAndExamples
                   - SbomDiagnostic_ToString_WithLocation_IncludesCodeMessageAndLocation
+                  - SbomDiagnostic_Clause_ConformanceFinding_CarriesClause
 
               - id: SbomMarkCore-SbomDiagnostic-Exception
                 title: >-
