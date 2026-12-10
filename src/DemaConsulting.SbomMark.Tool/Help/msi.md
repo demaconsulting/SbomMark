@@ -36,6 +36,6 @@ machine, and hashes those files, so the hashes are those of the bytes that the i
 packs of a self-contained application among them.
 
 Only Windows can make the image. When it cannot, `--fallback-folder <dir>` names the payload folder that the installer
-was built from, and the tool describes it instead; the SBOM then says that its hashes are fallback evidence (`SBM3021`).
+was built from, and the tool describes it instead; the SBOM then says that its hashes are fallback evidence (`SBM3022`).
 `--folder <dir> --msi-payload` ([[#payload]]) describes a payload before the installer is built, for the SBOMs that the
-installer carries itself (`SBM3022`).
+installer carries itself (`SBM3023`).

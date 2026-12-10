@@ -238,7 +238,7 @@ internal static class GenerateCommand
     /// <remarks>
     ///     The files of an MSI are hashed from its administrative image, so the hashes are those of the installed bytes.
     ///     When the image cannot be made and <c>--fallback-folder</c> names the payload, the payload is described instead
-    ///     and the document says so (fallback evidence, SBM3021).
+    ///     and the document says so (fallback evidence, SBM3022).
     /// </remarks>
     /// <exception cref="IOException">Thrown when the image cannot be made and there is no fallback folder.</exception>
     private static MsiImage? PrepareInstaller(Context context, ref string? folder, string? msi, out SbomInstallerEvidence evidence)
