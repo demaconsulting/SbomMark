@@ -237,7 +237,7 @@ public class GenerationUnitTests
         var directory = Path.Combine(fixture.Packages, "some.pkg", "1.0.0");
 
         // Act / Assert
-        Assert.Null(PackageMetadataResolver.ReadFileText(directory, "../../secret.txt"));
+        Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "../../secret.txt"));
     }
 
     /// <summary>

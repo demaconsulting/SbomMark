@@ -27,6 +27,10 @@ sections:
               - ConfinedFiles_ReadFile_FolderSymbolicLinkEscapesFolder_Refused
               - PackageMetadataResolver_Resolve_NuspecSymbolicLinkEscapesFolder_NuspecNotRead
               - ConfinedFiles_ReadFile_HardLinkToOutsideFile_Refused
+              - ConfinedFiles_ReadFile_PackageFolderReplacedByLinkAfterResolve_Refused
+              - ConfinedFiles_ReadFile_FolderJunctionEscapesFolder_Refused
+              - SbomGenerator_Generate_PackageFileIsHardLinkToOutsideFile_NotAttributed
+              - SbomGenerator_Generate_PackageFileIsSymbolicLinkToOutsideFile_NotAttributed
               - ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports
               - ConfinedFiles_ReadFile_RootRefusedByClassificationAndHardLink_StillRefused
               - ConfinedFiles_ReadFile_RootRefusedByClassificationAndSymbolicLink_StillRefused

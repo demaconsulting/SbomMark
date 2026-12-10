@@ -32,6 +32,22 @@ namespace DemaConsulting.SbomMark.Generation;
 internal sealed record PackageMetadata(string Directory, NuspecInfo? Nuspec, string? Source)
 {
     /// <summary>
+    ///     The package folder as a path below the trusted package cache folder.
+    /// </summary>
+    private readonly PackageFolder? _folder;
+
+    /// <summary>
+    ///     Gets the package folder as a path below the trusted package cache folder. Every later read of a file of the
+    ///     package goes through the cache folder, so that the boundary is the cache and not a path that came from the
+    ///     untrusted assets file. Defaults to the package folder as a root of its own.
+    /// </summary>
+    public PackageFolder Folder
+    {
+        get => _folder ?? PackageFolder.Of(Directory);
+        init => _folder = value;
+    }
+
+    /// <summary>
     ///     Gets whether the package came from nuget.org: the source is an https address whose host is exactly
     ///     <c>api.nuget.org</c> or <c>www.nuget.org</c>, so mirrors and lookalike hosts are not.
     /// </summary>
@@ -70,7 +86,11 @@ internal static class PackageMetadataResolver
                 continue;
             }
 
-            return new PackageMetadata(directory, ReadNuspec(directory, library.Name, report), ReadSource(directory, report));
+            var location = new PackageFolder(folder, System.IO.Path.GetRelativePath(System.IO.Path.GetFullPath(folder), directory));
+            return new PackageMetadata(directory, ReadNuspec(location, library.Name, report), ReadSource(location, report))
+            {
+                Folder = location,
+            };
         }
 
         return null;
@@ -123,11 +143,11 @@ internal static class PackageMetadataResolver
     /// <summary>
     ///     Reads the text of a file of the package folder.
     /// </summary>
-    /// <param name="directory">The package folder.</param>
+    /// <param name="directory">The package folder below its trusted package cache folder.</param>
     /// <param name="relativePath">The package-relative path.</param>
     /// <param name="report">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The text with LF line endings, or null when the file is missing or outside the folder.</returns>
-    public static string? ReadFileText(string directory, string relativePath, FileAccessReport? report = null)
+    public static string? ReadFileText(PackageFolder directory, string relativePath, FileAccessReport? report = null)
     {
         return ConfinedFiles.ReadFile(directory, relativePath, PayloadReader.ReadText, report);
     }
@@ -135,10 +155,10 @@ internal static class PackageMetadataResolver
     /// <summary>
     ///     Reads the upstream NOTICE file of a package folder (decision D25).
     /// </summary>
-    /// <param name="directory">The package folder.</param>
+    /// <param name="directory">The package folder below its trusted package cache folder.</param>
     /// <param name="report">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The text of the first file at the folder root whose name starts with <c>NOTICE</c>, or null.</returns>
-    public static string? ReadNoticeText(string directory, FileAccessReport? report = null)
+    public static string? ReadNoticeText(PackageFolder directory, FileAccessReport? report = null)
     {
         var notice = ConfinedFiles.ListFiles(directory, report)
             .FirstOrDefault(name => name.StartsWith("NOTICE", StringComparison.OrdinalIgnoreCase));
@@ -154,11 +174,11 @@ internal static class PackageMetadataResolver
     /// <summary>
     ///     Reads the nuspec of a package folder.
     /// </summary>
-    /// <param name="directory">The package folder.</param>
+    /// <param name="directory">The package folder below its trusted package cache folder.</param>
     /// <param name="id">The package id.</param>
     /// <param name="report">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The nuspec, or null when it is missing or malformed.</returns>
-    private static NuspecInfo? ReadNuspec(string directory, string id, FileAccessReport? report)
+    private static NuspecInfo? ReadNuspec(PackageFolder directory, string id, FileAccessReport? report)
     {
         try
         {
@@ -181,10 +201,10 @@ internal static class PackageMetadataResolver
     /// <summary>
     ///     Reads the source feed from <c>.nupkg.metadata</c>.
     /// </summary>
-    /// <param name="directory">The package folder.</param>
+    /// <param name="directory">The package folder below its trusted package cache folder.</param>
     /// <param name="report">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The source, or null when the file is missing or has none.</returns>
-    private static string? ReadSource(string directory, FileAccessReport? report)
+    private static string? ReadSource(PackageFolder directory, FileAccessReport? report)
     {
         try
         {

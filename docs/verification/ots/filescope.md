@@ -39,6 +39,20 @@ a nuspec. This scenario is tested by `PackageMetadataResolver_Resolve_NuspecSymb
 **Hard Link**: A hard link inside the folder to a file outside it is refused for the license file and the notice file.
 This scenario is tested by `ConfinedFiles_ReadFile_HardLinkToOutsideFile_Refused`.
 
+**Package Folder Replaced After Resolve**: A package resolves, and its folder is then replaced by a link (a junction on
+Windows, a symbolic link elsewhere) to an outside folder that holds a license and a notice file; the license file, the
+notice file and the listing are not read, because the boundary is the package cache folder and not the folder that the
+untrusted assets file named. This scenario is tested by
+`ConfinedFiles_ReadFile_PackageFolderReplacedByLinkAfterResolve_Refused`.
+
+**Junction**: A Windows junction inside the package folder that points outside it is not entered, and a junction that
+stays inside is followed. This scenario is tested by `ConfinedFiles_ReadFile_FolderJunctionEscapesFolder_Refused`.
+
+**Payload Attribution**: A package file that is a hard link or a symbolic link to a file outside the folder does not
+attribute the payload file with the same bytes to the package, and the payload file is reported (SBM3016). These
+scenarios are tested by `SbomGenerator_Generate_PackageFileIsHardLinkToOutsideFile_NotAttributed` and
+`SbomGenerator_Generate_PackageFileIsSymbolicLinkToOutsideFile_NotAttributed`.
+
 **File System Not Classified as Local**: FileScope offers no public seam to force the classification, so the tests
 replace the creation of the scope with `ConfinedFiles.ScopeFactory`, which refuses a root with `NetworkRefused` unless
 reduced guarantees are accepted, as FileScope does for an overlay file system.

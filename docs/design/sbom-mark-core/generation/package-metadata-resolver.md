@@ -70,10 +70,12 @@ files). Its members are `DirectoryExists`, `ReadFile` (the reader runs while the
 - **Pre-check, every target**: `ConfinedPath` rejects an empty path, control characters, a rooted path, a drive letter
   and any path that is not strictly inside the folder after normalization.
 - **`net10.0` and `net11.0`** (`#if NET10_0_OR_GREATER`): the read then goes through a FileScope `Scope` rooted at the
-  folder, created per call with the `within` link mode and `ReadOnly`. A link is followed only when its final target
-  lies under the folder; a hard-linked file, a mount crossing, a path outside the root and a root that is not on a local
-  file system are refused, and the decision is made on the opened file and not on the path text, so a link swapped in
-  after the check cannot redirect the read. A link counts as a file in a listing, and reading it decides.
+  trusted package cache folder, not at the package folder (`PackageFolder` carries both), created per call with the
+  `within` link mode and `ReadOnly`. The package folder path comes from the untrusted assets file, so a scope rooted at
+  it could be moved by replacing the folder with a link between two reads. A link is followed only when its final
+  target lies under the cache folder; a hard-linked file, a mount crossing and a path outside the root are refused, and
+  the decision is made on the opened file and not on the path text, so a link swapped in after the check cannot
+  redirect the read. A link counts as a file in a listing, and reading it decides.
 - **`netstandard2.0`**: only the pre-check applies; the target has no FileScope.
 
 A refusal for a link, an escape or a hard link is reported like a missing file, so the existing diagnostics apply: the

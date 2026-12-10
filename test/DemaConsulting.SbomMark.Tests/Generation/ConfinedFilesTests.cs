@@ -46,10 +46,10 @@ public class ConfinedFilesTests
         var directory = Path.Combine(fixture.Packages, "inside", "1.0.0");
 
         // Act / Assert
-        Assert.Equal("MIT text\n", PackageMetadataResolver.ReadFileText(directory, "docs/LICENSE.txt"));
-        Assert.Equal("MIT text\n", PackageMetadataResolver.ReadFileText(directory, "docs\\LICENSE.txt"));
-        Assert.Null(PackageMetadataResolver.ReadFileText(directory, "docs/missing.txt"));
-        Assert.Null(PackageMetadataResolver.ReadFileText(directory, "../../../secret.txt"));
+        Assert.Equal("MIT text\n", PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "docs/LICENSE.txt"));
+        Assert.Equal("MIT text\n", PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "docs\\LICENSE.txt"));
+        Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "docs/missing.txt"));
+        Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "../../../secret.txt"));
         Assert.True(ConfinedFiles.DirectoryExists(fixture.Packages, "inside/1.0.0"));
         Assert.False(ConfinedFiles.DirectoryExists(fixture.Packages, "inside/9.9.9"));
         Assert.False(ConfinedFiles.DirectoryExists(Path.Combine(fixture.Packages, "absent"), "inside/1.0.0"));
@@ -67,11 +67,11 @@ public class ConfinedFilesTests
         var directory = Path.Combine(fixture.Packages, "inside", "1.0.0");
 
         // Act
-        var names = ConfinedFiles.ListFiles(directory);
+        var names = ConfinedFiles.ListFiles(PackageFolder.Of(directory));
 
         // Assert
         Assert.Equal([".nupkg.metadata", "inside.nuspec"], names);
-        Assert.Empty(ConfinedFiles.ListFiles(Path.Combine(fixture.Packages, "absent")));
+        Assert.Empty(ConfinedFiles.ListFiles(PackageFolder.Of(Path.Combine(fixture.Packages, "absent"))));
     }
 
 #if NET10_0_OR_GREATER
@@ -88,7 +88,7 @@ public class ConfinedFilesTests
         RequireSymbolicLink(Path.Combine(directory, "link.txt"), Path.Combine(directory, "real.txt"), false);
 
         // Act / Assert
-        Assert.Equal("inside", PackageMetadataResolver.ReadFileText(directory, "link.txt"));
+        Assert.Equal("inside", PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "link.txt"));
     }
 
     /// <summary>
@@ -108,9 +108,9 @@ public class ConfinedFilesTests
         RequireSymbolicLink(Path.Combine(directory, "NOTICE"), secret, false);
 
         // Act / Assert
-        Assert.Null(PackageMetadataResolver.ReadFileText(directory, "LICENSE.txt"));
-        Assert.Null(PackageMetadataResolver.ReadNoticeText(directory));
-        Assert.Contains("NOTICE", ConfinedFiles.ListFiles(directory));
+        Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "LICENSE.txt"));
+        Assert.Null(PackageMetadataResolver.ReadNoticeText(PackageFolder.Of(directory)));
+        Assert.Contains("NOTICE", ConfinedFiles.ListFiles(PackageFolder.Of(directory)));
     }
 
     /// <summary>
@@ -133,7 +133,7 @@ public class ConfinedFilesTests
         var library = new AssetsLibrary("Outside", "1.0.0", false, null, "outside/1.0.0", []);
 
         // Act / Assert
-        Assert.Null(PackageMetadataResolver.ReadFileText(directory, "linked/a.txt"));
+        Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "linked/a.txt"));
         Assert.False(ConfinedFiles.DirectoryExists(directory, "linked"));
         Assert.False(ConfinedFiles.DirectoryExists(fixture.Packages, "outside/1.0.0"));
         Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], library));
@@ -181,8 +181,129 @@ public class ConfinedFilesTests
         RequireHardLink(Path.Combine(directory, "NOTICE.txt"), secret);
 
         // Act / Assert
-        Assert.Null(PackageMetadataResolver.ReadFileText(directory, "LICENSE.txt"));
-        Assert.Null(PackageMetadataResolver.ReadNoticeText(directory));
+        Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "LICENSE.txt"));
+        Assert.Null(PackageMetadataResolver.ReadNoticeText(PackageFolder.Of(directory)));
+    }
+
+    /// <summary>
+    ///     Proves that a package folder that is replaced by a link to an outside folder after it was resolved is not
+    ///     read: the boundary is the package cache folder, not the path that the untrusted assets file gave.
+    /// </summary>
+    [Fact]
+    public void ConfinedFiles_ReadFile_PackageFolderReplacedByLinkAfterResolve_Refused()
+    {
+        // Arrange: the package resolves, and its files read normally
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Evil", "1.0.0", "<authors>Evil</authors>", new Dictionary<string, byte[]> { ["LICENSE.txt"] = PackageFixture.Text("inside") });
+        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
+        var metadata = PackageMetadataResolver.Resolve([fixture.Packages], new AssetsLibrary("Evil", "1.0.0", false, null, "evil/1.0.0", []));
+        Assert.NotNull(metadata);
+        Assert.Equal("inside", PackageMetadataResolver.ReadFileText(metadata.Folder, "LICENSE.txt"));
+
+        // Act: the folder is swapped for a link to a folder outside the cache, as in a race between the checks
+        var outside = Path.Combine(fixture.Root, "outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "LICENSE.txt"), "secret");
+        File.WriteAllText(Path.Combine(outside, "NOTICE"), "secret");
+        Directory.Delete(directory, true);
+        RequireFolderLink(directory, outside);
+
+        // Assert
+        Assert.Null(PackageMetadataResolver.ReadFileText(metadata.Folder, "LICENSE.txt"));
+        Assert.Null(PackageMetadataResolver.ReadNoticeText(metadata.Folder));
+        Assert.Empty(ConfinedFiles.ListFiles(metadata.Folder));
+    }
+
+    /// <summary>
+    ///     Proves that a Windows junction inside the package folder that points outside it is not entered. A junction
+    ///     is a reparse point of its own kind, and needs no privilege to create.
+    /// </summary>
+    [Fact]
+    public void ConfinedFiles_ReadFile_FolderJunctionEscapesFolder_Refused()
+    {
+        // Arrange
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Junctions exist on Windows only.");
+        }
+
+        using var fixture = new PackageFixture();
+        var outside = Path.Combine(fixture.Root, "outside");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "a.txt"), "secret");
+        fixture.AddCachedPackage("Evil", "1.0.0", string.Empty, new Dictionary<string, byte[]> { ["real/b.txt"] = PackageFixture.Text("inside") });
+        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
+        RequireFolderLink(Path.Combine(directory, "linked"), outside);
+        Directory.CreateDirectory(Path.Combine(directory, "real"));
+        RequireFolderLink(Path.Combine(directory, "inner"), Path.Combine(directory, "real"));
+
+        // Act / Assert: the junction to the outside is refused, and a junction that stays inside is followed
+        Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "linked/a.txt"));
+        Assert.False(ConfinedFiles.DirectoryExists(directory, "linked"));
+        Assert.Equal("inside", PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "inner/b.txt"));
+    }
+
+    /// <summary>
+    ///     Proves that a package file that is a hard link to a file outside the package folder does not attribute the
+    ///     payload file with the same bytes to the package, and that the payload file is reported (SBM3016).
+    /// </summary>
+    [Fact]
+    public void SbomGenerator_Generate_PackageFileIsHardLinkToOutsideFile_NotAttributed()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var outside = Path.Combine(fixture.Root, "outside.dll");
+        File.WriteAllBytes(outside, PackageFixture.Binary("outside"));
+        fixture.AddCachedPackage("Evil.Pkg", "1.0.0", "<authors>Evil</authors><license type=\"expression\">MIT</license>");
+        var folder = Path.Combine(fixture.Packages, "evil.pkg", "1.0.0", "lib", "net10.0");
+        Directory.CreateDirectory(folder);
+        RequireHardLink(Path.Combine(folder, "outside.dll"), outside);
+
+        // Act / Assert
+        AssertNotAttributed(fixture);
+    }
+
+    /// <summary>
+    ///     Proves that a package file that is a symbolic link to a file outside the package folder does not attribute
+    ///     the payload file with the same bytes to the package, and that the payload file is reported (SBM3016).
+    /// </summary>
+    [Fact]
+    public void SbomGenerator_Generate_PackageFileIsSymbolicLinkToOutsideFile_NotAttributed()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var outside = Path.Combine(fixture.Root, "outside.dll");
+        File.WriteAllBytes(outside, PackageFixture.Binary("outside"));
+        fixture.AddCachedPackage("Evil.Pkg", "1.0.0", "<authors>Evil</authors><license type=\"expression\">MIT</license>");
+        var folder = Path.Combine(fixture.Packages, "evil.pkg", "1.0.0", "lib", "net10.0");
+        Directory.CreateDirectory(folder);
+        RequireSymbolicLink(Path.Combine(folder, "outside.dll"), outside, false);
+
+        // Act / Assert
+        AssertNotAttributed(fixture);
+    }
+
+    /// <summary>
+    ///     Generates a package whose payload file has the same bytes as the file that a link in the package folder
+    ///     leads to, and checks that the file is not attributed to the dependency.
+    /// </summary>
+    /// <param name="fixture">The fixture whose package cache holds the linked package file.</param>
+    private static void AssertNotAttributed(PackageFixture fixture)
+    {
+        var assets = fixture.Assets("Fixture.Evil")
+            .Package("Evil.Pkg", "1.0.0", ["lib/net10.0/outside.dll"], direct: true, suppress: true)
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.evil.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Evil", "1.0.0", "<authors>DEMA Consulting</authors>"),
+            new Dictionary<string, byte[]> { ["lib/net10.0/outside.dll"] = PackageFixture.Binary("outside") },
+            "Fixture.Evil.nuspec");
+
+        var result = SbomGenerator.Generate(GenerationScenarios.Options(package, assets));
+        var model = GenerationScenarios.ModelOf(result);
+
+        Assert.False(GenerationScenarios.ContainsFile(model, GenerationScenarios.Find(model, "Evil.Pkg"), "lib/net10.0/outside.dll"));
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3016");
     }
 
     /// <summary>
@@ -203,7 +324,7 @@ public class ConfinedFilesTests
         string? text;
         using (ForceClassificationRefusal())
         {
-            text = PackageMetadataResolver.ReadFileText(directory, "real.txt", report);
+            text = PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "real.txt", report);
         }
 
         report.Report(diagnostics);
@@ -235,7 +356,7 @@ public class ConfinedFilesTests
         string? text;
         using (ForceClassificationRefusal())
         {
-            text = PackageMetadataResolver.ReadFileText(directory, "LICENSE.txt", new FileAccessReport());
+            text = PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "LICENSE.txt", new FileAccessReport());
         }
 
         // Assert
@@ -260,7 +381,7 @@ public class ConfinedFilesTests
         string? text;
         using (ForceClassificationRefusal())
         {
-            text = PackageMetadataResolver.ReadFileText(directory, "LICENSE.txt", new FileAccessReport());
+            text = PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "LICENSE.txt", new FileAccessReport());
         }
 
         // Assert
@@ -327,6 +448,39 @@ public class ConfinedFilesTests
     {
         /// <inheritdoc />
         public void Dispose() => ConfinedFiles.ScopeFactory.Value = null;
+    }
+
+    /// <summary>
+    ///     Creates a link to a folder (a junction on Windows, which needs no privilege, a symbolic link elsewhere), or
+    ///     skips the test where the platform does not allow one.
+    /// </summary>
+    /// <param name="link">The path of the link.</param>
+    /// <param name="target">The folder that the link points to.</param>
+    private static void RequireFolderLink(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            RequireSymbolicLink(link, target, true);
+            return;
+        }
+
+        var start = new ProcessStartInfo("cmd.exe")
+        {
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        };
+        foreach (var argument in new[] { "/c", "mklink", "/J", link, target })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(start);
+        process?.WaitForExit();
+        if (process == null || process.ExitCode != 0 || !Directory.Exists(link))
+        {
+            Assert.Skip("The platform cannot create a junction here.");
+        }
     }
 
     /// <summary>

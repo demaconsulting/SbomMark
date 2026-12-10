@@ -13,8 +13,8 @@ link inside the folder that leads outside it; FileScope decides on the file that
 
 ### Features Used
 
-- **Contained scope**: `Scope.Create` with the `within` link mode, one root (the folder), and `ReadOnly`, so that
-  nothing can be written. A link is followed only when its final target lies under the root.
+- **Contained scope**: `Scope.Create` with the `within` link mode, one root (the trusted package cache folder), and
+  `ReadOnly`, so that nothing can be written. A link is followed only when its final target lies under the root.
 - **Reads**: `TryOpenRead`, `TryGetInfo` (to tell a folder from a file) and `TryList` (to find the first `NOTICE` and
   `*.nuspec` file), all of which return the refusal as a decision instead of throwing.
 - **Refusals**: a link out of the folder, a hard-linked file, a mount crossing, a folder that is not on a local file
@@ -25,14 +25,17 @@ link inside the folder that leads outside it; FileScope decides on the file that
 The core library references `DemaConsulting.FileScope` with a conditional `PackageReference` for `net10.0` and
 `net11.0` only, because the package targets nothing older. The pinned version is a prerelease, so a stable SbomMark
 package cannot ship before FileScope has a stable release (NuGet warning NU5104; see the roadmap). The `netstandard2.0`
-build, and therefore the MSBuild extension, does not reference it and keeps the lexical confinement.
+build does not reference it and keeps the lexical confinement. The MSBuild extension needs nothing more: its task runs
+the bundled `net10.0` or `net11.0` tool out of process (decision D9), and the tool carries FileScope.
 
 The internal helper `ConfinedFiles` is the only code that calls FileScope, behind `#if NET10_0_OR_GREATER`. It applies
 `ConfinedPath` first, as a pre-check that works on every target, and then reads through a short-lived scope rooted at
-the folder. A refusal, and a root that FileScope cannot use, give the same result as a missing file (null, false or an
-empty list), so the existing diagnostics apply and no new diagnostic code is needed: SBM3003 when the package folder is
-refused, SBM3016 when a payload file cannot be attributed, SBM3015 and SBM3010 when a license cannot be read. No type
-of FileScope appears in the public API of the core library.
+the trusted package cache folder (not at the package folder, whose path came from the untrusted assets file). A refusal
+for a link, an escape or a hard link, and a root that FileScope cannot use, give the same result as a missing file
+(null, false or an empty list), so the existing diagnostics apply: SBM3003 when the package folder is refused, SBM3016
+when a payload file cannot be attributed, SBM3015 and SBM3010 when a license cannot be read. The one new diagnostic is
+SBM3018 (information), for a root that is refused only because of its file system classification (see *Known Gaps*).
+No type of FileScope appears in the public API of the core library.
 
 The payload of the `.nupkg` is read in memory from the zip archive and is never extracted to disk, so the entry paths
 of decision D12 need no scope; they stay under the lexical rules (SBM3012).

@@ -299,7 +299,7 @@ internal static class DependencyClassifier
                     continue;
                 }
 
-                var hash = Sha256OfFile(node.Metadata.Directory, file, access);
+                var hash = Sha256OfFile(node.Metadata.Folder, file, access);
                 foreach (var entry in candidates.Where(e => hash != null && hash == e.Hashes[HashAlgorithmId.Sha256] &&
                                                             claimed.Add(e.Path)))
                 {
@@ -330,11 +330,11 @@ internal static class DependencyClassifier
     /// <summary>
     ///     Computes the SHA-256 of a file of a package folder.
     /// </summary>
-    /// <param name="directory">The package folder.</param>
+    /// <param name="directory">The package folder below its trusted package cache folder.</param>
     /// <param name="relativePath">The package-relative path.</param>
     /// <param name="access">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The lowercase hex hash, or null when the file does not exist.</returns>
-    private static string? Sha256OfFile(string directory, string relativePath, FileAccessReport? access)
+    private static string? Sha256OfFile(PackageFolder directory, string relativePath, FileAccessReport? access)
     {
         // The file name comes from the untrusted assets file: it must stay inside the package folder
         return ConfinedFiles.ReadFile(directory, relativePath, stream =>

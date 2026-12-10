@@ -648,7 +648,7 @@ internal sealed class GenerationEngine
 
         if (node.Metadata != null)
         {
-            var directory = node.Metadata.Directory;
+            var directory = node.Metadata.Folder;
             var license = _licenses.Resolve(
                 nuspec,
                 node.Id,

@@ -331,10 +331,13 @@ after final signing.
 - **Amended (owner request, 2026-12-09), confined reads of untrusted paths**: the paths of package files that come from
   untrusted data (the package path and file names of the assets file, the nuspec, the license file, the notice file)
   are read through FileScope (`DemaConsulting.FileScope`, MIT) on `net10.0` and `net11.0`, its only target frameworks.
-  - *How*: a read-only `Scope` rooted at the package folder, in the `within` mode, so a symbolic link, a junction or a
-    hard link that leads outside the folder is refused, and the decision is made on the opened file. The lexical
-    `ConfinedPath` check stays as the pre-check on every target and is the whole protection on `netstandard2.0` (and so
-    in the MSBuild extension, which runs on it).
+  - *How*: a read-only `Scope` rooted at the trusted package cache folder (not at the package folder, whose path came
+    from the untrusted assets file), in the `within` mode, so a symbolic link, a junction or a hard link that leads
+    outside the cache is refused, and the decision is made on the opened file, so swapping the package folder for a
+    link after it was checked cannot move the boundary. The lexical `ConfinedPath` check stays as the pre-check on
+    every target, keeps each path inside its package folder, and is the whole protection on `netstandard2.0`.
+  - *MSBuild*: generation driven by MSBuild runs in the bundled `net10.0` or `net11.0` tool, out of process (D9), so
+    FileScope applies there; the `netstandard2.0` task assembly only launches the tool.
   - *Refusals* are reported like a missing file, so the existing diagnostics apply (SBM3003, SBM3015, SBM3016) for
     links, escapes and hard links; the only new code is SBM3018 (information).
   - *Payload entries* are read in memory from the zip archive and never extracted, so they stay under the lexical rules
