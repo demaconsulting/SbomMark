@@ -51,7 +51,7 @@ the complete catalog.
 
 - SBM7001 to SBM7008: NTIA 2021.
 - SBM7101 to SBM7104: CISA 2025.
-- SBM7201 to SBM7213: BSI TR-03183-2.
+- SBM7201 to SBM7216: BSI TR-03183-2.
 - SBM7301 to SBM7306: license policy and options (see *License policy*).
 
 ### Design
@@ -142,18 +142,21 @@ The rules, with their clauses of the guideline, are:
 - SBM7211: vulnerability data present (3.1, a MUST NOT).
 - SBM7212: source URI, if it exists (5.2.4).
 - SBM7213: deployable URI, if it exists (5.2.4).
+- SBM7214: original (declared) license, if it exists (5.2.4).
+- SBM7215: other unique identifier, a package URL or a CPE, if it exists (5.2.4).
+- SBM7216: SBOM URI, the serial number, if it exists (5.2.3).
 
-The clause numbers are those of v2.1.0 of 20 August 2025. > **Clause references to be verified against the official
-PDF.** The publisher refused every download of the guideline
-> (HTTP 403, also from other addresses and the English version), so the numbers are confirmed only against published
-> summaries of v2.1.0. They are not yet checked against the official document.
+The clause numbers are those of v2.1.0 of 20 August 2025, verified against BSI TR-03183-2 v2.1.0 (official PDF). Every
+requirement of the clauses that the rules cite is a MUST (3.1: a MUST NOT), and the guideline has no SHOULD among the
+data fields, so no rule has a lower severity than another (see *Severities*).
 
 Interpretations, flagged for the owner's review:
 
 1. SBM7206: the guideline requires whether a dependency list is complete to be indicated clearly. The model holds an
    absent statement and an `unknown` one as the same state, and an unknown statement is not a clear indication, so the
    rule flags a component whose dependency completeness is unknown, and a container whose content completeness is
-   unknown.
+   unknown. The CycloneDX mapping of the guideline lists `unknown` among the values of a composition, because the format
+   has it; the requirement text is what the rule follows.
 2. SBM7212: the source URI is required "if it exists". It is taken as existing when the home page of a component is on
    a source hosting site (GitHub, GitLab, Bitbucket or Codeberg) and no repository is recorded, so a package without
    any repository address is not flagged.
@@ -161,10 +164,19 @@ Interpretations, flagged for the owner's review:
    because the hash comes from the package that was downloaded. A component with a SHA-512 but without a distribution
    URL (for a feed other than nuget.org, where no URL can be derived offline) is therefore flagged, and a decoration
    can supply the URL.
-4. Files need no distribution URI and are not examined: they are payload of their container, and the writer gives them
+4. SBM7214 and SBM7215: the original license and the other unique identifier are taken as existing for every
+   component, because a package has both. A project that the build compiled has no package identity (D28), so it is
+   not asked for a package URL.
+5. SBM7216: the SBOM URI is the serial number. A generated document always gets one (D8); a loaded document is flagged
+   when its source has none.
+6. Files need no distribution URI and are not examined: they are payload of their container, and the writer gives them
    the version, supplier and manufacturer of the container.
-5. The subject of a generated document is exempt from SBM7208 and SBM7213, because its hash and address cannot exist
+7. The subject of a generated document is exempt from SBM7208 and SBM7213, because its hash and address cannot exist
    before the package does (D19: `extract` adds them); the subject of a loaded document is not exempt.
+8. The guideline lets a *logical component* (3.2.2: an operating system, application, framework or container that groups
+   other components) carry only the creator, name, version, dependencies, licenses and identifiers. A model has no
+   reliable marker of a logical component, so none is told apart and every component is expected to carry the data of a
+   deployable one.
 
 #### License policy
 
@@ -204,7 +216,7 @@ is SBM7302. The license policy's own diagnostics use the SBM73xx range (SBM7301 
   five at generation), and returns the diagnostics. See *RuleEngine Design*.
 - **NtiaProfile**: the rules SBM7001 to SBM7008. See *NtiaProfile Design*.
 - **CisaProfile**: the rules SBM7101 to SBM7104. See *CisaProfile Design*.
-- **BsiProfile**: the rules SBM7201 to SBM7213, each with a clause reference, including the format rule for SPDX 2.x
+- **BsiProfile**: the rules SBM7201 to SBM7216, each with a clause reference, including the format rule for SPDX 2.x
   input. See *BsiProfile Design*.
 - **LicensePolicy**: reads the policy file with YamlDotNet, validates its schema, and evaluates allow, deny,
   `noassertion` and exceptions over the SPDX expression tree. It reports the SBM73xx diagnostics. See *LicensePolicy

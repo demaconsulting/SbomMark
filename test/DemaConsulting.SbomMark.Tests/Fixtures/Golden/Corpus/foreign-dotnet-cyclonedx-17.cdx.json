@@ -45,6 +45,10 @@
         {
           "url": "https://github.com/example/tool",
           "type": "vcs"
+        },
+        {
+          "url": "https://github.com/example/tool",
+          "type": "source-distribution"
         }
       ]
     },

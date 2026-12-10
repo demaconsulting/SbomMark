@@ -65,6 +65,10 @@
           "type": "vcs"
         },
         {
+          "url": "https://github.com/demaconsulting/Sample.git",
+          "type": "source-distribution"
+        },
+        {
           "url": "https://github.com/demaconsulting/Sample",
           "type": "website"
         }
@@ -75,7 +79,7 @@
           "value": "archive"
         },
         {
-          "name": "bsi:component:effectiveLicence",
+          "name": "bsi:component:effectiveLicense",
           "value": "MIT"
         },
         {

@@ -52,9 +52,10 @@ version `1.2.3`, `sbommark:versionSource=container`, the supplier `DEMA Consulti
 `bsi:component:filename` = the leaf name and `bsi:component:executable=executable`; no top-level component is a file.
 This scenario is tested by `CycloneDxWriter_Write_File_NestedWithContainerVersionAndBsiProperties`.
 
-**CycloneDxWriter_Write_Component_SupplierHashesAndReferences**: The full package model is written; `YamlDotNet` has
-its purl, `sbommark:supplierSource=inferred`, one SHA-512 hash and a distribution reference, and the subject has `vcs`
-and `website` references. This scenario is tested by `CycloneDxWriter_Write_Component_SupplierHashesAndReferences`.
+**CycloneDxWriter_Write_Component_SupplierHashesAndReferences**: The full package model is written; `YamlDotNet` has its
+purl, `sbommark:supplierSource=inferred`, one SHA-512 hash and a distribution reference, and the subject has `vcs`,
+`source-distribution` and `website` references. This scenario is tested by
+`CycloneDxWriter_Write_Component_SupplierHashesAndReferences`.
 
 **CycloneDxWriter_Write_ArchiveKind_LibraryWithKindProperty**: The minimal model gets a package of the archive kind and
 is written; the component has the type `library` and the property `sbommark:kind=archive`. This scenario is tested by

@@ -51,7 +51,7 @@ internal static class PropertyNames
     public const string BsiStructured = "bsi:component:structured";
 
     /// <summary>BSI: the effective (distribution) license, which SbomMark derives from the concluded license.</summary>
-    public const string BsiEffectiveLicense = "bsi:component:effectiveLicence";
+    public const string BsiEffectiveLicense = "bsi:component:effectiveLicense";
 
     /// <summary>BSI value: executable.</summary>
     public const string Executable = "executable";

@@ -98,7 +98,7 @@ public class CycloneDxWriterTests
         Assert.Equal("SHA-512", Text(Array(yaml, "hashes").Single(), "alg"));
         Assert.Contains(Array(yaml, "externalReferences"), r => Text(r, "type") == "distribution");
         Assert.Equal(
-            ["vcs", "website"],
+            ["source-distribution", "vcs", "website"],
             Array(subject, "externalReferences").Select(r => Text(r, "type")).OrderBy(t => t, StringComparer.Ordinal));
     }
 

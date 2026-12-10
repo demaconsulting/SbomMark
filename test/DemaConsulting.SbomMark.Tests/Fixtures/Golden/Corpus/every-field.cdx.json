@@ -110,6 +110,10 @@
           "type": "vcs"
         },
         {
+          "url": "https://github.com/demo/every-field.git",
+          "type": "source-distribution"
+        },
+        {
           "url": "ftp://every-field.example.com/home",
           "type": "website"
         }
@@ -120,7 +124,7 @@
           "value": "no archive"
         },
         {
-          "name": "bsi:component:effectiveLicence",
+          "name": "bsi:component:effectiveLicense",
           "value": "LicenseRef-EveryField"
         },
         {
@@ -210,7 +214,7 @@
       ],
       "properties": [
         {
-          "name": "bsi:component:effectiveLicence",
+          "name": "bsi:component:effectiveLicense",
           "value": "MIT"
         },
         {
@@ -248,7 +252,7 @@
       "purl": "pkg:nuget/Every.Bundled@4.0.0",
       "properties": [
         {
-          "name": "bsi:component:effectiveLicence",
+          "name": "bsi:component:effectiveLicense",
           "value": "MIT"
         },
         {
@@ -780,7 +784,7 @@
       "purl": "pkg:nuget/Every.Hash@2.0.0",
       "properties": [
         {
-          "name": "bsi:component:effectiveLicence",
+          "name": "bsi:component:effectiveLicense",
           "value": "MIT AND BSD-3-Clause"
         },
         {

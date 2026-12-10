@@ -110,6 +110,19 @@ internal static class ConformanceFixtures
                 c.SourceRepository = null;
             })),
             ["SBM7213"] = (Bsi, m => AddDefective(m, c => c.Distribution!.Url = null)),
+            ["SBM7214"] = (Bsi, m => AddDefective(m, c => c.DeclaredLicense = LicenseValue.NoAssertion)),
+            ["SBM7215"] = (Bsi, m => AddDefective(m, c =>
+            {
+                c.Purl = null;
+                c.Cpe = null;
+            })),
+            ["SBM7216"] = (Bsi, m =>
+            {
+                m.Origin = ModelOrigin.Loaded;
+                m.SourceFormat = new FormatId(FormatFamily.CycloneDx, "1.6");
+                m.SourceIdentity = new SourceIdentity();
+            }
+            ),
         };
 
     /// <summary>
@@ -231,7 +244,7 @@ internal static class ConformanceFixtures
     ///     The codes of the rules about the document as a whole.
     /// </summary>
     private static readonly string[] DocumentRules =
-        ["SBM7006", "SBM7007", "SBM7103", "SBM7104", "SBM7201", "SBM7202", "SBM7210", "SBM7211"];
+        ["SBM7006", "SBM7007", "SBM7103", "SBM7104", "SBM7201", "SBM7202", "SBM7210", "SBM7211", "SBM7216"];
 
     /// <summary>
     ///     Evaluates profiles over a model through the public API.

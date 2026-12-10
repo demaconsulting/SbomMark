@@ -372,10 +372,11 @@ Each profile is a set of rules, and each rule has a code and cites the clause of
   state whether that is complete).
 - **`cisa-2025`** (SBM7101 to SBM7104): the four elements that the CISA 2025 draft adds: hash, license, tool name and
   generation context. Name `ntia-2021` as well to check the whole draft. The name changes if the final version differs.
-- **`bsi-tr-03183-2`** (SBM7201 to SBM7213): BSI TR-03183-2 v2.1.0, the baseline for the EU Cyber Resilience Act:
-  the SBOM creator and timestamp, and for each component the creator, name and version, file name, completeness of the
-  dependencies, distribution (concluded) license, SHA-512 of the deployable form, the executable, archive and
-  structured properties, the source and deployable URIs, and no vulnerability data. The profile applies to CycloneDX
+- **`bsi-tr-03183-2`** (SBM7201 to SBM7216): BSI TR-03183-2 v2.1.0, the baseline for the EU Cyber Resilience Act:
+  the SBOM creator, timestamp and SBOM URI, and for each component the creator, name and version, file name,
+  completeness of the dependencies, distribution (concluded) license, SHA-512 of the deployable form, the executable,
+  archive and structured properties, the source and deployable URIs, the original (declared) license, the package URL
+  or CPE, and no vulnerability data. The profile applies to CycloneDX
   only: an SPDX 2.x document gets SBM7210, because BSI requires SPDX 3.0.1 or later. A rule that fails for many
   components gives one finding with the number of components and their names. The rules flag information that is
   missing; SbomMark does not invent it, so a third-party package has no distribution license until a decoration, the

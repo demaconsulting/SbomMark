@@ -243,9 +243,14 @@ internal static class CycloneDxWriter
 
         result.Hashes = WriteHashes(hashes);
         AddReference(references, "vcs", component.SourceRepository);
+
+        // BSI TR-03183-2 v2.1.0 maps the source code URI to a source-distribution reference (decision D22)
+        AddReference(references, "source-distribution", component.SourceRepository);
         AddReference(references, "website", component.Homepage);
         ApplyComponentBag(graph, component.Extensions, result, properties, references);
-        result.ExternalReferences = references.Count > 0 ? references : null;
+
+        // A restored reference that equals a written one (a loaded document that already had it) is not repeated
+        result.ExternalReferences = references.Count > 0 ? WithoutRepeats(references) : null;
 
         // BSI taxonomy properties (decision D22) and the SbomMark properties
         AddBsiProperties(properties, component.FileName, component.Classification);
@@ -672,6 +677,19 @@ internal static class CycloneDxWriter
         {
             references.Add(new CdxExternalReference { Type = type, Url = url });
         }
+    }
+
+    /// <summary>
+    ///     Removes a plain reference (no hashes and no comment) that repeats an earlier one of the same type and address.
+    /// </summary>
+    /// <param name="references">The references.</param>
+    /// <returns>The references without repeats, in their order.</returns>
+    private static List<CdxExternalReference> WithoutRepeats(List<CdxExternalReference> references)
+    {
+        var seen = new HashSet<(string?, string?)>();
+        return references
+            .Where(r => r.Hashes != null || r.Comment != null || seen.Add((r.Type, r.Url)))
+            .ToList();
     }
 
     /// <summary>

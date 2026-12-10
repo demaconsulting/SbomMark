@@ -101,7 +101,7 @@ Component
   Purl?, Cpe?
   Hashes        : ContentHashes    content hashes (for NuGet packages: SHA-512 of the .nupkg)
   Distribution  : DistributionRef? { Url: string?; Hashes: ContentHashes }   BSI deployable form   [D22]
-  SourceRepository : string?       nuspec repository url, kept as written -> externalReferences vcs
+  SourceRepository : string?       nuspec repository url, kept as written -> externalReferences vcs and source-distribution
   Homepage      : string?          kept as written
   Description?, Copyright?
   NoticeText    : string?          the package's NOTICE file text, recorded offline for the notices [D25]

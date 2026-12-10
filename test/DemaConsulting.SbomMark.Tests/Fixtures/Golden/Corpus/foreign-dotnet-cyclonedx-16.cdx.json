@@ -44,6 +44,10 @@
         {
           "url": "https://github.com/demaconsulting/HelpCards",
           "type": "vcs"
+        },
+        {
+          "url": "https://github.com/demaconsulting/HelpCards",
+          "type": "source-distribution"
         }
       ]
     },
@@ -90,6 +94,10 @@
         },
         {
           "url": "https://github.com/dotnet/dotnet",
+          "type": "source-distribution"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
           "type": "website"
         }
       ]
@@ -126,6 +134,10 @@
         {
           "url": "https://github.com/dotnet/dotnet",
           "type": "vcs"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "source-distribution"
         },
         {
           "url": "https://github.com/dotnet/dotnet",
@@ -168,6 +180,10 @@
         },
         {
           "url": "https://github.com/dotnet/dotnet",
+          "type": "source-distribution"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
           "type": "website"
         }
       ]
@@ -204,6 +220,10 @@
         {
           "url": "https://github.com/dotnet/dotnet",
           "type": "vcs"
+        },
+        {
+          "url": "https://github.com/dotnet/dotnet",
+          "type": "source-distribution"
         },
         {
           "url": "https://dot.net/",

@@ -977,6 +977,7 @@ internal static class CycloneDxReader
         private List<CdxExternalReference> ReadReferences(List<CdxExternalReference>? references, ModelComponent component)
         {
             var unmapped = new List<CdxExternalReference>();
+            var hasRepository = (references ?? []).Any(r => r.Type == "vcs");
             foreach (var reference in references ?? [])
             {
                 switch (reference.Type)
@@ -986,6 +987,11 @@ internal static class CycloneDxReader
                         ReadHashes(reference.Hashes, component.Distribution.Hashes);
                         break;
                     case "vcs" when component.SourceRepository == null:
+                        component.SourceRepository = reference.Url;
+                        break;
+                    case "source-distribution" when component.SourceRepository == null &&
+                                                    !hasRepository:
+                        // The BSI source code URI (TR-03183-2 v2.1.0, 5.2.4) when no repository reference exists
                         component.SourceRepository = reference.Url;
                         break;
                     case "website" when component.Homepage == null:

@@ -56,7 +56,7 @@ Without `--profile` and `--policy` the tool checks `bsi-tr-03183-2`.
 
 **Profiles.** `ntia-2021` holds the NTIA 2021 minimum elements, with known unknowns (SBM7001 to SBM7008).
 `cisa-2025` holds the four elements that the CISA 2025 draft adds: hash, license, tool name and generation context
-(SBM7101 to SBM7104). `bsi-tr-03183-2` holds BSI TR-03183-2 v2.1.0 (SBM7201 to SBM7213) and applies to CycloneDX only:
+(SBM7101 to SBM7104). `bsi-tr-03183-2` holds BSI TR-03183-2 v2.1.0 (SBM7201 to SBM7216) and applies to CycloneDX only:
 an SPDX 2.x document gets SBM7210, because the guideline requires SPDX 3.0.1 or later. Each finding names the number of
 affected components and cites the clause of the specification behind the rule in square brackets.
 

@@ -13,14 +13,16 @@ sections:
               - id: SbomMarkCore-BsiProfile-Rules
                 title: >-
                   The BsiProfile class shall report the missing or misplaced BSI TR-03183-2 v2.1.0 data of a CycloneDX
-                  document as SBM7201 to SBM7209 and SBM7211 to SBM7213, each citing its clause of the guideline:
-                  the SBOM creator and timestamp, the component creator, name, version, file name, completeness,
-                  distribution license, SHA-512 of the deployable form, the executable, archive and structured
-                  properties, vulnerability data, the source URI and the deployable URI.
+                  document as SBM7201 to SBM7209 and SBM7211 to SBM7216, each citing its clause of the guideline:
+                  the SBOM creator, timestamp and SBOM URI, the component creator, name, version, file name,
+                  completeness, distribution license, SHA-512 of the deployable form, the executable, archive and
+                  structured properties, vulnerability data, the source URI, the deployable URI, the original license
+                  and the other unique identifier.
                 justification: |
                   BSI is the de facto CRA baseline, and the owner decided to flag missing information instead of
                   inventing it (decision D22, see the Design Decisions document). The clause reference lets a user find
-                  the requirement behind a finding.
+                  the requirement behind a finding. The clauses and requirement levels were verified against BSI
+                  TR-03183-2 v2.1.0 (official PDF).
                 tests:
                   - BsiProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule
                   - BsiProfile_Rule_DeficientSample_CitesClause
@@ -28,6 +30,8 @@ sections:
                   - BsiProfile_SubjectWithoutHash_GeneratedExemptLoadedFlagged
                   - BsiProfile_Container_UnknownContentCompleteness_ReportsSbm7206
                   - BsiProfile_SourceUri_OnlyWhenHomePageIsSourceHost_Reported
+                  - BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack
+                  - BsiProfile_CompiledProject_WithoutPackageUrl_IsNotReportedBySbm7215
                   - BsiProfile_LoadedCycloneDx_WithVulnerabilities_ReportsSbm7211
 
               - id: SbomMarkCore-BsiProfile-Format

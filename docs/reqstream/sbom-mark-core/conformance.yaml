@@ -13,7 +13,7 @@ sections:
         requirements:
           - id: SbomMarkCore-Conformance-BsiRules
             title: >-
-              The Conformance subsystem shall implement the BSI TR-03183-2 v2.1.0 rules (SBM7201 to SBM7213), each
+              The Conformance subsystem shall implement the BSI TR-03183-2 v2.1.0 rules (SBM7201 to SBM7216), each
               with a clause reference, over the CycloneDX projection.
             justification: |
               BSI is the de facto CRA baseline, and a clause reference lets a user find the requirement behind a
