@@ -15,7 +15,7 @@ one test checks that only the types of the Decoration namespace reference YamlDo
 The tests run in the standard test environment of the core test project, on `net481` (Windows only), `net10.0` and
 `net11.0`. The `DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration` test reflects over the types of the compiled
 library: the base types, interfaces, fields, signatures and the member tokens of the compiled code (IL) of every type
-outside the Decoration namespace are checked for YamlDotNet types.
+outside the Decoration namespace and the Conformance license policy are checked for YamlDotNet types.
 
 ### Acceptance Criteria
 
@@ -68,7 +68,8 @@ boolean written as text are rejected by the schema. This scenario is tested by
 
 **DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration**: The types of the compiled library are checked for
 YamlDotNet types in their base types, fields, signatures and compiled code; the reader uses it and no type outside the
-Decoration namespace does. This scenario is tested by `DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration`.
+Decoration namespace and the license policy of the Conformance subsystem does. This scenario is tested by
+`DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration`.
 
 **DecorationSubsystem_VariableWithYamlSyntax_NotInterpretedAsStructure**: A variable value that would add a component
 and an anchor if it were YAML is used as a version; the component's version is the literal text and no extra component
