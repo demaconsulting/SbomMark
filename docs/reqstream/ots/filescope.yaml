@@ -1,0 +1,36 @@
+---
+# FileScope OTS Software Requirements
+#
+# Requirements for the FileScope package, which confines the reads of untrusted package paths to the package folder on
+# net10.0 and net11.0 (decision D12). Verified through the core library by the tests in
+# test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs.
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: FileScope Requirements
+        requirements:
+          - id: SbomMark-OTS-FileScope-Confinement
+            title: >-
+              FileScope shall confine the reads of untrusted package paths to the package folder, shall refuse a
+              link or a hard link that leads outside it, and shall read a folder on a file system that it cannot
+              classify as local with reduced guarantees when the caller accepts them.
+            justification: |
+              The paths of package files come from the assets file and from package metadata, which are not trusted. A
+              link planted in a package folder must not make SbomMark read, hash or report a file outside it, and a
+              package cache in a container (an overlay file system) must still give a complete SBOM.
+            tags: [ots]
+            tests:
+              - ConfinedFiles_ReadFile_LegitimateFile_ReadsText
+              - ConfinedFiles_ReadFile_SymbolicLinkInsideFolder_ReadsTarget
+              - ConfinedFiles_ReadFile_FileSymbolicLinkEscapesFolder_Refused
+              - ConfinedFiles_ReadFile_FolderSymbolicLinkEscapesFolder_Refused
+              - PackageMetadataResolver_Resolve_NuspecSymbolicLinkEscapesFolder_NuspecNotRead
+              - ConfinedFiles_ReadFile_HardLinkToOutsideFile_Refused
+              - ConfinedFiles_ReadFile_PackageFolderReplacedByLinkAfterResolve_Refused
+              - ConfinedFiles_ReadFile_FolderJunctionEscapesFolder_Refused
+              - SbomGenerator_Generate_PackageFileIsHardLinkToOutsideFile_NotAttributed
+              - SbomGenerator_Generate_PackageFileIsSymbolicLinkToOutsideFile_NotAttributed
+              - ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports
+              - ConfinedFiles_ReadFile_RootRefusedByClassificationAndHardLink_StillRefused
+              - ConfinedFiles_ReadFile_RootRefusedByClassificationAndSymbolicLink_StillRefused

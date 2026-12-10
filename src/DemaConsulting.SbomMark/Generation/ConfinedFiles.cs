@@ -1,0 +1,256 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+#if NET10_0_OR_GREATER
+using DemaConsulting.FileScope;
+#endif
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     A package folder below the trusted package cache folder: the boundary of every read is the cache folder, and the
+///     path below it is the part that came from the untrusted assets file.
+/// </summary>
+/// <param name="Root">The trusted root folder (the package cache folder).</param>
+/// <param name="Relative">The normalized path of the package folder below the root, or <c>.</c> for the root itself.</param>
+internal readonly record struct PackageFolder(string Root, string Relative)
+{
+    /// <summary>
+    ///     Gets the full path of the package folder.
+    /// </summary>
+    public string FullPath => System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetFullPath(Root), Relative));
+
+    /// <summary>
+    ///     Gets a folder that is its own root, for a package folder that has no cache folder above it.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <returns>The package folder.</returns>
+    public static PackageFolder Of(string directory) => new(directory, ".");
+}
+
+/// <summary>
+///     Reads the files of a package folder whose names come from untrusted data (decision D12): the package path and
+///     the file names of the assets file, the nuspec, the license file and the notice file.
+/// </summary>
+/// <remarks>
+///     Every call first applies the lexical check of <see cref="PackageMetadataResolver.ConfinedPath"/> against the
+///     package folder. On <c>net10.0</c> and <c>net11.0</c> the read then goes through a read-only FileScope
+///     <c>Scope</c> in the <c>within</c> mode that is rooted at the trusted package cache folder and not at the package
+///     folder, whose path came from the untrusted assets file: a link is followed only when its final target lies
+///     inside the cache folder, a hard linked file and a mount crossing are refused, and the decision is made on the
+///     opened file and not on the path text, so replacing the package folder with a link after it was checked cannot
+///     move the boundary. On <c>netstandard2.0</c> only the lexical check applies.
+///     A root that is refused only because its file system is not classified as local is opened again with the
+///     reduced-guarantees option and recorded in the <see cref="FileAccessReport"/> (SBM3018); a link, an escape or a
+///     hard link stays refused. A refusal is reported like a missing file (null, false or an empty list), so the
+///     callers' existing diagnostics
+///     apply: SBM3003 when the package folder is refused, SBM3016 when a file cannot be attributed, SBM3015 when a
+///     license file text is not found and SBM3010 when the license is not declared. Stateless and thread-safe.
+/// </remarks>
+internal static class ConfinedFiles
+{
+    /// <summary>
+    ///     Checks whether a folder inside a root exists and is allowed.
+    /// </summary>
+    /// <param name="root">The root folder.</param>
+    /// <param name="relativePath">The untrusted path of the folder, relative to the root.</param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
+    /// <returns>True when the folder exists inside the root and no confinement rule refuses it.</returns>
+    public static bool DirectoryExists(string root, string relativePath, FileAccessReport? report = null)
+    {
+        var relative = Relative(root, relativePath);
+        if (relative == null)
+        {
+            return false;
+        }
+
+#if NET10_0_OR_GREATER
+        using var scope = OpenScope(root, report);
+        return scope != null &&
+               scope.TryGetInfo(relative, out var info, out _) &&
+               info.Kind == EntryKind.Folder;
+#else
+        return Directory.Exists(System.IO.Path.Combine(root, relative));
+#endif
+    }
+
+    /// <summary>
+    ///     Reads a file of a package folder with a reader that runs while the file is open.
+    /// </summary>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <param name="folder">The package folder below its trusted package cache folder.</param>
+    /// <param name="relativePath">The untrusted path of the file, relative to the package folder.</param>
+    /// <param name="read">The reader, which receives the open stream.</param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
+    /// <returns>The result of the reader, or null when the file is missing, outside the folder or refused.</returns>
+    public static T? ReadFile<T>(PackageFolder folder, string relativePath, Func<Stream, T> read, FileAccessReport? report = null)
+        where T : class
+    {
+        var relative = Relative(folder, relativePath);
+        if (relative == null)
+        {
+            return null;
+        }
+
+#if NET10_0_OR_GREATER
+        using var scope = OpenScope(folder.Root, report);
+        if (scope == null || !scope.TryOpenRead(relative, out var file, out _))
+        {
+            return null;
+        }
+
+        using (file)
+        {
+            return read(file.Stream);
+        }
+#else
+        var path = System.IO.Path.Combine(System.IO.Path.GetFullPath(folder.Root), relative);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        using var stream = File.OpenRead(path);
+        return read(stream);
+#endif
+    }
+
+    /// <summary>
+    ///     Lists the names of the files directly inside a package folder, in ordinal order.
+    /// </summary>
+    /// <param name="folder">The package folder below its trusted package cache folder.</param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
+    /// <returns>The file names; empty when the folder cannot be listed.</returns>
+    /// <remarks>
+    ///     A link is listed as a file: reading it is decided by <see cref="ReadFile{T}"/>, which refuses a link whose
+    ///     target lies outside the cache folder.
+    /// </remarks>
+    public static IReadOnlyList<string> ListFiles(PackageFolder folder, FileAccessReport? report = null)
+    {
+#if NET10_0_OR_GREATER
+        using var scope = OpenScope(folder.Root, report);
+        if (scope == null || !scope.TryList(folder.Relative, out var listing, out _))
+        {
+            return [];
+        }
+
+        return listing
+            .Where(entry => entry.Kind is EntryKind.File or EntryKind.Link)
+            .Select(entry => entry.Name)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+#else
+        var directory = folder.FullPath;
+        return !Directory.Exists(directory)
+            ? []
+            : Directory.EnumerateFiles(directory)
+                .Select(System.IO.Path.GetFileName)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList();
+#endif
+    }
+
+    /// <summary>
+    ///     Applies the lexical check against the package folder and gives the normalized path relative to the cache
+    ///     folder that the scope is rooted at.
+    /// </summary>
+    /// <param name="folder">The package folder below its trusted package cache folder.</param>
+    /// <param name="relativePath">The untrusted path, relative to the package folder.</param>
+    /// <returns>The normalized path relative to the cache folder, or null when the path escapes the package folder.</returns>
+    private static string? Relative(PackageFolder folder, string relativePath)
+    {
+        var full = PackageMetadataResolver.ConfinedPath(folder.FullPath, relativePath);
+        return full == null ? null : System.IO.Path.GetRelativePath(System.IO.Path.GetFullPath(folder.Root), full);
+    }
+
+    /// <summary>
+    ///     Applies the lexical check and gives the normalized path relative to the root.
+    /// </summary>
+    /// <param name="root">The root folder.</param>
+    /// <param name="relativePath">The untrusted relative path.</param>
+    /// <returns>The normalized relative path, or null when the path escapes the root.</returns>
+    private static string? Relative(string root, string relativePath)
+    {
+        var full = PackageMetadataResolver.ConfinedPath(root, relativePath);
+        return full == null ? null : System.IO.Path.GetRelativePath(System.IO.Path.GetFullPath(root), full);
+    }
+#if NET10_0_OR_GREATER
+    /// <summary>
+    ///     Opens the read-only scope over a root folder in the <c>within</c> mode.
+    /// </summary>
+    /// <param name="root">The root folder.</param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
+    /// <returns>The scope, or null when the root cannot be used: it does not exist or a rule refuses it.</returns>
+    /// <remarks>
+    ///     A root that is refused only because its file system is not classified as local is opened again with the
+    ///     reduced-guarantees option (still <c>within</c> and read-only) and recorded in the report (SBM3018).
+    /// </remarks>
+    private static Scope? OpenScope(string root, FileAccessReport? report)
+    {
+        var options = new ScopeOptions
+        {
+            BaseDirectory = System.IO.Path.GetFullPath(root),
+            Roots = ["."],
+            LinkMode = LinkMode.Within,
+            ReadOnly = true,
+        };
+        var create = ScopeFactory.Value ?? Scope.Create;
+        try
+        {
+            return create(options);
+        }
+        catch (PathAccessException ex) when (ex.Fault == PathFault.NetworkRefused)
+        {
+            // The folder is refused only because its file system is not classified as local (a network share, FUSE or
+            // the overlay file system of a container): read it with reduced guarantees and report it, instead of
+            // degrading the SBOM. The links, escapes and hard links stay refused in the reduced scope.
+            try
+            {
+                var scope = create(options with { AcceptReducedGuarantees = true });
+                report?.Add(root);
+                return scope;
+            }
+            catch (PathException)
+            {
+                return null;
+            }
+            catch (PathAccessException)
+            {
+                return null;
+            }
+        }
+        catch (PathException)
+        {
+            return null;
+        }
+        catch (PathAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Gets the test seam that replaces the creation of a scope for the current asynchronous flow, so that a test
+    ///     can force the refusal of a root by its file system classification, which no real folder of a test machine
+    ///     can do. Null in production.
+    /// </summary>
+    internal static AsyncLocal<Func<ScopeOptions, Scope>?> ScopeFactory { get; } = new();
+#endif
+}

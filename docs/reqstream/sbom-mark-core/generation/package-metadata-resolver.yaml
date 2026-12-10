@@ -26,10 +26,19 @@ sections:
 
               - id: SbomMarkCore-PackageMetadataResolver-ConfinedFiles
                 title: >-
-                  The PackageMetadataResolver class shall read a file of a package folder only from inside that folder.
+                  The PackageMetadataResolver class shall read a file of a package folder only from inside that folder,
+                  and on net10.0 and net11.0 shall not read a file that a symbolic link, a junction or a hard link
+                  makes appear inside it.
                 justification: |
                   License file paths come from package metadata, which is not trusted, so a path that leaves the
-                  package folder must not read other files.
+                  package folder must not read other files. A lexical check cannot see a link inside the folder, so
+                  the targets that have FileScope use it as well as the lexical check (decision D12).
+                children:
+                  - SbomMark-OTS-FileScope-Confinement
                 tests:
                   - PackageMetadataResolver_ReadFileText_PathOutsideFolder_ReturnsNull
                   - PackageMetadataResolver_ConfinedPath_RejectsEscapesAndRootedPaths
+                  - ConfinedFiles_ReadFile_LegitimateFile_ReadsText
+                  - ConfinedFiles_ListFiles_FolderWithFilesAndFolder_ListsFilesInOrdinalOrder
+                  - ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports
+                  - SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation

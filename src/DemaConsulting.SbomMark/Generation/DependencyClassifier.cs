@@ -160,6 +160,7 @@ internal static class DependencyClassifier
     ///     A predicate for the build-only packages that stay in the SBOM although <paramref name="includeBuildDependencies"/>
     ///     is false (the packages that a decoration names), or null for none.
     /// </param>
+    /// <param name="access">The report of the run that records a folder read with reduced guarantees, or null.</param>
     public static void Classify(
         SortedDictionary<string, DependencyNode> nodes,
         PayloadContent payload,
@@ -167,10 +168,11 @@ internal static class DependencyClassifier
         ISet<string> publishedProjects,
         bool includeBuildDependencies,
         DiagnosticList diagnostics,
-        Func<DependencyNode, bool>? keepBuildOnly = null)
+        Func<DependencyNode, bool>? keepBuildOnly = null,
+        FileAccessReport? access = null)
     {
         var declared = DeclaredReach(nodes, declaredIds);
-        ClaimPayloadFiles(nodes, payload);
+        ClaimPayloadFiles(nodes, payload, access);
 
         var excluded = new List<string>();
         foreach (var node in nodes.Values)
@@ -261,7 +263,8 @@ internal static class DependencyClassifier
     /// </summary>
     /// <param name="nodes">The nodes.</param>
     /// <param name="payload">The payload.</param>
-    private static void ClaimPayloadFiles(SortedDictionary<string, DependencyNode> nodes, PayloadContent payload)
+    /// <param name="access">The report of the run that records a folder read with reduced guarantees, or null.</param>
+    private static void ClaimPayloadFiles(SortedDictionary<string, DependencyNode> nodes, PayloadContent payload, FileAccessReport? access)
     {
         var byLeaf = payload.Entries
             .GroupBy(e => LeafOf(e.Path), StringComparer.OrdinalIgnoreCase)
@@ -296,7 +299,7 @@ internal static class DependencyClassifier
                     continue;
                 }
 
-                var hash = Sha256OfFile(node.Metadata.Directory, file);
+                var hash = Sha256OfFile(node.Metadata.Folder, file, access);
                 foreach (var entry in candidates.Where(e => hash != null && hash == e.Hashes[HashAlgorithmId.Sha256] &&
                                                             claimed.Add(e.Path)))
                 {
@@ -327,20 +330,17 @@ internal static class DependencyClassifier
     /// <summary>
     ///     Computes the SHA-256 of a file of a package folder.
     /// </summary>
-    /// <param name="directory">The package folder.</param>
+    /// <param name="directory">The package folder below its trusted package cache folder.</param>
     /// <param name="relativePath">The package-relative path.</param>
+    /// <param name="access">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The lowercase hex hash, or null when the file does not exist.</returns>
-    private static string? Sha256OfFile(string directory, string relativePath)
+    private static string? Sha256OfFile(PackageFolder directory, string relativePath, FileAccessReport? access)
     {
         // The file name comes from the untrusted assets file: it must stay inside the package folder
-        var path = PackageMetadataResolver.ConfinedPath(directory, relativePath);
-        if (path == null || !File.Exists(path))
+        return ConfinedFiles.ReadFile(directory, relativePath, stream =>
         {
-            return null;
-        }
-
-        using var sha = SHA256.Create();
-        using var stream = File.OpenRead(path);
-        return ContentHashes.ToHex(sha.ComputeHash(stream));
+            using var sha = SHA256.Create();
+            return ContentHashes.ToHex(sha.ComputeHash(stream));
+        }, access);
     }
 }

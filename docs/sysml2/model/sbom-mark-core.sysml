@@ -43,5 +43,6 @@ package SbomMarkCore {
         part reporting : ReportingSubsystem;
         part yamlDotNet : YamlDotNet;
         part polyfill : Polyfill;
+        part fileScope : FileScope;
     }
 }

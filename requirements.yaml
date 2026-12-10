@@ -70,6 +70,7 @@ includes:
   - docs/reqstream/sbom-mark-tool/platform-requirements.yaml
   - docs/reqstream/ots/polyfill.yaml
   - docs/reqstream/ots/yamldotnet.yaml
+  - docs/reqstream/ots/filescope.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/tools/xunit.yaml

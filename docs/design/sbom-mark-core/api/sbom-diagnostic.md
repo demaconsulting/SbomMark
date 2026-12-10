@@ -102,6 +102,8 @@ create them):
 - **SBM3015** (warning): License file texts were not found.
 - **SBM3016** (warning): Shipped binaries cannot be attributed to a component.
 - **SBM3017** (warning): Components have no resolvable version.
+- **SBM3018** (information): Reduced file-access guarantees were used for package folders on a file system that is not
+  classified as local.
 - **SBM4001** (error): The decoration file was not found or is not valid YAML.
 - **SBM4002** (error): The decoration schema version is not supported.
 - **SBM4003** (error): The decoration file has an unknown key or a forbidden YAML construct.
@@ -114,7 +116,7 @@ create them):
 - **SBM9001** (error): An internal error occurred.
 
 The remaining codes of the designed catalog (see *Api Design*) are added with the PRs that raise them. The generation
-codes (SBM3001 to SBM3017) are raised by the Generation subsystem, each with a detail that names what was affected (a
+codes (SBM3001 to SBM3018) are raised by the Generation subsystem, each with a detail that names what was affected (a
 path, a package id, a binary or a value).
 
 #### Key Methods

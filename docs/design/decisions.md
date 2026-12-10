@@ -44,7 +44,8 @@ standards fidelity).
 - **D11** (Revised): Supplier and manufacturer of dependencies. Supplier from `authors` (marked inferred); manufacturer
   `{authors, projectUrl}`; decorations can correct either or declare it unknown.
 - **D12** (Revised): Payload entries and path safety. Exclude the OPC parts, the signature, `_manifest/**` and
-  directory entries (case-insensitively); reject unsafe or case-colliding paths.
+  directory entries (case-insensitively); reject unsafe or case-colliding paths. Amended 2026-12-09 (owner request):
+  confined reads of untrusted package paths through FileScope on `net10.0` and `net11.0`.
 - **D13** (Proposed): Diagnostic code format. `SBM` + 4 digits, grouped by area.
 - **D14** (Revised): CycloneDX containment. Files nested under their container; bundled components at top level and in
   the container's `dependsOn`, plus `compositions` assemblies.
@@ -327,6 +328,27 @@ after final signing.
   **case-only collisions**, which extract ambiguously on case-insensitive file systems.
 - **Ownership**: SbomMark owns exactly its two manifest entries, and the embedded notices entry when requested (D19,
   D25).
+- **Amended (owner request, 2026-12-09), confined reads of untrusted paths**: the paths of package files that come from
+  untrusted data (the package path and file names of the assets file, the nuspec, the license file, the notice file)
+  are read through FileScope (`DemaConsulting.FileScope`, MIT) on `net10.0` and `net11.0`, its only target frameworks.
+  - *How*: a read-only `Scope` rooted at the trusted package cache folder (not at the package folder, whose path came
+    from the untrusted assets file), in the `within` mode, so a symbolic link, a junction or a hard link that leads
+    outside the cache is refused, and the decision is made on the opened file, so swapping the package folder for a
+    link after it was checked cannot move the boundary. The lexical `ConfinedPath` check stays as the pre-check on
+    every target, keeps each path inside its package folder, and is the whole protection on `netstandard2.0`.
+  - *MSBuild*: generation driven by MSBuild runs in the bundled `net10.0` or `net11.0` tool, out of process (D9), so
+    FileScope applies there; the `netstandard2.0` task assembly only launches the tool.
+  - *Refusals* are reported like a missing file, so the existing diagnostics apply (SBM3003, SBM3015, SBM3016) for
+    links, escapes and hard links; the only new code is SBM3018 (information).
+  - *Payload entries* are read in memory from the zip archive and never extracted, so they stay under the lexical rules
+    above.
+  - *Release*: the dependency is a prerelease, so a stable SbomMark core package needs a stable FileScope release (NuGet
+    NU5104; see the roadmap).
+  - *Non-local file systems*: FileScope accepts only roots on a file system it identifies as local. A root refused only
+    for that reason (a network share, FUSE, the overlay file system of a container) is opened again with its
+    reduced-guarantees option, still `within` and read-only, so container builds keep complete SBOMs, and one
+    information diagnostic, SBM3018, names the folders. Links, escapes and hard links stay refused. The threat is a
+    malicious path in the assets or package data, not a race against the build.
 
 ### D13. Diagnostic code format
 

@@ -675,7 +675,10 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/package-metadata-resolver.md"
       - "src/DemaConsulting.SbomMark/Generation/PackageMetadataResolver.cs"
       - "src/DemaConsulting.SbomMark/Generation/NuspecInfo.cs"
+      - "src/DemaConsulting.SbomMark/Generation/ConfinedFiles.cs"
+      - "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
 
   - id: SbomMarkCore-Generation-LicenseResolver
     title: Review that SbomMarkCore Generation LicenseResolver Implementation is Correct
@@ -979,6 +982,14 @@ reviews:
       - "docs/verification/ots/polyfill.md"
       - "test/OtsSoftwareTests/PolyfillTests.cs"
       - "test/OtsSoftwareTests/AssemblyInfo.cs"
+
+  - id: OTS-FileScope
+    title: Review that FileScope Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/filescope.yaml"
+      - "docs/design/ots/filescope.md"
+      - "docs/verification/ots/filescope.md"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
 
   - id: OTS-SpdxTools
     title: Review that spdx-tools Provides Required Functionality
