@@ -53,6 +53,11 @@
     <PackageReference Include="NJsonSchema" Version="11.6.2" />
   </ItemGroup>
 
+  <!-- ZipArchive lives in System.IO.Compression, which .NET Framework does not reference by default -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net481'">
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+
   <!-- Code Analysis Dependencies -->
   <ItemGroup>
     <!-- Analyzer packages use child-element form to configure both PrivateAssets and IncludeAssets:

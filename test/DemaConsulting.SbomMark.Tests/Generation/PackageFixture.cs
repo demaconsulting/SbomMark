@@ -362,26 +362,69 @@ internal sealed class PackageFixture : IDisposable
         /// <summary>
         ///     One package or project of the assets file.
         /// </summary>
-        /// <param name="Id">The id or name.</param>
-        /// <param name="Version">The version.</param>
-        /// <param name="IsProject">True for a project reference.</param>
-        /// <param name="Files">The package files, or the assembly names of a project.</param>
-        /// <param name="Dependencies">The dependencies.</param>
-        /// <param name="Direct">True when referenced directly.</param>
-        /// <param name="Suppress">True for private assets.</param>
-        /// <param name="Compiles">True for compiled-in content files.</param>
-        /// <param name="Frameworks">The target frameworks that list the entry.</param>
-        private sealed record Entry(
-            string Id,
-            string Version,
-            bool IsProject,
-            string[] Files,
-            IDictionary<string, string> Dependencies,
-            bool Direct,
-            bool Suppress,
-            bool Compiles,
-            string[] Frameworks)
+        private sealed class Entry
         {
+            /// <summary>
+            ///     Initializes a new instance of the <see cref="Entry"/> class.
+            /// </summary>
+            /// <param name="id">The id or name.</param>
+            /// <param name="version">The version.</param>
+            /// <param name="isProject">True for a project reference.</param>
+            /// <param name="files">The package files, or the assembly names of a project.</param>
+            /// <param name="dependencies">The dependencies.</param>
+            /// <param name="direct">True when referenced directly.</param>
+            /// <param name="suppress">True for private assets.</param>
+            /// <param name="compiles">True for compiled-in content files.</param>
+            /// <param name="frameworks">The target frameworks that list the entry.</param>
+            public Entry(
+                string id,
+                string version,
+                bool isProject,
+                string[] files,
+                IDictionary<string, string> dependencies,
+                bool direct,
+                bool suppress,
+                bool compiles,
+                string[] frameworks)
+            {
+                Id = id;
+                Version = version;
+                IsProject = isProject;
+                Files = files;
+                Dependencies = dependencies;
+                Direct = direct;
+                Suppress = suppress;
+                Compiles = compiles;
+                Frameworks = frameworks;
+            }
+
+            /// <summary>Gets the id or name.</summary>
+            public string Id { get; }
+
+            /// <summary>Gets the version.</summary>
+            public string Version { get; }
+
+            /// <summary>Gets whether the entry is a project reference.</summary>
+            public bool IsProject { get; }
+
+            /// <summary>Gets the package files, or the assembly names of a project.</summary>
+            public string[] Files { get; }
+
+            /// <summary>Gets the dependencies.</summary>
+            public IDictionary<string, string> Dependencies { get; }
+
+            /// <summary>Gets whether the project references the entry directly.</summary>
+            public bool Direct { get; }
+
+            /// <summary>Gets whether the entry has private assets.</summary>
+            public bool Suppress { get; }
+
+            /// <summary>Gets whether the entry has compiled-in content files.</summary>
+            public bool Compiles { get; }
+
+            /// <summary>Gets the target frameworks that list the entry.</summary>
+            public string[] Frameworks { get; }
+
             /// <summary>
             ///     Creates the target entry.
             /// </summary>
