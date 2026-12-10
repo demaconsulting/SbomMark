@@ -58,6 +58,13 @@ public sealed class SbomDocument
     {
         ModelOrdering.Canonicalize(model);
         _model = model;
+
+        // A loaded model remembers its digest, so that a later save can tell whether it was modified (decision D21)
+        if (model.Origin == ModelOrigin.Loaded)
+        {
+            model.LoadDigest ??= RevisionDigest.Compute(model);
+        }
+
         LoadDiagnostics = loadDiagnostics;
         Format = model.SourceFormat?.Family switch
         {
@@ -126,6 +133,20 @@ public sealed class SbomDocument
     ///     Gets the wrapped model, for the library's own subsystems and tests.
     /// </summary>
     internal SbomModel Model => _model;
+
+    /// <summary>
+    ///     Gets whether a loaded document differs from the document as it was loaded: its revision digest is compared
+    ///     with the digest at load time, so no call is tracked (decision D21). A generated document is never modified.
+    /// </summary>
+    internal bool IsModified
+    {
+        get
+        {
+            ModelOrdering.Canonicalize(_model);
+            return _model.LoadDigest != null &&
+                   !string.Equals(_model.LoadDigest, RevisionDigest.Compute(_model), StringComparison.Ordinal);
+        }
+    }
 
     /// <summary>
     ///     Loads an SBOM from a file, detecting the format from the content.
@@ -199,7 +220,7 @@ public sealed class SbomDocument
             var family = writer.Output.Family;
             var identity = _model.Origin == ModelOrigin.Generated
                 ? SbomIdentity.ForGenerated(_model)
-                : SbomIdentity.ForLoaded(_model, family);
+                : SbomIdentity.ForLoaded(_model, writer.Output, RevisionDigest.Compute(_model));
             json = writer.Write(_model, identity, diagnostics);
             AddUpgradeDiagnostic(family, diagnostics);
         }
@@ -283,6 +304,10 @@ public sealed class SbomDocument
         else if (family == FormatFamily.CycloneDx && source.Version is "1.4" or "1.5")
         {
             diagnostics.Add("SBM1105", null);
+        }
+        else if (family == FormatFamily.CycloneDx && source.Version == "1.7")
+        {
+            diagnostics.Add("SBM1106", null);
         }
     }
 }

@@ -149,4 +149,28 @@ public class SbomModelTests
         // Assert: no violation
         Assert.Empty(problems);
     }
+
+    /// <summary>
+    ///     Proves that an extension bag keeps its members in ordinal order and that a clone is independent of the
+    ///     original.
+    /// </summary>
+    [Fact]
+    public void SbomModel_ExtensionBag_Clone_IsIndependentDeepCopy()
+    {
+        // Arrange: a bag with two members
+        var bag = new ExtensionBag(FormatFamily.Spdx);
+        Assert.True(bag.IsEmpty);
+        bag.Set("b", "[1]");
+        bag.Set("a", "{\"x\":true}");
+
+        // Act: clone it and change the original
+        var clone = bag.Clone();
+        bag.Set("a", "null");
+
+        // Assert: the clone has the family and the members of the time of the copy, in ordinal order
+        Assert.Equal(FormatFamily.Spdx, clone.Family);
+        Assert.Equal(["a", "b"], clone.Members.Keys);
+        Assert.Equal("{\"x\":true}", clone.Members["a"]);
+        Assert.False(clone.IsEmpty);
+    }
 }

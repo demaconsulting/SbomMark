@@ -161,6 +161,12 @@ internal sealed class Component
     ///     Gets the additional properties (<c>sbommark:*</c> and properties read through from a source), by name.
     /// </summary>
     public SortedDictionary<string, string> Properties { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Gets or sets the data of the loaded source component that the model has no field for, or null (decision
+    ///     D21).
+    /// </summary>
+    public ExtensionBag? Extensions { get; set; }
 }
 
 /// <summary>
@@ -206,6 +212,11 @@ internal sealed class FileEntry
     ///     Gets or sets the copyright text, or null.
     /// </summary>
     public string? Copyright { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the data of the loaded source file that the model has no field for, or null (decision D21).
+    /// </summary>
+    public ExtensionBag? Extensions { get; set; }
 }
 
 /// <summary>
@@ -219,9 +230,15 @@ internal sealed class FileEntry
 /// <param name="Scope">The dependency scope; null for contains (and for depends-on of unknown scope).</param>
 /// <param name="To">The key of the target element.</param>
 /// <param name="Comment">A free-text comment, or null.</param>
+/// <param name="SourceType">
+///     The SPDX relationship type of a loaded SPDX relationship when it differs from the type that the SPDX writer
+///     derives from the kind and scope (for example <c>BUILD_DEPENDENCY_OF</c>), or null. A same-family save writes it
+///     again (decision D21).
+/// </param>
 internal sealed record Relationship(
     string From,
     RelationshipKind Kind,
     DependencyScope? Scope,
     string To,
-    string? Comment = null);
+    string? Comment = null,
+    string? SourceType = null);

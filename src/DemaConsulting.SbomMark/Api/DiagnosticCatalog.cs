@@ -48,6 +48,7 @@ internal static class DiagnosticCatalog
             ["SBM1103"] = (SbomSeverity.Info, "An SPDX 2.2 source was written as SPDX 2.3"),
             ["SBM1104"] = (SbomSeverity.Warning, "Invalid license expressions were replaced by NOASSERTION"),
             ["SBM1105"] = (SbomSeverity.Info, "A CycloneDX 1.4 or 1.5 source was written as CycloneDX 1.6"),
+            ["SBM1106"] = (SbomSeverity.Info, "A CycloneDX 1.7 source was written as CycloneDX 1.6"),
 
             // Conversion and writing (2xxx)
             ["SBM2001"] = (SbomSeverity.Warning, "Relationship types that the model cannot represent were dropped"),
@@ -67,6 +68,9 @@ internal static class DiagnosticCatalog
             ["SBM2013"] = (SbomSeverity.Warning, "Extra creating organizations were dropped; CycloneDX holds one"),
             ["SBM2014"] = (SbomSeverity.Warning, "The creation comment was dropped; CycloneDX has no field for it"),
             ["SBM2015"] = (SbomSeverity.Warning, "File types were dropped; CycloneDX has no field for them"),
+            ["SBM2016"] = (SbomSeverity.Warning,
+                "Restored source data was dropped because the element it refers to is gone"),
+            ["SBM2017"] = (SbomSeverity.Warning, "A signature was removed because the document was modified"),
             ["SBM2018"] = (SbomSeverity.Warning,
                 "Component kinds that SPDX cannot represent were written as primaryPackagePurpose OTHER"),
 

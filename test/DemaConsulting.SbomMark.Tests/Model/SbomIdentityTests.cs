@@ -95,30 +95,91 @@ public class SbomIdentityTests
     }
 
     /// <summary>
-    ///     Proves that a loaded document saved in its own family keeps its source identity.
+    ///     Proves that a loaded document saved unchanged in its own family and version keeps its source identity.
     /// </summary>
     [Fact]
     public void SbomIdentity_ForLoaded_SameFamily_KeepsSourceIdentity()
     {
-        // Arrange: a loaded CycloneDX model and a loaded SPDX model
+        // Arrange: a loaded CycloneDX model and a loaded SPDX model, unchanged since the load
         var cdx = Loaded(FormatFamily.CycloneDx);
         cdx.SourceIdentity = new SourceIdentity { SerialNumber = "urn:uuid:11111111-2222-3333-4444-555555555555", CycloneDxVersion = 7 };
         var spdx = Loaded(FormatFamily.Spdx);
         spdx.SourceIdentity = new SourceIdentity { SpdxNamespace = "https://example.com/doc-1" };
 
         // Act: derive the identities for the same family
-        var cdxIdentity = SbomIdentity.ForLoaded(cdx, FormatFamily.CycloneDx);
-        var spdxIdentity = SbomIdentity.ForLoaded(spdx, FormatFamily.Spdx);
+        var cdxIdentity = ForLoaded(cdx, FormatFamily.CycloneDx, "1.6");
+        var spdxIdentity = ForLoaded(spdx, FormatFamily.Spdx, "2.3");
 
-        // Assert: the source identifiers are kept
+        // Assert: the source identifiers are kept and the saves are no revisions
         Assert.Equal("urn:uuid:11111111-2222-3333-4444-555555555555", cdxIdentity.SerialNumber);
         Assert.Equal(7, cdxIdentity.CycloneDxVersion);
         Assert.Equal("https://example.com/doc-1", spdxIdentity.SpdxNamespace);
+        Assert.False(cdxIdentity.IsRevision);
+        Assert.False(spdxIdentity.IsRevision);
+    }
+
+    /// <summary>
+    ///     Proves that a modified or upgraded CycloneDX document keeps its serial number and increments its version.
+    /// </summary>
+    [Fact]
+    public void SbomIdentity_ForLoaded_CycloneDxRevision_IncrementsVersion()
+    {
+        // Arrange: a loaded CycloneDX 1.6 model that is then changed, and a 1.5 model that is unchanged
+        var modified = Loaded(FormatFamily.CycloneDx);
+        modified.SourceIdentity = new SourceIdentity { SerialNumber = "urn:uuid:11111111-2222-3333-4444-555555555555", CycloneDxVersion = 7 };
+        modified.LoadDigest = RevisionDigest.Compute(modified);
+        modified.Components["app"].Description = "changed";
+        var upgraded = Loaded(FormatFamily.CycloneDx);
+        upgraded.SourceFormat = new FormatId(FormatFamily.CycloneDx, "1.5");
+        upgraded.SourceIdentity = new SourceIdentity { SerialNumber = "urn:uuid:11111111-2222-3333-4444-555555555555" };
+        upgraded.LoadDigest = RevisionDigest.Compute(upgraded);
+
+        // Act: derive the identities
+        var modifiedIdentity = ForLoaded(modified, FormatFamily.CycloneDx, "1.6");
+        var upgradedIdentity = ForLoaded(upgraded, FormatFamily.CycloneDx, "1.6");
+
+        // Assert: the serial number stays and the version increments (an absent version counts as 1)
+        Assert.Equal("urn:uuid:11111111-2222-3333-4444-555555555555", modifiedIdentity.SerialNumber);
+        Assert.Equal(8, modifiedIdentity.CycloneDxVersion);
+        Assert.True(modifiedIdentity.IsRevision);
+        Assert.Equal(2, upgradedIdentity.CycloneDxVersion);
+        Assert.True(upgradedIdentity.IsRevision);
+    }
+
+    /// <summary>
+    ///     Proves that a revised SPDX document gets a namespace derived from the source namespace and the revision
+    ///     digest, and that the same edit gives the same namespace.
+    /// </summary>
+    [Fact]
+    public void SbomIdentity_ForLoaded_SpdxRevision_NamespaceFromSourceAndDigest()
+    {
+        // Arrange: an SPDX 2.2 model upgraded to 2.3 with no other change, and the same model edited
+        var upgraded = Loaded(FormatFamily.Spdx);
+        upgraded.SourceFormat = new FormatId(FormatFamily.Spdx, "2.2");
+        upgraded.SourceIdentity = new SourceIdentity { SpdxNamespace = "https://example.com/doc-1" };
+        upgraded.LoadDigest = RevisionDigest.Compute(upgraded);
+        var edited = Loaded(FormatFamily.Spdx);
+        edited.SourceIdentity = new SourceIdentity { SpdxNamespace = "https://example.com/doc-1" };
+        edited.LoadDigest = RevisionDigest.Compute(edited);
+        edited.Components["app"].Description = "changed";
+
+        // Act: derive the identities, the edit twice
+        var upgradedIdentity = ForLoaded(upgraded, FormatFamily.Spdx, "2.3");
+        var editedIdentity = ForLoaded(edited, FormatFamily.Spdx, "2.3");
+        var editedAgain = ForLoaded(edited, FormatFamily.Spdx, "2.3");
+
+        // Assert: the namespace is the UUIDv5 of the source namespace and the digest, and differs by content
+        var uuid = Uuid5.Create(SbomIdentity.Namespace, SbomIdentity.RevisionName("https://example.com/doc-1", RevisionDigest.Compute(edited)));
+        Assert.Equal($"https://spdx.org/spdxdocs/App-1.0-{uuid}", editedIdentity.SpdxNamespace);
+        Assert.Equal(editedIdentity, editedAgain);
+        Assert.NotEqual(upgradedIdentity.SpdxNamespace, editedIdentity.SpdxNamespace);
+        Assert.NotEqual("https://example.com/doc-1", upgradedIdentity.SpdxNamespace);
+        Assert.True(upgradedIdentity.IsRevision);
     }
 
     /// <summary>
     ///     Proves that a loaded document saved in the other family gets a deterministic identity derived from its
-    ///     source identity.
+    ///     source identity, and a different one when it was modified.
     /// </summary>
     [Fact]
     public void SbomIdentity_ForLoaded_OtherFamily_DerivedDeterministically()
@@ -130,18 +191,33 @@ public class SbomIdentityTests
         spdx.SourceIdentity = new SourceIdentity { SpdxNamespace = "https://example.com/doc-1" };
 
         // Act: derive the identities for the other family, twice for SPDX
-        var toSpdx = SbomIdentity.ForLoaded(cdx, FormatFamily.Spdx);
-        var toCdx = SbomIdentity.ForLoaded(spdx, FormatFamily.CycloneDx);
-        var toCdxAgain = SbomIdentity.ForLoaded(spdx, FormatFamily.CycloneDx);
+        var toSpdx = ForLoaded(cdx, FormatFamily.Spdx, "2.3");
+        var toCdx = ForLoaded(spdx, FormatFamily.CycloneDx, "1.6");
+        var toCdxAgain = ForLoaded(spdx, FormatFamily.CycloneDx, "1.6");
+        spdx.LoadDigest = RevisionDigest.Compute(spdx);
+        spdx.Components["app"].Description = "changed";
+        var modifiedToCdx = ForLoaded(spdx, FormatFamily.CycloneDx, "1.6");
 
-        // Assert: the serial UUID moves into the namespace; the namespace seeds a stable serial number
+        // Assert: the serial UUID moves into the namespace; the namespace seeds a stable serial number, which the
+        // digest changes when the content changed
         Assert.Equal("https://spdx.org/spdxdocs/App-1.0-11111111-2222-3333-4444-555555555555", toSpdx.SpdxNamespace);
         Assert.Equal(
             "urn:uuid:" + Uuid5.Create(SbomIdentity.Namespace, "sbommark-source/1\nhttps://example.com/doc-1"),
             toCdx.SerialNumber);
         Assert.Equal(toCdx, toCdxAgain);
+        Assert.NotEqual(toCdx.SerialNumber, modifiedToCdx.SerialNumber);
+        Assert.Equal(1, modifiedToCdx.CycloneDxVersion);
     }
 
+    /// <summary>
+    ///     Derives the identity of a loaded model with its current revision digest.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="family">The target family.</param>
+    /// <param name="version">The target version.</param>
+    /// <returns>The identity.</returns>
+    private static SbomIdentity ForLoaded(SbomModel model, FormatFamily family, string version) =>
+        SbomIdentity.ForLoaded(model, new FormatId(family, version), RevisionDigest.Compute(model));
     /// <summary>
     ///     Creates a generated package model with a Demo.Minimal subject.
     /// </summary>
@@ -171,4 +247,43 @@ public class SbomIdentityTests
         model.DescribedKeys.Add("app");
         return model;
     }
+
+    /// <summary>
+    ///     Proves that JSON text is canonicalized as RFC 8785 prescribes: sorted members, minimal escapes, and numbers
+    ///     in the ECMAScript layout.
+    /// </summary>
+    [Fact]
+    public void RevisionDigest_Canonicalize_Rfc8785Rules_Applied()
+    {
+        // Arrange: an object with unsorted members, the escapes of RFC 8785 section 3.2.2 and several number forms
+        const string json = "{\"numbers\":[1E30,4.50,2e-3,0.000000000000000000000000001,100,-0,1.5e300],"
+                            + "\"string\":\"\\u20ac$\\u000F\\u000aA'B\\\"\\\\\\\\\\\"/\",\"literals\":[null,true,false]}";
+
+        // Act: canonicalize
+        var canonical = RevisionDigest.Canonicalize(json);
+
+        // Assert: members sorted, numbers in the ECMAScript layout, only the required characters escaped
+        Assert.Equal(
+            "{\"literals\":[null,true,false],\"numbers\":[1e+30,4.5,0.002,1e-27,100,0,1.5e+300],"
+            + "\"string\":\"\u20ac$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}",
+            canonical);
+    }
+
+    /// <summary>
+    ///     Proves the number layout: integers, decimals, small and large exponents.
+    /// </summary>
+    /// <param name="text">The number as JSON writes it.</param>
+    /// <param name="expected">The canonical text.</param>
+    [Theory]
+    [InlineData("0", "0")]
+    [InlineData("0.0", "0")]
+    [InlineData("12", "12")]
+    [InlineData("-12.50", "-12.5")]
+    [InlineData("0.000001", "0.000001")]
+    [InlineData("0.0000001", "1e-7")]
+    [InlineData("1e21", "1e+21")]
+    [InlineData("1e20", "100000000000000000000")]
+    [InlineData("123.456e2", "12345.6")]
+    public void RevisionDigest_FormatNumber_EcmaScriptLayout(string text, string expected) =>
+        Assert.Equal(expected, RevisionDigest.FormatNumber(text));
 }
