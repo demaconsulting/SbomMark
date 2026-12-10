@@ -6,7 +6,8 @@ resource-path:
   - docs/verification/sbom-mark-core/model
   - docs/verification/sbom-mark-core/formats
   - docs/verification/sbom-mark-core/generation
-  - docs/verification/sbom-mark-core/reporting  - docs/verification/sbom-mark-msbuild
+  - docs/verification/sbom-mark-core/reporting
+  - docs/verification/sbom-mark-msbuild
   - docs/verification/sbom-mark-tool
   - docs/verification/sbom-mark-tool/cli
   - docs/verification/sbom-mark-tool/self-test

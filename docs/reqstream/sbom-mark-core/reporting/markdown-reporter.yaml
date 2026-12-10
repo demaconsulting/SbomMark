@@ -46,3 +46,5 @@ sections:
                   system.
                 tests:
                   - MarkdownReporter_Output_LfOnlyOneFinalNewlineRepeatable
+                  - MarkdownReporter_Notices_NoticeWithCodeFence_CannotBreakOut
+                  - MarkdownReporter_Fenced_FenceLongerThanAnyBacktickRun

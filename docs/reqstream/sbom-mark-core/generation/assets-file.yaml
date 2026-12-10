@@ -31,6 +31,7 @@ sections:
                   evidence (decision D20).
                 tests:
                   - AssetsFile_Read_MissingMalformedOrUnsupported_ReportsSbm3001
+                  - AssetsFile_Read_WrongJsonKinds_ReportsSbm3001AndIgnoresNonStringFiles
 
               - id: SbomMarkCore-AssetsFile-NuGetVersions
                 title: >-

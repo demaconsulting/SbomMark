@@ -275,6 +275,145 @@ public class GenerationUnitTests
     }
 
     /// <summary>
+    ///     Proves that valid JSON of the wrong shape (targets that are not objects, an unexpected version kind) is
+    ///     reported as a malformed assets file (SBM3001), not as an internal error, and that non-string file entries
+    ///     are ignored.
+    /// </summary>
+    [Fact]
+    public void AssetsFile_Read_WrongJsonKinds_ReportsSbm3001AndIgnoresNonStringFiles()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        string[] malformed =
+        [
+            "{\"version\": 3, \"targets\": []}",
+            "{\"version\": 3, \"targets\": null}",
+            "{\"version\": 3, \"targets\": {\"net10.0\": 5}}",
+            "{\"version\": \"3\", \"targets\": {}}",
+            "{\"version\": 99999999999, \"targets\": {}}",
+            "[]",
+        ];
+
+        // Act / Assert: every malformed shape gives SBM3001 and nothing is thrown
+        foreach (var text in malformed)
+        {
+            var path = Path.Combine(fixture.Root, "shape.json");
+            File.WriteAllText(path, text);
+            var diagnostics = new DiagnosticList();
+            Assert.Null(AssetsFile.Read(path, diagnostics));
+            Assert.Equal(["SBM3001"], diagnostics.ToList().Select(d => d.Code));
+        }
+
+        // A numeric, an object and a null file entry are ignored; a library that is not an object is skipped
+        var tolerant = Path.Combine(fixture.Root, "tolerant.json");
+        File.WriteAllText(
+            tolerant,
+            "{\"version\": 3, \"targets\": {\"net10.0\": {\"A/1.0.0\": {\"type\": \"package\"}, \"B/1.0.0\": 7}}," +
+            "\"libraries\": {\"A/1.0.0\": {\"type\": \"package\", \"files\": [\"lib/a.dll\", 5, {}, null, \"dir/\"]}, \"B/1.0.0\": 3}}");
+        var file = AssetsFile.Read(tolerant, new DiagnosticList());
+        Assert.NotNull(file);
+        Assert.Equal(["lib/a.dll"], file.Libraries["A/1.0.0"].Files);
+        Assert.Single(file.Libraries);
+        Assert.Equal(["A"], file.FindTarget("net10.0", null)!.Select(e => e.Name));
+    }
+
+    /// <summary>
+    ///     Proves that a package path from the assets file that is absolute or escapes the package folder resolves to
+    ///     no package, so nothing outside the package cache is read.
+    /// </summary>
+    [Fact]
+    public void PackageMetadataResolver_Resolve_PathEscapesPackageFolder_NotFound()
+    {
+        // Arrange: a folder with a nuspec next to the package cache, and one inside it
+        using var fixture = new PackageFixture();
+        var outside = Path.Combine(fixture.Root, "outside", "1.0.0");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Combine(outside, "outside.nuspec"), PackageFixture.Nuspec("Outside", "1.0.0", "<authors>Evil</authors>"));
+        fixture.AddCachedPackage("Inside", "1.0.0", "<authors>Good</authors>");
+        AssetsLibrary Library(string path) => new("Inside", "1.0.0", false, null, path, []);
+
+        // Act / Assert
+        Assert.NotNull(PackageMetadataResolver.Resolve([fixture.Packages], Library("inside/1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library("../outside/1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library("..\\outside\\1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library("inside/../../outside/1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library(outside)));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library("/outside/1.0.0")));
+        Assert.Null(PackageMetadataResolver.Resolve([fixture.Packages], Library(".")));
+    }
+
+    /// <summary>
+    ///     Proves the path confinement rules: rooted paths, drive letters, escapes after normalization and control
+    ///     characters are rejected, and nested relative paths are accepted.
+    /// </summary>
+    [Fact]
+    public void PackageMetadataResolver_ConfinedPath_RejectsEscapesAndRootedPaths()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+
+        // Act / Assert
+        Assert.NotNull(PackageMetadataResolver.ConfinedPath(fixture.Root, "lib/net10.0/a.dll"));
+        Assert.NotNull(PackageMetadataResolver.ConfinedPath(fixture.Root, "a/../b.dll"));
+        foreach (var bad in new[] { "../x", "a/../../x", "..\\x", "/x", "\\x", "C:\\x", "c:x", "", "a\0b", "." })
+        {
+            Assert.Null(PackageMetadataResolver.ConfinedPath(fixture.Root, bad));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that only the nuget.org service hosts are classified as nuget.org: a mirror or a lookalike host,
+    ///     a plain http address and no source are not.
+    /// </summary>
+    [Fact]
+    public void PackageMetadataResolver_IsNuGetOrg_ExactHostOnly()
+    {
+        // Act / Assert
+        PackageMetadata Metadata(string? source) => new("dir", null, source);
+        Assert.True(Metadata("https://api.nuget.org/v3/index.json").IsNuGetOrg);
+        Assert.True(Metadata("https://www.nuget.org/api/v2").IsNuGetOrg);
+        Assert.True(Metadata("https://API.NuGet.org/v3/index.json").IsNuGetOrg);
+        Assert.False(Metadata("https://mirror.example/nuget.org-proxy").IsNuGetOrg);
+        Assert.False(Metadata("https://nuget.org.evil.example/v3/index.json").IsNuGetOrg);
+        Assert.False(Metadata("https://evilnuget.org/v3/index.json").IsNuGetOrg);
+        Assert.False(Metadata("http://api.nuget.org/v3/index.json").IsNuGetOrg);
+        Assert.False(Metadata("not a uri nuget.org").IsNuGetOrg);
+        Assert.False(Metadata(null).IsNuGetOrg);
+    }
+
+    /// <summary>
+    ///     Proves that a package file name in the assets file that escapes the package folder is not opened: a file
+    ///     outside the folder with the same bytes as a payload file does not attribute that payload file to the package.
+    /// </summary>
+    [Fact]
+    public void DependencyClassifier_Classify_FileNameEscapesPackageFolder_NotAttributed()
+    {
+        // Arrange: the payload DLL is byte-identical to a file outside the package cache that the assets file names
+        // through a traversal, and the package folder itself holds no such file
+        using var fixture = new PackageFixture();
+        File.WriteAllBytes(Path.Combine(fixture.Root, "outside.dll"), PackageFixture.Binary("outside"));
+        fixture.AddCachedPackage("Evil.Pkg", "1.0.0", "<authors>Evil</authors><license type=\"expression\">MIT</license>");
+        var assets = fixture.Assets("Fixture.Evil")
+            .Package("Evil.Pkg", "1.0.0", ["../../../outside.dll"], direct: true, suppress: true)
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.evil.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Evil", "1.0.0", "<authors>DEMA Consulting</authors>"),
+            new Dictionary<string, byte[]> { ["lib/net10.0/outside.dll"] = PackageFixture.Binary("outside") },
+            "Fixture.Evil.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(GenerationScenarios.Options(package, assets));
+        var model = GenerationScenarios.ModelOf(result);
+
+        // Assert: the payload file stays with the subject, is reported as unattributed, and the package is build-only
+        var evil = GenerationScenarios.Find(model, "Evil.Pkg");
+        Assert.False(GenerationScenarios.ContainsFile(model, evil, "lib/net10.0/outside.dll"));
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3016");
+        Assert.Equal([DependencyScope.Development], GenerationScenarios.Scopes(model, evil));
+    }
+
+    /// <summary>
     ///     Proves that the license reference id depends on the text: another text gives another id.
     /// </summary>
     [Fact]

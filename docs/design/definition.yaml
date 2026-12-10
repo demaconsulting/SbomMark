@@ -7,7 +7,8 @@ resource-path:
   - docs/design/sbom-mark-core/model
   - docs/design/sbom-mark-core/formats
   - docs/design/sbom-mark-core/generation
-  - docs/design/sbom-mark-core/reporting  - docs/design/sbom-mark-msbuild
+  - docs/design/sbom-mark-core/reporting
+  - docs/design/sbom-mark-msbuild
   - docs/design/sbom-mark-tool
   - docs/design/sbom-mark-tool/cli
   - docs/design/sbom-mark-tool/self-test

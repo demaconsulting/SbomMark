@@ -160,6 +160,26 @@ internal static class MarkdownReporter
     }
 
     /// <summary>
+    ///     Renders untrusted text as a fenced code block that the text cannot terminate: the fence is longer than any
+    ///     run of backticks in the text (the CommonMark rule), and at least three backticks.
+    /// </summary>
+    /// <param name="content">The text of the block.</param>
+    /// <returns>The block, ending with a line feed.</returns>
+    internal static string Fenced(string content)
+    {
+        var longest = 0;
+        var run = 0;
+        foreach (var character in content)
+        {
+            run = character == '`' ? run + 1 : 0;
+            longest = Math.Max(longest, run);
+        }
+
+        var fence = new string('`', Math.Max(3, longest + 1));
+        return fence + "text\n" + content + "\n" + fence + "\n";
+    }
+
+    /// <summary>
     ///     Wraps a paragraph at 120 columns on spaces; continuation lines start with the given indent.
     /// </summary>
     /// <param name="text">The paragraph on one line.</param>
@@ -335,7 +355,7 @@ internal static class MarkdownReporter
                 : StandardLicenseTexts.Find(pair.Key);
             if (body != null)
             {
-                text.Append("```text\n").Append(body).Append("\n```\n\n");
+                text.Append(Fenced(body)).Append('\n');
             }
             else
             {
@@ -364,7 +384,7 @@ internal static class MarkdownReporter
         foreach (var component in withNotice)
         {
             text.Append(Heading(depth + 1, Escape(component.Name))).Append('\n');
-            text.Append("```text\n").Append(component.NoticeText!.Trim()).Append("\n```\n\n");
+            text.Append(Fenced(component.NoticeText!.Trim())).Append('\n');
         }
     }
 

@@ -42,3 +42,4 @@ sections:
                   - GenerationSubsystem_PackableReference_BuiltVersionNotRange
                   - GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty
                   - GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent
+                  - DependencyClassifier_Classify_FileNameEscapesPackageFolder_NotAttributed

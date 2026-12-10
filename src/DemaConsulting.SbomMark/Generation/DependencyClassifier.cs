@@ -325,8 +325,9 @@ internal static class DependencyClassifier
     /// <returns>The lowercase hex hash, or null when the file does not exist.</returns>
     private static string? Sha256OfFile(string directory, string relativePath)
     {
-        var path = System.IO.Path.Combine(directory, relativePath.Replace('/', System.IO.Path.DirectorySeparatorChar));
-        if (!File.Exists(path))
+        // The file name comes from the untrusted assets file: it must stay inside the package folder
+        var path = PackageMetadataResolver.ConfinedPath(directory, relativePath);
+        if (path == null || !File.Exists(path))
         {
             return null;
         }

@@ -131,6 +131,60 @@ public class MarkdownReporterTests
     }
 
     /// <summary>
+    ///     Proves that a NOTICE text that contains code fences cannot terminate the fence of the notices: the
+    ///     fence is longer than any backtick run in the text, so the injected Markdown stays inside the block.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Notices_NoticeWithCodeFence_CannotBreakOut()
+    {
+        // Arrange: a bundled package whose NOTICE closes a fence and then writes a heading
+        using var fixture = new PackageFixture();
+        const string notice = "before\n```\n# Injected heading\n````\nafter";
+        fixture.AddCachedPackage(
+            "Fenced.Pkg",
+            "1.0.0",
+            "<authors>A</authors><license type=\"expression\">Apache-2.0</license>",
+            new Dictionary<string, byte[]>
+            {
+                ["NOTICE.txt"] = PackageFixture.Text(notice),
+                ["lib/net10.0/Fenced.Pkg.dll"] = PackageFixture.Binary("fenced"),
+            });
+        var assets = fixture.Assets("Fixture.Fenced").Package("Fenced.Pkg", "1.0.0", ["lib/net10.0/Fenced.Pkg.dll"], direct: true, suppress: true).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.fenced.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Fenced", "1.0.0", "<authors>DEMA Consulting</authors>"),
+            new Dictionary<string, byte[]>
+            {
+                ["lib/net10.0/Fixture.Fenced.dll"] = PackageFixture.Binary("fenced-own"),
+                ["lib/net10.0/Fenced.Pkg.dll"] = PackageFixture.Binary("fenced"),
+            },
+            "Fixture.Fenced.nuspec");
+
+        // Act
+        var notices = Notices(SbomGenerator.Generate(GenerationScenarios.Options(package, assets)).Document);
+
+        // Assert: a five-backtick fence encloses the whole text, and the injected heading is inside it
+        var lines = notices.Split('\n');
+        var open = Array.IndexOf(lines, "`````text");
+        Assert.True(open >= 0);
+        var close = Array.IndexOf(lines, "`````", open + 1);
+        Assert.True(close > open);
+        Assert.InRange(Array.IndexOf(lines, "# Injected heading"), open + 1, close - 1);
+    }
+
+    /// <summary>
+    ///     Proves that the fence is three backticks for plain text and longer than any run in the text otherwise.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Fenced_FenceLongerThanAnyBacktickRun()
+    {
+        // Act / Assert
+        Assert.Equal("```text\nplain\n```\n", SbomMark.Reporting.MarkdownReporter.Fenced("plain"));
+        Assert.Equal("```text\na `` b\n```\n", SbomMark.Reporting.MarkdownReporter.Fenced("a `` b"));
+        Assert.Equal("````text\na ``` b\n````\n", SbomMark.Reporting.MarkdownReporter.Fenced("a ``` b"));
+    }
+
+    /// <summary>
     ///     Proves that the standard text of an SPDX-listed license is available for the common licenses without
     ///     the placeholder copyright line, and unknown licenses have none.
     /// </summary>

@@ -32,9 +32,14 @@ namespace DemaConsulting.SbomMark.Generation;
 internal sealed record PackageMetadata(string Directory, NuspecInfo? Nuspec, string? Source)
 {
     /// <summary>
-    ///     Gets whether the package came from nuget.org.
+    ///     Gets whether the package came from nuget.org: the source is an https address whose host is exactly
+    ///     <c>api.nuget.org</c> or <c>www.nuget.org</c>, so mirrors and lookalike hosts are not.
     /// </summary>
-    public bool IsNuGetOrg => Source != null && Source.IndexOf("nuget.org", StringComparison.OrdinalIgnoreCase) >= 0;
+    public bool IsNuGetOrg =>
+        Uri.TryCreate(Source, UriKind.Absolute, out var uri) &&
+        uri.Scheme == Uri.UriSchemeHttps &&
+        (string.Equals(uri.Host, "api.nuget.org", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(uri.Host, "www.nuget.org", StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>
@@ -57,8 +62,9 @@ internal static class PackageMetadataResolver
         var relative = library.Path ?? (library.Name.ToLowerInvariant() + "/" + library.Version.ToLowerInvariant());
         foreach (var folder in packageFolders)
         {
-            var directory = System.IO.Path.Combine(folder, relative.Replace('/', System.IO.Path.DirectorySeparatorChar));
-            if (!Directory.Exists(directory))
+            // The package path comes from the untrusted assets file: it must stay inside the package folder
+            var directory = ConfinedPath(folder, relative);
+            if (directory == null || !Directory.Exists(directory))
             {
                 continue;
             }
@@ -92,6 +98,28 @@ internal static class PackageMetadataResolver
         id.ToLowerInvariant() + "." + version.ToLowerInvariant() + ".nupkg";
 
     /// <summary>
+    ///     Combines a root folder with a relative path that comes from untrusted data (decision D12): the path may
+    ///     not be rooted, may not contain control characters, and after normalization must lie strictly inside the
+    ///     root.
+    /// </summary>
+    /// <param name="root">The root folder.</param>
+    /// <param name="relativePath">The relative path with <c>/</c> or <c>\</c> separators.</param>
+    /// <returns>The full path, or null when the path escapes the root.</returns>
+    internal static string? ConfinedPath(string root, string relativePath)
+    {
+        if (relativePath.Length == 0 || relativePath.Any(c => c < ' ') || relativePath[0] is '/' or '\\' ||
+            (relativePath.Length >= 2 && relativePath[1] == ':') || System.IO.Path.IsPathRooted(relativePath))
+        {
+            return null;
+        }
+
+        var separator = System.IO.Path.DirectorySeparatorChar;
+        var fullRoot = System.IO.Path.GetFullPath(root).TrimEnd(separator) + separator;
+        var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(fullRoot, relativePath.Replace('\\', '/').Replace('/', separator)));
+        return full.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase) && full.Length > fullRoot.Length ? full : null;
+    }
+
+    /// <summary>
     ///     Reads the text of a file of the package folder.
     /// </summary>
     /// <param name="directory">The package folder.</param>
@@ -99,9 +127,8 @@ internal static class PackageMetadataResolver
     /// <returns>The text with LF line endings, or null when the file is missing or outside the folder.</returns>
     public static string? ReadFileText(string directory, string relativePath)
     {
-        var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory, relativePath.Replace('/', System.IO.Path.DirectorySeparatorChar)));
-        var root = System.IO.Path.GetFullPath(directory).TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar;
-        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+        var full = ConfinedPath(directory, relativePath);
+        if (full == null || !File.Exists(full))
         {
             return null;
         }
@@ -138,8 +165,8 @@ internal static class PackageMetadataResolver
     /// <returns>The nuspec, or null when it is missing or malformed.</returns>
     private static NuspecInfo? ReadNuspec(string directory, string id)
     {
-        var path = System.IO.Path.Combine(directory, id.ToLowerInvariant() + ".nuspec");
-        if (!File.Exists(path))
+        var path = ConfinedPath(directory, id.ToLowerInvariant() + ".nuspec");
+        if (path == null || !File.Exists(path))
         {
             path = Directory.EnumerateFiles(directory, "*.nuspec").OrderBy(f => f, StringComparer.Ordinal).FirstOrDefault() ?? string.Empty;
         }

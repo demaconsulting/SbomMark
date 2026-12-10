@@ -121,12 +121,20 @@ internal sealed class AssetsFile
             using var document = JsonDocument.Parse(File.ReadAllBytes(path));
             var root = document.RootElement;
             var version = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var versionElement) &&
-                          versionElement.ValueKind == JsonValueKind.Number
-                ? versionElement.GetInt32()
+                          versionElement.ValueKind == JsonValueKind.Number && versionElement.TryGetInt32(out var number)
+                ? number
                 : 0;
-            if (version is not (3 or 4) || !root.TryGetProperty("targets", out _))
+            if (version is not (3 or 4))
             {
                 diagnostics.Add("SBM3001", path + " (unsupported version " + version.ToString(CultureInfo.InvariantCulture) + ")");
+                return null;
+            }
+
+            // The sections that the reader walks must have the JSON kind that it expects; anything else is malformed
+            if (!root.TryGetProperty("targets", out var targets) || targets.ValueKind != JsonValueKind.Object ||
+                targets.EnumerateObject().Any(t => t.Value.ValueKind != JsonValueKind.Object))
+            {
+                diagnostics.Add("SBM3001", path + " (malformed: targets is not an object of objects)");
                 return null;
             }
 
@@ -136,9 +144,10 @@ internal sealed class AssetsFile
             file.ReadProject(root);
             return file;
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
-            diagnostics.Add("SBM3001", path + " (" + ex.Message + ")");
+            // Valid JSON of the wrong shape surfaces as InvalidOperationException; both are a malformed file
+            diagnostics.Add("SBM3001", path + " (malformed: " + ex.Message + ")");
             return null;
         }
     }
@@ -262,12 +271,14 @@ internal sealed class AssetsFile
             return;
         }
 
-        foreach (var property in libraries.EnumerateObject())
+        foreach (var property in libraries.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Object))
         {
             var (name, version) = SplitKey(property.Name);
+
+            // Only string entries are file names; other kinds are ignored
             var files = property.Value.TryGetProperty("files", out var fileArray) && fileArray.ValueKind == JsonValueKind.Array
-                ? fileArray.EnumerateArray().Select(f => f.GetString()).OfType<string>()
-                    .Where(f => f.Length > 0 && !f.EndsWith("/", StringComparison.Ordinal)).ToList()
+                ? fileArray.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.String).Select(f => f.GetString())
+                    .OfType<string>().Where(f => f.Length > 0 && !f.EndsWith("/", StringComparison.Ordinal)).ToList()
                 : [];
             Libraries[property.Name] = new AssetsLibrary(
                 name,
@@ -288,7 +299,7 @@ internal sealed class AssetsFile
         foreach (var target in root.GetProperty("targets").EnumerateObject())
         {
             var entries = new List<AssetsTargetEntry>();
-            foreach (var library in target.Value.EnumerateObject())
+            foreach (var library in target.Value.EnumerateObject().Where(l => l.Value.ValueKind == JsonValueKind.Object))
             {
                 var (name, version) = SplitKey(library.Name);
                 var value = library.Value;
@@ -355,11 +366,12 @@ internal sealed class AssetsFile
             {
                 foreach (var framework in restoreFrameworks.EnumerateObject())
                 {
-                    if (framework.Value.TryGetProperty("projectReferences", out var references) &&
+                    if (framework.Value.ValueKind == JsonValueKind.Object &&
+                        framework.Value.TryGetProperty("projectReferences", out var references) &&
                         references.ValueKind == JsonValueKind.Object)
                     {
                         _directProjects[framework.Name] = references.EnumerateObject()
-                            .Select(r => System.IO.Path.GetFileNameWithoutExtension(r.Name))
+                            .Select(r => System.IO.Path.GetFileNameWithoutExtension(r.Name.Replace('\\', '/')))
                             .ToList();
                     }
                 }
@@ -370,7 +382,8 @@ internal sealed class AssetsFile
         {
             foreach (var framework in frameworks.EnumerateObject())
             {
-                if (framework.Value.TryGetProperty("dependencies", out var dependencies) &&
+                if (framework.Value.ValueKind == JsonValueKind.Object &&
+                    framework.Value.TryGetProperty("dependencies", out var dependencies) &&
                     dependencies.ValueKind == JsonValueKind.Object)
                 {
                     _directPackages[framework.Name] = dependencies.EnumerateObject().Select(d => d.Name).ToList();

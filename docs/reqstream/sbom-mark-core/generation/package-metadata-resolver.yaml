@@ -21,6 +21,8 @@ sections:
                   BSI TR-03183-2 deployable-component fields (decisions D11 and D27).
                 tests:
                   - PackageMetadataResolver_Resolve_CachedPackage_ReadsNuspecAndSource
+                  - PackageMetadataResolver_Resolve_PathEscapesPackageFolder_NotFound
+                  - PackageMetadataResolver_IsNuGetOrg_ExactHostOnly
 
               - id: SbomMarkCore-PackageMetadataResolver-ConfinedFiles
                 title: >-
@@ -30,3 +32,4 @@ sections:
                   package folder must not read other files.
                 tests:
                   - PackageMetadataResolver_ReadFileText_PathOutsideFolder_ReturnsNull
+                  - PackageMetadataResolver_ConfinedPath_RejectsEscapesAndRootedPaths
