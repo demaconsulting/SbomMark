@@ -29,16 +29,31 @@ namespace DemaConsulting.SbomMark;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The file is YAML 1.2 (JSON is accepted) under a strict profile (decision D3): every scalar is a string,
+///         The file is YAML 1.2 (JSON is accepted) under a strict profile: every scalar is a string,
 ///         and duplicate keys, anchors and aliases, tags, merge keys, complex keys and several documents are rejected.
 ///         It declares <c>schema: sbommark-decoration/1</c>. Variables written as <c>${name}</c> are substituted
 ///         inside the parsed scalar values only, so a variable can never change the structure of the file.
 ///     </para>
 ///     <para>
-///         A decoration is applied with <see cref="SbomDocument.Apply(SbomDecoration)"/>. Instances are immutable and
+///         A decoration is applied with <see cref="SbomDocument.Apply(SbomDecoration)"/>, or passed to the generator
+///         in <see cref="SbomGenerationOptions.Decoration"/>. Instances are immutable and
 ///         thread-safe; the same decoration can be applied to several documents.
 ///     </para>
 /// </remarks>
+/// <example>
+///     Load a decoration with a variable value and apply it to a loaded document.
+///     <code language="csharp">
+/// using DemaConsulting.SbomMark;
+///
+/// var decoration = SbomDecoration.Load(
+///     "sbommark.decoration.yaml",
+///     new Dictionary&lt;string, string&gt; { ["version"] = "1.2.3" });
+///
+/// var document = SbomDocument.Load("bom.cdx.json");
+/// var warnings = document.Apply(decoration); // SBM4007 and SBM4008 are warnings
+/// document.Save("bom.decorated.cdx.json", SbomFormat.CycloneDx);
+/// </code>
+/// </example>
 public sealed class SbomDecoration
 {
     /// <summary>

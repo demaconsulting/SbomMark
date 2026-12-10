@@ -30,7 +30,42 @@ namespace DemaConsulting.SbomMark;
 /// </summary>
 /// <remarks>
 ///     Identical inputs and an identical timestamp give a byte-identical document. Stateless and thread-safe.
+///     A package SBOM needs the <c>.nupkg</c> the build produced and at least one <c>project.assets.json</c> file
+///     bound to the target frameworks of the package (see <see cref="SbomAssetsBinding"/>); the package identity
+///     comes from the nuspec inside the package. A folder SBOM (see
+///     <see cref="SbomGenerationOptions.PayloadDirectory"/>) is described from the <c>*.deps.json</c> files of the
+///     folder. Warnings and information are returned in <see cref="SbomGenerationResult.Diagnostics"/>; a missing or
+///     invalid input throws an <see cref="SbomException"/> instead.
 /// </remarks>
+/// <example>
+///     Generate the SBOM of a package, save it in both formats and list the warnings.
+///     <code language="csharp">
+/// using DemaConsulting.SbomMark;
+///
+/// var result = SbomGenerator.Generate(new SbomGenerationOptions
+/// {
+///     PackagePath = "bin/Release/MyLib.1.0.0.nupkg",
+///     Assets = [new SbomAssetsBinding { Path = "obj/project.assets.json", TargetFrameworks = ["net10.0"] }],
+///     PackageFolders = ["/home/me/.nuget/packages"],
+/// });
+///
+/// result.Document.Save("MyLib.cdx.json", SbomFormat.CycloneDx);
+/// result.Document.Save("MyLib.spdx.json", SbomFormat.Spdx);
+/// foreach (var diagnostic in result.Diagnostics)
+/// {
+///     Console.WriteLine(diagnostic); // the code, the message and the location of the finding
+/// }
+/// </code>
+///     Describe a publish folder instead of a package.
+///     <code language="csharp">
+/// var folder = SbomGenerator.Generate(new SbomGenerationOptions
+/// {
+///     PayloadDirectory = "publish",
+///     SubjectName = "MyApp",
+///     SubjectVersion = "1.0.0",
+/// });
+/// </code>
+/// </example>
 public static class SbomGenerator
 {
     /// <summary>

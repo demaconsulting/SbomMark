@@ -41,10 +41,39 @@ namespace DemaConsulting.SbomMark;
 ///     </para>
 ///     <para>
 ///         A document keeps its origin: a loaded document reports its source format and version and keeps its source
-///         identity when it is saved in the same family (decision D21). Instances are not thread-safe for concurrent
+///         identity when it is saved in the same family. Instances are not thread-safe for concurrent
 ///         saves; the read-only view is safe to read from several threads once created.
 ///     </para>
+///     <para>
+///         The read-only view is <see cref="Subject"/> (the component the document describes),
+///         <see cref="Components"/> (every component, each a <see cref="ComponentInfo"/>), <see cref="Authors"/>,
+///         <see cref="Timestamp"/>, <see cref="Format"/> and <see cref="FormatVersion"/>. Operations that find
+///         non-fatal problems return a list of <see cref="SbomDiagnostic"/>; an operation that cannot produce a
+///         result throws an <see cref="SbomException"/> that carries the same coded diagnostics.
+///     </para>
 /// </remarks>
+/// <example>
+///     Load an SBOM written by any tool, check it, list its components and write it as SPDX.
+///     <code language="csharp">
+/// using DemaConsulting.SbomMark;
+///
+/// var document = SbomDocument.Load("bom.cdx.json");
+/// Console.WriteLine(document.Format + " " + document.FormatVersion); // CycloneDx 1.5
+///
+/// var findings = document.Check(new SbomCheckOptions { Profiles = ["ntia-2021", "bsi-tr-03183-2"] });
+/// foreach (var finding in findings)
+/// {
+///     Console.WriteLine(finding.Severity + " " + finding);
+/// }
+///
+/// foreach (var component in document.Components)
+/// {
+///     Console.WriteLine(component.Name + " " + component.Version + " " + component.License);
+/// }
+///
+/// var dropped = document.Save("bom.spdx.json", SbomFormat.Spdx); // what SPDX cannot carry is reported
+/// </code>
+/// </example>
 public sealed class SbomDocument
 {
     /// <summary>
@@ -62,7 +91,7 @@ public sealed class SbomDocument
         ModelOrdering.Canonicalize(model);
         _model = model;
 
-        // A loaded model remembers its digest, so that a later save can tell whether it was modified (decision D21)
+        // A loaded model remembers its digest, so that a later save can tell whether it was modified
         if (model.Origin == ModelOrigin.Loaded)
         {
             model.LoadDigest ??= RevisionDigest.Compute(model);
@@ -81,7 +110,7 @@ public sealed class SbomDocument
     }
 
     /// <summary>
-    ///     Gets the format family of the source, or null for a generated document (decision D21).
+    ///     Gets the format family of the source, or null for a generated document.
     /// </summary>
     public SbomFormat? Format { get; }
 
@@ -126,7 +155,7 @@ public sealed class SbomDocument
 
     /// <summary>
     ///     Gets whether a loaded document differs from the document as it was loaded: its revision digest is compared
-    ///     with the digest at load time, so no call is tracked (decision D21). A generated document is never modified.
+    ///     with the digest at load time, so no call is tracked. A generated document is never modified.
     /// </summary>
     internal bool IsModified
     {
@@ -246,12 +275,23 @@ public sealed class SbomDocument
     }
 
     /// <summary>
-    ///     Writes the Markdown dependency report of the document (decision D25).
+    ///     Writes the Markdown dependency report of the document.
     /// </summary>
     /// <remarks>
     ///     The report lists the direct, shipped dependencies by default, as a table with name, version, license,
     ///     supplier and purl in a deterministic order. The document is not modified.
     /// </remarks>
+    /// <example>
+    ///     Write the report of all direct and transitive dependencies, grouped by license.
+    ///     <code language="csharp">
+    /// using var writer = new StreamWriter("DEPENDENCIES.md");
+    /// document.WriteDependencyReport(writer, new SbomReportOptions
+    /// {
+    ///     GroupBy = SbomReportGrouping.License,
+    ///     Dependencies = SbomReportDependencies.All,
+    /// });
+    /// </code>
+    /// </example>
     /// <param name="writer">The writer that receives the Markdown (LF line endings).</param>
     /// <param name="options">The report options.</param>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
@@ -264,7 +304,7 @@ public sealed class SbomDocument
     }
 
     /// <summary>
-    ///     Writes the Markdown third-party notices of the document (decision D25).
+    ///     Writes the Markdown third-party notices of the document.
     /// </summary>
     /// <remarks>
     ///     The notices cover every component that the package redistributes, direct and transitive, with its license
@@ -288,12 +328,12 @@ public sealed class SbomDocument
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         The operations run in the order of the Decoration design: components, <c>files</c> globs, overrides,
-    ///         relationships. A concluded license that the decoration sets records the provenance <c>decoration</c>
-    ///         (decision D23). Applying the same decoration twice gives the same document as applying it once.
+    ///         The operations run in a fixed order: components, <c>files</c> globs, overrides, relationships. A
+    ///         concluded license that the decoration sets records the provenance <c>decoration</c>. Applying the same
+    ///         decoration twice gives the same document as applying it once.
     ///     </para>
     ///     <para>
-    ///         Applying a decoration to a loaded document is a revision (decision D21): the document is identified
+    ///         Applying a decoration to a loaded document is a revision: the document is identified
     ///         as modified when the decoration changed something, and as unchanged when it did not. The read-only
     ///         view (<see cref="Components"/> and <see cref="Subject"/>) reflects the result.
     ///     </para>

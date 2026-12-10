@@ -29,6 +29,24 @@ namespace DemaConsulting.SbomMark;
 ///     callers report the same codes whether an operation fails or returns diagnostics. The message is the formatted
 ///     first diagnostic.
 /// </remarks>
+/// <example>
+///     Catch the failure of an operation and report its codes.
+///     <code language="csharp">
+/// using DemaConsulting.SbomMark;
+///
+/// try
+/// {
+///     var document = SbomDocument.Load("missing.json");
+/// }
+/// catch (SbomException ex)
+/// {
+///     foreach (var diagnostic in ex.Diagnostics)
+///     {
+///         Console.Error.WriteLine(diagnostic); // for example SBM1001 for a file that does not exist
+///     }
+/// }
+/// </code>
+/// </example>
 public sealed class SbomException : Exception
 {
     /// <summary>

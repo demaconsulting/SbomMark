@@ -25,8 +25,9 @@ namespace DemaConsulting.SbomMark;
 ///     that the MSBuild extension, the tool and other embedders call the same generator.
 /// </summary>
 /// <remarks>
-///     The members are <c>init</c>-only. The package identity always comes from the nuspec inside the package
-///     (decision D10), so there is no name or version option.
+///     The members are <c>init</c>-only. The package identity always comes from the nuspec inside the package, so
+///     there is no name or version option; <see cref="ExpectedName"/> and <see cref="ExpectedVersion"/> only
+///     cross-check it.
 /// </remarks>
 public sealed class SbomGenerationOptions
 {
@@ -61,19 +62,19 @@ public sealed class SbomGenerationOptions
     ///     SBM3023) or a payload that stands in for an administrative image that could not be made (fallback evidence,
     ///     <see cref="SbomInstallerEvidence.FallbackFolder"/>, SBM3022). The default, <see cref="SbomInstallerEvidence.None"/>,
     ///     is a plain folder. Any other value is an <see cref="ArgumentException"/>. It gives the SBOM the identity of an
-    ///     MSI (decision D8) and labels the evidence in its creation context.
+    ///     MSI and labels the evidence in its creation context.
     /// </summary>
     public SbomInstallerEvidence InstallerEvidence { get; init; }
 
     /// <summary>
     ///     Gets the package id that the caller expects, or null. It is cross-checked against the nuspec only: a
-    ///     different value gives the warning SBM5003, and the nuspec id is used either way (decision D10).
+    ///     different value gives the warning SBM5003, and the nuspec id is used either way.
     /// </summary>
     public string? ExpectedName { get; init; }
 
     /// <summary>
     ///     Gets the package version that the caller expects, or null. It is cross-checked against the nuspec only: a
-    ///     different value gives the warning SBM5003, and the nuspec version is used either way (decision D10).
+    ///     different value gives the warning SBM5003, and the nuspec version is used either way.
     /// </summary>
     public string? ExpectedVersion { get; init; }
 
@@ -141,19 +142,19 @@ public sealed class SbomGenerationOptions
 
     /// <summary>
     ///     Gets the package ids of the projects that are published as packages in the same release. A bundled project
-    ///     reference with one of these ids keeps its real package identity (decision D28); any other bundled project
+    ///     reference with one of these ids keeps its real package identity; any other bundled project
     ///     is a first-party component without a NuGet purl.
     /// </summary>
     public IReadOnlyList<string> PublishedProjects { get; init; } = [];
 
     /// <summary>
-    ///     Gets whether build-time and development-only packages are recorded (decision D6). The default is true.
+    ///     Gets whether build-time and development-only packages are recorded. The default is true.
     /// </summary>
     public bool IncludeBuildDependencies { get; init; } = true;
 
     /// <summary>
     ///     Gets whether the declared license of a third-party package is copied to its concluded license, with the
-    ///     provenance <c>declared-copy</c> (decision D23).
+    ///     provenance <c>declared-copy</c>.
     /// </summary>
     public bool ConcludeFromDeclared { get; init; }
 
@@ -164,23 +165,23 @@ public sealed class SbomGenerationOptions
 
     /// <summary>
     ///     Gets the value of NuGet's <c>DeterministicTimestamp</c>, used when <see cref="Timestamp"/> is not set. The
-    ///     values <c>true</c> and <c>false</c> are ignored (decision D7).
+    ///     values <c>true</c> and <c>false</c> are ignored.
     /// </summary>
     public string? DeterministicTimestamp { get; init; }
 
     /// <summary>
-    ///     Gets the base address of the SPDX document namespace, or null for the default (decision D8).
+    ///     Gets the base address of the SPDX document namespace, or null for the default.
     /// </summary>
     public string? NamespaceBase { get; init; }
 
     /// <summary>
-    ///     Gets whether random identifiers replace the derived serial number and namespace (decision D8).
+    ///     Gets whether random identifiers replace the derived serial number and namespace.
     /// </summary>
     public bool RandomIdentity { get; init; }
 
     /// <summary>
     ///     Gets the decoration to apply to the generated document, or null for none. The decoration is applied after
-    ///     the document is generated and before it is canonicalized (see the Decoration design), so its warnings
+    ///     the document is generated and before it is canonicalized, so its warnings
     ///     (SBM4007, SBM4008) are part of <see cref="SbomGenerationResult.Diagnostics"/>. With
     ///     <see cref="IncludeBuildDependencies"/> off, a decoration override that matches a build-only package by purl
     ///     or by name keeps that package in the document, so that the override can reclassify it as shipped (decision
@@ -190,7 +191,7 @@ public sealed class SbomGenerationOptions
 
     /// <summary>
     ///     Gets the names of the conformance profiles that are evaluated on the generated SBOM, whose failed rules are
-    ///     returned as warnings, one per rule (decision D22). The default is <c>bsi-tr-03183-2</c>; an empty list
+    ///     returned as warnings, one per rule. The default is <c>bsi-tr-03183-2</c>; an empty list
     ///     evaluates none. The names are those of <see cref="SbomCheckOptions.Profiles"/>.
     /// </summary>
     /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>

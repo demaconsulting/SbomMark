@@ -47,6 +47,60 @@
     <SBOMPackageName>$(PackageId)</SBOMPackageName>
     <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
     <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+
+    <!-- API Documentation Configuration -->
+    <!-- ApiMark turns this project's XML doc comments into gradually-disclosed Markdown API
+         reference (api.md index -> namespace -> type -> member) for coding agents and developers.
+         - Output goes to obj/apimark (git-ignored, regenerated on every build), not the default api folder:
+           the source folder Api/ differs from api/ only by case, so on a case-insensitive file system the
+           default would write the generated Markdown into the source folder.
+         - Generation runs once per build for the first target framework only; the public surface is
+           identical across target frameworks.
+         - ApiMarkPackDocs ships the generated api/ tree inside the NuGet package.
+         - ApiMarkLibraryDescription is the landing text of api.md (before the namespace table): the
+           install line, target frameworks, a short example and where to start. Keep the example
+           compiling when the API changes (ApiReferenceExampleTests runs the same code path).
+         - ApiMarkEnforceDocs fails the build on any public API member lacking an XML doc summary,
+           so the shipped reference cannot silently develop gaps. -->
+    <ApiMarkPackDocs>true</ApiMarkPackDocs>
+    <ApiMarkOutputDir>$(MSBuildProjectDirectory)/obj/apimark</ApiMarkOutputDir>
+    <ApiMarkLibraryDescription>SbomMark generates CycloneDX and SPDX software bills of materials (SBOMs) for .NET builds, embeds them in NuGet packages, and reads, checks, decorates and reports on SBOMs that other tools wrote. This is the core library that the SbomMark MSBuild extension and the sbommark command-line tool share; it works without network access and gives byte-identical output for identical inputs.
+
+Install: `dotnet add package DemaConsulting.SbomMark` (targets .NET Standard 2.0, .NET 10 and .NET 11).
+
+```csharp
+using DemaConsulting.SbomMark;
+
+// Generate the SBOM of a built package from the package and the restore data of its project
+var result = SbomGenerator.Generate(new SbomGenerationOptions
+{
+    PackagePath = "bin/Release/MyLib.1.0.0.nupkg",
+    Assets = [new SbomAssetsBinding { Path = "obj/project.assets.json", TargetFrameworks = ["net10.0"] }],
+    PackageFolders = ["/home/me/.nuget/packages"],
+});
+
+// Warnings and information come back as coded diagnostics; an error throws SbomException
+foreach (var diagnostic in result.Diagnostics)
+{
+    Console.WriteLine(diagnostic);
+}
+
+// Embed the CycloneDX and SPDX SBOMs in the package and check that they still describe it
+NupkgSbom.Embed("bin/Release/MyLib.1.0.0.nupkg", result.Document, new SbomEmbedOptions());
+var findings = NupkgSbom.Verify("bin/Release/MyLib.1.0.0.nupkg");
+
+// Load any CycloneDX or SPDX SBOM (the format is detected from the content), check it and list its components
+var document = SbomDocument.Load("bom.cdx.json");
+var problems = document.Check(new SbomCheckOptions { Profiles = ["ntia-2021"] });
+foreach (var component in document.Components)
+{
+    Console.WriteLine(component.Name + " " + component.Version + " " + component.License);
+}
+```
+
+Where to start: `SbomGenerator` (generate an SBOM from a package or a folder), `SbomDocument` (load, view, check, decorate, save and report on an SBOM), `NupkgSbom` (embed, read, verify and extract the SBOMs of a package) and `SbomDiagnostic` (the coded findings that every operation returns or throws).</ApiMarkLibraryDescription>
+    <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
+    <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
   </PropertyGroup>
 
   <!-- Runtime Dependencies: System.Text.Json for netstandard2.0 only (part of the framework on net10.0 and net11.0),
@@ -79,6 +133,7 @@
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
+    <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.6.2" PrivateAssets="All" />
     <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
     <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />

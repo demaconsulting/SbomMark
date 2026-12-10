@@ -40,8 +40,8 @@ public sealed class SbomEmbedOptions
     public CancellationToken CancellationToken { get; init; }
 
     /// <summary>
-    ///     Gets the options of the third-party notices to embed as <c>_manifest/notices/THIRD-PARTY-NOTICES.md</c>
-    ///     (decision D25), or null to embed no notices.
+    ///     Gets the options of the third-party notices to embed as <c>_manifest/notices/THIRD-PARTY-NOTICES.md</c>,
+    ///     or null (the default) to embed no notices.
     /// </summary>
     public SbomNoticesOptions? Notices { get; init; }
 }

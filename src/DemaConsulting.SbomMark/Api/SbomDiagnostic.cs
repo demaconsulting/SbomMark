@@ -27,14 +27,34 @@ namespace DemaConsulting.SbomMark;
 /// <remarks>
 ///     <para>
 ///         Operations that find non-fatal problems return their diagnostics; an <see cref="SbomException"/> carries
-///         them when an operation cannot produce a result. The code is <c>SBM</c> plus four digits (decision D13),
-///         grouped by area (1xxx input, 2xxx conversion, 9xxx internal), and each code has one fixed severity, so
-///         callers can filter and escalate by code.
+///         them when an operation cannot produce a result. The code is <c>SBM</c> plus four digits, grouped by area
+///         (1xxx loading an SBOM, 2xxx format conversion on save, 3xxx generation inputs, 4xxx decoration, 5xxx
+///         packaging, 6xxx package verification, 7xxx conformance and license policy, 9xxx internal errors), and
+///         each code has one fixed severity, so callers can filter and escalate by code.
 ///     </para>
 ///     <para>
 ///         Instances are immutable and thread-safe. Callers cannot create diagnostics; they receive them.
 ///     </para>
 /// </remarks>
+/// <example>
+///     Print the findings of a conformance check, and react to one code.
+///     <code language="csharp">
+/// using DemaConsulting.SbomMark;
+///
+/// var document = SbomDocument.Load("bom.spdx.json");
+/// var findings = document.Check(new SbomCheckOptions { Profiles = ["ntia-2021"] });
+///
+/// foreach (var finding in findings)
+/// {
+///     if (finding.Severity >= SbomSeverity.Warning)
+///     {
+///         Console.WriteLine(finding.Code + " " + finding.Message);
+///     }
+/// }
+///
+/// var failed = findings.Any(f => f.Code == "SBM7001"); // react to one code
+/// </code>
+/// </example>
 public sealed class SbomDiagnostic
 {
     /// <summary>

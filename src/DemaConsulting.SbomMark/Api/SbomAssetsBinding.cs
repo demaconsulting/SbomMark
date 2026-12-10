@@ -22,7 +22,7 @@ namespace DemaConsulting.SbomMark;
 
 /// <summary>
 ///     Binds a <c>project.assets.json</c> file to the target frameworks (and the optional runtime identifier) whose
-///     dependency graph it supplies (decision D20).
+///     dependency graph it supplies.
 /// </summary>
 /// <remarks>
 ///     The graph must come from explicitly bound inputs, so that a stale or unrelated assets file cannot produce a

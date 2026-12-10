@@ -37,6 +37,32 @@ namespace DemaConsulting.SbomMark;
 ///         from several threads.
 ///     </para>
 /// </remarks>
+/// <example>
+///     Print the dependency tree of the subject of a document, visiting each component once.
+///     <code language="csharp">
+/// using DemaConsulting.SbomMark;
+///
+/// var document = SbomDocument.Load("bom.cdx.json");
+/// var seen = new HashSet&lt;ComponentInfo&gt;();
+///
+/// void Print(ComponentInfo component, int indent)
+/// {
+///     Console.WriteLine(new string(' ', indent * 2) + component + " (" + (component.License ?? "unknown license") + ")");
+///     if (seen.Add(component))
+///     {
+///         foreach (var dependency in component.DependsOn)
+///         {
+///             Print(dependency, indent + 1);
+///         }
+///     }
+/// }
+///
+/// if (document.Subject is { } subject)
+/// {
+///     Print(subject, 0);
+/// }
+/// </code>
+/// </example>
 public sealed class ComponentInfo
 {
     /// <summary>
