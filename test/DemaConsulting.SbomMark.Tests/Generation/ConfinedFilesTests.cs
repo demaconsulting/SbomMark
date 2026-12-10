@@ -19,6 +19,9 @@
 // SOFTWARE.
 
 using System.Diagnostics;
+#if NET10_0_OR_GREATER
+using DemaConsulting.FileScope;
+#endif
 using DemaConsulting.SbomMark.Generation;
 
 namespace DemaConsulting.SbomMark.Tests.Generation;
@@ -180,6 +183,150 @@ public class ConfinedFilesTests
         // Act / Assert
         Assert.Null(PackageMetadataResolver.ReadFileText(directory, "LICENSE.txt"));
         Assert.Null(PackageMetadataResolver.ReadNoticeText(directory));
+    }
+
+    /// <summary>
+    ///     Proves that a folder refused only by its file system classification is read with reduced guarantees and
+    ///     reported, and that the report becomes one information diagnostic.
+    /// </summary>
+    [Fact]
+    public void ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Inside", "1.0.0", string.Empty, new Dictionary<string, byte[]> { ["real.txt"] = PackageFixture.Text("inside") });
+        var directory = Path.Combine(fixture.Packages, "inside", "1.0.0");
+        var report = new FileAccessReport();
+        var diagnostics = new DiagnosticList();
+
+        // Act
+        string? text;
+        using (ForceClassificationRefusal())
+        {
+            text = PackageMetadataResolver.ReadFileText(directory, "real.txt", report);
+        }
+
+        report.Report(diagnostics);
+
+        // Assert
+        Assert.Equal("inside", text);
+        var diagnostic = Assert.Single(diagnostics.ToList());
+        Assert.Equal("SBM3018", diagnostic.Code);
+        Assert.Equal(SbomSeverity.Info, diagnostic.Severity);
+        Assert.Contains(directory, diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a hard link to an outside file is still refused in the reduced scope: the retry accepts the file
+    ///     system classification and nothing else.
+    /// </summary>
+    [Fact]
+    public void ConfinedFiles_ReadFile_RootRefusedByClassificationAndHardLink_StillRefused()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var secret = Path.Combine(fixture.Root, "secret.txt");
+        File.WriteAllText(secret, "secret");
+        fixture.AddCachedPackage("Evil", "1.0.0", string.Empty);
+        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
+        RequireHardLink(Path.Combine(directory, "LICENSE.txt"), secret);
+
+        // Act
+        string? text;
+        using (ForceClassificationRefusal())
+        {
+            text = PackageMetadataResolver.ReadFileText(directory, "LICENSE.txt", new FileAccessReport());
+        }
+
+        // Assert
+        Assert.Null(text);
+    }
+
+    /// <summary>
+    ///     Proves that a symbolic link out of the folder is still refused in the reduced scope.
+    /// </summary>
+    [Fact]
+    public void ConfinedFiles_ReadFile_RootRefusedByClassificationAndSymbolicLink_StillRefused()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var secret = Path.Combine(fixture.Root, "secret.txt");
+        File.WriteAllText(secret, "secret");
+        fixture.AddCachedPackage("Evil", "1.0.0", string.Empty);
+        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
+        RequireSymbolicLink(Path.Combine(directory, "LICENSE.txt"), secret, false);
+
+        // Act
+        string? text;
+        using (ForceClassificationRefusal())
+        {
+            text = PackageMetadataResolver.ReadFileText(directory, "LICENSE.txt", new FileAccessReport());
+        }
+
+        // Assert
+        Assert.Null(text);
+    }
+
+    /// <summary>
+    ///     Proves that generation from a package cache that FileScope does not classify as local stays complete: the
+    ///     package resolves, its payload file is attributed, and one SBM3018 information diagnostic is reported.
+    /// </summary>
+    [Fact]
+    public void SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage(
+            "Good.Pkg",
+            "1.0.0",
+            "<authors>Good</authors><license type=\"expression\">MIT</license>",
+            new Dictionary<string, byte[]> { ["lib/net10.0/good.dll"] = PackageFixture.Binary("good") });
+        var assets = fixture.Assets("Fixture.Cache")
+            .Package("Good.Pkg", "1.0.0", ["lib/net10.0/good.dll"], direct: true, suppress: true)
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.cache.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Cache", "1.0.0", "<authors>DEMA Consulting</authors>"),
+            new Dictionary<string, byte[]> { ["lib/net10.0/good.dll"] = PackageFixture.Binary("good") },
+            "Fixture.Cache.nuspec");
+
+        // Act
+        SbomGenerationResult result;
+        using (ForceClassificationRefusal())
+        {
+            result = SbomGenerator.Generate(GenerationScenarios.Options(package, assets));
+        }
+
+        // Assert
+        var model = GenerationScenarios.ModelOf(result);
+        var good = GenerationScenarios.Find(model, "Good.Pkg");
+        Assert.True(GenerationScenarios.ContainsFile(model, good, "lib/net10.0/good.dll"));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3003" or "SBM3016");
+        var information = Assert.Single(result.Diagnostics, d => d.Code == "SBM3018");
+        Assert.Equal(SbomSeverity.Info, information.Severity);
+    }
+
+    /// <summary>
+    ///     Makes every scope creation of the current test refuse a root with <c>NetworkRefused</c> unless reduced
+    ///     guarantees are accepted, which is what FileScope does for a file system that it cannot classify as local.
+    ///     No real folder of a test machine can be on such a file system, so this is the seam of the classification.
+    /// </summary>
+    /// <returns>The scope of the override; dispose it to restore the creation of real scopes.</returns>
+    private static IDisposable ForceClassificationRefusal()
+    {
+        ConfinedFiles.ScopeFactory.Value = options => options.AcceptReducedGuarantees
+            ? Scope.Create(options)
+            : throw new PathAccessException(PathFault.NetworkRefused, options.BaseDirectory);
+        return new Reset();
+    }
+
+    /// <summary>
+    ///     Restores the creation of real scopes when disposed.
+    /// </summary>
+    private sealed class Reset : IDisposable
+    {
+        /// <inheritdoc />
+        public void Dispose() => ConfinedFiles.ScopeFactory.Value = null;
     }
 
     /// <summary>

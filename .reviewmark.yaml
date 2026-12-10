@@ -676,6 +676,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/PackageMetadataResolver.cs"
       - "src/DemaConsulting.SbomMark/Generation/NuspecInfo.cs"
       - "src/DemaConsulting.SbomMark/Generation/ConfinedFiles.cs"
+      - "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationUnitTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
 

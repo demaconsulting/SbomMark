@@ -11,7 +11,9 @@ distribution URL and the file name, without network access (decisions D11 and D2
 The unit is in `PackageMetadataResolver.cs`, which also holds the record `PackageMetadata`. The helper `NuspecInfo` (in
 `NuspecInfo.cs`, with the record `NuspecDependency`) belongs to this unit: it parses a nuspec, both for the packages of
 the folders and for the nuspec inside the packaged `.nupkg`. So does the helper `ConfinedFiles` (in `ConfinedFiles.cs`),
-which reads the files of a package folder whose names come from untrusted data (see *Confined Reads*).
+which reads the files of a package folder whose names come from untrusted data (see *Confined Reads*). So does the
+helper `FileAccessReport` (in `FileAccessReport.cs`), which collects the folders that were read with reduced
+guarantees for the SBM3018 diagnostic.
 
 #### Data Model
 
@@ -74,9 +76,18 @@ files). Its members are `DirectoryExists`, `ReadFile` (the reader runs while the
   after the check cannot redirect the read. A link counts as a file in a listing, and reading it decides.
 - **`netstandard2.0`**: only the pre-check applies; the target has no FileScope.
 
-A refusal is reported like a missing file, so the existing diagnostics apply and no code is added: the engine reports
-SBM3003 for a package folder that is refused, the classifier leaves a payload file unattributed (SBM3016), and a license
-file that is refused gives no license text (SBM3015 and SBM3010).
+A refusal for a link, an escape or a hard link is reported like a missing file, so the existing diagnostics apply: the
+engine reports SBM3003 for a package folder that is refused, the classifier leaves a payload file unattributed
+(SBM3016), and a license file that is refused gives no license text (SBM3015 and SBM3010).
+
+A root that FileScope refuses only because its file system is not classified as local (`NetworkRefused`: a network
+share, a FUSE file system, the overlay file system of a container) is not a refusal of the data. The scope is created
+again with the reduced-guarantees option, still in the `within` mode and read-only, so a build in a container keeps a
+complete SBOM, and the folder is recorded in the `FileAccessReport` of the run. The engine turns the report into one
+information diagnostic per generation, SBM3018, which names the folders. The reduced scope keeps the native operations,
+so a link, an escape or a hard link is still refused in it; only the race and file-system guarantees that a non-local
+file system cannot give are lost. The threat that the scope addresses is a malicious path in the assets file or the
+package data, not an attacker who races the build.
 
 #### Error Handling
 
@@ -86,9 +97,8 @@ file that is refused gives no license text (SBM3015 and SBM3010).
 - `NuspecInfo.Parse` throws `XmlException` for content that is not well-formed XML; the callers catch it.
 - A file path outside the package folder, and on `net10.0` and `net11.0` a link or hard link that leads outside it, is
   not read (null), which protects against a license file path from package metadata that is not trusted.
-- A package folder on a file system that FileScope cannot identify as local (a network share, a FUSE file system, the
-  overlay file system of a container) is refused on `net10.0` and `net11.0`, so its packages resolve to nothing. The
-  reduced-guarantee option of FileScope is deliberately not used (see the FileScope design document).
+- A package folder on a file system that FileScope cannot identify as local is read with reduced guarantees on
+  `net10.0` and `net11.0` and reported once as SBM3018; its packages resolve as usual.
 
 #### Dependencies
 

@@ -335,14 +335,17 @@ after final signing.
     hard link that leads outside the folder is refused, and the decision is made on the opened file. The lexical
     `ConfinedPath` check stays as the pre-check on every target and is the whole protection on `netstandard2.0` (and so
     in the MSBuild extension, which runs on it).
-  - *Refusals* are reported like a missing file, so the existing diagnostics apply (SBM3003, SBM3015, SBM3016); no
-    diagnostic code is added.
+  - *Refusals* are reported like a missing file, so the existing diagnostics apply (SBM3003, SBM3015, SBM3016) for
+    links, escapes and hard links; the only new code is SBM3018 (information).
   - *Payload entries* are read in memory from the zip archive and never extracted, so they stay under the lexical rules
     above.
   - *Release*: the dependency is a prerelease, so a stable SbomMark core package needs a stable FileScope release (NuGet
     NU5104; see the roadmap).
-  - *Gap*: FileScope accepts only roots on a file system it identifies as local, so a package cache on a network share
-    or the overlay file system of a container is refused (SBM3003). Its reduced-guarantee option is not used.
+  - *Non-local file systems*: FileScope accepts only roots on a file system it identifies as local. A root refused only
+    for that reason (a network share, FUSE, the overlay file system of a container) is opened again with its
+    reduced-guarantees option, still `within` and read-only, so container builds keep complete SBOMs, and one
+    information diagnostic, SBM3018, names the folders. Links, escapes and hard links stay refused. The threat is a
+    malicious path in the assets or package data, not a race against the build.
 
 ### D13. Diagnostic code format
 

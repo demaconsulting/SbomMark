@@ -40,3 +40,5 @@ sections:
                   - PackageMetadataResolver_ConfinedPath_RejectsEscapesAndRootedPaths
                   - ConfinedFiles_ReadFile_LegitimateFile_ReadsText
                   - ConfinedFiles_ListFiles_FolderWithFilesAndFolder_ListsFilesInOrdinalOrder
+                  - ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports
+                  - SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation

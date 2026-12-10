@@ -94,6 +94,7 @@ internal static class DiagnosticCatalog
             ["SBM3015"] = (SbomSeverity.Warning, "License file texts were not found"),
             ["SBM3016"] = (SbomSeverity.Warning, "Shipped binaries cannot be attributed to a component"),
             ["SBM3017"] = (SbomSeverity.Warning, "Components have no resolvable version"),
+            ["SBM3018"] = (SbomSeverity.Info, "Reduced file-access guarantees were used for package folders on a file system that is not classified as local"),
 
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),

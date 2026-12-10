@@ -56,20 +56,21 @@ internal static class PackageMetadataResolver
     /// </summary>
     /// <param name="packageFolders">The package folders named in the assets file.</param>
     /// <param name="library">The package library.</param>
+    /// <param name="report">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The metadata, or null when no package folder holds the package.</returns>
-    public static PackageMetadata? Resolve(IReadOnlyList<string> packageFolders, AssetsLibrary library)
+    public static PackageMetadata? Resolve(IReadOnlyList<string> packageFolders, AssetsLibrary library, FileAccessReport? report = null)
     {
         var relative = library.Path ?? (library.Name.ToLowerInvariant() + "/" + library.Version.ToLowerInvariant());
         foreach (var folder in packageFolders)
         {
             // The package path comes from the untrusted assets file: it must stay inside the package folder
             var directory = ConfinedPath(folder, relative);
-            if (directory == null || !ConfinedFiles.DirectoryExists(folder, relative))
+            if (directory == null || !ConfinedFiles.DirectoryExists(folder, relative, report))
             {
                 continue;
             }
 
-            return new PackageMetadata(directory, ReadNuspec(directory, library.Name), ReadSource(directory));
+            return new PackageMetadata(directory, ReadNuspec(directory, library.Name, report), ReadSource(directory, report));
         }
 
         return null;
@@ -124,27 +125,29 @@ internal static class PackageMetadataResolver
     /// </summary>
     /// <param name="directory">The package folder.</param>
     /// <param name="relativePath">The package-relative path.</param>
+    /// <param name="report">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The text with LF line endings, or null when the file is missing or outside the folder.</returns>
-    public static string? ReadFileText(string directory, string relativePath)
+    public static string? ReadFileText(string directory, string relativePath, FileAccessReport? report = null)
     {
-        return ConfinedFiles.ReadFile(directory, relativePath, PayloadReader.ReadText);
+        return ConfinedFiles.ReadFile(directory, relativePath, PayloadReader.ReadText, report);
     }
 
     /// <summary>
     ///     Reads the upstream NOTICE file of a package folder (decision D25).
     /// </summary>
     /// <param name="directory">The package folder.</param>
+    /// <param name="report">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The text of the first file at the folder root whose name starts with <c>NOTICE</c>, or null.</returns>
-    public static string? ReadNoticeText(string directory)
+    public static string? ReadNoticeText(string directory, FileAccessReport? report = null)
     {
-        var notice = ConfinedFiles.ListFiles(directory)
+        var notice = ConfinedFiles.ListFiles(directory, report)
             .FirstOrDefault(name => name.StartsWith("NOTICE", StringComparison.OrdinalIgnoreCase));
         if (notice == null)
         {
             return null;
         }
 
-        var text = ConfinedFiles.ReadFile(directory, notice, PayloadReader.ReadText)?.Trim();
+        var text = ConfinedFiles.ReadFile(directory, notice, PayloadReader.ReadText, report)?.Trim();
         return string.IsNullOrEmpty(text) ? null : text;
     }
 
@@ -153,20 +156,21 @@ internal static class PackageMetadataResolver
     /// </summary>
     /// <param name="directory">The package folder.</param>
     /// <param name="id">The package id.</param>
+    /// <param name="report">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The nuspec, or null when it is missing or malformed.</returns>
-    private static NuspecInfo? ReadNuspec(string directory, string id)
+    private static NuspecInfo? ReadNuspec(string directory, string id, FileAccessReport? report)
     {
         try
         {
-            var nuspec = ConfinedFiles.ReadFile(directory, id.ToLowerInvariant() + ".nuspec", NuspecInfo.Parse);
+            var nuspec = ConfinedFiles.ReadFile(directory, id.ToLowerInvariant() + ".nuspec", NuspecInfo.Parse, report);
             if (nuspec != null)
             {
                 return nuspec;
             }
 
-            var fallback = ConfinedFiles.ListFiles(directory)
+            var fallback = ConfinedFiles.ListFiles(directory, report)
                 .FirstOrDefault(name => name.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase));
-            return fallback == null ? null : ConfinedFiles.ReadFile(directory, fallback, NuspecInfo.Parse);
+            return fallback == null ? null : ConfinedFiles.ReadFile(directory, fallback, NuspecInfo.Parse, report);
         }
         catch (XmlException)
         {
@@ -178,8 +182,9 @@ internal static class PackageMetadataResolver
     ///     Reads the source feed from <c>.nupkg.metadata</c>.
     /// </summary>
     /// <param name="directory">The package folder.</param>
+    /// <param name="report">The report of the run that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The source, or null when the file is missing or has none.</returns>
-    private static string? ReadSource(string directory)
+    private static string? ReadSource(string directory, FileAccessReport? report)
     {
         try
         {
@@ -189,7 +194,7 @@ internal static class PackageMetadataResolver
                 return document.RootElement.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.String
                     ? source.GetString() ?? string.Empty
                     : string.Empty;
-            }) is { Length: > 0 } text ? text : null;
+            }, report) is { Length: > 0 } text ? text : null;
         }
         catch (JsonException)
         {

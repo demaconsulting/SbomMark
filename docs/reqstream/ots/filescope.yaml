@@ -12,11 +12,13 @@ sections:
         requirements:
           - id: SbomMark-OTS-FileScope-Confinement
             title: >-
-              FileScope shall confine the reads of untrusted package paths to the package folder, and shall refuse a
-              link or a hard link that leads outside it.
+              FileScope shall confine the reads of untrusted package paths to the package folder, shall refuse a
+              link or a hard link that leads outside it, and shall read a folder on a file system that it cannot
+              classify as local with reduced guarantees when the caller accepts them.
             justification: |
               The paths of package files come from the assets file and from package metadata, which are not trusted. A
-              link planted in a package folder must not make SbomMark read, hash or report a file outside it.
+              link planted in a package folder must not make SbomMark read, hash or report a file outside it, and a
+              package cache in a container (an overlay file system) must still give a complete SBOM.
             tags: [ots]
             tests:
               - ConfinedFiles_ReadFile_LegitimateFile_ReadsText
@@ -25,3 +27,6 @@ sections:
               - ConfinedFiles_ReadFile_FolderSymbolicLinkEscapesFolder_Refused
               - PackageMetadataResolver_Resolve_NuspecSymbolicLinkEscapesFolder_NuspecNotRead
               - ConfinedFiles_ReadFile_HardLinkToOutsideFile_Refused
+              - ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports
+              - ConfinedFiles_ReadFile_RootRefusedByClassificationAndHardLink_StillRefused
+              - ConfinedFiles_ReadFile_RootRefusedByClassificationAndSymbolicLink_StillRefused

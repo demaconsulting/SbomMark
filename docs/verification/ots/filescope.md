@@ -38,3 +38,21 @@ a nuspec. This scenario is tested by `PackageMetadataResolver_Resolve_NuspecSymb
 
 **Hard Link**: A hard link inside the folder to a file outside it is refused for the license file and the notice file.
 This scenario is tested by `ConfinedFiles_ReadFile_HardLinkToOutsideFile_Refused`.
+
+**File System Not Classified as Local**: FileScope offers no public seam to force the classification, so the tests
+replace the creation of the scope with `ConfinedFiles.ScopeFactory`, which refuses a root with `NetworkRefused` unless
+reduced guarantees are accepted, as FileScope does for an overlay file system.
+
+- A legitimate file is then read through the reduced scope, and the folder is recorded and becomes one information
+  diagnostic, SBM3018. This scenario is tested by
+  `ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports`.
+- A hard link and a symbolic link that lead outside the folder are still refused in the reduced scope. These scenarios
+  are tested by `ConfinedFiles_ReadFile_RootRefusedByClassificationAndHardLink_StillRefused` and
+  `ConfinedFiles_ReadFile_RootRefusedByClassificationAndSymbolicLink_StillRefused`.
+- A whole generation from such a package cache resolves the package, attributes its payload file, reports no SBM3003 or
+  SBM3016 and exactly one SBM3018. This scenario is tested by
+  `SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation`.
+
+**Manual Check on a Real Overlay File System**: In a Docker container whose package cache is in the container file
+system (not a mounted volume), run `sbommark generate` for a package with dependencies. The SBOM lists every dependency
+with its license, and the output holds one SBM3018 information diagnostic that names the cache folder.

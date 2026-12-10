@@ -311,6 +311,9 @@ The generation codes (3xxx):
 - **SBM3016** (warning) *(PR 5)*: shipped binaries cannot be attributed to a component (they are recorded under the
   subject) [D6].
 - **SBM3017** (warning) *(PR 5)*: components have no resolvable version and are not written with `0.0.0` [D28].
+- **SBM3018** (information): reduced file-access guarantees were used for package folders on a file system that is not
+  classified as local (a network share, FUSE, the overlay file system of a container); one diagnostic per generation
+  names the folders [D12].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

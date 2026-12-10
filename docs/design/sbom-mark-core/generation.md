@@ -71,8 +71,9 @@ complete catalog.
   declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found),
   SBM3016 (a shipped binary cannot be attributed to a component) and SBM3017 (a component has no resolvable
   version).
-- *Information*: SBM3005 (license mapped from a known URL) and SBM3013 (build-only packages left out because
-  `IncludeBuildDependencies` is off, names listed).
+- *Information*: SBM3005 (license mapped from a known URL), SBM3013 (build-only packages left out because
+  `IncludeBuildDependencies` is off, names listed) and SBM3018 (package folders read with reduced file-access
+  guarantees because their file system is not classified as local).
 
 **Model consumption**: The subsystem produces the internal model described in *Model Design*.
 

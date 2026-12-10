@@ -75,6 +75,11 @@ internal sealed class GenerationEngine
     private readonly LicenseResolver _licenses;
 
     /// <summary>
+    ///     The package folders that the run read with reduced file-access guarantees (SBM3018).
+    /// </summary>
+    private readonly FileAccessReport _access = new();
+
+    /// <summary>
     ///     The payload of the package.
     /// </summary>
     private PayloadContent _payload = new();
@@ -136,7 +141,8 @@ internal sealed class GenerationEngine
             _diagnostics,
             _options.Decoration == null
                 ? null
-                : node => DecorationEngine.Names(_options.Decoration.Data, node.Id, node.Version));
+                : node => DecorationEngine.Names(_options.Decoration.Data, node.Id, node.Version),
+            _access);
 
         // Subject, creation information, components and relationships
         _subject = CreateSubject(nuspec, kind, assets);
@@ -156,6 +162,7 @@ internal sealed class GenerationEngine
         _model.RandomIdentity = _options.RandomIdentity;
         _model.Timestamp = timestamp;
         ReportUnresolvedVersions();
+        _access.Report(_diagnostics);
     }
 
     /// <summary>
@@ -396,7 +403,7 @@ internal sealed class GenerationEngine
                 };
                 if (!entry.IsProject)
                 {
-                    node.Metadata = PackageMetadataResolver.Resolve(file.PackageFolders, library);
+                    node.Metadata = PackageMetadataResolver.Resolve(file.PackageFolders, library, _access);
                     if (node.Metadata == null)
                     {
                         _diagnostics.Add("SBM3003", entry.Name);
@@ -645,7 +652,7 @@ internal sealed class GenerationEngine
             var license = _licenses.Resolve(
                 nuspec,
                 node.Id,
-                path => PackageMetadataResolver.ReadFileText(directory, path),
+                path => PackageMetadataResolver.ReadFileText(directory, path, _access),
                 _options.ConcludeFromDeclared);
             component.DeclaredLicense = license.Declared;
             component.ConcludedLicense = license.Concluded;
@@ -654,7 +661,7 @@ internal sealed class GenerationEngine
             // The notices of the code that the package redistributes (decision D25)
             if (node.Files.Count > 0 || node.Embedded)
             {
-                component.NoticeText = PackageMetadataResolver.ReadNoticeText(directory);
+                component.NoticeText = PackageMetadataResolver.ReadNoticeText(directory, _access);
             }
         }
 

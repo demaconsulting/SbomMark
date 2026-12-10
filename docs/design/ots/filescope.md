@@ -40,8 +40,12 @@ of decision D12 need no scope; they stay under the lexical rules (SBM3012).
 ### Known Gaps
 
 - FileScope accepts a root only on a file system that it positively identifies as local. A package cache on a network
-  share, a FUSE file system or the overlay file system of a container is refused, so its packages resolve to nothing
-  (SBM3003). The option `AcceptReducedGuarantees` would accept it but is not used, because it weakens the guarantees of
-  exactly the untrusted case that the scope exists for.
+  share, a FUSE file system or the overlay file system of a container is refused with `NetworkRefused`. Dropping those
+  packages would quietly degrade the SBOMs of container builds, so `ConfinedFiles` opens such a root again with
+  `AcceptReducedGuarantees` (still `within` and read-only) and the run reports one information diagnostic, SBM3018.
+  Nothing else is accepted that way: a link, an escape or a hard link stays refused, and so does a platform without
+  race-safe operations. FileScope has no public seam to force the classification, so the tests replace the creation of
+  the scope through the internal test seam `ConfinedFiles.ScopeFactory`; on a real overlay file system the behavior is
+  checked by hand (see the verification document).
 - FileScope has no read-only link mode of its own; the closest supported combination is the `within` mode with
   `ReadOnly`, which is what is used.

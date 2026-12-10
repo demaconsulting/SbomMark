@@ -32,9 +32,12 @@ namespace DemaConsulting.SbomMark.Generation;
 ///     Every call first applies the lexical check of <see cref="PackageMetadataResolver.ConfinedPath"/>. On
 ///     <c>net10.0</c> and <c>net11.0</c> the read then goes through a read-only FileScope <c>Scope</c> rooted at the
 ///     folder in the <c>within</c> mode: a link is followed only when its final target lies inside the folder, a hard
-///     linked file, a mount crossing and a folder that is not on a local file system are refused, and the decision is
+///     linked file and a mount crossing are refused, and the decision is
 ///     made on the opened file and not on the path text. On <c>netstandard2.0</c> only the lexical check applies.
-///     A refusal is reported like a missing file (null, false or an empty list), so the callers' existing diagnostics
+///     A root that is refused only because its file system is not classified as local is opened again with the
+///     reduced-guarantees option and recorded in the <see cref="FileAccessReport"/> (SBM3018); a link, an escape or a
+///     hard link stays refused. A refusal is reported like a missing file (null, false or an empty list), so the
+///     callers' existing diagnostics
 ///     apply: SBM3003 when the package folder is refused, SBM3016 when a file cannot be attributed, SBM3015 when a
 ///     license file text is not found and SBM3010 when the license is not declared. Stateless and thread-safe.
 /// </remarks>
@@ -45,8 +48,9 @@ internal static class ConfinedFiles
     /// </summary>
     /// <param name="root">The root folder.</param>
     /// <param name="relativePath">The untrusted path of the folder, relative to the root.</param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
     /// <returns>True when the folder exists inside the root and no confinement rule refuses it.</returns>
-    public static bool DirectoryExists(string root, string relativePath)
+    public static bool DirectoryExists(string root, string relativePath, FileAccessReport? report = null)
     {
         var relative = Relative(root, relativePath);
         if (relative == null)
@@ -55,7 +59,7 @@ internal static class ConfinedFiles
         }
 
 #if NET10_0_OR_GREATER
-        using var scope = OpenScope(root);
+        using var scope = OpenScope(root, report);
         return scope != null &&
                scope.TryGetInfo(relative, out var info, out _) &&
                info.Kind == EntryKind.Folder;
@@ -71,8 +75,9 @@ internal static class ConfinedFiles
     /// <param name="root">The root folder.</param>
     /// <param name="relativePath">The untrusted path of the file, relative to the root.</param>
     /// <param name="read">The reader, which receives the open stream.</param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The result of the reader, or null when the file is missing, outside the root or refused.</returns>
-    public static T? ReadFile<T>(string root, string relativePath, Func<Stream, T> read)
+    public static T? ReadFile<T>(string root, string relativePath, Func<Stream, T> read, FileAccessReport? report = null)
         where T : class
     {
         var relative = Relative(root, relativePath);
@@ -82,7 +87,7 @@ internal static class ConfinedFiles
         }
 
 #if NET10_0_OR_GREATER
-        using var scope = OpenScope(root);
+        using var scope = OpenScope(root, report);
         if (scope == null || !scope.TryOpenRead(relative, out var file, out _))
         {
             return null;
@@ -108,15 +113,16 @@ internal static class ConfinedFiles
     ///     Lists the names of the files directly inside a folder, in ordinal order.
     /// </summary>
     /// <param name="directory">The folder, which an earlier confined check accepted as the root.</param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The file names; empty when the folder cannot be listed.</returns>
     /// <remarks>
     ///     A link is listed as a file: reading it is decided by <see cref="ReadFile{T}"/>, which refuses a link whose
     ///     target lies outside the folder.
     /// </remarks>
-    public static IReadOnlyList<string> ListFiles(string directory)
+    public static IReadOnlyList<string> ListFiles(string directory, FileAccessReport? report = null)
     {
 #if NET10_0_OR_GREATER
-        using var scope = OpenScope(directory);
+        using var scope = OpenScope(directory, report);
         if (scope == null || !scope.TryList(".", out var listing, out _))
         {
             return [];
@@ -153,18 +159,45 @@ internal static class ConfinedFiles
     ///     Opens the read-only scope over a root folder in the <c>within</c> mode.
     /// </summary>
     /// <param name="root">The root folder.</param>
-    /// <returns>The scope, or null when the root cannot be used: it does not exist or is not on a local file system.</returns>
-    private static Scope? OpenScope(string root)
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
+    /// <returns>The scope, or null when the root cannot be used: it does not exist or a rule refuses it.</returns>
+    /// <remarks>
+    ///     A root that is refused only because its file system is not classified as local is opened again with the
+    ///     reduced-guarantees option (still <c>within</c> and read-only) and recorded in the report (SBM3018).
+    /// </remarks>
+    private static Scope? OpenScope(string root, FileAccessReport? report)
     {
+        var options = new ScopeOptions
+        {
+            BaseDirectory = System.IO.Path.GetFullPath(root),
+            Roots = ["."],
+            LinkMode = LinkMode.Within,
+            ReadOnly = true,
+        };
+        var create = ScopeFactory.Value ?? Scope.Create;
         try
         {
-            return Scope.Create(new ScopeOptions
+            return create(options);
+        }
+        catch (PathAccessException ex) when (ex.Fault == PathFault.NetworkRefused)
+        {
+            // The folder is refused only because its file system is not classified as local (a network share, FUSE or
+            // the overlay file system of a container): read it with reduced guarantees and report it, instead of
+            // degrading the SBOM. The links, escapes and hard links stay refused in the reduced scope.
+            try
             {
-                BaseDirectory = System.IO.Path.GetFullPath(root),
-                Roots = ["."],
-                LinkMode = LinkMode.Within,
-                ReadOnly = true,
-            });
+                var scope = create(options with { AcceptReducedGuarantees = true });
+                report?.Add(root);
+                return scope;
+            }
+            catch (PathException)
+            {
+                return null;
+            }
+            catch (PathAccessException)
+            {
+                return null;
+            }
         }
         catch (PathException)
         {
@@ -175,5 +208,12 @@ internal static class ConfinedFiles
             return null;
         }
     }
+
+    /// <summary>
+    ///     Gets the test seam that replaces the creation of a scope for the current asynchronous flow, so that a test
+    ///     can force the refusal of a root by its file system classification, which no real folder of a test machine
+    ///     can do. Null in production.
+    /// </summary>
+    internal static AsyncLocal<Func<ScopeOptions, Scope>?> ScopeFactory { get; } = new();
 #endif
 }
