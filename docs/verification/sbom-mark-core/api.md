@@ -74,3 +74,8 @@ one `.cdx.json` file into the folder that the caller names. This scenario is tes
 **ApiSubsystem_Package_InvalidCall_RejectedWithoutTouchingPackage**: A null document throws `ArgumentNullException`, an
 empty package path throws `ArgumentException` in `Embed`, `Verify` and `ReadEmbedded`, and the package is byte-identical
 afterwards. This scenario is tested by `ApiSubsystem_Package_InvalidCall_RejectedWithoutTouchingPackage`.
+
+**ApiSubsystem_Package_Verify_SuppliedDocument_ReportsDifferences**: `NupkgSbom.Verify` with a document that the caller
+supplies returns no finding for the package that the document describes and an SBM6003 error after a file that the
+document does not list is added. This scenario is tested by
+`ApiSubsystem_Package_Verify_SuppliedDocument_ReportsDifferences`.

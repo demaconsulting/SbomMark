@@ -208,3 +208,13 @@ that denies it; the tool prints `error SBM7301:` and exits with 1. This scenario
 **SbomMarkTool_Check_FailOn_ThresholdSetsExitCode**: A deficient SBOM whose findings are warnings is checked with
 `--fail-on warning`, which exits with 1, and with `--fail-on error`, which exits with 0. This scenario is tested by
 `SbomMarkTool_Check_FailOn_ThresholdSetsExitCode`.
+
+**SbomMarkTool_Verify_Untouched_ExitsZero**: `verify` is run with the built tool on a package that embeds its SBOMs and
+was not changed; the tool exits with 0 and prints that the package matches its embedded SBOM. This scenario is tested by
+`SbomMarkTool_Verify_Untouched_ExitsZero`.
+
+**SbomMarkTool_Generate_Msi_AdministrativeImage_HashesInstalledBytes**: On Windows, a small uncompressed installer that
+the test writes with the Windows Installer API is given to the built tool with `generate --msi`; the tool exits with 0
+without the fallback message, and the CycloneDX SBOM carries the SHA-256 of the installed file and no fallback label. On
+another operating system the test is skipped. This scenario is tested by
+`SbomMarkTool_Generate_Msi_AdministrativeImage_HashesInstalledBytes`.

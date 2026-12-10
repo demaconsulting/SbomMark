@@ -273,6 +273,48 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate describes a real installer through its administrative image, with the hash of the
+    ///     installed bytes (Windows only).
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task CommandsSubsystem_Generate_Msi_AdministrativeImage_HashesInstalledBytes()
+    {
+        // Arrange: a small uncompressed installer that the test writes with the Windows Installer API
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("An administrative install needs Windows.");
+        }
+
+        using var folder = new TestFolder();
+        var msi = GenerateCommandMsiImageTests.WriteInstaller(folder);
+        var output = folder.Combine("out");
+
+        // Act: the Windows Installer service runs one installation at a time, so a collision is repeated
+        var exitCode = -1;
+        var stdout = string.Empty;
+        for (var attempt = 1; attempt <= 5 && exitCode != 0; attempt++)
+        {
+            exitCode = InProcessTool.Run(
+                out stdout,
+                out _,
+                "generate", "--msi", msi, "--subject-name", "MyApp", "--subject-version", "1.2.3", "--supplier", "Fixture Corp",
+                "--timestamp", GenerationFixture.Timestamp, "--output", output);
+            if (exitCode != 0)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            }
+        }
+
+        // Assert: the SBOMs are named after the installer, carry the installed hash and are not labeled as fallback
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("SBM3022", stdout);
+        var expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(GenerateCommandMsiImageTests.PayloadBytes));
+        var spdx = await File.ReadAllTextAsync(Path.Join(output, "Setup.spdx.json"), TestContext.Current.CancellationToken);
+        Assert.Contains(expected, spdx, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("fallback evidence", spdx, StringComparison.Ordinal);
+    }
+    /// <summary>
     ///     Test that report reads the SBOM that a package embeds.
     /// </summary>
     [Fact]

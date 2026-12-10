@@ -37,6 +37,7 @@ version or the targets (an array, null, a number, a string version, an out-of-ra
 each return null with exactly SBM3001 and throw nothing; a file whose library entries are a number, an object or null is
 read, and those entries are ignored while a library that is not an object is skipped. This scenario is tested by
 `AssetsFile_Read_WrongJsonKinds_ReportsSbm3001AndIgnoresNonStringFiles`.
+
 **NuGetVersion_Normalize_GivesNuGetForm**: `1.0` becomes `1.0.0`, `1.2.3.0` becomes `1.2.3`, `1.2.3.4` stays, build
 metadata is dropped, release labels are kept, and text that is not a version is returned unchanged. This scenario is
 tested by `NuGetVersion_Normalize_GivesNuGetForm`.

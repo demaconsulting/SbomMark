@@ -296,6 +296,7 @@ sections:
           - SbomMarkTool-Commands-GenerateMsi
         tests:
           - SbomMarkTool_Generate_Msi_FallbackFolderIsLabeled
+          - windows@SbomMarkTool_Generate_Msi_AdministrativeImage_HashesInstalledBytes
 
       - id: SbomMarkTool-System-GenerateDocuments
         title: >-
@@ -523,7 +524,7 @@ sections:
         children:
           - SbomMarkTool-Commands-VerifyResult
         tests:
-          - SbomMarkTool_Verify_Tampered_ExitsOne
+          - SbomMarkTool_Verify_Untouched_ExitsZero
       - id: SbomMarkTool-System-Extract
         title: >-
           The tool shall write the SBOMs of a final package as standalone files with the package hash when the extract

@@ -904,6 +904,48 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the generate command describes a real installer through its administrative image, in the built
+    ///     tool (Windows only).
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task SbomMarkTool_Generate_Msi_AdministrativeImage_HashesInstalledBytes()
+    {
+        // Arrange: a small uncompressed installer that the test writes with the Windows Installer API
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("An administrative install needs Windows.");
+        }
+
+        using var folder = new TestFolder();
+        var msi = Commands.GenerateCommandMsiImageTests.WriteInstaller(folder);
+        var output = folder.Combine("sbom");
+
+        // Act: run the tool; the Windows Installer service runs one installation at a time, so a collision is repeated
+        var exitCode = -1;
+        var text = string.Empty;
+        for (var attempt = 1; attempt <= 5 && exitCode != 0; attempt++)
+        {
+            exitCode = Runner.Run(
+                out text,
+                "dotnet",
+                _dllPath, "generate", "--msi", msi, "--subject-name", "MyApp", "--subject-version", "1.2.3",
+                "--supplier", "Fixture Corp", "--timestamp", GenerationFixture.Timestamp, "--output", output);
+            if (exitCode != 0)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            }
+        }
+
+        // Assert: the SBOMs carry the hash of the installed bytes and no fallback label
+        Assert.True(exitCode == 0, text);
+        Assert.DoesNotContain("SBM3022", text);
+        var expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Commands.GenerateCommandMsiImageTests.PayloadBytes));
+        var cyclonedx = await File.ReadAllTextAsync(Path.Join(output, "Setup.cdx.json"), TestContext.Current.CancellationToken);
+        Assert.Contains(expected, cyclonedx, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("fallback evidence", cyclonedx, StringComparison.Ordinal);
+    }
+    /// <summary>
     ///     Test that the report options group the components, leave out the first-party ones and list the build-time
     ///     ones, in the built tool.
     /// </summary>

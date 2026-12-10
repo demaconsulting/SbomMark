@@ -147,6 +147,24 @@ public class ApiSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the package entry point verifies the payload against a document that the caller supplies, and
+    ///     reports a difference from it.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Package_Verify_SuppliedDocument_ReportsDifferences()
+    {
+        // Arrange: a package and the document that describes it
+        using var fixture = new VerifyFixture();
+        Assert.Empty(NupkgSbom.Verify(fixture.Package, fixture.Document));
+
+        // Act: add a file that the supplied document does not list
+        fixture.Add("content/added.txt", "added");
+        var findings = NupkgSbom.Verify(fixture.Package, fixture.Document);
+
+        // Assert: one coded error
+        Assert.Contains(findings, f => f.Code == "SBM6003" && f.Severity == SbomSeverity.Error);
+    }
+    /// <summary>
     ///     Proves that the package entry point writes one file per requested format into the folder that the caller
     ///     names.
     /// </summary>

@@ -35,7 +35,7 @@ public class GenerateCommandMsiImageTests
     /// <summary>
     ///     The content of the single file that the test installer carries.
     /// </summary>
-    private static readonly byte[] PayloadBytes = System.Text.Encoding.ASCII.GetBytes("payload of the installer");
+    internal static readonly byte[] PayloadBytes = System.Text.Encoding.ASCII.GetBytes("payload of the installer");
 
     /// <summary>
     ///     Test that an installer is described by its administrative image: the file hash in the SBOM is that of the
@@ -96,7 +96,7 @@ public class GenerateCommandMsiImageTests
     /// </summary>
     /// <param name="folder">The test folder.</param>
     /// <returns>The path of the <c>.msi</c> file.</returns>
-    private static string WriteInstaller(TestFolder folder)
+    internal static string WriteInstaller(TestFolder folder)
     {
         var source = folder.Combine("src");
         Directory.CreateDirectory(Path.Join(source, "Sample"));

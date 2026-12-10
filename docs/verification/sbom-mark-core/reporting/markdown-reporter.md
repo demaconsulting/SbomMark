@@ -57,6 +57,7 @@ injected heading stays inside the fenced block. This scenario is tested by
 **MarkdownReporter_Fenced_FenceLongerThanAnyBacktickRun**: Plain text gets a three-backtick fence, text with a run of
 two backticks keeps it, and text with a run of three backticks gets a four-backtick fence. This scenario is tested by
 `MarkdownReporter_Fenced_FenceLongerThanAnyBacktickRun`.
+
 **StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder**: The texts of MIT, Apache-2.0,
 BSD-2-Clause, BSD-3-Clause and ISC are found and hold no copyright placeholder line, and an unknown identifier gives
 null. This scenario is tested by `StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder`.

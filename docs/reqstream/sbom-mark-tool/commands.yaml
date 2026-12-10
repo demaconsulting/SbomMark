@@ -90,6 +90,7 @@ sections:
               - SbomMarkTool-GenerateCommand-MsiRejected
             tests:
               - CommandsSubsystem_Generate_Msi_PayloadAndFallbackAreLabeled
+              - windows@CommandsSubsystem_Generate_Msi_AdministrativeImage_HashesInstalledBytes
 
           - id: SbomMarkTool-Commands-Report
             title: >-

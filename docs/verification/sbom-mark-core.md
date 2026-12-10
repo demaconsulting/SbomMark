@@ -300,6 +300,7 @@ identity of the nuspec. This scenario is tested by `SbomMarkCore_Generate_Expect
 
 **SbomMarkCore_Generate_ExpectedIdentityMatches_NoWarning**: An expected name and version that equal those of the nuspec
 give no SBM5003 warning. This scenario is tested by `SbomMarkCore_Generate_ExpectedIdentityMatches_NoWarning`.
+
 **SbomMarkCore_Package_Layout**: FileAssert opens the packed `DemaConsulting.SbomMark` package and checks its entries
 and its package manifest against the acceptance criteria above. This scenario is tested by the FileAssert test
 `SbomMarkCore_Package_Layout` in `.fileassert.yaml`.

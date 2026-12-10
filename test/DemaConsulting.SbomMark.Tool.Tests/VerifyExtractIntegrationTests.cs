@@ -53,6 +53,24 @@ public class VerifyExtractIntegrationTests
     }
 
     /// <summary>
+    ///     Test that verify exits 0 and says that the package matches when the payload is as its embedded SBOM says.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Verify_Untouched_ExitsZero()
+    {
+        // Arrange: a package that embeds its SBOMs
+        Assert.True(File.Exists(_dllPath), $"Could not find SbomMark DLL at {_dllPath}");
+        using var folder = new TestFolder();
+        var fixture = PackageTools.EmbeddedPackage(folder);
+
+        // Act
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "verify", fixture.Package);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("matches its embedded SBOM", output);
+    }
+    /// <summary>
     ///     Test that extract writes the SBOMs with the SHA-512 of the package.
     /// </summary>
     [Fact]

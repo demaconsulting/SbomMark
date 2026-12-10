@@ -45,6 +45,7 @@ documents whose subject is `Fixture.Lib`. This scenario is tested by
 default profile and with `--conformance none`; the first prints `warning SBM72xx` lines with the BSI clause, one per
 rule, and the second prints none. This scenario is tested by
 `CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule`.
+
 **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run through `Program.Main` on
 the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that has a signature entry
 exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested by
@@ -117,3 +118,9 @@ lacks. This scenario is tested by `CommandsSubsystem_Report_Options_GroupAndDepe
 **CommandsSubsystem_Verify_UntouchedPackage_ReportsMatchAndExitsZero**: `verify` on an untouched package prints that it
 matches and exits with 0. This scenario is tested by
 `CommandsSubsystem_Verify_UntouchedPackage_ReportsMatchAndExitsZero`.
+
+**CommandsSubsystem_Generate_Msi_AdministrativeImage_HashesInstalledBytes**: On Windows, `generate --msi` runs through
+`Program.Main` on a small uncompressed installer that the test writes with the Windows Installer API; the exit code is
+0, no fallback message is printed and the SPDX SBOM named after the installer carries the SHA-256 of the installed file
+and no fallback label. On another operating system the test is skipped. This scenario is tested by
+`CommandsSubsystem_Generate_Msi_AdministrativeImage_HashesInstalledBytes`.

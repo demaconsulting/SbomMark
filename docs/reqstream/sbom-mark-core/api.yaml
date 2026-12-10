@@ -97,6 +97,7 @@ sections:
               - SbomMarkCore-NupkgSbom-Verify
             tests:
               - ApiSubsystem_Package_Verify_ReportsDifferences
+              - ApiSubsystem_Package_Verify_SuppliedDocument_ReportsDifferences
 
           - id: SbomMarkCore-Api-PackageExtract
             title: >-

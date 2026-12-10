@@ -113,7 +113,7 @@ public class PathHelpersTests
 
     /// <summary>
     ///     Test that SafePathCombine throws ArgumentException for a sibling folder that shares the base name prefix.
-    /// </summary>    [Fact]
+    /// </summary>
     [Fact]
     public void PathHelpers_SafePathCombine_SiblingWithSharedPrefix_ThrowsArgumentException()
     {
