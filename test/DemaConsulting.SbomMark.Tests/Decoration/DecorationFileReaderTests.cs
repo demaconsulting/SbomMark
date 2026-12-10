@@ -326,6 +326,11 @@ public class DecorationFileReaderTests
     [InlineData("cpe: 'cpe:2.3:a:vendor'")]
     [InlineData("cpe: 'cpe:2.3:x:v:p:1:*:*:*:*:*:*:*'")]
     [InlineData("cpe: 'cpe:2.3:a::p:1:*:*:*:*:*:*:*'")]
+    [InlineData("cpe: 'cpe:2.3:a:vendor name:product:1:*:*:*:*:*:*:*'")]
+    [InlineData("cpe: 'cpe:2.3:a:ven*dor:product:1:*:*:*:*:*:*:*'")]
+    [InlineData("cpe: 'cpe:2.3:a:vendor:product:1:*:*:zz9:*:*:*:*'")]
+    [InlineData("cpe: 'cpe:2.3:a:vendor:product:1:*:*:*:*:*:*:*:*'")]
+    [InlineData("cpe: 'cpe:2.3:a:vendor:prod\\uct:1:*:*:*:*:*:*:*'")]
     [InlineData("files: [ /abs/path ]")]
     [InlineData("files: [ 'a\\b' ]")]
     [InlineData("supplier: nobody")]
@@ -340,6 +345,26 @@ public class DecorationFileReaderTests
         Assert.All(diagnostics, d => Assert.Equal("SBM4009", d.Code));
         Assert.NotEmpty(diagnostics);
     }
+
+    /// <summary>
+    ///     Proves the CPE 2.3 formatted string rules per attribute: logical values, quoted punctuation (including a
+    ///     value that ends in an escaped backslash), and unquoted special characters only at the ends of a value.
+    /// </summary>
+    /// <param name="cpe">The CPE.</param>
+    /// <param name="valid">Whether it is a valid formatted string.</param>
+    [Theory]
+    [InlineData("cpe:2.3:a:acme:component_framework:-:*:*:*:*:*:*:*", true)]
+    [InlineData("cpe:2.3:*:acme:widget:1.0.2:*:*:en-US:*:*:*:*", true)]
+    [InlineData("cpe:2.3:a:ven\\:dor:prod\\\\:1:*:*:*:*:*:*:*", true)]
+    [InlineData("cpe:2.3:a:vend*:*dor:1.0:?:*:*:*:*:*:*", false)]
+    [InlineData("cpe:2.3:a:vend*:??dor:1.0:*:*:*:*:*:*:*", true)]
+    [InlineData("cpe:2.3:a:vendor name:product:1:*:*:*:*:*:*:*", false)]
+    [InlineData("cpe:2.3:a:ven*dor:product:1:*:*:*:*:*:*:*", false)]
+    [InlineData("cpe:2.3:a:vendor:product\\:1:*:*:*:*:*:*:*", false)]
+    [InlineData("cpe:2.3:a:vendor:product:1:*:*:*:*:*:*", false)]
+    [InlineData("cpe:2.3:a:vendor:product:1:*:*:*:*:*:*:*\n", false)]
+    public void DecorationValidator_IsCpe23_Attributes_FollowFormattedStringBinding(string cpe, bool valid) =>
+        Assert.Equal(valid, DecorationValidator.IsCpe23(cpe));
 
     /// <summary>
     ///     Proves that component ids must be lowercase and unique, with SBM4009 and SBM4006.

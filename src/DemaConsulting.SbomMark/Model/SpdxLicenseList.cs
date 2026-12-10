@@ -150,6 +150,11 @@ internal static class SpdxLicenseList
             var fields = line.Split('\t');
             if (fields.Length == 2 && fields[0] == "list-version" && fields[1].Length > 0)
             {
+                if (hasVersion)
+                {
+                    throw new InvalidOperationException($"The embedded resource {ResourceName} has more than one list version.");
+                }
+
                 data.ListVersion = fields[1];
                 hasVersion = true;
                 continue;

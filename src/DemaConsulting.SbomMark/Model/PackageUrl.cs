@@ -20,6 +20,7 @@
 
 
 using System.Text;
+using DemaConsulting.SbomMark.Generation;
 
 namespace DemaConsulting.SbomMark.Model;
 
@@ -113,43 +114,8 @@ internal sealed class PackageUrl
     /// </summary>
     /// <param name="version">The version text, or null.</param>
     /// <returns>The normalized lowercase version; text that is not a NuGet version is only lowercased.</returns>
-    private static string? NormalizeNuGetVersion(string? version)
-    {
-        if (version == null)
-        {
-            return null;
-        }
-
-        var text = version.Trim().ToLowerInvariant();
-
-        // Build metadata does not take part in NuGet version identity
-        var plus = text.IndexOf('+');
-        var withoutMetadata = plus >= 0 ? text.Substring(0, plus) : text;
-        var dash = withoutMetadata.IndexOf('-');
-        var numbers = dash >= 0 ? withoutMetadata.Substring(0, dash) : withoutMetadata;
-        var release = dash >= 0 ? withoutMetadata.Substring(dash) : string.Empty;
-
-        var parts = numbers.Split('.');
-        if (parts.Length is < 1 or > 4 ||
-            parts.Any(p => p.Length == 0 || p.Any(c => c is < '0' or > '9')))
-        {
-            return text;
-        }
-
-        // Remove leading zeros and pad to three parts; a fourth part is kept only when it is not zero
-        var normalized = parts.Select(p => p.TrimStart('0')).Select(p => p.Length == 0 ? "0" : p).ToList();
-        while (normalized.Count < 3)
-        {
-            normalized.Add("0");
-        }
-
-        if (normalized.Count == 4 && normalized[3] == "0")
-        {
-            normalized.RemoveAt(3);
-        }
-
-        return string.Join(".", normalized) + release;
-    }
+    private static string? NormalizeNuGetVersion(string? version) =>
+        version == null ? null : NuGetVersion.Normalize(version).ToLowerInvariant();
 
     /// <summary>
     ///     Parses and canonicalizes a package URL.

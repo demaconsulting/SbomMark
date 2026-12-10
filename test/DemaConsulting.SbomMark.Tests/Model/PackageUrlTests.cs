@@ -62,6 +62,22 @@ public class PackageUrlTests
     }
 
     /// <summary>
+    ///     Proves that a version that is not a valid NuGet version is only lowercased in the key, not normalized.
+    /// </summary>
+    [Theory]
+    [InlineData("01.0.0-", "01.0.0-")]
+    [InlineData("99999999999.0.0", "99999999999.0.0")]
+    [InlineData("1.0.0-RC.", "1.0.0-rc.")]
+    public void PackageUrl_Key_NuGetInvalidVersion_OnlyLowercased(string version, string expected)
+    {
+        // Act
+        var key = PackageUrl.Parse($"pkg:nuget/Pkg@{version}").Key;
+
+        // Assert
+        Assert.Equal($"pkg:nuget/pkg@{expected}", key);
+    }
+
+    /// <summary>
     ///     Proves that distinct NuGet versions keep distinct keys.
     /// </summary>
     [Fact]

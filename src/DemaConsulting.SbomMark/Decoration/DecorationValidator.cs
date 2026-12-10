@@ -19,7 +19,7 @@
 // SOFTWARE.
 
 
-using System.Text;
+using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Decoration;
@@ -659,48 +659,30 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     }
 
     /// <summary>
-    ///     Checks that a text is a CPE 2.3 formatted string: <c>cpe:2.3:</c> and eleven non-empty attributes, the first
-    ///     of which is the part (<c>a</c>, <c>h</c>, <c>o</c>, <c>*</c> or <c>-</c>); a colon inside an attribute is
-    ///     escaped with a backslash.
+    ///     The attribute of a CPE 2.3 formatted string (the NIST CPE naming specification, section 6.2): the logical value <c>*</c> or
+    ///     <c>-</c>, or a string of letters, digits, <c>-</c>, <c>.</c> and <c>_</c> and of backslash-quoted punctuation,
+    ///     with at most one run of <c>?</c> or one <c>*</c> as an unquoted special character at either end.
+    /// </summary>
+    private const string CpeAttribute =
+        @"(?:(?:(?:\?*|\*?)(?:[a-zA-Z0-9\-\._]|\\[\\\*\?!""#$%&'()\+,/:;<=>@\[\]\^`\{\|}~])+(?:\?*|\*?))|[\*\-])";
+
+    /// <summary>
+    ///     The CPE 2.3 formatted string: part, five attributes, the language tag (or a logical value), four attributes.
+    /// </summary>
+    private static readonly Regex Cpe23Pattern = new(
+        @"^cpe:2\.3:[aho\*\-]" +
+        "(?::" + CpeAttribute + "){5}" +
+        @"(?::(?:[a-zA-Z]{2,3}(?:-(?:[a-zA-Z]{2}|[0-9]{3}))?|[\*\-]))" +
+        "(?::" + CpeAttribute + "){4}\\z",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    ///     Checks that a text is a CPE 2.3 formatted string, attribute by attribute.
     /// </summary>
     /// <param name="text">The text.</param>
-    /// <returns>True when the text has the structure of a CPE 2.3 formatted string.</returns>
-    internal static bool IsCpe23(string text)
-    {
-        // Split on the colons that are not escaped
-        var fields = new List<string>();
-        var current = new StringBuilder();
-        var escaped = false;
-        foreach (var c in text)
-        {
-            if (escaped)
-            {
-                current.Append(c);
-                escaped = false;
-            }
-            else if (c == '\\')
-            {
-                current.Append(c);
-                escaped = true;
-            }
-            else if (c == ':')
-            {
-                fields.Add(current.ToString());
-                current.Clear();
-            }
-            else
-            {
-                current.Append(c);
-            }
-        }
-
-        fields.Add(current.ToString());
-        return fields.Count == 13 &&
-               fields[0] == "cpe" &&
-               fields[1] == "2.3" &&
-               fields[2] is "a" or "h" or "o" or "*" or "-" &&
-               fields.Skip(2).All(f => f.Length > 0 && !f.EndsWith("\\", StringComparison.Ordinal));
-    }
+    /// <returns>True when the text is a CPE 2.3 formatted string.</returns>
+    internal static bool IsCpe23(string text) => Cpe23Pattern.IsMatch(text);
 
     /// <summary>
     ///     Reads a package URL and canonicalizes it per type (decision D27).

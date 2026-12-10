@@ -52,6 +52,7 @@ public class SpdxLicenseListTests
     [InlineData("list-version\t1\nlicense\tMIT\tfalse\nlicense\tmit\tfalse\n")]
     [InlineData("list-version\t1\nlicense\t\tfalse\n")]
     [InlineData("list-version\t1\nunknown\tMIT\ttrue\n")]
+    [InlineData("list-version\t1\nlist-version\t2\nlicense\tMIT\tfalse\n")]
     [InlineData("license\tMIT\tfalse\n")]
     public void SpdxLicenseList_Parse_MalformedRow_Throws(string text)
     {
