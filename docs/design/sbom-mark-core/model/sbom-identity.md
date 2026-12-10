@@ -106,9 +106,10 @@ The projection (`RevisionDigest.CanonicalJson`) lists the document name, timesta
 keys, components (every neutral field, with their extension bags), files, relationships (including the source type),
 extracted licenses and the document extension bag. Members without a value and empty collections are left out. The text
 is RFC 8785 (JCS): members sorted by UTF-16 code units, no insignificant whitespace, `"`, `\` and control characters
-escaped (`\b \t \n \f \r`, otherwise `\u00xx` in lowercase), and numbers in the ECMAScript layout. The members of an
-extension bag are parsed from their JSON text and written the same way; a number is formatted from its decimal text
-(`RevisionDigest.FormatNumber`: digits and exponent, no double conversion), so no number is rounded.
+escaped (`\b \t \n \f \r`, otherwise `\u00xx` in lowercase), and numbers as the ECMAScript serialization of the double
+they denote. The members of an extension bag are parsed from their JSON text and written the same way; a number is
+formatted by `RevisionDigest.FormatNumber` (the shortest digits that read back as the same double, laid out as
+ECMAScript does; a number beyond the range of a double is laid out from its decimal digits).
 
 **RevisionDigest.Canonicalize**: Writes JSON text in its canonical form (RFC 8785), which the tests use to check the
 rules against the specification's examples.

@@ -40,8 +40,8 @@ namespace DemaConsulting.SbomMark.Model;
 ///         The canonical projection lists every neutral field of the model and the members of the extension bags;
 ///         it leaves out the identity fields (the origin, the source format and identity, the generated identity
 ///         inputs) and the diagnostic counters. The projection is serialized as RFC 8785 (JCS) JSON: members sorted by
-///         their UTF-16 code units, no insignificant whitespace, minimal string escapes, and numbers in the ECMAScript
-///         layout, taken from their decimal text so that no number is rounded. Members without a value and empty
+///         their UTF-16 code units, no insignificant whitespace, minimal string escapes, and numbers as the ECMAScript
+///         <c>Number</c> serialization of the double they denote. Members without a value and empty
 ///         collections are left out. The model must be canonical (see <see cref="ModelOrdering"/>). Stateless and
 ///         thread-safe.
 ///     </para>
@@ -89,11 +89,62 @@ internal static class RevisionDigest
     }
 
     /// <summary>
-    ///     Formats a JSON number in the ECMAScript layout that RFC 8785 prescribes, from its decimal text.
+    ///     Formats a JSON number as RFC 8785 prescribes: the ECMAScript <c>Number</c> serialization of the IEEE 754
+    ///     double that the text denotes.
     /// </summary>
+    /// <remarks>
+    ///     The digits are the shortest that read back as the same double, and the layout is that of ECMAScript
+    ///     (<c>Number::toString</c>): positional notation for exponents from -6 to 20, exponential notation otherwise.
+    ///     A text that is not a finite double (beyond the range of a double) is laid out from its decimal digits, so
+    ///     the result stays deterministic.
+    /// </remarks>
     /// <param name="text">The number as JSON writes it.</param>
     /// <returns>The canonical number text.</returns>
     internal static string FormatNumber(string text)
+    {
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) &&
+            !double.IsInfinity(value) && !double.IsNaN(value))
+        {
+            return value.Equals(0d) ? "0" : FormatDouble(value);
+        }
+
+        return FormatDecimalText(text);
+    }
+
+    /// <summary>
+    ///     Formats a finite, non-zero double with the shortest digits that read back as the same double.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The canonical number text.</returns>
+    private static string FormatDouble(double value)
+    {
+        // The smallest precision whose correctly rounded digits read back as the same double
+        var candidate = string.Empty;
+        for (var precision = 1; precision <= 17; precision++)
+        {
+            candidate = value.ToString("E" + (precision - 1).ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+            // A candidate beyond the range of a double does not parse on .NET Framework and is not the value
+            if (double.TryParse(candidate, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) &&
+                BitConverter.DoubleToInt64Bits(parsed) == BitConverter.DoubleToInt64Bits(value))
+            {
+                break;
+            }
+        }
+
+        // "-d.dddE+xxx": the digits without the sign and point, and the decimal exponent n of 0.DIGITS x 10^n
+        var negative = candidate.StartsWith("-", StringComparison.Ordinal);
+        var e = candidate.IndexOf('E');
+        var digits = candidate.Substring(negative ? 1 : 0, e - (negative ? 1 : 0)).Replace(".", string.Empty).TrimEnd('0');
+        var n = int.Parse(candidate.Substring(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture) + 1;
+        return Layout(digits, n, negative);
+    }
+
+    /// <summary>
+    ///     Formats a number that a double cannot hold from its decimal digits and exponent.
+    /// </summary>
+    /// <param name="text">The number as JSON writes it.</param>
+    /// <returns>The canonical number text.</returns>
+    private static string FormatDecimalText(string text)
     {
         var negative = text.StartsWith("-", StringComparison.Ordinal);
         var body = negative ? text.Substring(1) : text;
@@ -112,7 +163,18 @@ internal static class RevisionDigest
         var n = integer.Length + exponent;
         var trimmed = digits.TrimStart('0');
         n -= digits.Length - trimmed.Length;
-        digits = trimmed.TrimEnd('0');
+        return Layout(trimmed.TrimEnd('0'), n, negative);
+    }
+
+    /// <summary>
+    ///     Lays out the digits of the value 0.DIGITS x 10^n as ECMAScript <c>Number::toString</c> does.
+    /// </summary>
+    /// <param name="digits">The significant digits, without leading or trailing zeros; empty for zero.</param>
+    /// <param name="n">The decimal exponent of 0.DIGITS x 10^n.</param>
+    /// <param name="negative">True for a negative number.</param>
+    /// <returns>The number text.</returns>
+    private static string Layout(string digits, int n, bool negative)
+    {
         if (digits.Length == 0)
         {
             return "0";
@@ -142,7 +204,6 @@ internal static class RevisionDigest
 
         return negative ? "-" + result : result;
     }
-
     /// <summary>
     ///     Builds the canonical projection of a model.
     /// </summary>

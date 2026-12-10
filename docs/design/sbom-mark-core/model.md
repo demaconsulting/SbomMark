@@ -306,14 +306,14 @@ Removing an element drops its bag with it.
 
 #### Revision digest
 
-`RevisionDigest` (part of the SbomIdentity unit) builds the canonical projection of a canonical model and hashes it.
-The projection lists every neutral field of the model, its components, files, relationships and extracted licenses,
-and the members of the extension bags (parsed from their JSON text); it leaves out the identity fields (origin, source
-format and identity, the generated identity inputs) and the counters. It is serialized as RFC 8785 (JCS) JSON: members
-sorted by their UTF-16 code units, no insignificant whitespace, minimal string escapes, and numbers in the ECMAScript
-layout taken from their decimal text, so that no number is rounded (a number that a double cannot hold exactly is not
-altered, which differs from RFC 8785 only for such numbers). Members without a value and empty collections are left
-out. The digest is the lowercase hexadecimal SHA-256 of the UTF-8 text.
+`RevisionDigest` (part of the SbomIdentity unit) builds the canonical projection of a canonical model and hashes it. The
+projection lists every neutral field of the model, its components, files, relationships and extracted licenses, and the
+members of the extension bags (parsed from their JSON text); it leaves out the identity fields (origin, source format
+and identity, the generated identity inputs) and the counters. It is serialized as RFC 8785 (JCS) JSON: members sorted
+by their UTF-16 code units, no insignificant whitespace, minimal string escapes, and numbers as the ECMAScript
+serialization of the double they denote (the shortest digits that read back as the same double; a number beyond the
+range of a double is laid out from its decimal digits). Members without a value and empty collections are left out. The
+digest is the lowercase hexadecimal SHA-256 of the UTF-8 text.
 
 #### Units
 

@@ -256,7 +256,7 @@ public class SbomIdentityTests
     public void RevisionDigest_Canonicalize_Rfc8785Rules_Applied()
     {
         // Arrange: an object with unsorted members, the escapes of RFC 8785 section 3.2.2 and several number forms
-        const string json = "{\"numbers\":[1E30,4.50,2e-3,0.000000000000000000000000001,100,-0,1.5e300],"
+        const string json = "{\"numbers\":[333333333.33333329,1E30,4.50,2e-3,0.000000000000000000000000001,100,-0,1.5e300],"
                             + "\"string\":\"\\u20ac$\\u000F\\u000aA'B\\\"\\\\\\\\\\\"/\",\"literals\":[null,true,false]}";
 
         // Act: canonicalize
@@ -264,13 +264,14 @@ public class SbomIdentityTests
 
         // Assert: members sorted, numbers in the ECMAScript layout, only the required characters escaped
         Assert.Equal(
-            "{\"literals\":[null,true,false],\"numbers\":[1e+30,4.5,0.002,1e-27,100,0,1.5e+300],"
+            "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27,100,0,1.5e+300],"
             + "\"string\":\"\u20ac$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}",
             canonical);
     }
 
     /// <summary>
-    ///     Proves the number layout: integers, decimals, small and large exponents.
+    ///     Proves the number serialization of RFC 8785: the ECMAScript layout of the double, and the decimal layout for a
+    ///     number beyond the range of a double.
     /// </summary>
     /// <param name="text">The number as JSON writes it.</param>
     /// <param name="expected">The canonical text.</param>
@@ -284,6 +285,12 @@ public class SbomIdentityTests
     [InlineData("1e21", "1e+21")]
     [InlineData("1e20", "100000000000000000000")]
     [InlineData("123.456e2", "12345.6")]
+    [InlineData("333333333.33333329", "333333333.3333333")]
+    [InlineData("9007199254740993", "9007199254740992")]
+    [InlineData("0.1", "0.1")]
+    [InlineData("5e-324", "5e-324")]
+    [InlineData("1.7976931348623157e308", "1.7976931348623157e+308")]
+    [InlineData("1e400", "1e+400")]
     public void RevisionDigest_FormatNumber_EcmaScriptLayout(string text, string expected) =>
         Assert.Equal(expected, RevisionDigest.FormatNumber(text));
 }

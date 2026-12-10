@@ -73,6 +73,7 @@ section 3.2.2 and several number forms is canonicalized; the members are sorted,
 layout and only the required characters are escaped. This scenario is tested by
 `RevisionDigest_Canonicalize_Rfc8785Rules_Applied`.
 
-**RevisionDigest_FormatNumber_EcmaScriptLayout**: Numbers with zeros, fractions and large and small exponents are
-formatted; the results are the ECMAScript layout of the same value. This scenario is tested by
-`RevisionDigest_FormatNumber_EcmaScriptLayout`.
+**RevisionDigest_FormatNumber_EcmaScriptLayout**: Numbers with zeros, fractions and large and small exponents, the
+numbers of the RFC 8785 example and a number that a double cannot hold exactly are formatted; the results are the
+ECMAScript serialization of the double, and a number beyond the range of a double is laid out from its decimal digits.
+This scenario is tested by `RevisionDigest_FormatNumber_EcmaScriptLayout`.

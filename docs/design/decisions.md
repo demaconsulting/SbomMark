@@ -465,9 +465,9 @@ after final signing.
 - **Implementation (PR 4)**: `SbomIdentity.ForLoaded` and `RevisionDigest` implement the rules above (see the Model
   design). A same-family save is a revision when the digest differs from the digest at load time or the output version
   differs from the source version (an upgrade); a cross-family save derives the identity from the source identity,
-  and from the digest as well when the document was modified. The digest numbers are formatted from their decimal text
-  (the ECMAScript layout without a double conversion), which differs from RFC 8785 only for numbers that a double
-  cannot hold exactly. The extension bag keeps the data per element as compact JSON text of the source format, and a
+  and from the digest as well when the document was modified. The digest numbers follow RFC 8785 (the ECMAScript
+  serialization of the double; a number beyond the range of a double is laid out from its decimal digits). The extension
+  bag keeps the data per element as compact JSON text of the source format, and a
   CycloneDX signature of a component or file is removed together with the one of the document.
 
 ### D22. BSI TR-03183-2 v2.1.0 population and conformance
