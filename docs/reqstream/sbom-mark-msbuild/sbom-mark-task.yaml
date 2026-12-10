@@ -14,9 +14,7 @@ sections:
             title: >-
               The SbomMarkTask class shall run the bundled tool through the dotnet host with the generate command, the
               package, the embedding, the assets bindings, the sidecar, report and notices files, the settings file and
-              the MSBuild diagnostic format (or, for an installer, the MSI or its payload folder and the subject), log
-              the coded output of the tool as MSBuild warnings and errors, and report a missing dotnet host as SBM5004
-              and a failed tool as SBM5005.
+              the MSBuild diagnostic format.
             justification: |
               Running the tool out of process keeps System.Text.Json and the other assemblies of the core library out
               of Visual Studio's MSBuild (decision D9). The tool prints its diagnostics in the canonical format, so
@@ -24,25 +22,54 @@ sections:
             tests:
               - SbomMarkTask_BuildToolArguments_AllInputsSet_GeneratesEmbedCommand
               - SbomMarkTask_BuildToolArguments_OnlyRequiredInputs_OmitsOptionalOptions
+              - SbomMarkTask_Quote_Argument_QuotedWhenNeeded
+              - SbomMarkTask_GenerateCommandLine_PathsWithBlanks_Quoted
+
+          - id: SbomMarkMsbuild-SbomMarkTask-ToolInputs
+            title: >-
+              The SbomMarkTask class shall run the tool for an installer with the MSI or its payload folder and the
+              subject, and reject a call that names not exactly one input.
+            justification: |
+              The tool describes one artifact per run, and the installer modes of the tool take other inputs than the
+              package mode.
+            tests:
               - SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand
               - SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand
               - SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005
-              - SbomMarkTask_Quote_Argument_QuotedWhenNeeded
-              - SbomMarkTask_GenerateCommandLine_PathsWithBlanks_Quoted
+
+          - id: SbomMarkMsbuild-SbomMarkTask-ToolLog
+            title: >-
+              The SbomMarkTask class shall log the coded output of the tool as MSBuild warnings and errors.
+            justification: |
+              The tool prints its diagnostics in the canonical format, so they reach the build log with their codes and
+              the usual warning controls apply.
+            tests:
+              - SbomMarkTask_TryLogToolError_ErrorLine_LogsSbm5005
+
+          - id: SbomMarkMsbuild-SbomMarkTask-ToolHost
+            title: >-
+              The SbomMarkTask class shall report a missing dotnet host as SBM5004.
+            justification: |
+              A build without a host must fail with a clear code instead of a process error.
+            tests:
               - SbomMarkTask_Execute_HostMissing_ErrorSbm5004
               - SbomMarkTask_ResolveHost_OverrideAndEnvironment_FindsHost
-              - SbomMarkTask_TryLogToolError_ErrorLine_LogsSbm5005
+
+          - id: SbomMarkMsbuild-SbomMarkTask-ToolFailure
+            title: >-
+              The SbomMarkTask class shall report a failed tool as SBM5005 when the tool logged no error of its own.
+            justification: |
+              A tool that fails without a message must not leave the build failed without a reason.
+            tests:
               - SbomMarkTask_ReportToolFailure_NoErrorLogged_ErrorSbm5005
 
           - id: SbomMarkMsbuild-SbomMarkTask-WriteSettings
             title: >-
               The SbomMarkWriteSettings class shall write the settings of the tool one argument per line, with the
-              effective SOURCE_DATE_EPOCH and the tool version as comments, rewrite the file only when its content
-              changes, and report each dead SBOMPackage property that a project sets as SBM5011.
+              effective SOURCE_DATE_EPOCH and the tool version as comments.
             justification: |
-              The time stamp of the settings file is an input of the incremental build, so a changed property, a
-              changed time source or a new tool version must change the file, and an unchanged build must leave it
-              alone. A dead property is reported because it has no effect in Microsoft.Sbom.Targets (decision D10).
+              The settings file is the input of the tool, and the comments make a changed time source or a new tool
+              version change the file.
             tests:
               - SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions
               - SbomMarkWriteSettings_BuildArguments_TrustAssetsPackageFolders_MapsToFlag
@@ -51,7 +78,31 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments
               - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
               - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved
+
+          - id: SbomMarkMsbuild-SbomMarkTask-SettingsIncremental
+            title: >-
+              The SbomMarkWriteSettings class shall rewrite the settings file only when its content changes.
+            justification: |
+              The time stamp of the settings file is an input of the incremental build, so a changed property, a
+              changed time source or a new tool version must change the file, and an unchanged build must leave it
+              alone.
+            tests:
               - SbomMarkWriteSettings_BuildContent_EpochChanged_ContentDiffers
               - SbomMarkWriteSettings_Execute_UnchangedContent_KeepsFileTimeStamp
+
+          - id: SbomMarkMsbuild-SbomMarkTask-SettingsWriteFailure
+            title: >-
+              The SbomMarkWriteSettings class shall report a settings file that cannot be written as SBM5005.
+            justification: |
+              A build that cannot write its settings must fail with a clear code.
+            tests:
               - SbomMarkWriteSettings_Execute_FileCannotBeWritten_ErrorSbm5005
+
+          - id: SbomMarkMsbuild-SbomMarkTask-DeadProperties
+            title: >-
+              The SbomMarkWriteSettings class shall report each dead SBOMPackage property that a project sets as
+              SBM5011.
+            justification: |
+              A dead property is reported because it has no effect in Microsoft.Sbom.Targets (decision D10).
+            tests:
               - SbomMarkWriteSettings_Execute_DeadProperties_WarnsSbm5011

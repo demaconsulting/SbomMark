@@ -165,6 +165,53 @@ public class MigrationTests
     }
 
     /// <summary>
+    ///     Proves that the SBOM creator and the manufacturer take their URL from the repository URL when the project
+    ///     has no project URL.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_NoProjectUrl_AuthorUrlFromRepositoryUrl()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+
+        // Act: the repository URL is the only URL
+        workspace.Pack("SampleLib.csproj", "-p:RepositoryUrl=https://example.org/sample.git", "-p:Authors=Sample Co").Succeeded();
+
+        // Assert: the creator and the manufacturer of the subject use it
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        var creator = cyclonedx.RootElement.GetProperty("metadata").GetProperty("manufacturer");
+        Assert.Equal("https://example.org/sample.git", creator.GetProperty("url")[0].GetString());
+        Assert.Equal("https://example.org/sample.git", SbomJson.Subject(cyclonedx).GetProperty("manufacturer").GetProperty("url")[0].GetString());
+    }
+
+    /// <summary>
+    ///     Proves that <c>SbomMarkConcludeFromDeclared=true</c> concludes the license of a third-party component from
+    ///     its declared license, and that it does not by default.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeFromDeclared_ConcludesThirdPartyLicense()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        workspace.Pack("SampleLib.csproj").Succeeded();
+        var package = workspace.OnlyPackage("SampleLib.*.nupkg");
+        string withoutOption;
+        using (var defaults = PackageTestHarness.CycloneDx(package))
+        {
+            withoutOption = SbomJson.Find(defaults, PackageTestHarness.PackageId)!.Value.GetRawText();
+        }
+
+        // Act: pack again with the option
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkConcludeFromDeclared=true").Succeeded();
+
+        // Assert: the third-party component has a concluded license only with the option
+        using var concluded = PackageTestHarness.CycloneDx(package);
+        var withOption = SbomJson.Find(concluded, PackageTestHarness.PackageId)!.Value.GetRawText();
+        Assert.DoesNotContain("concluded", withoutOption, StringComparison.Ordinal);
+        Assert.Contains("concluded", withOption, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the build-time dependencies, here the SbomMark package itself, are in the SBOM by default,
     ///     classified as excluded from the shipped scope.
     /// </summary>

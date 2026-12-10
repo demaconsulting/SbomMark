@@ -272,3 +272,20 @@ seven installed files of an independent administrative image and no cabinet. Thi
 **SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing**: Windows only. A project without a subject
 version fails with SBM5013; with `SbomMarkEnabled` set to `false` the MSI is built and no SBOM is written. This scenario
 is tested by `SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing`.
+
+**SbomMarkMsbuild_Pack_NoProjectUrl_AuthorUrlFromRepositoryUrl**: With only a repository URL, the SBOM creator and the
+subject's manufacturer use it. This scenario is tested by
+`SbomMarkMsbuild_Pack_NoProjectUrl_AuthorUrlFromRepositoryUrl`.
+
+**SbomMarkMsbuild_Pack_ConcludeFromDeclared_ConcludesThirdPartyLicense**: A pack without the property leaves the license
+of the third-party component without a concluded license; a pack with `SbomMarkConcludeFromDeclared=true` concludes it.
+This scenario is tested by `SbomMarkMsbuild_Pack_ConcludeFromDeclared_ConcludesThirdPartyLicense`.
+
+**SbomMarkMsbuild_Pack_ReportGrouping_GroupsByLicenseAndSupplier**: The report of the tool-shaped package has no group
+heading by default, a `MIT` group with `SbomMarkReportGrouping=license` and supplier groups with
+`SbomMarkReportGrouping=supplier`. This scenario is tested by
+`SbomMarkMsbuild_Pack_ReportGrouping_GroupsByLicenseAndSupplier`.
+
+**SbomMarkMsbuild_Pack_ReportThirdPartyOnly_LeavesFirstPartyOut**: The first-party library is a row of the default
+report and not of the report with `SbomMarkReportThirdPartyOnly=true`, while a third-party package stays. This scenario
+is tested by `SbomMarkMsbuild_Pack_ReportThirdPartyOnly_LeavesFirstPartyOut`.
