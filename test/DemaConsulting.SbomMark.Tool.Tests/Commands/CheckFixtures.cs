@@ -106,6 +106,20 @@ internal sealed class CheckFixtures : IDisposable
     }
 
     /// <summary>
+    ///     Writes a package that embeds only an SPDX SBOM.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The full path.</returns>
+    public string WriteSpdxOnlyPackage(string name = "spdxonly.1.0.0.nupkg")
+    {
+        var path = Path.Combine(Directory, name);
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        using var writer = new StreamWriter(archive.CreateEntry("_manifest/spdx_2.2/manifest.spdx.json").Open(), new UTF8Encoding(false));
+        writer.Write("{ \"spdxVersion\": \"SPDX-2.3\" }");
+        return path;
+    }
+
+    /// <summary>
     ///     Writes a license policy that denies GPL-3.0-only.
     /// </summary>
     /// <param name="name">The file name.</param>

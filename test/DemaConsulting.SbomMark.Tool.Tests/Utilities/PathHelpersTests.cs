@@ -62,6 +62,24 @@ public class PathHelpersTests
     }
 
     /// <summary>
+    ///     Test that SafePathCombine accepts a relative path with a <c>..</c> segment when the resolved path stays
+    ///     under the base, and still rejects one that resolves outside it.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_SafePathCombine_DoubleDotsStayingInBase_Accepted()
+    {
+        // Arrange: a base path and a path that goes down and back up inside it
+        var basePath = "/home/user/project";
+
+        // Act: combine the in-base path
+        var result = PathHelpers.SafePathCombine(basePath, "sub/../file.txt");
+
+        // Assert: the combined path is returned, and the escaping variant is still rejected
+        Assert.Equal(Path.Join(basePath, "sub/../file.txt"), result);
+        Assert.Throws<ArgumentException>(() => PathHelpers.SafePathCombine(basePath, "sub/../../file.txt"));
+    }
+
+    /// <summary>
     ///     Test that SafePathCombine throws ArgumentException for path with double dots in middle.
     /// </summary>
     [Fact]
