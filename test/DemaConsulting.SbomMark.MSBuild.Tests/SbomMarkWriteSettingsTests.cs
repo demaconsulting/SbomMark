@@ -55,6 +55,28 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that a decoration variable item whose value contains semicolons is passed whole as one variable.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_VariableItemWithSemicolon_KeptWhole()
+    {
+        // Arrange: a property variable and an item whose value holds semicolons
+        var item = new Microsoft.Build.Utilities.TaskItem("list");
+        item.SetMetadata("Value", "a;b;c");
+        var task = new SbomMarkWriteSettings
+        {
+            DecorationVariables = "channel=stable",
+            DecorationVariableItems = [item]
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert: the item value is not split
+        Assert.Equal(["--variable", "channel=stable", "--variable", "list=a;b;c"], arguments);
+    }
+
+    /// <summary>
     ///     Proves that every setting maps to its tool option, in a fixed order, one argument per element.
     /// </summary>
     [Fact]

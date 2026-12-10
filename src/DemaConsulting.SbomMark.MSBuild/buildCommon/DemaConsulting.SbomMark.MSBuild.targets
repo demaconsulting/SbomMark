@@ -121,7 +121,7 @@
     <!-- The decoration file is resolved against the project folder; its variables come from the property and the items -->
     <PropertyGroup>
       <_SbomMarkDecorationFile Condition="'$(SbomMarkDecorationFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkDecorationFile)'))</_SbomMarkDecorationFile>
-      <_SbomMarkDecorationVariables>$(SbomMarkDecorationVariables);@(SbomMarkDecorationVariable->'%(Identity)=%(Value)')</_SbomMarkDecorationVariables>
+      <_SbomMarkDecorationVariables>$(SbomMarkDecorationVariables)</_SbomMarkDecorationVariables>
     </PropertyGroup>
 
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkSettingsFile)"
@@ -152,6 +152,7 @@
                            Conformance="$(SbomMarkConformance)"
                            DecorationFile="$(_SbomMarkDecorationFile)"
                            DecorationVariables="$(_SbomMarkDecorationVariables)"
+                           DecorationVariableItems="@(SbomMarkDecorationVariable)"
                            ExpectedName="$(_SbomMarkExpectedName)"
                            ExpectedVersion="$(_SbomMarkExpectedVersion)"
                            DeadPackageName="$(SBOMPackageName)"
@@ -255,7 +256,7 @@
       <_SbomMarkMsiVersion Condition="'$(_SbomMarkMsiVersion)' == ''">$(Version)</_SbomMarkMsiVersion>
       <_SbomMarkMsiPayload Condition="'$(SbomMarkMsiPayloadDirectory)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkMsiPayloadDirectory)'))</_SbomMarkMsiPayload>
       <_SbomMarkMsiDecorationFile Condition="'$(SbomMarkDecorationFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkDecorationFile)'))</_SbomMarkMsiDecorationFile>
-      <_SbomMarkMsiDecorationVariables>$(SbomMarkDecorationVariables);@(SbomMarkDecorationVariable->'%(Identity)=%(Value)')</_SbomMarkMsiDecorationVariables>
+      <_SbomMarkMsiDecorationVariables>$(SbomMarkDecorationVariables)</_SbomMarkMsiDecorationVariables>
       <_SbomMarkMsiSkip>false</_SbomMarkMsiSkip>
       <_SbomMarkMsiSkip Condition="!$([MSBuild]::IsOSPlatform('Windows')) and '$(_SbomMarkMsiPayload)' == ''">true</_SbomMarkMsiSkip>
     </PropertyGroup>
@@ -286,7 +287,8 @@
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Conformance="$(SbomMarkConformance)"
                            DecorationFile="$(_SbomMarkMsiDecorationFile)"
-                           DecorationVariables="$(_SbomMarkMsiDecorationVariables)" />
+                           DecorationVariables="$(_SbomMarkMsiDecorationVariables)"
+                           DecorationVariableItems="@(SbomMarkDecorationVariable)" />
 
     <ItemGroup>
       <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiPayload)\**" Condition="'$(_SbomMarkMsiPayload)' != ''" />
