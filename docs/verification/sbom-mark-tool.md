@@ -140,3 +140,30 @@ tool ships is built, and every command example of every card is run against the 
 scratch folder; each run gives the exit code and output fragment that its card states, and at
 least one command example exists. This scenario is tested by
 `SbomMarkTool_HelpExamples_AllCommandExamples_GiveStatedResults`.
+
+**SbomMarkTool_Generate_Nupkg_WritesBothFormats**: The `generate` command is run on a small package that the test
+builds, with its assets file; the tool exits with code 0 and the output folder holds a CycloneDX and an SPDX file
+that load as their formats. This scenario is tested by `SbomMarkTool_Generate_Nupkg_WritesBothFormats`.
+
+**SbomMarkTool_Report_Depth2_WritesMarkdown**: The `report` command is run on the generated SBOM with `--depth 2`
+and `--output`; the file starts with a level-2 heading and has no level-1 heading. This scenario is tested by
+`SbomMarkTool_Report_Depth2_WritesMarkdown`.
+
+**SbomMarkTool_Report_Default_DirectDependenciesOnly**: The default report names the direct dependency and not its
+transitive dependency; with `--dependencies all` it names both. This scenario is tested by
+`SbomMarkTool_Report_Default_DirectDependenciesOnly`.
+
+**SbomMarkTool_Report_Notices_WritesNoticesWithoutVersions**: `report --notices` names the components and contains
+neither of their versions. This scenario is tested by `SbomMarkTool_Report_Notices_WritesNoticesWithoutVersions`.
+
+**SbomMarkTool_Generate_MsbuildDiagnostics_PrintsCanonicalFormat**: `generate --msbuild-diagnostics` with an assets
+value without `tfm=` exits with code 1 and prints `SbomMark : error SBM3002: ...`. This scenario is tested by
+`SbomMarkTool_Generate_MsbuildDiagnostics_PrintsCanonicalFormat`.
+
+**SbomMarkTool_Generate_ResponseFile_ReadsArguments**: The tool is run with the single argument `@<file>`, where the
+file holds the `generate` command line one argument per line with a comment, a blank line and an output folder name
+with a blank; both SBOM files are written there. This scenario is tested by
+`SbomMarkTool_Generate_ResponseFile_ReadsArguments`.
+
+**SbomMarkTool_Validate_AllTestsPass**: `--validate` exits with code 0, reports `Failed: 0` and shows the generation,
+determinism and report tests as passed. This scenario is tested by `SbomMarkTool_Validate_AllTestsPass`.

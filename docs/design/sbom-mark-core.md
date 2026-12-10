@@ -16,12 +16,14 @@ This document describes the designed state of the system. The design decisions b
 Decisions document (decisions are cited as [D1] to [D27]). The delivery order is in the roadmap; the PR numbers used
 below (for example PR 5) refer to that roadmap.
 
-**Implementation state (PR 4)**: the Api, Model and Formats subsystems are implemented, so the library loads CycloneDX
-1.4 to 1.7 and SPDX 2.2 and 2.3, exposes the read-only view, and saves CycloneDX 1.6 and SPDX 2.3 natively from the
-neutral model. A document that is saved in its own format family keeps the data that the model does not represent (the
-extension bag), and a revised document gets a revision identity (the revision digest). Their units have unit design
-documents. Generation, Decoration, Packaging, Conformance and Reporting, and the planned units of Api and Model, remain
-the designed state described here; in particular the public API has no generation yet (PR 5).
+**Implementation state (PR 5)**: the Api, Model, Formats, Generation and Reporting subsystems are implemented, so the
+library loads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, exposes the read-only view, and saves CycloneDX 1.6 and
+SPDX 2.3 natively from the neutral model. A document that is saved in its own format family keeps the data that the
+model does not represent (the extension bag), and a revised document gets a revision identity (the revision digest).
+The library also generates the SBOM of a NuGet package (`SbomGenerator`) and renders the Markdown dependency report
+and the third-party notices (`SbomDocument.WriteDependencyReport` and `WriteThirdPartyNotices`). Their units have
+unit design documents. Decoration, Packaging and Conformance, and the planned units of Api, remain the designed
+state described here.
 
 ### Subsystems
 
@@ -30,28 +32,28 @@ have their own unit design documents; the named classes of the other subsystems 
 documented inside the design document of their subsystem, and each gets its own unit design document in the PR that
 implements it.
 
-- **Api** (implemented): the public API surface. `SbomDocument`, `ComponentInfo` and `SbomDiagnostic` (with
-  `SbomException`, `SbomSeverity`, `SbomFormat` and the internal diagnostic catalog) are implemented; `SbomGenerator`,
-  `SbomGenerationOptions`, `SbomDecoration` and `NupkgSbom` are planned. See *Api Design*.
+- **Api** (implemented): the public API surface. `SbomDocument`, `ComponentInfo`, `SbomDiagnostic` (with
+  `SbomException`, `SbomSeverity`, `SbomFormat` and the internal diagnostic catalog) and `SbomGenerator` (with its
+  options, binding and result types) are implemented; `SbomDecoration` and `NupkgSbom` are planned. See *Api Design*.
 - **Model** (implemented): the internal neutral SBOM model, content hashes, license expressions with the embedded SPDX
   License List, package URLs, identity, canonical ordering, the extension bag and the revision digest. See *Model
   Design*.
 - **Formats** (implemented): format detection and the CycloneDX and SPDX readers and writers. See *Formats Design*.
-- **Generation** (planned): payload and restore graph reading, metadata and license resolution, dependency
+- **Generation** (implemented): payload and restore graph reading, metadata and license resolution, dependency
   classification and the generation engine. See *Generation Design*.
 - **Decoration** (planned): the decoration file reader and the decoration engine. See *Decoration Design*.
 - **Packaging** (planned): atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging
   Design*.
 - **Conformance** (planned): the rule engine, the NTIA, CISA and BSI profiles, and the license policy. See
   *Conformance Design*.
-- **Reporting** (planned): the Markdown dependency report and the third-party notices. See *Reporting Design*.
+- **Reporting** (implemented): the Markdown dependency report and the third-party notices. See *Reporting Design*.
 - **SbomMarkLibrary** (placeholder unit): the scaffold type that reports the library version. It stays a top-level unit
   of the system until the core library PR replaces it. See *SbomMarkLibrary Design*.
 
 ### Package and target frameworks
 
-The package `DemaConsulting.SbomMark` contains the public API, the neutral model and the format adapters, and is
-designed to contain the generator, decoration, packaging, conformance and reporting. Its target frameworks are
+The package `DemaConsulting.SbomMark` contains the public API, the neutral model, the format adapters, the generator and
+the reporter, and is designed to contain the decoration, packaging and conformance. Its target frameworks are
 `netstandard2.0`, `net10.0` and `net11.0` [D9]. The Core tests run on `net10.0` and `net11.0` and, on Windows, also on
 `net481`, which exercises the `netstandard2.0` build at run time.
 
@@ -112,31 +114,34 @@ flowchart TB
   `Conformance` (the license policy file) reference YamlDotNet.
 - `Conformance` evaluates the **model plus the CycloneDX projection** (the field placement that the CycloneDX writer
   would produce), so the BSI rules check what is actually written.
-- Generation uses no `System.Net.Http` (an architecture test), and the JSON schemas are embedded: the library works
+- Generation uses no network API (a system test checks that the library references no `System.Net` assembly), and the
+  JSON schemas are embedded: the library works
   offline.
 
 ### Software items
 
 Implemented units (each with its own unit design document):
 
-- **Api**: SbomDocument, ComponentInfo, and SbomDiagnostic (with SbomException, SbomSeverity, SbomFormat and the
-  internal DiagnosticCatalog and DiagnosticList).
+- **Api**: SbomDocument, ComponentInfo, SbomDiagnostic (with SbomException, SbomSeverity, SbomFormat and the
+  internal DiagnosticCatalog and DiagnosticList), and SbomGenerator (with SbomGenerationOptions, SbomAssetsBinding,
+  SbomGenerationResult, SbomReportOptions and SbomNoticesOptions).
 - **Model**: SbomModel (with its data types Component, FileEntry, Relationship, Party and Completeness), ContentHashes
   (with HashAlgorithmId), LicenseExpression (with LicenseValue), SpdxLicenseList, PackageUrl, SbomIdentity (with the
   `Uuid5` helper) and ModelOrdering.
 - **Formats**: FormatDetector, FormatRegistry, CycloneDxWriter, CycloneDxReader, SpdxWriter, SpdxReader, JsonOutput,
   CycloneDxJsonModel and SpdxJsonModel.
+- **Generation**: PayloadReader, ContentSniffer, AssetsFile (planned as AssetsFileReader; with its helper
+  NuGetVersion), PackageMetadataResolver (with its helper NuspecInfo), LicenseResolver, DependencyClassifier and
+  GenerationEngine (with GenerationProperties).
+- **Reporting**: MarkdownReporter (with its helpers ReportGraph and StandardLicenseTexts).
 - **SbomMarkLibrary**: the scaffold placeholder unit.
 
 Planned units (described inside their subsystem design):
 
-- **Api**: SbomGenerator, SbomGenerationOptions, SbomDecoration and NupkgSbom.
-- **Generation**: PayloadReader, ContentSniffer, AssetsFileReader, PackageMetadataResolver, LicenseResolver,
-  DependencyClassifier, GenerationEngine.
+- **Api**: SbomDecoration and NupkgSbom.
 - **Decoration**: DecorationFileReader, DecorationEngine.
 - **Packaging**: NupkgEmbedder, NupkgVerifier, NupkgExtractor.
 - **Conformance**: RuleEngine, the NTIA, CISA and BSI profiles, LicensePolicy.
-- **Reporting**: MarkdownReporter.
 
 The diagnostic catalog and the aggregation of findings belong to the Api subsystem; the codes that the implemented
 subsystems report are listed in *Api Design*.
@@ -144,8 +149,9 @@ subsystems report are listed in *Api Design*.
 ### Public API at system level
 
 The public API is the only surface that SbomMarkMsbuild, SbomMarkTool and other callers use. See *Api Design* for the
-full sketch, the rules and the diagnostic catalog. In PR 3, `SbomDocument` (load, read-only view and save),
-`ComponentInfo`, `SbomDiagnostic` and `SbomException` are implemented; the other types and members are planned.
+full sketch, the rules and the diagnostic catalog. In PR 5, `SbomDocument` (load, read-only view, save, and the report
+and notices methods), `ComponentInfo`, `SbomDiagnostic`, `SbomException`, `SbomGenerator` and its data types are
+implemented; the other types and members are planned.
 
 - **SbomDocument** loads an SBOM (CycloneDX or SPDX, detected from the content), exposes a read-only view (timestamp,
   authors, subject, components) and saves it in either format. It also applies a decoration, runs conformance checks
@@ -160,15 +166,15 @@ full sketch, the rules and the diagnostic catalog. In PR 3, `SbomDocument` (load
 ### Deterministic output
 
 Identical inputs and timestamp give byte-identical SBOMs on Windows, Linux and macOS, and a byte-identical package when
-the input package is identical. The ordering, the JSON bytes, the timestamp precision and the identity are implemented
-(PR 3); the timestamp sources arrive with generation and the zip entries with packaging.
+the input package is identical. The ordering, the JSON bytes, the timestamp precision and sources, and the identity are
+implemented (PR 3 and PR 5); the zip entries arrive with packaging.
 
 - **Canonical ordering** is applied by the Model subsystem (`ModelOrdering`) before identity derivation, conformance
   and writing, with ordinal string comparison and the invariant culture.
 - **JSON bytes** are normalized by the Formats subsystem (`JsonOutput`: LF, a single final newline, UTF-8 without a
   BOM). Committed golden files are compared on every operating system and target framework.
 - **Timestamp precision**: timestamps are written in whole seconds UTC; fractions of a loaded timestamp are truncated.
-- **Timestamp** [D7] (designed for generation): `SbomMarkTimestamp`, then `DeterministicTimestamp` (when it is a date
+- **Timestamp** [D7] (implemented by generation): `SbomMarkTimestamp`, then `DeterministicTimestamp` (when it is a date
   or epoch value), then `SOURCE_DATE_EPOCH`, then the current time. It is in whole seconds UTC, with an epoch range of
   `[0, 9999999999]`; an invalid value gives SBM3009.
 - **Identity of generated documents** [D8]: the CycloneDX serial number and the SPDX document namespace share one

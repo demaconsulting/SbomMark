@@ -81,9 +81,29 @@ create them):
 - **SBM2016** (warning): Restored source data was dropped because the element it refers to is gone.
 - **SBM2017** (warning): A signature was removed because the document was modified.
 - **SBM2018** (warning): Component kinds that SPDX cannot represent were written as `primaryPackagePurpose` OTHER.
+- **SBM3001** (error): The assets file is missing or is not a supported version.
+- **SBM3002** (error): An assets file is not bound to a target framework, or the bound target is not in the file.
+- **SBM3003** (warning): Packages were not found in the local package folders.
+- **SBM3004** (warning): Licenses could not be resolved.
+- **SBM3005** (info): Licenses were mapped from known URLs.
+- **SBM3006** (warning): The supplier is missing or repeats the assembly name or package id.
+- **SBM3007** (error): The payload source is missing.
+- **SBM3008** (warning): The payload is empty.
+- **SBM3009** (error): The timestamp is invalid.
+- **SBM3010** (warning): The license of the package is not declared.
+- **SBM3011** (error): The namespace base is invalid.
+- **SBM3012** (error): A payload path is unsafe or differs from another only by case.
+- **SBM3013** (info): Build-only packages were left out of the SBOM.
+- **SBM3014** (warning): The assets graph does not match the packed nuspec: restore is stale or the nuspec is
+  hand-written.
+- **SBM3015** (warning): License file texts were not found.
+- **SBM3016** (warning): Shipped binaries cannot be attributed to a component.
+- **SBM3017** (warning): Components have no resolvable version.
 - **SBM9001** (error): An internal error occurred.
 
-The remaining codes of the designed catalog (see *Api Design*) are added with the PRs that raise them.
+The remaining codes of the designed catalog (see *Api Design*) are added with the PRs that raise them. The generation
+codes (SBM3001 to SBM3017) are raised by the Generation subsystem, each with a detail that names what was affected (a
+path, a package id, a binary or a value).
 
 #### Key Methods
 
@@ -151,6 +171,9 @@ location, for example `SBM1101: Dangling references were dropped: ref (file.json
 #### Callers
 
 - **SbomDocument** — creates the load and save lists, throws the catalog exceptions, and returns the diagnostics.
+- **Generation** — `GenerationEngine` and its units create the SBM3xxx diagnostics and SBM1104 through a
+  `DiagnosticList` and throw the error diagnostics as one `SbomException`; `SbomGenerator` creates SBM9001 for an
+  unexpected failure (see *Generation Design*).
 - **Formats** — `FormatDetector` throws SBM1002 to SBM1004; the readers and writers add their findings to the
   `DiagnosticList` of the operation (see *Formats Design*).
 - **External callers** — receive `SbomDiagnostic` lists and catch `SbomException`.

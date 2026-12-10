@@ -1,0 +1,39 @@
+---
+# Software Unit Requirements for the GenerateCommand Class
+#
+# The GenerateCommand class implements the `sbommark generate` command: it reads the options from the Context, calls
+# SbomGenerator and writes the SBOM files. It holds no SBOM logic of its own.
+
+sections:
+  - title: SbomMarkTool Requirements
+    sections:
+      - title: Commands Subsystem Requirements
+        sections:
+          - title: GenerateCommand Unit Requirements
+            requirements:
+              - id: SbomMarkTool-GenerateCommand-Generate
+                title: >-
+                  The GenerateCommand class shall write one SBOM file per requested format, named after the package
+                  file, into the output folder, creating the folder when it does not exist, and write the same bytes
+                  for the same inputs and time stamp.
+                justification: |
+                  Build pipelines collect the files from a known folder under a known name, and reproducible builds
+                  need identical files for identical inputs.
+                tests:
+                  - GenerateCommand_Run_FormatSpdx_WritesOnlySpdx
+                  - GenerateCommand_Run_FixedTimestamp_WritesIdenticalFiles
+                  - GenerateCommand_Run_PackageWithoutLicense_ReportsWarningAndSucceeds
+
+              - id: SbomMarkTool-GenerateCommand-InvalidOptions
+                title: >-
+                  The GenerateCommand class shall reject a missing --nupkg and an invalid --format,
+                  --build-dependencies or --assets value with a descriptive error, and report an error diagnostic of
+                  the generator with exit code 1 without writing a file.
+                justification: |
+                  A wrong option must fail loudly before any work is done, and an input that the generator rejects
+                  must not leave a partial or stale SBOM behind.
+                tests:
+                  - GenerateCommand_Run_MissingNupkgOption_ThrowsArgumentException
+                  - GenerateCommand_Run_InvalidOptionValue_ThrowsArgumentException
+                  - GenerateCommand_Run_AssetsWithoutTfm_ReportsErrorAndWritesNothing
+                  - GenerateCommand_Run_MissingPackage_ReportsErrorAndExitsOne

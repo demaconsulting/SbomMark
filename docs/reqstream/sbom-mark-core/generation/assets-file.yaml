@@ -1,0 +1,45 @@
+---
+# Software Unit Requirements for the AssetsFile Unit
+#
+# The AssetsFile class reads a project.assets.json file into the restore graph. Its helper NuGetVersion parses and
+# compares NuGet versions and version ranges. The unit was planned under the name AssetsFileReader.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: AssetsFile Unit Requirements
+            requirements:
+              - id: SbomMarkCore-AssetsFile-Read
+                title: >-
+                  The AssetsFile class shall read the libraries, the targets and the direct dependencies of an assets
+                  file of version 3 or 4, and shall find a target by its target framework and optional runtime
+                  identifier.
+                justification: |
+                  The dependency graph comes from the restore data, and the bindings name the targets that describe the
+                  package (decision D20).
+                tests:
+                  - AssetsFile_Read_Version3_ReadsGraphAndFindsTargets
+
+              - id: SbomMarkCore-AssetsFile-Reject
+                title: >-
+                  The AssetsFile class shall report a coded error for an assets file that is missing, is not valid
+                  JSON or has an unsupported version.
+                justification: |
+                  A missing or unreadable restore file must stop generation rather than produce a graph without
+                  evidence (decision D20).
+                tests:
+                  - AssetsFile_Read_MissingMalformedOrUnsupported_ReportsSbm3001
+
+              - id: SbomMarkCore-AssetsFile-NuGetVersions
+                title: >-
+                  The AssetsFile unit shall normalize NuGet versions (dropping build metadata and a zero fourth part),
+                  order versions in NuGet's precedence order, and test a version against a version range.
+                justification: |
+                  Package identity needs one normalized version form (decision D27), and the nuspec cross-check
+                  needs the range rules to detect a stale restore.
+                tests:
+                  - NuGetVersion_Normalize_GivesNuGetForm
+                  - NuGetVersion_Satisfies_FollowsRangeRules
+                  - NuGetVersion_CompareTo_PrereleaseBeforeStable

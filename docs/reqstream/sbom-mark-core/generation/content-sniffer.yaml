@@ -1,0 +1,22 @@
+---
+# Software Unit Requirements for the ContentSniffer Unit
+#
+# The ContentSniffer class classifies a file as executable, archive or structured from its first bytes.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: ContentSniffer Unit Requirements
+            requirements:
+              - id: SbomMarkCore-ContentSniffer-Classify
+                title: >-
+                  The ContentSniffer class shall classify a file as executable, archive or structured from its content,
+                  recognizing executable images, scripts with an interpreter line and archives, and treating
+                  archives with a defined manifest as structured.
+                justification: |
+                  BSI TR-03183-2 requires the executable, archive and structured properties, and the file name alone
+                  does not tell them (decision D22).
+                tests:
+                  - ContentSniffer_Sniff_MagicNumbers_ClassifyByContent

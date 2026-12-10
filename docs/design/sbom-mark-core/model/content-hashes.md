@@ -113,5 +113,6 @@ The unit uses no other unit and no third-party library.
   enumerate them; `SpdxWriter` also uses `ToHex` for the package verification code and the key hash of the SPDXIDs
   (see *Formats Design*).
 - **SbomIdentity** — `Uuid5` formats the UUID bytes with `ToHex`.
-- **Generation** — designed to compute the payload file hashes with `ComputeFileHashes` once it is implemented (see
-  *Generation Design*); until then only the test corpus calls the method.
+- **Generation** — `PayloadReader` computes the payload file hashes with `ComputeFileHashes` (see *PayloadReader
+  Design*), `GenerationEngine` and `DependencyClassifier` compare and record them, and `LicenseResolver` uses `ToHex`
+  for the license identifier hash.

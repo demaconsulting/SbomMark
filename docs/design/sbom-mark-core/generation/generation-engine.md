@@ -1,0 +1,130 @@
+### GenerationEngine
+
+![Generation Structure](GenerationView.svg)
+
+#### Purpose
+
+`GenerationEngine` runs the generation pipeline for one package: it validates the inputs, reads the payload and the
+restore graph, resolves package metadata and licenses, classifies the dependencies, and builds the neutral model with
+the subject, the creation information, the components and the relationships (see the pipeline in *Generation Design*).
+Its single responsibility is to turn the inputs of one run into a complete model and the diagnostics of the run.
+
+The unit is in `GenerationEngine.cs`, which is accompanied by `GenerationProperties.cs`. `GenerationProperties` is a
+static class of constants, documented here: the names and values of the `sbommark:*` properties that generation
+records on components. They are the `sbommark:targetFrameworks` property (the target frameworks of the bindings that
+use the component, comma-separated), the `sbommark:linkage` property with the value `embedded-source`, the
+`sbommark:provenance` property with the value `built-from-source` (first-party components built in this build) and the
+`sbommark:versionRange` property (the nuspec range of an unmatched dependency).
+
+#### Data Model
+
+**GenerationEngine**: `sealed class`, one instance per run, not thread-safe. Its state is the options of the run
+(`SbomGenerationOptions`), the `DiagnosticList`, the `SbomModel` under construction, the restore graph
+(`SortedDictionary<string, DependencyNode>`), the components by node key, the relationships already added (so that each
+edge appears once), the names of the project's own assemblies, the `LicenseResolver`, the `PayloadContent` and the
+subject component.
+
+**Run**: the only entry point (a static method) returning
+`(SbomModel Model, IReadOnlyList<SbomDiagnostic> Diagnostics)`.
+
+The model that the engine returns is complete but not canonicalized: the `SbomDocument` that wraps it puts it in
+canonical order and derives the identity when it is saved.
+
+#### Key Methods
+
+**Run**: Generates the model of a package.
+
+- *Parameters*: `SbomGenerationOptions options`.
+- *Returns*: the model and the warnings and information, ordered by code.
+- *Preconditions*: `options` is not null.
+- *Postconditions*: The model has `Origin` generated, the artifact type `nupkg`, a subject that is described, the
+  timestamp, and the namespace base and identity choice of the options.
+
+The steps, in order:
+
+1. **Subject kind**: `SubjectKind` is parsed without regard to case (hyphens and underscores are ignored); an unknown
+   value throws `ArgumentException`. No value means a library.
+2. **Input validation**: a package path that is empty or does not exist gives SBM3007; a namespace base that is not an
+   absolute http or https URI, or has a query or fragment, gives SBM3011; no assets binding gives SBM3001; a binding
+   without target frameworks gives SBM3002. The timestamp is resolved here (see *Timestamp*). Collected errors are
+   thrown as one `SbomException`.
+3. **Payload**: `PayloadReader.Read`; a file that is not a zip archive, or a nuspec without id and version, gives
+   SBM3007.
+4. **Restore graph**: for each binding, `AssetsFile.Read` and, for each target framework, `FindTarget`; a missing
+   target gives SBM3002. Each entry of the target except the subject itself becomes or updates a node: its key is the
+   lowercase id and the normalized version, its frameworks and assembly names accumulate, its children are the
+   dependencies that the same target holds, and its package folder metadata is resolved (SBM3003 when missing). The
+   graph is the union over the bindings. A node is *direct* when the packaged project references it: a package that
+   the framework lists as a dependency, or, when the file has no direct information, a package that nothing else
+   depends on; a project that the restore data names, or that nothing else depends on.
+5. **Nuspec cross-check**: each nuspec dependency must match a direct node with that id and a version inside the range
+   (`NuGetVersion.Satisfies`). A mismatch is reported as SBM3014. When no direct node has that id at all, the dependency
+   is recorded as a component with unknown dependency completeness and the property `sbommark:versionRange`; a direct
+   node of the wrong version only gives SBM3014.
+6. **Classification**: `DependencyClassifier.Classify` with the ids of the nuspec dependencies, the
+   `PublishedProjects` option and `IncludeBuildDependencies`.
+7. **Subject**: the id and version come from the nuspec (the normalized version); the purl is
+   `pkg:nuget/{id}@{version}`. The supplier is the `Supplier` option, else the nuspec authors; a missing supplier, or
+   one equal to the package id or the assets project name, gives SBM3006. The manufacturer has the supplier name and the
+   `ManufacturerUrl` option, else the project URL, else the repository URL. The file name is that of the package, the
+   classification is archive and structured (not executable), and the dependency and content completeness are
+   complete. The license comes from `LicenseResolver`; a declared license is also the concluded license with the
+   provenance `first-party`, and a missing one gives SBM3010.
+8. **Creation information**: the organization is the `Author` option, else the supplier, with the URL from `AuthorUrl`,
+   else the project URL, else the repository URL, and the email; the tool is SbomMark with the library version and
+   the vendor DEMA Consulting; the lifecycle is build; the context is "Generated during dotnet pack from the produced
+   package {file name}".
+9. **Components**: one component per included node.
+   - A *package* gets its purl (with a `repository_url` qualifier when it did not come from nuget.org), its file name,
+     the archive and structured flags, its authors as an inferred supplier and manufacturer, the SHA-512 of the package
+     file from the assets (base64 converted to hexadecimal) as hash and, for nuget.org, as distribution hash with the
+     distribution URL, and its licenses. The text of its `NOTICE` file is recorded when the package redistributes it
+     (it has payload files or is embedded source).
+   - A *project* is a first-party component built from source in this build. An internal project (bundled and not
+     published) has the key `component:{name}@{version}`, no NuGet purl and the release (subject) version. A published
+     or packable project has the purl `pkg:nuget/{id}@{version}` with the version it was built with; the assets
+     version `0.0.0` means an unresolved version, which is written without a version in the purl and reported as
+     SBM3017. Its supplier, manufacturer, source repository, homepage and licenses are those of the subject.
+   - Every recorded component has the target frameworks property and complete dependency completeness; the components
+     for unmatched dependencies have unknown completeness.
+10. **Relationships**: every payload file is a file element *contained* by the component that owns it (the dependency
+    to which the classifier assigned it) or else by the subject. The subject *depends on* each direct node with the
+    scope of the evidence (a project that is not listed is looked through to its own dependencies) and *contains* each
+    bundled project (a packable project is a dependency instead). Each recorded node *depends on* the recorded nodes of
+    its children with the scope of the child. A component that nothing reaches (its only parents were left out)
+    hangs off the subject. Each edge is added once and the subject is never its own dependency.
+11. **Payload attribution**: each binary of the payload that no component owns must be an assembly of the packaged
+    project (the package id, the assets project name or a project reference, ignoring `.resources`); any other binary
+    is reported as SBM3016 and stays under the subject.
+12. **Identity inputs and version check**: the artifact type, the namespace base and the random identity choice are set,
+    and every component without a version (and without a version range) is reported as SBM3017. The document derives
+    the identity when it is saved [D8].
+
+**Timestamp**: the caller `Timestamp`, else the `DeterministicTimestamp` when it is not `true` or `false`, else the
+environment variable `SOURCE_DATE_EPOCH`, else the current UTC time. The first present value is the only candidate. A
+value of digits is epoch seconds in `[0, 9999999999]`; anything else is parsed as an ISO 8601 date or time and taken as
+UTC when it has no offset. The result is truncated to whole seconds. An invalid candidate gives SBM3009 naming its
+source [D7].
+
+#### Error Handling
+
+- The error diagnostics SBM3001, SBM3002, SBM3007, SBM3009, SBM3011 and SBM3012 are collected and thrown as one
+  `SbomException` after the step that found them: the engine does not continue with an input it cannot trust. The
+  inputs are validated first, then the payload, then the assets, so a missing package does not hide behind an assets
+  error, and each step reports all its own errors.
+- The warnings and information are returned with the model, aggregated by code.
+- An unknown subject kind throws `ArgumentException`; a null `options` is rejected by `SbomGenerator`.
+- Any other exception propagates to `SbomGenerator.Generate`, which wraps it as SBM9001.
+
+#### Dependencies
+
+- **PayloadReader**, **AssetsFile**, **PackageMetadataResolver**, **LicenseResolver**, **DependencyClassifier**
+  and **ContentSniffer** (through the payload) — the pipeline steps.
+- **SbomModel**, **PackageUrl** and **ContentHashes** — the model, the purls and the hashes (see *Model Design*).
+- **SbomDiagnostic** — `DiagnosticList` and the catalog.
+- **SbomMarkLibrary** — the version of the tool entry.
+- **.NET BCL** — `Environment.GetEnvironmentVariable` and `DateTimeOffset`.
+
+#### Callers
+
+- **SbomGenerator** — calls `Run` and wraps the model in an `SbomDocument`.

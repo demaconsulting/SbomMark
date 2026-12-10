@@ -26,14 +26,14 @@ Local items:
   catalog), Model (the internal neutral SBOM model), Formats (the CycloneDX and SPDX adapters), Generation (the SBOM
   generator), Decoration (the decoration engine), Packaging (embedding in and verifying `.nupkg` files), Conformance
   (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown dependency report and
-  third-party notices). Api, Model and Formats are implemented: their units have unit design documents, and the units
-  that later pull requests add stay described inside the subsystem design. Generation, Decoration, Packaging,
-  Conformance and Reporting are designed and planned: their classes are planned units, described inside the subsystem
+  third-party notices). Api, Model, Formats, Generation and Reporting are implemented: their units have unit design
+  documents, and the units that later pull requests add stay described inside the subsystem design. Decoration,
+  Packaging and Conformance are designed and planned: their classes are planned units, described inside the subsystem
   design until the implementing pull requests give them their own documents. The placeholder unit `SbomMarkLibrary` of
   the scaffold stays until the core library implementation replaces it.
 - **SbomMarkMsbuild**: system and unit design of the MSBuild extension.
-- **SbomMarkTool**: system, subsystem, and unit design of the command-line tool, including the planned Commands
-  subsystem.
+- **SbomMarkTool**: system, subsystem, and unit design of the command-line tool, including the Commands
+  subsystem (its `generate` and `report` commands; the others are planned).
 
 OTS items:
 
@@ -101,18 +101,23 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 - **src/** - source files and projects
   - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
     declarations of its public API; one folder per subsystem, of which the folders of the planned subsystems
-    (`Generation`, `Decoration`, `Packaging`, `Conformance`, `Reporting`) are added by the implementing pull requests
-    - **Api/** - public API subsystem: `SbomDocument`, `ComponentInfo`, the diagnostics and the diagnostic catalog
+    (`Decoration`, `Packaging`, `Conformance`) are added by the implementing pull requests
+    - **Api/** - public API subsystem: `SbomDocument`, `ComponentInfo`, `SbomGenerator` with its options and result
+      types, the diagnostics and the diagnostic catalog
     - **Model/** - neutral SBOM model subsystem, with `spdx-license-list.tsv`, the SPDX License List identifiers
       embedded as a resource
     - **Formats/** - format detection, the format adapter registry, SbomMark's own CycloneDX and SPDX JSON models,
       and the CycloneDX and SPDX readers and writers
+    - **Generation/** - SBOM generation for a NuGet package: payload, restore graph, metadata, licenses,
+      classification and the engine
+    - **Reporting/** - the Markdown dependency report and third-party notices, with `license-texts/`, the standard
+      license texts embedded as resources
   - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source
     - **build/** - props and targets packed into `build/` of the package
     - **buildTransitive/** - props and targets packed into `buildTransitive/`, which import those of `build/`
   - **DemaConsulting.SbomMark.Tool/** - command-line tool source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
-    - **Commands/** - SBOM commands subsystem (planned)
+    - **Commands/** - SBOM commands subsystem (`GenerateCommand.cs` and `ReportCommand.cs`)
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
@@ -148,9 +153,10 @@ OTS items have integration/usage design documentation parallel to system folders
 
 Review-sets: defined in `.reviewmark.yaml`
 
-Subsystems and units that are designed but not yet implemented (the Generation, Decoration, Packaging, Conformance and
-Reporting subsystems of SbomMarkCore, the planned units of its Api and Model subsystems, and the Commands subsystem of
-SbomMarkTool) have design documents now. Their requirements are introduced phase by phase, with the
+Subsystems and units that are designed but not yet implemented (the Decoration, Packaging and Conformance subsystems of
+SbomMarkCore, the planned units of its Api and Model subsystems, and the check, verify and extract commands of the
+Commands subsystem of SbomMarkTool) have design documents now. Their requirements are
+introduced phase by phase, with the
 implementation and the tests that prove them (see the roadmap in `ROADMAP.md`, which lists the requirement groups of
 each pull request); their verification design, source, tests and unit documents arrive in the same pull requests.
 

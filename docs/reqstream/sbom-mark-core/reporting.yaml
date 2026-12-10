@@ -1,0 +1,60 @@
+---
+# Reporting Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the SbomMarkCore Reporting subsystem: rendering an SBOM as a Markdown dependency report
+#   and as version-free third-party notices, for inclusion in documentation (decision D25)
+# - Subsystem requirements describe the externally visible behavior of the subsystem; its unit has its own file
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Reporting Subsystem Requirements
+        requirements:
+          - id: SbomMarkCore-Reporting-DependencyReport
+            title: >-
+              The Reporting subsystem shall render a Markdown table of components with name, version, license,
+              supplier and purl, in a deterministic order, with a title and a summary, at the heading depth that the
+              caller gives, optionally grouped by license or supplier, and optionally limited to third-party
+              components.
+            justification: |
+              The report is included in OTS design documents, user guides and release notes, so the heading depth lets
+              it nest in a larger document and the deterministic order keeps the generated text stable.
+            children:
+              - SbomMarkCore-MarkdownReporter-Report
+              - SbomMarkCore-MarkdownReporter-Output
+            tests:
+              - ReportingSubsystem_Depth_OffsetsAllHeadings
+              - ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplierPurl
+
+          - id: SbomMarkCore-Reporting-ReportOptions
+            title: >-
+              The Reporting subsystem shall list direct dependencies only by default and direct and transitive
+              dependencies when asked, and shall list the build-time and development-only components, in a separate
+              section after the shipped components, only when asked, the two choices being independent.
+            justification: |
+              A design document or user guide should name the dependencies that people chose and what ships, while the
+              complete graph and the build tools remain available when a document needs them. Direct or transitive is
+              derived from the dependency graph (decisions D6 and D25).
+            children:
+              - SbomMarkCore-MarkdownReporter-Report
+            tests:
+              - ReportingSubsystem_Default_ListsDirectShippedOnly
+              - ReportingSubsystem_Dependencies_All_ListsTransitive
+              - ReportingSubsystem_IncludeBuildDependencies_AddsSeparateSection
+
+          - id: SbomMarkCore-Reporting-Notices
+            title: >-
+              The Reporting subsystem shall render the notices of the redistributed components as component names with
+              their licenses and copyright statements, each license text once, and the upstream notice text, without
+              any component version.
+            justification: |
+              Version-free notices stay valid when a dependency is updated, and the exact versions are in the embedded
+              SBOMs. Each license text once keeps the document readable (decision D25).
+            children:
+              - SbomMarkCore-MarkdownReporter-Notices
+              - SbomMarkCore-MarkdownReporter-Output
+            tests:
+              - ReportingSubsystem_Notices_ContainNoVersions
+              - ReportingSubsystem_Notices_LicenseTextWrittenOnce
+              - ReportingSubsystem_Notices_UpstreamNoticeIncluded

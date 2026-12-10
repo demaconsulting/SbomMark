@@ -11,40 +11,43 @@ internal, so files, hashes and format library types never become public.
 
 The subsystem owns the public types, the rules for evolving them, and the diagnostic catalog. It does no format
 work itself: each public member forwards to the Model, Formats, Generation, Decoration, Packaging, Conformance or
-Reporting subsystem. The subsystem is designed to contain these units. The units implemented in PR 3 have their own
-unit design documents; the planned units are documented in this document until the implementing PRs give each one its
-own unit design document:
+Reporting subsystem. The subsystem contains these units. The implemented units have their own unit design documents; the
+planned units are documented in this document until the implementing PRs give each one its own unit design document:
 
 - `SbomDocument` (implemented; see *SbomDocument Design*)
 - `ComponentInfo` (implemented; see *ComponentInfo Design*)
-- `SbomGenerator` (with `SbomGenerationResult`; planned)
-- `SbomGenerationOptions` (with `SbomAssetsBinding`; planned)
+- `SbomGenerator` (implemented in PR 5, with `SbomGenerationResult`, `SbomGenerationOptions`, `SbomAssetsBinding`,
+  `SbomReportOptions` with its enumerations, and `SbomNoticesOptions`; see *SbomGenerator Design*)
 - `SbomDecoration` (planned)
 - `NupkgSbom` (planned)
 - `SbomDiagnostic` and `SbomException` (with the enumerations `SbomSeverity` and `SbomFormat`, the internal
-  `DiagnosticCatalog` and `DiagnosticList`; implemented, see *SbomDiagnostic Design*), and the planned enumeration
-  `SbomComponentKind`
+  `DiagnosticCatalog` and `DiagnosticList`; implemented, see *SbomDiagnostic Design*)
 
 ### Interfaces
 
 The public API sketch follows. The PR comments name the SbomMark PR that adds the member; the other members arrive in
-the core library PR (PR 3 and PR 4 for documents and formats, PR 5 for generation).
+the core library PR (PR 3 and PR 4 for documents and formats, PR 5 for generation and reporting).
 
 PR 3 implements the public types `SbomFormat`, `SbomSeverity`, `SbomDiagnostic`, `SbomException`, `SbomDocument` and
 `ComponentInfo` with the members shown, except the `SbomDocument` members marked with a later PR. `SbomException` also
 has the three standard exception constructors (`SbomException()`, `SbomException(string)` and
 `SbomException(string, Exception)`), which create an exception without diagnostics; the library itself always throws
-it with diagnostics. `SbomComponentKind` is not added yet: it arrives with generation, which uses it. The placeholder
-class `SbomMarkLibrary` (its `Version` property) stays public for now: SbomMarkTool and SbomMarkMsbuild print its
-version. Every other type of the sketch is planned. `PublicAPI.Unshipped.txt` lists the implemented public API, so
-every public change shows in the diff [D15].
+it with diagnostics. PR 5 adds `SbomGenerator`, `SbomGenerationOptions`, `SbomAssetsBinding`,
+`SbomGenerationResult`, `SbomReportOptions` (with `SbomReportGrouping` and `SbomReportDependencies`) and
+`SbomNoticesOptions`, and the two `SbomDocument` methods `WriteDependencyReport` and `WriteThirdPartyNotices`. The
+options of PR 5 are plain data: the subject kind is a string (`library` by default) because the neutral component kind
+stays internal, so the enumeration `SbomComponentKind` of the sketch is not added; the timestamps, the namespace base
+and the author and manufacturer URLs are strings; and the generator options hold no folder, MSI, decoration or
+conformance member yet (the sketch marks them with the PR that adds them). The placeholder class `SbomMarkLibrary` (its
+`Version` property) stays public for now: SbomMarkTool and SbomMarkMsbuild print its version. Every other type of the
+sketch is planned. `PublicAPI.Unshipped.txt` lists the implemented public API, so every public change shows in the
+diff [D15].
 
 ```csharp
 namespace DemaConsulting.SbomMark;
 
 public enum SbomFormat { CycloneDx = 1, Spdx = 2 }
 public enum SbomSeverity { Info = 0, Warning = 1, Error = 2 }
-public enum SbomComponentKind { Library = 0, Application = 1, Framework = 2, Other = 3 }   // PR 5
 
 public sealed class SbomDiagnostic
 {
@@ -95,40 +98,40 @@ public sealed class ComponentInfo
 public sealed class SbomGenerationOptions                                           // PR 5
 {
     public string? PackagePath { get; init; }             // .nupkg: identity from its nuspec [D10]
-    public string? PayloadDirectory { get; init; }        // PR 9
-    public string? SubjectName { get; init; }             // folder/MSI only; ignored (cross-checked) for packages
-    public string? SubjectVersion { get; init; }
-    public SbomComponentKind SubjectKind { get; init; }
+    // public string? PayloadDirectory { get; init; }     // PR 9; folder and MSI subject name and version too
+    public string? SubjectKind { get; init; }             // "library" (default), "application", "framework", ...
     public string? Supplier { get; init; }
     public string? Author { get; init; }
-    public Uri? AuthorUrl { get; init; }
+    public string? AuthorUrl { get; init; }
     public string? AuthorEmail { get; init; }
-    public Uri? ManufacturerUrl { get; init; }
+    public string? ManufacturerUrl { get; init; }
     public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
+    public IReadOnlyList<string> PublishedProjects { get; init; } = [];   // projects published in one release [D28]
     public bool IncludeBuildDependencies { get; init; } = true;   // build/dev components in the SBOM [D6]
     public bool ConcludeFromDeclared { get; init; }       // [D23]
-    public DateTimeOffset? Timestamp { get; init; }       // null: DeterministicTimestamp / SOURCE_DATE_EPOCH / now
+    public string? Timestamp { get; init; }               // ISO 8601 or epoch seconds; else DeterministicTimestamp,
+                                                          // SOURCE_DATE_EPOCH, now [D7]
     public string? DeterministicTimestamp { get; init; }  // NuGet's property value, passed by MSBuild [D7]
-    public Uri? NamespaceBase { get; init; }
+    public string? NamespaceBase { get; init; }
     public bool RandomIdentity { get; init; }             // [D8]
-    public IReadOnlyList<string> ConformanceProfiles { get; init; } = ["bsi-tr-03183-2"];   // [D22]
-    public SbomDecoration? Decoration { get; init; }      // PR 7
+    // public IReadOnlyList<string> ConformanceProfiles { get; init; } = ["bsi-tr-03183-2"];   // PR 8 [D22]
+    // public SbomDecoration? Decoration { get; init; }   // PR 7
 }
 
-public sealed class SbomAssetsBinding
+public sealed class SbomAssetsBinding                                               // PR 5
 {
-    public required string AssetsFile { get; init; }
+    public string Path { get; init; } = string.Empty;
     public IReadOnlyList<string> TargetFrameworks { get; init; } = [];
     public string? RuntimeIdentifier { get; init; }
 }
 
-public sealed class SbomGenerationResult
+public sealed class SbomGenerationResult                                            // PR 5
 {
     public SbomDocument Document { get; }
     public IReadOnlyList<SbomDiagnostic> Diagnostics { get; }
 }
 
-public static class SbomGenerator
+public static class SbomGenerator                                                   // PR 5
 {
     public static SbomGenerationResult Generate(SbomGenerationOptions options);
 }
@@ -214,14 +217,16 @@ The rules for the public API:
   internal model and keeps the origin state: a generated document has no source format (`Format` is null) until it is
   saved, and a loaded document keeps its source family, version and identity [D21]. `Save` canonicalizes the model,
   derives the identity, and calls the Formats writers; the returned diagnostics report the data dropped for the target
-  format. `Apply`, `Check` and `WriteDependencyReport` and `WriteThirdPartyNotices` forward to Decoration, Conformance
-  and Reporting (planned).
+  format. `Apply` and `Check` forward to Decoration and Conformance (planned). `WriteDependencyReport` and
+  `WriteThirdPartyNotices` (implemented in PR 5) check their arguments and forward to the Reporting subsystem, which
+  reads the model and does not change it; they are verified with the Reporting subsystem.
 - **ComponentInfo** (implemented in PR 3; see *ComponentInfo Design*): a read-only projection of one component (name,
   version, supplier, purl, cpe, license, and the dependency references). It exposes no internal model type.
-- **SbomGenerator**: the entry point of generation. `Generate` validates the options, runs the Generation engine on the
-  inputs, and returns the document and the diagnostics.
-- **SbomGenerationOptions**: the options data object (with `SbomAssetsBinding`). It holds the artifact, subject,
-  creator, dependency, timestamp, identity and conformance settings.
+- **SbomGenerator** (implemented in PR 5; see *SbomGenerator Design*): the entry point of generation. `Generate`
+  validates the options, runs the Generation engine on the inputs, and returns the document and the diagnostics.
+- **SbomGenerationOptions** (implemented in PR 5; documented with `SbomGenerator`): the options data object (with
+  `SbomAssetsBinding`). It holds the package, subject, creator, dependency, timestamp and identity settings; the
+  decoration and conformance settings are added with those subsystems.
 - **SbomDecoration**: the parsed decoration file. `Load` and `Parse` call the Decoration reader, substitute the
   variables, and fail with the SBM4001 to SBM4009 diagnostics. `SchemaVersion` reports the schema version.
 - **NupkgSbom**: the static package operations. `Embed` writes both SBOMs, and optionally the notices, atomically;
@@ -234,16 +239,17 @@ The rules for the public API:
 
 #### Collaboration
 
-`SbomDocument` calls Formats (load and save), Decoration, Conformance and Reporting. `SbomGenerator` calls Generation.
-`SbomDecoration` calls Decoration. `NupkgSbom` calls Packaging. All units return `SbomDiagnostic` lists.
+`SbomDocument` calls Formats (load and save), Decoration, Conformance and Reporting (the report and notices methods).
+`SbomGenerator` calls Generation. `SbomDecoration` calls Decoration. `NupkgSbom` calls Packaging. All units return
+`SbomDiagnostic` lists.
 
 #### Diagnostic Catalog
 
 The format is `SBM` plus four digits [D13], with a fixed severity per code. An information finding is an MSBuild
-message. The codes marked *(PR 3)* are implemented in `DiagnosticCatalog` (see *SbomDiagnostic Design*); SBM1106,
-SBM2016 and SBM2017 are implemented with the round trip (PR 4), and the other codes with the PRs that raise them. The
-numbering is grouped: 1xxx input, 2xxx conversion, 3xxx generation, 4xxx decoration, 5xxx MSBuild and packaging, 6xxx
-verification, 7xxx conformance, 9xxx internal.
+message. The codes marked *(PR 3)* or *(PR 5)* are implemented in `DiagnosticCatalog` (see *SbomDiagnostic Design*);
+SBM1106, SBM2016 and SBM2017 are implemented with the round trip (PR 4), and the other codes with the PRs that raise
+them. The numbering is grouped: 1xxx input, 2xxx conversion, 3xxx generation, 4xxx decoration, 5xxx MSBuild and
+packaging, 6xxx verification, 7xxx conformance, 9xxx internal.
 
 The input and loading codes (1xxx):
 
@@ -279,23 +285,29 @@ The conversion and writing codes (2xxx):
 
 The generation codes (3xxx):
 
-- **SBM3001** (error): assets file missing or unsupported.
-- **SBM3002** (error): binding missing, or the TFM or RID is not in the assets file [D20].
-- **SBM3003** (warning): package not in the local package folders; NOASSERTION metadata.
-- **SBM3004** (warning): license unresolved (unknown URL).
-- **SBM3005** (info): license mapped from a known URL (concluded or declared per [D5]).
-- **SBM3006** (warning): supplier missing, or equal to the assembly name or the package id [D10].
-- **SBM3007** (error): payload source missing.
-- **SBM3008** (warning): payload source empty.
-- **SBM3009** (error): invalid timestamp.
-- **SBM3010** (warning): subject license not declared.
-- **SBM3011** (error): invalid namespace base (including a query or fragment).
-- **SBM3012** (error): unsafe or case-colliding payload path [D12].
-- **SBM3013** (info): build-only packages left out because `IncludeBuildDependencies` is off (names listed) [D6].
-- **SBM3014** (warning): assets graph does not match the packed nuspec (stale or hand-written) [D20].
-- **SBM3015** (warning): license file text not found.
-- **SBM3016** (warning): a shipped binary cannot be attributed to a component (it is recorded under the subject) [D6].
-- **SBM3017** (warning): a component has no resolvable version and is not written with `0.0.0` [D28].
+- **SBM3001** (error) *(PR 5)*: the assets file is missing or is not a supported version (3 or 4), or none is bound.
+- **SBM3002** (error) *(PR 5)*: an assets file is not bound to a target framework, or the bound target (TFM or RID) is
+  not in the file [D20].
+- **SBM3003** (warning) *(PR 5)*: packages were not found in the local package folders; NOASSERTION metadata.
+- **SBM3004** (warning) *(PR 5)*: licenses could not be resolved (unknown URL, or no license information).
+- **SBM3005** (info) *(PR 5)*: licenses were mapped from known URLs (concluded, per [D5]).
+- **SBM3006** (warning) *(PR 5)*: the supplier is missing or repeats the assembly name or package id [D10].
+- **SBM3007** (error) *(PR 5)*: the payload source is missing (no package file, not a zip archive, or no nuspec with an
+  id and version).
+- **SBM3008** (warning) *(PR 5)*: the payload is empty (no file besides the nuspec).
+- **SBM3009** (error) *(PR 5)*: the timestamp is invalid.
+- **SBM3010** (warning) *(PR 5)*: the license of the package is not declared.
+- **SBM3011** (error) *(PR 5)*: the namespace base is invalid (not an absolute http or https URI, or with a query or
+  fragment).
+- **SBM3012** (error) *(PR 5)*: a payload path is unsafe or differs from another only by case [D12].
+- **SBM3013** (info) *(PR 5)*: build-only packages were left out of the SBOM because `IncludeBuildDependencies` is off
+  (names listed) [D6].
+- **SBM3014** (warning) *(PR 5)*: the assets graph does not match the packed nuspec: restore is stale or the nuspec is
+  hand-written [D20].
+- **SBM3015** (warning) *(PR 5)*: license file texts were not found.
+- **SBM3016** (warning) *(PR 5)*: shipped binaries cannot be attributed to a component (they are recorded under the
+  subject) [D6].
+- **SBM3017** (warning) *(PR 5)*: components have no resolvable version and are not written with `0.0.0` [D28].
 
 The decoration codes (4xxx, errors unless noted):
 

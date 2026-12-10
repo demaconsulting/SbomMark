@@ -1,0 +1,212 @@
+---
+# Generation Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the SbomMarkCore Generation subsystem: building an SBOM for a NuGet package from the
+#   package file, its restore data and the local package folders
+# - Subsystem requirements describe the externally visible behavior of the subsystem; its units have their own files
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        requirements:
+          - id: SbomMarkCore-Generation-AssetsBinding
+            title: >-
+              The Generation subsystem shall bind each assets file to explicit target frameworks and an optional RID,
+              and shall reject unbound extra assets files and missing targets.
+            justification: |
+              The graph must come from explicitly bound inputs, so that a stale or unrelated assets file cannot
+              produce a confident but wrong graph. The rule follows decision D20 (see the Design Decisions
+              document).
+            children:
+              - SbomMarkCore-AssetsFile-Read
+              - SbomMarkCore-AssetsFile-Reject
+              - SbomMarkCore-GenerationEngine-Inputs
+            tests:
+              - GenerationSubsystem_ExtraAssetsWithoutTfm_ErrorSbm3002
+              - GenerationSubsystem_BoundTargetMissing_ErrorSbm3002
+              - GenerationSubsystem_MissingAssetsFile_ErrorSbm3001
+
+          - id: SbomMarkCore-Generation-RestoreGraph
+            title: >-
+              The Generation subsystem shall build the dependency graph as the union over the bindings, recording the
+              target frameworks per package, and shall represent project references as NuGet components.
+            justification: |
+              A package that targets several frameworks has one dependency graph per framework, and the SBOM
+              describes the package as a whole.
+            children:
+              - SbomMarkCore-AssetsFile-Read
+              - SbomMarkCore-AssetsFile-NuGetVersions
+              - SbomMarkCore-GenerationEngine-Components
+            tests:
+              - GenerationSubsystem_MultiTfmAssets_UnionWithTfmProperty
+
+          - id: SbomMarkCore-Generation-NuspecCrossCheck
+            title: >-
+              The Generation subsystem shall compare the packed nuspec's dependency groups with the bound graph,
+              warn on a mismatch, and record unmatched dependencies with unknown completeness.
+            justification: |
+              A stale restore or a hand-written nuspec must be visible rather than silently trusted. The rule follows
+              decision D20 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-AssetsFile-NuGetVersions
+              - SbomMarkCore-GenerationEngine-Components
+            tests:
+              - GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned
+
+          - id: SbomMarkCore-Generation-PackageMetadata
+            title: >-
+              The Generation subsystem shall take the authors, license, copyright, description, project URL,
+              repository URL, SHA-512, file name and feed source of each dependency from the local package folders,
+              and shall derive the distribution URL for nuget.org packages.
+            justification: |
+              The local package folders hold all of this data offline, and the distribution URL and SHA-512 serve the
+              BSI TR-03183-2 deployable-component fields. The rule follows decisions D11 and D22 (see the Design
+              Decisions document).
+            children:
+              - SbomMarkCore-PackageMetadataResolver-Resolve
+              - SbomMarkCore-PackageMetadataResolver-ConfinedFiles
+            tests:
+              - GenerationSubsystem_NuGetOrgPackage_DistributionUrlAndSha512
+              - GenerationSubsystem_PrivateFeedPackage_RepositoryUrlQualifierNoDistributionUrl
+
+          - id: SbomMarkCore-Generation-LicenseResolution
+            title: >-
+              The Generation subsystem shall resolve licenses as follows: declared from expressions and
+              `licenses.nuget.org` URLs; concluded (with the provenance url-table) from other curated URLs;
+              `LicenseRef-sbommark-` identifiers with the actual text from license files; and `NOASSERTION` with a
+              warning otherwise.
+            justification: |
+              Only an expression or a `licenses.nuget.org` URL declares a license without interpretation, while a
+              curated URL table is a determination and must be recorded as one. The rule follows decision D5 (see the
+              Design Decisions document).
+            children:
+              - SbomMarkCore-LicenseResolver-Rules
+              - SbomMarkCore-LicenseResolver-LicenseRefIdentity
+            tests:
+              - GenerationSubsystem_OpensourceOrgUrl_ConcludedNotDeclared
+              - GenerationSubsystem_LicenseFile_TextFromPackageFolder
+              - GenerationSubsystem_LicenseFileMissing_WarnsSbm3015
+              - GenerationSubsystem_ConcludedLicense_OnlyWithBasis
+
+          - id: SbomMarkCore-Generation-SupplierManufacturer
+            title: >-
+              The Generation subsystem shall take the supplier from the authors and mark it as inferred, shall set the
+              manufacturer with the project URL, and, for the subject, shall warn when the supplier equals the
+              assembly name or the package id.
+            justification: |
+              NTIA requires a supplier for every component, and NuGet metadata only names authors, so the supplier
+              is inferred and marked as such. A supplier that merely repeats the package id is not a real supplier.
+              The rule follows decision D11 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-GenerationEngine-Components
+            tests:
+              - GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl
+              - GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006
+
+          - id: SbomMarkCore-Generation-Classification
+            title: >-
+              The Generation subsystem shall record every package of the restore graph, including those reached
+              through project references, and classify each by flow, bundled-file hash match and compiled-in content
+              files as shipped, or as build-time or development-only, and shall classify files as executable, archive
+              or structured from their content.
+            justification: |
+              `PrivateAssets` controls dependency flow, not shipping, so shipped dependencies are identified from the
+              payload, while nothing is omitted. BSI TR-03183-2 requires the executable, archive and structured
+              properties. The rule follows decisions D6 and D22 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-ContentSniffer-Classify
+              - SbomMarkCore-DependencyClassifier-Evidence
+            tests:
+              - GenerationSubsystem_PeFile_Executable
+              - GenerationSubsystem_NupkgComponent_ArchiveStructured
+              - GenerationSubsystem_ProjectReferencePackages_ClassifiedLikeOthers
+              - GenerationSubsystem_Analyzer_BuildScope
+              - GenerationSubsystem_DirectVsTransitive_FromGraph
+
+          - id: SbomMarkCore-Generation-BuildDependencyOption
+            title: >-
+              The Generation subsystem shall include the build-time and development-only packages by default, and omit
+              them, naming them in an information diagnostic, when the caller turns the option off.
+            justification: |
+              Whether the SBOM holds the build tools is the caller's choice, with the complete graph as the default
+              (decision D6).
+            children:
+              - SbomMarkCore-DependencyClassifier-Evidence
+            tests:
+              - GenerationSubsystem_BuildDependencies_DefaultIncluded
+              - GenerationSubsystem_BuildDependenciesOff_NamesThemInSbm3013
+
+          - id: SbomMarkCore-Generation-ProjectReferences
+            title: >-
+              The Generation subsystem shall classify each project reference as a package dependency, a bundled
+              component of a project that the caller names as published in the same release, or a bundled first-party
+              component, mark first-party components as built from source in this build, give the same component the
+              same purl and reference identifier in every SBOM, and never write the subject as its own dependency or a
+              component with the version 0.0.0.
+            justification: |
+              The references between projects of one repository need consistent, honest entries in every package SBOM
+              (decision D28). Cross-links between the SBOMs of one release are not written yet; the SBOMs agree through
+              identical identifiers, which the deterministic identity of a package already provides.
+            children:
+              - SbomMarkCore-DependencyClassifier-ProjectRoles
+              - SbomMarkCore-GenerationEngine-Components
+            tests:
+              - GenerationSubsystem_PackableReference_BuiltVersionNotRange
+              - GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty
+              - GenerationSubsystem_SubjectNeverItsOwnDependency
+              - GenerationSubsystem_UnresolvedVersion_WarnsSbm3017
+              - GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent
+
+          - id: SbomMarkCore-Generation-PayloadAttribution
+            title: >-
+              The Generation subsystem shall map every binary of the payload to the component that contains it or to
+              the subject, and shall warn about a binary that maps to neither.
+            justification: |
+              Assemblies bundled through project references must not go missing from the SBOM, as in the ApiMark
+              0.6.1 finding (decision D6).
+            children:
+              - SbomMarkCore-DependencyClassifier-Evidence
+              - SbomMarkCore-GenerationEngine-Components
+            tests:
+              - GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent
+              - GenerationSubsystem_UnattributedDll_WarnsSbm3016
+              - GenerationSubsystem_NativeBinaries_MapToTheirPackages
+
+          - id: SbomMarkCore-Generation-NoticeTexts
+            title: >-
+              The Generation subsystem shall record, from the package folders and without network access, the license
+              file text and the notice file text of each component that the package redistributes.
+            justification: |
+              The third-party notices need the texts that the SBOM alone would not carry (decision D25).
+            children:
+              - SbomMarkCore-PackageMetadataResolver-ConfinedFiles
+            tests:
+              - GenerationSubsystem_LicenseFileAndNoticeFile_TextsRecorded
+
+          - id: SbomMarkCore-Generation-Timestamp
+            title: >-
+              The Generation subsystem shall choose the SBOM timestamp by this precedence: the caller timestamp, then
+              NuGet's `DeterministicTimestamp`, then `SOURCE_DATE_EPOCH`, then the current time, in whole seconds,
+              rejecting invalid values.
+            justification: |
+              Reproducible builds need a timestamp that the build controls, and the precedence honors the explicit
+              caller choice first. The rule follows decision D7 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-GenerationEngine-Timestamp
+            tests:
+              - GenerationSubsystem_DeterministicTimestampEpoch_UsedBeforeSourceDateEpoch
+              - GenerationSubsystem_InvalidTimestamp_ErrorSbm3009
+
+          - id: SbomMarkCore-Generation-CreationInfo
+            title: >-
+              The Generation subsystem shall record the SBOM author organization with its URL and email, SbomMark as
+              the tool, the lifecycle, and the generation context.
+            justification: |
+              BSI TR-03183-2 requires the SBOM creator with an email or URL, and NTIA requires the SBOM author. The
+              rule follows decision D22 (see the Design Decisions document).
+            children:
+              - SbomMarkCore-GenerationEngine-Components
+            tests:
+              - GenerationSubsystem_CreationInfo_AuthorUrlAndContext

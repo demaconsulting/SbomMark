@@ -243,3 +243,73 @@ sections:
           - SbomMarkTool-Cli-ResultAlias
         tests:
           - SbomMarkTool_ResultAlias_LegacyFlag_WritesResultsFile
+
+      - id: SbomMarkTool-System-Generate
+        title: >-
+          The tool shall write the CycloneDX and SPDX SBOMs of a .nupkg package, using its loose files and its restore
+          data, when the generate command is given.
+        tags: [system]
+        justification: |
+          Generation is the core purpose of SbomMark. The command gives build systems other than MSBuild, and people
+          without a build, the same engine as the MSBuild extension. The command reads a built package; generating
+          from a folder or a restored project, and embedding the SBOMs in the package, are not part of it yet.
+        children:
+          - SbomMarkTool-Commands-Generate
+          - SbomMarkTool-Program-Commands
+        tests:
+          - SbomMarkTool_Generate_Nupkg_WritesBothFormats
+
+      - id: SbomMarkTool-System-Report
+        title: >-
+          The tool shall write the Markdown dependency report, or the third-party notices, of an SBOM or of the SBOM
+          embedded in a package when the report command is given, with options for the heading depth, the grouping, the
+          third-party-only filter, direct or direct and transitive dependencies (direct by default) and the listing
+          of build-time components (off by default).
+        tags: [system]
+        justification: |
+          Release documents, OTS design documents and user guides include generated dependency lists and notices
+          instead of hand-maintained ones, and the text must fit under the heading level of the document that
+          includes it.
+        children:
+          - SbomMarkTool-Commands-Report
+        tests:
+          - SbomMarkTool_Report_Depth2_WritesMarkdown
+          - SbomMarkTool_Report_Default_DirectDependenciesOnly
+          - SbomMarkTool_Report_Notices_WritesNoticesWithoutVersions
+
+      - id: SbomMarkTool-System-SelfValidation
+        title: >-
+          The self-validation shall cover the generation of both SBOM formats from a small package, the determinism of
+          the generated files and the dependency report, in addition to the version and help output.
+        tags: [system]
+        justification: |
+          Tool qualification evidence must exercise the behavior that the tool is used for, in the environment
+          where it runs. The tests build their own small package in a temporary folder, so they need no input files.
+        children:
+          - SbomMarkTool-Validation-Generation
+        tests:
+          - SbomMarkTool_Validate_AllTestsPass
+
+      - id: SbomMarkTool-System-MsbuildDiagnosticFormat
+        title: >-
+          The tool shall print diagnostics in the MSBuild canonical format, with their SBM codes, when the
+          --msbuild-diagnostics flag is provided.
+        tags: [system]
+        justification: |
+          The MSBuild extension runs the tool as a task, and MSBuild logs lines of this format as warnings and errors
+          with their codes.
+        children:
+          - SbomMarkTool-Commands-Diagnostics
+        tests:
+          - SbomMarkTool_Generate_MsbuildDiagnostics_PrintsCanonicalFormat
+
+      - id: SbomMarkTool-System-ResponseFiles
+        title: The tool shall read arguments from a response file when an argument starts with @.
+        tags: [system]
+        justification: |
+          The MSBuild extension passes many settings to the tool, which exceed command-line limits and need quoting
+          rules that a response file avoids.
+        children:
+          - SbomMarkTool-Context-ResponseFiles
+        tests:
+          - SbomMarkTool_Generate_ResponseFile_ReadsArguments

@@ -1,0 +1,166 @@
+## Generation
+
+### Verification Approach
+
+The `Generation` subsystem is verified by integration tests defined in `GenerationSubsystemTests.cs`. Each test calls
+the public `SbomGenerator.Generate` with the real units of the subsystem behind it (payload reading, assets reading,
+package metadata, license resolution, classification and the engine) and inspects the neutral model of the returned
+document and its diagnostics. Nothing is mocked: the inputs are real files that the `PackageFixture` helper builds in a
+temporary folder:
+
+- a `.nupkg` (a zip file with a nuspec and the payload files), written with a chosen payload and nuspec;
+- a package cache: the folders `{id}/{version}` of the restored packages, with their nuspec, `.nupkg.metadata` and
+  files;
+- a `project.assets.json` of version 3 that lists the libraries, the targets, the direct dependencies and the package
+  folders.
+
+The scenarios in `GenerationScenarios.cs` reproduce the fleet shapes that generation must handle: an
+**ApiMark.Tool-shaped** tool package that bundles project references (an internal project and the packages that it
+brings: Antlr4, FileSystemGlobbing and Mono.Cecil) next to a source-only package (Polyfill) and two build tools (a
+SourceLink package and an analyzer); a **Speech.Cli-shaped** package with native onnxruntime and portaudio binaries
+under `runtimes/`; and a library whose nuspec declares a dependency with a transitive dependency of its own. The units
+of the subsystem are verified in their own documents: see *PayloadReader Verification*, *ContentSniffer Verification*,
+*AssetsFile Verification*, *PackageMetadataResolver Verification*, *LicenseResolver Verification*, *DependencyClassifier
+Verification* and *GenerationEngine Verification*.
+
+### Test Environment
+
+N/A - standard test environment. Each test creates its fixture in a unique temporary folder and deletes it at the end;
+no network access is needed. The test that depends on `SOURCE_DATE_EPOCH` sets and restores the environment variable.
+
+### Acceptance Criteria
+
+- All integration tests pass with zero failures.
+- An unbound or invalid input is reported as an `SbomException` with the coded error and nothing is generated.
+- The graph is the union over the bindings, and a nuspec dependency that the graph does not hold is recorded with
+  unknown completeness and a warning.
+- Package metadata, licenses and suppliers come from the package folders, with the documented rules and diagnostics.
+- Every package of the restore graph is recorded and classified by the evidence, and every shipped binary maps to a
+  component.
+- Project references are classified as package dependencies, bundled published components or bundled first-party
+  components, and the subject is never its own dependency or a component with the version 0.0.0.
+- The timestamp follows the documented precedence.
+
+### Test Scenarios
+
+**GenerationSubsystem_ExtraAssetsWithoutTfm_ErrorSbm3002**: A second assets file is bound without target frameworks; the
+generator throws an `SbomException` with SBM3002. This scenario is tested by
+`GenerationSubsystem_ExtraAssetsWithoutTfm_ErrorSbm3002`.
+
+**GenerationSubsystem_BoundTargetMissing_ErrorSbm3002**: The binding names `net8.0`, which the assets file does not
+hold; the generator throws SBM3002. This scenario is tested by `GenerationSubsystem_BoundTargetMissing_ErrorSbm3002`.
+
+**GenerationSubsystem_MissingAssetsFile_ErrorSbm3001**: The binding names an assets file that does not exist; the
+generator throws SBM3001. This scenario is tested by `GenerationSubsystem_MissingAssetsFile_ErrorSbm3001`.
+
+**GenerationSubsystem_MultiTfmAssets_UnionWithTfmProperty**: One assets file is bound to `net8.0` and `net10.0`; the
+graph is the union of both targets, and the component property `sbommark:targetFrameworks` lists the frameworks that use
+each package. This scenario is tested by `GenerationSubsystem_MultiTfmAssets_UnionWithTfmProperty`.
+
+**GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned**: The nuspec declares a dependency that the assets
+file does not hold; the SBOM has a component for it with unknown dependency completeness and the property
+`sbommark:versionRange`, and the diagnostics hold SBM3014. This scenario is tested by
+`GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned`.
+
+**GenerationSubsystem_NuGetOrgPackage_DistributionUrlAndSha512**: A package from nuget.org has the distribution URL of
+the flat container, the SHA-512 of its package file (the base64 of the assets file as hexadecimal) as hash and as
+distribution hash, and its file name. This scenario is tested by
+`GenerationSubsystem_NuGetOrgPackage_DistributionUrlAndSha512`.
+
+**GenerationSubsystem_PrivateFeedPackage_RepositoryUrlQualifierNoDistributionUrl**: A package from another feed has a
+`repository_url` qualifier on its purl and no distribution URL. This scenario is tested by
+`GenerationSubsystem_PrivateFeedPackage_RepositoryUrlQualifierNoDistributionUrl`.
+
+**GenerationSubsystem_OpensourceOrgUrl_ConcludedNotDeclared**: A package whose license URL is on opensource.org gets the
+concluded license `MIT` with the provenance `url-table`, an unresolved declared license, and the information SBM3005.
+This scenario is tested by `GenerationSubsystem_OpensourceOrgUrl_ConcludedNotDeclared`.
+
+**GenerationSubsystem_LicenseFile_TextFromPackageFolder**: A package with a license file gets a `LicenseRef-sbommark-`
+license whose text is that of the file in the package folder. This scenario is tested by
+`GenerationSubsystem_LicenseFile_TextFromPackageFolder`.
+
+**GenerationSubsystem_LicenseFileMissing_WarnsSbm3015**: The license file that the nuspec names is not in the package
+folder; the license is `NOASSERTION` and the diagnostics hold SBM3015. This scenario is tested by
+`GenerationSubsystem_LicenseFileMissing_WarnsSbm3015`.
+
+**GenerationSubsystem_ConcludedLicense_OnlyWithBasis**: A third-party package with a declared license has no concluded
+license by default, and has the declared license as concluded license with the provenance `declared-copy` when
+`ConcludeFromDeclared` is set. This scenario is tested by `GenerationSubsystem_ConcludedLicense_OnlyWithBasis`.
+
+**GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl**: A dependency has its authors as supplier (marked as
+inferred) and a manufacturer with its project URL. This scenario is tested by
+`GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl`.
+
+**GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006**: A subject whose supplier equals its package id gets the
+warning SBM3006. This scenario is tested by `GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006`.
+
+**GenerationSubsystem_PeFile_Executable**: A payload file that starts with `MZ` is classified as executable. This
+scenario is tested by `GenerationSubsystem_PeFile_Executable`.
+
+**GenerationSubsystem_NupkgComponent_ArchiveStructured**: A dependency component and the subject are classified as
+archive and structured, and not executable. This scenario is tested by
+`GenerationSubsystem_NupkgComponent_ArchiveStructured`.
+
+**GenerationSubsystem_ProjectReferencePackages_ClassifiedLikeOthers**: The packages that a bundled project reference
+brings (Antlr4, FileSystemGlobbing and Mono.Cecil) are recorded and classified as shipped like any other package. This
+scenario is tested by `GenerationSubsystem_ProjectReferencePackages_ClassifiedLikeOthers`.
+
+**GenerationSubsystem_Analyzer_BuildScope**: An analyzer package that nothing ships is recorded with the Build scope,
+and the source-only package (Polyfill) is recorded as embedded source with the property `sbommark:linkage`. This
+scenario is tested by `GenerationSubsystem_Analyzer_BuildScope`.
+
+**GenerationSubsystem_DirectVsTransitive_FromGraph**: Direct and transitive dependencies are both recorded, and the
+graph (the edges of the subject) tells them apart. This scenario is tested by
+`GenerationSubsystem_DirectVsTransitive_FromGraph`.
+
+**GenerationSubsystem_BuildDependencies_DefaultIncluded**: By default the build-time and development-only packages are
+in the SBOM. This scenario is tested by `GenerationSubsystem_BuildDependencies_DefaultIncluded`.
+
+**GenerationSubsystem_BuildDependenciesOff_NamesThemInSbm3013**: With `IncludeBuildDependencies` off, the build-only
+packages are not in the SBOM and one SBM3013 diagnostic names them. This scenario is tested by
+`GenerationSubsystem_BuildDependenciesOff_NamesThemInSbm3013`.
+
+**GenerationSubsystem_PackableReference_BuiltVersionNotRange**: A project reference whose id is in the nuspec
+dependencies is a package dependency with the version that was built, not the range of the nuspec. This scenario is
+tested by `GenerationSubsystem_PackableReference_BuiltVersionNotRange`.
+
+**GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty**: A bundled internal project is a first-party
+component with the property `sbommark:provenance=built-from-source`, the release version and no NuGet purl. This
+scenario is tested by `GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty`.
+
+**GenerationSubsystem_SubjectNeverItsOwnDependency**: The subject does not depend on itself and no component has the
+version 0.0.0. This scenario is tested by `GenerationSubsystem_SubjectNeverItsOwnDependency`.
+
+**GenerationSubsystem_UnresolvedVersion_WarnsSbm3017**: A published project that was never given a version is written
+without a version, not as 0.0.0, and the diagnostics hold SBM3017. This scenario is tested by
+`GenerationSubsystem_UnresolvedVersion_WarnsSbm3017`.
+
+**GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent**: Two packages that bundle the same published project
+give that component the same purl and key in both SBOMs. This scenario is tested by
+`GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent`.
+
+**GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent**: Each assembly of the tool package maps to the
+component that contains it or to the subject. This scenario is tested by
+`GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent`.
+
+**GenerationSubsystem_UnattributedDll_WarnsSbm3016**: A binary that no component and no assembly of the project accounts
+for gets the warning SBM3016. This scenario is tested by `GenerationSubsystem_UnattributedDll_WarnsSbm3016`.
+
+**GenerationSubsystem_NativeBinaries_MapToTheirPackages**: In the Speech.Cli-shaped package, the native onnxruntime and
+portaudio binaries (PE and ELF) belong to the packages that contain them. This scenario is tested by
+`GenerationSubsystem_NativeBinaries_MapToTheirPackages`.
+
+**GenerationSubsystem_LicenseFileAndNoticeFile_TextsRecorded**: The license file text and the `NOTICE` text of a
+redistributed package are recorded from the package folder. This scenario is tested by
+`GenerationSubsystem_LicenseFileAndNoticeFile_TextsRecorded`.
+
+**GenerationSubsystem_DeterministicTimestampEpoch_UsedBeforeSourceDateEpoch**: With no caller timestamp, an epoch value
+of `DeterministicTimestamp` is used even when `SOURCE_DATE_EPOCH` is set. This scenario is tested by
+`GenerationSubsystem_DeterministicTimestampEpoch_UsedBeforeSourceDateEpoch`.
+
+**GenerationSubsystem_InvalidTimestamp_ErrorSbm3009**: A timestamp that is not a date is rejected with SBM3009. This
+scenario is tested by `GenerationSubsystem_InvalidTimestamp_ErrorSbm3009`.
+
+**GenerationSubsystem_CreationInfo_AuthorUrlAndContext**: The creation information has the author organization with its
+URL and email, SbomMark as the tool, the build lifecycle and the generation context. This scenario is tested by
+`GenerationSubsystem_CreationInfo_AuthorUrlAndContext`.

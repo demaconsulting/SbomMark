@@ -1,0 +1,32 @@
+---
+# Software Unit Requirements for the LicenseResolver Unit
+#
+# The LicenseResolver class resolves the license of a package from its nuspec.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: LicenseResolver Unit Requirements
+            requirements:
+              - id: SbomMarkCore-LicenseResolver-Rules
+                title: >-
+                  The LicenseResolver class shall declare the license of a valid expression or `licenses.nuget.org` URL,
+                  report an invalid expression, an unknown URL and a missing license as `NOASSERTION` with a warning,
+                  and conclude a license only from a curated URL or on request, recording the basis.
+                justification: |
+                  A concluded license is a determination, so it needs a basis, while a declaration only repeats what the
+                  author wrote (decisions D5 and D23).
+                tests:
+                  - LicenseResolver_Resolve_Rules_DeclaredConcludedAndUnresolved
+
+              - id: SbomMarkCore-LicenseResolver-LicenseRefIdentity
+                title: >-
+                  The LicenseResolver class shall identify the license of a license file by a `LicenseRef-sbommark-`
+                  identifier that depends on the package id and the text of the file.
+                justification: |
+                  Two different license texts must never share an identifier, and the same text must always give the
+                  same identifier (decision D5).
+                tests:
+                  - LicenseResolver_LicenseRefId_DependsOnText

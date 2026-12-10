@@ -20,6 +20,7 @@ N/A - standard test environment.
 - Every line of the validation information table (header, separator, and rows) has the same
   width, including when a name or value is longer than its column minimum.
 - `context.ExitCode` is 0 when all sub-tests pass.
+- The generation, determinism, and report tests run and pass.
 - TRX and JUnit XML result files are created with the correct XML root elements.
 - An unsupported result file extension produces no file and an error message on the context.
 
@@ -77,3 +78,8 @@ with a context whose `ResultsFile` has a `.json` extension (unsupported); no fil
 no exception is thrown, and an error message indicating the unsupported format is written to
 the context. This scenario is tested by
 `Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile`.
+
+**Validation_Run_WithSilentContext_PassesGenerationAndReportTests**: `Validation.Run` is called with a silent
+context and a log file; the log has the `Passed` lines of `SbomMarkTool_GenerateBothFormats`,
+`SbomMarkTool_GenerateDeterminism` and `SbomMarkTool_ReportDependencies`, and `context.ExitCode` is 0. This
+scenario is tested by `Validation_Run_WithSilentContext_PassesGenerationAndReportTests`.

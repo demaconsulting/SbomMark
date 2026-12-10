@@ -110,3 +110,11 @@ is not an option; the captured console output has the help topic index header an
 row for every root topic, no banner, and
 the exit code is 0, confirming the help command is answered before the options are parsed. This
 scenario is tested by `Program_Main_WithHelpVerb_PrintsHelpIndex`.
+
+**Program_Run_WithHelpFlag_ListsCommands**: `Program.Run` is called with a context from `["--help"]`; the usage
+text lists the `generate` and `report` commands, `--msbuild-diagnostics` and the `@<file>` response file syntax. This
+scenario is tested by `Program_Run_WithHelpFlag_ListsCommands`.
+
+**Program_Run_Command_PrintsNoBanner**: `Program.Run` is called with a context from `["report", "missing-sbom.json"]`;
+the command ran and reported `error SBM1001:` on standard error, the exit code is 1, and nothing, no banner either, was
+written to standard output. This scenario is tested by `Program_Run_Command_PrintsNoBanner`.

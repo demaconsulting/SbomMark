@@ -5,7 +5,8 @@ resource-path:
   - docs/verification/sbom-mark-core/api
   - docs/verification/sbom-mark-core/model
   - docs/verification/sbom-mark-core/formats
-  - docs/verification/sbom-mark-msbuild
+  - docs/verification/sbom-mark-core/generation
+  - docs/verification/sbom-mark-core/reporting  - docs/verification/sbom-mark-msbuild
   - docs/verification/sbom-mark-tool
   - docs/verification/sbom-mark-tool/cli
   - docs/verification/sbom-mark-tool/self-test
@@ -23,6 +24,7 @@ input-files:
   - docs/verification/sbom-mark-core/api/sbom-document.md
   - docs/verification/sbom-mark-core/api/component-info.md
   - docs/verification/sbom-mark-core/api/sbom-diagnostic.md
+  - docs/verification/sbom-mark-core/api/sbom-generator.md
   - docs/verification/sbom-mark-core/model.md
   - docs/verification/sbom-mark-core/model/sbom-model.md
   - docs/verification/sbom-mark-core/model/content-hashes.md
@@ -41,6 +43,16 @@ input-files:
   - docs/verification/sbom-mark-core/formats/json-output.md
   - docs/verification/sbom-mark-core/formats/cyclone-dx-json-model.md
   - docs/verification/sbom-mark-core/formats/spdx-json-model.md
+  - docs/verification/sbom-mark-core/generation.md
+  - docs/verification/sbom-mark-core/generation/payload-reader.md
+  - docs/verification/sbom-mark-core/generation/content-sniffer.md
+  - docs/verification/sbom-mark-core/generation/assets-file.md
+  - docs/verification/sbom-mark-core/generation/package-metadata-resolver.md
+  - docs/verification/sbom-mark-core/generation/license-resolver.md
+  - docs/verification/sbom-mark-core/generation/dependency-classifier.md
+  - docs/verification/sbom-mark-core/generation/generation-engine.md
+  - docs/verification/sbom-mark-core/reporting.md
+  - docs/verification/sbom-mark-core/reporting/markdown-reporter.md
   - docs/verification/sbom-mark-msbuild.md
   - docs/verification/sbom-mark-msbuild/sbom-mark-task.md
   - docs/verification/sbom-mark-tool.md
@@ -48,6 +60,9 @@ input-files:
   - docs/verification/sbom-mark-tool/cli.md
   - docs/verification/sbom-mark-tool/cli/context.md
   - docs/verification/sbom-mark-tool/cli/help-command.md
+  - docs/verification/sbom-mark-tool/commands.md
+  - docs/verification/sbom-mark-tool/commands/generate-command.md
+  - docs/verification/sbom-mark-tool/commands/report-command.md
   - docs/verification/sbom-mark-tool/self-test.md
   - docs/verification/sbom-mark-tool/self-test/validation.md
   - docs/verification/sbom-mark-tool/utilities.md

@@ -4,8 +4,9 @@
 # PURPOSE:
 # - Define what the core library (package DemaConsulting.SbomMark) provides to its callers: the SbomMark MSBuild
 #   extension, the SbomMark tool, and other tools that embed the engine
-# - PR 3 state: documents and formats are implemented (load and save of CycloneDX and SPDX through the neutral model);
-#   generation, decoration, packaging, conformance and reporting arrive in later PRs
+# - Current state: documents and formats (load and save of CycloneDX and SPDX through the neutral model), generation of
+#   the SBOM of a NuGet package, and the Markdown dependency report and third-party notices are implemented;
+#   decoration, packaging and conformance arrive in later PRs
 
 sections:
   - title: SbomMarkCore Requirements
@@ -176,8 +177,16 @@ sections:
           - SbomMarkCore-Model-CanonicalOrder
           - SbomMarkCore-Formats-StableBytes
           - SbomMarkCore-SbomIdentity-Loaded
+          - SbomMarkCore-Generation-Timestamp
         tests:
           - SbomMarkCore_Save_SameDocumentTwice_IdenticalBytes
+          - SbomMarkCore_Generate_SameInputs_IdenticalBytes
+          - windows@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
+          - ubuntu@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
+          - macos@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
+          - net481@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
+          - net10.0@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
+          - net11.0@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
           - windows@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
           - ubuntu@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
           - macos@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
@@ -210,6 +219,9 @@ sections:
           - SbomMarkCore_Save_GeneratedPackageModel_IdentityFromArtifactAndPackage
           - SbomMarkCore_Save_DifferentPackageVersion_DifferentIdentity
           - SbomMarkCore_Save_RandomIdentityRequested_DiffersPerSave
+          - SbomMarkCore_Generate_SameIdVersion_SameSerialAndNamespaceUuid
+          - SbomMarkCore_Generate_DifferentVersion_DifferentSerial
+          - SbomMarkCore_Generate_RandomIdentity_DiffersPerRun
 
       - id: SbomMarkCore-System-BsiFields
         title: >-
@@ -225,8 +237,207 @@ sections:
           license basis follows decision D23, see the Design Decisions document).
         children:
           - SbomMarkCore-Model-BsiAttributes
+          - SbomMarkCore-Generation-CreationInfo
         tests:
           - SbomMarkCore_Save_BsiAttributedModel_CycloneDxCarriesBsiFields
+          - SbomMarkCore_Generate_Package_CycloneDxCarriesBsiFields
+
+      # ---- Generation ----
+
+      - id: SbomMarkCore-System-GenerateNupkgSbom
+        title: >-
+          The library shall generate an SBOM that describes a NuGet package from the produced package file, its
+          restore data and the caller options, and shall take the package identity from the package's own `.nuspec`.
+        tags: [system]
+        justification: |
+          This is the core purpose of the library. The produced nuspec is authoritative for `NuspecFile` packs and for
+          versions passed at pack time, which avoids the "SBOM says 1.0.0" defect seen in the fleet (evidence E15 in
+          the research). The rule follows decision D10 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Api-GeneratorInputsAreData
+          - SbomMarkCore-Generation-RestoreGraph
+          - SbomMarkCore-Generation-PackageMetadata
+        tests:
+          - SbomMarkCore_Generate_Package_DescribesSubjectFilesAndDependencies
+          - SbomMarkCore_Generate_PackageVersionFromNuspec_NotProjectVersion
+
+      - id: SbomMarkCore-System-HashPayloadFiles
+        title: The library shall record SHA-1, SHA-256 and SHA-512 hashes for every payload file.
+        tags: [system]
+        justification: |
+          SPDX 2.x requires a SHA-1 on every file, and SHA-256 is the common consumer check. SHA-512 serves BSI, whose
+          SHA-512 requirement concerns the deployable component (satisfied by the BSI field requirement, not by file
+          hashes alone).
+        children:
+          - SbomMarkCore-PayloadReader-Read
+        tests:
+          - SbomMarkCore_Generate_Package_EveryFileHasSha1Sha256Sha512
+
+      - id: SbomMarkCore-System-PayloadScope
+        title: >-
+          The library shall treat as payload every entry of the package except the OPC parts, the signature,
+          `_manifest/**` and directory entries (matched case-insensitively). It shall reject unsafe paths and paths
+          that differ only by case.
+        tags: [system]
+        justification: |
+          The excluded parts are packer bookkeeping, and ambiguous paths extract differently per file system. The
+          rule follows decision D12 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-PayloadReader-Read
+          - SbomMarkCore-PayloadReader-EmptyPayload
+        tests:
+          - SbomMarkCore_Generate_Package_ExcludesOpcPartsAndManifest
+          - SbomMarkCore_Generate_CaseCollidingEntries_Rejected
+
+      - id: SbomMarkCore-System-Offline
+        title: The library shall generate SBOMs without network access.
+        tags: [system]
+        justification: |
+          Builds run in restricted and reproducible environments, and all data needed for the SBOM is available from
+          the package, its restore data and the local package folders.
+        children:
+          - SbomMarkCore-PackageMetadataResolver-Resolve
+        tests:
+          - SbomMarkCore_Generate_NoNetwork_Succeeds
+
+      - id: SbomMarkCore-System-ClassifyDependencies
+        title: >-
+          The library shall record every dependency of the packaged project, direct and transitive, including the
+          packages bundled through project references and the build-time and development-only packages (analyzers,
+          source link, build tools), and shall classify each as shipped or build-only: as runtime when it flows to
+          consumers, is bundled in the payload or is compiled into it, and otherwise as build or development only.
+        tags: [system]
+        justification: |
+          The SBOM must omit nothing, so that consumers can tell shipped from build-only components. `PrivateAssets`
+          controls dependency flow, not shipping: source-only and bundled packages ship (BSI 3.2.7 counts embedded
+          code). Microsoft's tool missed Antlr4, FileSystemGlobbing and Mono.Cecil, which ApiMark 0.6.1 bundled
+          through project references. A shipped component maps to CycloneDX scope required and SPDX DEPENDS_ON, and a
+          build-only component to scope excluded and BUILD_TOOL_OF or DEV_DEPENDENCY_OF. The rule is decision D6, an
+          owner decision (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Generation-Classification
+        tests:
+          - SbomMarkCore_Generate_PrivateSourceOnlyPackage_ListedAsEmbedded
+          - SbomMarkCore_Generate_BundledToolDependency_ContainsMatchedFile
+          - SbomMarkCore_Generate_AnalyzerPackage_ListedAsBuildScope
+          - SbomMarkCore_Generate_ProjectReferenceBundledAssemblies_AllListed
+          - SbomMarkCore_Generate_DirectAndTransitive_BothListed
+
+      - id: SbomMarkCore-System-BuildDependenciesOption
+        title: >-
+          The library shall include the build-time and development-only dependencies in the SBOM by default, and shall
+          leave them out, naming them in an information diagnostic, when the caller turns the option off.
+        tags: [system]
+        justification: |
+          The owner wants all dependencies by default, while some projects want an SBOM of what ships only. The
+          choice is the caller's, in the library options, the MSBuild property and the command line (decision D6).
+        children:
+          - SbomMarkCore-Generation-BuildDependencyOption
+        tests:
+          - SbomMarkCore_Generate_Default_IncludesBuildDependencies
+          - SbomMarkCore_Generate_ExcludeBuildDependencies_OmitsThemAndReportsSbm3013
+
+      - id: SbomMarkCore-System-ProjectReferences
+        title: >-
+          The library shall list a packable project reference that becomes a package dependency as a NuGet dependency
+          component with the version actually built, and a bundled project reference as a contained, shipped component
+          with its dependencies, using the real package identity when the project is published in the same release and
+          a first-party component without a NuGet purl when it is not, and shall give each package a self-contained
+          SBOM in which the same component has the same purl and reference identifier as in the sibling SBOMs.
+        tags: [system]
+        justification: |
+          A repository packs several packages from projects that reference each other, and Microsoft's tool treated
+          these references inconsistently (the ApiMark 0.6.1 finding: missing bundled assemblies, self references and
+          0.0.0 versions). Self-contained SBOMs need no build order, and identical identities let consumers match
+          components across the SBOMs of one release. Cross-links between the SBOMs of one release (BOM-Link and
+          `externalDocumentRef`) are not written yet. The rule is decision D28, an owner decision (see the Design
+          Decisions document).
+        children:
+          - SbomMarkCore-Generation-ProjectReferences
+        tests:
+          - SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion
+          - SbomMarkCore_Generate_BundledPublishedProject_ContainedWithRealPurl
+          - SbomMarkCore_Generate_BundledInternalProject_FirstPartyNoPurl
+          - SbomMarkCore_Generate_SiblingPackages_SameIdentityForSameComponent
+          - SbomMarkCore_Generate_BundledDllWithOtherTfm_RecordsShippedTfm
+          - SbomMarkCore_Generate_NoSelfReferenceAndNoZeroVersion
+
+      - id: SbomMarkCore-System-PayloadAttribution
+        title: >-
+          Every binary that the package ships shall map to an SBOM component: to the dependency component that
+          contains it, or to the subject when it is an assembly of the packaged project, and a binary that is neither
+          shall be reported with a warning.
+        tags: [system]
+        justification: |
+          A shipped assembly that no component accounts for is exactly the Microsoft tool defect that ApiMark 0.6.1
+          exposed, so the mapping is proven for every DLL of a package that bundles assemblies through project
+          references.
+        children:
+          - SbomMarkCore-Generation-PayloadAttribution
+        tests:
+          - SbomMarkCore_Generate_EveryShippedDll_MapsToComponent
+          - SbomMarkCore_Generate_UnattributedBinary_WarnsSbm3016
+
+      - id: SbomMarkCore-System-NtiaMinimumElements
+        title: >-
+          The generated SBOM shall contain the NTIA 2021 minimum elements for every component, including file
+          components (whose supplier and version come from their container). It shall explicitly state known unknowns.
+        tags: [system]
+        justification: |
+          The NTIA "Data Fields" minimum elements and the NTIA practice "Known Unknowns" define what a baseline SBOM
+          contains.
+        children:
+          - SbomMarkCore-Generation-SupplierManufacturer
+          - SbomMarkCore-Generation-CreationInfo
+        tests:
+          - SbomMarkCore_Generate_Package_HasNtiaMinimumElements
+
+      - id: SbomMarkCore-System-Completeness
+        title: >-
+          The library shall state, for each component, whether its dependencies and its contents are complete,
+          incomplete or unknown, and shall distinguish a known-empty dependency set from an unknown one in both
+          formats.
+        tags: [system]
+        justification: |
+          BSI requires the completeness of dependencies to be indicated, and NTIA requires known unknowns. The rule
+          follows decision D20 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Model-Completeness
+        tests:
+          - SbomMarkCore_Generate_LeafPackage_KnownEmptyInBothFormats
+          - SbomMarkCore_Generate_UnmatchedNuspecDependency_UnknownInBothFormats
+
+      - id: SbomMarkCore-System-InputAuthority
+        title: >-
+          The library shall take each fact from its authoritative input (payload and file names from the artifact,
+          identity and declared license from its nuspec, the graph from explicitly bound assets files), and shall warn
+          when the restore graph does not match the packed nuspec's dependencies.
+        tags: [system]
+        justification: |
+          A stale restore or a hand-written nuspec must not produce a confident but wrong graph. The rule follows
+          decision D20 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Generation-AssetsBinding
+          - SbomMarkCore-Generation-NuspecCrossCheck
+        tests:
+          - SbomMarkCore_Generate_StaleAssets_WarnsSbm3014
+          - SbomMarkCore_Generate_UnboundExtraAssets_ErrorSbm3002
+
+      - id: SbomMarkCore-System-ConcludedLicenseBasis
+        title: >-
+          The library shall record a concluded (distribution) license only when it has a basis (a decoration, the
+          curated URL table, first-party authorship, or an explicit caller opt-in that copies the declared license),
+          and shall record that basis with the license.
+        tags: [system]
+        justification: |
+          A concluded license asserts a determination (SPDX 7.13), and an assertion without a basis would mislead
+          auditors. The rule follows decision D23 (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Generation-LicenseResolution
+        tests:
+          - SbomMarkCore_Generate_ThirdPartyDefault_NoConcluded
+          - SbomMarkCore_Generate_ConcludeFromDeclared_ConcludedWithProvenance
+          - SbomMarkCore_Generate_Subject_ConcludedFirstParty
 
       - id: SbomMarkCore-System-ExposeNtiaView
         title: >-
@@ -274,3 +485,46 @@ sections:
           - net481@SbomMarkCore_SaveLoad_Stream_RoundTripsContent
           - net10.0@SbomMarkCore_SaveLoad_Stream_RoundTripsContent
           - net11.0@SbomMarkCore_SaveLoad_Stream_RoundTripsContent
+
+      # ---- Reporting ----
+
+      - id: SbomMarkCore-System-DependencyReport
+        title: >-
+          The library shall render an SBOM as a Markdown dependency report: a table of components with name, version,
+          license, supplier and purl, at a chosen heading depth, with options to group the components, to list only
+          third-party components, to list direct dependencies only (the default) or direct and transitive
+          dependencies, and to list the build-time and development-only components (off by default) in a separate
+          section.
+        tags: [system]
+        justification: |
+          DEMA never hand-maintains dependency lists or versions: OTS design documents, user guides and release notes
+          include the generated report, so a dependency update cannot invalidate them. By default the report lists
+          the direct, shipped dependencies that people chose; the full graph stays one option away and is always in
+          the SBOM. The listing of build-time components is independent of whether the SBOM contains them. The rule
+          is decision D25, an owner decision (see the Design Decisions document).
+        children:
+          - SbomMarkCore-Reporting-DependencyReport
+          - SbomMarkCore-Reporting-ReportOptions
+        tests:
+          - SbomMarkCore_Report_Golden_MatchesExpected
+          - SbomMarkCore_Report_Default_DirectShippedOnly
+          - SbomMarkCore_Report_AllDependencies_ListsTransitive
+          - SbomMarkCore_Report_BuildDependencies_SeparateSection
+
+      - id: SbomMarkCore-System-ThirdPartyNotices
+        title: >-
+          The library shall render third-party notices from an SBOM: the names, licenses and the required notice or
+          license texts of every component that the package redistributes, direct and transitive, without component
+          versions, and referring to the embedded SBOMs for the exact versions.
+        tags: [system]
+        justification: |
+          Apache-2.0 section 4(d) and the MIT notice requirement oblige redistributors to carry the notices. A
+          hand-written notices file with versions was invalidated by the next Dependabot update, while notices
+          generated from the SBOM and without versions stay current. The rule is decision D25, an owner decision (see
+          the Design Decisions document).
+        children:
+          - SbomMarkCore-Reporting-Notices
+          - SbomMarkCore-Generation-NoticeTexts
+        tests:
+          - SbomMarkCore_Notices_Golden_NoVersions
+          - SbomMarkCore_Notices_BundledTransitive_Covered

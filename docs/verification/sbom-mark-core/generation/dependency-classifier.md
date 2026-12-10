@@ -1,0 +1,55 @@
+### DependencyClassifier
+
+#### Verification Approach
+
+`DependencyClassifier` has no unit test class of its own. Its evidence needs a package, package folders with files that
+are byte-identical to payload files, and an assets file with a graph, so the unit is verified through the generator by
+the integration tests of the Generation subsystem in `GenerationSubsystemTests.cs`, with the fixtures of the
+`PackageFixture` helper and the ApiMark.Tool-shaped and Speech.Cli-shaped scenarios. The classifier, the payload reader,
+the assets reader and the engine run together without any test double; the tests inspect the scope, the containment
+edges and the diagnostics of the generated model. The unit requirements link to these subsystem tests.
+
+#### Test Environment
+
+N/A - standard test environment. The fixtures are created in a unique temporary folder and deleted after each test.
+
+#### Acceptance Criteria
+
+- All the listed integration tests pass with zero failures.
+- An analyzer package that nothing ships has the Build scope, and a source-only package is embedded source.
+- The packages that a bundled project reference brings are recorded and classified like any other package, and the
+  native binaries belong to the packages that contain them.
+- Build-only packages are in the SBOM by default and are left out, with SBM3013, when the option is off.
+- A project reference is a package dependency when the nuspec declares it, and an internal bundled project is a
+  first-party component.
+
+#### Test Scenarios
+
+**GenerationSubsystem_Analyzer_BuildScope**: The analyzer package is recorded with the Build scope and the source-only
+package as embedded source. This scenario is tested by `GenerationSubsystem_Analyzer_BuildScope`.
+
+**GenerationSubsystem_ProjectReferencePackages_ClassifiedLikeOthers**: Antlr4, FileSystemGlobbing and Mono.Cecil, which
+the bundled project brings, are recorded and are shipped components that contain their bundled files. This scenario is
+tested by `GenerationSubsystem_ProjectReferencePackages_ClassifiedLikeOthers`.
+
+**GenerationSubsystem_BuildDependencies_DefaultIncluded**: The default run records the build tools. This scenario is
+tested by `GenerationSubsystem_BuildDependencies_DefaultIncluded`.
+
+**GenerationSubsystem_BuildDependenciesOff_NamesThemInSbm3013**: With the option off, the build tools are omitted and
+SBM3013 names them. This scenario is tested by `GenerationSubsystem_BuildDependenciesOff_NamesThemInSbm3013`.
+
+**GenerationSubsystem_NativeBinaries_MapToTheirPackages**: The managed and native binaries of onnxruntime and portaudio
+are assigned to their packages by the byte-identical match. This scenario is tested by
+`GenerationSubsystem_NativeBinaries_MapToTheirPackages`.
+
+**GenerationSubsystem_PackableReference_BuiltVersionNotRange**: A project reference that the nuspec declares is a
+package dependency with the built version. This scenario is tested by
+`GenerationSubsystem_PackableReference_BuiltVersionNotRange`.
+
+**GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty**: A bundled internal project is a first-party
+component with the provenance property. This scenario is tested by
+`GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty`.
+
+**GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent**: Every assembly of the bundled project is
+assigned to it, so that every DLL maps to a component. This scenario is tested by
+`GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent`.

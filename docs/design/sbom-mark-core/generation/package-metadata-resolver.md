@@ -1,0 +1,78 @@
+### PackageMetadataResolver
+
+![Generation Structure](GenerationView.svg)
+
+#### Purpose
+
+`PackageMetadataResolver` reads the metadata of restored packages from the local package folders. Its single
+responsibility is to find the folder of a package, read its nuspec and the source feed it came from, and derive the
+distribution URL and the file name, without network access (decisions D11 and D27).
+
+The unit is in `PackageMetadataResolver.cs`, which also holds the record `PackageMetadata`. The helper `NuspecInfo` (in
+`NuspecInfo.cs`, with the record `NuspecDependency`) belongs to this unit: it parses a nuspec, both for the packages of
+the folders and for the nuspec inside the packaged `.nupkg`.
+
+#### Data Model
+
+**PackageMetadata**: `sealed record` — `Directory` (the package folder), `Nuspec` (the parsed nuspec, or null when it is
+missing or malformed) and `Source` (the feed from `.nupkg.metadata`, or null). `IsNuGetOrg` (derived) is true when the
+source contains `nuget.org`.
+
+**NuspecInfo**: `sealed class` — `Id`, `Version`, `Authors`, `Description`, `Copyright`, `ProjectUrl`, `LicenseType`
+(`expression` or `file`), `License` (the expression or the package-relative file path), `LicenseUrl` (the deprecated
+URL), `RepositoryUrl`, `DevelopmentDependency` and `Dependencies` (a list of `NuspecDependency` with `Id` and `Range`,
+each package id once, over all dependency groups; the first range wins). Empty elements are null.
+
+Both types are immutable after construction. The resolver is stateless and thread-safe.
+
+#### Key Methods
+
+**Resolve**: Resolves the metadata of a package library.
+
+- *Parameters*: `IReadOnlyList<string> packageFolders` — the folders named in the assets file; `AssetsLibrary library`.
+- *Returns*: `PackageMetadata?` — null when no folder holds the package.
+- *Preconditions*: None.
+- *Postconditions*: Nothing is written.
+
+The relative path is the `path` of the library (`id/version`, lowercase), or built from the name and version. The first
+package folder that holds the directory wins. The nuspec is `{id}.nuspec` in the directory, or else the first `*.nuspec`
+in ordinal order; the source is the `source` property of `.nupkg.metadata`. Missing or malformed files give null values.
+
+**DistributionUrl** and **PackageFileName**: Derive
+`https://api.nuget.org/v3-flatcontainer/{id}/{version}/{id}.{version}.nupkg` and `{id}.{version}.nupkg`, with the id and
+the normalized version in lowercase [D27]. The engine uses the URL only for a package from nuget.org; a package from
+another feed gets no distribution URL and a `repository_url` qualifier on its purl.
+
+**ReadFileText**: Reads a text file of a package folder.
+
+- *Parameters*: `string directory`; `string relativePath`.
+- *Returns*: `string?` — the text with LF line endings, or null when the file does not exist or lies outside the folder.
+
+The full path is compared with the folder path, so `..` segments cannot leave the folder.
+
+**ReadNoticeText**: Reads the upstream `NOTICE` file (the first file whose name starts with `NOTICE`, in ordinal order,
+directly in the package folder), trimmed, or null when there is none or it is empty [D25].
+
+**NuspecInfo.Parse**: Parses a nuspec namespace-agnostically (nuspec files exist in several schema versions) with DTD
+processing prohibited and no external resolver.
+
+#### Error Handling
+
+- A package that is not in any folder resolves to null; the engine reports SBM3003 and keeps the package with
+  `NOASSERTION` metadata.
+- A malformed nuspec in a package folder or a malformed `.nupkg.metadata` is treated as missing.
+- `NuspecInfo.Parse` throws `XmlException` for content that is not well-formed XML; the callers catch it.
+- A file path outside the package folder is not read (null), which protects against a license file path from package
+  metadata that is not trusted.
+
+#### Dependencies
+
+- **AssetsFile** — the `AssetsLibrary` record.
+- **PayloadReader** — `ReadText` for the text normalization.
+- **.NET BCL** — `Directory`, `File`, `System.Text.Json` and `System.Xml.Linq`.
+
+#### Callers
+
+- **GenerationEngine** — resolves each package, derives the URL and file name, reads license and notice texts.
+- **PayloadReader** — parses the nuspec of the packaged `.nupkg` with `NuspecInfo.Parse`.
+- **LicenseResolver** — reads the license, license URL and dependencies from a `NuspecInfo`.

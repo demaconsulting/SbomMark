@@ -12,7 +12,18 @@ Model and Formats subsystems; nothing is mocked. Their inputs are:
   dependency graph), `every-field` (every field that the writers emit: every component and file kind, every hash
   algorithm that both validators accept, every license form and provenance, every scope and completeness value) and
   `escaping` (strings with every character class that JSON escaping treats specially). They are wrapped as generated
-  documents by the test support, because the public API has no generation yet.
+  documents by the test support, so that the writers are tested independently of the generator.
+- **The generation fixtures** (`Generation/PackageFixture.cs` and `Generation/GenerationScenarios.cs`): the fixture
+  builds a real `.nupkg`, a package cache (the folders `{id}/{version}` of restored packages) and a
+  `project.assets.json` in a temporary folder, so that the generator runs from files only. The scenarios reproduce an
+  ApiMark.Tool-shaped tool package that bundles project references (an internal project with Antlr4,
+  FileSystemGlobbing and Mono.Cecil, a source-only package and two build tools), a Speech.Cli-shaped package with native
+  onnxruntime and portaudio binaries, and libraries with declared dependencies. The system tests of generation and
+  reporting are in `Generation/GenerationIntegrationTests.cs`.
+- **The generation golden files** (`Fixtures/Reports`): the committed CycloneDX and SPDX bytes of the package generated
+  from the tool scenario (the library version of the creation tool is masked), and the dependency reports (default and
+  full) and the third-party notices of the same package, all compared byte for byte; setting `SBOMMARK_UPDATE_GOLDEN=1`
+  rewrites them, and the changes are then reviewed in the diff.
 - **The foreign fixtures** (`Fixtures/Foreign`): SBOMs written by other tools: a Microsoft SBOM tool SPDX 2.2 manifest,
   an SpdxTool-decorated SPDX document, an annotated SPDX 2.3 document, hand-made CycloneDX 1.4 and 1.5 documents, and
   a dotnet-CycloneDX 1.6 document.
@@ -65,6 +76,12 @@ and checks its target frameworks, its dependencies, its third-party notices, its
 - Each validator log ends with `Summary: N documents checked, 0 failed`, and the negative controls are rejected.
 - The output matches the committed golden files byte for byte on every operating system and target framework, and the
   corpus written by each target framework is byte-identical.
+- The generated SBOM of a package describes its subject, files and dependencies with the NTIA minimum elements and the
+  BSI fields that generation derives, lists every dependency (including those bundled through project references and the
+  build-only ones) with its classification, maps every shipped binary to a component, and is byte-identical for
+  identical inputs and matches its committed golden files on every operating system and target framework.
+- The dependency report and the third-party notices of the tool scenario match their golden files, and the options of
+  the report list what they promise and no more.
 - The package holds `DemaConsulting.SbomMark.dll` under `lib/` for `netstandard2.0`, `net10.0` and `net11.0` and for
   no other target framework, depends only on System.Text.Json and only for `netstandard2.0` (no SBOM format library,
   not on Polyfill), and holds
@@ -202,6 +219,152 @@ and loaded back, and the subject and the number of components come back. This sc
 **SbomMarkCore_Package_Layout**: FileAssert opens the packed `DemaConsulting.SbomMark` package and checks its entries
 and its package manifest against the acceptance criteria above. This scenario is tested by the FileAssert test
 `SbomMarkCore_Package_Layout` in `.fileassert.yaml`.
+
+**SbomMarkCore_Generate_Package_DescribesSubjectFilesAndDependencies**: A package with a declared dependency is
+generated and saved; the document describes the package as the subject with its payload files and its dependencies. This
+scenario is tested by `SbomMarkCore_Generate_Package_DescribesSubjectFilesAndDependencies`.
+
+**SbomMarkCore_Generate_PackageVersionFromNuspec_NotProjectVersion**: The subject has the id and the version of the
+nuspec inside the package, whatever the project version says. This scenario is tested by
+`SbomMarkCore_Generate_PackageVersionFromNuspec_NotProjectVersion`.
+
+**SbomMarkCore_Generate_Package_EveryFileHasSha1Sha256Sha512**: Every payload file of the generated SBOM has SHA-1,
+SHA-256 and SHA-512 hashes. This scenario is tested by `SbomMarkCore_Generate_Package_EveryFileHasSha1Sha256Sha512`.
+
+**SbomMarkCore_Generate_Package_ExcludesOpcPartsAndManifest**: The OPC parts, the signature and the `_manifest/` entries
+of a package are not files of the SBOM, and the nuspec is. This scenario is tested by
+`SbomMarkCore_Generate_Package_ExcludesOpcPartsAndManifest`.
+
+**SbomMarkCore_Generate_CaseCollidingEntries_Rejected**: A package with two entries that differ only by case is
+rejected with SBM3012. This scenario is tested by `SbomMarkCore_Generate_CaseCollidingEntries_Rejected`.
+
+**SbomMarkCore_Generate_NoNetwork_Succeeds**: The library references no `System.Net` assembly, and generation from files
+only succeeds. This scenario is tested by `SbomMarkCore_Generate_NoNetwork_Succeeds`.
+
+**SbomMarkCore_Generate_PrivateSourceOnlyPackage_ListedAsEmbedded**: A source-only package is listed as embedded source
+and as shipped. This scenario is tested by `SbomMarkCore_Generate_PrivateSourceOnlyPackage_ListedAsEmbedded`.
+
+**SbomMarkCore_Generate_BundledToolDependency_ContainsMatchedFile**: A package whose file is byte-identical to a payload
+file of the tool contains that file. This scenario is tested by
+`SbomMarkCore_Generate_BundledToolDependency_ContainsMatchedFile`.
+
+**SbomMarkCore_Generate_AnalyzerPackage_ListedAsBuildScope**: An analyzer package is listed with the Build scope. This
+scenario is tested by `SbomMarkCore_Generate_AnalyzerPackage_ListedAsBuildScope`.
+
+**SbomMarkCore_Generate_ProjectReferenceBundledAssemblies_AllListed**: In the ApiMark.Tool-shaped package, Antlr4,
+FileSystemGlobbing and Mono.Cecil, which the bundled project reference brings, are all listed. This scenario is tested
+by `SbomMarkCore_Generate_ProjectReferenceBundledAssemblies_AllListed`.
+
+**SbomMarkCore_Generate_DirectAndTransitive_BothListed**: A direct and a transitive dependency are both listed, with the
+transitive one reached through the direct one. This scenario is tested by
+`SbomMarkCore_Generate_DirectAndTransitive_BothListed`.
+
+**SbomMarkCore_Generate_Default_IncludesBuildDependencies**: The default run lists the build-time and development-only
+packages. This scenario is tested by `SbomMarkCore_Generate_Default_IncludesBuildDependencies`.
+
+**SbomMarkCore_Generate_ExcludeBuildDependencies_OmitsThemAndReportsSbm3013**: With the option off, they are omitted and
+one SBM3013 information diagnostic names them. This scenario is tested by
+`SbomMarkCore_Generate_ExcludeBuildDependencies_OmitsThemAndReportsSbm3013`.
+
+**SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion**: A packable project reference is a
+NuGet dependency with the version that was built. This scenario is tested by
+`SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion`.
+
+**SbomMarkCore_Generate_BundledPublishedProject_ContainedWithRealPurl**: A bundled project whose id is in
+`PublishedProjects` is contained and has its real `pkg:nuget` purl. This scenario is tested by
+`SbomMarkCore_Generate_BundledPublishedProject_ContainedWithRealPurl`.
+
+**SbomMarkCore_Generate_BundledInternalProject_FirstPartyNoPurl**: A bundled project that is not published is a
+first-party component without a NuGet purl. This scenario is tested by
+`SbomMarkCore_Generate_BundledInternalProject_FirstPartyNoPurl`.
+
+**SbomMarkCore_Generate_SiblingPackages_SameIdentityForSameComponent**: The SBOMs of two sibling packages give the same
+component the same purl and reference identifier in both formats. This scenario is tested by
+`SbomMarkCore_Generate_SiblingPackages_SameIdentityForSameComponent`.
+
+**SbomMarkCore_Generate_BundledDllWithOtherTfm_RecordsShippedTfm**: A bundled assembly of another target framework
+records the framework that ships. This scenario is tested by
+`SbomMarkCore_Generate_BundledDllWithOtherTfm_RecordsShippedTfm`.
+
+**SbomMarkCore_Generate_NoSelfReferenceAndNoZeroVersion**: The subject is not its own dependency and no component has
+the version 0.0.0. This scenario is tested by `SbomMarkCore_Generate_NoSelfReferenceAndNoZeroVersion`.
+
+**SbomMarkCore_Generate_EveryShippedDll_MapsToComponent**: Every DLL of the package that bundles project references is a
+file of a component or of the subject. This scenario is tested by
+`SbomMarkCore_Generate_EveryShippedDll_MapsToComponent`.
+
+**SbomMarkCore_Generate_UnattributedBinary_WarnsSbm3016**: A binary that nothing accounts for gives the warning SBM3016.
+This scenario is tested by `SbomMarkCore_Generate_UnattributedBinary_WarnsSbm3016`.
+
+**SbomMarkCore_Generate_Package_HasNtiaMinimumElements**: Every component of a generated package has a supplier, a name,
+a version and a unique identifier, and the document has the dependency relationships, the author and the timestamp. This
+scenario is tested by `SbomMarkCore_Generate_Package_HasNtiaMinimumElements`.
+
+**SbomMarkCore_Generate_LeafPackage_KnownEmptyInBothFormats**: A package without dependencies is a known-empty
+dependency set, distinct from unknown, in both formats. This scenario is tested by
+`SbomMarkCore_Generate_LeafPackage_KnownEmptyInBothFormats`.
+
+**SbomMarkCore_Generate_UnmatchedNuspecDependency_UnknownInBothFormats**: A nuspec dependency that the restore data
+lacks is an unknown dependency set in both formats. This scenario is tested by
+`SbomMarkCore_Generate_UnmatchedNuspecDependency_UnknownInBothFormats`.
+
+**SbomMarkCore_Generate_StaleAssets_WarnsSbm3014**: An assets file that does not match the nuspec dependencies gives the
+warning SBM3014. This scenario is tested by `SbomMarkCore_Generate_StaleAssets_WarnsSbm3014`.
+
+**SbomMarkCore_Generate_UnboundExtraAssets_ErrorSbm3002**: An extra assets file without a binding to a target framework
+is rejected with SBM3002. This scenario is tested by `SbomMarkCore_Generate_UnboundExtraAssets_ErrorSbm3002`.
+
+**SbomMarkCore_Generate_ThirdPartyDefault_NoConcluded**: A third-party package has no concluded license by default. This
+scenario is tested by `SbomMarkCore_Generate_ThirdPartyDefault_NoConcluded`.
+
+**SbomMarkCore_Generate_ConcludeFromDeclared_ConcludedWithProvenance**: With `ConcludeFromDeclared`, the concluded
+license is the declared one with the provenance `declared-copy`. This scenario is tested by
+`SbomMarkCore_Generate_ConcludeFromDeclared_ConcludedWithProvenance`.
+
+**SbomMarkCore_Generate_Subject_ConcludedFirstParty**: The subject has its declared license as concluded license with
+the provenance `first-party`. This scenario is tested by `SbomMarkCore_Generate_Subject_ConcludedFirstParty`.
+
+**SbomMarkCore_Generate_SameInputs_IdenticalBytes**: Two runs with the same inputs and timestamp give identical bytes in
+both formats. This scenario is tested by `SbomMarkCore_Generate_SameInputs_IdenticalBytes`.
+
+**SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms**: The tool scenario is generated and saved in both formats,
+and the bytes (with the tool version masked) match the committed golden files in `Fixtures/Reports`; the test runs on
+Windows, Linux and macOS and on every target framework. This scenario is tested by
+`SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms`.
+
+**SbomMarkCore_Generate_SameIdVersion_SameSerialAndNamespaceUuid**: Two builds of one package id and version with
+different content give the same serial number and namespace UUID. This scenario is tested by
+`SbomMarkCore_Generate_SameIdVersion_SameSerialAndNamespaceUuid`.
+
+**SbomMarkCore_Generate_DifferentVersion_DifferentSerial**: Two versions of one package give different serial numbers.
+This scenario is tested by `SbomMarkCore_Generate_DifferentVersion_DifferentSerial`.
+
+**SbomMarkCore_Generate_RandomIdentity_DiffersPerRun**: With `RandomIdentity`, two runs give different serial numbers.
+This scenario is tested by `SbomMarkCore_Generate_RandomIdentity_DiffersPerRun`.
+
+**SbomMarkCore_Generate_Package_CycloneDxCarriesBsiFields**: The CycloneDX output of a generated package carries the BSI
+fields that generation derives: the SBOM creator with a URL, the component creator, the file name, the executable,
+archive and structured properties, the SHA-512 of the deployable component with its URL, and the source repository.
+This scenario is tested by `SbomMarkCore_Generate_Package_CycloneDxCarriesBsiFields`.
+
+**SbomMarkCore_Report_Golden_MatchesExpected**: The dependency report of the tool scenario, in its default and its full
+form, matches the committed golden files in `Fixtures/Reports`. This scenario is tested by
+`SbomMarkCore_Report_Golden_MatchesExpected`.
+
+**SbomMarkCore_Report_Default_DirectShippedOnly**: The default report lists the direct, shipped dependencies only. This
+scenario is tested by `SbomMarkCore_Report_Default_DirectShippedOnly`.
+
+**SbomMarkCore_Report_AllDependencies_ListsTransitive**: With `Dependencies` set to `All`, the report also lists the
+transitive dependencies. This scenario is tested by `SbomMarkCore_Report_AllDependencies_ListsTransitive`.
+
+**SbomMarkCore_Report_BuildDependencies_SeparateSection**: With `IncludeBuildDependencies`, the build-time components
+are in a separate section. This scenario is tested by `SbomMarkCore_Report_BuildDependencies_SeparateSection`.
+
+**SbomMarkCore_Notices_Golden_NoVersions**: The third-party notices of the tool scenario match the committed golden file
+and hold no component version. This scenario is tested by `SbomMarkCore_Notices_Golden_NoVersions`.
+
+**SbomMarkCore_Notices_BundledTransitive_Covered**: The notices cover a transitive component that the package bundles.
+This scenario is tested by `SbomMarkCore_Notices_BundledTransitive_Covered`.
 
 **SpdxTools_Corpus_Validated**: `pyspdxtools` validates every exported SPDX document and rejects the negative control
 (a file without a SHA-1); this is independent evidence that the library writes valid SPDX 2.3. This scenario is

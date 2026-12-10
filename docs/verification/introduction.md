@@ -24,6 +24,7 @@ This document covers the verification design for the following software items:
     - **SbomDocument** — loading, read-only view and saving of SBOMs
     - **ComponentInfo** — read-only view of a component
     - **SbomDiagnostic** — coded diagnostics, `SbomException` and the diagnostic catalog
+    - **SbomGenerator** — the generator entry point with its options and result types
   - **Model** subsystem
     - **SbomModel** — neutral SBOM model and its data types
     - **ContentHashes** — content hashes and payload file hashes
@@ -42,6 +43,16 @@ This document covers the verification design for the following software items:
     - **JsonOutput** — deterministic JSON bytes
     - **CycloneDxJsonModel** — SbomMark's own CycloneDX JSON data types
     - **SpdxJsonModel** — SbomMark's own SPDX JSON data types
+  - **Generation** subsystem
+    - **PayloadReader** — payload files, hashes and nuspec of a package
+    - **ContentSniffer** — executable, archive and structured classification from content
+    - **AssetsFile** — restore data reading, with the NuGet version helper
+    - **PackageMetadataResolver** — package folder metadata, with the nuspec parser
+    - **LicenseResolver** — declared and concluded licenses
+    - **DependencyClassifier** — shipping evidence and project reference roles
+    - **GenerationEngine** — the generation pipeline
+  - **Reporting** subsystem
+    - **MarkdownReporter** — dependency report and third-party notices
 - **SbomMarkMsbuild** — system and unit verification:
   - **SbomMarkTask** — MSBuild task run during `dotnet pack`
 - **SbomMarkTool** — system, subsystem, and unit verification:
@@ -49,7 +60,9 @@ This document covers the verification design for the following software items:
   - **Cli** subsystem
     - **Context** — argument parser and I/O owner
     - **HelpCommand** — built-in help command
-  - **SelfTest** subsystem
+  - **Commands** subsystem
+    - **GenerateCommand** — the `generate` command
+    - **ReportCommand** — the `report` command
     - **Validation** — self-validation test runner
   - **Utilities** subsystem
     - **PathHelpers** — safe path combination utilities
@@ -111,9 +124,9 @@ The test folder structure mirrors the source subsystem breakdown:
 ```text
 test/
 ├── DemaConsulting.SbomMark.Tests/                 — SbomMarkCore system, subsystem and unit tests
-│   ├── Api/, Model/, Formats/                     — subsystem and unit tests, one folder per subsystem
+│   ├── Api/, Model/, Formats/, Generation/, Reporting/ — subsystem and unit tests, one folder per subsystem
 │   ├── Corpus/                                    — corpus models and shared test support
-│   └── Fixtures/                                  — foreign, unsupported and golden SBOM files
+│   └── Fixtures/                                  — foreign, unsupported, golden and report SBOM and Markdown files
 ├── DemaConsulting.SbomMark.MSBuild.PackageTests/  — SbomMarkMsbuild package tests (with the Fixtures/ sample projects)
 ├── DemaConsulting.SbomMark.MSBuild.Tests/         — SbomMarkMsbuild unit tests
 ├── DemaConsulting.SbomMark.Tool.Tests/            — SbomMarkTool unit and integration tests

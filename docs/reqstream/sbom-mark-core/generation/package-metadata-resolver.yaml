@@ -1,0 +1,32 @@
+---
+# Software Unit Requirements for the PackageMetadataResolver Unit
+#
+# The PackageMetadataResolver class reads the metadata of restored packages from the local package folders. Its helper
+# NuspecInfo parses a nuspec.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: PackageMetadataResolver Unit Requirements
+            requirements:
+              - id: SbomMarkCore-PackageMetadataResolver-Resolve
+                title: >-
+                  The PackageMetadataResolver class shall read the nuspec and the source feed of a restored package from
+                  the local package folders, shall resolve to nothing when no folder holds the package, and shall derive
+                  the nuget.org distribution URL and the file name of a package.
+                justification: |
+                  The package folders hold the metadata offline, and the distribution URL and file name serve the
+                  BSI TR-03183-2 deployable-component fields (decisions D11 and D27).
+                tests:
+                  - PackageMetadataResolver_Resolve_CachedPackage_ReadsNuspecAndSource
+
+              - id: SbomMarkCore-PackageMetadataResolver-ConfinedFiles
+                title: >-
+                  The PackageMetadataResolver class shall read a file of a package folder only from inside that folder.
+                justification: |
+                  License file paths come from package metadata, which is not trusted, so a path that leaves the
+                  package folder must not read other files.
+                tests:
+                  - PackageMetadataResolver_ReadFileText_PathOutsideFolder_ReturnsNull

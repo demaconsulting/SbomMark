@@ -168,3 +168,55 @@ created and the log file contains the message. This scenario is tested by
 an `InvalidOperationException` whose message starts with `Failed to open log file` is thrown.
 This scenario is tested by
 `Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException`.
+
+**Context_Create_GenerateCommand_ParsesOptions**: `Context.Create` is called with a `generate` command line that
+repeats `--assets` and uses value options, flags, `--silent` and `--msbuild-diagnostics`; the command, every value
+(repeated ones in order), the flags and the global options are exposed. This scenario is tested by
+`Context_Create_GenerateCommand_ParsesOptions`.
+
+**Context_Create_ReportCommand_ParsesInputAndFlags**: a `report` command line with `--depth` before the command and
+`--build-dependencies` as a flag exposes the input as the positional argument, the flags and the depth. This
+scenario is tested by `Context_Create_ReportCommand_ParsesInputAndFlags`.
+
+**Context_Create_UnknownCommand_ThrowsArgumentException**: a word that is not a command throws an
+`ArgumentException` with the message `Unknown command 'deploy'`. This scenario is tested by
+`Context_Create_UnknownCommand_ThrowsArgumentException`.
+
+**Context_Create_CommandOptionOutsideItsCommand_ThrowsArgumentException**: `--nupkg` without a command or with
+`report`, and `--notices` with `generate`, throw `Unsupported argument`. This scenario is tested by
+`Context_Create_CommandOptionOutsideItsCommand_ThrowsArgumentException`.
+
+**Context_Create_CommandOptionWithoutValue_ThrowsArgumentException**: a command option at the end of the arguments,
+or followed by an option of the tool, throws `{option} requires a value`. This scenario is tested by
+`Context_Create_CommandOptionWithoutValue_ThrowsArgumentException`.
+
+**Context_Create_GenerateCommand_PositionalArgument_ThrowsArgumentException**: a word after `generate` throws
+`Unsupported argument`. This scenario is tested by
+`Context_Create_GenerateCommand_PositionalArgument_ThrowsArgumentException`.
+
+**Context_Create_ResponseFile_ExpandsArguments**: a response file with a comment, a blank line, an indented line
+and a value with blanks is expanded in place between other arguments; each line is one trimmed argument. This
+scenario is tested by `Context_Create_ResponseFile_ExpandsArguments`.
+
+**Context_Create_ResponseFile_Nested_ResolvesRelativeToContainingFile**: a response file that names another one by a
+relative path finds it in its own folder. This scenario is tested by
+`Context_Create_ResponseFile_Nested_ResolvesRelativeToContainingFile`.
+
+**Context_Create_ResponseFile_Missing_ThrowsArgumentException**: a missing response file throws an
+`ArgumentException` that names it. This scenario is tested by
+`Context_Create_ResponseFile_Missing_ThrowsArgumentException`.
+
+**Context_Create_ResponseFile_NamesItself_ThrowsArgumentException**: a response file that names itself throws an
+`ArgumentException` about nesting. This scenario is tested by
+`Context_Create_ResponseFile_NamesItself_ThrowsArgumentException`.
+
+**Context_Create_AtSignArguments_LiteralAndBare**: `@@home` is the literal `@home`, and a bare `@` throws an
+`ArgumentException`. This scenario is tested by `Context_Create_AtSignArguments_LiteralAndBare`.
+
+**Context_WriteDiagnostic_Error_WritesErrorLineAndSetsExitCode**: an error diagnostic is written as
+`error SBM1001: ...` and, with `--msbuild-diagnostics`, as `SbomMark : error SBM1001: ...`; the exit code is 1.
+This scenario is tested by `Context_WriteDiagnostic_Error_WritesErrorLineAndSetsExitCode`.
+
+**Context_WriteDiagnostic_Warning_KeepsExitCodeZeroAndHonorsErrorStream**: a warning diagnostic goes to standard
+output, or to standard error on request, and the exit code stays 0. This scenario is tested by
+`Context_WriteDiagnostic_Warning_KeepsExitCodeZeroAndHonorsErrorStream`.

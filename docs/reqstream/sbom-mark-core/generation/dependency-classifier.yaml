@@ -1,0 +1,44 @@
+---
+# Software Unit Requirements for the DependencyClassifier Unit
+#
+# The DependencyClassifier class classifies every dependency of the packaged project from evidence and attributes the
+# payload files to the dependencies that contain them. The unit has no unit test project of its own: its evidence needs
+# a package, package folders and an assets file, so the Generation subsystem tests prove it through the engine.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: DependencyClassifier Unit Requirements
+            requirements:
+              - id: SbomMarkCore-DependencyClassifier-Evidence
+                title: >-
+                  The DependencyClassifier class shall classify a package as shipped when the nuspec declares it, when
+                  a payload file is byte-identical to a file of the package, or when its content files are compiled
+                  in; shall assign each matched payload file to that package; and shall classify every other package
+                  as build-time when it brings build or analyzer assets and as development-only otherwise, leaving
+                  these out and naming them when the caller does not want them.
+                justification: |
+                  `PrivateAssets` controls dependency flow, not shipping, so the payload is the evidence of what ships
+                  (decision D6).
+                tests:
+                  - GenerationSubsystem_Analyzer_BuildScope
+                  - GenerationSubsystem_ProjectReferencePackages_ClassifiedLikeOthers
+                  - GenerationSubsystem_BuildDependencies_DefaultIncluded
+                  - GenerationSubsystem_BuildDependenciesOff_NamesThemInSbm3013
+                  - GenerationSubsystem_NativeBinaries_MapToTheirPackages
+
+              - id: SbomMarkCore-DependencyClassifier-ProjectRoles
+                title: >-
+                  The DependencyClassifier class shall treat a project reference as a package dependency when the
+                  nuspec declares its id, as a bundled component when its assembly is in the payload (with its real
+                  identity when it is published in the same release, else as first-party), and shall not list a project
+                  whose assembly is not in the payload.
+                justification: |
+                  The references between the projects of one repository must give consistent, honest entries in every
+                  package SBOM (decision D28).
+                tests:
+                  - GenerationSubsystem_PackableReference_BuiltVersionNotRange
+                  - GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty
+                  - GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent
