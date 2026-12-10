@@ -1,0 +1,47 @@
+## FileScope
+
+This document describes the integration and usage design for the `FileScope` OTS software item (the NuGet package
+`DemaConsulting.FileScope`, a DEMA Consulting library for safe file access).
+
+### Purpose
+
+FileScope confines the reads of paths that come from untrusted data to a folder (decision D12). SbomMarkCore uses it
+for the files of a restored package folder that the assets file, the nuspec and the package contents name: the package
+folder, the nuspec, the license file, the notice file and the files that are hashed to attribute payload files to a
+package. The lexical check of `PackageMetadataResolver.ConfinedPath` cannot see a symbolic link, a junction or a hard
+link inside the folder that leads outside it; FileScope decides on the file that was opened instead of on the path text.
+
+### Features Used
+
+- **Contained scope**: `Scope.Create` with the `within` link mode, one root (the folder), and `ReadOnly`, so that
+  nothing can be written. A link is followed only when its final target lies under the root.
+- **Reads**: `TryOpenRead`, `TryGetInfo` (to tell a folder from a file) and `TryList` (to find the first `NOTICE` and
+  `*.nuspec` file), all of which return the refusal as a decision instead of throwing.
+- **Refusals**: a link out of the folder, a hard-linked file, a mount crossing, a folder that is not on a local file
+  system (`NetworkRefused`) and a path outside the root.
+
+### Integration Pattern
+
+The core library references `DemaConsulting.FileScope` with a conditional `PackageReference` for `net10.0` and
+`net11.0` only, because the package targets nothing older. The pinned version is a prerelease, so a stable SbomMark
+package cannot ship before FileScope has a stable release (NuGet warning NU5104; see the roadmap). The `netstandard2.0`
+build, and therefore the MSBuild extension, does not reference it and keeps the lexical confinement.
+
+The internal helper `ConfinedFiles` is the only code that calls FileScope, behind `#if NET10_0_OR_GREATER`. It applies
+`ConfinedPath` first, as a pre-check that works on every target, and then reads through a short-lived scope rooted at
+the folder. A refusal, and a root that FileScope cannot use, give the same result as a missing file (null, false or an
+empty list), so the existing diagnostics apply and no new diagnostic code is needed: SBM3003 when the package folder is
+refused, SBM3016 when a payload file cannot be attributed, SBM3015 and SBM3010 when a license cannot be read. No type
+of FileScope appears in the public API of the core library.
+
+The payload of the `.nupkg` is read in memory from the zip archive and is never extracted to disk, so the entry paths
+of decision D12 need no scope; they stay under the lexical rules (SBM3012).
+
+### Known Gaps
+
+- FileScope accepts a root only on a file system that it positively identifies as local. A package cache on a network
+  share, a FUSE file system or the overlay file system of a container is refused, so its packages resolve to nothing
+  (SBM3003). The option `AcceptReducedGuarantees` would accept it but is not used, because it weakens the guarantees of
+  exactly the untrusted case that the scope exists for.
+- FileScope has no read-only link mode of its own; the closest supported combination is the `within` mode with
+  `ReadOnly`, which is what is used.

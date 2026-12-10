@@ -73,7 +73,8 @@ Each payload file is claimed by at most one node, in the order of the node keys.
 - **PayloadReader** — `PayloadContent` and `PayloadEntry`.
 - **ContentSniffer** — `ContentClass.IsBinary` of the payload entries.
 - **AssetsFile** — `AssetsLibrary`.
-- **PackageMetadataResolver** — `PackageMetadata`.
+- **PackageMetadataResolver** — `PackageMetadata`, and `ConfinedFiles` for the confined read of a package file (the
+  file name comes from the untrusted assets file; a refused file is not attributed).
 - **ContentHashes** and **SbomModel** — the hashes and `DependencyScope`.
 - **.NET BCL** — `SHA256`.
 

@@ -192,3 +192,7 @@ One pilot SBOM is also imported into Dependency-Track, and the result recorded.
 - PR 11 waits for the pilots and PR 10.
 - Owner sign-off on the design decisions (see the Design Decisions document) is needed before the contracts they fix
   ship in the beta.
+- **FileScope (owner request, 2026-12-09)**: the core library depends on `DemaConsulting.FileScope` for its `net10.0`
+  and `net11.0` builds (decision D12), pinned to a prerelease. A stable SbomMark core package needs FileScope 0.1.0
+  stable, because a stable package cannot depend on a prerelease one (NuGet warning NU5104). The beta can ship with the
+  prerelease.

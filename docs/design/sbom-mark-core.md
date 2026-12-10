@@ -324,7 +324,9 @@ See the subsystem documents for the detail of each step.
 - **Public API discipline**: only the public API types are public; the API analyzers are active; the API is preview
   until 1.0 [D15].
 - **Security**: untrusted input is the package payload, SBOM files and the decoration file. Package paths are
-  validated (SBM3012), XML DTD processing is prohibited, YAML uses a strict profile without anchors, aliases or tags,
+  validated (SBM3012), the files of a package folder that untrusted paths name are read through a read-only FileScope
+  scope on `net10.0` and `net11.0` (with the lexical check as the pre-check and the `netstandard2.0` fallback) [D12],
+  XML DTD processing is prohibited, YAML uses a strict profile without anchors, aliases or tags,
   and the package is replaced atomically.
 - **Format facts**: SbomMark's own JSON types bound the formats (CycloneDX 1.6 write, SPDX 2.3 write) [D29]. JSON
   members the types do not model are kept in the extension bags and written back by the same-family writer. The readers

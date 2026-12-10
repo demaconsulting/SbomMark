@@ -19,6 +19,8 @@ declare none):
   Conformance license policy (node model)
 - Polyfill (*polyfill.md*) — source-only language support compiled into the core library assembly for
   `netstandard2.0`, so it ships as embedded code
+- FileScope (*filescope.md*) — confined file access for the untrusted paths of package folders, a package dependency of
+  the `net10.0` and `net11.0` builds of the core library (decision D12)
 - HelpCards (*help-cards.md*) — built-in help library, used by `HelpCommand`
 - TestResults (*test-results.md*) — test-results serialization library, used by `Validation`
 
