@@ -1,0 +1,27 @@
+---
+# Software Unit Requirements for the DepsFile Unit
+#
+# The DepsFile class reads a *.deps.json file: the libraries of the selected runtime target, their dependencies and
+# the files that each contributes to the folder.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: DepsFile Unit Requirements
+            requirements:
+              - id: SbomMarkCore-DepsFile-Read
+                title: >-
+                  The DepsFile class shall read the libraries of the runtime target of a deps file, with type, version,
+                  package hash, dependencies and the folder-relative paths of the files that each library contributes
+                  (runtime and native assets in the root, resources in their locale folder, runtime-specific assets at
+                  their path), tolerate comments and trailing commas, use the last target when no runtime target is
+                  named, and return no result for a file that is not a JSON object, without throwing.
+                justification: |
+                  The deps file is data of the folder that is described, so a malformed one must not stop the
+                  generation, and the file attribution depends on where each asset lands in the folder.
+                tests:
+                  - DepsFile_Read_PublishedApp_ReadsLibrariesDependenciesAndFiles
+                  - DepsFile_Read_NoRuntimeTarget_UsesLastTarget
+                  - DepsFile_Read_Malformed_ReturnsNullOrEmpty

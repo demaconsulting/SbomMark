@@ -24,18 +24,15 @@ Local items:
 
 - **SbomMarkCore**: system design of the core library, with its subsystems: Api (the public API and the diagnostic
   catalog), Model (the internal neutral SBOM model), Formats (the CycloneDX and SPDX adapters), Generation (the SBOM
-  generator), Decoration (the decoration engine), Packaging (embedding in and verifying `.nupkg` files), Conformance
-  (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown dependency report and
-  third-party notices). Api, Model, Formats, Generation, Reporting and Decoration are implemented, and so is the
-  embedding unit (`NupkgEmbedder`) of Packaging: their units have unit design documents, and the units that later pull
-  requests add stay described inside the subsystem design. The verify and extract units of Packaging and Conformance
-  are designed and planned: their classes are planned units, described inside the subsystem
-  design until the implementing pull requests give them their own documents. The placeholder unit `SbomMarkLibrary` of
-  the scaffold stays until the core library implementation replaces it.
+  generator), Decoration (the decoration engine), Packaging (embedding in, verifying and extracting from `.nupkg`
+  files), Conformance (the NTIA, CISA and BSI TR-03183-2 checks and the license policy) and Reporting (Markdown
+  dependency report and third-party notices). All of them are implemented: their units have unit design documents, and
+  the units that later pull requests add stay described inside the subsystem design. The placeholder unit
+  `SbomMarkLibrary` of the scaffold stays until the core library implementation replaces it.
 - **SbomMarkMsbuild**: system and unit design of the MSBuild extension: the pack hook, the tasks that write the settings
   and run the bundled tool out of process, and the package layout.
 - **SbomMarkTool**: system, subsystem, and unit design of the command-line tool, including the Commands
-  subsystem (its `generate`, with embedding, and `report` commands; the others are planned).
+  subsystem (its `generate`, `report`, `check`, `verify` and `extract` commands).
 
 OTS items:
 
@@ -163,10 +160,8 @@ OTS items have integration/usage design documentation parallel to system folders
 
 Review-sets: defined in `.reviewmark.yaml`
 
-Subsystems and units that are designed but not yet implemented (the Conformance subsystem and the verify and extract
-units of the Packaging subsystem of
-SbomMarkCore, the planned units of its Api and Model subsystems, and the check, verify and extract commands of the
-Commands subsystem of SbomMarkTool) have design documents now. Their requirements are
+Subsystems and units that are designed but not yet implemented (the planned units of the Api and Model subsystems of
+SbomMarkCore) have design documents now. Their requirements are
 introduced phase by phase, with the
 implementation and the tests that prove them (see the roadmap in `ROADMAP.md`, which lists the requirement groups of
 each pull request); their verification design, source, tests and unit documents arrive in the same pull requests.

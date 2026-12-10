@@ -123,11 +123,17 @@ arrive with generation (PR 5) and the MSBuild integration (PR 6), not with the l
 ### PR 9: `verify`, `extract` and folder generation, then the pilot alpha
 
 - Verifying a package payload against its embedded SBOM, and extracting sidecar SBOMs that carry the package hash.
-- Folder and project generation.
-- Alpha gate: the CI validators and the post-embedding package-consumption tests are green on Windows and Linux, then
-  `0.1.0-alpha.1` is published for the pilots.
+- Folder generation from the `*.deps.json` files of a publish folder (`generate --folder`). Generation from a restored
+  project (`--project`) and the optional BOM-Link and `externalDocumentRef` cross-links of decision D28 are deferred:
+  projects are covered by the MSBuild pack hook, and a link needs the list of sibling SBOMs, which the pilots show.
+- Alpha gate: the CI validators and the post-embedding package-consumption tests are green on Windows and Linux. The
+  repository is ready for `0.1.0-alpha.1`; the first publish of the new package ids to nuget.org needs the owner, so the
+  PR neither tags nor releases.
 - Requirements introduced: folder SBOM generation, sidecar extraction and package verification; the tool `verify` and
   `extract` requirements.
+- Delivered: `NupkgSbom.ReadEmbedded`, `Verify` and `Extract` with the Packaging units `NupkgVerifier` and
+  `NupkgExtractor`, the Generation units `FolderEngine` and `DepsFile` with `SbomGenerationOptions.PayloadDirectory`,
+  the tool commands `verify` and `extract` and `generate --folder`, and the verify and extract self-validation tests.
 
 ---
 

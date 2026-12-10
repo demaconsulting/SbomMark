@@ -22,6 +22,9 @@ test. Windows and Linux differ in how a file is locked; both are exercised in CI
   file.
 - Two embeddings of the same document into copies of one package give identical package bytes.
 - Foreign `_manifest/` entries are kept with one SBM5006 warning; a signed package is refused with SBM5007.
+- A package that was changed, extended and reduced after embedding gives one SBM6002, SBM6003 and SBM6004 finding, and
+  one that was not changed gives none (the verify tests of `PackagingVerifyExtractSubsystemTests.cs`).
+- An extraction leaves the package as it was and gives sidecars that load, save and verify again.
 
 ### Test Scenarios
 
@@ -50,3 +53,15 @@ counts the two foreign entries. This scenario is tested by `PackagingSubsystem_E
 
 **PackagingSubsystem_SignedPackage_ErrorSbm5007**: A package with a `.signature.p7s` entry is refused with SBM5007 and
 is as it was. This scenario is tested by `PackagingSubsystem_SignedPackage_ErrorSbm5007`.
+
+**PackagingSubsystem_Verify_ChangedExtraAndMissingFile_OneFindingEach**: Defined in
+`PackagingVerifyExtractSubsystemTests.cs`. After embedding, the nuspec is replaced, a file is removed and one is added;
+the findings are SBM6002, SBM6003 and SBM6004, each once and each an error. This scenario is tested by
+`PackagingSubsystem_Verify_ChangedExtraAndMissingFile_OneFindingEach`.
+
+**PackagingSubsystem_Verify_EmbeddedTwice_NoFindings**: After a second embedding with the notices, the package still
+verifies. This scenario is tested by `PackagingSubsystem_Verify_EmbeddedTwice_NoFindings`.
+
+**PackagingSubsystem_Extract_Sidecars_PackageUnchangedAndSidecarsRoundTrip**: After an extraction, the package bytes are
+as they were and every sidecar loads and saves to the same bytes. This scenario is tested by
+`PackagingSubsystem_Extract_Sidecars_PackageUnchangedAndSidecarsRoundTrip`.

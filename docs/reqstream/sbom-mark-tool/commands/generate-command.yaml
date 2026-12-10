@@ -26,7 +26,7 @@ sections:
 
               - id: SbomMarkTool-GenerateCommand-InvalidOptions
                 title: >-
-                  The GenerateCommand class shall reject a missing --nupkg and an invalid --format,
+                  The GenerateCommand class shall reject a missing --nupkg and --folder and an invalid --format,
                   --build-dependencies or --assets value with a descriptive error, and report an error diagnostic of
                   the generator with exit code 1 without writing a file.
                 justification: |
@@ -84,3 +84,19 @@ sections:
                   - GenerateCommand_Run_ReportAndNoticesFiles_WritesDocuments
                   - GenerateCommand_Run_ReportFileDefaults_ListsDirectDependenciesOnly
                   - GenerateCommand_Run_ExpectedIdentityDiffers_ReportsWarningSbm5003
+
+              - id: SbomMarkTool-GenerateCommand-Folder
+                title: >-
+                  The GenerateCommand class shall, with --folder, --subject-name and --subject-version, write one SBOM
+                  file per requested format named after the subject and its version, from the SBOM of the folder, and
+                  shall reject --nupkg together with --folder, a missing subject name or version, the options of a
+                  package with a folder (--embed, --embed-notices, --assets, --expected-name, --expected-version and
+                  --published-project) and the options of a folder with a package, and report a folder that does not
+                  exist with exit code 1.
+                justification: |
+                  Publish folders and installer payloads have no package file, and an option that does not apply to the
+                  chosen input must fail loudly instead of being ignored.
+                tests:
+                  - GenerateCommand_Run_Folder_WritesSbomsOfDepsFile
+                  - GenerateCommand_Run_FolderOptionMisuse_Rejected
+                  - GenerateCommand_Run_MissingFolder_ErrorSbm3007

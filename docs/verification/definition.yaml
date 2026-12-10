@@ -56,8 +56,12 @@ input-files:
   - docs/verification/sbom-mark-core/generation/license-resolver.md
   - docs/verification/sbom-mark-core/generation/dependency-classifier.md
   - docs/verification/sbom-mark-core/generation/generation-engine.md
+  - docs/verification/sbom-mark-core/generation/folder-engine.md
+  - docs/verification/sbom-mark-core/generation/deps-file.md
   - docs/verification/sbom-mark-core/packaging.md
   - docs/verification/sbom-mark-core/packaging/nupkg-embedder.md
+  - docs/verification/sbom-mark-core/packaging/nupkg-verifier.md
+  - docs/verification/sbom-mark-core/packaging/nupkg-extractor.md
   - docs/verification/sbom-mark-core/reporting.md
   - docs/verification/sbom-mark-core/reporting/markdown-reporter.md
   - docs/verification/sbom-mark-core/decoration.md
@@ -80,6 +84,8 @@ input-files:
   - docs/verification/sbom-mark-tool/commands/generate-command.md
   - docs/verification/sbom-mark-tool/commands/report-command.md
   - docs/verification/sbom-mark-tool/commands/check-command.md
+  - docs/verification/sbom-mark-tool/commands/verify-command.md
+  - docs/verification/sbom-mark-tool/commands/extract-command.md
   - docs/verification/sbom-mark-tool/self-test.md
   - docs/verification/sbom-mark-tool/self-test/validation.md
   - docs/verification/sbom-mark-tool/utilities.md

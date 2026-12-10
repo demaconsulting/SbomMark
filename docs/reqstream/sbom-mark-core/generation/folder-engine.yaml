@@ -1,0 +1,47 @@
+---
+# Software Unit Requirements for the FolderEngine Unit
+#
+# The FolderEngine class builds the neutral model of a folder of files, such as a publish folder: it hashes the files
+# and takes the components from the deps files of the folder.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: FolderEngine Unit Requirements
+            requirements:
+              - id: SbomMarkCore-FolderEngine-Generate
+                title: >-
+                  The FolderEngine class shall hash every file of the folder with SHA-1, SHA-256 and SHA-512, record the
+                  packages and runtime packs of the deps files as NuGet components with their package hash, the project
+                  references as first-party components without a NuGet purl, and the dependencies between them, contain
+                  each file in the component that contributes it and every other file in the subject, report each
+                  binary that no component contains and that is not an assembly of the folder's own projects, and give
+                  the same document for the same folder and options.
+                justification: |
+                  The folder is the authoritative list of what ships, and the deps files say which packages it came
+                  from (decisions D6 and D28), so every shipped binary maps to a component and the document is
+                  reproducible (decisions D7 and D8).
+                tests:
+                  - FolderEngine_Generate_PublishFolder_ListsDepsJsonPackages
+                  - FolderEngine_Generate_Relationships_FollowDepsGraph
+                  - FolderEngine_Generate_UnclaimedBinary_WarnsSbm3016
+                  - FolderEngine_Generate_Twice_IdenticalDocumentsWithFolderIdentity
+                  - FolderEngine_Generate_SubjectKind_ChosenOrApplication
+
+              - id: SbomMarkCore-FolderEngine-Inputs
+                title: >-
+                  The FolderEngine class shall reject a missing folder, a missing subject name or version, a request
+                  for both a package and a folder, an invalid namespace base or timestamp and an unknown subject kind,
+                  and shall warn about an empty folder, an unreadable deps file, a missing supplier and the license
+                  that a folder cannot declare, and record a folder without a deps file with unknown dependencies.
+                justification: |
+                  A wrong input must fail with its code before any file is read, and what the engine cannot know must
+                  be visible as a warning, not guessed.
+                tests:
+                  - FolderEngine_Generate_BadInput_Rejected
+                  - FolderEngine_Generate_EmptyFolder_WarnsSbm3008
+                  - FolderEngine_Generate_InvalidDepsFile_WarnsSbm3019
+                  - FolderEngine_Generate_NoDepsFile_OnlySubjectWithUnknownDependencies
+                  - FolderEngine_Generate_NoSupplier_WarnsSbm3006AndSbm3010

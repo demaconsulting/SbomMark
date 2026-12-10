@@ -28,7 +28,7 @@ the minimum width of the value column of the information table.
 
 Calls `PrintValidationHeader`, constructs a `TestResults` object named
 `"SbomMark Self-Validation"`, calls `RunVersionTest`, `RunHelpTest`, `RunGenerateTest`,
-`RunDeterminismTest` and `RunReportTest`, prints
+`RunDeterminismTest`, `RunReportTest`, `RunVerifyTest` and `RunExtractTest`, prints
 totals (using `WriteError` if any tests failed), and calls `WriteResultsFile` if
 `context.ResultsFile` is set.
 
@@ -87,6 +87,12 @@ format and subject; the second generates twice with a fixed time stamp and compa
 third generates CycloneDX, writes the dependency report at depth 2 and checks that it starts with a level-2
 heading and names the dependency. A check returns `null` when it passes and the reason otherwise; an exception is
 recorded through `HandleTestException`.
+
+**RunVerifyTest**, **RunExtractTest**: Verify the verification and the extraction (`SbomMarkTool_VerifyPackage` and
+`SbomMarkTool_ExtractSidecars`). Both run `generate --embed` on the fixture package, so that it embeds its SBOMs. The
+first runs `verify`, which must exit with 0, adds an entry to the package and runs `verify` again, which must exit
+with 1. The second runs `extract` into a folder and checks that the CycloneDX file contains the SHA-512 of the package,
+as lowercase hexadecimal text, and that the SPDX file exists.
 
 **WriteResultsFile**: Serializes `testResults` to `context.ResultsFile`.
 

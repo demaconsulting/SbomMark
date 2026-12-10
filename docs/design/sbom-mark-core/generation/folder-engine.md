@@ -1,0 +1,74 @@
+### FolderEngine
+
+![Generation Structure](GenerationView.svg)
+
+#### Purpose
+
+`FolderEngine` builds the neutral model of a folder of files, such as the output of `dotnet publish` or the payload of
+an installer, for which no package file exists. Its single responsibility is the folder as an input: it hashes the
+files, reads the `*.deps.json` files of the folder for the components, and attributes each file to the component that
+contributes it. Everything after the model, such as the decoration, the conformance warnings and the writers, is shared
+with package generation through `SbomGenerator`, which chooses the engine by `SbomGenerationOptions.PayloadDirectory`.
+
+The unit is in `FolderEngine.cs`; the reader of the deps files is *DepsFile*.
+
+#### Data Model
+
+**FolderEngine**: `sealed class`, one instance per run, not thread-safe. It holds the options, the diagnostics, the
+model under construction, the files (path, hashes, content class), the owner component of each claimed file, and the
+names of the folder's own assemblies.
+
+The subject is a component of the kind that the options give (an application by default) with the purl
+`pkg:generic/{name}@{version}` and the artifact type `Folder` of decision D8, so the identity of a folder SBOM never
+equals that of a package with the same name and version. The subject has no file name, and is classified as neither an
+executable nor an archive. The subject has contains-complete content.
+
+#### Key Methods
+
+**Run**: Generates the model.
+
+- *Parameters*: `SbomGenerationOptions options`, with `PayloadDirectory`, `SubjectName` and `SubjectVersion`.
+- *Returns*: the model and the warnings of the run.
+- *Errors*: `SbomException` with SBM3007 (folder missing, name or version missing, or both a package and a folder),
+  SBM3009 (timestamp), SBM3011 (namespace base) or SBM3012 (paths that differ only by case); `ArgumentException` for an
+  unknown subject kind.
+
+The steps are:
+
+1. Validate the inputs and resolve the timestamp with the rules of package generation (decision D7); throw the errors.
+2. Enumerate the files in ordinal order. A link (a symbolic link or a junction) is neither followed nor listed and is
+   reported as SBM3020, so a link cannot lead the generator outside the folder or into a loop. Hash each file with
+   SHA-1, SHA-256 and SHA-512 and classify it from its first bytes, as the payload reader does. An empty folder is
+   SBM3008.
+3. Create the subject. Without a supplier the warning is SBM3006, and the license of a folder, which nothing in it
+   declares, is SBM3010; a decoration states both.
+4. Read each `*.deps.json` file with `DepsFile`; a file that cannot be read is SBM3019. For each library of type
+   `package` or `runtimepack` create a NuGet component with its package SHA-512 as the deployable hash; for each project
+   other than the application of the deps file create a first-party component without a NuGet purl, with the version of
+   the subject and the provenance `built-from-source`, as the project references of decision D28. The library of the
+   application itself, and the libraries of type `reference`, are not components.
+5. Add the dependencies: the subject depends on the libraries that the application entry lists (or, without an
+   application entry, on those that no other library lists) and contains the first-party projects; each library depends
+   on the libraries that it lists. The subject's dependencies are complete when a deps file was read, and unknown
+   otherwise.
+6. Add every file as contained by the component that contributes it (the paths that the deps file gives, relative to the
+   folder of the deps file), else by the subject.
+7. Report each binary that no component contains and that is not an assembly of the folder's own projects (the subject,
+   the application of a deps file and its project libraries) as SBM3016, the rule of decision D6.
+
+#### Interactions
+
+- Calls `DepsFile`, `ContentSniffer`, `ContentHashes`, `NuGetVersion`, `PackageUrl` and `PackageMetadataResolver`
+  (package file names), and shares the timestamp, namespace base and subject kind rules with `GenerationEngine`.
+- Is called by `SbomGenerator.Generate`.
+
+#### Design Decisions
+
+- A deps file records no license, supplier or description, and the engine does not look into the global package folder:
+  the result would depend on the machine. The components keep NOASSERTION, which the conformance warnings show, and a
+  decoration supplies the rest.
+- A component's files are matched by their path in the folder and not by hash: a deps file has the hash of the package,
+  not of the files, and a published folder is flat.
+- A subject name and version are required, because a folder has neither a nuspec nor a version of its own.
+- Links are skipped rather than resolved. The folder is the caller's own, but a publish folder can be a build output
+  that holds links, and following them could list files that do not ship.

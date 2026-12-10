@@ -83,3 +83,8 @@ the context. This scenario is tested by
 context and a log file; the log has the `Passed` lines of `SbomMarkTool_GenerateBothFormats`,
 `SbomMarkTool_GenerateDeterminism` and `SbomMarkTool_ReportDependencies`, and `context.ExitCode` is 0. This
 scenario is tested by `Validation_Run_WithSilentContext_PassesGenerationAndReportTests`.
+
+**Validation_Run_WithSilentContext_PassesVerifyAndExtractTests**: Defined in `ValidationVerifyExtractTests.cs`.
+`Validation.Run` is called with a silent context and a log file; the log has the `Passed` lines of
+`SbomMarkTool_VerifyPackage` and `SbomMarkTool_ExtractSidecars`, and `context.ExitCode` is 0. This scenario is tested
+by `Validation_Run_WithSilentContext_PassesVerifyAndExtractTests`.

@@ -9,13 +9,13 @@ The `Commands` subsystem holds the SBOM commands of the tool: `generate`, `check
 of SbomMarkCore, writes its results and reports the diagnostics that the API returns. A command contains no SBOM logic
 of its own, so the MSBuild extension, the tool and other embedders get the same behavior from one engine. The
 subsystem is implemented from PR 5 to PR 9 (see the roadmap); `generate` (for a `.nupkg`, with embedding), `report`
-and `check` exist.
+`generate` (for a `.nupkg`, with embedding, or for a folder), `report`, `check`, `verify` and `extract` exist.
 
-The subsystem contains three units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5, and the
-embedding and the report files, PR 6), `ReportCommand` (`report`, PR 5) and `CheckCommand` (`check`, PR 8; see
-*CheckCommand Design*), which have their own design files. Planned are `VerifyCommand` (PR 9) and `ExtractCommand`
-(PR 9), and the later stages of `generate` (folder and project in PR 9). Until they are implemented, their design is
-documented here and the units get their own design files in the implementing PRs.
+The subsystem contains five units, `GenerateCommand` (`generate`; the `--nupkg` input with loose files, PR 5, the
+embedding and the report files, PR 6, and the `--folder` input, PR 9), `ReportCommand` (`report`, PR 5),
+`CheckCommand` (`check`, PR 8; see *CheckCommand Design*), `VerifyCommand` (`verify`, PR 9; see *VerifyCommand Design*)
+and `ExtractCommand` (`extract`, PR 9; see *ExtractCommand Design*), which have their own design files. Generation from
+a restored project (`--project`) is later: the MSBuild extension covers projects at pack time.
 
 ### Interfaces
 
@@ -32,9 +32,10 @@ where the severity is `error`, `warning` or `info`. MSBuild logs the first two w
 message. `generate` prints them to standard output, and `report` to standard error, so that its standard output
 holds only the Markdown. A command prints no banner.
 
-**generate**: writes the SBOMs for a `.nupkg`, a folder or a restored project.
+**generate**: writes the SBOMs for a `.nupkg` or a folder.
 
-- *Synopsis*: `sbommark generate (--nupkg <file> | --folder <dir> | --project <csproj>)`, with the options
+- *Synopsis*: `sbommark generate (--nupkg <file> | --folder <dir> --subject-name <name> --subject-version <version>)`,
+  with the options
   `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`,
   `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable),
   `--decoration <file>` with `--variable k=v`
@@ -48,16 +49,21 @@ holds only the Markdown. A command prints no banner.
   `--notices-file` and the options `--report-group`, `--report-dependencies`, `--report-third-party-only`,
   `--report-build-dependencies` and `--notices-depth` in PR 6 (implemented; the global `--depth` is the report depth,
   and `--expected-name` and `--expected-version` carry the legacy identity that is cross-checked, SBM5003),
-  `--decoration` and `--variable` in PR 7 (implemented), `--folder` and `--project` in PR 9. Until a stage is
-  implemented its options are rejected as unsupported arguments.
-- *Output*: `{output}/{package file name without .nupkg}.cdx.json` and `.spdx.json`; the default `--output` is the
+  `--decoration` and `--variable` in PR 7 (implemented), `--folder` with `--subject-name` and `--subject-version` in
+  PR 9 (implemented; the options of a package, `--assets`, `--expected-name`, `--expected-version`,
+  `--published-project`, `--embed` and `--embed-notices`, are rejected with a folder, and the two subject options with a
+  package), `--project` later. Until a stage is implemented its options are rejected as unsupported arguments.
+- *Output*: `{output}/{package file name without .nupkg}.cdx.json` and `.spdx.json` (for a folder,
+  `{subject name}.{subject version}.cdx.json` and `.spdx.json`); the default `--output` is the
   current folder, and with `--embed` there are no sidecar files unless `--output` is given (they are byte copies of the
   embedded SBOMs, written after the embedding succeeded). See *GenerateCommand*.
 
 **extract**: writes the embedded SBOMs of a final, possibly signed, package as standalone files.
 
-- *Synopsis*: `sbommark extract <nupkg> --output <dir> [--format ...] [--checksums]`.
-- *Behavior*: adds the SHA-512 of the package as the distribution hash, as a revision (decision D19).
+- *Synopsis*: `sbommark extract <nupkg> --output <dir> [--format cyclonedx|spdx|all]`.
+- *Behavior*: adds the SHA-512 of the package as the hash of the subject, as a revision (decision D19); the files are
+  named like the package. A requested format that the package does not embed is an error (SBM6001) and nothing is
+  written. See *ExtractCommand*.
 
 **report**: writes Markdown for inclusion in documentation: the dependency report, or the third-party notices
 (decision D25; PR 5).
@@ -72,7 +78,10 @@ holds only the Markdown. A command prints no banner.
 
 **verify**: compares the payload of a package with its embedded SBOM.
 
-- *Synopsis*: `sbommark verify <nupkg> [--sbom <file>]`. Findings carry the codes SBM6001 to SBM6005.
+- *Synopsis*: `sbommark verify <nupkg> [--sbom <file>]`. Findings carry the codes SBM6001 to SBM6005, which are errors
+  and so give exit code 1; they are diagnostics and go to standard error. With `--sbom` the payload is compared with
+  that SBOM file instead of the embedded SBOMs. When nothing differs the command prints that the package matches. See
+  *VerifyCommand*.
 
 **check**: evaluates profiles and policy (PR 8).
 

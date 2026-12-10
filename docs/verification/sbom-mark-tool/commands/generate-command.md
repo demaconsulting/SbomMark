@@ -105,3 +105,14 @@ and not the transitive one. This scenario is tested by
 **GenerateCommand_Run_ExpectedIdentityDiffers_ReportsWarningSbm5003**: a legacy name and version that differ from the
 nuspec give `warning SBM5003:` naming the nuspec version, with exit code 0. This scenario is tested by
 `GenerateCommand_Run_ExpectedIdentityDiffers_ReportsWarningSbm5003`.
+
+**GenerateCommand_Run_Folder_WritesSbomsOfDepsFile**: Defined in `GenerateCommandFolderTests.cs`. `--folder` with a
+subject name and version writes `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`, whose subject and component come
+from the folder and its deps file. This scenario is tested by `GenerateCommand_Run_Folder_WritesSbomsOfDepsFile`.
+
+**GenerateCommand_Run_FolderOptionMisuse_Rejected**: `--nupkg` with `--folder`, no input, a folder without a subject
+version, `--embed` or `--assets` with a folder, and `--subject-name` with a package are each an `ArgumentException` with
+the reason. This scenario is tested by `GenerateCommand_Run_FolderOptionMisuse_Rejected`.
+
+**GenerateCommand_Run_MissingFolder_ErrorSbm3007**: A folder that does not exist gives SBM3007, exit code 1 and no
+output folder. This scenario is tested by `GenerateCommand_Run_MissingFolder_ErrorSbm3007`.

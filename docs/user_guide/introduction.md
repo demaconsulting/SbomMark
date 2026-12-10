@@ -285,7 +285,53 @@ The following command-line options are supported:
 | `--depth <#>` | Set heading depth for markdown output (default: 1) |
 | `--log <file>` | Write output to log file |
 
-The `check` command takes its own options after the command; see [Checking an SBOM](#checking-an-sbom).
+The `check` command takes its own options after the command; see [Checking an SBOM](#checking-an-sbom). The `verify` and
+`extract` commands are described in [Verifying and Extracting](#verifying-and-extracting).
+
+# Verifying and Extracting
+
+`sbommark verify <nupkg>` checks that the SBOMs embedded in a package still describe its files, which is the vendor hash
+list verification that assessors of off-the-shelf software ask for. It compares every payload file of the package (not
+the OPC parts, the signature or `_manifest/**`) with the files that the SBOM lists, by SHA-1, SHA-256 and SHA-512:
+
+```bash
+sbommark verify My.Lib.1.0.0.nupkg
+sbommark verify My.Lib.1.0.0.nupkg --sbom release/My.Lib.1.0.0.cdx.json
+```
+
+Every discrepancy is an error with its code, naming the number of files and up to five of them: `SBM6001` (the package
+embeds no SBOM), `SBM6002` (a hash does not match), `SBM6003` (a file that the SBOM does not list), `SBM6004` (a listed
+file that the package lacks) and `SBM6005` (the embedded CycloneDX and SPDX SBOMs disagree). The exit code is 0 when
+nothing differs and 1 otherwise. With `--sbom` the payload is compared with that SBOM file instead. A signed package
+verifies like any other, and the package is never modified.
+
+`sbommark extract <nupkg> --output <folder>` writes the SBOMs that a package embeds as standalone files, named like the
+package, with the SHA-512 of the package as the hash of the subject. That is the hash of the deployable component that
+an embedded SBOM cannot contain, so extract after signing:
+
+```bash
+dotnet nuget sign My.Lib.1.0.0.nupkg --certificate-path cert.pfx
+sbommark extract My.Lib.1.0.0.nupkg --output release --format all
+```
+
+Each file is a revision of the embedded SBOM: a CycloneDX file keeps its serial number and increments its version, and
+an SPDX file gets a new namespace. A requested format that the package does not embed is an error (`SBM6001`).
+
+# SBOMs of a Folder
+
+`sbommark generate --folder <dir>` describes a folder of files, such as the output of `dotnet publish`, instead of a
+package. The subject needs a name and a version, and the components come from the `*.deps.json` files in the folder:
+
+```bash
+dotnet publish -c Release -o publish
+sbommark generate --folder publish --subject-name MyApp --subject-version 1.2.3 --supplier "My Company" --output sbom
+```
+
+Every file is hashed. The packages and runtime packs of the deps files become NuGet components with their package hash
+and dependencies, the referenced projects become first-party components, and each file is contained by the component
+that contributes it. A binary that no component accounts for is reported (`SBM3016`). A deps file records no license or
+supplier, so add them with `--decoration`. Links in the folder are not followed. The files are named
+`MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`.
 
 # Checking an SBOM
 
@@ -661,6 +707,23 @@ The call replaces only the SbomMark entries (`_manifest/cyclonedx_1.6/manifest.c
 byte for byte, and replaces the package atomically under an exclusive lock: a failure or a cancelled
 `SbomEmbedOptions.CancellationToken` leaves the original package intact. A package that another process holds is
 `SBM5009`, a signed package is `SBM5007`, and foreign `_manifest/` entries are kept with `SBM5006`.
+
+## Reading, Verifying and Extracting
+
+`NupkgSbom.ReadEmbedded` reads the SBOM that a package embeds (the CycloneDX one, else the SPDX one, else another SBOM
+of the `_manifest/` folder), or returns `null`. `NupkgSbom.Verify` checks the payload of the package against the
+embedded SBOMs, or against a document that you pass, and returns the findings `SBM6001` to `SBM6005`; an empty list
+means that the SBOMs describe the package. `NupkgSbom.Extract` writes the embedded SBOMs of a final package as files
+with the SHA-512 of the package:
+
+```csharp
+var findings = NupkgSbom.Verify(package);
+NupkgSbom.Extract(package, "release", [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+```
+
+All three only read the package, so they work on a signed package. To describe a folder instead of a package, set
+`SbomGenerationOptions.PayloadDirectory`, `SubjectName` and `SubjectVersion`; the components come from the `*.deps.json`
+files of the folder.
 
 # Examples
 

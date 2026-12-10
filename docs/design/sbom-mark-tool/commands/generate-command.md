@@ -4,10 +4,10 @@
 
 #### Purpose
 
-`GenerateCommand` implements `sbommark generate`: it writes the CycloneDX and SPDX SBOMs of a `.nupkg` package, or
-embeds them into it, and writes the dependency report and the third-party notices of the package. It is a thin caller of
-`SbomGenerator`, `NupkgSbom` and `SbomDocument` in SbomMarkCore and holds no SBOM logic of its own. The MSBuild
-extension runs this command out of process.
+`GenerateCommand` implements `sbommark generate`: it writes the CycloneDX and SPDX SBOMs of a `.nupkg` package or of a
+folder of files, or embeds them into the package, and writes the dependency report and the third-party notices. It is a
+thin caller of `SbomGenerator`, `NupkgSbom` and `SbomDocument` in SbomMarkCore and holds no SBOM logic of its own. The
+MSBuild extension runs this command out of process.
 
 #### Data Model
 
@@ -15,10 +15,14 @@ extension runs this command out of process.
 
 The command is stateless: a static class with no fields. Its input is the `Context`:
 
-- `--nupkg <file>` (required), `--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>]` (repeatable), `--kind`,
+- `--nupkg <file>` or `--folder <dir>` (exactly one is required), `--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>]`
+  (repeatable), `--kind`,
   `--supplier`, `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>`
   (repeatable), `--timestamp`, `--deterministic-timestamp`, `--namespace-base` (values passed to
-  `SbomGenerationOptions` unchanged);
+  `SbomGenerationOptions` unchanged); with `--folder` the options `--subject-name` and `--subject-version` (both
+  required) name the subject, and the options that describe a package (`--assets`, `--expected-name`,
+  `--expected-version`, `--published-project`, `--embed` and `--embed-notices`) are rejected, as are the two subject
+  options with `--nupkg`, because an option that does not apply must not be ignored silently;
 - `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
@@ -43,7 +47,8 @@ The command is stateless: a static class with no fields. Its input is the `Conte
 - *Returns*: `void`.
 - *Preconditions*: `context` is not null and names the `generate` command.
 - *Postconditions*: One file per requested format is in the output folder, named after the package file without
-  its `.nupkg` extension, with `.cdx.json` or `.spdx.json`; the folder was created when it did not exist. Each
+  its `.nupkg` extension (for a folder: `{subject name}.{subject version}`, with characters that a file name cannot
+  hold replaced by `_`), with `.cdx.json` or `.spdx.json`; the folder was created when it did not exist. Each
   diagnostic of the generator and of the writers was reported through `Context.WriteDiagnostic`, and a line
   `Wrote {path}` was written per file. When the generator throws a `SbomException`, its diagnostics are
   reported through `Context.WriteFailure`, so `Context.ExitCode` is 1, and no file is written.

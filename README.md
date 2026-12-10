@@ -41,6 +41,9 @@ SbomMark provides:
 - 🔁 **Deterministic Output**: The same content gives byte-identical SBOMs on every operating system
 - 🏗️ **SBOMs at Pack Time**: Reference the MSBuild package and `dotnet pack` generates the SBOMs and embeds them in the
   package, with the dependency report and the third-party notices on request
+- 🔎 **Verify and Extract**: `sbommark verify` checks that the embedded SBOMs still describe a package, and
+  `sbommark extract` writes sidecar SBOMs that carry the hash of the final package
+- 📁 **Folders**: `sbommark generate --folder` describes a publish folder from its `deps.json` files
 - 🧭 **Standard Options**: Handles `--version`, `--help`, `--silent`, `--log`, and `--depth` out of the box
 - 💡 **Built-in Help**: `sbommark help` serves help cards with runnable examples
 - 🔍 **Help Search**: Finds topics with `help --search` and prints one example with `--example`

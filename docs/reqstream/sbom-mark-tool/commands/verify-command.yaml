@@ -1,0 +1,35 @@
+---
+# Software Unit Requirements for the VerifyCommand Class
+#
+# The VerifyCommand class is the verify command: it calls the verification of the core library for a package and reports
+# the findings.
+
+sections:
+  - title: SbomMarkTool Requirements
+    sections:
+      - title: Commands Subsystem Requirements
+        sections:
+          - title: VerifyCommand Unit Requirements
+            requirements:
+              - id: SbomMarkTool-VerifyCommand-Verify
+                title: >-
+                  The VerifyCommand class shall verify the payload of a package against its embedded SBOMs, or against
+                  the SBOM file that --sbom names, print each finding with its code and the files concerned, exit with
+                  1 when there is an error finding, and print that the package matches when there is none.
+                justification: |
+                  A release pipeline needs the discrepancies for people and an exit code for the pipeline, and a
+                  verification must never pass with a missing, extra or changed file.
+                tests:
+                  - VerifyCommand_Run_UntouchedPackage_ExitsZero
+                  - VerifyCommand_Run_ModifiedPayload_PrintsEachFindingAndExitsOne
+                  - VerifyCommand_Run_SbomOption_ComparesWithFile
+
+              - id: SbomMarkTool-VerifyCommand-InvalidInput
+                title: >-
+                  The VerifyCommand class shall fail with exit code 1 and the code of the reason when the package is
+                  missing, not a package, without an SBOM, or the SBOM file is missing, and reject a call without
+                  exactly one package.
+                justification: |
+                  A verification that cannot run must never look like a verification that passed.
+                tests:
+                  - VerifyCommand_Run_InvalidInput_ExitsOneWithCode

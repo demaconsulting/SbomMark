@@ -3,8 +3,7 @@
 #
 # PURPOSE:
 # - Define requirements for the SbomMarkTool Commands subsystem
-# - The Commands subsystem holds the SBOM commands; generate, report and check are implemented, and verify and
-#   extract are added with their implementing pull requests
+# - The Commands subsystem holds the SBOM commands: generate, report, check, verify and extract
 # - Subsystem requirements describe the externally visible behavior of each command
 
 sections:
@@ -14,23 +13,25 @@ sections:
         requirements:
           - id: SbomMarkTool-Commands-Generate
             title: >-
-              The Commands subsystem shall write the CycloneDX and SPDX SBOMs of the .nupkg package that the generate
-              command names, in the formats and the folder that the caller chooses, or embed them into the package,
-              with the report and notices files that the caller asks for.
+              The Commands subsystem shall write the CycloneDX and SPDX SBOMs of the .nupkg package or the folder that
+              the generate command names, in the formats and the folder that the caller chooses, or embed them into the
+              package, with the report and notices files that the caller asks for.
             justification: |
               The generate command is the tool-side entry to the engine that the MSBuild extension also uses, so
               every option of the engine must be reachable from the command line, and the MSBuild extension runs the
-              command to embed. Generation from a folder or a restored project is added by a later change.
+              command to embed. Generation from a restored project is added by a later change.
             children:
               - SbomMarkTool-GenerateCommand-Generate
               - SbomMarkTool-GenerateCommand-InvalidOptions
               - SbomMarkTool-GenerateCommand-Decoration
               - SbomMarkTool-GenerateCommand-Embed
               - SbomMarkTool-GenerateCommand-Documents
+              - SbomMarkTool-GenerateCommand-Folder
             tests:
               - CommandsSubsystem_Generate_Nupkg_WritesBothFormats
               - CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule
               - CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures
+              - CommandsSubsystem_Generate_Folder_WritesBothFormats
 
           - id: SbomMarkTool-Commands-Report
             title: >-
@@ -74,3 +75,27 @@ sections:
               - CommandsSubsystem_Check_FailOnWarning_ExitsOne
               - CommandsSubsystem_Check_ProfilesAndPolicy_ReportedTogether
               - CommandsSubsystem_UnknownCommandOrOption_ExitsOne
+
+          - id: SbomMarkTool-Commands-Verify
+            title: >-
+              The Commands subsystem shall report each discrepancy between the payload of a package and its embedded
+              SBOM and fail when there is one.
+            justification: |
+              A verification that can pass despite a missing, extra or changed file would give false assurance.
+            children:
+              - SbomMarkTool-VerifyCommand-Verify
+              - SbomMarkTool-VerifyCommand-InvalidInput
+            tests:
+              - CommandsSubsystem_Verify_ModifiedPayload_ReportsFinding
+
+          - id: SbomMarkTool-Commands-Extract
+            title: >-
+              The Commands subsystem shall write the embedded SBOMs of a package as standalone files with the hash of
+              the package.
+            justification: |
+              Standalone SBOMs with the package hash are produced from the final, possibly signed, package.
+            children:
+              - SbomMarkTool-ExtractCommand-Extract
+              - SbomMarkTool-ExtractCommand-InvalidInput
+            tests:
+              - CommandsSubsystem_Extract_SignedPackage_WritesSidecars

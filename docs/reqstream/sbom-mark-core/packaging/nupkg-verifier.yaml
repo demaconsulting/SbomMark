@@ -1,0 +1,48 @@
+---
+# Software Unit Requirements for the NupkgVerifier Unit
+#
+# The NupkgVerifier class reads the SBOMs that a package embeds and checks the payload of the package against them.
+# The public entry points are NupkgSbom.ReadEmbedded and NupkgSbom.Verify.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Packaging Subsystem Requirements
+        sections:
+          - title: NupkgVerifier Unit Requirements
+            requirements:
+              - id: SbomMarkCore-NupkgVerifier-Compare
+                title: >-
+                  The NupkgVerifier class shall compare the SHA-1, SHA-256 and SHA-512 hashes of every payload file with
+                  the file entries of each embedded SBOM and report one error per kind: SBM6002 for a changed file,
+                  SBM6003 for a file that the SBOM does not list and SBM6004 for a listed file that the package does
+                  not contain, each naming the number of files and up to five of them, and each file once even when
+                  both SBOMs are wrong; and shall report SBM6005 when the embedded CycloneDX and SPDX SBOMs list
+                  different files or hashes.
+                justification: |
+                  A verification that can pass despite a missing, extra or changed file would give false assurance,
+                  and two SBOMs of one package must not contradict each other.
+                tests:
+                  - NupkgVerifier_Verify_UntouchedPackage_NoFindings
+                  - NupkgVerifier_Verify_ChangedFile_ErrorSbm6002NamesFile
+                  - NupkgVerifier_Verify_ChangedFile_ReportedOnceForBothSboms
+                  - NupkgVerifier_Verify_ExtraFile_ErrorSbm6003
+                  - NupkgVerifier_Verify_MissingFile_ErrorSbm6004
+                  - NupkgVerifier_Verify_SbomsDisagree_ErrorSbm6005
+                  - NupkgVerifier_Verify_SignedPackage_NoFindings
+
+              - id: SbomMarkCore-NupkgVerifier-Sources
+                title: >-
+                  The NupkgVerifier class shall read the CycloneDX SBOM, else the SPDX SBOM, else another SBOM of the
+                  manifest folder of a package, report SBM6001 when there is none, verify against an SBOM that the
+                  caller supplies instead, and reject a missing package, a file that is not a zip archive and an
+                  invalid embedded SBOM with the entry that holds it, without changing the package.
+                justification: |
+                  Verification must work on packages that other tools wrote SBOMs into, against sidecar files, and on
+                  signed packages, and a package that cannot be read must never look verified.
+                tests:
+                  - NupkgVerifier_Verify_NoSbom_ErrorSbm6001
+                  - NupkgVerifier_Verify_SuppliedDocument_ComparesPayload
+                  - NupkgVerifier_Verify_BadInput_Rejected
+                  - NupkgVerifier_ReadEmbedded_Package_ReturnsCycloneDx
+                  - NupkgVerifier_ReadEmbedded_ForeignManifestOnly_ReturnsThatSbom

@@ -1,0 +1,47 @@
+### NupkgExtractor
+
+#### Verification Approach
+
+`NupkgExtractor`, reached through its public entry point `NupkgSbom.Extract`, is verified with unit tests in
+`Packaging/NupkgExtractorTests.cs`. The tests embed a generated document into a real `.nupkg` file with `VerifyFixture`,
+extract into a temporary folder and read the sidecars back with `SbomDocument.Load` and `System.Text.Json`. Nothing is
+mocked.
+
+#### Test Environment
+
+N/A - standard test environment. The fixtures are created in a unique temporary folder and deleted after each test.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- Both formats are written under the names of the package into a folder that is created, and the subject of each holds
+  the SHA-512 of the package file.
+- The CycloneDX file has the serial number of the embedded SBOM and version 2, and the SPDX file another namespace.
+- A signed package gives the hash of its signed bytes, and two extractions give identical bytes.
+- A format that is not embedded, a missing package, a missing format list or folder name are rejected and nothing is
+  written.
+
+#### Test Scenarios
+
+**NupkgExtractor_Extract_BothFormats_SidecarsCarryPackageSha512**: The two files exist in a nested folder under their
+names and each subject has the package hash. This scenario is tested by
+`NupkgExtractor_Extract_BothFormats_SidecarsCarryPackageSha512`.
+
+**NupkgExtractor_Extract_Sidecars_AreRevisionsOfEmbeddedSboms**: The CycloneDX serial number is that of the embedded
+SBOM and its version goes from 1 to 2, and the SPDX namespace changes. This scenario is tested by
+`NupkgExtractor_Extract_Sidecars_AreRevisionsOfEmbeddedSboms`.
+
+**NupkgExtractor_Extract_SignedPackage_HashIsOfSignedBytes**: After a signature entry is added, the hash differs from
+the hash of the unsigned package and equals that of the signed one. This scenario is tested by
+`NupkgExtractor_Extract_SignedPackage_HashIsOfSignedBytes`.
+
+**NupkgExtractor_Extract_Twice_IdenticalBytes**: Two extractions give the same bytes in every file. This scenario is
+tested by `NupkgExtractor_Extract_Twice_IdenticalBytes`.
+
+**NupkgExtractor_Extract_FormatNotEmbedded_ErrorSbm6001WritesNothing**: Asking for SPDX from a package that embeds only
+CycloneDX is SBM6001 and no folder is created. This scenario is tested by
+`NupkgExtractor_Extract_FormatNotEmbedded_ErrorSbm6001WritesNothing`.
+
+**NupkgExtractor_Extract_BadInput_Rejected**: A package without SBOMs, a missing package, an empty format list, an empty
+folder name and null arguments are rejected and nothing is written. This scenario is tested by
+`NupkgExtractor_Extract_BadInput_Rejected`.

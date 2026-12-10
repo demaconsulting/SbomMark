@@ -410,6 +410,8 @@ after final signing.
 - **Implementation (PR 8)**: `check` exits 1 when a finding reaches the severity of `--fail-on` (`warning` by default,
   so that any finding fails the gate; `error` fails only on errors), and when the input, a profile name or the policy
   file is invalid. Rule findings are warnings; the license policy's denied and not-allowed licenses are errors.
+  **Implementation (PR 9)**: `verify` exits 1 on any finding, because SBM6001 to SBM6005 are errors, and `extract` exits
+  1 when the package has no SBOM of a requested format.
 
 ### D19. Artifact lifecycle
 
@@ -681,7 +683,10 @@ after final signing.
 - **Same identity everywhere**: the same component has the same purl and `bom-ref` in all sibling SBOMs of a release.
 - **Optional cross-links**: a CycloneDX BOM-Link external reference to a sibling SBOM, and an SPDX
   `externalDocumentRef` only when the checksum can be obtained. The targets are computed from the deterministic serial
-  number and namespace (D8), so there is no build-order dependency between packages.
+  number and namespace (D8), so there is no build-order dependency between packages. **Implementation (PR 9)**: not
+  written yet. The folder generation of PR 9 uses the project reference rules of this decision, but a sibling SBOM
+  cannot be linked from a generation that does not know the siblings; the link needs an option that lists them, which
+  is deferred to the pilots.
 - **Provenance**: first-party components carry the property `sbommark:provenance=built-from-source` (built from source
   in this build), so that they are not mistaken for downloaded components.
 - **Edge cases**:

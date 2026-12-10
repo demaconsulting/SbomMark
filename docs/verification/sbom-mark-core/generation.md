@@ -40,6 +40,8 @@ no network access is needed. The test that depends on `SOURCE_DATE_EPOCH` sets a
 - Project references are classified as package dependencies, bundled published components or bundled first-party
   components, and the subject is never its own dependency or a component with the version 0.0.0.
 - The timestamp follows the documented precedence.
+- The SBOM of a folder lists the packages of its deps files, is written and read back in both formats, and takes a
+  decoration like any other SBOM (the folder tests of `FolderGenerationTests.cs`).
 
 ### Test Scenarios
 
@@ -164,3 +166,11 @@ scenario is tested by `GenerationSubsystem_InvalidTimestamp_ErrorSbm3009`.
 **GenerationSubsystem_CreationInfo_AuthorUrlAndContext**: The creation information has the author organization with its
 URL and email, SbomMark as the tool, the build lifecycle and the generation context. This scenario is tested by
 `GenerationSubsystem_CreationInfo_AuthorUrlAndContext`.
+
+**GenerationSubsystem_Folder_BothFormatsRoundTrip**: The SBOM of the fixture publish folder, which the folder engine
+reads from its deps file, is written in CycloneDX and SPDX and read back; both give the same components and the same
+subject purl. This scenario is tested by `GenerationSubsystem_Folder_BothFormatsRoundTrip`.
+
+**GenerationSubsystem_Folder_DecorationSetsSupplier**: A decoration file that overrides the supplier of a package of the
+deps file is applied to the folder SBOM like to a package SBOM. This scenario is tested by
+`GenerationSubsystem_Folder_DecorationSetsSupplier`.

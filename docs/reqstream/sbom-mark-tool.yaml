@@ -247,12 +247,13 @@ sections:
       - id: SbomMarkTool-System-Generate
         title: >-
           The tool shall write the CycloneDX and SPDX SBOMs of a .nupkg package, using its loose files and its restore
-          data, or embed them into the package, when the generate command is given.
+          data, or embed them into the package, or write the SBOMs of a folder of files, when the generate command is
+          given.
         tags: [system]
         justification: |
           Generation is the core purpose of SbomMark. The command gives build systems other than MSBuild, and people
           without a build, the same engine as the MSBuild extension, which runs the command to embed the SBOMs. The
-          command reads a built package; generating from a folder or a restored project is not part of it yet.
+          command reads a built package or a publish folder; generating from a restored project is not part of it yet.
         children:
           - SbomMarkTool-Commands-Generate
           - SbomMarkTool-Program-Commands
@@ -281,13 +282,15 @@ sections:
       - id: SbomMarkTool-System-SelfValidation
         title: >-
           The self-validation shall cover the generation of both SBOM formats from a small package, the determinism of
-          the generated files and the dependency report, in addition to the version and help output.
+          the generated files, the dependency report, and the verification and extraction of SBOMs, in addition to the
+          version and help output.
         tags: [system]
         justification: |
           Tool qualification evidence must exercise the behavior that the tool is used for, in the environment
           where it runs. The tests build their own small package in a temporary folder, so they need no input files.
         children:
           - SbomMarkTool-Validation-Generation
+          - SbomMarkTool-Validation-VerifyExtract
         tests:
           - SbomMarkTool_Validate_AllTestsPass
 
@@ -327,3 +330,28 @@ sections:
           - SbomMarkTool-Commands-Check
         tests:
           - SbomMarkTool_Check_BsiFailing_ExitsOne
+
+      - id: SbomMarkTool-System-Verify
+        title: >-
+          The tool shall exit with 0 when the payload of a package matches its embedded SBOM and with 1 on any
+          discrepancy when the verify command is given.
+        tags: [system]
+        justification: |
+          A consumer or release pipeline needs a simple check that the package still holds what its SBOM says.
+        children:
+          - SbomMarkTool-Commands-Verify
+        tests:
+          - SbomMarkTool_Verify_Tampered_ExitsOne
+
+      - id: SbomMarkTool-System-Extract
+        title: >-
+          The tool shall write the SBOMs of a final package as standalone files with the package hash when the extract
+          command is given.
+        tags: [system]
+        justification: |
+          BSI wants the hash of the deployable component, which an embedded SBOM cannot contain, and release assets
+          need standalone SBOMs.
+        children:
+          - SbomMarkTool-Commands-Extract
+        tests:
+          - SbomMarkTool_Extract_WritesSidecarsWithArtifactHash

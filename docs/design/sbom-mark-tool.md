@@ -8,7 +8,7 @@ SbomMarkTool is the command-line tool of SbomMark, delivered as the `DemaConsult
 tool package with the command `sbommark`. It is structured as one system containing one top-level unit
 (`Program`) and four subsystems (`Cli`, `Commands`, `SelfTest`, `Utilities`). `Commands` holds the SBOM
 commands (`generate`, `check`, `report`, `verify` and `extract`), each a thin caller of the public API of
-SbomMarkCore; `generate` (for a `.nupkg`) and `report` are implemented, and the others follow in PR 8 and PR 9
+SbomMarkCore; all five (`generate`, `check`, `report`, `verify` and `extract`) are implemented
 (see the roadmap). The tool is also the engine of the MSBuild extension:
 the MSBuild package bundles it and runs it out of process.
 
@@ -49,8 +49,8 @@ subsystem (which also expands response files), dispatches to `Validation` when `
 `GenerateCommand` or `ReportCommand` when the arguments name that command, and returns the exit code from
 `Context`. `Validation` calls `Program.Run` recursively to exercise the tool during self-testing,
 and uses `PathHelpers` to construct safe temporary file paths. `Context`, `Validation` and the commands
-use `PathHelpers` to create the folder of an output file before writing it. Planned, and shown in the
-design of the `Commands` subsystem only, are `CheckCommand`, `VerifyCommand` and `ExtractCommand`.
+use `PathHelpers` to create the folder of an output file before writing it. The commands `generate`, `report`,
+`check`, `verify` and `extract` are units of the `Commands` subsystem.
 
 ## External Interfaces
 
@@ -83,8 +83,8 @@ design of the `Commands` subsystem only, are `CheckCommand`, `VerifyCommand` and
 - *Constraints*: `help` must be the first argument. It is answered before the options are parsed,
   so `--silent` and `--log` do not apply and no banner is printed.
 
-**SBOM Commands**: The SBOM commands, answered by the `Commands` subsystem (`generate` and `report` exist; the others
-are planned for PR 8 and PR 9).
+**SBOM Commands**: The SBOM commands, answered by the `Commands` subsystem (`generate`, `report`, `check`, `verify` and
+`extract`).
 
 - *Type*: CLI.
 - *Role*: Consumer (the host environment or the MSBuild extension invokes them).

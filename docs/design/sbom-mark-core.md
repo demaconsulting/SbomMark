@@ -24,8 +24,9 @@ revision digest). The library also generates the SBOM of a NuGet package (`SbomG
 dependency report and the third-party notices (`SbomDocument.WriteDependencyReport` and `WriteThirdPartyNotices`). Their
 units have unit design documents. The library also checks a document against the NTIA 2021, CISA 2025 draft and BSI
 TR-03183-2 profiles and a license policy (`SbomDocument.Check`, PR 8), and generation reports the aggregated BSI
-conformance findings of the generated SBOM. Packaging, and the planned units of Api, remain the designed
-state described here.
+conformance findings of the generated SBOM. The library also generates the SBOM of a folder of files from its deps files
+(`SbomGenerationOptions.PayloadDirectory`, PR 9), and `NupkgSbom` embeds SBOMs into a package, reads them back, verifies
+the payload against them and extracts them as sidecar files with the package hash (PR 6 and PR 9).
 
 **Implementation state (PR 7)**: the Decoration subsystem is implemented. `SbomDecoration` loads and parses a decoration
 file (schema `sbommark-decoration/1`, strict YAML profile, variables), `SbomDocument.Apply` applies it with the
@@ -42,7 +43,7 @@ implements it.
 
 - **Api** (implemented): the public API surface. `SbomDocument`, `ComponentInfo`, `SbomDiagnostic` (with
   `SbomException`, `SbomSeverity`, `SbomFormat` and the internal diagnostic catalog), `SbomGenerator` (with its
-  options, binding and result types) and `SbomDecoration` are implemented; `NupkgSbom` is planned. See *Api Design*.
+  options, binding and result types), `SbomDecoration` and `NupkgSbom` are implemented. See *Api Design*.
 - **Model** (implemented): the internal neutral SBOM model, content hashes, license expressions with the embedded SPDX
   License List, package URLs, identity, canonical ordering, the extension bag and the revision digest. See *Model
   Design*.
@@ -51,7 +52,7 @@ implements it.
   classification and the generation engine. See *Generation Design*.
 - **Decoration** (implemented): the decoration file reader and the decoration engine, with their unit design documents.
   See *Decoration Design*.
-- **Packaging** (planned): atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging
+- **Packaging** (implemented): atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging
   Design*.
 - **Conformance** (implemented): the rule engine, the NTIA, CISA and BSI profiles, and the license policy; generation
   calls it at the end of the pipeline. See *Conformance Design*.
@@ -142,16 +143,15 @@ Implemented units (each with its own unit design document):
 - **Formats**: FormatDetector, FormatRegistry, CycloneDxWriter, CycloneDxReader, SpdxWriter, SpdxReader, JsonOutput,
   CycloneDxJsonModel and SpdxJsonModel.
 - **Generation**: PayloadReader, ContentSniffer, AssetsFile (planned as AssetsFileReader; with its helper
-  NuGetVersion), PackageMetadataResolver (with its helper NuspecInfo), LicenseResolver, DependencyClassifier and
-  GenerationEngine (with GenerationProperties).
+  NuGetVersion), PackageMetadataResolver (with its helper NuspecInfo), LicenseResolver, DependencyClassifier,
+  GenerationEngine (with GenerationProperties), FolderEngine and DepsFile.
+- **Packaging**: NupkgEmbedder, NupkgVerifier and NupkgExtractor.
 - **Reporting**: MarkdownReporter (with its helpers ReportGraph and StandardLicenseTexts).
 - **SbomMarkLibrary**: the scaffold placeholder unit.
 
 Planned units (described inside their subsystem design):
 
-- **Api**: NupkgSbom.
-- **Packaging**: NupkgEmbedder, NupkgVerifier, NupkgExtractor.
-- **Conformance**: RuleEngine, the NTIA, CISA and BSI profiles, LicensePolicy.
+- **Api**: none; the public types are documented in *Api Design*.
 
 The diagnostic catalog and the aggregation of findings belong to the Api subsystem; the codes that the implemented
 subsystems report are listed in *Api Design*.
@@ -283,7 +283,8 @@ N/A - SbomMarkCore is not safety-classified, and no segregation of items is requ
 
 The main flow is generation; the other flows are variations that reuse the same internal pipeline.
 
-1. **Inputs** [D20]: the artifact (a `.nupkg`; a folder from PR 9), the assets files with their TFM/RID bindings and
+1. **Inputs** [D20]: the artifact (a `.nupkg`, or a folder of files, see *Generation Design*), the assets files with
+   their TFM/RID bindings and
    the caller options. A missing input gives SBM3001 or SBM3007; a missing binding gives SBM3002.
 2. **Payload**: the package entries are enumerated, unsafe paths are rejected, each entry is hashed (SHA-1, SHA-256 and
    SHA-512), its content is classified, and the `.nuspec` is read.
@@ -308,7 +309,7 @@ Other flows:
 - **Load, decorate, save**: Formats reads a file into the model, Decoration applies changes, and Formats writes the
   result with a revision identity [D21].
 - **Verify and extract**: Packaging reads the embedded SBOMs, compares them with the package content, and extracts
-  sidecars.
+  sidecars that carry the SHA-512 of the package.
 - **Check and report**: Conformance evaluates the model and the CycloneDX projection; Reporting renders the Markdown.
 
 See the subsystem documents for the detail of each step.

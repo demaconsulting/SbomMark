@@ -210,3 +210,22 @@ sections:
               - SbomMarkCore-GenerationEngine-Components
             tests:
               - GenerationSubsystem_CreationInfo_AuthorUrlAndContext
+
+          - id: SbomMarkCore-Generation-FolderSbom
+            title: >-
+              The Generation subsystem shall describe a folder of files: hash and classify every file, take the
+              packages, runtime packs and project references from the `*.deps.json` files as
+              components with their package hash and dependency graph, attribute each file to the component that
+              contributes it and the rest to the subject, report binaries that no component contains, and identify the
+              document by the folder identity of decision D8.
+            justification: |
+              A publish folder or an installer payload has no package file, so its SBOM must come from the files and the
+              deps files that the .NET publish writes. The rules follow decisions D6, D8 and D28 (see the Design
+              Decisions document).
+            children:
+              - SbomMarkCore-FolderEngine-Generate
+              - SbomMarkCore-FolderEngine-Inputs
+              - SbomMarkCore-DepsFile-Read
+            tests:
+              - GenerationSubsystem_Folder_BothFormatsRoundTrip
+              - GenerationSubsystem_Folder_DecorationSetsSupplier
