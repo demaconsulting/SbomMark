@@ -50,6 +50,10 @@ words:
   - cyclonedx
   - dogfood
   - dogfooding
+  - msiexec
+  - norestart
+  - targetdir
+  - wixproj
   - Farlane
   - filescope
   - infile
