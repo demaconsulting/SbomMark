@@ -110,7 +110,7 @@ internal sealed class CheckFixtures : IDisposable
     /// </summary>
     /// <param name="name">The file name.</param>
     /// <returns>The full path.</returns>
-    public string WriteSpdxOnlyPackage(string name = "spdxonly.1.0.0.nupkg")
+    public string WriteSpdxOnlyPackage(string name = "package-with-spdx.1.0.0.nupkg")
     {
         var path = Path.Combine(Directory, name);
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
