@@ -34,8 +34,10 @@ model. Each rule cites its clause of the guideline as `BSI TR-03183-2 v2.1.0, {s
 later and an SPDX 2.x document can never conform. For a CycloneDX source before 1.6 the format rule reports the
 version and the other rules are evaluated as for 1.6, which is what the writer produces.
 
-The clause numbers are those of v2.1.0 of 20 August 2025 and are confirmed against published summaries of the
-guideline; the PDF itself could not be downloaded when the profile was written. The interpretations, flagged for the
+> **Clause references to be verified against the official PDF.** The numbers are those of v2.1.0 of 20 August 2025,
+> confirmed only against published summaries of the guideline; the PDF itself could not be downloaded (HTTP 403).
+
+The interpretations, flagged for the
 owner's review, are listed in *Conformance Design*: unknown completeness is flagged (SBM7206); the source URI exists
 when the home page is on a source hosting site (SBM7212); the deployable URI exists for every component with a
 SHA-512 (SBM7213); files are not examined; and the subject of a generated document is exempt from SBM7208 and SBM7213.

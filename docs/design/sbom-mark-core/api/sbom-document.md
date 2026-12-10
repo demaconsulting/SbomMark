@@ -177,9 +177,10 @@ over the model with `RuleEngine.Evaluate`, listing every failing component, and 
 
 #### Error Handling
 
-- `Load` and `Save` throw `ArgumentNullException` for a null path or stream, `Check` for null options; `WriteDependencyReport` and
-  `WriteThirdPartyNotices` throw it for a null writer or options, and `ArgumentOutOfRangeException` for a heading
-  depth outside 1 to 6 (nothing is written). `Apply` throws it for a null decoration.
+- `Load` and `Save` throw `ArgumentNullException` for a null path or stream, `Check` for null options;
+  `WriteDependencyReport` and `WriteThirdPartyNotices` throw it for a null writer or options, and
+  `ArgumentOutOfRangeException` for a heading depth outside 1 to 6 (nothing is written). `Apply` throws it for a null
+  decoration.
 - `Apply` throws `SbomException` with SBM4005, SBM4006 or SBM4009 when the decoration cannot be applied to the document
   (the document is unchanged), and wraps any other exception as SBM9001.
 - `Check` throws `SbomException` with SBM7306 for an unknown profile name and SBM7305 for a policy file that is

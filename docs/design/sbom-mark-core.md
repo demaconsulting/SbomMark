@@ -16,13 +16,15 @@ This document describes the designed state of the system. The design decisions b
 Decisions document (decisions are cited as [D1] to [D27]). The delivery order is in the roadmap; the PR numbers used
 below (for example PR 5) refer to that roadmap.
 
-**Implementation state (PR 8)**: the Api, Model, Formats, Generation, Conformance and Reporting subsystems are implemented, so the
-library loads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, exposes the read-only view, and saves CycloneDX 1.6 and
-SPDX 2.3 natively from the neutral model. A document that is saved in its own format family keeps the data that the
-model does not represent (the extension bag), and a revised document gets a revision identity (the revision digest).
-The library also generates the SBOM of a NuGet package (`SbomGenerator`) and renders the Markdown dependency report
-and the third-party notices (`SbomDocument.WriteDependencyReport` and `WriteThirdPartyNotices`). Their units have
-unit design documents. The library also checks a document against the NTIA 2021, CISA 2025 draft and BSI TR-03183-2 profiles and a license policy (`SbomDocument.Check`, PR 8), and generation reports the aggregated BSI conformance findings of the generated SBOM. Packaging, and the planned units of Api, remain the designed
+**Implementation state (PR 8)**: the Api, Model, Formats, Generation, Conformance and Reporting subsystems are
+implemented, so the library loads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, exposes the read-only view, and saves
+CycloneDX 1.6 and SPDX 2.3 natively from the neutral model. A document that is saved in its own format family keeps the
+data that the model does not represent (the extension bag), and a revised document gets a revision identity (the
+revision digest). The library also generates the SBOM of a NuGet package (`SbomGenerator`) and renders the Markdown
+dependency report and the third-party notices (`SbomDocument.WriteDependencyReport` and `WriteThirdPartyNotices`). Their
+units have unit design documents. The library also checks a document against the NTIA 2021, CISA 2025 draft and BSI
+TR-03183-2 profiles and a license policy (`SbomDocument.Check`, PR 8), and generation reports the aggregated BSI
+conformance findings of the generated SBOM. Packaging, and the planned units of Api, remain the designed
 state described here.
 
 **Implementation state (PR 7)**: the Decoration subsystem is implemented. `SbomDecoration` loads and parses a decoration
@@ -51,7 +53,8 @@ implements it.
   See *Decoration Design*.
 - **Packaging** (planned): atomic embedding, verification and extraction of SBOMs in `.nupkg` files. See *Packaging
   Design*.
-- **Conformance** (implemented): the rule engine, the NTIA, CISA and BSI profiles, and the license policy; generation calls it at the end of the pipeline. See *Conformance Design*.
+- **Conformance** (implemented): the rule engine, the NTIA, CISA and BSI profiles, and the license policy; generation
+  calls it at the end of the pipeline. See *Conformance Design*.
 - **Reporting** (implemented): the Markdown dependency report and the third-party notices. See *Reporting Design*.
 - **SbomMarkLibrary** (placeholder unit): the scaffold type that reports the library version. It stays a top-level unit
   of the system until the core library PR replaces it. See *SbomMarkLibrary Design*.

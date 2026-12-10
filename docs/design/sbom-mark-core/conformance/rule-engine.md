@@ -74,4 +74,5 @@ Null arguments throw `ArgumentNullException`. The engine does not catch exceptio
 
 - **SbomDocument** — `Check` calls `NormalizeProfiles` and `Evaluate`.
 - **LicensePolicy** — calls `Aggregate` for its findings.
-- **Generation** (planned) — calls `EvaluateForGeneration` at the end of the pipeline.
+- **SbomGenerator** — calls `EvaluateForGeneration` once the generated model is complete, and returns the warnings with
+  the diagnostics of the generation.

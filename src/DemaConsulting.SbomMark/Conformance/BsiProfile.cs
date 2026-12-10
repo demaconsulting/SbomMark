@@ -42,7 +42,8 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         5.2.1 (data fields of the SBOM), 5.2.2 (required data fields of each component) and 5.2.4 (additional data
 ///         fields of each component, required if they exist). The wording of the guideline itself could not be fetched
 ///         while this profile was written (the publisher refused the download), so the numbers are confirmed against
-///         published summaries of v2.1.0 and should be re-checked against the PDF.
+///         published summaries of v2.1.0 only. CLAUSE REFERENCES TO BE VERIFIED AGAINST THE OFFICIAL PDF (retried with
+///         several addresses; the publisher still answers 403).
 ///     </para>
 ///     <para>
 ///         Interpretations, flagged for the owner: (1) the guideline asks whether a dependency list is complete to be
@@ -58,6 +59,9 @@ namespace DemaConsulting.SbomMark.Conformance;
 /// </remarks>
 internal static class BsiProfile
 {
+    // CLAUSE REFERENCES TO BE VERIFIED against the official BSI TR-03183-2 v2.1.0 PDF (see the remarks above): the
+    // constants below and the clause of every rule are confirmed only against published summaries.
+
     /// <summary>
     ///     The clause of the data fields of the SBOM itself.
     /// </summary>

@@ -157,6 +157,30 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate prints the aggregated BSI conformance findings as warnings, one line per failed rule, and
+    ///     that --conformance none prints none.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+
+        // Act: generate with the default profile, and with none
+        var exitCode = InProcessTool.Run(out var stdout, out _, fixture.GenerateArguments(folder.Combine("out")));
+        InProcessTool.Run(out var quiet, out _, fixture.GenerateArguments(folder.Combine("out-none"), "--conformance", "none"));
+
+        // Assert: warnings with the SBM72xx codes and their clauses, each code once, and none with the option
+        Assert.Equal(0, exitCode);
+        var lines = stdout.Split('\n').Where(l => l.StartsWith("warning SBM72", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(lines);
+        Assert.Contains(lines, l => l.Contains("[BSI TR-03183-2 v2.1.0", StringComparison.Ordinal));
+        Assert.Equal(lines.Count, lines.Select(l => l.Substring(0, 19)).Distinct(StringComparer.Ordinal).Count());
+        Assert.DoesNotContain("SBM72", quiet, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that an unknown command is an error with exit code 1.
     /// </summary>
     [Fact]

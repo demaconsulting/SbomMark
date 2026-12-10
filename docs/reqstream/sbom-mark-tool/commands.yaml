@@ -26,6 +26,7 @@ sections:
               - SbomMarkTool-GenerateCommand-Decoration
             tests:
               - CommandsSubsystem_Generate_Nupkg_WritesBothFormats
+              - CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule
 
           - id: SbomMarkTool-Commands-Report
             title: >-

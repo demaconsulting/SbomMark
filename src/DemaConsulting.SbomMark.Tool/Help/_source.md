@@ -10,5 +10,5 @@ the dependency report or the third-party notices of an SBOM as Markdown, and `ch
 conformance profiles and a license policy. The tool also offers the standard options,
 self-validation for regulated projects, and this built-in help.
 
-Operations that are not commands are options. The commands are `{{tool}} generate`, `{{tool}} report`, `{{tool}} check`, and
-`{{tool}} help`, which must be the first argument and takes topic names, such as `{{tool}} help command-line`.
+Operations that are not commands are options. The commands are `{{tool}} generate`, `{{tool}} report`, `{{tool}} check`,
+and `{{tool}} help`, which must be the first argument and takes topic names, such as `{{tool}} help command-line`.

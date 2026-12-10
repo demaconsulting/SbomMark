@@ -3,11 +3,12 @@
 ### Verification Approach
 
 The `Commands` subsystem is verified by integration tests defined in `CommandsSubsystemTests.cs`. Each test runs
-`Program.Main` in the test process with the console output captured, so the arguments go through `Context.Create`
-and `Program.Run` to `GenerateCommand`, `ReportCommand` and `CheckCommand`, the real SbomMarkCore library (the check command runs on sample SBOM files that `CheckFixtures` writes) and the file system; no
-mocking is applied at any level. The tests build a small package fixture (a `.nupkg` with a nuspec and an assembly,
-a `project.assets.json` with a direct and a transitive dependency, and the package folders of both) in a temporary
-folder, so no input file needs to be maintained.
+`Program.Main` in the test process with the console output captured, so the arguments go through `Context.Create` and
+`Program.Run` to `GenerateCommand`, `ReportCommand` and `CheckCommand`, the real SbomMarkCore library (the check command
+runs on sample SBOM files that `CheckFixtures` writes) and the file system; no mocking is applied at any level. The
+tests build a small package fixture (a `.nupkg` with a nuspec and an assembly, a `project.assets.json` with a direct and
+a transitive dependency, and the package folders of both) in a temporary folder, so no input file needs to be
+maintained.
 
 ### Test Environment
 
@@ -36,6 +37,11 @@ output folder holds `Fixture.Lib.1.0.0.cdx.json` and `Fixture.Lib.1.0.0.spdx.jso
 documents whose subject is `Fixture.Lib`. This scenario is tested by
 `CommandsSubsystem_Generate_Nupkg_WritesBothFormats`.
 
+**CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule**: `generate` is run on the fixture package with the
+default profile and with `--conformance none`; the first prints `warning SBM72xx` lines with the BSI clause, one per
+rule, and the second prints none. This scenario is tested by
+`CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule`.
+
 **CommandsSubsystem_Report_Depth_OffsetsHeadings**: `report` is run on the generated SBOM at depth 1 and at depth 3;
 the first starts with a level-1 heading, the second with a level-3 heading, and every heading of the second is the
 heading of the first two levels deeper. This scenario is tested by `CommandsSubsystem_Report_Depth_OffsetsHeadings`.
@@ -57,7 +63,6 @@ option as `warning SBM3010: ...`, without the origin. This scenario is tested by
 **CommandsSubsystem_UnknownCommand_Provided_ReturnsError**: the word `deploy` is given as a command; standard
 error has `Error: Unknown command 'deploy'` and the exit code is 1. This scenario is tested by
 `CommandsSubsystem_UnknownCommand_Provided_ReturnsError`.
-
 
 **CommandsSubsystem_Check_FailOnWarning_ExitsOne**: A deficient SBOM, whose findings are warnings, is checked with
 `--fail-on warning` and with `--fail-on error`; the first exits with 1, the second with 0, and the printed findings are

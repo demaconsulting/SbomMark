@@ -39,6 +39,11 @@ internal static class GenerateCommand
     internal const string Name = "generate";
 
     /// <summary>
+    ///     The characters that separate several conformance profile names in one <c>--conformance</c> value.
+    /// </summary>
+    private static readonly char[] ProfileSeparators = [';', ','];
+
+    /// <summary>
     ///     Runs the command.
     /// </summary>
     /// <param name="context">The context that holds the options and receives the output.</param>
@@ -87,7 +92,8 @@ internal static class GenerateCommand
             DeterministicTimestamp = context.GetOption("--deterministic-timestamp"),
             NamespaceBase = context.GetOption("--namespace-base"),
             RandomIdentity = context.HasFlag("--random-identity"),
-            Decoration = decoration
+            Decoration = decoration,
+            ConformanceProfiles = ParseConformance(context.GetOption("--conformance"))
         };
         var outputFolder = context.GetOption("--output") ?? ".";
 
@@ -169,6 +175,24 @@ internal static class GenerateCommand
             "spdx" => [SbomFormat.Spdx],
             _ => throw new ArgumentException($"--format must be cyclonedx, spdx or all, not '{value}'")
         };
+
+    /// <summary>
+    ///     Parses the value of <c>--conformance</c>: profile names separated by <c>;</c> or <c>,</c>, or <c>none</c>.
+    /// </summary>
+    /// <param name="value">The value, or null for the default profile <c>bsi-tr-03183-2</c>.</param>
+    /// <returns>The profile names; empty for <c>none</c>.</returns>
+    private static string[] ParseConformance(string? value)
+    {
+        if (value == null)
+        {
+            return ["bsi-tr-03183-2"];
+        }
+
+        // A blank name is kept, so that the library rejects it instead of silently checking nothing
+        return value.Trim().Equals("none", StringComparison.OrdinalIgnoreCase)
+            ? []
+            : [.. value.Split(ProfileSeparators).Select(name => name.Trim())];
+    }
 
     /// <summary>
     ///     Parses the value of <c>--build-dependencies</c>.

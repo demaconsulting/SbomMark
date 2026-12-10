@@ -522,7 +522,8 @@ after final signing.
   completeness of SBM7206, the "if it exists" tests of SBM7212 and SBM7213, files not examined, and the subject of a
   generated document exempt from SBM7208 and SBM7213). The clause numbers (4, 3.1, 5.2.1, 5.2.2 and 5.2.4) come from
   published summaries of v2.1.0, because the publisher refused the download of the PDF, and are to be re-checked against
-  it. The generation-time call is implemented and is wired in with the Generation PR.
+  it. The generation-time call runs in `SbomGenerator.Generate`, and its warnings are in the generation result;
+  surfacing them as MSBuild warnings is the MSBuild PR.
 
 ### D23. Concluded (distribution) license
 

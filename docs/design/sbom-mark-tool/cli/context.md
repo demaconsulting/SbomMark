@@ -101,17 +101,18 @@ generated documents.
 - *Parameters*: `SbomDiagnostic diagnostic`; `bool useErrorStream` — write a warning or information line to
   standard error.
 - *Returns*: `void`.
-- *Postconditions*: The line is `{severity} {code}: {message}`, with `({location})` after the message when
-  there is one and `[{clause}]` after that for a conformance finding, and the severity is `error`, `warning` or `info`. With `--msbuild-diagnostics` the line starts
-  with `SbomMark : `, the MSBuild canonical form that MSBuild logs as an error or a warning with its code (an
-  `info` line as a message). An error goes through `WriteError`, so `ExitCode` becomes 1; a warning or
-  information line goes to standard output, or to standard error when `useErrorStream` is set, and does not
+- *Postconditions*: The line is `{severity} {code}: {message}`, with `({location})` after the message when there is one
+  and `[{clause}]` after that for a conformance finding, and the severity is `error`, `warning` or `info`. With
+  `--msbuild-diagnostics` the line starts with `SbomMark : `, the MSBuild canonical form that MSBuild logs as an error
+  or a warning with its code (an `info` line as a message). An error goes through `WriteError`, so `ExitCode` becomes 1;
+  a warning or information line goes to standard output, or to standard error when `useErrorStream` is set, and does not
   change `ExitCode`.
 
 **WriteFailure**: Writes the diagnostics of a `SbomException`, or its message when it carries none, so that
 `ExitCode` becomes 1.
 
-**FormatDiagnostic** (static): Formats a diagnostic as `severity CODE: message`, then ` (location)` when it has a location and ` [clause]` when it has a clause, without the MSBuild origin.
+**FormatDiagnostic** (static): Formats a diagnostic as `severity CODE: message`, then ` (location)` when it has a
+location and ` [clause]` when it has a clause, without the MSBuild origin.
 
 **Dispose**: Disposes the log file writer.
 

@@ -94,6 +94,9 @@ package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. Further options:
 - `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`
 - `--decoration <file>` applies a decoration file to the generated SBOMs, and `--variable <name>=<value>` (repeatable)
   gives its `${name}` variables (see *Decoration* below)
+- `--conformance <profiles>|none` (default `bsi-tr-03183-2`) names the profiles that are evaluated on the generated
+  SBOM; each failed rule is printed as one warning with the number of affected components (see
+  [Checking an SBOM](#checking-an-sbom))
 - `--timestamp`, `--deterministic-timestamp`, `--namespace-base` and `--random-identity` control the identity of the
   document; the same inputs and the same time stamp give identical files
 

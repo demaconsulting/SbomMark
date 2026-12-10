@@ -120,4 +120,22 @@ public sealed class SbomGenerationOptions
     ///     D6).
     /// </summary>
     public SbomDecoration? Decoration { get; init; }
+
+    /// <summary>
+    ///     Gets the names of the conformance profiles that are evaluated on the generated SBOM, whose failed rules are
+    ///     returned as warnings, one per rule (decision D22). The default is <c>bsi-tr-03183-2</c>; an empty list
+    ///     evaluates none. The names are those of <see cref="SbomCheckOptions.Profiles"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> ConformanceProfiles
+    {
+        get => _conformanceProfiles;
+        init => _conformanceProfiles = new System.Collections.ObjectModel.ReadOnlyCollection<string>(
+            [.. value ?? throw new ArgumentNullException(nameof(value))]);
+    }
+
+    /// <summary>
+    ///     The snapshot of the conformance profile names.
+    /// </summary>
+    private IReadOnlyList<string> _conformanceProfiles = ["bsi-tr-03183-2"];
 }

@@ -17,7 +17,10 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   `--supplier`, `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>`
   (repeatable), `--timestamp`, `--deterministic-timestamp`, `--namespace-base` (values passed to
   `SbomGenerationOptions` unchanged);
-- `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared` and `--random-identity`;
+- `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
+  `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
+  `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
+  command prints);
 - `--decoration <file>` and `--variable <name>=<value>` (repeatable), which the command loads with
   `SbomDecoration.Load(path, variables)` and passes as `SbomGenerationOptions.Decoration`; an invalid file is a
   `SbomException` that is reported through `Context.WriteFailure` before any work, and a `--variable` that is not

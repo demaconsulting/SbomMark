@@ -80,6 +80,11 @@ third-party binary, a corrected supplier, or a license conclusion.
 the file. [[#decoration]] shows a call. An invalid file is reported with
 its `SBM40xx` code, the file, and the line and column.
 
+**Conformance.** `--conformance <profiles>|none` names the profiles that are
+evaluated on the generated SBOM, separated by `;` or `,` (default
+`bsi-tr-03183-2`). Each failed rule is printed as one warning with the number
+of affected components; `none` prints no conformance warning.
+
 **Identity.** `--timestamp` sets the creation time, and
 `--deterministic-timestamp` takes the value of NuGet's
 `DeterministicTimestamp` when `--timestamp` is not given.

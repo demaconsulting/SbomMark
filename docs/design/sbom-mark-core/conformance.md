@@ -13,9 +13,10 @@ requirement behind a finding.
 The subsystem is used in two places: the `check` command and `SbomDocument.Check`, which evaluate any documents the
 caller supplies, and the end of the generation pipeline, which evaluates the profiles named in the generation options
 and reports the findings as build warnings. Both use the same rules [D22]. `SbomDocument.Check` and the `check` command
-are implemented (PR 8). The generation-time call, `RuleEngine.EvaluateForGeneration`, is implemented and tested, and
-the generation pipeline calls it when the Generation subsystem arrives (PR 5); until then no generated document is
-evaluated at build time, and the MSBuild warnings of conformance findings are not yet produced.
+are implemented (PR 8). The generation-time call, `RuleEngine.EvaluateForGeneration`, is made by
+`SbomGenerator.Generate` after the model is complete, and its warnings are part of the diagnostics of the generation
+result, which the `generate` command prints. The MSBuild extension surfaces those diagnostics as build warnings (the
+MSBuild PR; the requirement `SbomMarkMsbuild-System-ConformanceDiagnostics` moves in with it).
 
 The subsystem holds these units: `RuleEngine`, the three profiles (`NtiaProfile`, `CisaProfile` and `BsiProfile`) and
 `LicensePolicy`. `Conformance` is one of the two subsystems that reference YamlDotNet (the other is *Decoration*), for
@@ -141,9 +142,10 @@ The rules, with their clauses of the guideline, are:
 - SBM7212: source URI, if it exists (5.2.4).
 - SBM7213: deployable URI, if it exists (5.2.4).
 
-The clause numbers are those of v2.1.0 of 20 August 2025. The publisher refused the download of the guideline while the
-rules were written, so the numbers are confirmed against published summaries of the guideline and are to be re-checked
-against the PDF.
+The clause numbers are those of v2.1.0 of 20 August 2025. > **Clause references to be verified against the official
+PDF.** The publisher refused every download of the guideline
+> (HTTP 403, also from other addresses and the English version), so the numbers are confirmed only against published
+> summaries of v2.1.0. They are not yet checked against the official document.
 
 Interpretations, flagged for the owner's review:
 
