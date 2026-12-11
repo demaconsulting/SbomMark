@@ -1,0 +1,98 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     What the detectors of one run share: the inputs they read and the places where they record what they found.
+/// </summary>
+/// <remarks>
+///     The restore graph (<see cref="Nodes"/>) is the evidence that the engine classifies (decision D6) and turns into
+///     components; the detections of plugins are combined into the model afterwards by
+///     <see cref="DetectorCombiner"/>. Mutable while the run builds it; never shared between runs.
+/// </remarks>
+/// <param name="options">The options of the run.</param>
+/// <param name="diagnostics">The diagnostics of the run.</param>
+/// <param name="access">The package folders that the run read with reduced file-access guarantees.</param>
+/// <param name="nodes">The restore graph by node key.</param>
+/// <param name="ownNames">The names of the project's own assemblies.</param>
+/// <param name="subjectId">The package id of the subject, which is the id of its nuspec.</param>
+/// <param name="subjectVersion">The normalized version of the subject.</param>
+/// <param name="subjectPurl">The canonical package URL of the subject.</param>
+internal sealed class DetectionState(
+    SbomGenerationOptions options,
+    DiagnosticList diagnostics,
+    FileAccessReport access,
+    SortedDictionary<string, DependencyNode> nodes,
+    HashSet<string> ownNames,
+    string subjectId,
+    string subjectVersion,
+    string subjectPurl)
+{
+    /// <summary>
+    ///     Gets the options of the run.
+    /// </summary>
+    public SbomGenerationOptions Options { get; } = options;
+
+    /// <summary>
+    ///     Gets the diagnostics of the run.
+    /// </summary>
+    public DiagnosticList Diagnostics { get; } = diagnostics;
+
+    /// <summary>
+    ///     Gets the package folders that the run read with reduced file-access guarantees.
+    /// </summary>
+    public FileAccessReport Access { get; } = access;
+
+    /// <summary>
+    ///     Gets the restore graph by node key.
+    /// </summary>
+    public SortedDictionary<string, DependencyNode> Nodes { get; } = nodes;
+
+    /// <summary>
+    ///     Gets the names of the project's own assemblies, in any letter case.
+    /// </summary>
+    public HashSet<string> OwnNames { get; } = ownNames;
+
+    /// <summary>
+    ///     Gets the package id of the subject.
+    /// </summary>
+    public string SubjectId { get; } = subjectId;
+
+    /// <summary>
+    ///     Gets the normalized version of the subject.
+    /// </summary>
+    public string SubjectVersion { get; } = subjectVersion;
+
+    /// <summary>
+    ///     Gets the canonical package URL of the subject.
+    /// </summary>
+    public string SubjectPurl { get; } = subjectPurl;
+
+    /// <summary>
+    ///     Gets or sets the first assets file that was read, for the project name of the subject.
+    /// </summary>
+    public AssetsFile? FirstAssets { get; set; }
+
+    /// <summary>
+    ///     Gets the detections of the plugins, in the order in which the detectors ran.
+    /// </summary>
+    public List<(string Detector, SbomDetection Detection)> Detections { get; } = [];
+}

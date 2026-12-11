@@ -1,0 +1,44 @@
+---
+# Software Unit Requirements for the DetectorSelection Unit
+#
+# The DetectorSelection class chooses the detectors of a run from the options. The IDetector interface, the
+# DetectionState class and the PluginDetector class belong to the unit: they are the internal contract of a detector,
+# the state that detectors share, and the adapter that runs a public ISbomDetector plugin. The unit tests call the
+# selection directly; the Generation subsystem tests prove the plugin adapter through a whole generation.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: DetectorSelection Unit Requirements
+            requirements:
+              - id: SbomMarkCore-DetectorSelection-Select
+                title: >-
+                  The DetectorSelection class shall select the standard detector and every plugin when no detector is
+                  named, only the named detectors (ignoring letter case, empty names and repeats) otherwise, standard
+                  detectors before plugins, and shall report a name that no detector has, a plugin name that is not
+                  valid or is used twice, and a plugin that takes a standard name, with the error SBM3024.
+                justification: |
+                  The default must keep the behavior of a project that has an assets file, a restricted selection must
+                  be exact, and a typo or a clash of names must fail instead of silently finding nothing or taking the
+                  place of another detector (decision D31).
+                tests:
+                  - DetectorSelection_Select_NoNames_StandardThenAllPlugins
+                  - DetectorSelection_Select_NamedPlugin_RunsOnlyTheNamedDetectors
+                  - DetectorSelection_Select_UnknownName_ReportsSbm3024
+                  - DetectorSelection_Select_BadPluginName_ReportsSbm3024
+                  - DetectorSelection_Select_DuplicatePluginName_ReportsSbm3024
+                  - DetectorSelection_IsValidName_Names_FollowTheRule
+
+              - id: SbomMarkCore-DetectorSelection-Plugins
+                title: >-
+                  The PluginDetector class shall call a plugin with the options and the identity of the package, report
+                  the warnings of the plugin as SBM3025, report an exception of the plugin as the error SBM3026, and
+                  hand the detection to the combiner.
+                justification: |
+                  A plugin is foreign code: its failure must stop the generation with a coded error that names it, not
+                  surface as an internal error, and its warnings must reach the caller (decision D31).
+                tests:
+                  - GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance
+                  - GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported

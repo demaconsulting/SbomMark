@@ -1,0 +1,30 @@
+---
+# Software Unit Requirements for the AssetsDetector Unit
+#
+# The AssetsDetector class is the standard detector project-assets: the restore graph of the bound assets files and the
+# project references of the packaged project (decisions D20 and D28), moved behind the detector contract (decision D31).
+# The unit has no unit test class of its own: it needs a package, package folders and assets files, so the Generation
+# subsystem tests and the system tests of the generator prove it, and the golden files prove that its output is that of
+# the release before detectors existed.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: AssetsDetector Unit Requirements
+            requirements:
+              - id: SbomMarkCore-AssetsDetector-RestoreGraph
+                title: >-
+                  The AssetsDetector class shall build the dependency graph of the bound assets files and their
+                  package metadata exactly as the generation engine did before detectors existed, and shall record
+                  itself, by the name project-assets, as the detector of every node that it adds.
+                justification: |
+                  The restore graph logic becomes the first standard detector with unchanged output (decision D31): the
+                  golden files of the release before detectors, compared without the provenance property, prove it, and
+                  the provenance tells a reader that the restore graph is the evidence of the component.
+                tests:
+                  - SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
+                  - SbomMarkCore_Generate_DetectorProvenance_WrittenInBothFormats
+                  - GenerationSubsystem_MultiTfmAssets_UnionWithTfmProperty
+                  - GenerationSubsystem_DetectorSelection_ExplicitStandardDetector_SameBytesAsDefault

@@ -42,4 +42,13 @@ internal static class GenerationProperties
 
     /// <summary>The nuspec version range of a dependency that the restore graph does not satisfy.</summary>
     public const string VersionRange = "sbommark:versionRange";
+
+    /// <summary>
+    ///     The detectors that produced the component (decision D31): their names, sorted and comma-separated. The value
+    ///     is one string because a component property holds one value in both formats.
+    /// </summary>
+    public const string Detector = "sbommark:detector";
+
+    /// <summary>The name of the standard detector of the restore graph and the project references.</summary>
+    public const string ProjectAssetsDetector = "project-assets";
 }

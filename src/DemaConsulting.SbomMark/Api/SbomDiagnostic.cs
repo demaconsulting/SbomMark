@@ -254,6 +254,21 @@ public sealed class SbomDiagnostic
     ///         verified against the installed bytes (fallback evidence).</description></item>
     ///         <item><description><c>SBM3023</c> (info): an installer SBOM describes the payload folder that is bound
     ///         into the installer.</description></item>
+    ///         <item><description><c>SBM3024</c> (error, thrown): a detector name in
+    ///         <see cref="SbomGenerationOptions.Detectors"/> is not known, or the name of a plugin in
+    ///         <see cref="SbomGenerationOptions.DetectorPlugins"/> is not valid, is used twice or is the name of a
+    ///         standard detector.</description></item>
+    ///         <item><description><c>SBM3025</c> (warning): a detector reported a problem (a warning of its result), or
+    ///         returned a component without a valid package URL, or a dependency that is not a component of the SBOM;
+    ///         that data was skipped.</description></item>
+    ///         <item><description><c>SBM3026</c> (error, thrown): a detector plugin threw an exception; the message
+    ///         names the detector.</description></item>
+    ///         <item><description><c>SBM3027</c> (info): a detector reported a value (a license, supplier, description
+    ///         or home page) that differs from the one that the SBOM keeps for the same component. The kept value comes
+    ///         from the standard detector or from the earlier detector; the message names both values.
+    ///         </description></item>
+    ///         <item><description><c>SBM3028</c> (warning): detectors apply to packages, so the detector selection was
+    ///         ignored for a folder SBOM.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

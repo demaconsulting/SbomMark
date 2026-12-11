@@ -118,6 +118,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? PublishedProjects { get; set; }
 
     /// <summary>
+    ///     Gets or sets the names of the standard detectors that find the dependencies, separated by semicolons; none
+    ///     runs every standard detector. The extension loads no other detector (decision D31).
+    /// </summary>
+    public string? Detectors { get; set; }
+
+    /// <summary>
     ///     Gets or sets the package folders of the NuGet configuration (<c>NuGetPackageFolders</c> and
     ///     <c>NuGetPackageRoot</c>), separated by semicolons: the only package folders that the tool reads.
     /// </summary>
@@ -302,6 +308,11 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         foreach (var id in Split(PublishedProjects))
         {
             Add(arguments, "--published-project", id);
+        }
+
+        foreach (var name in Split(Detectors))
+        {
+            Add(arguments, "--detector", name);
         }
 
         foreach (var folder in Split(PackageFolders).Distinct(StringComparer.OrdinalIgnoreCase))

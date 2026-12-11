@@ -111,8 +111,8 @@ that are published as packages in the same release.
 leaves out build-time and development-only packages.
 `--conclude-from-declared` copies the declared license of a third-party
 package to its concluded license. `--assembly-name <name>` (repeatable)
-names an output assembly whose name differs from the package id (no
-`SBM3016`).
+names an output assembly that is not the package id (no
+`SBM3016`). `--detector <name>` (repeatable) picks detectors (`project-assets` by default).
 
 **Package folders.** Package files are read only from `--package-folder
 <folder>` (repeatable; MSBuild passes them), `NUGET_PACKAGES` and
@@ -135,7 +135,7 @@ of affected components; `none` prints no conformance warning.
 `--deterministic-timestamp` takes the value of NuGet's
 `DeterministicTimestamp` when `--timestamp` is not given.
 `--namespace-base <uri>` sets the base of the SPDX namespace, and
-`--random-identity` uses random identifiers instead of derived ones.
+`--random-identity` uses random identifiers.
 
 **Diagnostics.** Every finding has a code, such as `SBM3016`, and a
 severity. The tool prints one line per finding and exits 1 when there is

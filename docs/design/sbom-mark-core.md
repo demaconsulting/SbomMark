@@ -149,8 +149,8 @@ Units (each with its own unit design document):
   CycloneDxJsonModel, SpdxJsonModel and FormatShared.
 - **Generation**: PayloadReader, ContentSniffer, AssetsFile (planned as AssetsFileReader; with its helper
   NuGetVersion), PackageMetadataResolver (with its helper NuspecInfo), ConfinedFiles (with FileAccessReport),
-  PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine (with GenerationProperties), FolderEngine
-  and DepsFile.
+  PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine (with GenerationProperties), FolderEngine,
+  DepsFile, DetectorSelection (with IDetector, DetectionState and PluginDetector), AssetsDetector and DetectorCombiner.
 - **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData and YamlNodes) and DecorationEngine
   (with DecorationGlob).
 - **Packaging**: NupkgEmbedder, NupkgVerifier and NupkgExtractor.

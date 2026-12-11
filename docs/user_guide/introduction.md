@@ -97,6 +97,8 @@ package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. Further options:
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
 - `--published-project <id>` (repeatable) names projects that are published as packages in the same release
+- `--detector <name>` (repeatable) chooses the detectors that find the dependencies of the package (see *Detectors*
+  below); the default runs every standard detector, which today is `project-assets`
 - `--package-folder <folder>` (repeatable) names a package folder of the NuGet configuration (the MSBuild extension
   passes the global packages folder and the fallback folders); package files are read only from these folders, from the
   `NUGET_PACKAGES` folder and from `~/.nuget/packages`, and a package folder that only the assets file names is skipped
@@ -464,6 +466,9 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkManufacturerUrl` (default: project URL, else repository URL): the manufacturer URL of the package
 - `SbomMarkSubjectKind` (default: `application` for tools and executables, else `library`): the kind of the package
 - `SbomMarkPublishedProjects` (default: none): the ids of the projects that are published in the same release
+- `SbomMarkDetectors` (default: none, which runs every standard detector): the names of the detectors that find the
+  dependencies, separated by semicolons; today the only standard detector is `project-assets` (see *Detectors*). The
+  extension loads no other detector; a name that is not known fails the pack with `SBM3024`
 - `SbomMarkTrustAssetsPackageFolders` (default: `false`): trust the package folders that `project.assets.json` names.
   By default only the package folders of the NuGet configuration of the build (`NuGetPackageFolders`) are read, and
   another folder in the assets file is skipped with the warning `SBM3021`; the `AssemblyName` of the project is passed
@@ -665,6 +670,54 @@ During generation, set `SbomGenerationOptions.Decoration` (or give `--decoration
 left out of the SBOM, an override that names one by purl (or by name together with a `scope`), or a relationship that
 names it by `purl:`, keeps that package so that the decoration can promote it to shipped. The decoration properties of
 the MSBuild extension arrive with the MSBuild integration.
+
+## Detectors
+
+A detector turns one kind of evidence about the dependencies of a package into components and dependency edges. The
+standard detector `project-assets` reads the restore graph of the bound `project.assets.json` files and the project
+references of the packaged project; it is what SbomMark has always done, so the SBOM of a package is the same as before
+except that every dependency now records the detector that found it in the component property `sbommark:detector`
+(a CycloneDX property, and a `sbommark:detector=project-assets` line in the SPDX package comment). When several
+detectors found a component, the value lists them sorted and separated by commas.
+
+By default every standard detector runs. `SbomGenerationOptions.Detectors` (the MSBuild property `SbomMarkDetectors`,
+the option `--detector`) names the detectors that run instead; naming `project-assets` gives the default, and a name
+that no detector has fails with `SBM3024`. Detectors apply to packages: a folder SBOM ignores the selection with the
+warning `SBM3028`.
+
+Library users can add their own detector by implementing `ISbomDetector` and passing it in
+`SbomGenerationOptions.DetectorPlugins`. The MSBuild extension and the tool never load plugins from assemblies; they
+select standard detectors by name only.
+
+```csharp
+public sealed class ThirdPartyListDetector : ISbomDetector
+{
+    public string Name => "third-party-list";
+
+    public SbomDetection Detect(SbomDetectionContext context)
+    {
+        var path = Path.Join(Path.GetDirectoryName(context.Options.PackagePath), "third-party.txt");
+        var components = File.Exists(path)
+            ? File.ReadAllLines(path).Select(line => new SbomDetectedComponent { Purl = line.Trim() }).ToList()
+            : [];
+        return new SbomDetection { Components = components };
+    }
+}
+
+var result = SbomGenerator.Generate(new SbomGenerationOptions
+{
+    PackagePath = "bin/Release/MyLib.1.0.0.nupkg",
+    Assets = [new SbomAssetsBinding { Path = "obj/project.assets.json", TargetFrameworks = ["net10.0"] }],
+    DetectorPlugins = [new ThirdPartyListDetector()],
+});
+```
+
+The components of a plugin are combined with the others by their canonical package URL. The data of the standard
+detector wins, because it comes from the package folders that the build restored; among plugins the earlier one wins. A
+gap is filled from the other detector, and a value that loses and differs is reported as the information `SBM3027`;
+nothing is overwritten silently. The edges are the union of all detectors. A plugin reports runtime dependencies with
+unknown dependency completeness, and its warnings are reported as `SBM3025`; an exception that a plugin throws fails
+the generation with `SBM3026`.
 
 ## Checking a Document
 

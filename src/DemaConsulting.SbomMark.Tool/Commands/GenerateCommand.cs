@@ -108,6 +108,7 @@ internal static class GenerateCommand
             ManufacturerUrl = context.GetOption("--manufacturer-url"),
             Assets = [.. context.GetOptions("--assets").Select(ParseAssets)],
             PublishedProjects = context.GetOptions("--published-project"),
+            Detectors = context.GetOptions("--detector"),
             PackageFolders = context.GetOptions("--package-folder"),
             TrustAssetsPackageFolders = context.HasFlag("--trust-assets-package-folders"),
             AssemblyNames = context.GetOptions("--assembly-name"),
@@ -194,7 +195,7 @@ internal static class GenerateCommand
 
         // The options of the other kind of input would be ignored silently, so they are errors
         string[] subjectOnly = ["--subject-name", "--subject-version"];
-        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder"];
+        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder", "--detector"];
         var misplaced = (nupkg != null ? subjectOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);
         if (misplaced != null)
         {

@@ -63,6 +63,17 @@ sections:
             tests:
               - CommandsSubsystem_Generate_ReportAndNoticesFiles_Written
 
+          - id: SbomMarkTool-Commands-GenerateDetectors
+            title: >-
+              The Commands subsystem shall pass the detectors that the generate command names to the generator, so that
+              the standard detector gives the SBOM with its provenance and a name that no standard detector has is
+              reported as an error.
+            justification: |
+              The tool selects standard detectors by name and loads no other code (decision D31).
+            children:
+              - SbomMarkTool-GenerateCommand-Detector
+            tests:
+              - CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails
           - id: SbomMarkTool-Commands-GenerateFolder
             title: >-
               The Commands subsystem shall write the SBOMs of the folder that the generate command names, named after

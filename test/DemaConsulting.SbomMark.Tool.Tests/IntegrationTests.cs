@@ -615,6 +615,28 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the generate command takes --detector: the standard detector writes the SBOM with the provenance of
+    ///     its dependencies, and a detector that the tool does not have fails with SBM3024.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_Detector_StandardWorksUnknownFails()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("sbom");
+
+        // Act: run the tool with the standard detector and with an unknown one
+        var standard = Runner.Run(out var standardText, "dotnet", [_dllPath, .. fixture.GenerateArguments(output, "--detector", "project-assets")]);
+        var unknown = Runner.Run(out var unknownText, "dotnet", [_dllPath, .. fixture.GenerateArguments(folder.Combine("other"), "--detector", "vendor-list")]);
+
+        // Assert
+        Assert.True(standard == 0, standardText);
+        Assert.Contains("sbommark:detector", File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")), StringComparison.Ordinal);
+        Assert.Equal(1, unknown);
+        Assert.Contains("SBM3024", unknownText, StringComparison.Ordinal);
+    }
+    /// <summary>
     ///     Test that the report command writes Markdown with its title at the heading depth that --depth gives.
     /// </summary>
     [Fact]

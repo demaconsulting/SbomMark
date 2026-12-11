@@ -336,6 +336,15 @@ The generation codes (3xxx):
 - **SBM3022** (warning) *(PR 10)*: an installer SBOM hashes the payload files, which are not verified against the
   installed bytes (fallback evidence).
 - **SBM3023** (info) *(PR 10)*: an installer SBOM describes the payload folder that is bound into the installer.
+- **SBM3024** (error) *(PR 12)*: a detector name is not known, or the name of a plugin is not valid, is used twice or is
+  the name of a standard detector [D31].
+- **SBM3025** (warning) *(PR 12)*: a detector reported a problem (a warning of its result), or returned a component
+  without a valid package URL or a dependency that is not a component of the SBOM; that data was skipped [D31].
+- **SBM3026** (error) *(PR 12)*: a detector plugin threw an exception [D31].
+- **SBM3027** (info) *(PR 12)*: a detector reported a value that differs from the one that the SBOM keeps for the same
+  component [D31].
+- **SBM3028** (warning) *(PR 12)*: detectors apply to packages, so the detector selection was ignored for a folder
+  [D31].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

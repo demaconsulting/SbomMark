@@ -100,6 +100,11 @@ internal static class DiagnosticCatalog
             ["SBM3021"] = (SbomSeverity.Warning, "A package folder named only by the assets file is not trusted and was skipped"),
             ["SBM3022"] = (SbomSeverity.Warning, "The installer SBOM hashes the payload files, which are not verified against the installed bytes (fallback evidence)"),
             ["SBM3023"] = (SbomSeverity.Info, "The installer SBOM describes the payload folder that is bound into the installer"),
+            ["SBM3024"] = (SbomSeverity.Error, "A detector is not known, or its name is not valid or is used twice"),
+            ["SBM3025"] = (SbomSeverity.Warning, "A detector reported a problem, or returned data that was skipped"),
+            ["SBM3026"] = (SbomSeverity.Error, "A detector failed"),
+            ["SBM3027"] = (SbomSeverity.Info, "A detector reported a value that differs from the one that the SBOM keeps"),
+            ["SBM3028"] = (SbomSeverity.Warning, "Detectors apply to packages; the detector selection was ignored for a folder"),
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
             ["SBM4002"] = (SbomSeverity.Error, "The decoration schema version is not supported"),

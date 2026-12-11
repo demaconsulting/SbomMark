@@ -53,3 +53,9 @@ SBM4006. These scenarios are tested by the two tests of the same names.
 **SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown**: No profile gives no conformance finding, the NTIA
 profile gives only its findings, and an unknown profile is rejected with SBM7306. This scenario is tested by
 `SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown`.
+
+**GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance** and
+**GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028**: The detector plugins of the options are run for a package,
+giving the plugin the identity of the package and adding its components and edges with the provenance; a folder ignores
+them with the warning SBM3028 and does not call the plugin. These scenarios are tested by the two tests of the same
+names (see *Generation Verification*).

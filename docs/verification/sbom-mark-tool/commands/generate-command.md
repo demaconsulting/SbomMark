@@ -29,6 +29,8 @@ N/A - standard test environment.
 - An MSI is described through its administrative image, or, when none can be made and a fallback folder is given,
   through that folder with the label of fallback evidence; the payload that is bound into an installer is labeled as
   such; the options that do not fit are rejected.
+- `--detector` names the standard detector or fails with SBM3024 and no file, and is rejected for a folder or an
+  installer.
 - A real installer that the test writes with the Windows Installer API is described through its administrative image,
   and the SBOMs carry the hash of the installed bytes (Windows only).
 
@@ -162,3 +164,15 @@ installer with one file through the Windows Installer API (no WiX, no user inter
 list `payload.txt` with the SHA-256 of the bytes that the installer installs, and carry no fallback label. On another
 operating system the test is skipped. This scenario is tested by
 `GenerateCommand_Run_MsiAdministrativeImage_HashesInstalledBytes`.
+
+**GenerateCommand_Run_DetectorStandard_SameFilesAsDefault**: The standard detector, named twice in two letter cases,
+writes the same two files as a call without the option. This scenario is tested by
+`GenerateCommand_Run_DetectorStandard_SameFilesAsDefault`.
+
+**GenerateCommand_Run_DetectorUnknown_ReportsSbm3024AndWritesNothing**: A detector name that the tool does not have is
+reported as `error SBM3024:`, the exit code is 1 and the output folder is not created. This scenario is tested by
+`GenerateCommand_Run_DetectorUnknown_ReportsSbm3024AndWritesNothing`.
+
+**GenerateCommand_Run_DetectorWithFolder_ThrowsArgumentException**: `--detector` with `--folder` is the argument error
+`--detector applies only with --nupkg`. This scenario is tested by
+`GenerateCommand_Run_DetectorWithFolder_ThrowsArgumentException`.

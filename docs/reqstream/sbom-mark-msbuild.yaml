@@ -317,6 +317,21 @@ sections:
           - SbomMarkMsbuild_Pack_ToolShaped_SiblingSbomsShareIdentities
           - SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack
 
+      - id: SbomMarkMsbuild-System-Detectors
+        title: >-
+          SbomMarkMsbuild shall let the SbomMarkDetectors property choose the standard detectors that find the
+          dependencies of the package, shall fail the pack for a name that no standard detector has, and shall load no
+          other detector.
+        tags: [system]
+        justification: |
+          The detector selection of the core library is available from the project file, and the extension loads no
+          third-party code into the build (decision D31). The default runs every standard detector, so a project
+          behaves as before.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-WriteSettings
+        tests:
+          - SbomMarkMsbuild_Pack_DetectorsStandard_ProvenanceWithDefaultAndNamed
+          - SbomMarkMsbuild_Pack_DetectorsUnknown_FailsWithDetectorCode
       - id: SbomMarkMsbuild-System-FormatsAndSidecars
         title: >-
           SbomMarkMsbuild shall embed the SBOM formats that the SbomMarkFormats property names, and write byte copies

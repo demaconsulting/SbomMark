@@ -1,9 +1,11 @@
 package SbomMarkCore_GenerationEngine {
     private import SoftwareItemMetadata::*;
-    private import SbomMarkCore_AssetsFile::*;
+    private import SbomMarkCore_AssetsDetector::*;
     private import SbomMarkCore_ConfinedFiles::*;
     private import SbomMarkCore_ContentHashes::*;
     private import SbomMarkCore_DependencyClassifier::*;
+    private import SbomMarkCore_DetectorCombiner::*;
+    private import SbomMarkCore_DetectorSelection::*;
     private import SbomMarkCore_LicenseResolver::*;
     private import SbomMarkCore_PackageFolderTrust::*;
     private import SbomMarkCore_PackageMetadataResolver::*;
@@ -14,7 +16,7 @@ package SbomMarkCore_GenerationEngine {
     private import SbomMarkCore_SbomModel::*;
 
     part def GenerationEngine {
-        doc /* Runs the generation pipeline for one package: validates the inputs, reads the payload and the restore graph, resolves metadata and licenses, classifies the dependencies, and builds the neutral model with the subject, the creation information, the components and the relationships. */
+        doc /* Runs the generation pipeline for one package: validates the inputs, reads the payload, runs the detectors, resolves metadata and licenses, classifies the dependencies, and builds the neutral model with the subject, the creation information, the components and the relationships. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/GenerationEngine.cs", "src/DemaConsulting.SbomMark/Generation/GenerationProperties.cs");
@@ -27,7 +29,9 @@ package SbomMarkCore_GenerationEngine {
 
     // The steps of the pipeline
     dependency GenerationEngine to PayloadReader;
-    dependency GenerationEngine to AssetsFile;
+    dependency GenerationEngine to DetectorSelection;
+    dependency GenerationEngine to AssetsDetector;
+    dependency GenerationEngine to DetectorCombiner;
     dependency GenerationEngine to PackageMetadataResolver;
     dependency GenerationEngine to LicenseResolver;
     dependency GenerationEngine to DependencyClassifier;

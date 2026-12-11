@@ -194,6 +194,27 @@ public sealed class SbomGenerationOptions
     public IReadOnlyList<string> PublishedProjects { get; init; } = [];
 
     /// <summary>
+    ///     Gets the names of the detectors that find the dependencies of a package, or an empty list for the default.
+    ///     The standard detector is <c>project-assets</c> (the restore graph of the bound assets files, with the project
+    ///     references of the packaged project); the names of <see cref="DetectorPlugins"/> are accepted too. Names are
+    ///     compared ignoring letter case. The default (an empty list) runs the standard detectors and every detector of
+    ///     <see cref="DetectorPlugins"/>, which for a caller without plugins is the restore graph only, as before. A
+    ///     list names exactly the detectors that run: leave <c>project-assets</c> out and the restore graph is not read
+    ///     (no assets file is then required). A name that no detector has is the error SBM3024. Detectors apply to a
+    ///     package, not to a folder (<see cref="PayloadDirectory"/>): a folder SBOM ignores them with the warning
+    ///     SBM3028.
+    /// </summary>
+    public IReadOnlyList<string> Detectors { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the detectors that library users add to the standard ones (see <see cref="ISbomDetector"/>). They run
+    ///     after the standard detectors, in this order; the data of an earlier detector wins over that of a later one.
+    ///     The MSBuild extension and the tool never load plugins: they select standard detectors by name only. The
+    ///     default is none.
+    /// </summary>
+    public IReadOnlyList<ISbomDetector> DetectorPlugins { get; init; } = [];
+
+    /// <summary>
     ///     Gets whether build-time and development-only packages are recorded. The default is true.
     /// </summary>
     public bool IncludeBuildDependencies { get; init; } = true;

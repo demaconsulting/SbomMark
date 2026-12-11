@@ -188,6 +188,10 @@ embeds its SBOMs; both files exist and contain the SHA-512 of the package. This 
 name and version; both SBOM files named after the subject are written, load as their formats and describe the subject.
 This scenario is tested by `SbomMarkTool_Generate_Folder_WritesBothFormats`.
 
+**SbomMarkTool_Generate_Detector_StandardWorksUnknownFails**: The tool process is run with `--detector project-assets`,
+which writes the SBOM with the detector provenance, and with `--detector vendor-list`, which exits with 1 and prints
+SBM3024. This scenario is tested by `SbomMarkTool_Generate_Detector_StandardWorksUnknownFails`.
+
 **SbomMarkTool_Generate_ReportAndNoticesFiles_WritesDocuments**: The `generate` command is run with `--report-file` and
 `--notices-file`; both files exist and name the dependency. This scenario is tested by
 `SbomMarkTool_Generate_ReportAndNoticesFiles_WritesDocuments`.

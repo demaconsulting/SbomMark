@@ -54,6 +54,30 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate --detector chooses the detectors: the standard detector gives the SBOM with its
+    ///     provenance, and an unknown name fails with SBM3024 and writes nothing.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var named = folder.Combine("named");
+        var unknown = folder.Combine("unknown");
+
+        // Act: name the standard detector, then a detector that the tool does not have
+        var standardExit = InProcessTool.Run(out _, out _, fixture.GenerateArguments(named, "--detector", "project-assets"));
+        var unknownExit = InProcessTool.Run(out var stdout, out var stderr, fixture.GenerateArguments(unknown, "--detector", "vendor-list"));
+
+        // Assert: the dependencies of the SBOM record the detector, and the unknown name is an error without output
+        Assert.Equal(0, standardExit);
+        Assert.Contains("sbommark:detector", File.ReadAllText(Path.Join(named, GenerationFixture.BaseName + ".cdx.json")), StringComparison.Ordinal);
+        Assert.Equal(1, unknownExit);
+        Assert.Contains("SBM3024", stdout + stderr, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(unknown));
+    }
+    /// <summary>
     ///     Test that the global --depth option sets the level of the report's title and offsets the other headings.
     /// </summary>
     [Fact]

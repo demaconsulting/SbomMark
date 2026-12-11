@@ -1,0 +1,148 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Generation;
+
+namespace DemaConsulting.SbomMark.Tests.Generation;
+
+/// <summary>
+///     Unit tests of the <c>DetectorSelection</c> class: the choice of the detectors that run, from the names of the
+///     options and the plugins.
+/// </summary>
+public class DetectorSelectionTests
+{
+    /// <summary>
+    ///     Proves that no selection runs the standard detector and every plugin, standard detectors first.
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_NoNames_StandardThenAllPlugins()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+        var options = new SbomGenerationOptions { DetectorPlugins = [new ScriptedDetector("alpha"), new ScriptedDetector("beta")] };
+
+        // Act
+        var selected = DetectorSelection.Select(options, diagnostics);
+
+        // Assert
+        Assert.Equal(["project-assets", "alpha", "beta"], selected.Select(d => d.Name));
+        Assert.Empty(diagnostics.ToList());
+    }
+
+    /// <summary>
+    ///     Proves that naming detectors restricts the set, ignoring letter case, and keeps the order of precedence.
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_NamedPlugin_RunsOnlyTheNamedDetectors()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+        var options = new SbomGenerationOptions
+        {
+            Detectors = ["BETA", " "],
+            DetectorPlugins = [new ScriptedDetector("alpha"), new ScriptedDetector("beta")],
+        };
+
+        // Act
+        var selected = DetectorSelection.Select(options, diagnostics);
+
+        // Assert: the restore graph is not selected, so it does not run
+        Assert.Equal(["beta"], selected.Select(d => d.Name));
+        Assert.Empty(diagnostics.ToList());
+    }
+
+    /// <summary>
+    ///     Proves that a name that no detector has is the error SBM3024 and that the standard names are listed.
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_UnknownName_ReportsSbm3024()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+
+        // Act
+        DetectorSelection.Select(new SbomGenerationOptions { Detectors = ["nope"] }, diagnostics);
+
+        // Assert
+        var finding = Assert.Single(diagnostics.ToList());
+        Assert.Equal("SBM3024", finding.Code);
+        Assert.Equal(SbomSeverity.Error, finding.Severity);
+        Assert.Contains("nope", finding.Message, StringComparison.Ordinal);
+        Assert.Contains("project-assets", finding.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an invalid, duplicate or standard plugin name is the error SBM3024 and that the plugin is not
+    ///     run.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("has space")]
+    [InlineData("a,b")]
+    [InlineData("-leading")]
+    [InlineData("PROJECT-ASSETS")]
+    public void DetectorSelection_Select_BadPluginName_ReportsSbm3024(string name)
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+
+        // Act
+        var selected = DetectorSelection.Select(new SbomGenerationOptions { DetectorPlugins = [new ScriptedDetector(name)] }, diagnostics);
+
+        // Assert
+        Assert.Equal(["project-assets"], selected.Select(d => d.Name));
+        Assert.Equal("SBM3024", Assert.Single(diagnostics.ToList()).Code);
+    }
+
+    /// <summary>
+    ///     Proves that two plugins with one name (ignoring letter case) are the error SBM3024.
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_DuplicatePluginName_ReportsSbm3024()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+        var options = new SbomGenerationOptions { DetectorPlugins = [new ScriptedDetector("same"), new ScriptedDetector("SAME")] };
+
+        // Act
+        var selected = DetectorSelection.Select(options, diagnostics);
+
+        // Assert
+        Assert.Equal(["project-assets", "same"], selected.Select(d => d.Name));
+        Assert.Equal("SBM3024", Assert.Single(diagnostics.ToList()).Code);
+    }
+
+    /// <summary>
+    ///     Proves the rule of a valid detector name.
+    /// </summary>
+    [Theory]
+    [InlineData("project-assets", true)]
+    [InlineData("a", true)]
+    [InlineData("Vendor.List_2", true)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    [InlineData("_x", false)]
+    [InlineData("x y", false)]
+    [InlineData("x,y", false)]
+    public void DetectorSelection_IsValidName_Names_FollowTheRule(string? name, bool expected)
+    {
+        Assert.Equal(expected, DetectorSelection.IsValidName(name));
+    }
+}

@@ -10,10 +10,13 @@ package SbomMarkCore_GenerationSubsystem {
     public import SbomMarkCore_GenerationEngine::*;
     public import SbomMarkCore_FolderEngine::*;
     public import SbomMarkCore_DepsFile::*;
+    public import SbomMarkCore_DetectorSelection::*;
+    public import SbomMarkCore_AssetsDetector::*;
+    public import SbomMarkCore_DetectorCombiner::*;
     private import SoftwareItemMetadata::*;
 
     part def GenerationSubsystem {
-        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, or the files and deps files of a folder, and produces the neutral model with licenses, suppliers, classification and BSI fields. Units: PayloadReader, ContentSniffer, AssetsFile, PackageMetadataResolver, ConfinedFiles, PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine, FolderEngine, DepsFile. */
+        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, or the files and deps files of a folder, and produces the neutral model with licenses, suppliers, classification and BSI fields. Units: PayloadReader, ContentSniffer, AssetsFile, PackageMetadataResolver, ConfinedFiles, PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine, FolderEngine, DepsFile, DetectorSelection, AssetsDetector, DetectorCombiner. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationScenarios.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackageFixture.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderFixture.cs");
@@ -33,5 +36,8 @@ package SbomMarkCore_GenerationSubsystem {
         part generationEngine : GenerationEngine;
         part folderEngine : FolderEngine;
         part depsFile : DepsFile;
+        part detectorSelection : DetectorSelection;
+        part assetsDetector : AssetsDetector;
+        part detectorCombiner : DetectorCombiner;
     }
 }

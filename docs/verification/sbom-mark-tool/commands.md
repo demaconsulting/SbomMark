@@ -98,6 +98,11 @@ subject name and version; the exit code is 0, standard error is empty, and the o
 `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`, which load as their formats. This scenario is tested by
 `CommandsSubsystem_Generate_Folder_WritesBothFormats`.
 
+**CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails**: `generate --detector project-assets`
+writes SBOMs whose dependencies record `sbommark:detector`, and `--detector vendor-list` exits with 1, prints SBM3024
+and creates no output folder. This scenario is tested by
+`CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails`.
+
 **CommandsSubsystem_Generate_ReportAndNoticesFiles_Written**: `generate` with `--report-file`, `--notices-file` and
 `--notices-depth 2` exits with 0, prints nothing on standard error and writes a report that starts at level 1 and a
 notices file that starts at level 2, both naming the dependency. This scenario is tested by

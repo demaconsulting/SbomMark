@@ -191,6 +191,11 @@ the nuspec of the consumer.
 - `SbomMarkManufacturerUrl`: the BSI creator of the subject; defaults to the project URL of the nuspec, then its
   repository URL.
 - `SbomMarkSubjectKind`: `application` for `PackAsTool` or an executable, otherwise `library`.
+- `SbomMarkDetectors`: the names of the standard detectors that find the dependencies, separated by semicolons; empty
+  (the default) runs every standard detector, which is the behavior without the property. `SbomMarkWriteSettings` passes
+  each name as `--detector`, so the setting is part of the settings file and a change regenerates the SBOMs. A name that
+  no standard detector has fails the pack with SBM3024. The extension loads no third-party detector (decision D31, PR
+  12).
 - `SbomMarkPublishedProjects`: the package ids of the projects that are published in the same release, separated by
   semicolons (decision D28); a bundled project with one of these ids keeps its package identity.
 - Not properties of the project, but passed to the tool by the targets: `NuGetPackageFolders` and `NuGetPackageRoot`
