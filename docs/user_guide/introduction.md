@@ -92,13 +92,15 @@ sbommark generate --nupkg artifacts/My.Lib.1.0.0.nupkg --assets "obj/project.ass
 
 `--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>]` binds an assets file to the target frameworks the package is built
 for; repeat it for more files, and quote the value because `;` ends a shell command. The files are named after the
-package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. Further options:
+package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. A package that was packed by hand has no assets file;
+leave `--assets` out (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)). Further options:
 
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
 - `--published-project <id>` (repeatable) names projects that are published as packages in the same release
 - `--detector <name>` (repeatable) chooses the detectors that find the dependencies of the package (see *Detectors*
-  below); the default runs every standard detector: `project-assets` and `embedded-sbom`
+  below); the default runs the standard detectors whose evidence exists: `project-assets` with `--assets`, else
+  `nuspec`, and `embedded-sbom`
 - `--package-folder <folder>` (repeatable) names a package folder of the NuGet configuration (the MSBuild extension
   passes the global packages folder and the fallback folders); package files are read only from these folders, from the
   `NUGET_PACKAGES` folder and from `~/.nuget/packages`, and a package folder that only the assets file names is skipped
@@ -345,6 +347,44 @@ and dependencies, the referenced projects become first-party components, and eac
 that contributes it. A binary that no component accounts for is reported (`SBM3016`). A deps file records no license or
 supplier, so add them with `--decoration`. Links in the folder are not followed. The files are named
 `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`.
+
+# SBOMs of a Hand-Packed Package
+
+A native library, a firmware application or any other package that is packed with `nuget pack` from a handwritten
+nuspec has no restore, so it has no `project.assets.json`. Its dependencies are declared in its nuspec, and
+SbomMark describes it from that, with the SBOMs that the packages it depends on carry. Run the command after
+`nuget pack` and before signing, and leave `--assets` out:
+
+```bash
+nuget pack pack/My.Platform.windows/My.Platform.windows.nuspec -Version $VERSION
+sbommark generate --nupkg pack/My.Platform.windows/My.Platform.windows.$VERSION.nupkg \
+  --embed --embed-notices --supplier "My Company" --output artifacts
+dotnet nuget sign pack/My.Platform.windows/My.Platform.windows.$VERSION.nupkg --certificate-path cert.pfx
+```
+
+The `nuspec` detector (see *Detectors* below) reads the dependencies of the produced nuspec, in every dependency group,
+for example the `native0.0` group of a native package. A version range such as `[2.0.0-beta.9, )` is resolved to the
+lowest version of that package that the trusted package folders hold (`~/.nuget/packages`, `NUGET_PACKAGES` and the
+folders that `--package-folder` names), as NuGet does, so the package folder, its license and its own SBOM can be found;
+a dependency that no folder holds is the warning `SBM3003`, and the SBOM lists it with its version range instead of a
+version. The static libraries of the package (`.lib` and `.a` files, recognized by their `!<arch>` signature) are files
+of the package under its `lib/` folder like any other payload file, and raise no warning there.
+
+A nuspec lists what its author declared, not what the package holds: vendored headers or sources are common, and an
+empty dependency group proves nothing. So the dependencies of the package and of the packages found this way have
+unknown completeness (an SPDX `DEPENDS_ON NOASSERTION`), and the information `SBM3035` says so, next to `SBM3034`, which
+says that the restore graph was skipped because no assets file was given. A decoration states what you know:
+
+```yaml
+schema: sbommark-decoration/1
+overrides:
+  - match: { name: My.Platform.headers }
+    dependencies-complete: true
+```
+
+The tools that built the package (the compiler, NuGet, MSBuild) are not dependencies and no evidence names them: declare
+them in the decoration with `relationships` of the scope `build` (see *Decoration* below). The build tools of a
+dependency are not merged from its SBOM, because they do not flow to a consumer of your package.
 
 # SBOMs of an Installer
 
@@ -680,9 +720,16 @@ except that every dependency now records the detector that found it in the compo
 (a CycloneDX property, and a `sbommark:detector=project-assets` line in the SPDX package comment). When several
 detectors found a component, the value lists them sorted and separated by commas.
 
-By default every standard detector runs. `SbomGenerationOptions.Detectors` (the MSBuild property `SbomMarkDetectors`,
+The standard detector `nuspec` reads the dependencies that the nuspec of the package declares, for a package without an
+assets file (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)); its dependencies record `nuspec` in
+`sbommark:detector`.
+
+By default the standard detectors whose evidence exists run: `project-assets` when an assets file is bound, else
+`nuspec` (the restore graph is skipped with the information `SBM3034`), and `embedded-sbom`.
+`SbomGenerationOptions.Detectors` (the MSBuild property `SbomMarkDetectors`,
 the option `--detector`) names the detectors that run instead; naming only `project-assets` gives the SBOM of a package
-whose dependencies carry no SBOM, and a name that no detector has fails with `SBM3024`. Detectors apply to packages: a
+whose dependencies carry no SBOM, naming it without an assets file fails with `SBM3001`, and a name that no detector has
+fails with `SBM3024`. Detectors apply to packages: a
 folder SBOM ignores the selection with the warning `SBM3028`.
 
 ### Embedded SBOMs of Dependencies
@@ -692,10 +739,11 @@ A dependency knows what NuGet cannot: the native binaries, vendored code and rep
 dependency that flows to a consumer of your package, from a trusted package folder, the detector reads the SBOM in the
 `_manifest/` folder of the package: SbomMark's CycloneDX 1.6 (`_manifest/cyclonedx_1.6/manifest.cdx.json`), SbomMark's
 SPDX 2.3 (`_manifest/spdx_2.3/manifest.spdx.json`) or the SPDX 2.2 of `Microsoft.Sbom.Targets`
-(`_manifest/spdx_2.2/manifest.spdx.json`). It uses one per package, in that order, and falls back to the next when a
-document is not usable. The detector is on by default and changes nothing for a dependency without such an SBOM; name
-`--detector project-assets` to turn it off. It reads the packages that `project-assets` finds, so name both when you
-restrict the set.
+(`_manifest/spdx_2.2/manifest.spdx.json`), and any other file that the globs `_manifest/**/*.cdx.json` and
+`_manifest/**/*.spdx.json` find, which are tried after these standard locations in path order. It uses one per package,
+in that order, and falls back to the next when a document is not usable. The detector is on by default and changes
+nothing for a dependency without such an SBOM; name `--detector project-assets` to turn it off. It reads the packages
+that `project-assets` or `nuspec` finds, so name one of them when you restrict the set.
 
 The components of the SBOM are added beneath the dependency, with their relationships, and appear in the dependency
 report and the notices like any other component. The rules:
@@ -709,7 +757,8 @@ report and the notices like any other component. The rules:
   nothing, so there a NuGet package that the dependency uses but does not declare in its nuspec (a private asset such as
   `Microsoft.Sbom.Targets` itself) is left out. The left-out components are counted in the information `SBM3031`.
 - **Your build evidence wins**: a component that the restore graph also found keeps its data; gaps are filled from the
-  SBOM, and a different value (another declared license, for example) is kept as it is, reported as the information
+  SBOM (a supplier too, but a different supplier is never a conflict, because every author names it differently), and a
+  different value (another declared license, for example) is kept as it is, reported as the information
   `SBM3027` and recorded in the component property `sbommark:conflict` (`declaredLicense=Apache-2.0`). The SBOM is
   authoritative only for the components that nothing else describes.
 - **Provenance**: every component that the SBOM contributed to, the dependency included, lists `embedded-sbom` in
@@ -725,7 +774,8 @@ report and the notices like any other component. The rules:
   format reader had something to report; the findings are only reported with the package: a warning as `SBM3032`,
   information and the kinds of data that are not merged as `SBM3033`. A root
   of a `Microsoft.Sbom.Targets` manifest is the package when its name is the package id and its version is the
-  unresolved `0.0.0` or `1.0.0`, or when the manifest lists the package itself among its dependencies.
+  unresolved `0.0.0` or `1.0.0` or the version of the package (a swid package URL with the real version, as a workflow
+  that passes the version to the tool writes it), or when the manifest lists the package itself among its dependencies.
 
 Library users can add their own detector by implementing `ISbomDetector` and passing it in
 `SbomGenerationOptions.DetectorPlugins`. The MSBuild extension and the tool never load plugins from assemblies; they

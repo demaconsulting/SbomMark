@@ -48,3 +48,7 @@ floating range is satisfied. This scenario is tested by `NuGetVersion_Satisfies_
 
 **NuGetVersion_CompareTo_PrereleaseBeforeStable**: `1.0.0-beta.2` is below `1.0.0-beta.10`, which is below `1.0.0`. This
 scenario is tested by `NuGetVersion_CompareTo_PrereleaseBeforeStable`.
+
+**AssetsFile_NormalizeFramework_NativeSpellings_AreOneName**: `native`, `native0.0`, `Native,Version=v0.0`,
+`native,Version=v0.0,Profile=x` and `native,Version=v1.0` are `native`; `natively` and `native0.0.x` are not changed.
+This scenario is tested by `AssetsFile_NormalizeFramework_NativeSpellings_AreOneName`.

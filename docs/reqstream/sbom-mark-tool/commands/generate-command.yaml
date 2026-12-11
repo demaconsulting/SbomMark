@@ -188,6 +188,19 @@ sections:
                 tests:
                   - GenerateCommand_Run_DetectorStandard_SameFilesAsDefault
 
+              - id: SbomMarkTool-GenerateCommand-NoAssetsFile
+                title: >-
+                  The GenerateCommand class shall accept --nupkg without --assets and describe the package from its
+                  nuspec (the restore graph is skipped with the information SBM3034), and shall report a restore graph
+                  that --detector names without an assets file with the error SBM3001 and exit with code 1 without
+                  writing a file.
+                justification: |
+                  A package that is packed by hand has no assets file (decisions D33 and D34); the one-liner after
+                  nuget pack must work, and a named detector must not silently run without its evidence.
+                tests:
+                  - GenerateCommand_Run_NoAssetsFile_DependenciesFromNuspec
+                  - GenerateCommand_Run_RestoreGraphNamedWithoutAssets_ReportsSbm3001
+
               - id: SbomMarkTool-GenerateCommand-DetectorUnknown
                 title: >-
                   The GenerateCommand class shall report a --detector name that no standard detector has with its code

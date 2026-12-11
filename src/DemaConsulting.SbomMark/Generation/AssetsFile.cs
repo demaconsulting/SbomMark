@@ -189,6 +189,14 @@ internal sealed class AssetsFile
     internal static string NormalizeFramework(string framework)
     {
         var text = framework.Trim();
+
+        // The native frameworks of C and C++ packages (decision D39): `native`, `native0.0` (a nuspec group) and
+        // `native,Version=v0.0` (an assets target) are one name
+        if (IsNative(text))
+        {
+            return "native";
+        }
+
         var marker = text.IndexOf(",Version=v", StringComparison.OrdinalIgnoreCase);
         if (marker < 0)
         {
@@ -219,6 +227,33 @@ internal sealed class AssetsFile
         }
 
         return text.ToLowerInvariant();
+    }
+
+    /// <summary>
+    ///     Checks whether a framework name is the native framework: <c>native</c>, optionally followed by a version
+    ///     (<c>native0.0</c>), or in the long form <c>native,Version=v0.0</c>.
+    /// </summary>
+    /// <param name="text">The trimmed framework name.</param>
+    /// <returns>True when the name is a native framework.</returns>
+    private static bool IsNative(string text)
+    {
+        if (!text.StartsWith("native", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var rest = text.Substring("native".Length);
+        if (rest.StartsWith(",Version=v", StringComparison.OrdinalIgnoreCase))
+        {
+            rest = rest.Substring(",Version=v".Length);
+            var comma = rest.IndexOf(',');
+            if (comma >= 0)
+            {
+                rest = rest.Substring(0, comma);
+            }
+        }
+
+        return rest.All(c => char.IsAsciiDigit(c) || c == '.');
     }
 
     /// <summary>

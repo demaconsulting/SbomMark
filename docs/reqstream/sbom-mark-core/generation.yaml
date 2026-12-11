@@ -238,22 +238,48 @@ sections:
           - id: SbomMarkCore-Generation-DetectorSelection
             title: >-
               The Generation subsystem shall find the dependencies of a package with the detectors that the options
-              select: the standard detectors (the restore graph and the embedded SBOMs) and every plugin by default,
-              only the named detectors when names are given, with an unknown name reported as an error, and for a
-              project that has an assets file the same output as before except for the provenance property of its
-              components.
+              select: the standard detectors whose evidence exists (the restore graph with an assets file, the nuspec
+              detector without one, and the embedded SBOMs) and every plugin by default, only the named detectors when
+              names are given, with an unknown name reported as an error, and for a project that has an assets file the
+              same output as before except for the provenance property of its components.
             justification: |
               Detection is an extension point (decision D31): naming detectors must be able to restrict the set, a typo
               must not silently find nothing, and moving the restore graph behind the interface must not change what a
               project gets.
             children:
               - SbomMarkCore-DetectorSelection-Select
+              - SbomMarkCore-DetectorSelection-DefaultSet
               - SbomMarkCore-DetectorSelection-Plugins
               - SbomMarkCore-AssetsDetector-RestoreGraph
             tests:
               - GenerationSubsystem_DetectorSelection_ExplicitStandardDetector_SameBytesAsDefault
               - GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported
               - GenerationSubsystem_Plugin_OnlyPluginSelected_NoAssetsNeeded
+
+          - id: SbomMarkCore-Generation-NativePackages
+            title: >-
+              The Generation subsystem shall describe a package that was packed by hand and has no assets file (a native
+              library, a firmware application or a headers-only package): the dependencies that its nuspec declares,
+              at the lowest version that the trusted package folders hold, with the SBOMs that those packages carry
+              merged beneath them without their build tools, the dependencies of the package and of its dependencies
+              unknown unless a decoration asserts otherwise, the static libraries of its lib/ folder as files of the
+              subject without a warning, and the error SBM3001 only for a restore graph that is named.
+            justification: |
+              A native package has no restore (decisions D33, D34, D39 and D40); its SBOM must still say what the
+              nuspec declares and what the dependencies carry, and must not claim more than that evidence supports.
+            children:
+              - SbomMarkCore-NuspecDetector-Dependencies
+              - SbomMarkCore-NuspecDetector-Completeness
+              - SbomMarkCore-NuspecDetector-Trust
+              - SbomMarkCore-GenerationEngine-NoAssetsFile
+              - SbomMarkCore-ContentSniffer-StaticLibrary
+              - SbomMarkCore-AssetsFile-NativeFramework
+              - SbomMarkCore-ConfinedFiles-Listing
+            tests:
+              - NativePackage_PlatformWindows_NuspecDependencyWithEmbeddedSbomAndStaticLibraries
+              - NativePackage_PlatformArm_StaticArchivesAndLinkerScriptsAreSubjectFiles
+              - NativePackage_FirmwareApp_VendoredComponentsMergedAndBuildToolsExcluded
+              - NativePackage_HeadersOnly_EmptyGroupIsUnknownUntilDecorationAsserts
 
           - id: SbomMarkCore-Generation-DetectorCombination
             title: >-
@@ -288,6 +314,7 @@ sections:
               SBOM a claim.
             children:
               - SbomMarkCore-EmbeddedSbomDetector-Sources
+              - SbomMarkCore-EmbeddedSbomDetector-Discovery
               - SbomMarkCore-EmbeddedSbomDetector-Trust
               - SbomMarkCore-EmbeddedSbomDetector-RootMatching
               - SbomMarkCore-EmbeddedSbomDetector-Fallback

@@ -48,7 +48,8 @@ sections:
                   The EmbeddedSbomMerger class shall keep the data that the model already has for a component, fill its
                   gaps from the referenced SBOM, record a different concrete value in the information SBM3027 and in the
                   property sbommark:conflict, leave the concluded license, the completeness and the properties of the
-                  model alone, let an earlier merged SBOM win against a later one, and take the data of the SBOM, with
+                  model alone (a different supplier is no conflict, and a missing one is filled), let an earlier merged
+                  SBOM win against a later one, and take the data of the SBOM, with
                   its completeness claim, only for a component that nothing else describes.
                 justification: |
                   The evidence of this build wins on the fields it already has; the referenced SBOM is authoritative
@@ -56,6 +57,7 @@ sections:
                 tests:
                   - EmbeddedSbomMerger_Merge_KnownComponent_KeepsDataFillsGapsAndRecordsConflicts
                   - EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst
+                  - EmbeddedSbomMerger_Merge_DifferentSupplier_IsNoConflictAndGapIsFilled
                   - EmbeddedSbomMerger_Merge_RuntimeComponent_AddedBeneathDependencyWithTheDataOfTheSbom
 
               - id: SbomMarkCore-EmbeddedSbomMerger-Identity
@@ -83,6 +85,7 @@ sections:
                 tests:
                   - EmbeddedSbomMerger_Merge_Provenance_DetectorAndSourceOnEveryContributedComponent
                   - EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst
+                  - EmbeddedSbomMerger_Merge_DifferentSupplier_IsNoConflictAndGapIsFilled
 
               - id: SbomMarkCore-EmbeddedSbomMerger-Edges
                 title: >-

@@ -55,6 +55,33 @@ public class ContentSnifferTests
     }
 
     /// <summary>
+    ///     Proves decision D39: an <c>!&lt;arch&gt;</c> archive named <c>.lib</c> or <c>.a</c> is a static library, which is
+    ///     neither an executable image nor an archive that can be unpacked; another ar archive is not a library.
+    /// </summary>
+    [Fact]
+    public void ContentSniffer_Sniff_StaticLibraryMagic_IsStaticLibraryNotBinaryImage()
+    {
+        // Arrange
+        byte[] magic = [0x21, 0x3C, 0x61, 0x72, 0x63, 0x68, 0x3E, 0x0A, 0x2F];
+
+        // Act
+        var lib = Sniff("Contoso.Platform.lib", magic);
+        var archive = Sniff("platform.A", magic);
+        var deb = Sniff("package.deb", magic);
+        var notALibrary = Sniff("not-a-library.lib", [0x21, 0x3C, 0x61, 0x72]);
+
+        // Assert: the library is a binary file type that is neither executable nor an archive
+        Assert.True(lib.StaticLibrary);
+        Assert.False(lib.IsBinary);
+        Assert.False(lib.Executable);
+        Assert.False(lib.Archive);
+        Assert.Equal(FileKind.Binary, lib.Kind);
+        Assert.True(archive.StaticLibrary);
+        Assert.False(deb.StaticLibrary);
+        Assert.False(notALibrary.StaticLibrary);
+    }
+
+    /// <summary>
     ///     Classifies a file by magic bytes.
     /// </summary>
     /// <param name="name">The file name.</param>

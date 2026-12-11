@@ -204,7 +204,8 @@ public sealed class SbomDiagnostic
     ///         3xxx, generation (<see cref="SbomGenerator.Generate"/>):
     ///     </para>
     ///     <list type="bullet">
-    ///         <item><description><c>SBM3001</c> (error, thrown): no assets file is bound, or it is missing or an
+    ///         <item><description><c>SBM3001</c> (error, thrown): the restore graph runs (it is named in
+    ///         <see cref="SbomGenerationOptions.Detectors"/>) and no assets file is bound, or the file is missing or an
     ///         unsupported version. Bind a <c>project.assets.json</c> with <see cref="SbomGenerationOptions.Assets"/>.
     ///         </description></item>
     ///         <item><description><c>SBM3002</c> (error, thrown): an assets binding has no target frameworks, or the
@@ -237,9 +238,10 @@ public sealed class SbomDiagnostic
     ///         restore is stale, the assets file belongs to another project, or the nuspec is hand-written. Restore
     ///         again and bind the right file.</description></item>
     ///         <item><description><c>SBM3015</c> (warning): license file texts were not found.</description></item>
-    ///         <item><description><c>SBM3016</c> (warning): shipped binaries cannot be attributed to a component. Name
-    ///         the output assemblies in <see cref="SbomGenerationOptions.AssemblyNames"/> or add the component with a
-    ///         decoration.</description></item>
+    ///         <item><description><c>SBM3016</c> (warning): shipped binaries, and static libraries outside the
+    ///         <c>lib/</c> folder of the package, cannot be attributed to a component. Name the output assemblies in
+    ///         <see cref="SbomGenerationOptions.AssemblyNames"/> or add the component with a decoration.
+    ///         </description></item>
     ///         <item><description><c>SBM3017</c> (warning): components have no resolvable version.</description></item>
     ///         <item><description><c>SBM3018</c> (info): reduced file-access guarantees were used for package folders
     ///         on a file system that is not classified as local.</description></item>
@@ -283,6 +285,12 @@ public sealed class SbomDiagnostic
     ///         duplicate references); the message names the package, the document and the reader code.</description></item>
     ///         <item><description><c>SBM3033</c> (info): reading such an SBOM reported information, or data that the model
     ///         has no place for (counted by kind) was not merged.</description></item>
+    ///         <item><description><c>SBM3034</c> (info): a standard detector was skipped because the evidence that it
+    ///         reads was not supplied: the restore graph without an assets file (the <c>nuspec</c> detector runs in its
+    ///         place).</description></item>
+    ///         <item><description><c>SBM3035</c> (info): the dependencies of the package come from its nuspec alone, so
+    ///         the completeness of its dependencies is unknown (an SPDX <c>DEPENDS_ON NOASSERTION</c>) unless a
+    ///         decoration asserts <c>dependencies-complete</c>.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

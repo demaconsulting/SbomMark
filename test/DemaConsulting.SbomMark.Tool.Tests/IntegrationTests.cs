@@ -636,6 +636,34 @@ public class IntegrationTests
         Assert.Equal(1, unknown);
         Assert.Contains("SBM3024", unknownText, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test that the generate command describes a package that was packed by hand, with no --assets: the dependencies
+    ///     come from its nuspec and the run ends with exit code 0.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_NoAssetsFile_DependenciesFromNuspec()
+    {
+        // Arrange: the fixture package, whose nuspec declares Fixture.Dep, and its package folder
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("sbom");
+
+        // Act
+        var exitCode = Runner.Run(
+            out var text,
+            "dotnet",
+            _dllPath,
+            "generate",
+            "--nupkg", fixture.Package,
+            "--package-folder", fixture.PackagesFolder,
+            "--output", output,
+            "--timestamp", GenerationFixture.Timestamp);
+
+        // Assert
+        Assert.True(exitCode == 0, text);
+        Assert.Contains("pkg:nuget/Fixture.Dep@1.2.3", File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")), StringComparison.Ordinal);
+    }
     /// <summary>
     ///     Test that the report command writes Markdown with its title at the heading depth that --depth gives.
     /// </summary>

@@ -58,3 +58,9 @@ tested by `DetectorSelection_Select_EmbeddedSbomNamed_RunsAfterTheClassification
 **DetectorSelection_Select_PluginNameReadOnce_ValidatedNameIsKept**: A plugin whose `Name` is valid on the first read
 and throws on every later read is selected under the validated name, which the detector keeps and returns again, with no
 diagnostic. This scenario is tested by `DetectorSelection_Select_PluginNameReadOnce_ValidatedNameIsKept`.
+
+**DetectorSelection_Select_NoAssetsFile_NuspecReplacesRestoreGraphWithInformation** and
+**DetectorSelection_Select_NuspecNamed_RunsAlsoNextToAssetsFile**: Without an assets file the default set is the nuspec
+detector and the embedded SBOM detector with the information SBM3034; named, the nuspec detector also runs next to an
+assets file, and the restore graph named without one is selected (the engine fails it with SBM3001) with no information.
+These scenarios are tested by the tests of the same names.

@@ -17,7 +17,7 @@ record that carry a checked SBOM to the merger.
 Design*); it is stateless. `EmbeddedSbom` holds the model that the reader of the format built (with the keys of the
 source document), the kind, the path, the key of the root, the format text (`CycloneDX 1.6`) and the creation time.
 
-The locations are fixed, in the order of preference:
+The standard locations are fixed, in the order of preference:
 
 | Path in the package | Kind | Format and version | Written by |
 | :--------------------------------------------- | :------------------- | :-------------- | :------------------------- |
@@ -29,6 +29,14 @@ One SBOM per package is used: the first location whose document is valid and des
 documents describe the same package, so one is enough; CycloneDX comes first because it is the richer of the two, and
 the SPDX 2.2 of Microsoft.Sbom.Targets comes last because it has no scope marks and no concluded license.
 
+**Discovery** (decision D40): the SBOMs are looked for with the globs `_manifest/**/*.cdx.json` and
+`_manifest/**/*.spdx.json`. The standard locations above are tried first, in that order; only when none of them gives a
+usable SBOM does the detector list the other files that the globs find (`ConfinedFiles.FindFiles`, at most four levels
+below `_manifest/` and 32 files, in path order) and try them in that order, so the list is built lazily and a package
+that carries a standard SBOM costs no listing. The family of such a file comes from its extension (a document of another
+family is SBM3029); its version is the one of the document, and the kind comes from it: SPDX 2.2 is read like the
+document of Microsoft.Sbom.Targets (`MicrosoftSpdx`), any other supported document like the documents of SbomMark.
+
 #### Key Methods
 
 **Detect**: Reads and merges the SBOMs of the dependencies.
@@ -36,11 +44,12 @@ the SPDX 2.2 of Microsoft.Sbom.Targets comes last because it has no scope marks 
 - *Parameters*: `DetectionState state`, whose `Model`, `NodeComponents` and `AddEdge` the engine has set.
 - *Postconditions*: each usable SBOM is merged beneath its dependency; the diagnostics hold what was not usable.
 
-For each node of the restore graph, in key order, that is a package (not a project), is recorded, has package metadata
-(its folder is a trusted package folder, so an untrusted folder, SBM3021, has none) and flows to a consumer (runtime
-scope), the detector finds the SBOM and calls `EmbeddedSbomMerger.Merge`. A package that is build-only or
-development-only is not read: its parts do not flow to a consumer (decision D6), so a broken SBOM there is not even
-reported. The count that the merger returns is reported as SBM3031.
+For each node of the graph (the restore graph and the nodes of the `nuspec` detector), in key order, that is a package
+(not a project), is recorded, has package metadata (its folder is a trusted package folder, so an untrusted folder,
+SBM3021, has none) and flows to a consumer (runtime scope), the detector finds the SBOM and calls
+`EmbeddedSbomMerger.Merge`. A package that is build-only or development-only is not read: its parts do not flow to a
+consumer (decision D6), so a broken SBOM there is not even reported. The count that the merger returns is reported as
+SBM3031.
 
 **Find, Load and Check**: Read and verify one document.
 
@@ -59,9 +68,10 @@ reported. The count that the merger returns is reported as SBM3031.
 4. **Microsoft roots**: the root of Microsoft.Sbom.Targets has a swid package URL, which is no identity, and the tool
    writes it before the version of the build is final. For the `MicrosoftSpdx` kind a root that has no package URL or
    the swid URL (a NuGet URL is compared in step 3 and any other URL is a mismatch; neither falls back) and whose name
-   is the package id is also accepted when its version is `0.0.0` or `1.0.0` (the MSBuild defaults), or when the
-   document lists the
-   package itself, by a NuGet package URL with its version, among the dependencies of the root (the tool does that).
+   is the package id is also accepted when its version is `0.0.0` or `1.0.0` (the MSBuild defaults), when its normalized
+   version is the version of the package (the tool run with the real version of the build, decision D39), or when the
+   document lists the package itself, by a NuGet package URL with its version, among the dependencies of the root (the
+   tool does that).
 5. **Hashes**: a SHA-512 on the root must equal the hash of the restored package (the package hash cannot be inside the
    package's own SBOM, decision D19, so this applies to a decorated document or a sidecar placed there). Every file
    entry whose hash is recorded (SHA-512, else SHA-256, else SHA-1) is compared with the file of the package folder,
@@ -86,7 +96,8 @@ exhaustion of the process) are caught, because the document is data of a package
 
 #### Dependencies
 
-- **ConfinedFiles** and **PackageFolderTrust** (through the node metadata) — the confined reads of the trusted folders.
+- **ConfinedFiles** and **PackageFolderTrust** (through the node metadata) — the confined reads and the listing of
+  the trusted folders.
 - **FormatDetector** and **FormatRegistry** (Formats) — detect the format and read the document into the model.
 - **EmbeddedSbomMerger** — the merge.
 - **DependencyNode** (see *DependencyClassifier Design*), **NuGetVersion**, **PackageUrl**, **ContentHashes** — the

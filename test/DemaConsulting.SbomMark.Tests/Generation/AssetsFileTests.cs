@@ -143,6 +143,24 @@ public class AssetsFileTests
     }
 
     /// <summary>
+    ///     Proves decision D39: the native framework has one name whether it is written as <c>native</c>, as the nuspec
+    ///     group <c>native0.0</c> or as the assets target <c>native,Version=v0.0</c>, and a target of that name is found by
+    ///     the short name; a name that only starts with the same letters is not the native framework.
+    /// </summary>
+    [Theory]
+    [InlineData("native", "native")]
+    [InlineData("native0.0", "native")]
+    [InlineData("Native,Version=v0.0", "native")]
+    [InlineData("native,Version=v0.0,Profile=x", "native")]
+    [InlineData("native,Version=v1.0", "native")]
+    [InlineData("natively", "natively")]
+    [InlineData("native0.0.x", "native0.0.x")]
+    public void AssetsFile_NormalizeFramework_NativeSpellings_AreOneName(string framework, string expected)
+    {
+        Assert.Equal(expected, AssetsFile.NormalizeFramework(framework));
+    }
+
+    /// <summary>
     ///     Proves that a missing, malformed or unsupported assets file is reported with SBM3001.
     /// </summary>
     [Fact]

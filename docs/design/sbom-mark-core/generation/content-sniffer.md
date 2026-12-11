@@ -13,9 +13,10 @@ The unit is in `ContentSniffer.cs`, which also holds the record `ContentClass`.
 #### Data Model
 
 **ContentClass**: `sealed record` — the classification: `Executable`, `Archive` and `Structured` (booleans) and `Kind`
-(a `FileKind` of the model: binary, application, archive, source, documentation, image, text or other).
-`IsBinary` (derived) is true for an executable whose kind is binary, that is, a PE, ELF or Mach-O image as opposed to
-a script.
+(a `FileKind` of the model: binary, application, archive, source, documentation, image, text or other). `IsBinary`
+(derived) is true for an executable whose kind is binary, that is, a PE, ELF or Mach-O image as opposed to a script.
+`StaticLibrary` (decision D39) is true for a static library: an `!<arch>` archive that is named `.lib` or `.a`, whose
+kind is binary and which is neither executable nor an archive, so it is not an `IsBinary` image.
 
 **HeadLength**: `const int` — 512, the number of leading bytes the sniffer needs (the tar magic ends at offset 262).
 
@@ -41,11 +42,13 @@ The rules are applied in this order:
 1. The magic numbers of a PE (`MZ`), ELF, Mach-O (both byte orders and widths) and the universal binary image mean an
    executable binary; the universal magic `CAFEBABE` is a Java class file, not an executable, when the extension is
    `.class`.
-2. A leading `#!` means an executable script.
-3. The magic numbers of zip (including the empty archive form), gzip, cab, compound file (MSI), 7-Zip, RAR and the
+2. A static library: the eight bytes `!<arch>` and a line feed at the start of a file named `.lib` or `.a` (another ar
+   archive, such as a `.deb`, is not a library). It is a binary file type that is neither executable nor an archive.
+3. A leading `#!` means an executable script.
+4. The magic numbers of zip (including the empty archive form), gzip, cab, compound file (MSI), 7-Zip, RAR and the
    `ustar` tar signature at offset 257 mean an archive; the archive is structured when its extension is one of the
    structured extensions, because those formats have a defined manifest.
-4. Anything else is neither executable nor archive; the kind comes from the extension.
+5. Anything else is neither executable nor archive; the kind comes from the extension.
 
 #### Error Handling
 
@@ -61,4 +64,4 @@ content is classified as other.
 
 - **PayloadReader** — classifies every payload file (it passes `HeadLength` bytes).
 - **DependencyClassifier** — uses `IsBinary` to find the binaries of a project reference.
-- **GenerationEngine** — records the flags of each file and attributes the binaries.
+- **GenerationEngine** — records the flags of each file and attributes the binaries and the static libraries.

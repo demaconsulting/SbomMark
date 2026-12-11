@@ -877,6 +877,22 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/DetectorCombiner.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/DetectorCombinerTests.cs"
 
+  - id: SbomMarkCore-Generation-NuspecDetector
+    title: Review that SbomMarkCore Generation NuspecDetector Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/nuspec-detector.yaml"
+      - "docs/design/sbom-mark-core/generation/nuspec-detector.md"
+      - "docs/verification/sbom-mark-core/generation/nuspec-detector.md"
+      - "src/DemaConsulting.SbomMark/Generation/NuspecDetector.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/NuspecDetectorTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/NativePackageTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/NativePackageScenarios.cs"
+
   - id: SbomMarkCore-Generation-EmbeddedSbomDetector
     title: Review that SbomMarkCore Generation EmbeddedSbomDetector Implementation is Correct
     context:

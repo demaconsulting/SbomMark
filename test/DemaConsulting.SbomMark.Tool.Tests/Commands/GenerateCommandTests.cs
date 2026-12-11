@@ -361,6 +361,67 @@ public class GenerateCommandTests
     }
 
     /// <summary>
+    ///     Test that a package that is packed by hand, with no assets file, gets its SBOMs from the dependencies that its
+    ///     nuspec declares (decision D34): the exit code is 0, the dependency is found in the package folder at the
+    ///     version of the range, the nuspec detector is its provenance and the restore graph is reported as skipped.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_NoAssetsFile_DependenciesFromNuspec()
+    {
+        // Arrange: the fixture package and its package folder, but no --assets
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate",
+            "--nupkg", fixture.Package,
+            "--package-folder", fixture.PackagesFolder,
+            "--output", output,
+            "--timestamp", GenerationFixture.Timestamp);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("SBM3034", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3001", log, StringComparison.Ordinal);
+        var cdx = File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json"));
+        Assert.Contains("pkg:nuget/Fixture.Dep@1.2.3", cdx, StringComparison.Ordinal);
+        Assert.Contains("\"value\": \"nuspec\"", cdx, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that naming the restore graph without an assets file is the error SBM3001 and writes nothing.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_RestoreGraphNamedWithoutAssets_ReportsSbm3001()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate",
+            "--nupkg", fixture.Package,
+            "--package-folder", fixture.PackagesFolder,
+            "--output", output,
+            "--detector", "project-assets");
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error SBM3001:", log, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
     ///     Test that a --detector name that no standard detector has reports SBM3024 and writes nothing, because the
     ///     tool loads no other detector.
     /// </summary>

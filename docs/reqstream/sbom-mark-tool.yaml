@@ -273,6 +273,19 @@ sections:
         tests:
           - SbomMarkTool_Generate_Detector_StandardWorksUnknownFails
 
+      - id: SbomMarkTool-System-GenerateNoAssetsFile
+        title: >-
+          The tool shall let the generate command describe a package that was packed by hand, without an assets file,
+          from the dependencies that its nuspec declares.
+        tags: [system]
+        justification: |
+          Native library and firmware packages are packed with nuget pack from a handwritten nuspec and have no restore
+          (decisions D33 and D34).
+        children:
+          - SbomMarkTool-Commands-GenerateNoAssetsFile
+        tests:
+          - SbomMarkTool_Generate_NoAssetsFile_DependenciesFromNuspec
+
       - id: SbomMarkTool-System-GenerateNoThirdPartyDetectors
         title: >-
           The tool shall load no detector other than the standard ones and shall report an unknown detector name as an

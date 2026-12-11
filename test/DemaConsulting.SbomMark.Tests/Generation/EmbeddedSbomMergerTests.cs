@@ -328,11 +328,38 @@ public class EmbeddedSbomMergerTests
         Assert.Equal(new string('d', 64), known.Hashes[HashAlgorithmId.Sha256]);
         Assert.Equal("Described by the SBOM", known.Description);
         Assert.Equal(Completeness.Complete, known.DependencyCompleteness);
-        Assert.Equal("declaredLicense=MIT; hash sha512=" + new string('c', 128) + "; supplier=Other Supplier", known.Properties["sbommark:conflict"]);
+        Assert.Equal("declaredLicense=MIT; hash sha512=" + new string('c', 128), known.Properties["sbommark:conflict"]);
         var info = Assert.Single(fixture.Diagnostics.ToList());
         Assert.Equal("SBM3027", info.Code);
         Assert.Equal(SbomSeverity.Info, info.Severity);
-        Assert.Contains("3 occurrence(s)", info.Message, StringComparison.Ordinal);
+        Assert.Contains("2 occurrence(s)", info.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves decision D40: a different supplier is no conflict fact (it is neither reported nor recorded), and a
+    ///     missing supplier is still filled from the SBOM.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_DifferentSupplier_IsNoConflictAndGapIsFilled()
+    {
+        // Arrange: one known component with a supplier, one without
+        var fixture = new Fixture();
+        var withSupplier = Fixture.AddTo(fixture.Model, "pkg:nuget/Has.Supplier@1.0.0", "Has.Supplier");
+        withSupplier.Supplier = new Party { Name = "Kept Supplier", Source = ValueSource.Inferred };
+        var without = Fixture.AddTo(fixture.Model, "pkg:nuget/No.Supplier@1.0.0", "No.Supplier");
+        fixture.Add("a", "pkg:nuget/Has.Supplier@1.0.0", "Has.Supplier").Supplier = new Party { Name = "Other Supplier" };
+        fixture.Add("b", "pkg:nuget/No.Supplier@1.0.0", "No.Supplier").Supplier = new Party { Name = "Filled Supplier" };
+        fixture.DependsOn("root", "a");
+        fixture.DependsOn("root", "b");
+
+        // Act
+        fixture.Merge();
+
+        // Assert
+        Assert.Equal("Kept Supplier", withSupplier.Supplier.Name);
+        Assert.DoesNotContain("sbommark:conflict", withSupplier.Properties.Keys);
+        Assert.Equal("Filled Supplier", without.Supplier!.Name);
+        Assert.DoesNotContain(fixture.Diagnostics.ToList(), d => d.Code == "SBM3027");
     }
 
     /// <summary>

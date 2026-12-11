@@ -104,6 +104,10 @@ writes SBOMs whose dependencies record `sbommark:detector`, and `--detector vend
 and creates no output folder. This scenario is tested by
 `CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails`.
 
+**CommandsSubsystem_Generate_NoAssetsFile_WritesSbomFromNuspec**: `generate` without `--assets` on the fixture package
+exits with 0, prints no error, and both written SBOMs list the dependency that the nuspec declares. This scenario is
+tested by `CommandsSubsystem_Generate_NoAssetsFile_WritesSbomFromNuspec`.
+
 **CommandsSubsystem_Generate_FolderWithDetector_WritesBothSbomsAndWarnsSbm3028**: `generate --folder` with `--detector
 embedded-sbom` exits with 0, prints SBM3028 and writes `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`. This scenario
 is tested by `CommandsSubsystem_Generate_FolderWithDetector_WritesBothSbomsAndWarnsSbm3028`.

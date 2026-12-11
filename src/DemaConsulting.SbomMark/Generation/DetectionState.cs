@@ -94,6 +94,11 @@ internal sealed class DetectionState(
     public AssetsFile? FirstAssets { get; set; }
 
     /// <summary>
+    ///     Gets or sets the nuspec of the subject, whose declared dependencies the <c>nuspec</c> detector reads.
+    /// </summary>
+    public NuspecInfo? Nuspec { get; set; }
+
+    /// <summary>
     ///     Gets or sets the model of the run, which the detectors that run after the classification merge into; null
     ///     while the other detectors run.
     /// </summary>

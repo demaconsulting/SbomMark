@@ -44,3 +44,14 @@ sections:
                   - NuGetVersion_Normalize_GivesNuGetForm
                   - NuGetVersion_Satisfies_FollowsRangeRules
                   - NuGetVersion_CompareTo_PrereleaseBeforeStable
+
+              - id: SbomMarkCore-AssetsFile-NativeFramework
+                title: >-
+                  The AssetsFile unit shall normalize the native framework names native, native0.0 and
+                  native,Version=v0.0 to the one name native, and no other name that only starts with the same
+                  letters.
+                justification: |
+                  The target of the assets file of a native project and the group of a native nuspec name the same
+                  framework in different forms, and a binding to the short name must find the target (decision D39).
+                tests:
+                  - AssetsFile_NormalizeFramework_NativeSpellings_AreOneName

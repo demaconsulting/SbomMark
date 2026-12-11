@@ -15,10 +15,11 @@ sections:
             requirements:
               - id: SbomMarkCore-DetectorSelection-Select
                 title: >-
-                  The DetectorSelection class shall select the standard detectors and every plugin when no detector is
-                  named, only the named detectors (ignoring letter case, empty names and repeats) otherwise, standard
-                  detectors before plugins, and shall report a name that no detector has, a plugin name that is not
-                  valid or is used twice, and a plugin that takes a standard name, with the error SBM3024.
+                  The DetectorSelection class shall select every plugin and the standard detectors that the default set
+                  names (see the default set requirement) when no detector is named, only the named detectors (ignoring
+                  letter case, empty names and repeats) otherwise, standard detectors before plugins, and shall report a
+                  name that no detector has, a plugin name that is not valid or is used twice, and a plugin that takes a
+                  standard name, with the error SBM3024.
                 justification: |
                   The default must keep the behavior of a project that has an assets file, a restricted selection must
                   be exact, and a typo or a clash of names must fail instead of silently finding nothing or taking the
@@ -31,6 +32,20 @@ sections:
                   - DetectorSelection_Select_DuplicatePluginName_ReportsSbm3024
                   - DetectorSelection_IsValidName_Names_FollowTheRule
                   - DetectorSelection_Select_EmbeddedSbomNamed_RunsAfterTheClassification
+                  - DetectorSelection_Select_NuspecNamed_RunsAlsoNextToAssetsFile
+
+              - id: SbomMarkCore-DetectorSelection-DefaultSet
+                title: >-
+                  The DetectorSelection class shall, when no detector is named, select the standard detectors whose
+                  evidence exists: the restore graph when an assets file is supplied, the nuspec detector when none
+                  is, and the embedded SBOM detector; and it shall report the skipped restore graph as the information
+                  SBM3034.
+                justification: |
+                  A package that was packed by hand has no assets file, and the restore graph is not an error there;
+                  a project that has an assets file must behave as before (decisions D31 and D34).
+                tests:
+                  - DetectorSelection_Select_NoNames_StandardThenAllPlugins
+                  - DetectorSelection_Select_NoAssetsFile_NuspecReplacesRestoreGraphWithInformation
 
               - id: SbomMarkCore-DetectorSelection-Plugins
                 title: >-

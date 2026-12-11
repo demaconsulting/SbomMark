@@ -30,7 +30,8 @@ namespace DemaConsulting.SbomMark.Generation;
 /// <param name="Archive">True for a container format such as zip, gzip, tar, cab or an MSI.</param>
 /// <param name="Structured">True for an archive with a defined manifest (<c>.nupkg</c>, <c>.msi</c>, <c>.jar</c>, OPC).</param>
 /// <param name="Kind">The content kind of the file.</param>
-internal sealed record ContentClass(bool Executable, bool Archive, bool Structured, FileKind Kind)
+/// <param name="StaticLibrary">True for a static library (an <c>!&lt;arch&gt;</c> archive: a COFF <c>.lib</c> or a Unix <c>.a</c>).</param>
+internal sealed record ContentClass(bool Executable, bool Archive, bool Structured, FileKind Kind, bool StaticLibrary = false)
 {
     /// <summary>
     ///     Gets whether the file is a binary image (a PE, ELF or Mach-O file), as opposed to a script.
@@ -101,6 +102,14 @@ internal static class ContentSniffer
             (StartsWith(head, length, 0xCA, 0xFE, 0xBA, 0xBE) && extension != ".class"))
         {
             return new ContentClass(true, false, false, FileKind.Binary);
+        }
+
+        // A static library: an `!<arch>` archive of object files (a COFF .lib, a Unix .a). It is code that a linker
+        // takes into an image, so it is a binary file type, but it is neither an executable nor an archive that can be
+        // unpacked (decision D39). Other ar archives (a .deb, for example) are not libraries.
+        if ((extension is ".lib" or ".a") && StartsWith(head, length, 0x21, 0x3C, 0x61, 0x72, 0x63, 0x68, 0x3E, 0x0A))
+        {
+            return new ContentClass(false, false, false, FileKind.Binary, true);
         }
 
         // A script with an interpreter line

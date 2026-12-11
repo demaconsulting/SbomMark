@@ -31,8 +31,9 @@ namespace DemaConsulting.SbomMark;
 ///         cross-check it.
 ///     </para>
 ///     <para>
-///         Package workflow. Set <see cref="PackagePath"/> to the <c>.nupkg</c> and bind at least one
-///         <c>project.assets.json</c> file with <see cref="Assets"/>. The assets file is the restore output of the
+///         Package workflow. Set <see cref="PackagePath"/> to the <c>.nupkg</c> and bind the
+///         <c>project.assets.json</c> file with <see cref="Assets"/> (a package that was packed by hand has none; see
+///         below). The assets file is the restore output of the
 ///         project that was built into the package (<c>obj/project.assets.json</c> after <c>dotnet restore</c> or
 ///         <c>dotnet build</c>); its <c>targets</c> section for the bound target framework is the dependency graph of
 ///         the SBOM, so a stale or unrelated file gives a wrong graph. The licenses, suppliers and hashes of the
@@ -40,7 +41,9 @@ namespace DemaConsulting.SbomMark;
 ///         variable and the default global packages folder of the user are always read, and
 ///         <see cref="PackageFolders"/> adds the folders of the NuGet configuration of the build (see
 ///         <c>dotnet nuget locals global-packages --list</c>); a dependency that is in none of them gets the warning
-///         SBM3003 and no license. With no assets file the call throws SBM3001. With an assets file that does not
+///         SBM3003 and no license. Without an assets file the dependencies come from the nuspec of the package instead
+///         (the <c>nuspec</c> detector, for a package that was packed by hand); only a restore graph that
+///         <see cref="Detectors"/> names throws SBM3001 without one. With an assets file that does not
 ///         contain the package's dependencies (for example a restore of an unrelated project) the SBOM has the
 ///         subject and the nuspec dependencies only, with the warning SBM3014.
 ///     </para>
@@ -156,8 +159,9 @@ public sealed class SbomGenerationOptions
     public string? ManufacturerUrl { get; init; }
 
     /// <summary>
-    ///     Gets the assets files with their target framework bindings. At least one is required (SBM3001 otherwise);
-    ///     the dependency graph of the SBOM is the union of the bound targets. See the remarks of the class for how
+    ///     Gets the assets files with their target framework bindings. The dependency graph of the SBOM is the union of
+    ///     the bound targets. Without one the restore graph is skipped (SBM3034) and the nuspec of the package gives the
+    ///     dependencies; naming the restore graph in <see cref="Detectors"/> without one is the error SBM3001. See the remarks of the class for how
     ///     to obtain the file.
     /// </summary>
     public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
@@ -196,12 +200,13 @@ public sealed class SbomGenerationOptions
     /// <summary>
     ///     Gets the names of the detectors that find the dependencies of a package, or an empty list for the default.
     ///     The standard detectors are <c>project-assets</c> (the restore graph of the bound assets files, with the
-    ///     project references of the packaged project) and <c>embedded-sbom</c> (the SBOMs that dependency packages carry
-    ///     in <c>_manifest/</c>, merged beneath the dependencies; it needs <c>project-assets</c> for the packages to
-    ///     read); the names of <see cref="DetectorPlugins"/> are accepted too. Names are compared ignoring letter case.
-    ///     The default (an empty list) runs the standard detectors and every detector of <see cref="DetectorPlugins"/>,
-    ///     which for a caller without plugins is the restore graph and, for a dependency that carries an SBOM, its
-    ///     merge. A list names exactly the detectors that run: leave <c>project-assets</c> out and the restore graph is
+    ///     project references of the packaged project), <c>nuspec</c> (the dependencies that the nuspec of the package
+    ///     declares, at the lowest version that the package folders hold) and <c>embedded-sbom</c> (the SBOMs that
+    ///     dependency packages carry in <c>_manifest/</c>, merged beneath the dependencies; it needs
+    ///     <c>project-assets</c> or <c>nuspec</c> for the packages to read); the names of <see cref="DetectorPlugins"/> are accepted too. Names are compared ignoring letter case.
+    ///     The default (an empty list) runs the standard detectors whose evidence exists and every detector of
+    ///     <see cref="DetectorPlugins"/>: the restore graph when an assets file is bound, else the <c>nuspec</c>
+    ///     detector, and for a dependency that carries an SBOM, its merge. A list names exactly the detectors that run: leave <c>project-assets</c> out and the restore graph is
     ///     not read (no assets file is then required); leave <c>embedded-sbom</c> out and no SBOM of a dependency is
     ///     merged. A name that no detector has is the error SBM3024. Detectors apply to a
     ///     package, not to a folder (<see cref="PayloadDirectory"/>): a folder SBOM ignores them with the warning

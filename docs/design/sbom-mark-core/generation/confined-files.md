@@ -43,6 +43,15 @@ there is none.
 **ListFiles**: Lists the names of the files directly inside a package folder, in ordinal order, as an empty list when
 the folder cannot be listed. A link counts as a file in a listing, and reading it decides.
 
+**ListDirectories**: Lists the names of the folders directly inside a folder of a root (untrusted relative path,
+checked lexically first), in ordinal order, as an empty list when the folder is missing, outside the root or refused.
+The nuspec detector uses it to find the version folders of a package (decision D34).
+
+**FindFiles**: Finds the files below a folder of a package folder, recursively, whose name a predicate accepts, down to
+a maximum depth and at most a maximum count, as package-relative paths with `/` separators in ordinal order. The scope
+is opened once and a link to a folder is not followed; on `netstandard2.0` only the lexical check applies. The embedded
+SBOM detector uses it for the globs of decision D40.
+
 #### Confined Reads
 
 - **Pre-check, every target**: the lexical check `PackageMetadataResolver.ConfinedPath` rejects an empty path, control
@@ -86,6 +95,7 @@ current asynchronous flow, so that a test can force the refusal by classificatio
 
 #### Callers
 
+- **NuspecDetector** — lists the version folders of a package; **EmbeddedSbomDetector** — finds the SBOM files.
 - **PackageMetadataResolver** — checks that a package folder exists and reads the nuspec, `.nupkg.metadata`, the license
   file and the notice file.
 - **DependencyClassifier** — hashes the package files that attribute payload files.

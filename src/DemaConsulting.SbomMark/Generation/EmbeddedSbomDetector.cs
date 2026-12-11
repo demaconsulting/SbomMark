@@ -70,11 +70,14 @@ internal sealed record EmbeddedSbom(
 ///         limit and no external resolution.
 ///     </para>
 ///     <para>
-///         A package has at most one SBOM used. The preference order is SbomMark's CycloneDX 1.6, then SbomMark's
-///         SPDX 2.3, then the SPDX 2.2 of Microsoft.Sbom.Targets: the first two carry the scope, the declared licenses
-///         and the hashes that SbomMark writes, and the CycloneDX document comes first because it is the richer of the
-///         two. A document that is not usable is reported (SBM3029 or SBM3030) and the next one is tried; when none is
-///         usable, generation falls back to the data of the other detectors. Stateless.
+///         A package has at most one SBOM used. The SBOMs are looked for with the globs <c>_manifest/**/*.cdx.json</c>
+///         and <c>_manifest/**/*.spdx.json</c> (decision D40), and the standard locations are preferred and tried first:
+///         SbomMark's CycloneDX 1.6, then SbomMark's SPDX 2.3, then the SPDX 2.2 of Microsoft.Sbom.Targets. The first two
+///         carry the scope, the declared licenses and the hashes that SbomMark writes, and the CycloneDX document comes
+///         first because it is the richer of the two. The other files follow in path order; the kind of such a document
+///         comes from its content (an SPDX 2.2 document is treated like the one of Microsoft.Sbom.Targets). A document
+///         that is not usable is reported (SBM3029 or SBM3030) and the next one is tried; when none is usable,
+///         generation falls back to the data of the other detectors. Stateless.
 ///     </para>
 /// </remarks>
 internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
@@ -85,11 +88,21 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     internal const long MaxBytes = 16L * 1024 * 1024;
 
     /// <summary>
-    ///     The SBOM locations in the order of preference: the path in the package, the kind, and the format family and
-    ///     version that the document must have. The first two are the paths that SbomMark embeds, the third is the path of
-    ///     Microsoft.Sbom.Targets.
+    ///     The deepest level of sub-folders of <c>_manifest/</c> that is searched for other SBOMs.
     /// </summary>
-    internal static readonly IReadOnlyList<(string Path, EmbeddedSbomKind Kind, FormatFamily Family, string Version)> Locations =
+    internal const int MaxDiscoveryDepth = 4;
+
+    /// <summary>
+    ///     The largest number of other SBOM files that a package is searched for.
+    /// </summary>
+    internal const int MaxDiscoveredFiles = 32;
+
+    /// <summary>
+    ///     The standard SBOM locations in the order of preference: the path in the package, the kind, and the format
+    ///     family and version that the document must have. The first two are the paths that SbomMark embeds, the third is
+    ///     the path of Microsoft.Sbom.Targets.
+    /// </summary>
+    internal static readonly IReadOnlyList<(string Path, EmbeddedSbomKind Kind, FormatFamily Family, string? Version)> Locations =
     [
         ("_manifest/cyclonedx_1.6/manifest.cdx.json", EmbeddedSbomKind.SbomMarkCycloneDx, FormatFamily.CycloneDx, "1.6"),
         ("_manifest/spdx_2.3/manifest.spdx.json", EmbeddedSbomKind.SbomMarkSpdx, FormatFamily.Spdx, "2.3"),
@@ -145,7 +158,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     /// <returns>The SBOM, or null when the package carries none that is usable.</returns>
     private static EmbeddedSbom? Find(DetectionState state, DependencyNode node)
     {
-        foreach (var location in Locations)
+        foreach (var location in Candidates(state, node))
         {
             var raw = ConfinedFiles.ReadFile(node.Metadata!.Folder, location.Path, ReadLimited, state.Access);
             if (raw == null)
@@ -161,6 +174,42 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///     Lists the SBOM files of a package in the order in which they are tried: the standard locations, then the other
+    ///     files that the globs <c>_manifest/**/*.cdx.json</c> and <c>_manifest/**/*.spdx.json</c> find, in path order.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="node">The package node, which has metadata.</param>
+    /// <returns>
+    ///     The locations; the files are found only when the standard locations did not give a usable SBOM (the list is
+    ///     lazy), and the kind and the version of such a file come from its content (the version is null).
+    /// </returns>
+    private static IEnumerable<(string Path, EmbeddedSbomKind Kind, FormatFamily Family, string? Version)> Candidates(
+        DetectionState state,
+        DependencyNode node)
+    {
+        foreach (var location in Locations)
+        {
+            yield return location;
+        }
+
+        var standard = new HashSet<string>(Locations.Select(l => l.Path), StringComparer.Ordinal);
+        var found = ConfinedFiles.FindFiles(
+            node.Metadata!.Folder,
+            "_manifest",
+            name => name.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase) ||
+                    name.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase),
+            MaxDiscoveryDepth,
+            MaxDiscoveredFiles,
+            state.Access);
+        foreach (var path in found.Where(p => !standard.Contains(p)))
+        {
+            yield return path.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase)
+                ? (path, EmbeddedSbomKind.SbomMarkCycloneDx, FormatFamily.CycloneDx, null)
+                : (path, EmbeddedSbomKind.SbomMarkSpdx, FormatFamily.Spdx, null);
+        }
     }
 
     /// <summary>
@@ -196,7 +245,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     private static EmbeddedSbom? Load(
         DetectionState state,
         DependencyNode node,
-        (string Path, EmbeddedSbomKind Kind, FormatFamily Family, string Version) location,
+        (string Path, EmbeddedSbomKind Kind, FormatFamily Family, string? Version) location,
         byte[]? content)
     {
         var label = node.Id + " " + node.Version + " " + location.Path;
@@ -223,15 +272,22 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
             return null;
         }
 
-        if (detected.Format.Family != location.Family || detected.Format.Version != location.Version)
+        if (detected.Format.Family != location.Family || (location.Version != null && detected.Format.Version != location.Version))
         {
             state.Diagnostics.Add(
                 "SBM3029",
-                label + " (the document is " + detected.Format.Family + " " + detected.Format.Version + ", not " + location.Family + " " + location.Version + ")");
+                label + " (the document is " + detected.Format.Family + " " + detected.Format.Version + ", not " + location.Family + " " + (location.Version ?? "of this extension") + ")");
             return null;
         }
 
-        var problem = Check(state, node, model, location.Kind, out var rootKey);
+        // A file that the globs found has the kind that its content says: SPDX 2.2 is what Microsoft.Sbom.Targets writes
+        var kind = location.Kind;
+        if (location.Version == null && detected.Format.Family == FormatFamily.Spdx && detected.Format.Version == "2.2")
+        {
+            kind = EmbeddedSbomKind.MicrosoftSpdx;
+        }
+
+        var problem = Check(state, node, model, kind, out var rootKey);
         if (problem != null)
         {
             state.Diagnostics.Add("SBM3030", label + " (" + problem + ")");
@@ -241,7 +297,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
         ReportReading(state, label, readerDiagnostics, model);
         var format = (detected.Format.Family == FormatFamily.CycloneDx ? "CycloneDX " : "SPDX ") + detected.Format.Version;
         var created = model.Timestamp?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-        return new EmbeddedSbom(model, location.Kind, location.Path, rootKey, format, created);
+        return new EmbeddedSbom(model, kind, location.Path, rootKey, format, created);
     }
 
     /// <summary>
@@ -344,9 +400,10 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     /// <summary>
     ///     Checks the root of an SPDX 2.2 SBOM of Microsoft.Sbom.Targets whose version is not that of the package. The
     ///     tool writes the root before the version of the build is final: the version of the root is the placeholder
-    ///     <c>0.0.0</c> or <c>1.0.0</c> (the defaults of MSBuild), and the root has a swid package URL, which is not an
-    ///     identity. The root names the package when its name is the package id and its version is such a placeholder
-    ///     or the SBOM lists the package itself, by its NuGet package URL with the version of the package, among the
+    ///     <c>0.0.0</c> or <c>1.0.0</c> (the defaults of MSBuild), or the real version of the package when the tool was run
+    ///     with it, and the root has a swid package URL, which is not an identity. The root names the package when its
+    ///     name is the package id and its version is such a placeholder or the normalized version of the package, or the
+    ///     SBOM lists the package itself, by its NuGet package URL with the version of the package, among the
     ///     dependencies of the root.
     /// </summary>
     /// <param name="model">The model of the SBOM.</param>
@@ -371,6 +428,13 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
             return true;
         }
 
+        // The tool is also run with the real version of the build, which leaves a root with a swid package URL and the
+        // version of the package (decision D39)
+        if (NuGetVersion.TryParse(root.Version, out _) &&
+            string.Equals(NuGetVersion.Normalize(root.Version), node.Version, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
         return model.Relationships.Any(r => r.From == rootKey &&
                                             r.Kind == RelationshipKind.DependsOn &&
                                             model.Components.TryGetValue(r.To, out var listed) &&

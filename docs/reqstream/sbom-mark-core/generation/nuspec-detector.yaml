@@ -1,0 +1,52 @@
+---
+# Software Unit Requirements for the NuspecDetector Unit
+#
+# The NuspecDetector class is the standard detector nuspec (decision D34): the dependencies that the nuspec of a package
+# declares, for a package without restore evidence. The unit tests resolve version ranges directly; the whole
+# generations on synthetic native packages (a Windows static library, an embedded library with vendored code, a firmware
+# application and a headers-only package, all with invented names) are in the Generation subsystem requirements.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: NuspecDetector Unit Requirements
+            requirements:
+              - id: SbomMarkCore-NuspecDetector-Dependencies
+                title: >-
+                  The NuspecDetector class shall make each package that the nuspec of the package declares, once, a
+                  direct dependency of the subject at the lowest version that a trusted package folder holds and the
+                  version range allows, with the package folder, the metadata and the package hash that NuGet keeps
+                  there, record itself as the detector of the dependency, leave a package that the restore graph
+                  already lists to the graph, and report a dependency that no folder holds as SBM3003.
+                justification: |
+                  NuGet resolves a range to its lowest applicable version, and the package folder is what gives the
+                  metadata and the embedded SBOM of the dependency (decisions D32 and D34).
+                tests:
+                  - NuspecDetector_LowestPresent_Range_ResolvesToLowestApplicableVersion
+                  - NuspecDetector_LowestPresent_SeveralFolders_LowestVersionThenFirstFolder
+                  - NativePackage_PlatformWindows_NuspecDependencyWithEmbeddedSbomAndStaticLibraries
+                  - NativePackage_PlatformArm_StaticArchivesAndLinkerScriptsAreSubjectFiles
+                  - NativePackage_NuspecNamedNextToAssets_RestoreGraphWins
+
+              - id: SbomMarkCore-NuspecDetector-Completeness
+                title: >-
+                  The NuspecDetector class shall leave the dependencies of the dependencies that it finds with unknown
+                  completeness, and shall report with SBM3035 that the dependencies come from the nuspec alone.
+                justification: |
+                  A nuspec lists what its author declared, not what the package holds, and an empty group is no proof
+                  that nothing else is inside (decision D34).
+                tests:
+                  - NativePackage_PlatformWindows_NuspecDependencyWithEmbeddedSbomAndStaticLibraries
+                  - NativePackage_HeadersOnly_EmptyGroupIsUnknownUntilDecorationAsserts
+
+              - id: SbomMarkCore-NuspecDetector-Trust
+                title: >-
+                  The NuspecDetector class shall look for a package only in the trusted package folders, through the
+                  confined reads, and shall not look for an id that is not a NuGet package id.
+                justification: |
+                  The ids come from the nuspec of a package, which is untrusted data, and must not name a path (decision
+                  D12).
+                tests:
+                  - NuspecDetector_LowestPresent_IdThatIsNotAPackageId_NotFound

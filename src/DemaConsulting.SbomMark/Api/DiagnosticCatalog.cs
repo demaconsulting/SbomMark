@@ -92,7 +92,7 @@ internal static class DiagnosticCatalog
             ["SBM3014"] = (SbomSeverity.Warning,
                 "The assets graph does not match the packed nuspec: restore is stale or the nuspec is hand-written"),
             ["SBM3015"] = (SbomSeverity.Warning, "License file texts were not found"),
-            ["SBM3016"] = (SbomSeverity.Warning, "Shipped binaries cannot be attributed to a component"),
+            ["SBM3016"] = (SbomSeverity.Warning, "Shipped binaries and static libraries cannot be attributed to a component"),
             ["SBM3017"] = (SbomSeverity.Warning, "Components have no resolvable version"),
             ["SBM3018"] = (SbomSeverity.Info, "Reduced file-access guarantees were used for package folders on a file system that is not classified as local"),
             ["SBM3019"] = (SbomSeverity.Warning, "A *.deps.json file of the folder could not be read; its components are missing"),
@@ -110,6 +110,8 @@ internal static class DiagnosticCatalog
             ["SBM3031"] = (SbomSeverity.Info, "Build-only components of the SBOMs that dependency packages carry were left out"),
             ["SBM3032"] = (SbomSeverity.Warning, "Reading an SBOM that a dependency package carries reported a problem with its data"),
             ["SBM3033"] = (SbomSeverity.Info, "Reading an SBOM that a dependency package carries reported information, or data that the model has no place for was not merged"),
+            ["SBM3034"] = (SbomSeverity.Info, "A standard detector was skipped because the evidence that it reads was not supplied"),
+            ["SBM3035"] = (SbomSeverity.Info, "The dependencies of the package come from its nuspec alone, so their completeness is unknown"),
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
             ["SBM4002"] = (SbomSeverity.Error, "The decoration schema version is not supported"),

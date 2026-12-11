@@ -26,6 +26,27 @@ sections:
                   - GenerationEngine_ParseKind_NamesAndUnknown_ParsesOrThrows
                   - GenerationEngine_IsValidNamespaceBase_AddressForms_AcceptsOnlyPlainHttpAddresses
 
+              - id: SbomMarkCore-GenerationEngine-NoAssetsFile
+                title: >-
+                  The GenerationEngine class shall describe a package without an assets file when the restore graph
+                  does not run, with the dependencies of the detectors that did run, the completeness of the
+                  dependencies of the subject and of those dependencies unknown, and one information that says so
+                  (SBM3035); it shall keep the error SBM3001 for a restore graph that is named without an assets file,
+                  shall not compare the nuspec with a restore graph that did not run, and shall attribute a static
+                  library to the subject when it lies in the lib/ folder of the package and report one elsewhere that
+                  nothing names (SBM3016).
+                justification: |
+                  A package that is packed by hand has no assets file, and a nuspec lists what its author declared, not
+                  what the package holds (decision D34); a static library under lib/ is what a native package builds
+                  (decision D39).
+                tests:
+                  - NativePackage_PlatformWindows_NuspecDependencyWithEmbeddedSbomAndStaticLibraries
+                  - NativePackage_PlatformWindows_BothFormatsAreWritten
+                  - NativePackage_HeadersOnly_EmptyGroupIsUnknownUntilDecorationAsserts
+                  - NativePackage_ExplicitDetectors_RestoreGraphWithoutAssetsFails
+                  - NativePackage_WithAssetsFile_DefaultSetUnchanged
+                  - NativePackage_StaticLibraryOutsideLib_ReportedUnlessNamedLikeTheProject
+                  - NativePackage_PlatformArm_StaticArchivesAndLinkerScriptsAreSubjectFiles
               - id: SbomMarkCore-GenerationEngine-Timestamp
                 title: >-
                   The GenerationEngine class shall take the timestamp from the caller timestamp, then

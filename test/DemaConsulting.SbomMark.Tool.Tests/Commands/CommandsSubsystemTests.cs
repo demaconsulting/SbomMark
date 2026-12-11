@@ -79,6 +79,35 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate without --assets describes a package that was packed by hand: the SBOMs are written with
+    ///     the dependency of the nuspec and its provenance, and the restore graph is not an error.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_NoAssetsFile_WritesSbomFromNuspec()
+    {
+        // Arrange: the fixture package and its package folder, without --assets
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("sbom");
+
+        // Act
+        var exitCode = InProcessTool.Run(
+            out var stdout,
+            out var stderr,
+            "generate",
+            "--nupkg", fixture.Package,
+            "--package-folder", fixture.PackagesFolder,
+            "--output", output,
+            "--timestamp", GenerationFixture.Timestamp);
+
+        // Assert: both formats list the dependency, and no error is printed
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("error", stdout + stderr, StringComparison.Ordinal);
+        Assert.Contains("Fixture.Dep", SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")).Components.Select(c => c.Name));
+        Assert.Contains("Fixture.Dep", SbomDocument.Load(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")).Components.Select(c => c.Name));
+    }
+
+    /// <summary>
     ///     Test that generate --detector with a folder continues (decision D31): the tool writes both SBOMs of the folder
     ///     and prints the warning SBM3028 that the selection was ignored, with exit code 0.
     /// </summary>
