@@ -1,72 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1076" height="340" viewBox="0 0 1076 340" font-family="Segoe UI, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1076" height="412" viewBox="0 0 1076 412" font-family="Segoe UI, Arial, sans-serif">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
     </marker>
   </defs>
   <!-- Transparent canvas; a white rounded card keeps the diagram readable in light and dark themes -->
-  <rect x="14" y="16" width="1050" height="318" rx="28" fill="#d5dce6"/>
-  <rect x="10" y="10" width="1050" height="318" rx="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="14" y="16" width="1050" height="390" rx="28" fill="#d5dce6"/>
+  <rect x="10" y="10" width="1050" height="390" rx="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
 
   <g transform="translate(30,34)">
-    <!-- Step 1: prepare inputs -->
-    <rect x="0" y="0" width="230" height="242" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
-    <text x="115" y="30" font-size="16" font-weight="600" fill="#1e3a8a" text-anchor="middle">1. Prepare inputs</text>
+    <!-- Step 1: 1. Build the package -->
+    <rect x="0" y="0" width="230" height="306" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="115" y="30" font-size="16" font-weight="600" fill="#1e3a8a" text-anchor="middle">1. Build the package</text>
     <rect x="14" y="46" width="202" height="54" rx="6" fill="#ffffff" stroke="#2563eb"/>
-    <text x="115" y="68" font-size="14" font-weight="600" fill="#1e3a8a" text-anchor="middle">TODO: input file</text>
-    <text x="115" y="88" font-size="12" fill="#1e40af" text-anchor="middle">Replace with the main input</text>
+    <text x="115" y="68" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#1e3a8a" text-anchor="middle">dotnet pack</text>
+    <text x="115" y="88" font-size="12" fill="#1e40af" text-anchor="middle">runs the MSBuild extension</text>
     <rect x="14" y="110" width="202" height="54" rx="6" fill="#ffffff" stroke="#2563eb"/>
-    <text x="115" y="132" font-size="14" font-weight="600" fill="#1e3a8a" text-anchor="middle">TODO: configuration</text>
-    <text x="115" y="152" font-size="12" fill="#1e40af" text-anchor="middle">Replace with settings or options</text>
+    <text x="115" y="132" font-size="14" font-weight="600" fill="#1e3a8a" text-anchor="middle">Package identity</text>
+    <text x="115" y="152" font-size="12" fill="#1e40af" text-anchor="middle">id and version from the nuspec</text>
     <rect x="14" y="174" width="202" height="54" rx="6" fill="#ffffff" stroke="#2563eb"/>
-    <text x="115" y="196" font-size="14" font-weight="600" fill="#1e3a8a" text-anchor="middle">TODO: other input</text>
-    <text x="115" y="216" font-size="12" fill="#1e40af" text-anchor="middle">Replace or remove this box</text>
+    <text x="115" y="196" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#1e3a8a" text-anchor="middle">project.assets.json</text>
+    <text x="115" y="216" font-size="12" fill="#1e40af" text-anchor="middle">and referenced projects' assets</text>
+    <rect x="14" y="238" width="202" height="54" rx="6" fill="#ffffff" stroke="#2563eb"/>
+    <text x="115" y="260" font-size="14" font-weight="600" fill="#1e3a8a" text-anchor="middle">Package payload</text>
+    <text x="115" y="280" font-size="12" fill="#1e40af" text-anchor="middle">every file, with its hashes</text>
+    <line x1="234" y1="153" x2="256" y2="153" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
 
-    <line x1="234" y1="121" x2="256" y2="121" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-
-    <!-- Step 2: run the tool -->
-    <rect x="260" y="0" width="230" height="242" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
-    <text x="375" y="30" font-size="16" font-weight="600" fill="#92400e" text-anchor="middle">2. Run the tool</text>
+    <!-- Step 2: 2. Generate the SBOMs -->
+    <rect x="260" y="0" width="230" height="306" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="375" y="30" font-size="16" font-weight="600" fill="#92400e" text-anchor="middle">2. Generate the SBOMs</text>
     <rect x="274" y="46" width="202" height="54" rx="6" fill="#ffffff" stroke="#d97706"/>
-    <text x="375" y="68" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#92400e" text-anchor="middle">TODO: your-tool</text>
-    <text x="375" y="88" font-size="12" fill="#92400e" text-anchor="middle">Replace with the command</text>
+    <text x="375" y="68" font-size="14" font-weight="600" fill="#92400e" text-anchor="middle">CycloneDX and SPDX</text>
+    <text x="375" y="88" font-size="12" fill="#92400e" text-anchor="middle">1.6 and 2.3, from one model</text>
     <rect x="274" y="110" width="202" height="54" rx="6" fill="#ffffff" stroke="#d97706"/>
-    <text x="375" y="132" font-size="14" font-weight="600" fill="#92400e" text-anchor="middle">TODO: key options</text>
-    <text x="375" y="152" font-size="12" fill="#92400e" text-anchor="middle">Replace with the main flags</text>
+    <text x="375" y="132" font-size="14" font-weight="600" fill="#92400e" text-anchor="middle">Deterministic</text>
+    <text x="375" y="152" font-size="12" fill="#92400e" text-anchor="middle">same inputs, same bytes</text>
     <rect x="274" y="174" width="202" height="54" rx="6" fill="#ffffff" stroke="#d97706"/>
-    <text x="375" y="196" font-size="14" font-weight="600" fill="#92400e" text-anchor="middle">TODO: where it runs</text>
-    <text x="375" y="216" font-size="12" fill="#92400e" text-anchor="middle">e.g. locally or in a CI pipeline</text>
+    <text x="375" y="196" font-size="14" font-weight="600" fill="#92400e" text-anchor="middle">Decoration (optional)</text>
+    <text x="375" y="216" font-size="12" fill="#92400e" text-anchor="middle">supplier, license, bundled files</text>
+    <rect x="274" y="238" width="202" height="54" rx="6" fill="#ffffff" stroke="#d97706"/>
+    <text x="375" y="260" font-size="14" font-weight="600" fill="#92400e" text-anchor="middle">Conformance check</text>
+    <text x="375" y="280" font-size="12" fill="#92400e" text-anchor="middle">NTIA, CISA, BSI TR-03183-2</text>
+    <line x1="494" y1="153" x2="516" y2="153" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
 
-    <line x1="494" y1="121" x2="516" y2="121" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-
-    <!-- Step 3: get outputs -->
-    <rect x="520" y="0" width="230" height="242" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
-    <text x="635" y="30" font-size="16" font-weight="600" fill="#5b21b6" text-anchor="middle">3. Get outputs</text>
+    <!-- Step 3: 3. Embed and report -->
+    <rect x="520" y="0" width="230" height="306" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+    <text x="635" y="30" font-size="16" font-weight="600" fill="#4c1d95" text-anchor="middle">3. Embed and report</text>
     <rect x="534" y="46" width="202" height="54" rx="6" fill="#ffffff" stroke="#7c3aed"/>
-    <text x="635" y="68" font-size="14" font-weight="600" fill="#4c1d95" text-anchor="middle">TODO: main output</text>
-    <text x="635" y="88" font-size="12" fill="#5b21b6" text-anchor="middle">Replace with the primary result</text>
+    <text x="635" y="68" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#4c1d95" text-anchor="middle">_manifest/</text>
+    <text x="635" y="88" font-size="12" fill="#5b21b6" text-anchor="middle">both SBOMs inside the .nupkg</text>
     <rect x="534" y="110" width="202" height="54" rx="6" fill="#ffffff" stroke="#7c3aed"/>
-    <text x="635" y="132" font-size="14" font-weight="600" fill="#4c1d95" text-anchor="middle">TODO: other output</text>
-    <text x="635" y="152" font-size="12" fill="#5b21b6" text-anchor="middle">Replace or remove this box</text>
+    <text x="635" y="132" font-size="14" font-weight="600" fill="#4c1d95" text-anchor="middle">Third-party notices</text>
+    <text x="635" y="152" font-size="12" fill="#5b21b6" text-anchor="middle">optionally embedded too</text>
     <rect x="534" y="174" width="202" height="54" rx="6" fill="#ffffff" stroke="#7c3aed"/>
-    <text x="635" y="196" font-size="14" font-weight="600" fill="#4c1d95" text-anchor="middle">TODO: exit code</text>
-    <text x="635" y="216" font-size="12" fill="#5b21b6" text-anchor="middle">Replace with what it signals</text>
+    <text x="635" y="196" font-size="14" font-weight="600" fill="#4c1d95" text-anchor="middle">Dependency report</text>
+    <text x="635" y="216" font-size="12" fill="#5b21b6" text-anchor="middle">Markdown, grouped by license</text>
+    <rect x="534" y="238" width="202" height="54" rx="6" fill="#ffffff" stroke="#7c3aed"/>
+    <text x="635" y="260" font-size="14" font-weight="600" fill="#4c1d95" text-anchor="middle">Sign the package</text>
+    <text x="635" y="280" font-size="12" fill="#5b21b6" text-anchor="middle">embed first, then sign</text>
+    <line x1="754" y1="153" x2="776" y2="153" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
 
-    <line x1="754" y1="121" x2="776" y2="121" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
-
-    <!-- Step 4: use them -->
-    <rect x="780" y="0" width="230" height="242" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
-    <text x="895" y="30" font-size="16" font-weight="600" fill="#166534" text-anchor="middle">4. Use them</text>
+    <!-- Step 4: 4. Verify and extract -->
+    <rect x="780" y="0" width="230" height="306" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="895" y="30" font-size="16" font-weight="600" fill="#14532d" text-anchor="middle">4. Verify and extract</text>
     <rect x="794" y="46" width="202" height="54" rx="6" fill="#ffffff" stroke="#16a34a"/>
-    <text x="895" y="68" font-size="14" font-weight="600" fill="#14532d" text-anchor="middle">TODO: first use</text>
-    <text x="895" y="88" font-size="12" fill="#166534" text-anchor="middle">e.g. a CI quality gate</text>
+    <text x="895" y="68" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#14532d" text-anchor="middle">sbommark verify</text>
+    <text x="895" y="88" font-size="12" fill="#166534" text-anchor="middle">payload still matches the SBOM</text>
     <rect x="794" y="110" width="202" height="54" rx="6" fill="#ffffff" stroke="#16a34a"/>
-    <text x="895" y="132" font-size="14" font-weight="600" fill="#14532d" text-anchor="middle">TODO: second use</text>
-    <text x="895" y="152" font-size="12" fill="#166534" text-anchor="middle">e.g. compliance evidence</text>
+    <text x="895" y="132" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#14532d" text-anchor="middle">sbommark extract</text>
+    <text x="895" y="152" font-size="12" fill="#166534" text-anchor="middle">sidecars with the package hash</text>
     <rect x="794" y="174" width="202" height="54" rx="6" fill="#ffffff" stroke="#16a34a"/>
-    <text x="895" y="196" font-size="14" font-weight="600" fill="#14532d" text-anchor="middle">TODO: third use</text>
-    <text x="895" y="216" font-size="12" fill="#166534" text-anchor="middle">Replace or remove this box</text>
-
-    <text x="505" y="274" font-size="13" font-style="italic" fill="#475569" text-anchor="middle">Need tool qualification evidence? Run your-tool --validate --results validation-results.trx</text>
+    <text x="895" y="196" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#14532d" text-anchor="middle">sbommark check</text>
+    <text x="895" y="216" font-size="12" fill="#166534" text-anchor="middle">conformance of any SBOM</text>
+    <rect x="794" y="238" width="202" height="54" rx="6" fill="#ffffff" stroke="#16a34a"/>
+    <text x="895" y="260" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#14532d" text-anchor="middle">sbommark report</text>
+    <text x="895" y="280" font-size="12" fill="#166534" text-anchor="middle">report and notices from an SBOM</text>
+    <text x="505" y="338" font-size="13" font-style="italic" fill="#475569" text-anchor="middle">A folder (generate --folder, from its deps.json files) or an installer (generate --msi) goes through the same engine.</text>
   </g>
 </svg>

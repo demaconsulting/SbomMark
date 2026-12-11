@@ -1,10 +1,11 @@
 # Introduction
 
-The workflow below is a placeholder: replace its TODO boxes to show how users prepare inputs, run your
-tool locally or in a CI pipeline, get its outputs, and use them.
+The workflow below follows a package from `dotnet pack` to verification: SbomMark reads the package identity, the
+dependencies and the payload, generates the SBOMs, embeds them in the package, and later verifies the package against
+them and extracts sidecar SBOMs.
 
-![Placeholder workflow diagram: replace the TODO boxes to show how users prepare inputs, run your tool, get
-its outputs, and use them](workflow.svg)
+![Workflow of SbomMark in four steps: build the package, generate the CycloneDX and SPDX SBOMs, embed them with the
+dependency report and notices, and verify the package and extract sidecar SBOMs](workflow.svg)
 
 ## Purpose
 

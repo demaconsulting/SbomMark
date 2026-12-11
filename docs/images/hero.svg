@@ -1,35 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="640" viewBox="0 0 1600 640">
-  <!-- The README hero banner. Console options, help topics, and self-validation requests flow into the templatetool
-       command, which prints a Markdown validation report and help cards, writes TRX or JUnit results, and keeps a
-       log file. A repository created from this template replaces this content with its own (see the
-       TEMPLATE-DIRECTIVE comments).
+  <!-- The README hero banner. The NuGet assets file, the package payload, the referenced projects, and an optional
+       decoration file flow into the sbommark engine (the MSBuild extension, the command-line tool, and the core
+       library), which writes a CycloneDX 1.6 and an SPDX 2.3 SBOM, the dependency report and the third-party
+       notices, and verifies and extracts the SBOMs of a package later.
        The definitions and the left panel follow the shared DEMA Consulting hero (CanvasNet and BuildMark).
        This file is docs/images/hero.svg, beside its rendered docs/images/hero.png (matching base names, per the
        diagram documentation standard); the files it embeds are in docs/images/hero/. -->
-  <!-- TEMPLATE-DIRECTIVE:
-       This banner is shared by every DEMA Consulting repository so that their READMEs look like one family.
-       Customize it once, when the repository is created, and then only when what it shows changes.
-
-       FIXED (do not change): the definitions (styles, gradients, glows, dot grid, filters, markers), the
-       background, the logo and the "DEMA Consulting" eyebrow, the positions and sizes of the wordmark, underline
-       bar, tagline, body, command box, and footnote, the engine pill, and the card frames and flow geometry.
-       Keep every color, glow, and the background unchanged.
-
-       PER PROJECT: the wordmark words, the tagline, the body, the command, the footnote, the engine label, and the
-       input and output cards (their labels and the small illustration inside each). Every customization point
-       below has its own TEMPLATE-DIRECTIVE comment.
-
-       RULES FOR ALL ART:
-       - Draw the card art in SVG (shapes and text); no external raster images. A card may instead embed a real
-         source file of the repository with <image href="..."> (an .mmd, .vl.json, .scad, .svg, or a document
-         page), as CanvasNet does, when the repository has a suitable one. Put every embedded file in
-         docs/images/hero/ (beside dc-logo-dark.svg) and reference it as href="hero/name.ext".
-       - Every text is at least 22px in this 1600x640 frame (the .mini and .miniMono classes are 22px).
-       - Nothing may be clipped: keep each illustration inside its card panel and each label inside its card.
-       - Delete these TEMPLATE-DIRECTIVE comments once the banner is customized; keep the short descriptive
-         comments.
-       - Then run docs/images/render-hero.ps1, look at docs/images/hero.png, and commit hero.svg, hero.png,
-         and anything added to docs/images/hero/ together. -->
   <defs>
     <style>
       .word { font: bold 92px sans-serif; fill: #ffffff; }
@@ -120,13 +96,13 @@
     </marker>
 
     <!-- The text and shapes inside the mini illustrations -->
-    <!-- TEMPLATE-DIRECTIVE: add any further classes the card art needs to this block (for example a 22px text
-         class in another color); keep the shared block above unchanged. -->
     <style>
       .mini { font: bold 22px sans-serif; }
       .miniMono { font: bold 22px monospace; }
       .bar { fill: #cbd5e1; }
       .ink { fill: #1e293b; }
+      .tick { fill: none; stroke: #0a1022; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .tree { fill: none; stroke: #94a3b8; stroke-width: 2; }
     </style>
   </defs>
 
@@ -137,244 +113,168 @@
   <ellipse cx="1480" cy="620" rx="380" ry="260" fill="url(#glowPink)"/>
   <rect width="1600" height="640" fill="url(#dots)"/>
 
-  <!-- Wordmark and tagline -->
+  <!-- Wordmark and tagline: "Sbom" is 2778 units, so "Mark" starts at 52 + 0.092 * 2778 -->
   <image href="hero/dc-logo-dark.svg" x="46" y="54" width="50" height="50"/>
   <text class="eyebrow" x="100" y="90">DEMA Consulting</text>
-  <!-- TEMPLATE-DIRECTIVE: the wordmark.
-       Split the project name into two words at a natural boundary (Build|Mark, Req|Stream, Canvas|Net). The
-       first word stays white at x="52"; the second gets the brand gradient (class "word brandText").
-       The second word starts exactly where the first one ends (no extra gap, as in CanvasNet and BuildMark):
-         x = 52 + 0.092 * (sum of the advance widths of the first word's letters)
-       using these Arial Bold / Liberation Sans Bold advance widths (in 1/1000 em; 92px makes 1 unit = 0.092px):
-         A 722  B 722  C 722  D 722  E 667  F 611  G 778  H 722  I 278  J 556  K 722  L 611  M 833
-         N 722  O 778  P 667  Q 778  R 722  S 667  T 611  U 722  V 667  W 944  X 667  Y 667  Z 611
-         a 556  b 611  c 556  d 611  e 556  f 333  g 611  h 611  i 278  j 278  k 556  l 278  m 889
-         n 611  o 611  p 611  q 611  r 389  s 556  t 333  u 611  v 556  w 778  x 556  y 556  z 500
-       Examples: "Canvas" = 3557 units, x = 379.2; "Build" = 2500 units, x = 282 (BuildMark uses 281.9);
-       "Tool" = 2111 units, x = 246.2. Check the result by rendering: the two words must read as one name with
-       the same spacing as the letters inside a word. The whole name must end before about x = 540 so it keeps
-       clear of the cards: at 92px that is a total of about 5300 units over both words (about 9 letters).
-       A LONGER NAME ADAPTS ITS FONT SIZE: pick the largest whole size that fits,
-         size = floor(488000 / total units), at most 92
-       set it on both words with style="font-size:{size}px", and compute the second word's x with the same
-       formula using size/1000 instead of 0.092 (x = 52 + size/1000 * first-word units). Keep y = 176 and
-       everything else unchanged. Example: "TestResults" = 5668 units, size 86 (TestResults uses 84). -->
-  <text class="word" x="52" y="176" style="font-size:75px">Template</text>
-  <text class="word brandText" x="381.3" y="176" style="font-size:75px">Tool</text>
+  <text class="word" x="52" y="176">Sbom</text>
+  <text class="word brandText" x="307.6" y="176">Mark</text>
   <rect x="58" y="200" width="132" height="6" rx="3" fill="url(#brand)"/>
-  <!-- TEMPLATE-DIRECTIVE: the tagline is a PLAIN STATEMENT of what the project is and what it produces, in two
-       short lines of at most about 25 characters each: the category on line one, input -> output on line two.
-       No promises: no "every", no superlatives, and no claim that the tests do not back.
-       Examples: "Markdown build notes from" / "GitHub or Azure DevOps." (BuildMark); "Requirements traced" /
-       "to test results." (ReqStream); "PDF and Office documents" / "as Markdown." (DocDown).
-       Line one is solid white (class "tag"); line two is solid #a5b4fc (style="fill: #a5b4fc"). No gradient
-       text in the tagline: the brand gradient is kept for the second wordmark word and the underline bar. -->
-  <text class="tag" x="56" y="266">Starter template for</text>
-  <text class="tag" x="56" y="314" style="fill: #a5b4fc">.NET command-line tools.</text>
-  <!-- TEMPLATE-DIRECTIVE: the body is three factual lines of at most about 38 characters each: what goes in
-       and what comes out, in plain words. Do not repeat the tagline. Example (BuildMark): "Reads version tags,
-       pull requests and" / "issues; writes the changes, bugs fixed" / "and known issues between two versions."
-       Break the lines by hand; SVG text does not wrap. -->
-  <text class="body" x="58" y="368">Parses common options, serves help</text>
-  <text class="body" x="58" y="402">cards, writes logs, and runs self-</text>
-  <text class="body" x="58" y="436">validation with TRX or JUnit output.</text>
-  <!-- TEMPLATE-DIRECTIVE: the command box shows the single most typical command.
-       ONE LINE (default, as CanvasNet): at most about 28 characters after the "$" prompt. The monospace font
-       advances 15px per character, so a part that starts N characters after x="108" is at x = 108 + 15 * N;
-       color file names and values with class "cmd file".
-       TWO LINES (as BuildMark), for a longer command: make the box 90px high, add the second line indented by
-       two characters, and move the footnote down to y="604":
-         <rect x="56" y="468" width="480" height="90" rx="12" ...same attributes as below.../>
-         <text class="cmd prompt" x="78" y="503">$</text>
-         <text class="cmd" x="108" y="503">first part of the command</text>
-         <text class="cmd" x="138" y="539">second part</text>
-         <text class="note" x="58" y="604">...</text>
-       LIBRARY repositories show a short C# call instead, without the "$" prompt: delete the prompt text, start
-       the code at x="78", and color the literal with class "cmd file", for example
-         var r = Report.Load("x");
-       Keep the box at width="480": nothing may reach the cards at x = 580. -->
+  <text class="tag" x="56" y="266">SBOM generation</text>
+  <text class="tag" x="56" y="314" style="fill: #a5b4fc">for .NET builds.</text>
+  <text class="body" x="58" y="368">CycloneDX and SPDX SBOMs, made at</text>
+  <text class="body" x="58" y="402">pack time, embedded in packages and</text>
+  <text class="body" x="58" y="436">installers, and verified later.</text>
+
+  <!-- The most typical use: pack a project that references the MSBuild extension -->
   <rect x="56" y="468" width="480" height="90" rx="12" fill="#0a1022" fill-opacity="0.8" stroke="#a78bfa" stroke-opacity="0.45" stroke-width="1.5"/>
-  <text class="cmd prompt" x="78" y="503">$</text>
-  <text class="cmd" x="108" y="503">templatetool --validate</text>
-  <text class="cmd" x="138" y="539">--results</text>
-  <text class="cmd file" x="288" y="539">results.trx</text>
-  <!-- TEMPLATE-DIRECTIVE: the footnote is one short italic line (at most about 38 characters) stating a fact,
-       not a slogan: the targets, the platforms, or a notable absence, for example
-       ".NET 10 and 11 &#183; Windows, Linux, macOS" (BuildMark) or "No Node.js". If nothing short and true
-       fits, delete the line. It is at y="568" below a one-line command box and at y="604" below a two-line one. -->
+  <text class="cmd" x="78" y="503"><tspan class="prompt">$</tspan> dotnet pack</text>
+  <text class="cmd file" x="78" y="539">_manifest/</text>
+  <text class="cmd" x="243" y="539">in the .nupkg</text>
   <text class="note" x="58" y="604">.NET 10 and 11 &#183; Windows, Linux, macOS</text>
 
-  <!-- TEMPLATE-DIRECTIVE: the right side tells the project's story from top to bottom: what goes in (input
-       cards), the project itself (the engine pill), and what comes out (output cards).
-       - TOOL repositories show the command-line flow: the files and services the tool reads, the tool, and the
-         reports or artifacts it writes (BuildMark: version tags, pull requests, issues, work items -> buildmark
-         -> Markdown notes, release notes, CI pipeline artifact, and a PDF made from them by Pandoc).
-       - OUTPUT CARDS show what the project itself produces. Anything made downstream by another tool from that
-         output (for example a PDF made by Pandoc from the tool's Markdown) must say so in its label (for example
-         "PDF via Pandoc"); never present it as the project's own output.
-       - LIBRARY repositories show what the API consumes and produces instead: the inputs are the data or files
-         the API reads, the engine is the main type or namespace with the secondary label ".NET library", and
-         the outputs are the results a caller gets back.
-       Give each card a short label (one line, centered at the card's middle, fitting inside the card) and a small
-       illustration that says the same thing as the label. Each input card has a 112px accent bar on its top
-       edge in its flow color, centered on the card. -->
-
-  <!-- Input cards -->
-  <!-- TEMPLATE-DIRECTIVE: four input slots by default, each 236px wide with 12px gaps between x = 580 and
-       x = 1560. The widths may be rebalanced to fit the art (BuildMark uses 196, 196, 196, and 356), keeping the
-       12px gaps and the span; move the accent bar (center - 56), the panel (x + 8, width - 16), the label, and the
-       flow start (both at the card's center) with the card.
-       FIVE INPUTS (as CanvasNet): cards at x = 580, 759, 938, 1117 (width 167) and 1296 (width 264), centers
-       663.5, 842.5, 1021.5, 1200.5, and 1428, flowing to the engine at x = 930, 1000, 1070, 1140, and 1210.
-       THREE INPUTS: drop a card and its flow and spread the others over the same span. -->
+  <!-- Input cards: what the engine reads -->
   <g>
-    <rect class="card" x="580" y="40" width="318" height="160" rx="16"/>
-    <rect x="683" y="40" width="112" height="3" rx="1.5" fill="#fbbf24"/>
-    <rect class="panel" x="588" y="48" width="302" height="112" rx="10"/>
-    <!-- Input one: the console and log options -->
-    <text class="miniMono prompt" x="608" y="82">$</text>
-    <text class="miniMono" x="632" y="82" fill="#fde68a">--version</text>
-    <text class="miniMono prompt" x="608" y="114">$</text>
-    <text class="miniMono" x="632" y="114" fill="#fde68a">--silent</text>
-    <text class="miniMono prompt" x="608" y="146">$</text>
-    <text class="miniMono" x="632" y="146" fill="#fde68a">--log tool.log</text>
-    <text class="label" x="739" y="190">Console options</text>
+    <!-- Input one: the NuGet assets file and the packages it resolves -->
+    <rect class="card" x="580" y="40" width="236" height="160" rx="16"/>
+    <rect x="642" y="40" width="112" height="3" rx="1.5" fill="#fbbf24"/>
+    <rect class="panel" x="588" y="48" width="220" height="112" rx="10"/>
+    <g transform="translate(588 48)">
+      <rect x="26" y="6" width="168" height="28" rx="14" fill="#fbbf24" fill-opacity="0.16" stroke="#fbbf24" stroke-width="1.5"/>
+      <text class="miniMono" x="110" y="27" fill="#fde68a" text-anchor="middle">assets.json</text>
+      <path class="tree" d="M44 34 L44 90 M44 60 L62 60 M44 90 L62 90"/>
+      <text class="miniMono" x="70" y="68" fill="#e2e8f0">Pkg.A</text>
+      <text class="miniMono" x="70" y="98" fill="#e2e8f0">Pkg.B</text>
+      <circle cx="182" cy="60" r="6" fill="#4ade80"/>
+      <circle cx="182" cy="90" r="6" fill="#4ade80"/>
+    </g>
+    <text class="label" x="698" y="190">NuGet assets</text>
 
-    <rect class="card" x="910" y="40" width="319" height="160" rx="16"/>
-    <rect x="1013.5" y="40" width="112" height="3" rx="1.5" fill="#22d3ee"/>
-    <rect class="panel" x="918" y="48" width="303" height="112" rx="10"/>
-    <!-- Input two: the built-in help topics -->
-    <circle cx="962" cy="104" r="28" fill="url(#brand)"/>
-    <text class="mini" x="962" y="116" fill="#ffffff" text-anchor="middle" style="font-size:34px">?</text>
-    <text class="mini" x="1008" y="82" fill="#a5f3fc">getting-started</text>
-    <text class="mini" x="1008" y="114" fill="#a5f3fc">command-line</text>
-    <text class="mini" x="1008" y="146" fill="#a5f3fc">self-validation</text>
-    <text class="label" x="1069.5" y="190">Help topics</text>
+    <!-- Input two: the files of the package, each with a hash -->
+    <rect class="card" x="828" y="40" width="236" height="160" rx="16"/>
+    <rect x="890" y="40" width="112" height="3" rx="1.5" fill="#22d3ee"/>
+    <rect class="panel" x="836" y="48" width="220" height="112" rx="10"/>
+    <g transform="translate(836 48)">
+      <text class="miniMono" x="18" y="42" fill="#a5f3fc">My.Lib.dll</text>
+      <circle cx="190" cy="35" r="13" fill="#22d3ee" fill-opacity="0.16" stroke="#22d3ee" stroke-width="1.5"/>
+      <text class="mini" x="190" y="43" fill="#a5f3fc" text-anchor="middle">#</text>
+      <line x1="18" y1="58" x2="204" y2="58" stroke="#ffffff" stroke-opacity="0.15"/>
+      <text class="miniMono" x="18" y="92" fill="#cbd5e1">README.md</text>
+      <circle cx="190" cy="85" r="13" fill="#22d3ee" fill-opacity="0.16" stroke="#22d3ee" stroke-width="1.5"/>
+      <text class="mini" x="190" y="93" fill="#a5f3fc" text-anchor="middle">#</text>
+    </g>
+    <text class="label" x="946" y="190">Package files</text>
 
-    <rect class="card" x="1241" y="40" width="319" height="160" rx="16"/>
-    <rect x="1344.5" y="40" width="112" height="3" rx="1.5" fill="#f472b6"/>
-    <rect class="panel" x="1249" y="48" width="303" height="112" rx="10"/>
-    <!-- Input three: the self-validation request -->
-    <text class="miniMono prompt" x="1269" y="82">$</text>
-    <text class="miniMono" x="1293" y="82" fill="#fbcfe8">--validate</text>
-    <text class="miniMono prompt" x="1269" y="114">$</text>
-    <text class="miniMono" x="1293" y="114" fill="#fbcfe8">--results out.trx</text>
-    <text class="miniMono prompt" x="1269" y="146">$</text>
-    <text class="miniMono" x="1293" y="146" fill="#fbcfe8">--depth 2</text>
-    <text class="label" x="1400.5" y="190">Self-validation</text>
+    <!-- Input three: the projects that a project references -->
+    <rect class="card" x="1076" y="40" width="236" height="160" rx="16"/>
+    <rect x="1138" y="40" width="112" height="3" rx="1.5" fill="#f472b6"/>
+    <rect class="panel" x="1084" y="48" width="220" height="112" rx="10"/>
+    <g transform="translate(1084 48)">
+      <rect x="12" y="38" width="80" height="36" rx="8" fill="#f472b6" fill-opacity="0.16" stroke="#f472b6" stroke-width="1.5"/>
+      <text class="miniMono" x="52" y="63" fill="#fbcfe8" text-anchor="middle">App</text>
+      <rect x="128" y="8" width="80" height="36" rx="8" fill="#f472b6" fill-opacity="0.16" stroke="#f472b6" stroke-width="1.5"/>
+      <text class="miniMono" x="168" y="33" fill="#fbcfe8" text-anchor="middle">Lib.A</text>
+      <rect x="128" y="68" width="80" height="36" rx="8" fill="#f472b6" fill-opacity="0.16" stroke="#f472b6" stroke-width="1.5"/>
+      <text class="miniMono" x="168" y="93" fill="#fbcfe8" text-anchor="middle">Lib.B</text>
+      <path d="M94 52 C110 52 112 28 124 26" fill="none" stroke="#f472b6" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#headPink)"/>
+      <path d="M94 60 C110 60 112 84 124 86" fill="none" stroke="#f472b6" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#headPink)"/>
+    </g>
+    <text class="label" x="1194" y="190">Project refs</text>
+
+    <!-- Input four: the optional decoration file -->
+    <rect class="card" x="1324" y="40" width="236" height="160" rx="16"/>
+    <rect x="1386" y="40" width="112" height="3" rx="1.5" fill="#60a5fa"/>
+    <rect class="panel" x="1332" y="48" width="220" height="112" rx="10"/>
+    <g transform="translate(1332 48)">
+      <text class="miniMono" x="20" y="36" fill="#bfdbfe">schema:</text>
+      <text class="miniMono" x="20" y="66" fill="#bfdbfe">supplier:</text>
+      <text class="miniMono" x="20" y="96" fill="#bfdbfe">license:</text>
+      <rect x="132" y="22" width="68" height="5" rx="2.5" class="bar"/>
+      <rect x="152" y="52" width="48" height="5" rx="2.5" class="bar"/>
+      <rect x="140" y="82" width="60" height="5" rx="2.5" class="bar"/>
+    </g>
+    <text class="label" x="1442" y="190">Decoration</text>
   </g>
 
   <!-- Flows into the engine -->
-  <!-- TEMPLATE-DIRECTIVE: one flow per input card, from the card's center at y = 206 to the engine at y = 253:
-         M{center},206 C{center},236 {target},226 {target},253
-       with the four targets x = 950, 1030, 1110, and 1190 (five inputs: 930, 1000, 1070, 1140, and 1210). Keep
-       each flow, its start dot, its marker, and its card's accent bar in the same color (amber, cyan, pink, blue,
-       and violet for a fifth). -->
   <g class="flow">
-    <path d="M739,206 C739,236 990,226 990,253" stroke="#fbbf24" marker-end="url(#headAmber)"/>
-    <path d="M1069.5,206 C1069.5,236 1070,226 1070,253" stroke="#22d3ee" marker-end="url(#headCyan)"/>
-    <path d="M1400.5,206 C1400.5,236 1150,226 1150,253" stroke="#f472b6" marker-end="url(#headPink)"/>
+    <path d="M698,206 C698,236 880,226 880,253" stroke="#fbbf24" marker-end="url(#headAmber)"/>
+    <path d="M946,206 C946,236 1000,226 1000,253" stroke="#22d3ee" marker-end="url(#headCyan)"/>
+    <path d="M1194,206 C1194,236 1140,226 1140,253" stroke="#f472b6" marker-end="url(#headPink)"/>
+    <path d="M1442,206 C1442,236 1260,226 1260,253" stroke="#60a5fa" marker-end="url(#headBlue)"/>
   </g>
   <g stroke="#0a1022" stroke-width="2">
-    <circle cx="739" cy="206" r="5" fill="#fbbf24"/>
-    <circle cx="1069.5" cy="206" r="5" fill="#22d3ee"/>
-    <circle cx="1400.5" cy="206" r="5" fill="#f472b6"/>
+    <circle cx="698" cy="206" r="5" fill="#fbbf24"/>
+    <circle cx="946" cy="206" r="5" fill="#22d3ee"/>
+    <circle cx="1194" cy="206" r="5" fill="#f472b6"/>
+    <circle cx="1442" cy="206" r="5" fill="#60a5fa"/>
   </g>
-  <!-- The engine -->
-  <!-- TEMPLATE-DIRECTIVE: the engine pill shows the tool's command name (or, for a library, the main type or
-       namespace) in monospace, and after the divider a secondary label: ".NET tool", ".NET library", or
-       ".NET API". The monospace name advances 19.2px per character from x = 936, so up to 9 characters fit
-       before the divider at x = 1120. For a longer name, move the divider to about 936 + 19.2 * N + 12 and the
-       secondary label 20px after it, and widen both pill rectangles so that the label ends at least 24px before
-       the right edge, keeping the pill centered at x = 1070 (x = 1070 - width / 2) and moving the icon and the name
-       with its left edge. The document icon may be replaced by another small white glyph in the same 36px tile. -->
-  <rect x="828" y="262" width="484" height="64" rx="32" fill="url(#brand)" opacity="0.55" filter="url(#blur)"/>
-  <rect x="828" y="262" width="484" height="64" rx="32" fill="url(#engineFill)" stroke="url(#brand)" stroke-width="2.5"/>
-  <rect x="852" y="276" width="36" height="36" rx="9" fill="url(#brand)"/>
-  <path d="M861 282 L874 282 L880 288 L880 306 L861 306 Z" fill="#ffffff"/>
-  <g fill="#7c3aed">
-    <rect x="865" y="290" width="11" height="2.5" rx="1.2"/>
-    <rect x="865" y="295" width="11" height="2.5" rx="1.2"/>
-    <rect x="865" y="300" width="7" height="2.5" rx="1.2"/>
-  </g>
-  <text class="engine" x="904" y="305">templatetool</text>
-  <line x1="1146" y1="278" x2="1146" y2="310" stroke="#ffffff" stroke-opacity="0.25" stroke-width="1.5"/>
-  <text class="api" x="1166" y="303">.NET tool</text>
+
+  <!-- The engine: the sbommark command, MSBuild extension, and library, with a shield glyph; the pill is widened around the label, centered at 1070 -->
+  <rect x="750" y="262" width="640" height="64" rx="32" fill="url(#brand)" opacity="0.55" filter="url(#blur)"/>
+  <rect x="750" y="262" width="640" height="64" rx="32" fill="url(#engineFill)" stroke="url(#brand)" stroke-width="2.5"/>
+  <rect x="774" y="276" width="36" height="36" rx="9" fill="url(#brand)"/>
+  <path d="M792 282 L803 286 L803 295 C803 302 798 306 792 308 C786 306 781 302 781 295 L781 286 Z" fill="#ffffff"/>
+  <path d="M786.5 295 L790.5 299 L797.5 291" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="engine" x="826" y="305">sbommark</text>
+  <line x1="990" y1="278" x2="990" y2="310" stroke="#ffffff" stroke-opacity="0.25" stroke-width="1.5"/>
+  <text class="api" x="1010" y="303">MSBuild &#183; CLI &#183; library</text>
 
   <!-- Flows out of the engine -->
-  <!-- TEMPLATE-DIRECTIVE: one flow per output card, from the engine at x = 980, 1040, 1100, and 1160 to the
-       card's center at y = 381. Keep these as they are unless the output cards move. -->
   <g class="flow" stroke="#5eead4">
-    <path d="M980,330 C980,356 728,356 728,381" marker-end="url(#headMint)"/>
-    <path d="M1040,330 C1040,356 999,356 999,381" marker-end="url(#headMint)"/>
-    <path d="M1100,330 C1100,356 1232,356 1232,381" marker-end="url(#headMint)"/>
-    <path d="M1160,330 C1160,356 1457,356 1457,381" marker-end="url(#headMint)"/>
+    <path d="M880,330 C880,356 728,356 728,381" marker-end="url(#headMint)"/>
+    <path d="M1000,330 C1000,356 999,356 999,381" marker-end="url(#headMint)"/>
+    <path d="M1140,330 C1140,356 1232,356 1232,381" marker-end="url(#headMint)"/>
+    <path d="M1260,330 C1260,356 1457,356 1457,381" marker-end="url(#headMint)"/>
   </g>
   <g fill="#5eead4" stroke="#0a1022" stroke-width="2">
-    <circle cx="980" cy="330" r="5"/>
-    <circle cx="1040" cy="330" r="5"/>
-    <circle cx="1100" cy="330" r="5"/>
-    <circle cx="1160" cy="330" r="5"/>
+    <circle cx="880" cy="330" r="5"/>
+    <circle cx="1000" cy="330" r="5"/>
+    <circle cx="1140" cy="330" r="5"/>
+    <circle cx="1260" cy="330" r="5"/>
   </g>
 
-  <!-- Output tiles -->
-  <!-- TEMPLATE-DIRECTIVE: four output slots, shared by CanvasNet and BuildMark: x = 580 (width 296), 889 (220),
-       1122 (220), and 1355 (205), centers 728, 999, 1232, and 1457. The first is the widest: put the main result
-       there. Keep each illustration inside its panel (y = 398 to 550) and the label at y = 585. -->
+  <!-- Output tiles: what the engine writes and checks -->
   <g>
-    <!-- Output one: the Markdown validation report -->
+    <!-- Output one: the CycloneDX 1.6 SBOM -->
     <rect class="card" x="580" y="390" width="296" height="210" rx="16"/>
     <rect class="panel" x="588" y="398" width="280" height="152" rx="10"/>
-    <path class="page" d="M604 406 L834 406 L852 424 L852 542 L604 542 Z"/>
-    <path d="M834 406 L834 424 L852 424 Z" fill="#cbd5e1"/>
-    <text class="mini" x="618" y="440" fill="#7c3aed">#</text>
-    <text class="mini ink" x="640" y="440">Validation</text>
-    <circle cx="627" cy="475" r="10" fill="#22c55e"/>
-    <path d="M621 475 L625 480 L633 470" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <text class="mini ink" x="646" y="483">VersionDisplay</text>
-    <circle cx="627" cy="513" r="10" fill="#22c55e"/>
-    <path d="M621 513 L625 518 L633 508" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <text class="mini ink" x="646" y="521">HelpDisplay</text>
-    <text class="label" x="728" y="585">Validation report</text>
+    <text class="miniMono" x="604" y="430" fill="#fde68a">"bomFormat":</text>
+    <text class="miniMono" x="604" y="462" fill="#a5f3fc">"CycloneDX",</text>
+    <text class="miniMono" x="604" y="494" fill="#fde68a">"specVersion":</text>
+    <text class="miniMono" x="604" y="526" fill="#a5f3fc">"1.6"</text>
+    <text class="label" x="728" y="585">CycloneDX 1.6</text>
 
-    <!-- Output two: a help card -->
+    <!-- Output two: the SPDX 2.3 SBOM -->
     <rect class="card" x="889" y="390" width="220" height="210" rx="16"/>
     <rect class="panel" x="897" y="398" width="204" height="152" rx="10"/>
-    <path class="page" d="M952 408 L1034 408 L1050 424 L1050 542 L952 542 Z"/>
-    <path d="M1034 408 L1034 424 L1050 424 Z" fill="#cbd5e1"/>
-    <rect x="964" y="420" width="50" height="8" rx="4" fill="#4f46e5"/>
-    <rect class="bar" x="964" y="436" width="72" height="5" rx="2.5"/>
-    <rect class="bar" x="964" y="446" width="60" height="5" rx="2.5"/>
-    <rect class="bar" x="964" y="456" width="68" height="5" rx="2.5"/>
-    <rect class="bar" x="964" y="466" width="50" height="5" rx="2.5"/>
-    <rect class="bar" x="964" y="486" width="72" height="5" rx="2.5"/>
-    <rect class="bar" x="964" y="496" width="56" height="5" rx="2.5"/>
-    <rect class="bar" x="964" y="506" width="64" height="5" rx="2.5"/>
-    <rect class="bar" x="964" y="528" width="64" height="5" rx="2.5"/>
-    <text class="label" x="999" y="585">Help cards</text>
+    <text class="miniMono" x="908" y="430" fill="#fde68a">"spdxVersion":</text>
+    <text class="miniMono" x="908" y="462" fill="#a5f3fc">"SPDX-2.3",</text>
+    <text class="miniMono" x="908" y="494" fill="#fde68a">"packages":</text>
+    <text class="miniMono" x="908" y="526" fill="#fde68a">"files":</text>
+    <text class="label" x="999" y="585">SPDX 2.3</text>
 
-    <!-- Output three: the TRX or JUnit test results -->
+    <!-- Output three: the dependency report and the third-party notices, a Markdown page by license -->
     <rect class="card" x="1122" y="390" width="220" height="210" rx="16"/>
     <rect class="panel" x="1130" y="398" width="204" height="152" rx="10"/>
-    <text class="miniMono" x="1146" y="436" fill="#f8fafc">tests</text>
-    <rect x="1250" y="414" width="70" height="30" rx="15" fill="#4ade80" fill-opacity="0.18" stroke="#4ade80" stroke-width="1.5"/>
-    <text class="mini" x="1285" y="436" fill="#bbf7d0" text-anchor="middle">pass</text>
-    <line x1="1146" y1="456" x2="1318" y2="456" stroke="#ffffff" stroke-opacity="0.15"/>
-    <circle cx="1152" cy="478" r="5" fill="#60a5fa"/>
-    <rect class="bar" x="1166" y="474" width="130" height="8" rx="4" fill-opacity="0.75"/>
-    <circle cx="1152" cy="504" r="5" fill="#f472b6"/>
-    <rect class="bar" x="1166" y="500" width="104" height="8" rx="4" fill-opacity="0.75"/>
-    <circle cx="1152" cy="530" r="5" fill="#fbbf24"/>
-    <rect class="bar" x="1166" y="526" width="118" height="8" rx="4" fill-opacity="0.75"/>
-    <text class="label" x="1232" y="585">TRX or JUnit</text>
+    <text class="miniMono" x="1146" y="432" fill="#f8fafc"># Notices</text>
+    <line x1="1146" y1="448" x2="1318" y2="448" stroke="#ffffff" stroke-opacity="0.15"/>
+    <circle cx="1152" cy="474" r="5" fill="#f472b6"/>
+    <text class="mini" x="1166" y="481" fill="#e2e8f0">MIT</text>
+    <circle cx="1152" cy="502" r="5" fill="#fbbf24"/>
+    <text class="mini" x="1166" y="509" fill="#e2e8f0">Apache-2.0</text>
+    <circle cx="1152" cy="530" r="5" fill="#60a5fa"/>
+    <text class="mini" x="1166" y="537" fill="#e2e8f0">BSD-3-Clause</text>
+    <text class="label" x="1232" y="585">Report, notices</text>
 
-    <!-- Output four: the log file -->
+    <!-- Output four: verify a package against its SBOMs, and extract them -->
     <rect class="card" x="1355" y="390" width="205" height="210" rx="16"/>
     <rect class="panel" x="1363" y="398" width="189" height="152" rx="10"/>
-    <circle cx="1457" cy="448" r="24" fill="url(#brand)"/>
-    <path d="M1447 434 L1462 434 L1469 441 L1469 462 L1447 462 Z" fill="#ffffff"/>
-    <rect x="1385" y="494" width="144" height="38" rx="8" fill="#ffffff" fill-opacity="0.08" stroke="#5eead4" stroke-opacity="0.6" stroke-width="1.5"/>
-    <text class="miniMono" x="1457" y="520" fill="#e2e8f0" text-anchor="middle">tool.log</text>
-    <text class="label" x="1457" y="585">Log file</text>
+    <circle cx="1457" cy="426" r="22" fill="url(#brand)"/>
+    <path d="M1447 427 L1454 434 L1468 418" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="1385" y="462" width="144" height="34" rx="17" fill="#ffffff" fill-opacity="0.08" stroke="#5eead4" stroke-opacity="0.6" stroke-width="1.5"/>
+    <text class="mini" x="1457" y="486" fill="#e2e8f0" text-anchor="middle">verify</text>
+    <rect x="1385" y="504" width="144" height="34" rx="17" fill="#ffffff" fill-opacity="0.08" stroke="#5eead4" stroke-opacity="0.6" stroke-width="1.5"/>
+    <text class="mini" x="1457" y="528" fill="#e2e8f0" text-anchor="middle">extract</text>
+    <text class="label" x="1457" y="585">Verify, extract</text>
   </g>
 </svg>
