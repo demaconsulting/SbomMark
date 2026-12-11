@@ -173,10 +173,14 @@ an `InvalidOperationException` whose message starts with `Failed to open log fil
 This scenario is tested by
 `Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException`.
 
-**Context_Create_GenerateCommand_ParsesOptions**: `Context.Create` is called with a `generate` command line that
-repeats `--assets` and uses value options, flags, `--silent` and `--msbuild-diagnostics`; the command, every value
-(repeated ones in order), the flags and the global options are exposed. This scenario is tested by
+**Context_Create_GenerateCommand_ParsesOptions**: `Context.Create` is called with a `generate` command line that repeats
+`--assets` and `--detector` and uses value options, flags, `--silent` and `--msbuild-diagnostics`; the command, every
+value (repeated ones in order), the flags and the global options are exposed. This scenario is tested by
 `Context_Create_GenerateCommand_ParsesOptions`.
+
+**Context_Create_GenerateDetector_TakesAValue**: `--detector` takes the next argument as its value, has no value when it
+is not given, and is the error `--detector requires a value` at the end of the command line or before another option.
+This scenario is tested by `Context_Create_GenerateDetector_TakesAValue`.
 
 **Context_Create_ReportCommand_ParsesInputAndFlags**: a `report` command line with `--depth` before the command and
 `--build-dependencies` as a flag exposes the input as the positional argument, the flags and the depth. This

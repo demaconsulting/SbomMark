@@ -77,6 +77,29 @@ public class CommandsSubsystemTests
         Assert.Contains("SBM3024", stdout + stderr, StringComparison.Ordinal);
         Assert.False(Directory.Exists(unknown));
     }
+
+    /// <summary>
+    ///     Test that generate --detector with a folder continues (decision D31): the tool writes both SBOMs of the folder
+    ///     and prints the warning SBM3028 that the selection was ignored, with exit code 0.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_FolderWithDetector_WritesBothSbomsAndWarnsSbm3028()
+    {
+        // Arrange: a publish folder
+        using var folder = new TestFolder();
+        var publish = GenerateCommandFolderTests.PublishFolder(folder);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = InProcessTool.Run(out var stdout, out var stderr, GenerateCommandFolderTests.FolderArguments(publish, "--output", output, "--detector", "embedded-sbom"));
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.Contains("SBM3028", stdout + stderr, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(output, "MyApp.1.2.3.cdx.json")));
+        Assert.True(File.Exists(Path.Join(output, "MyApp.1.2.3.spdx.json")));
+    }
+
     /// <summary>
     ///     Test that the global --depth option sets the level of the report's title and offsets the other headings.
     /// </summary>

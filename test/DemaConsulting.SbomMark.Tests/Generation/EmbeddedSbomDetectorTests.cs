@@ -220,7 +220,7 @@ public class EmbeddedSbomDetectorTests
         Assert.Equal("embedded-sbom,project-assets", dependency.Properties["sbommark:detector"]);
         Assert.Equal("pkg:nuget/DemaConsulting.TestResults@1.5.0 (SPDX 2.2, 2026-02-19T21:09:43Z)", dependency.Properties["sbommark:sourceSbom"]);
         Assert.Contains("6 occurrence", result.Diagnostics.Single(d => d.Code == "SBM3031").Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030" or "SBM3032" or "SBM3033");
     }
 
     /// <summary>
@@ -284,7 +284,7 @@ public class EmbeddedSbomDetectorTests
     }
     /// <summary>
     ///     Proves that a NuGet package URL on the root of a Microsoft manifest is an identity that must match the
-    ///     package: the placeholder-version rule applies only to a root without one.
+    ///     package, and so must any other package URL (only the swid URL of the tool falls back to the name rule).
     /// </summary>
     /// <param name="locator">The package URL of the root.</param>
     /// <param name="accepted">Whether the manifest is merged.</param>
@@ -292,6 +292,8 @@ public class EmbeddedSbomDetectorTests
     [InlineData("pkg:nuget/Vendor.Lib@9.9.9", false)]
     [InlineData("pkg:nuget/Other.Lib@2.0.0", false)]
     [InlineData("pkg:nuget/Vendor.Lib@2.0.0", true)]
+    [InlineData("pkg:generic/Vendor.Lib@1.0.0", false)]
+    [InlineData("not a package url", false)]
     [InlineData("pkg:swid/Vendor%20Inc/spdx.org/Vendor.Lib@1.0.0", true)]
     public void EmbeddedSbomDetector_MicrosoftSpdx_RootWithNuGetPurl_MustMatchThePackage(string locator, bool accepted)
     {
@@ -313,6 +315,64 @@ public class EmbeddedSbomDetectorTests
         Assert.Equal(accepted ? 0 : 1, result.Diagnostics.Count(d => d.Code == "SBM3030"));
     }
 
+    /// <summary>
+    ///     Proves that a package URL on the root of an SbomMark document is the identity of the root, so that a valid
+    ///     URL of another type cannot be taken for the package by its name and version, and that a root without one is
+    ///     matched by name and version.
+    /// </summary>
+    /// <param name="purl">The package URL of the root, or null for none.</param>
+    /// <param name="accepted">Whether the SBOM is merged.</param>
+    [Theory]
+    [InlineData("pkg:generic/Vendor.Lib@2.0.0", false)]
+    [InlineData("pkg:nuget/Vendor.Lib@2.0.0", true)]
+    [InlineData(null, true)]
+    public void EmbeddedSbomDetector_SbomMarkRoot_PurlIsTheIdentity(string? purl, bool accepted)
+    {
+        // Arrange: the root keeps its name and version and gets the package URL under test
+        var vendor = VendorSbom();
+        vendor.Model.Subject!.Purl = purl;
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, vendor, SbomFormat.CycloneDx);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert
+        Assert.Equal(accepted, ModelOf(result).Components.Values.Any(c => c.Name == "Native.Zlib"));
+        Assert.Equal(accepted ? 0 : 1, result.Diagnostics.Count(d => d.Code == "SBM3030"));
+    }
+
+    /// <summary>
+    ///     Proves that what the reader found in a used SBOM is reported with the package: an invalid license is the
+    ///     warning SBM3032 (and the document is still merged), and data that the model has no place for is the
+    ///     information SBM3033.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_ReaderFindings_ReportedWithThePackage()
+    {
+        // Arrange: the Microsoft manifest with a license that is not an expression and a document annotation
+        var text = Encoding.UTF8.GetString(FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"))
+            .Replace("\"licenseDeclared\": \"MIT\"", "\"licenseDeclared\": \"MIT AND (BROKEN\"")
+            .Replace(
+                "\"spdxVersion\": \"SPDX-2.2\",",
+                "\"spdxVersion\": \"SPDX-2.2\",\n  \"annotations\": [{ \"annotationType\": \"OTHER\", \"annotator\": \"Tool: x\", \"annotationDate\": \"2026-01-01T00:00:00Z\", \"comment\": \"c\" }],");
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, "_manifest/spdx_2.2/manifest.spdx.json", Encoding.UTF8.GetBytes(text));
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert: still merged, with the findings named after the package and the document
+        Assert.Contains(ModelOf(result).Components.Values, c => c.Name == "zlib");
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == "SBM3032");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("Vendor.Lib 2.0.0 _manifest/spdx_2.2/manifest.spdx.json: SBM1104", warning.Message, StringComparison.Ordinal);
+        var info = Assert.Single(result.Diagnostics, d => d.Code == "SBM3033");
+        Assert.Equal(SbomSeverity.Info, info.Severity);
+        Assert.Contains("not merged", info.Message, StringComparison.Ordinal);
+    }
     /// <summary>
     ///     Proves that the version of the specification must be the one that the path says: SPDX 2.2 in the SPDX 2.3
     ///     folder, SPDX 2.3 in the Microsoft 2.2 folder and CycloneDX 1.5 in the 1.6 folder are SBM3029.

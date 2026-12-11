@@ -66,14 +66,36 @@ sections:
           - id: SbomMarkTool-Commands-GenerateDetectors
             title: >-
               The Commands subsystem shall pass the detectors that the generate command names to the generator, so that
-              the standard detector gives the SBOM with its provenance and a name that no standard detector has is
-              reported as an error.
+              the standard detector gives the SBOM with its provenance.
             justification: |
-              The tool selects standard detectors by name and loads no other code (decision D31).
+              The tool selects standard detectors by name (decision D31).
             children:
               - SbomMarkTool-GenerateCommand-Detector
             tests:
               - CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails
+
+          - id: SbomMarkTool-Commands-GenerateDetectorsUnknown
+            title: >-
+              The Commands subsystem shall report a detector name that no standard detector has as an error, and shall
+              load no other detector.
+            justification: |
+              The tool loads no code of its own accord: third-party detectors are supplied through the API only (decision
+              D31).
+            children:
+              - SbomMarkTool-GenerateCommand-DetectorUnknown
+            tests:
+              - CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails
+
+          - id: SbomMarkTool-Commands-GenerateDetectorsFolder
+            title: >-
+              The Commands subsystem shall write the SBOMs of a folder when the generate command also names detectors,
+              and warn that the selection was ignored.
+            justification: |
+              Detectors apply to packages, and a folder ignores the selection with a warning (decision D31).
+            children:
+              - SbomMarkTool-GenerateCommand-DetectorFolder
+            tests:
+              - CommandsSubsystem_Generate_FolderWithDetector_WritesBothSbomsAndWarnsSbm3028
           - id: SbomMarkTool-Commands-GenerateFolder
             title: >-
               The Commands subsystem shall write the SBOMs of the folder that the generate command names, named after

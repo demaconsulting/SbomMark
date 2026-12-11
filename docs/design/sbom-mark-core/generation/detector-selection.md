@@ -30,7 +30,9 @@ identity of the subject (id, version and package URL), the first assets file tha
 detections of the plugins in the order in which the detectors ran and, for the detectors that run after the
 classification, the model, the components of the nodes and the operation that adds an edge once.
 
-**PluginDetector**: `sealed class` over one `ISbomDetector`.
+**PluginDetector**: `sealed class` over one `ISbomDetector` and the name that the selection validated. The name of a
+plugin is read once, in `Select`: the adapter keeps that value and never calls the foreign getter again, so a getter
+that throws or changes on the second access can neither change the provenance name nor escape as an internal error.
 
 #### Key Methods
 

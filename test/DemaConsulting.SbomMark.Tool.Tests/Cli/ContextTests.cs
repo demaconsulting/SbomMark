@@ -555,7 +555,8 @@ public class ContextTests
         using var context = Context.Create(
         [
             "--silent", "generate", "--nupkg", "a.nupkg", "--assets", "x.json;tfm=net10.0", "--assets", "y.json;tfm=net8.0",
-            "--format", "spdx", "--random-identity", "--build-dependencies", "exclude", "--msbuild-diagnostics"
+            "--format", "spdx", "--random-identity", "--build-dependencies", "exclude", "--msbuild-diagnostics",
+            "--detector", "project-assets", "--detector", "embedded-sbom"
         ]);
 
         // Assert: the command, the values, the flags and the global options are all known
@@ -566,6 +567,7 @@ public class ContextTests
         Assert.Equal("y.json;tfm=net8.0", context.GetOption("--assets"));
         Assert.Equal("spdx", context.GetOption("--format"));
         Assert.Equal("exclude", context.GetOption("--build-dependencies"));
+        Assert.Equal(["project-assets", "embedded-sbom"], context.GetOptions("--detector"));
         Assert.True(context.HasFlag("--random-identity"));
         Assert.False(context.HasFlag("--conclude-from-declared"));
         Assert.Null(context.GetOption("--output"));
@@ -574,6 +576,26 @@ public class ContextTests
         Assert.True(context.MsbuildDiagnostics);
     }
 
+    /// <summary>
+    ///     Test that --detector is a value option: it takes the next argument and does not take another option for its
+    ///     value, and it has no value when it is not given.
+    /// </summary>
+    [Fact]
+    public void Context_Create_GenerateDetector_TakesAValue()
+    {
+        // Act: a detector value, and the option at the end of a command line and before another option
+        using var given = Context.Create(["generate", "--nupkg", "a.nupkg", "--detector", "embedded-sbom", "--format", "spdx"]);
+        using var absent = Context.Create(["generate", "--nupkg", "a.nupkg"]);
+        var atEnd = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--nupkg", "a.nupkg", "--detector"]));
+        var beforeOption = Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--detector", "--format", "spdx"]));
+
+        // Assert
+        Assert.Equal(["embedded-sbom"], given.GetOptions("--detector"));
+        Assert.Equal("spdx", given.GetOption("--format"));
+        Assert.Empty(absent.GetOptions("--detector"));
+        Assert.Equal("--detector requires a value", atEnd.Message);
+        Assert.Equal("--detector requires a value", beforeOption.Message);
+    }
     /// <summary>
     ///     Test that the report command takes its input as a positional argument and --build-dependencies as a flag.
     /// </summary>

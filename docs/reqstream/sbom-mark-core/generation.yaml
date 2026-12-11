@@ -291,6 +291,7 @@ sections:
               - SbomMarkCore-EmbeddedSbomDetector-Trust
               - SbomMarkCore-EmbeddedSbomDetector-RootMatching
               - SbomMarkCore-EmbeddedSbomDetector-Fallback
+              - SbomMarkCore-EmbeddedSbomDetector-ReaderFindings
               - SbomMarkCore-EmbeddedSbomDetector-Selection
               - SbomMarkCore-EmbeddedSbomDetector-Reproducible
               - SbomMarkCore-EmbeddedSbomMerger-Licenses

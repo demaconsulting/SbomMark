@@ -278,6 +278,11 @@ public sealed class SbomDiagnostic
     ///         differs from the restored package) and was not merged.</description></item>
     ///         <item><description><c>SBM3031</c> (info): the build-only components of the SBOMs that dependency packages
     ///         carry were left out, counted; they do not flow to a consumer.</description></item>
+    ///         <item><description><c>SBM3032</c> (warning): reading an SBOM that a dependency package carries reported a
+    ///         warning of the format reader (an invalid license expression replaced by <c>NOASSERTION</c>, dangling or
+    ///         duplicate references); the message names the package, the document and the reader code.</description></item>
+    ///         <item><description><c>SBM3033</c> (info): reading such an SBOM reported information, or data that the model
+    ///         has no place for (counted by kind) was not merged.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

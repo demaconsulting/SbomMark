@@ -997,8 +997,8 @@ after final signing.
     (`_manifest/cyclonedx_1.6/manifest.cdx.json`), SbomMark's SPDX 2.3 (`_manifest/spdx_2.3/manifest.spdx.json`), the
     SPDX 2.2 of Microsoft.Sbom.Targets (`_manifest/spdx_2.2/manifest.spdx.json`). The first two are what `NupkgEmbedder`
     writes and carry the scope, the declared license and the hashes; CycloneDX comes first because it is the richer of
-    the two. A document that is not usable is reported and the next is tried. The detection is by path and the format is
-    checked against it; the size limit is 16 MiB.
+    the two. A document that is not usable is reported and the next is tried. The detection is by path and the format
+    family and version are checked against it; the size limit is 16 MiB.
   - **Rule a (licenses)**: the declared license is copied (with the text of a `LicenseRef`, unless the model has another
     text under the id); the concluded license is never copied (D23).
   - **Rule b (build-only)**: a component is merged only when the root of the SBOM reaches it through contains edges and
@@ -1021,17 +1021,19 @@ after final signing.
     concluded license. The completeness, the concluded license and the properties of an existing component are not
     touched.
   - **Root matching and checks** (a mismatch is the warning SBM3030 and the next document is tried): exactly one
-    described component, the root, which must be the dependency: by the NuGet package URL when it has one (id and
-    normalized version), else by name and normalized version. The SPDX 2.2 of Microsoft.Sbom.Targets needs more: its
-    root has a swid package URL, which is no identity, and the tool writes it before the version of the build is final
-    (the real manifest of DemaConsulting.TestResults 1.5.0 has the root version `0.0.0`, the packages of coverlet
-    `1.0.0`). For that document a root whose name is the package id is accepted when its version is `0.0.0` or `1.0.0`
-    (the MSBuild defaults) or when the SBOM lists the package itself, by its NuGet package URL and the version of the
-    package, among the dependencies of the root (the tool does this). A SHA-512 on the root must equal the hash of the
-    restored package; every file of the SBOM whose hash (SHA-512, else SHA-256, else SHA-1) differs from the file of the
-    package folder is a mismatch, while a file that the folder does not have is none (NuGet does not extract the OPC
-    parts and the SBOM lists them). The nuspec that NuGet extracts is byte-identical to the one that the manifest
-    hashes.
+    described component, the root, which must be the dependency. A root with a package URL is identified by it: a NuGet
+    URL must name the package (id and normalized version), and any other URL (or an invalid one) is a mismatch; only a
+    root without one is matched by name and normalized version (review of PR 24: a valid `pkg:generic` root must not
+    pass by its display name). The SPDX 2.2 of Microsoft.Sbom.Targets needs more: its root has a swid package URL, which
+    is no identity, and the tool writes it before the version of the build is final (the real manifest of
+    DemaConsulting.TestResults 1.5.0 has the root version `0.0.0`, the packages of coverlet `1.0.0`). For that document
+    a root without a package URL or with the swid URL, whose name is the package id, is accepted when its version is
+    `0.0.0` or `1.0.0` (the MSBuild defaults) or when the SBOM lists the package itself, by its NuGet package URL and
+    the version of the package, among the dependencies of the root (the tool does this). A SHA-512 on the root must
+    equal the hash of the restored package; every file of the SBOM whose hash (SHA-512, else SHA-256, else SHA-1)
+    differs from the file of the package folder is a mismatch, while a file that the folder does not have is none (NuGet
+    does not extract the OPC parts and the SBOM lists them). The nuspec that NuGet extracts is byte-identical to the one
+    that the manifest hashes.
   - **Identity**: components are unified by canonical package URL; a component without a valid one by
     `component:{name}@{version}`. The package that a Microsoft manifest lists among its own dependencies is the
     dependency, not a second component. Files are not merged; the properties and the extension data of the source are
@@ -1043,8 +1045,10 @@ after final signing.
     entries `fact=value` with the value of the SBOM, sorted and separated by `; `. Like every `sbommark:` property they
     are a CycloneDX property and an SPDX `name=value` line.
   - **Codes**: SBM3029 (warning: the SBOM is not valid, not of the format its path says, or too large), SBM3030
-    (warning: it does not describe the package), SBM3031 (information: build-only components left out, counted); a
-    component without a name is skipped with SBM3025 and a conflict is SBM3027.
+    (warning: it does not describe the package), SBM3031 (information: build-only components left out, counted),
+    SBM3032 (warning) and SBM3033 (information): what the format reader reported while reading a used SBOM and the kinds
+    of data that the model has no place for (review of PR 24); a component without a name is skipped with SBM3025 and a
+    conflict is SBM3027.
 
 ## Review Disposition
 

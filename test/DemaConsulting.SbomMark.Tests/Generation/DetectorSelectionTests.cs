@@ -151,6 +151,41 @@ public class DetectorSelectionTests
     }
 
     /// <summary>
+    ///     A plugin whose name is valid the first time that it is read and throws afterwards.
+    /// </summary>
+    private sealed class OneShotNameDetector : ISbomDetector
+    {
+        /// <summary>The number of times that the name was read.</summary>
+        private int _reads;
+
+        /// <inheritdoc />
+        public string Name => ++_reads == 1 ? "one-shot" : throw new InvalidOperationException("The name was read twice.");
+
+        /// <inheritdoc />
+        public SbomDetection Detect(SbomDetectionContext context) => new();
+    }
+
+    /// <summary>
+    ///     Proves that the name of a plugin is read once, validated, and then kept: a getter that fails or changes on the
+    ///     second access cannot change the provenance name or escape as an internal error.
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_PluginNameReadOnce_ValidatedNameIsKept()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+        var options = new SbomGenerationOptions { DetectorPlugins = [new OneShotNameDetector()] };
+
+        // Act
+        var selected = DetectorSelection.Select(options, diagnostics);
+
+        // Assert: the name can be asked for again, and is the validated one
+        var plugin = selected.Single(d => d.Name == "one-shot");
+        Assert.Equal("one-shot", plugin.Name);
+        Assert.Equal("one-shot", plugin.Name);
+        Assert.Empty(diagnostics.ToList());
+    }
+    /// <summary>
     ///     Proves the rule of a valid detector name.
     /// </summary>
     [Theory]

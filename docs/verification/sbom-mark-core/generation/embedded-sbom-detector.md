@@ -39,6 +39,11 @@ The test that exceeds the size limit writes a file of 16 MiB.
 - A malformed, unsupported, mismatching-format-or-version or too large SBOM is SBM3029, and an SBOM whose root is
   another package, whose root hash or a file hash differs is SBM3030; in both cases the output is byte-identical to that
   of a package without an SBOM.
+- A root with a package URL is identified by it: a NuGet URL must match, any other URL (or an invalid one) is SBM3030
+  for every kind, except that the swid URL of a Microsoft manifest falls back to the name rule; a root without one is
+  matched by name and version.
+- What the reader found in a used SBOM is reported with the package: warnings as SBM3032, information and unmapped data
+  as SBM3033; a real manifest gives none.
 - The root of a Microsoft manifest is accepted with a placeholder version or when the package lists itself, and not with
   another name; the real manifest of DemaConsulting.TestResults is accepted and all its six build tools are left out.
 - The SBOM of a package in an untrusted folder, and of a build-only package, is not read.
@@ -69,6 +74,14 @@ package itself and refuses another name. These scenarios are tested by the tests
 **EmbeddedSbomDetector_MicrosoftSpdx_RootWithNuGetPurl_MustMatchThePackage**: A NuGet package URL on a Microsoft root
 with a placeholder version must match the package, a swid one falls back to the name rule. This scenario is tested by
 the test of the same name.
+
+**EmbeddedSbomDetector_SbomMarkRoot_PurlIsTheIdentity**: A CycloneDX root with the NuGet URL of the package or without a
+URL is merged by name and version, and one with a `pkg:generic` URL of the same name and version is SBM3030. This
+scenario is tested by the test of the same name.
+
+**EmbeddedSbomDetector_ReaderFindings_ReportedWithThePackage**: A Microsoft manifest with an invalid license expression
+and an annotation is still merged, with SBM3032 naming the package, the path and SBM1104, and SBM3033 for the data that
+is not merged. This scenario is tested by the test of the same name.
 
 **EmbeddedSbomDetector_SpecVersionOfAnotherLocation_WarnsSbm3029**: SPDX 2.2 in the 2.3 folder, SPDX 2.3 in the 2.2
 folder and CycloneDX 1.5 in the 1.6 folder are SBM3029 and nothing is merged. This scenario is tested by the test of the

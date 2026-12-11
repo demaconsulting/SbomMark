@@ -25,10 +25,11 @@ namespace DemaConsulting.SbomMark.Generation;
 ///     into SBM3026 and the plugin's warnings into SBM3025, and records the detection for the combiner.
 /// </summary>
 /// <param name="plugin">The plugin.</param>
-internal sealed class PluginDetector(ISbomDetector plugin) : IDetector
+/// <param name="name">The name of the plugin that the selection validated; the name of a plugin is read once, because it is foreign code.</param>
+internal sealed class PluginDetector(ISbomDetector plugin, string name) : IDetector
 {
     /// <inheritdoc />
-    public string Name => plugin.Name;
+    public string Name => name;
 
     /// <inheritdoc />
     public void Detect(DetectionState state)

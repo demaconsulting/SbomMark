@@ -160,6 +160,18 @@ public class SbomMarkWriteSettingsTests
         Assert.Equal(["--trust-assets-package-folders"], new SbomMarkWriteSettings { TrustAssetsPackageFolders = "true" }.BuildArguments());
 
     /// <summary>
+    ///     Proves that the detectors property is split at semicolons, ignoring blanks, into one <c>--detector</c> option
+    ///     each, in order, and that it gives no option when it is empty.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_Detectors_SplitIntoRepeatedOption()
+    {
+        Assert.Equal(
+            ["--detector", "project-assets", "--detector", "embedded-sbom"],
+            new SbomMarkWriteSettings { Detectors = "project-assets; ;embedded-sbom;" }.BuildArguments());
+        Assert.Empty(new SbomMarkWriteSettings { Detectors = " " }.BuildArguments());
+    }
+    /// <summary>
     ///     Proves that a task without settings produces no arguments, so the tool defaults apply.
     /// </summary>
     [Fact]

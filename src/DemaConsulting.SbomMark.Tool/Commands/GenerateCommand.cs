@@ -195,7 +195,7 @@ internal static class GenerateCommand
 
         // The options of the other kind of input would be ignored silently, so they are errors
         string[] subjectOnly = ["--subject-name", "--subject-version"];
-        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder", "--detector"];
+        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder"];
         var misplaced = (nupkg != null ? subjectOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);
         if (misplaced != null)
         {
