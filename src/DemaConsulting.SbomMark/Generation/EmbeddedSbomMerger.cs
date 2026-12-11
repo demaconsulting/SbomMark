@@ -146,13 +146,10 @@ internal static class EmbeddedSbomMerger
                 continue;
             }
 
-            foreach (var edge in edges)
+            foreach (var edge in edges.Where(e => map.TryGetValue(e.To, out var target) && target != fromKey))
             {
-                if (map.TryGetValue(edge.To, out var toKey) && fromKey != toKey)
-                {
-                    DependencyScope? scope = edge.Kind == RelationshipKind.Contains ? null : DependencyScope.Runtime;
-                    addEdge(fromKey, edge.Kind, scope, toKey);
-                }
+                DependencyScope? scope = edge.Kind == RelationshipKind.Contains ? null : DependencyScope.Runtime;
+                addEdge(fromKey, edge.Kind, scope, map[edge.To]);
             }
         }
 
