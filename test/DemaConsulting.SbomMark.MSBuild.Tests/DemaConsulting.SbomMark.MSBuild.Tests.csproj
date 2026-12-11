@@ -82,4 +82,13 @@
     <ProjectReference Include="..\..\src\DemaConsulting.SbomMark.MSBuild\DemaConsulting.SbomMark.MSBuild.csproj" />
   </ItemGroup>
 
+  <!-- Banned-API analyzer (build-only): BannedSymbols.txt bans Path.Combine (CodeQL cs/path-combine) -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <AdditionalFiles Include="..\..\BannedSymbols.txt" />
+  </ItemGroup>
+
 </Project>
