@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.SbomMark.Model;
+
 namespace DemaConsulting.SbomMark.Generation;
 
 /// <summary>
@@ -90,6 +92,23 @@ internal sealed class DetectionState(
     ///     Gets or sets the first assets file that was read, for the project name of the subject.
     /// </summary>
     public AssetsFile? FirstAssets { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the model of the run, which the detectors that run after the classification merge into; null
+    ///     while the other detectors run.
+    /// </summary>
+    public SbomModel? Model { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the components of the recorded graph nodes by node key; null while the other detectors run.
+    /// </summary>
+    public IReadOnlyDictionary<string, Component>? NodeComponents { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the operation that adds a relationship to the model once (from, kind, scope, to); null while
+    ///     the other detectors run.
+    /// </summary>
+    public Action<string, RelationshipKind, DependencyScope?, string>? AddEdge { get; set; }
 
     /// <summary>
     ///     Gets the detections of the plugins, in the order in which the detectors ran.

@@ -1,0 +1,544 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Text;
+using DemaConsulting.SbomMark.Generation;
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
+using static DemaConsulting.SbomMark.Tests.Generation.EmbeddedSbomScenarios;
+using static DemaConsulting.SbomMark.Tests.Generation.GenerationScenarios;
+
+namespace DemaConsulting.SbomMark.Tests.Generation;
+
+/// <summary>
+///     Tests of the <c>EmbeddedSbomDetector</c> class (decisions D31 and D32): the standard detector that reads the SBOMs
+///     in the <c>_manifest/</c> folder of dependency packages and merges them beneath the dependencies. The vendor SBOMs
+///     of SbomMark's formats are generated with SbomMark itself; the SPDX 2.2 documents are Microsoft.Sbom.Targets
+///     output: a copy of the manifest of the package DemaConsulting.TestResults 1.5.0 (MIT, from the DEMA Consulting
+///     repository TestResults) and a hand-written document of the same shape that adds a bundled component.
+/// </summary>
+public class EmbeddedSbomDetectorTests
+{
+    /// <summary>
+    ///     Gets the bytes of the generated consumer SBOM in one format.
+    /// </summary>
+    /// <param name="result">The result.</param>
+    /// <param name="format">The format.</param>
+    /// <returns>The bytes.</returns>
+    private static byte[] Bytes(SbomGenerationResult result, SbomFormat format) => TestSupport.Save(result.Document, format).Bytes;
+
+    /// <summary>
+    ///     Proves that the CycloneDX SBOM of a dependency is merged: the bundled runtime component that only the vendor
+    ///     describes is added beneath the dependency with its declared license and without its concluded license, the
+    ///     build-only component is left out and counted, and the dependency records both detectors.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_SbomMarkCycloneDx_MergesRuntimeComponentsOnly()
+    {
+        // Arrange: the vendor SBOM concludes the license of the bundled component, which the consumer must not copy
+        var vendor = VendorSbom();
+        Assert.True(vendor.Model.Components.Values.Single(c => c.Name == "Native.Zlib").ConcludedLicense.IsExpression);
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, vendor, SbomFormat.CycloneDx);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+        var model = ModelOf(result);
+
+        // Assert: Native.Zlib is authoritative from the SBOM, except for the concluded license
+        var zlib = Find(model, "Native.Zlib");
+        Assert.Equal("pkg:nuget/Native.Zlib@1.3.1", zlib.Purl);
+        Assert.Equal("Zlib", zlib.DeclaredLicense.ToString());
+        Assert.False(zlib.ConcludedLicense.IsExpression);
+        Assert.Null(zlib.ConcludedProvenance);
+        Assert.Equal("Zlib Authors", zlib.Supplier?.Name);
+        Assert.NotNull(zlib.Hashes[HashAlgorithmId.Sha512]);
+        Assert.Equal("embedded-sbom", zlib.Properties["sbommark:detector"]);
+        Assert.Equal(VendorCycloneDxSource, zlib.Properties["sbommark:sourceSbom"]);
+        var vendorComponent = Find(model, "Vendor.Lib");
+        Assert.Contains(model.Relationships, r => r.From == vendorComponent.Key && r.To == zlib.Key);
+
+        // The build-only component is left out and counted in one information diagnostic
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "Build.Tool");
+        var info = Assert.Single(result.Diagnostics, d => d.Code == "SBM3031");
+        Assert.Equal(SbomSeverity.Info, info.Severity);
+        Assert.Contains("1 occurrence", info.Message, StringComparison.Ordinal);
+
+        // The dependency records both sources, and nothing else warns
+        Assert.Equal("embedded-sbom,project-assets", vendorComponent.Properties["sbommark:detector"]);
+        Assert.Equal(VendorCycloneDxSource, vendorComponent.Properties["sbommark:sourceSbom"]);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Warning && d.Code is "SBM3029" or "SBM3030");
+    }
+
+    /// <summary>
+    ///     Proves precedence: the data of the restore graph stays for a component that it knows, a gap is filled from the
+    ///     SBOM, and a different concrete value is kept as information and as the property sbommark:conflict.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_KnownComponent_KeepsEvidenceFillsGapsAndRecordsConflict()
+    {
+        // Arrange: the consumer's Vendor.Core says MIT and has no description; the vendor SBOM says Apache-2.0
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, VendorSbom(), SbomFormat.CycloneDx);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+        var core = Find(ModelOf(result), "Vendor.Core");
+
+        // Assert
+        Assert.Equal("MIT", core.DeclaredLicense.ToString());
+        Assert.Equal("Core of the vendor", core.Description);
+        Assert.Equal("embedded-sbom,project-assets", core.Properties["sbommark:detector"]);
+        Assert.Equal(VendorCycloneDxSource, core.Properties["sbommark:sourceSbom"]);
+        Assert.Equal("declaredLicense=Apache-2.0", core.Properties["sbommark:conflict"]);
+        var info = Assert.Single(result.Diagnostics, d => d.Code == "SBM3027");
+        Assert.Equal(SbomSeverity.Info, info.Severity);
+        Assert.Contains("declaredLicense 'MIT' is kept, 'Apache-2.0' of the embedded SBOM of '" + VendorPurl + "' differs", info.Message, StringComparison.Ordinal);
+        Assert.Equal(1, ModelOf(result).Components.Values.Count(c => c.Name == "Vendor.Core"));
+    }
+
+    /// <summary>
+    ///     Proves that the SPDX 2.3 SBOM of SbomMark is merged like the CycloneDX one.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_SbomMarkSpdx_MergesRuntimeComponentsOnly()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, VendorSbom(), SbomFormat.Spdx);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+        var model = ModelOf(result);
+
+        // Assert: the same components as from CycloneDX, with the SPDX format in the source
+        var zlib = Find(model, "Native.Zlib");
+        Assert.Equal("Zlib", zlib.DeclaredLicense.ToString());
+        Assert.False(zlib.ConcludedLicense.IsExpression);
+        Assert.Equal(VendorPurl + " (SPDX 2.3, 2026-01-02T03:04:05Z)", zlib.Properties["sbommark:sourceSbom"]);
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "Build.Tool");
+        Assert.Contains("1 occurrence", result.Diagnostics.Single(d => d.Code == "SBM3031").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the SPDX 2.2 manifest of Microsoft.Sbom.Targets is merged: the dependency of the dependency and
+    ///     the bundled component without a NuGet identity come in, the build tool that the nuspec does not declare is
+    ///     left out, the concluded license of the bundled component is not copied, and the file hashes of the manifest
+    ///     agree with the files of the package folder.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_MicrosoftSpdx_MergesDeclaredClosureAndBundledComponents()
+    {
+        // Arrange: the manifest of the vendor package, placed where Microsoft.Sbom.Targets writes it
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, "_manifest/spdx_2.2/manifest.spdx.json", FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"));
+
+        // Act
+        var result = Generate(fixture, package, assets);
+        var model = ModelOf(result);
+
+        // Assert: the transitive dependency of Vendor.Core and the bundled zlib
+        var helper = Find(model, "Core.Helper");
+        Assert.Equal("MIT", helper.DeclaredLicense.ToString());
+        Assert.Equal("Helper Authors", helper.Supplier?.Name);
+        var core = Find(model, "Vendor.Core");
+        Assert.Contains(model.Relationships, r => r.From == core.Key && r.To == helper.Key && r.Scope == DependencyScope.Runtime);
+        var zlib = Find(model, "zlib");
+        Assert.Equal("pkg:generic/zlib@1.3.1", zlib.Purl);
+        Assert.Equal("Zlib", zlib.DeclaredLicense.ToString());
+        Assert.False(zlib.ConcludedLicense.IsExpression);
+        Assert.Contains(model.Relationships, r => r.From == Find(model, "Vendor.Lib").Key && r.Kind == RelationshipKind.Contains && r.To == zlib.Key);
+        Assert.Equal(VendorPurl + " (SPDX 2.2, 2026-08-15T08:39:43Z)", zlib.Properties["sbommark:sourceSbom"]);
+
+        // Microsoft.Sbom.Targets is not declared by the nuspec of the dependency: a private asset of its build
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "Microsoft.Sbom.Targets");
+        Assert.Contains("1 occurrence", result.Diagnostics.Single(d => d.Code == "SBM3031").Message, StringComparison.Ordinal);
+
+        // The package listed as its own dependency is the dependency itself, not a second component
+        Assert.Equal(1, model.Components.Values.Count(c => c.Name == "Vendor.Lib"));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030");
+    }
+
+    /// <summary>
+    ///     Proves the real manifest of DemaConsulting.TestResults 1.5.0: its root has the version 0.0.0, which the tool
+    ///     writes before the version is resolved, and the package is identified by its own listing; all six packages
+    ///     that it lists are build tools that the nuspec does not declare, so none is merged.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut()
+    {
+        // Arrange: the real manifest and nuspec in the package folder of the real package id and version; the manifest
+        // lists the hash of the nuspec, which NuGet extracts unchanged, so the file check passes on the real bytes (the
+        // assemblies that it lists are not in the folder, which is no mismatch)
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage(
+            "DemaConsulting.TestResults",
+            "1.5.0",
+            "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license><projectUrl>https://github.com/demaconsulting/TestResults</projectUrl>",
+            new Dictionary<string, byte[]>
+            {
+                ["demaconsulting.testresults.nuspec"] = FixtureFile("demaconsulting-testresults-1.5.0.nuspec"),
+                ["_manifest/spdx_2.2/manifest.spdx.json"] = FixtureFile("microsoft-demaconsulting-testresults-1.5.0.spdx.json"),
+            });
+        var assets = fixture.Assets("Consumer.App")
+            .Package("DemaConsulting.TestResults", "1.5.0", ["lib/net10.0/DemaConsulting.TestResults.dll"], direct: true)
+            .Write();
+        var package = fixture.WriteNupkg(
+            "consumer.app.1.0.0.nupkg",
+            PackageFixture.Nuspec("Consumer.App", "1.0.0", "<authors>Consumer Inc</authors>", new Dictionary<string, string> { ["DemaConsulting.TestResults"] = "1.5.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Consumer.App.dll"] = PackageFixture.Binary("consumer") },
+            "Consumer.App.nuspec");
+
+        // Act
+        var result = Generate(fixture, package, assets);
+        var model = ModelOf(result);
+
+        // Assert: only the subject and the dependency; the dependency records the manifest as a source
+        Assert.Equal(["Consumer.App", "DemaConsulting.TestResults"], model.Components.Values.Select(c => c.Name).OrderBy(n => n, StringComparer.Ordinal));
+        var dependency = Find(model, "DemaConsulting.TestResults");
+        Assert.Equal("embedded-sbom,project-assets", dependency.Properties["sbommark:detector"]);
+        Assert.Equal("pkg:nuget/DemaConsulting.TestResults@1.5.0 (SPDX 2.2, 2026-02-19T21:09:43Z)", dependency.Properties["sbommark:sourceSbom"]);
+        Assert.Contains("6 occurrence", result.Diagnostics.Single(d => d.Code == "SBM3031").Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030");
+    }
+
+    /// <summary>
+    ///     Proves the identity of the root of a Microsoft SPDX 2.2 manifest: the tool writes the root before the version of
+    ///     the build is final, so the placeholder versions and a version that the SBOM contradicts with a listing of the
+    ///     package itself are accepted, and a root with another name is not.
+    /// </summary>
+    /// <param name="rootName">The name of the root.</param>
+    /// <param name="rootVersion">The version of the root.</param>
+    /// <param name="accepted">Whether the manifest is merged.</param>
+    [Theory]
+    [InlineData("Vendor.Lib", "2.0.0", true)]
+    [InlineData("vendor.lib", "1.0.0", true)]
+    [InlineData("Vendor.Lib", "0.0.0", true)]
+    [InlineData("Vendor.Lib", "7.7.7", true)]
+    [InlineData("Other.Lib", "2.0.0", false)]
+    [InlineData("Other.Lib", "1.0.0", false)]
+    public void EmbeddedSbomDetector_MicrosoftSpdx_RootIdentity_NameAndPlaceholderOrOwnListing(string rootName, string rootVersion, bool accepted)
+    {
+        // Arrange: the hand-written manifest with the name and version of its root package changed
+        var text = Encoding.UTF8.GetString(FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"));
+        text = text.Replace("\"name\": \"Vendor.Lib\",\n      \"SPDXID\": \"SPDXRef-RootPackage\"", "\"name\": \"" + rootName + "\",\n      \"SPDXID\": \"SPDXRef-RootPackage\"");
+        text = System.Text.RegularExpressions.Regex.Replace(
+            text,
+            "\"versionInfo\": \"2.0.0\"(,\\s*\"externalRefs\": \\[\\s*\\{[^}]*pkg:swid)",
+            "\"versionInfo\": \"" + rootVersion + "\"$1");
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, "_manifest/spdx_2.2/manifest.spdx.json", Encoding.UTF8.GetBytes(text));
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert
+        Assert.Equal(accepted, ModelOf(result).Components.Values.Any(c => c.Name == "zlib"));
+        Assert.Equal(accepted ? 0 : 1, result.Diagnostics.Count(d => d.Code == "SBM3030"));
+    }
+    /// <summary>
+    ///     Proves the preference order: SbomMark's CycloneDX 1.6 is used before SbomMark's SPDX 2.3 and the SPDX 2.2 of
+    ///     Microsoft, and a document that is not usable is reported and the next one is tried.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_SeveralSboms_OnePerPackageByPreference()
+    {
+        // Arrange: all three kinds, with the Microsoft one carrying a component that the others lack
+        var vendor = VendorSbom();
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, vendor, SbomFormat.CycloneDx);
+        Place(vendorFolder, vendor, SbomFormat.Spdx);
+        Place(vendorFolder, "_manifest/spdx_2.2/manifest.spdx.json", FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"));
+
+        // Act: with all three, then with the CycloneDX spoiled, then with the SPDX 2.3 spoiled as well
+        var all = ModelOf(Generate(fixture, package, assets));
+        Place(vendorFolder, "_manifest/cyclonedx_1.6/manifest.cdx.json", Encoding.UTF8.GetBytes("{ not json"));
+        var second = Generate(fixture, package, assets);
+        Place(vendorFolder, "_manifest/spdx_2.3/manifest.spdx.json", Encoding.UTF8.GetBytes("[]"));
+        var third = Generate(fixture, package, assets);
+
+        // Assert: one SBOM per package, by the preference order
+        Assert.EndsWith("(CycloneDX 1.6, 2026-01-02T03:04:05Z)", Find(all, "Native.Zlib").Properties["sbommark:sourceSbom"], StringComparison.Ordinal);
+        Assert.DoesNotContain(all.Components.Values, c => c.Name == "Core.Helper");
+        Assert.EndsWith("(SPDX 2.3, 2026-01-02T03:04:05Z)", Find(ModelOf(second), "Native.Zlib").Properties["sbommark:sourceSbom"], StringComparison.Ordinal);
+        Assert.Equal(["SBM3029"], second.Diagnostics.Where(d => d.Code == "SBM3029").Select(d => d.Code));
+        Assert.EndsWith("(SPDX 2.2, 2026-08-15T08:39:43Z)", Find(ModelOf(third), "zlib").Properties["sbommark:sourceSbom"], StringComparison.Ordinal);
+        Assert.Contains("2 occurrence", third.Diagnostics.Single(d => d.Code == "SBM3029").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a root that is another package is a warning and that the result is that of a dependency that
+    ///     carries no SBOM.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_RootOfAnotherPackage_WarnsSbm3030AndFallsBack()
+    {
+        // Arrange: the SBOM of the vendor package, in the folder of a package with another version
+        using var baseline = new PackageFixture();
+        var (baselinePackage, baselineAssets, _) = Consumer(baseline);
+        var expected = Generate(baseline, baselinePackage, baselineAssets);
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        var other = VendorSbom();
+        other.Model.Subject!.Version = "9.9.9";
+        other.Model.Subject.Purl = "pkg:nuget/Vendor.Lib@9.9.9";
+        Place(vendorFolder, other, SbomFormat.CycloneDx);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert: a warning, and the bytes of a run without the SBOM
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == "SBM3030");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("not the package", warning.Message, StringComparison.Ordinal);
+        Assert.Equal(Bytes(expected, SbomFormat.CycloneDx), Bytes(result, SbomFormat.CycloneDx));
+        Assert.Equal(Bytes(expected, SbomFormat.Spdx), Bytes(result, SbomFormat.Spdx));
+    }
+
+    /// <summary>
+    ///     Proves that a malformed, unsupported or too large SBOM is the warning SBM3029 and that the result is that of
+    ///     a dependency that carries no SBOM.
+    /// </summary>
+    /// <param name="content">The kind of the broken content.</param>
+    [Theory]
+    [InlineData("malformed")]
+    [InlineData("notAnSbom")]
+    [InlineData("unsupported")]
+    [InlineData("wrongFormat")]
+    [InlineData("tooLarge")]
+    public void EmbeddedSbomDetector_BrokenSbom_WarnsSbm3029AndFallsBack(string content)
+    {
+        // Arrange: the baseline without an SBOM, and the broken document at the CycloneDX path
+        using var baseline = new PackageFixture();
+        var (baselinePackage, baselineAssets, _) = Consumer(baseline);
+        var expected = Generate(baseline, baselinePackage, baselineAssets);
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        var bytes = content switch
+        {
+            "malformed" => Encoding.UTF8.GetBytes("{ \"bomFormat\": \"CycloneDX\", "),
+            "notAnSbom" => Encoding.UTF8.GetBytes("{ \"hello\": 1 }"),
+            "unsupported" => Encoding.UTF8.GetBytes("{ \"bomFormat\": \"CycloneDX\", \"specVersion\": \"1.3\" }"),
+            "wrongFormat" => TestSupport.Save(VendorSbom(), SbomFormat.Spdx).Bytes,
+            _ => Encoding.UTF8.GetBytes(new string(' ', (int)EmbeddedSbomDetector.MaxBytes + 1)),
+        };
+        Place(vendorFolder, "_manifest/cyclonedx_1.6/manifest.cdx.json", bytes);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == "SBM3029");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("Vendor.Lib 2.0.0 _manifest/cyclonedx_1.6/manifest.cdx.json", warning.Message, StringComparison.Ordinal);
+        Assert.Equal(Bytes(expected, SbomFormat.CycloneDx), Bytes(result, SbomFormat.CycloneDx));
+    }
+
+    /// <summary>
+    ///     Proves the hash checks: a file hash of the SBOM that differs from the file of the package folder is the
+    ///     warning SBM3030 and no merge, while a file that the folder does not have is no mismatch; a root hash that
+    ///     agrees with the restored package is accepted and one that differs is the same warning.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Hashes_MismatchWarnsSbm3030AndMatchOrMissingMerges()
+    {
+        // Arrange: three packages: a file that differs, a root hash that differs, and a matching root hash with a file
+        // that the folder lacks
+        using var differentFile = new PackageFixture();
+        var (package1, assets1, folder1) = Consumer(differentFile, new Dictionary<string, byte[]> { ["lib/net10.0/Vendor.Lib.dll"] = PackageFixture.Binary("tampered"), ["runtimes/win-x64/native/zlib1.dll"] = ZlibDll });
+        Place(folder1, VendorSbom(), SbomFormat.CycloneDx);
+        using var differentRoot = new PackageFixture();
+        var (package2, assets2, folder2) = Consumer(differentRoot);
+        Place(folder2, VendorSbom(new string('a', 128)), SbomFormat.CycloneDx);
+        using var matching = new PackageFixture();
+        var (package3, assets3, folder3) = Consumer(matching, new Dictionary<string, byte[]> { ["lib/net10.0/Vendor.Lib.dll"] = VendorDll });
+        Place(folder3, VendorSbom(VendorSha512), SbomFormat.CycloneDx);
+
+        // Act
+        var file = Generate(differentFile, package1, assets1);
+        var root = Generate(differentRoot, package2, assets2);
+        var accepted = Generate(matching, package3, assets3);
+
+        // Assert: the mismatches are warnings and nothing is merged; the agreeing SBOM merges without a warning
+        Assert.Contains("the hash of lib/net10.0/Vendor.Lib.dll differs", Assert.Single(file.Diagnostics, d => d.Code == "SBM3030").Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ModelOf(file).Components.Values, c => c.Name == "Native.Zlib");
+        Assert.Contains("the SHA-512 of the root differs", Assert.Single(root.Diagnostics, d => d.Code == "SBM3030").Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ModelOf(root).Components.Values, c => c.Name == "Native.Zlib");
+        Assert.Equal("Zlib", Find(ModelOf(accepted), "Native.Zlib").DeclaredLicense.ToString());
+        Assert.DoesNotContain(accepted.Diagnostics, d => d.Code is "SBM3029" or "SBM3030");
+    }
+
+    /// <summary>
+    ///     Proves that an SBOM is merged only from a package of a trusted package folder: a folder that only the assets
+    ///     file names is refused (SBM3021), so its packages and their SBOMs are not read.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_UntrustedPackageFolder_SbomNotRead()
+    {
+        // Arrange: the SBOM is in a folder that the options do not trust
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, VendorSbom(), SbomFormat.CycloneDx);
+        using var trusted = new PackageFixture();
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [trusted.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+        };
+
+        // Act
+        var result = SbomGenerator.Generate(options);
+        var model = ModelOf(result);
+
+        // Assert: the folder is refused, no package is described by its folder, and nothing came from an SBOM
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3021");
+        Assert.DoesNotContain(model.Components.Values, c => c.Properties.ContainsKey("sbommark:sourceSbom"));
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "Native.Zlib");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030" or "SBM3031");
+    }
+
+    /// <summary>
+    ///     Proves that the SBOM of a build-only dependency is not read: its parts do not flow to a consumer, so a
+    ///     broken document is not even reported.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_BuildOnlyDependency_SbomNotRead()
+    {
+        // Arrange: the vendor package is a private asset that the nuspec does not declare, with a broken SBOM
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture, vendorIsPrivate: true);
+        Place(vendorFolder, "_manifest/cyclonedx_1.6/manifest.cdx.json", Encoding.UTF8.GetBytes("{ broken"));
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert
+        var vendor = Find(ModelOf(result), "Vendor.Lib");
+        Assert.Equal("project-assets", vendor.Properties["sbommark:detector"]);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030" or "SBM3031");
+    }
+
+    /// <summary>
+    ///     Proves the selection: the detector is on by default and adds nothing when no dependency carries an SBOM
+    ///     (the bytes of a run with only the restore graph), and naming only the restore graph leaves the SBOM out.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Selection_DefaultOnAndNoSbomMeansUnchangedBytes()
+    {
+        // Arrange: a package without an SBOM, and one with
+        using var plain = new PackageFixture();
+        var (plainPackage, plainAssets, _) = Consumer(plain);
+        using var carrying = new PackageFixture();
+        var (carryingPackage, carryingAssets, folder) = Consumer(carrying);
+        Place(folder, VendorSbom(), SbomFormat.CycloneDx);
+
+        // Act
+        var byDefault = Generate(plain, plainPackage, plainAssets);
+        var restoreGraphOnly = Generate(plain, plainPackage, plainAssets, "project-assets");
+        var carryingDefault = Generate(carrying, carryingPackage, carryingAssets);
+        var carryingRestoreGraphOnly = Generate(carrying, carryingPackage, carryingAssets, "project-assets");
+        var embeddedAlone = Generate(carrying, carryingPackage, carryingAssets, "embedded-sbom");
+
+        // Assert: nothing changes without an SBOM, and an SBOM is merged by default but not when it is not selected
+        Assert.Equal(Bytes(restoreGraphOnly, SbomFormat.CycloneDx), Bytes(byDefault, SbomFormat.CycloneDx));
+        Assert.Equal(Bytes(restoreGraphOnly, SbomFormat.Spdx), Bytes(byDefault, SbomFormat.Spdx));
+        Assert.Contains(ModelOf(carryingDefault).Components.Values, c => c.Name == "Native.Zlib");
+        Assert.DoesNotContain(ModelOf(carryingRestoreGraphOnly).Components.Values, c => c.Name == "Native.Zlib");
+
+        // The detector alone has no packages to read: it says so
+        Assert.DoesNotContain(ModelOf(embeddedAlone).Components.Values, c => c.Name == "Native.Zlib");
+        Assert.Contains("name both detectors", Assert.Single(embeddedAlone.Diagnostics, d => d.Code == "SBM3025").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the provenance is written like every other component property: a CycloneDX property and a line of
+    ///     the SPDX package comment, for the source SBOM and for a conflict.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Provenance_WrittenInBothFormats()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, VendorSbom(), SbomFormat.CycloneDx);
+        var model = ModelOf(Generate(fixture, package, assets));
+
+        // Act
+        var (cdx, _) = TestSupport.SaveJson(model, SbomFormat.CycloneDx);
+        var (spdx, _) = TestSupport.SaveJson(model, SbomFormat.Spdx);
+
+        // Assert: CycloneDX properties
+        var cdxZlib = TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Native.Zlib");
+        Assert.Equal([VendorCycloneDxSource], TestSupport.Properties(cdxZlib, "sbommark:sourceSbom"));
+        Assert.Equal(["embedded-sbom"], TestSupport.Properties(cdxZlib, "sbommark:detector"));
+        var cdxCore = TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Vendor.Core");
+        Assert.Equal(["declaredLicense=Apache-2.0"], TestSupport.Properties(cdxCore, "sbommark:conflict"));
+        Assert.Equal(["embedded-sbom,project-assets"], TestSupport.Properties(cdxCore, "sbommark:detector"));
+
+        // SPDX package comment lines
+        var spdxZlib = TestSupport.Text(TestSupport.SpdxPackage(spdx, "Native.Zlib"), "comment")!.Split('\n');
+        Assert.Contains("sbommark:sourceSbom=" + VendorCycloneDxSource, spdxZlib);
+        Assert.Contains("sbommark:detector=embedded-sbom", spdxZlib);
+        var spdxCore = TestSupport.Text(TestSupport.SpdxPackage(spdx, "Vendor.Core"), "comment")!.Split('\n');
+        Assert.Contains("sbommark:conflict=declaredLicense=Apache-2.0", spdxCore);
+    }
+
+    /// <summary>
+    ///     Proves that the merge is deterministic: two runs on fixtures of the same content give the same bytes in
+    ///     both formats, and the license of the merged component is the same in both.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Merge_SameInputsSameBytes()
+    {
+        // Arrange and act: two independent fixtures with the same content
+        var runs = Enumerable.Range(0, 2).Select(_ =>
+        {
+            using var fixture = new PackageFixture();
+            var (package, assets, vendorFolder) = Consumer(fixture);
+            Place(vendorFolder, VendorSbom(), SbomFormat.CycloneDx);
+            Place(vendorFolder, "_manifest/spdx_2.2/manifest.spdx.json", FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"));
+            var result = Generate(fixture, package, assets);
+            return (Cdx: Bytes(result, SbomFormat.CycloneDx), Spdx: Bytes(result, SbomFormat.Spdx));
+        }).ToList();
+
+        // Assert
+        Assert.Equal(runs[0].Cdx, runs[1].Cdx);
+        Assert.Equal(runs[0].Spdx, runs[1].Spdx);
+    }
+
+    /// <summary>
+    ///     Proves that the locations of the detector are the paths that SbomMark embeds, so that its own SBOMs are found.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Locations_SbomMarkPathsAreTheEmbeddedOnes()
+    {
+        Assert.Equal(DemaConsulting.SbomMark.Packaging.NupkgEmbedder.CycloneDxPath, EmbeddedSbomDetector.Locations[0].Path);
+        Assert.Equal(DemaConsulting.SbomMark.Packaging.NupkgEmbedder.SpdxPath, EmbeddedSbomDetector.Locations[1].Path);
+        Assert.Equal("_manifest/spdx_2.2/manifest.spdx.json", EmbeddedSbomDetector.Locations[2].Path);
+    }
+}

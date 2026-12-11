@@ -121,6 +121,12 @@ internal sealed class GenerationEngine
         var kind = ParseKind(_options.SubjectKind);
         var detectors = DetectorSelection.Select(_options, _diagnostics);
         var timestamp = ValidateInputs(detectors.Any(d => d is AssetsDetector));
+        if (detectors.Any(d => d is EmbeddedSbomDetector) && !detectors.Any(d => d is AssetsDetector))
+        {
+            _diagnostics.Add("SBM3025", GenerationProperties.EmbeddedSbomDetector + ": it reads the SBOMs of the packages that " +
+                                        GenerationProperties.ProjectAssetsDetector + " finds, so name both detectors");
+        }
+
         ThrowIfErrors();
 
         // Payload
@@ -129,8 +135,9 @@ internal sealed class GenerationEngine
         var nuspec = _payload.Nuspec!;
         CrossCheckIdentity(nuspec);
 
-        // Detectors: the restore graph and package metadata, and the evidence of the plugins (decision D31)
-        var state = RunDetectors(detectors, nuspec);
+        // Detectors: the restore graph and package metadata, and the evidence of the plugins (decision D31); the
+        // detectors that merge into the model run after the classification
+        var state = RunDetectors(detectors.Where(d => d is not IPostClassificationDetector).ToList(), nuspec);
         ThrowIfErrors();
         var assets = state.FirstAssets;
         var declaredIds = new HashSet<string>(nuspec.Dependencies.Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
@@ -160,6 +167,9 @@ internal sealed class GenerationEngine
         var unmatchedComponents = unmatched.Select(CreateUnmatchedComponent).ToList();
         AddRelationships(unmatchedComponents);
         AttributeBinaries();
+
+        // The SBOMs that the dependencies carry are merged beneath them (decision D32)
+        RunPostClassificationDetectors(detectors.OfType<IPostClassificationDetector>(), state);
 
         // The components of the plugins join the model; the components of the standard detectors win (decision D31)
         DetectorCombiner.Combine(
@@ -251,6 +261,23 @@ internal sealed class GenerationEngine
         }
 
         return state;
+    }
+
+    /// <summary>
+    ///     Runs the detectors that merge into the model, once the dependencies are classified and their components and
+    ///     relationships exist.
+    /// </summary>
+    /// <param name="detectors">The detectors that run after the classification.</param>
+    /// <param name="state">The state of the run.</param>
+    private void RunPostClassificationDetectors(IEnumerable<IPostClassificationDetector> detectors, DetectionState state)
+    {
+        state.Model = _model;
+        state.NodeComponents = _components;
+        state.AddEdge = AddEdge;
+        foreach (var detector in detectors)
+        {
+            detector.Detect(state);
+        }
     }
 
     /// <summary>
@@ -897,7 +924,7 @@ internal sealed class GenerationEngine
     /// </summary>
     /// <param name="base64">The base64 text, or null.</param>
     /// <returns>The hex text, or null when the text is missing, not base64, or not 64 bytes long.</returns>
-    private static string? HexOfBase64(string? base64)
+    internal static string? HexOfBase64(string? base64)
     {
         if (base64 is null || base64.Trim().Length == 0)
         {

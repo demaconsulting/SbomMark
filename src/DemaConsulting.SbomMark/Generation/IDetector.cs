@@ -42,3 +42,13 @@ internal interface IDetector
     /// <param name="state">The state of the run.</param>
     void Detect(DetectionState state);
 }
+
+/// <summary>
+///     A detector that runs after the dependencies are classified and their components and relationships exist (decision
+///     D32): it merges into the model of the run, through <see cref="DetectionState.Model"/>,
+///     <see cref="DetectionState.NodeComponents"/> and <see cref="DetectionState.AddEdge"/>, and so sees which
+///     dependencies the SBOM records and flow to consumers.
+/// </summary>
+internal interface IPostClassificationDetector : IDetector
+{
+}

@@ -1,0 +1,389 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Globalization;
+using DemaConsulting.SbomMark.Formats;
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     The kind of an SBOM that a dependency package carries in its <c>_manifest/</c> folder, which decides what the
+///     merge knows about the document (decision D32).
+/// </summary>
+internal enum EmbeddedSbomKind
+{
+    /// <summary>The CycloneDX 1.6 document that SbomMark embeds.</summary>
+    SbomMarkCycloneDx,
+
+    /// <summary>The SPDX 2.3 document that SbomMark embeds.</summary>
+    SbomMarkSpdx,
+
+    /// <summary>The SPDX 2.2 document of Microsoft.Sbom.Targets, which marks no build-only component.</summary>
+    MicrosoftSpdx,
+}
+
+/// <summary>
+///     An embedded SBOM that was read and found to describe the package that carried it.
+/// </summary>
+/// <param name="Model">The model of the document, as the reader of its format built it (keys of the source document).</param>
+/// <param name="Kind">The kind of the document.</param>
+/// <param name="Path">The package-relative path of the document.</param>
+/// <param name="RootKey">The key of the root component in the model.</param>
+/// <param name="Format">The format and version, for example <c>CycloneDX 1.6</c>.</param>
+/// <param name="Created">The creation time of the document, formatted in UTC, or null.</param>
+internal sealed record EmbeddedSbom(
+    SbomModel Model,
+    EmbeddedSbomKind Kind,
+    string Path,
+    string RootKey,
+    string Format,
+    string? Created);
+
+/// <summary>
+///     The standard detector <c>embedded-sbom</c> (decisions D31 and D32): for each dependency that flows to a
+///     consumer, it reads the SBOM that the package carries in its <c>_manifest/</c> folder, checks that the SBOM
+///     describes that package, and merges its components beneath the dependency.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The detector runs after the classification (<see cref="IPostClassificationDetector"/>): the SBOM of a
+///         build-only package is not read, because its parts do not flow to a consumer. It reads only packages whose
+///         folder the trusted package folders gave (decision D12, SBM3021), through the confined reads, with a size
+///         limit and no external resolution.
+///     </para>
+///     <para>
+///         A package has at most one SBOM used. The preference order is SbomMark's CycloneDX 1.6, then SbomMark's
+///         SPDX 2.3, then the SPDX 2.2 of Microsoft.Sbom.Targets: the first two carry the scope, the declared licenses
+///         and the hashes that SbomMark writes, and the CycloneDX document comes first because it is the richer of the
+///         two. A document that is not usable is reported (SBM3029 or SBM3030) and the next one is tried; when none is
+///         usable, generation falls back to the data of the other detectors. Stateless.
+///     </para>
+/// </remarks>
+internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
+{
+    /// <summary>
+    ///     The largest SBOM that is read, in bytes.
+    /// </summary>
+    internal const long MaxBytes = 16L * 1024 * 1024;
+
+    /// <summary>
+    ///     The SBOM locations in the order of preference: the path in the package, the kind and the format family that
+    ///     the document must have. The first two are the paths that SbomMark embeds, the third is the path of
+    ///     Microsoft.Sbom.Targets.
+    /// </summary>
+    internal static readonly IReadOnlyList<(string Path, EmbeddedSbomKind Kind, FormatFamily Family)> Locations =
+    [
+        ("_manifest/cyclonedx_1.6/manifest.cdx.json", EmbeddedSbomKind.SbomMarkCycloneDx, FormatFamily.CycloneDx),
+        ("_manifest/spdx_2.3/manifest.spdx.json", EmbeddedSbomKind.SbomMarkSpdx, FormatFamily.Spdx),
+        ("_manifest/spdx_2.2/manifest.spdx.json", EmbeddedSbomKind.MicrosoftSpdx, FormatFamily.Spdx),
+    ];
+
+    /// <inheritdoc />
+    public string Name => GenerationProperties.EmbeddedSbomDetector;
+
+    /// <inheritdoc />
+    public void Detect(DetectionState state)
+    {
+        if (state.Model is not { } model || state.NodeComponents is not { } components || state.AddEdge is not { } addEdge)
+        {
+            throw new InvalidOperationException("The detector runs after the classification, with the model of the run.");
+        }
+
+        // The packages in node order, so that the result does not depend on the order of the assets file; a package
+        // that no consumer receives, or that this build compiled, is not read
+        foreach (var node in state.Nodes.Values.Where(n => n.Included && !n.IsProject && n.Metadata != null && n.Scope == DependencyScope.Runtime))
+        {
+            if (!components.TryGetValue(node.Key, out var dependency))
+            {
+                continue;
+            }
+
+            var sbom = Find(state, node);
+            if (sbom == null)
+            {
+                continue;
+            }
+
+            // The package URL without the qualifiers: the feed of the restore (a local path, for example) is not part of it
+            var sourcePurl = "pkg:nuget/" + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
+            var excluded = EmbeddedSbomMerger.Merge(
+                model,
+                dependency,
+                sbom,
+                node.Metadata!.Nuspec?.Dependencies.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase),
+                sourcePurl,
+                state.Diagnostics,
+                addEdge);
+            state.Diagnostics.Add("SBM3031", null, excluded, node.Id);
+        }
+    }
+
+    /// <summary>
+    ///     Finds the SBOM of a package that is used: the first location, in the order of preference, whose document is
+    ///     valid and describes the package.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="node">The package node, which has metadata.</param>
+    /// <returns>The SBOM, or null when the package carries none that is usable.</returns>
+    private static EmbeddedSbom? Find(DetectionState state, DependencyNode node)
+    {
+        foreach (var location in Locations)
+        {
+            var raw = ConfinedFiles.ReadFile(node.Metadata!.Folder, location.Path, ReadLimited, state.Access);
+            if (raw == null)
+            {
+                continue;
+            }
+
+            var sbom = Load(state, node, location, raw.Content);
+            if (sbom != null)
+            {
+                return sbom;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Reads the content of a stream up to the size limit.
+    /// </summary>
+    /// <param name="stream">The open stream.</param>
+    /// <returns>The content, which is null when the stream is larger than the limit.</returns>
+    private static RawContent ReadLimited(Stream stream)
+    {
+        using var buffer = new MemoryStream();
+        var block = new byte[81920];
+        int read;
+        while ((read = stream.Read(block, 0, block.Length)) > 0)
+        {
+            buffer.Write(block, 0, read);
+            if (buffer.Length > MaxBytes)
+            {
+                return new RawContent(null);
+            }
+        }
+
+        return new RawContent(buffer.ToArray());
+    }
+
+    /// <summary>
+    ///     Reads and checks one SBOM of a package, and reports why it is not used.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="node">The package node.</param>
+    /// <param name="location">The location that was read.</param>
+    /// <param name="content">The content, or null when the file is larger than the limit.</param>
+    /// <returns>The SBOM, or null when it is not usable.</returns>
+    private static EmbeddedSbom? Load(
+        DetectionState state,
+        DependencyNode node,
+        (string Path, EmbeddedSbomKind Kind, FormatFamily Family) location,
+        byte[]? content)
+    {
+        var label = node.Id + " " + node.Version + " " + location.Path;
+        if (content == null)
+        {
+            state.Diagnostics.Add("SBM3029", label + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB)");
+            return null;
+        }
+
+        SbomModel model;
+        DetectedFormat detected;
+        try
+        {
+            detected = FormatDetector.Detect(content);
+            var reader = FormatRegistry.FindReader(detected.Format) ??
+                         throw new InvalidOperationException("No reader is registered for " + detected.Format + ".");
+            model = reader.Read(detected, new DiagnosticList());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The document is data of a package: whatever is wrong with it, the run falls back to the other evidence
+            state.Diagnostics.Add("SBM3029", label + " (" + FirstLine(ex.Message) + ")");
+            return null;
+        }
+
+        if (detected.Format.Family != location.Family)
+        {
+            state.Diagnostics.Add("SBM3029", label + " (the document is " + detected.Format.Family + ", not " + location.Family + ")");
+            return null;
+        }
+
+        var problem = Check(state, node, model, location.Kind, out var rootKey);
+        if (problem != null)
+        {
+            state.Diagnostics.Add("SBM3030", label + " (" + problem + ")");
+            return null;
+        }
+
+        var format = (detected.Format.Family == FormatFamily.CycloneDx ? "CycloneDX " : "SPDX ") + detected.Format.Version;
+        var created = model.Timestamp?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        return new EmbeddedSbom(model, location.Kind, location.Path, rootKey, format, created);
+    }
+
+    /// <summary>
+    ///     Checks that an SBOM describes the package: one root that matches the package, a package hash that agrees
+    ///     where the SBOM has one, and file hashes that agree with the files of the package folder.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="node">The package node.</param>
+    /// <param name="model">The model of the SBOM.</param>
+    /// <param name="kind">The kind of the SBOM.</param>
+    /// <param name="rootKey">Receives the key of the root component.</param>
+    /// <returns>The reason why the SBOM does not describe the package, or null when it does.</returns>
+    private static string? Check(DetectionState state, DependencyNode node, SbomModel model, EmbeddedSbomKind kind, out string rootKey)
+    {
+        rootKey = string.Empty;
+        var roots = model.DescribedKeys.Where(model.Components.ContainsKey).Distinct(StringComparer.Ordinal).ToList();
+        if (roots.Count == 0)
+        {
+            return "the SBOM describes no component";
+        }
+
+        if (roots.Count > 1)
+        {
+            return "the SBOM describes several components";
+        }
+
+        rootKey = roots[0];
+        var root = model.Components[rootKey];
+        if (!RootMatches(root, node) && !(kind == EmbeddedSbomKind.MicrosoftSpdx && MicrosoftRootNamesPackage(model, rootKey, node)))
+        {
+            return "the root is " + (root.Purl ?? root.Name + (root.Version == null ? string.Empty : "@" + root.Version)) + ", not the package";
+        }
+
+        // The package hash: an SBOM cannot hold the hash of its own package, but a sidecar or a decorated document can
+        if (root.Hashes[HashAlgorithmId.Sha512] is { } sha512 &&
+            GenerationEngine.HexOfBase64(node.Library.Sha512) is { } expected &&
+            !string.Equals(sha512, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            return "the SHA-512 of the root differs from the package that was restored";
+        }
+
+        return FirstFileMismatch(state, node, model) is { } path ? "the hash of " + path + " differs from the file of the package" : null;
+    }
+
+    /// <summary>
+    ///     Checks whether the root of an SBOM is the package: by the NuGet package URL when it has one, else by the
+    ///     name and the normalized version.
+    /// </summary>
+    /// <param name="root">The root component.</param>
+    /// <param name="node">The package node, whose version is normalized.</param>
+    /// <returns>True when the root is the package.</returns>
+    internal static bool RootMatches(Component root, DependencyNode node)
+    {
+        // A NuGet package URL is authoritative; any other one (the swid URL of Microsoft.Sbom.Targets) is not an identity
+        string? name = root.Name;
+        var version = root.Version;
+        if (PackageUrl.TryParse(root.Purl, out var purl) && string.Equals(purl!.Type, "nuget", StringComparison.Ordinal))
+        {
+            name = purl.Name;
+            version = purl.Version;
+        }
+
+        return string.Equals(name, node.Id, StringComparison.OrdinalIgnoreCase) &&
+               version != null &&
+               string.Equals(NuGetVersion.Normalize(version), node.Version, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Checks the root of an SPDX 2.2 SBOM of Microsoft.Sbom.Targets whose version is not that of the package. The
+    ///     tool writes the root before the version of the build is final: the version of the root is the placeholder
+    ///     <c>0.0.0</c> or <c>1.0.0</c> (the defaults of MSBuild), and the root has a swid package URL, which is not an
+    ///     identity. The root names the package when its name is the package id and its version is such a placeholder
+    ///     or the SBOM lists the package itself, by its NuGet package URL with the version of the package, among the
+    ///     dependencies of the root.
+    /// </summary>
+    /// <param name="model">The model of the SBOM.</param>
+    /// <param name="rootKey">The key of the root.</param>
+    /// <param name="node">The package node, whose version is normalized.</param>
+    /// <returns>True when the root names the package.</returns>
+    private static bool MicrosoftRootNamesPackage(SbomModel model, string rootKey, DependencyNode node)
+    {
+        var root = model.Components[rootKey];
+        if (!string.Equals(root.Name, node.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (root.Version is null or "0.0.0" or "1.0.0")
+        {
+            return true;
+        }
+
+        return model.Relationships.Any(r => r.From == rootKey &&
+                                            r.Kind == RelationshipKind.DependsOn &&
+                                            model.Components.TryGetValue(r.To, out var listed) &&
+                                            PackageUrl.TryParse(listed.Purl, out var purl) &&
+                                            string.Equals(purl!.Type, "nuget", StringComparison.Ordinal) &&
+                                            purl.Version != null &&
+                                            string.Equals(purl.Name, node.Id, StringComparison.OrdinalIgnoreCase) &&
+                                            string.Equals(NuGetVersion.Normalize(purl.Version), node.Version, StringComparison.OrdinalIgnoreCase));
+    }
+    /// <summary>
+    ///     Finds the first file of the SBOM, in path order, whose recorded hash differs from the file of the package
+    ///     folder; a file that the folder does not have is not a mismatch (NuGet does not extract every part).
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="node">The package node.</param>
+    /// <param name="model">The model of the SBOM.</param>
+    /// <returns>The path of the file, or null when every file that exists agrees.</returns>
+    private static string? FirstFileMismatch(DetectionState state, DependencyNode node, SbomModel model)
+    {
+        foreach (var file in model.Files.Values.OrderBy(f => f.Path, StringComparer.Ordinal))
+        {
+            var algorithm = new[] { HashAlgorithmId.Sha512, HashAlgorithmId.Sha256, HashAlgorithmId.Sha1 }
+                .Cast<HashAlgorithmId?>()
+                .FirstOrDefault(a => file.Hashes[a!.Value] != null);
+            if (algorithm == null || file.Path.Length == 0)
+            {
+                continue;
+            }
+
+            // The path is data of the SBOM: it is confined to the package folder like every name of untrusted data
+            var actual = ConfinedFiles.ReadFile(node.Metadata!.Folder, file.Path, ContentHashes.ComputeFileHashes, state.Access);
+            if (actual != null && !string.Equals(actual[algorithm.Value], file.Hashes[algorithm.Value], StringComparison.OrdinalIgnoreCase))
+            {
+                return file.Path;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Gets the first line of a message, shortened to a length that a diagnostic can carry.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <returns>The first line, at most 160 characters.</returns>
+    private static string FirstLine(string message)
+    {
+        var line = message.Replace("\r\n", "\n").Split('\n')[0].Trim();
+        return line.Length <= 160 ? line : line.Substring(0, 160);
+    }
+
+    /// <summary>
+    ///     The content of a file that was read up to the size limit.
+    /// </summary>
+    /// <param name="Content">The content, or null when the file is larger than the limit.</param>
+    private sealed record RawContent(byte[]? Content);
+}
