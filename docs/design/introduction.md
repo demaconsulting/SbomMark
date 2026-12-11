@@ -35,6 +35,7 @@ Local items:
 
 OTS items:
 
+- **ApiMark**: integration and usage design.
 - **BuildMark**: integration and usage design.
 - **CanvasNet**: integration and usage design.
 - **FileAssert**: integration and usage design.
@@ -94,7 +95,8 @@ The other OTS items listed in Scope above are OTS tools that never ship; they ar
 
 - **src/** - source files and projects
   - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
-    declarations of its public API; one folder per subsystem
+    declarations of its public API; one folder per subsystem; `NamespaceDoc.cs` documents the one public namespace for
+    the packaged API reference
     - **Api/** - public API subsystem: `SbomDocument`, `ComponentInfo`, `SbomGenerator` with its options and result
       types, `SbomDecoration`, `NupkgSbom`, the diagnostics and the diagnostic catalog
     - **Conformance/** - conformance subsystem: the rule engine, the NTIA, CISA and BSI profiles and the license policy

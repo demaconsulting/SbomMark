@@ -43,6 +43,11 @@ internal sealed class MsiImage : IDisposable
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
 
     /// <summary>
+    ///     How many times <c>msiexec</c> is run when Windows Installer is busy (exit code 1618).
+    /// </summary>
+    private const int Attempts = 6;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="MsiImage"/> class.
     /// </summary>
     /// <param name="folder">The folder that holds the image.</param>
@@ -146,10 +151,41 @@ internal sealed class MsiImage : IDisposable
     }
 
     /// <summary>
-    ///     Runs <c>msiexec /a</c> without a user interface into the image folder.
+    ///     Runs <c>msiexec /a</c> without a user interface into the image folder, again after a short wait when
+    ///     Windows Installer is busy.
     /// </summary>
+    /// <remarks>
+    ///     Windows Installer runs one installation at a time per machine, so <c>msiexec</c> exits with 1618
+    ///     (ERROR_INSTALL_ALREADY_RUNNING) when another installer is running. Only that exit code is retried, up to
+    ///     <see cref="Attempts"/> times with a growing wait; every other failure is final, because for example 1603
+    ///     (ERROR_INSTALL_FAILURE) is a real failure whose retry would run the MSI, including its custom actions, again.
+    /// </remarks>
     /// <param name="msi">The full path of the MSI.</param>
     private void RunMsiexec(string msi)
+    {
+        for (var attempt = 1; attempt <= Attempts; attempt++)
+        {
+            var exitCode = RunMsiexecOnce(msi);
+            if (exitCode == 0)
+            {
+                return;
+            }
+
+            if (attempt == Attempts || exitCode != 1618)
+            {
+                throw new IOException($"The administrative install of '{msi}' failed with msiexec exit code {exitCode}.");
+            }
+
+            Thread.Sleep(TimeSpan.FromSeconds(5 * attempt));
+        }
+    }
+
+    /// <summary>
+    ///     Runs <c>msiexec /a</c> once.
+    /// </summary>
+    /// <param name="msi">The full path of the MSI.</param>
+    /// <returns>The exit code of <c>msiexec</c>.</returns>
+    private int RunMsiexecOnce(string msi)
     {
         // The property value is quoted by hand: ArgumentList would quote the whole property, which msiexec reads badly
         var startInfo = new ProcessStartInfo(Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"))
@@ -166,9 +202,6 @@ internal sealed class MsiImage : IDisposable
             throw new IOException($"The administrative install of '{msi}' did not finish within {Timeout.TotalMinutes:0} minutes.");
         }
 
-        if (process.ExitCode != 0)
-        {
-            throw new IOException($"The administrative install of '{msi}' failed with msiexec exit code {process.ExitCode}.");
-        }
+        return process.ExitCode;
     }
 }

@@ -57,7 +57,25 @@ public sealed class SbomCheckOptions
 
     /// <summary>
     ///     Gets the path of a license policy file (YAML, schema <c>sbommark-license-policy/1</c>), or null for no
-    ///     license policy.
+    ///     license policy. A missing or invalid file throws SBM7305. The keys are <c>schema</c> (required),
+    ///     <c>allow</c> and <c>deny</c> (lists of SPDX license identifiers, each a single identifier, a <c>+</c>
+    ///     form, a <c>WITH</c> exception or a <c>LicenseRef-</c>; with a non-empty <c>allow</c> a license that is not
+    ///     listed is SBM7302, a denied one is SBM7301), <c>noassertion</c> (what to do with a component that has no
+    ///     license: <c>error</c> gives SBM7303, <c>warning</c> (the default) SBM7304, <c>ignore</c> nothing) and
+    ///     <c>exceptions</c> (a list of <c>match</c> and <c>reason</c> pairs that exempt components: <c>match</c> is a
+    ///     case-insensitive pattern with <c>*</c> and <c>?</c> that is compared with the name, with
+    ///     <c>name@version</c> and with the package URL). The license of a component is its concluded license when it
+    ///     has one, else its declared license; an <c>OR</c> expression passes when one branch passes and an
+    ///     <c>AND</c> expression when every term passes.
+    ///     <code language="yaml">
+    /// schema: sbommark-license-policy/1
+    /// allow: [MIT, Apache-2.0, BSD-3-Clause]
+    /// deny: [GPL-3.0-only, AGPL-3.0-only]
+    /// noassertion: error
+    /// exceptions:
+    ///   - match: Legacy.Library
+    ///     reason: Reviewed by legal on 2026-01-15
+    /// </code>
     /// </summary>
     public string? LicensePolicyPath { get; init; }
 }

@@ -27,8 +27,27 @@ namespace DemaConsulting.SbomMark;
 /// <remarks>
 ///     The exception carries the coded findings that explain the failure (at least one, with error severity), so
 ///     callers report the same codes whether an operation fails or returns diagnostics. The message is the formatted
-///     first diagnostic.
+///     first diagnostic only, so read <see cref="Diagnostics"/> to see every error (for example a generation with
+///     no package and no assets file reports both SBM3001 and SBM3007); they are ordered by code.
 /// </remarks>
+/// <example>
+///     Catch the failure of an operation and report its codes.
+///     <code language="csharp">
+/// using DemaConsulting.SbomMark;
+///
+/// try
+/// {
+///     var document = SbomDocument.Load("missing.json");
+/// }
+/// catch (SbomException ex)
+/// {
+///     foreach (var diagnostic in ex.Diagnostics)
+///     {
+///         Console.Error.WriteLine(diagnostic); // for example SBM1001 for a file that does not exist
+///     }
+/// }
+/// </code>
+/// </example>
 public sealed class SbomException : Exception
 {
     /// <summary>

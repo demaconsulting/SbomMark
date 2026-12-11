@@ -30,6 +30,7 @@ Internal OTS design is out of scope; only integration and usage evidence is docu
 
 The verification evidence of the OTS tools is in `ots/tools/`:
 
+- ApiMark (*apimark.md*) — Markdown API reference generator for the core library package
 - BuildMark (*buildmark.md*) — build-notes documentation tool
 - CanvasNet (*canvasnet.md*) — diagram rendering tool run as a Pandoc filter
 - FileAssert (*fileassert.md*) — document assertion tool

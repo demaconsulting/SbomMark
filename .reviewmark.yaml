@@ -76,6 +76,8 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/sbom-mark-core.md"
       - "src/DemaConsulting.SbomMark/PublicAPI.*.txt"
+      - "src/DemaConsulting.SbomMark/NamespaceDoc.cs"
+      - "test/DemaConsulting.SbomMark.Tests/ApiReferenceExampleTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingSystemTests.cs"
@@ -1223,6 +1225,14 @@ reviews:
       - "docs/reqstream/ots/tools/njsonschema.yaml"
       - "docs/design/ots/tools/njsonschema.md"
       - "docs/verification/ots/tools/njsonschema.md"
+
+  # OTS-ApiMark Review (one per OTS item)
+  - id: OTS-ApiMark
+    title: Review that ApiMark Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/apimark.yaml"
+      - "docs/design/ots/tools/apimark.md"
+      - "docs/verification/ots/tools/apimark.md"
 
   - id: OTS-BuildMark
     title: Review that BuildMark Provides Required Functionality

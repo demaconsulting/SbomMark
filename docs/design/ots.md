@@ -34,6 +34,8 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 
 ![OTS Tools](ToolchainView.svg)
 
+- ApiMark (*apimark.md*) — Markdown API reference generator, whose output ships in the `api/` folder of the core library
+  package
 - BuildMark (*buildmark.md*) — build-notes documentation tool
 - CanvasNet (*canvasnet.md*) — diagram rendering tool run as a Pandoc filter
 - FileAssert (*fileassert.md*) — document assertion tool

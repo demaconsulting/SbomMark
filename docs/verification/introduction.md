@@ -91,6 +91,7 @@ This document covers the verification design for the following software items:
 
 **OTS items:**
 
+- **ApiMark** — Markdown API reference generation tool
 - **BuildMark** — build-notes documentation tool
 - **CanvasNet** — diagram rendering tool run as a Pandoc filter
 - **FileAssert** — document assertion tool

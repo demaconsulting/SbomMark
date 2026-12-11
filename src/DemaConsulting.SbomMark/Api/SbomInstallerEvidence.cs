@@ -22,7 +22,7 @@ namespace DemaConsulting.SbomMark;
 
 /// <summary>
 ///     What the files of a folder SBOM stand for when the folder describes a Windows Installer (MSI) package
-///     (decision D8, artifact type <c>msi</c>).
+///     (artifact type <c>msi</c>).
 /// </summary>
 /// <remarks>
 ///     The evidence is written into the creation context of the SBOM, so a consumer can tell the installed bytes from

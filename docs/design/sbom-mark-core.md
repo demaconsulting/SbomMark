@@ -78,6 +78,11 @@ the reporter, the decoration, the packaging and the conformance checks. Its targ
 - **Guardrails**: SbomMarkTool and SbomMarkMsbuild use only the public API of SbomMarkCore. `InternalsVisibleTo` names
   only the Core test project. The public API analyzers are active, and the API is preview (everything stays
   Unshipped) until 1.0 [D15].
+- **API reference**: the package ships a gradually disclosed Markdown API reference in its `api/` folder (start at
+  `api/api.md`), generated at build time by ApiMark from the XML documentation comments of the public API. The one
+  public namespace, `DemaConsulting.SbomMark`, is described by the internal `NamespaceDoc` class (`NamespaceDoc.cs`),
+  and `ApiMarkEnforceDocs` fails the build when a public member lacks a summary. ApiMark runs for the core library only:
+  the MSBuild extension and the tool are not consumer APIs. See *ApiMark* in the OTS design.
 - **Generated documentation** [D25]: dependency lists, versions and third-party notices are never hand-maintained. The
   Reporting subsystem generates a Markdown dependency report and version-free third-party notices from the SBOM; the
   Tool and MSBuild packages ship the generated notices (`_manifest/notices/THIRD-PARTY-NOTICES.md`), and a CI test

@@ -93,6 +93,7 @@ input-files:
   - docs/verification/ots.md
   - docs/verification/ots/yamldotnet.md
   - docs/verification/ots/polyfill.md
+  - docs/verification/ots/tools/apimark.md
   - docs/verification/ots/tools/buildmark.md
   - docs/verification/ots/tools/canvasnet.md
   - docs/verification/ots/tools/fileassert.md

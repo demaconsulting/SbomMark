@@ -25,7 +25,7 @@ namespace DemaConsulting.SbomMark;
 ///     The SBOM format families that SbomMark reads and writes.
 /// </summary>
 /// <remarks>
-///     SbomMark writes CycloneDX 1.6 and SPDX 2.3 JSON, and reads CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3 JSON. The
+///     SbomMark writes CycloneDX 1.6 and SPDX 2.3 JSON, and reads CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 JSON. The
 ///     version written is fixed per family, so the enumeration names only the family.
 /// </remarks>
 public enum SbomFormat

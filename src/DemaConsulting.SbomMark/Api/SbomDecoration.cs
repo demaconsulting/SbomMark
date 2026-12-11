@@ -29,16 +29,167 @@ namespace DemaConsulting.SbomMark;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The file is YAML 1.2 (JSON is accepted) under a strict profile (decision D3): every scalar is a string,
+///         The file is YAML 1.2 (JSON is accepted) under a strict profile: every scalar is a string,
 ///         and duplicate keys, anchors and aliases, tags, merge keys, complex keys and several documents are rejected.
 ///         It declares <c>schema: sbommark-decoration/1</c>. Variables written as <c>${name}</c> are substituted
 ///         inside the parsed scalar values only, so a variable can never change the structure of the file.
 ///     </para>
 ///     <para>
-///         A decoration is applied with <see cref="SbomDocument.Apply(SbomDecoration)"/>. Instances are immutable and
+///         A decoration is applied with <see cref="SbomDocument.Apply(SbomDecoration)"/>, or passed to the generator
+///         in <see cref="SbomGenerationOptions.Decoration"/>. Instances are immutable and
 ///         thread-safe; the same decoration can be applied to several documents.
 ///     </para>
+///     <para>
+///         File reference. The top level is a mapping with these keys; any other key is rejected with SBM4003.
+///         <c>schema</c> is required and must be <c>sbommark-decoration/1</c> (SBM4002 otherwise).
+///         <c>variables</c> is an optional mapping from a name (letters, digits, <c>.</c>, <c>_</c>, <c>-</c>) to a
+///         string; <c>${name}</c> in any scalar value outside <c>variables</c> is replaced by the value, the values
+///         that the caller passes to <see cref="Load(string, IReadOnlyDictionary{string, string})"/> win over the
+///         defaults in the file, an undefined name is SBM4004, and <c>$${</c> writes a literal <c>${</c>.
+///         <c>components</c>, <c>overrides</c> and <c>relationships</c> are optional lists. Every value is a string
+///         (write numbers such as versions as plain or quoted text), except <c>dependencies-complete</c>, which is
+///         the unquoted word <c>true</c> or <c>false</c>. The operations run in a fixed order (components,
+///         <c>files</c> globs, overrides, relationships), and a failed check changes nothing.
+///     </para>
+///     <para>
+///         <c>components</c> ADD components that the build cannot see (a bundled tool, an SDK, vendored code). The
+///         keys of an entry:
+///     </para>
+///     <list type="bullet">
+///         <item><description><c>id</c> (required): a local name of lowercase letters, digits and <c>-</c>, unique in
+///         the file, not <c>subject</c>; relationships refer to the component by it.</description></item>
+///         <item><description><c>name</c> (required), <c>version</c>, <c>description</c>, <c>copyright</c>,
+///         <c>filename</c>.</description></item>
+///         <item><description><c>kind</c>: application, library, framework, container, operating-system, device,
+///         device-driver, firmware, platform, archive, data or other.</description></item>
+///         <item><description><c>supplier</c>, <c>manufacturer</c>, <c>originator</c>: a party (a mapping with exactly
+///         one of <c>organization</c> or <c>person</c>, and optionally <c>email</c> and <c>url</c>); <c>supplier</c>
+///         may also be the word <c>unknown</c>.</description></item>
+///         <item><description><c>license</c>: the DECLARED license, an SPDX expression.
+///         <c>concluded-license</c>: the CONCLUDED license, an SPDX expression. <c>license-text</c>: the full text,
+///         required when either names a <c>LicenseRef-</c> identifier (and then exactly one such identifier is
+///         allowed).</description></item>
+///         <item><description><c>homepage</c>, <c>download</c>, <c>source</c>: absolute URLs. <c>purl</c>: a package
+///         URL starting with <c>pkg:</c>. <c>cpe</c>: a CPE 2.3 formatted string.</description></item>
+///         <item><description><c>hashes</c>: a mapping with <c>sha256</c> (64 hexadecimal characters) and/or
+///         <c>sha512</c> (128). Hashes can only be given here, not in an override.</description></item>
+///         <item><description><c>dependencies-complete</c>: <c>true</c> when the component's own dependencies are all
+///         listed, <c>false</c> when they are not.</description></item>
+///         <item><description><c>files</c>: a list of globs that select payload files of the document by their
+///         relative path with <c>/</c> separators (<c>*</c> and <c>?</c> stay inside a folder, <c>**</c> crosses
+///         folders, matching is case-sensitive). The selected files move from the subject to this component; a glob
+///         that selects nothing is the warning SBM4008.</description></item>
+///     </list>
+///     <para>
+///         The identity of an added component is its purl, or its name and version when it has none; a clash with an
+///         existing component is SBM4006. Applying the same decoration again replaces the added components in place.
+///     </para>
+///     <para>
+///         <c>overrides</c> CHANGE components that the document already has (including the subject). Each entry has
+///         <c>match</c> (required) and at least one value to set:
+///     </para>
+///     <list type="bullet">
+///         <item><description><c>match</c>: either <c>{ purl: ... }</c> (the same package, ignoring qualifiers) or
+///         <c>{ name: ..., version: ... }</c> where <c>name</c> is a case-sensitive glob (<c>*</c>, <c>?</c>,
+///         <c>**</c>) and <c>version</c> is optional and exact. An override that matches no component is the warning
+///         SBM4007.</description></item>
+///         <item><description><c>supplier</c> (a party or <c>unknown</c>) and <c>manufacturer</c> (a
+///         party).</description></item>
+///         <item><description><c>license</c> sets the DECLARED license; <c>concluded-license</c> sets the CONCLUDED
+///         license and records the provenance <c>decoration</c>. A <c>LicenseRef-</c> identifier needs a text that the
+///         document or a component of this file already supplies (SBM4009 otherwise).</description></item>
+///         <item><description><c>dependencies-complete</c>: <c>true</c> or <c>false</c>.</description></item>
+///         <item><description><c>scope</c>: <c>runtime</c>, <c>development</c> or <c>build</c>; reclassifies every
+///         dependency edge that points at the component, or adds an edge from the subject when there is
+///         none.</description></item>
+///     </list>
+///     <para>
+///         Overrides cannot add hashes, external references or any other value that is not listed; the decoration has
+///         no external-reference support at all.
+///     </para>
+///     <para>
+///         <c>relationships</c> ADD edges. The keys of an entry:
+///     </para>
+///     <list type="bullet">
+///         <item><description><c>from</c>, <c>to</c> (required): <c>subject</c> (the component the document
+///         describes), the <c>id</c> of a component of this file, or <c>purl:</c> followed by the purl of a component
+///         that the document already has. A reference that matches nothing is SBM4005, and relating an element to
+///         itself is SBM4009.</description></item>
+///         <item><description><c>type</c> (required): <c>contains</c> or <c>depends-on</c>.</description></item>
+///         <item><description><c>scope</c>: <c>runtime</c>, <c>development</c> or <c>build</c>, only with
+///         <c>depends-on</c>. <c>comment</c>: free text.</description></item>
+///     </list>
+///     <para>
+///         Edges that already exist are not repeated.
+///     </para>
+///     <para>
+///         Which license a consumer sees: <see cref="ComponentInfo.License"/> reports the concluded license when
+///         there is one and the declared license otherwise. An override that sets only <c>license</c> therefore
+///         changes <see cref="ComponentInfo.License"/> only for a component that has no concluded license; set
+///         <c>concluded-license</c> as well (or instead) to change what the view reports.
+///     </para>
 /// </remarks>
+/// <example>
+///     A complete decoration file with every key. It adds a bundled tool and a proprietary SDK, corrects the supplier
+///     and license of a package and of a family of packages, and relates the new components.
+///     <code language="yaml">
+/// schema: sbommark-decoration/1
+/// variables:
+///   pandoc-version: "3.9"
+/// components:
+///   - id: pandoc
+///     name: Pandoc
+///     version: ${pandoc-version}
+///     kind: application
+///     supplier: { organization: John MacFarlane, url: "https://pandoc.org" }
+///     manufacturer: { organization: John MacFarlane }
+///     originator: { person: John MacFarlane, email: jgm@berkeley.edu }
+///     license: GPL-2.0-or-later
+///     concluded-license: GPL-2.0-or-later
+///     copyright: Copyright John MacFarlane
+///     description: Universal document converter
+///     homepage: "https://pandoc.org"
+///     download: "https://github.com/jgm/pandoc/releases"
+///     source: "https://github.com/jgm/pandoc"
+///     purl: pkg:github/jgm/pandoc@${pandoc-version}
+///     cpe: "cpe:2.3:a:pandoc:pandoc:3.9:*:*:*:*:*:*:*"
+///     hashes:
+///       sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+///     filename: pandoc.exe
+///     dependencies-complete: false
+///     files: [ "tools/pandoc/**" ]
+///   - id: acme-sdk
+///     name: Acme SDK
+///     version: "2.0"
+///     license: LicenseRef-acme
+///     license-text: The Acme SDK may only be used with Acme products.
+/// overrides:
+///   - match: { purl: "pkg:nuget/Newtonsoft.Json@13.0.3" }
+///     supplier: { organization: Newtonsoft }
+///     license: MIT
+///     concluded-license: MIT
+///     scope: runtime
+///   - match: { name: "Microsoft.*" }
+///     supplier: { organization: Microsoft Corporation, url: "https://www.microsoft.com" }
+///     dependencies-complete: true
+/// relationships:
+///   - { from: subject, type: depends-on, to: pandoc, scope: build }
+///   - { from: subject, type: depends-on, to: acme-sdk }
+///   - { from: acme-sdk, type: depends-on, to: "purl:pkg:github/jgm/pandoc@${pandoc-version}", comment: Runs it }
+/// </code>
+///     Load a decoration with a variable value and apply it to a loaded document.
+///     <code language="csharp">
+/// using DemaConsulting.SbomMark;
+///
+/// var decoration = SbomDecoration.Load(
+///     "sbommark.decoration.yaml",
+///     new Dictionary&lt;string, string&gt; { ["pandoc-version"] = "3.9.1" });
+///
+/// var document = SbomDocument.Load("bom.cdx.json");
+/// var warnings = document.Apply(decoration); // SBM4007 and SBM4008 are warnings
+/// document.Save("bom.decorated.cdx.json", SbomFormat.CycloneDx);
+/// </code>
+/// </example>
 public sealed class SbomDecoration
 {
     /// <summary>
@@ -106,6 +257,11 @@ public sealed class SbomDecoration
     /// <summary>
     ///     Parses decoration text.
     /// </summary>
+    /// <remarks>
+    ///     The format is described on <see cref="SbomDecoration"/>. For example, the text
+    ///     <c>"schema: sbommark-decoration/1\noverrides:\n  - { match: { name: 'Acme.*' }, supplier: { organization: Acme } }\n"</c>
+    ///     sets the supplier of every component whose name starts with <c>Acme.</c>.
+    /// </remarks>
     /// <param name="content">The YAML or JSON text.</param>
     /// <param name="sourceName">The name of the source for diagnostics, for example the file name.</param>
     /// <param name="variables">

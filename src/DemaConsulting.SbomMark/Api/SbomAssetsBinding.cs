@@ -22,11 +22,15 @@ namespace DemaConsulting.SbomMark;
 
 /// <summary>
 ///     Binds a <c>project.assets.json</c> file to the target frameworks (and the optional runtime identifier) whose
-///     dependency graph it supplies (decision D20).
+///     dependency graph it supplies.
 /// </summary>
 /// <remarks>
 ///     The graph must come from explicitly bound inputs, so that a stale or unrelated assets file cannot produce a
 ///     confident but wrong graph. A binding without target frameworks is an error (SBM3002).
+///     The file is the <c>project.assets.json</c> that NuGet restore writes (by default in the <c>obj</c> folder of
+///     the project that was built into the package); the dependency components of the SBOM are the entries of its
+///     <c>targets</c> section for each bound target framework (and runtime identifier, when given). A framework
+///     that the file does not have is the error SBM3002.
 /// </remarks>
 public sealed class SbomAssetsBinding
 {

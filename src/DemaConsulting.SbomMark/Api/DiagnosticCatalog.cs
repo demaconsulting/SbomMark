@@ -82,7 +82,7 @@ internal static class DiagnosticCatalog
             ["SBM3004"] = (SbomSeverity.Warning, "Licenses could not be resolved"),
             ["SBM3005"] = (SbomSeverity.Info, "Licenses were mapped from known URLs"),
             ["SBM3006"] = (SbomSeverity.Warning, "The supplier is missing or repeats the assembly name or package id"),
-            ["SBM3007"] = (SbomSeverity.Error, "The payload source is missing"),
+            ["SBM3007"] = (SbomSeverity.Error, "The payload source is missing or is not a readable archive"),
             ["SBM3008"] = (SbomSeverity.Warning, "The payload is empty"),
             ["SBM3009"] = (SbomSeverity.Error, "The timestamp is invalid"),
             ["SBM3010"] = (SbomSeverity.Warning, "The license of the package is not declared"),

@@ -26,7 +26,8 @@ package SbomMarkCore {
         doc /* The SbomMarkCore system as a whole. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/CorpusModels.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/TestSupport.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/OfficialSchemas.cs", "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationSystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingSystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingVerifyExtractSystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/NamespaceDoc.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/IntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/ApiReferenceExampleTests.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/CorpusModels.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/TestSupport.cs", "test/DemaConsulting.SbomMark.Tests/Corpus/OfficialSchemas.cs", "test/DemaConsulting.SbomMark.Tests/Decoration/DecorationSystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingSystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Packaging/PackagingVerifyExtractSystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs");
             designFiles = ("docs/design/sbom-mark-core.md");
             verificationFiles = ("docs/verification/sbom-mark-core.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core.yaml");

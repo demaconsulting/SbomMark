@@ -229,15 +229,30 @@ public class MsiTests
             Assert.True(File.Exists(msi), $"The MSI {msi} was built");
             var folder = Path.Join(Path.GetTempPath(), $"sbommark-admin-{Guid.NewGuid():N}");
             Directory.CreateDirectory(folder);
-            var startInfo = new ProcessStartInfo(Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"))
+
+            // Windows Installer runs one installation at a time: exit code 1618 (another installation is in progress)
+            // is retried after a short wait; any other exit code, such as the generic failure 1603, is final
+            var exitCode = -1;
+            for (var attempt = 1; attempt <= 6; attempt++)
             {
-                Arguments = $"/a \"{msi}\" /qn /norestart TARGETDIR=\"{folder}\"",
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            using var process = Process.Start(startInfo)!;
-            Assert.True(process.WaitForExit(TimeSpan.FromMinutes(5)), "The administrative install finished");
-            Assert.Equal(0, process.ExitCode);
+                var startInfo = new ProcessStartInfo(Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"))
+                {
+                    Arguments = $"/a \"{msi}\" /qn /norestart TARGETDIR=\"{folder}\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using var process = Process.Start(startInfo)!;
+                Assert.True(process.WaitForExit(TimeSpan.FromMinutes(5)), "The administrative install finished");
+                exitCode = process.ExitCode;
+                if (exitCode != 1618)
+                {
+                    break;
+                }
+
+                Thread.Sleep(TimeSpan.FromSeconds(5 * attempt));
+            }
+
+            Assert.Equal(0, exitCode);
             return new AdminImage(folder, Path.GetFileName(msi));
         }
 

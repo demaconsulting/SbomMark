@@ -21,7 +21,7 @@
 namespace DemaConsulting.SbomMark;
 
 /// <summary>
-///     How the dependency report groups its components (decision D25).
+///     How the dependency report groups its components.
 /// </summary>
 public enum SbomReportGrouping
 {
@@ -36,7 +36,7 @@ public enum SbomReportGrouping
 }
 
 /// <summary>
-///     Which dependencies the dependency report lists (decision D25).
+///     Which dependencies the dependency report lists.
 /// </summary>
 public enum SbomReportDependencies
 {

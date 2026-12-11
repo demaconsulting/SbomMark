@@ -23,11 +23,39 @@ using DemaConsulting.SbomMark.Packaging;
 namespace DemaConsulting.SbomMark;
 
 /// <summary>
-///     Moves SBOMs into NuGet packages and reads, verifies and extracts them (the Packaging subsystem).
+///     Moves SBOMs into NuGet packages and reads, verifies and extracts them.
 /// </summary>
 /// <remarks>
 ///     Stateless and thread-safe; concurrent calls for the same package fail with SBM5009 instead of corrupting it.
+///     Use <see cref="Embed"/> after packing to put the SBOMs of a package (and optionally its third-party notices)
+///     inside it, <see cref="ReadEmbedded"/> to read them back, <see cref="Verify(string)"/> to check that they still
+///     describe the package payload, and <see cref="Extract"/> to write sidecar SBOMs that carry the hash of the final
+///     package. Failures that stop an operation throw an <see cref="SbomException"/>; findings that do not stop it are
+///     returned as <see cref="SbomDiagnostic"/> lists, and <see cref="Verify(string)"/> returns its findings
+///     (SBM6001 to SBM6005) with error severity instead of throwing. Packages that a repository has signed (most
+///     packages downloaded from nuget.org) cannot be embedded into (SBM5007): embed before signing, or test on a copy
+///     without the <c>.signature.p7s</c> entry. Reading, verifying and extracting work on signed packages.
 /// </remarks>
+/// <example>
+///     Embed the SBOMs of a package, verify them, and write sidecar files next to the package.
+///     <code language="csharp">
+/// using DemaConsulting.SbomMark;
+///
+/// var package = "bin/Release/MyLib.1.0.0.nupkg";
+/// var result = SbomGenerator.Generate(new SbomGenerationOptions
+/// {
+///     PackagePath = package,
+///     Assets = [new SbomAssetsBinding { Path = "obj/project.assets.json", TargetFrameworks = ["net10.0"] }],
+/// });
+///
+/// NupkgSbom.Embed(package, result.Document, new SbomEmbedOptions { Notices = new SbomNoticesOptions() });
+///
+/// var findings = NupkgSbom.Verify(package); // empty when the embedded SBOMs describe the package
+/// var embedded = NupkgSbom.ReadEmbedded(package); // an SbomDocument, or null when the package embeds none
+///
+/// NupkgSbom.Extract(package, "artifacts", [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+/// </code>
+/// </example>
 public static class NupkgSbom
 {
     /// <summary>
