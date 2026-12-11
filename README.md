@@ -12,9 +12,9 @@
 <!-- IMPORTANT: All links in this file must be absolute URLs.
      This file is distributed in packages and relative links will not resolve. -->
 
-<!-- Downstream customization: make the H1 caption match the AGENTS.md project-tagline, customize
-     docs/images/hero.svg (see its TEMPLATE-DIRECTIVE comments), and run docs/images/render-hero.ps1.
-     Keep the Features bullets to 8-15 one-line user-visible capabilities, keep this README short, and put
+<!-- Keep the H1 caption equal to the AGENTS.md project-tagline and re-render the hero banner with
+     docs/images/render-hero.ps1 when docs/images/hero.svg changes. Keep the Features bullets to 8-15 one-line
+     user-visible capabilities (short enough not to wrap on GitHub), keep this README short, and put
      reference material (options, formats, sample reports) in the user guide, linked from Learn More. -->
 
 SbomMark generates CycloneDX and SPDX software bills of materials (SBOMs) during .NET builds and embeds them in NuGet
@@ -26,37 +26,30 @@ packages and installers. A core library, an MSBuild extension and a command-line
 > CycloneDX 1.7, SPDX 3.0.1 output, signing of SBOMs and generation from a project file with `sbommark` are planned, not
 > current behavior; see the roadmap.
 
-The diagram below is a placeholder workflow diagram: replace its TODO boxes (in `docs/images/workflow.svg`,
-then re-render `docs/images/workflow.png`) to show how users prepare inputs, run your tool, get its outputs,
-and use them.
+The diagram below follows a package from `dotnet pack` to verification: SbomMark reads the package identity, the
+dependencies and the payload, generates the SBOMs, embeds them in the package, and later verifies the package against
+them and extracts sidecar SBOMs.
 
-![Placeholder workflow diagram: replace the TODO boxes to show how users prepare inputs, run your tool, get
-its outputs, and use them][workflow]
+![Workflow of SbomMark in four steps: build the package, generate the CycloneDX and SPDX SBOMs, embed them with the
+dependency report and notices, and verify the package and extract sidecar SBOMs][workflow]
 
 ## Features
 
 SbomMark provides:
 
-- 📦 **Three Packages, One Engine**: `DemaConsulting.SbomMark` (core library), `DemaConsulting.SbomMark.MSBuild`
-  (MSBuild extension), and `DemaConsulting.SbomMark.Tool` (the `sbommark` command)
-- 🧾 **CycloneDX and SPDX**: Writes CycloneDX 1.6 and SPDX 2.3 JSON natively from one model, never by conversion
-- 📥 **Reads Other Tools' SBOMs**: Loads CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3, detecting the format by content
-- 🔁 **Deterministic Output**: The same content gives byte-identical SBOMs on every operating system
-- 🏗️ **SBOMs at Pack Time**: Reference the MSBuild package and `dotnet pack` generates the SBOMs and embeds them in the
-  package, with the dependency report and the third-party notices on request
-- 🔎 **Verify and Extract**: `sbommark verify` checks that the embedded SBOMs still describe a package, and
-  `sbommark extract` writes sidecar SBOMs that carry the hash of the final package
-- 📁 **Folders**: `sbommark generate --folder` describes a publish folder from its `deps.json` files
-- 🧭 **Standard Options**: Handles `--version`, `--help`, `--silent`, `--log`, and `--depth` out of the box
-- 💡 **Built-in Help**: `sbommark help` serves help cards with runnable examples
-- 🔍 **Help Search**: Finds topics with `help --search` and prints one example with `--example`
-- 🤖 **AI Agent Friendly**: `help --json` returns any help answer as JSON
-- 📖 **API Reference Included**: The core library package ships a Markdown API reference in its `api/` folder
-- ✅ **Self-Validation**: Built-in tests show that the installed tool works
-- 📊 **TRX and JUnit Results**: Saves validation results for CI test reports with `--results`
-- 📝 **Log Files**: Writes output to a log file, creating its folder when needed
-- 🔇 **Silent Mode**: Suppresses console output for scripted runs
-- 🚦 **CI-Ready Exit Codes**: Exits non-zero on unknown arguments or failed validation
+- 📦 **Three Packages, One Engine**: Core library, MSBuild extension and the `sbommark` tool
+- 🧾 **CycloneDX and SPDX**: Writes CycloneDX 1.6 and SPDX 2.3 natively, reads older versions too
+- 🔁 **Deterministic Output**: The same content gives byte-identical SBOMs on every OS
+- 🏗️ **SBOMs at Pack Time**: `dotnet pack` generates the SBOMs and embeds them in the package
+- 🔎 **Verify and Extract**: Check a package against its SBOMs and write sidecar SBOMs
+- 📁 **Folders and Installers**: Describes publish folders and Windows Installer (MSI) packages
+- ✍️ **Decoration**: Adds suppliers, licenses and bundled binaries from a YAML file
+- 📋 **Conformance Checks**: Checks SBOMs against NTIA, CISA and BSI TR-03183-2
+- 📊 **Report and Notices**: Writes the dependency report and third-party notices
+- 💡 **Built-in Help**: Help cards with examples, search and JSON output for AI agents
+- 📖 **API Reference Included**: The core library package ships a Markdown API reference
+- ✅ **Self-Validation**: Built-in tests with TRX and JUnit results and CI-ready exit codes
+- 📝 **Logs and Silent Mode**: Writes a log file and runs quietly for scripts
 - 🖥️ **Multi-Platform Support**: Runs on Windows, Linux, and macOS
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
@@ -102,7 +95,9 @@ sbommark --silent --log output.log
 The exit code is `0` on success and non-zero for an unknown argument or a failed validation, so the tool works as a CI
 step.
 
-With the core library, load an SBOM in either format and save it in the other:
+The core library writes CycloneDX 1.6 and SPDX 2.3 natively from one model, never by conversion, and loads CycloneDX
+1.4 to 1.6 and SPDX 2.2 and 2.3 SBOMs from other tools, detecting the format by content. Load an SBOM in either format
+and save it in the other:
 
 ```csharp
 using DemaConsulting.SbomMark;
