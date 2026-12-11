@@ -77,9 +77,10 @@ reported. The count that the merger returns is reported as SBM3031.
 
 #### Error Handling
 
-SBM3029 (the document cannot be used) and SBM3030 (it does not describe the package) are warnings, SBM3032 reports a
-warning of the reader and SBM3033 information of the reader or data that is not merged: the generation falls
-back to the data of the other detectors, as if the dependency carried no SBOM, and the next location is tried first. The
+SBM3029 (the document cannot be used) and SBM3030 (it does not describe the package) are warnings: the generation falls
+back to the data of the other detectors, as if the dependency carried no SBOM, and the next location is tried first.
+SBM3032 (a warning of the reader) and SBM3033 (information of the reader, or data that is not merged) do not reject the
+document: it is used, the model that the reader built is merged, and the findings are only reported. The
 detector throws only when it is called without the state of a run (a defect). Reader exceptions of any kind (except the
 exhaustion of the process) are caught, because the document is data of a package.
 

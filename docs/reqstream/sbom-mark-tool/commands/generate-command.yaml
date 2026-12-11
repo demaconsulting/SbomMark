@@ -207,6 +207,7 @@ sections:
                   is to ignore the selection and continue with a warning, not to fail (decision D31).
                 tests:
                   - GenerateCommand_Run_FolderWithDetector_WritesSbomsAndWarnsSbm3028
+                  - GenerateCommand_Run_MsiWithDetector_WritesSbomsAndWarnsSbm3028
               - id: SbomMarkTool-GenerateCommand-Folder
                 title: >-
                   The GenerateCommand class shall, with --folder, --subject-name and --subject-version, write one SBOM

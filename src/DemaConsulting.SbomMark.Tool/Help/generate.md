@@ -120,13 +120,13 @@ skipped with `SBM3021`; `--trust-assets-package-folders` trusts it.
 
 **Decoration.** `--decoration <file>` applies a decoration file to the
 generated document, to add what the build cannot know, such as a bundled
-third-party binary, a corrected supplier, or a license conclusion.
+third-party binary or a license conclusion.
 `--variable <name>=<value>` (repeatable) gives the `${name}` variables of
 the file. [[#decoration]] shows a call. An invalid file is reported with
 its `SBM40xx` code.
 
 **Conformance.** `--conformance <profiles>|none` names the profiles that are
-evaluated on the generated SBOM, separated by `;` (default
+evaluated on the generated SBOM, separated by `;` or `,` (default
 `bsi-tr-03183-2`). Each failed rule is printed as one warning with the number
 of affected components; `none` prints no conformance warning.
 

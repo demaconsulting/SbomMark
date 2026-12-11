@@ -176,3 +176,8 @@ reported as `error SBM3024:`, the exit code is 1 and the output folder is not cr
 **GenerateCommand_Run_FolderWithDetector_WritesSbomsAndWarnsSbm3028**: `--detector project-assets` with `--folder` exits
 with 0, prints `warning SBM3028:`, and writes both SBOMs with the packages of the deps file. This scenario is tested by
 `GenerateCommand_Run_FolderWithDetector_WritesSbomsAndWarnsSbm3028`.
+
+**GenerateCommand_Run_MsiWithDetector_WritesSbomsAndWarnsSbm3028**: `--detector embedded-sbom` with `--msi` (a file that
+is not an installer, with a fallback folder, so that the scenario runs on every operating system) exits with 0, prints
+`warning SBM3028:` and writes both SBOMs named after the installer. This scenario is tested by
+`GenerateCommand_Run_MsiWithDetector_WritesSbomsAndWarnsSbm3028`.
