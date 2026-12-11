@@ -79,8 +79,8 @@ sections:
               The Commands subsystem shall report a detector name that no standard detector has as an error, and shall
               load no other detector.
             justification: |
-              The tool loads no code of its own accord: third-party detectors are supplied through the API only (decision
-              D31).
+              The tool loads no code of its own accord: third-party detectors are supplied through the API only
+              (decision D31).
             children:
               - SbomMarkTool-GenerateCommand-DetectorUnknown
             tests:
