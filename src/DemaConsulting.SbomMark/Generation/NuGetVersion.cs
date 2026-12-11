@@ -194,16 +194,23 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
             hash = unchecked((hash * 31) + part);
         }
 
-        foreach (var label in _release)
+        foreach (var labelHash in _release.Select(LabelHash))
         {
-            var labelHash = long.TryParse(label, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-                ? number.GetHashCode()
-                : StringComparer.OrdinalIgnoreCase.GetHashCode(label);
             hash = unchecked((hash * 31) + labelHash);
         }
 
         return hash;
     }
+
+    /// <summary>
+    ///     Gets the hash code of a release label, consistent with <see cref="CompareLabel"/>.
+    /// </summary>
+    /// <param name="label">The release label.</param>
+    /// <returns>The hash of the number for a numeric label, otherwise the hash without regard to case.</returns>
+    private static int LabelHash(string label) =>
+        long.TryParse(label, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            ? number.GetHashCode()
+            : StringComparer.OrdinalIgnoreCase.GetHashCode(label);
 
     /// <summary>
     ///     Tests two versions for equality.

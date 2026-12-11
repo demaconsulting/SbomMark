@@ -105,9 +105,8 @@ public class PackagingVerifyExtractSubsystemTests
 
         // Assert: both sidecars carry the SHA-512 of the package file
         Assert.DoesNotContain(diagnostics, d => d.Severity == SbomSeverity.Error);
-        foreach (var file in new[] { name + ".cdx.json", name + ".spdx.json" })
+        foreach (var document in new[] { name + ".cdx.json", name + ".spdx.json" }.Select(file => SbomDocument.Load(Path.Join(output, file))))
         {
-            var document = SbomDocument.Load(Path.Join(output, file));
             Assert.Equal(fixture.PackageSha512(), document.Model.Subject!.Hashes[HashAlgorithmId.Sha512]);
         }
 

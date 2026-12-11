@@ -202,8 +202,10 @@ public class ApiReferenceExampleTests
         Assert.Contains(result.Diagnostics, d => d.Code == "SBM4007");
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM4008");
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
-        Assert.DoesNotContain(document.Save(new MemoryStream(), SbomFormat.CycloneDx), d => d.Severity == SbomSeverity.Error);
-        Assert.DoesNotContain(document.Save(new MemoryStream(), SbomFormat.Spdx), d => d.Severity == SbomSeverity.Error);
+        using var cycloneDx = new MemoryStream();
+        using var spdx = new MemoryStream();
+        Assert.DoesNotContain(document.Save(cycloneDx, SbomFormat.CycloneDx), d => d.Severity == SbomSeverity.Error);
+        Assert.DoesNotContain(document.Save(spdx, SbomFormat.Spdx), d => d.Severity == SbomSeverity.Error);
     }
 
     /// <summary>

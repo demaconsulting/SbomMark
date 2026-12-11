@@ -95,7 +95,8 @@ public class AssetsFileTests
         Assert.Equal(left.GetHashCode(), right.GetHashCode());
         Assert.False(left.Equals(other));
         Assert.False(left.Equals(null));
-        Assert.False(left.Equals("1.0.0-beta.1"));
+        object unrelated = "1.0.0-beta.1";
+        Assert.False(left.Equals(unrelated));
         Assert.True(comparable.CompareTo(other) < 0);
         Assert.True(left == right);
         Assert.True(left != other);
