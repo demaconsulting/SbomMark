@@ -199,9 +199,8 @@ public class GenerateCommandTests
         CommandRunner.Run(GenerateCommand.Run, folder, out _, fixture.GenerateArguments(second));
 
         // Assert: both formats are byte-identical
-        foreach (var extension in new[] { ".cdx.json", ".spdx.json" })
+        foreach (var name in new[] { ".cdx.json", ".spdx.json" }.Select(extension => GenerationFixture.BaseName + extension))
         {
-            var name = GenerationFixture.BaseName + extension;
             Assert.Equal(File.ReadAllBytes(Path.Join(first, name)), File.ReadAllBytes(Path.Join(second, name)));
         }
     }

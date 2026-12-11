@@ -134,9 +134,10 @@ internal static class PackageMetadataResolver
             return null;
         }
 
+        // Path.Join is safe here: a rooted relative path was rejected above, so nothing can replace the root
         var separator = System.IO.Path.DirectorySeparatorChar;
         var fullRoot = System.IO.Path.GetFullPath(root).TrimEnd(separator) + separator;
-        var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(fullRoot, relativePath.Replace('\\', '/').Replace('/', separator)));
+        var full = System.IO.Path.GetFullPath(System.IO.Path.Join(fullRoot, relativePath.Replace('\\', '/').Replace('/', separator)));
         return full.StartsWith(fullRoot, PackageFolderTrust.PathComparison) && full.Length > fullRoot.Length ? full : null;
     }
 

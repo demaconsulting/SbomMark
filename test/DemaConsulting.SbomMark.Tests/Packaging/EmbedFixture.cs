@@ -99,7 +99,7 @@ internal sealed class EmbedFixture : IDisposable
     /// <returns>The path of the copy.</returns>
     public string Copy(string name)
     {
-        var path = Path.Combine(Folder, name);
+        var path = Path.Join(Folder, name);
         File.Copy(Package, path);
         return path;
     }

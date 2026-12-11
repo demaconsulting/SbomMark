@@ -236,10 +236,27 @@ internal static class MarkdownText
     ///     is not the tail of a longer word, so <c>(www.example.com)</c> and <c>see,www.example.com</c> are broken too.
     /// </remarks>
     private static bool NeedsEscape(string text, int index, bool orderedMarker) =>
-        (orderedMarker && index == text.Length - 1) ||
-        (text[index] == '/' && index >= 1 && text[index - 1] == ':' && index + 1 < text.Length && text[index + 1] == '/') ||
-        (text[index] == '.' && index >= 3 && string.Compare(text, index - 3, "www", 0, 3, StringComparison.OrdinalIgnoreCase) == 0 &&
-         (index == 3 || !char.IsLetterOrDigit(text[index - 4])));
+        (orderedMarker && index == text.Length - 1) || IsSecondSlashOfScheme(text, index) || IsDotOfWww(text, index);
+
+    /// <summary>
+    ///     Tests whether the character is the slash of <c>://</c> that follows the colon.
+    /// </summary>
+    /// <param name="text">The word.</param>
+    /// <param name="index">The index of the character.</param>
+    /// <returns>True when the character is a slash that follows a colon and is followed by a slash.</returns>
+    private static bool IsSecondSlashOfScheme(string text, int index) =>
+        text[index] == '/' && index >= 1 && text[index - 1] == ':' && index + 1 < text.Length && text[index + 1] == '/';
+
+    /// <summary>
+    ///     Tests whether the character is the dot of <c>www.</c> that is not the tail of a longer word.
+    /// </summary>
+    /// <param name="text">The word.</param>
+    /// <param name="index">The index of the character.</param>
+    /// <returns>True when the character is a dot that follows <c>www</c> at the start or after a non-alphanumeric character.</returns>
+    private static bool IsDotOfWww(string text, int index) =>
+        text[index] == '.' && index >= 3 &&
+        string.Compare(text, index - 3, "www", 0, 3, StringComparison.OrdinalIgnoreCase) == 0 &&
+        (index == 3 || !char.IsLetterOrDigit(text[index - 4]));
 
     /// <summary>
     ///     Tests for a word that is a list marker, a thematic break or a setext underline when it starts a line.

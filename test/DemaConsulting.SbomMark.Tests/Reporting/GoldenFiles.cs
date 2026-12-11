@@ -54,15 +54,15 @@ internal static class GoldenFiles
         if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
         {
             var directory = new DirectoryInfo(AppContext.BaseDirectory);
-            while (directory != null && !File.Exists(Path.Combine(directory.FullName, "DemaConsulting.SbomMark.Tests.csproj")))
+            while (directory != null && !File.Exists(Path.Join(directory.FullName, "DemaConsulting.SbomMark.Tests.csproj")))
             {
                 directory = directory.Parent;
             }
 
             Assert.NotNull(directory);
-            var folder = Path.Combine(directory.FullName, "Fixtures", "Reports");
+            var folder = Path.Join(directory.FullName, "Fixtures", "Reports");
             Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, name), actual, new System.Text.UTF8Encoding(false));
+            File.WriteAllText(Path.Join(folder, name), actual, new System.Text.UTF8Encoding(false));
             return;
         }
 

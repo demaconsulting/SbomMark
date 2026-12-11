@@ -326,7 +326,7 @@ public class NupkgEmbedderTests
         Assert.Throws<ArgumentException>(() => NupkgSbom.Embed(" ", fixture.Document, new SbomEmbedOptions()));
         Assert.Throws<ArgumentNullException>(() => NupkgSbom.Embed(fixture.Package, null!, new SbomEmbedOptions()));
         var exception = Assert.Throws<SbomException>(() =>
-            NupkgSbom.Embed(Path.Combine(fixture.Folder, "missing.nupkg"), fixture.Document, new SbomEmbedOptions()));
+            NupkgSbom.Embed(Path.Join(fixture.Folder, "missing.nupkg"), fixture.Document, new SbomEmbedOptions()));
         Assert.Equal("SBM3007", exception.Diagnostics[0].Code);
     }
 
@@ -338,7 +338,7 @@ public class NupkgEmbedderTests
     {
         // Arrange
         using var fixture = new EmbedFixture();
-        var path = Path.Combine(fixture.Folder, "broken.nupkg");
+        var path = Path.Join(fixture.Folder, "broken.nupkg");
         File.WriteAllText(path, "this is not a zip archive");
 
         // Act

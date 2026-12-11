@@ -151,13 +151,13 @@ public class FolderEngineTests
     public void FolderEngine_Generate_HostileDepsFileNames_ReportIsInertText()
     {
         // Arrange: a folder whose deps file names a package with Markdown and HTML in its name
-        var folder = Path.Combine(Path.GetTempPath(), "sbommark-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Join(Path.GetTempPath(), "sbommark-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
-            File.WriteAllBytes(Path.Combine(folder, "Hostile.dll"), PackageFixture.Binary("hostile"));
+            File.WriteAllBytes(Path.Join(folder, "Hostile.dll"), PackageFixture.Binary("hostile"));
             File.WriteAllText(
-                Path.Combine(folder, "Hostile.deps.json"),
+                Path.Join(folder, "Hostile.deps.json"),
                 """
                 {
                   "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
@@ -226,7 +226,7 @@ public class FolderEngineTests
     {
         // Arrange
         using var fixture = new FolderFixture();
-        File.Delete(Path.Combine(fixture.Folder, "MyApp.deps.json"));
+        File.Delete(Path.Join(fixture.Folder, "MyApp.deps.json"));
 
         // Act
         var model = ModelOf(SbomGenerator.Generate(fixture.Options()));
@@ -280,7 +280,7 @@ public class FolderEngineTests
     public void FolderEngine_Generate_EmptyFolder_WarnsSbm3008()
     {
         using var fixture = new FolderFixture();
-        var empty = Path.Combine(fixture.Root, "empty");
+        var empty = Path.Join(fixture.Root, "empty");
         Directory.CreateDirectory(empty);
 
         var result = SbomGenerator.Generate(new SbomGenerationOptions
@@ -306,7 +306,7 @@ public class FolderEngineTests
         using var fixture = new FolderFixture();
         var valid = fixture.Options();
 
-        Assert.Equal("SBM3007", Code(new SbomGenerationOptions { PayloadDirectory = Path.Combine(fixture.Root, "missing"), SubjectName = "A", SubjectVersion = "1" }));
+        Assert.Equal("SBM3007", Code(new SbomGenerationOptions { PayloadDirectory = Path.Join(fixture.Root, "missing"), SubjectName = "A", SubjectVersion = "1" }));
         Assert.Equal("SBM3007", Code(new SbomGenerationOptions { PayloadDirectory = fixture.Folder, SubjectVersion = "1" }));
         Assert.Equal("SBM3007", Code(new SbomGenerationOptions { PayloadDirectory = fixture.Folder, SubjectName = "A" }));
         Assert.Equal("SBM3007", Code(new SbomGenerationOptions { PayloadDirectory = fixture.Folder, SubjectName = "A", SubjectVersion = "1", PackagePath = "x.nupkg" }));
@@ -351,11 +351,11 @@ public class FolderEngineTests
     {
         // Arrange: a link to a file outside the folder; creating a link can need a privilege that the machine lacks
         using var fixture = new FolderFixture();
-        var outside = Path.Combine(fixture.Root, "outside.txt");
+        var outside = Path.Join(fixture.Root, "outside.txt");
         File.WriteAllText(outside, "secret");
         try
         {
-            File.CreateSymbolicLink(Path.Combine(fixture.Folder, "link.txt"), outside);
+            File.CreateSymbolicLink(Path.Join(fixture.Folder, "link.txt"), outside);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {

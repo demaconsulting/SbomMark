@@ -128,13 +128,10 @@ internal static class SbomJson
 
         foreach (var file in files.EnumerateArray())
         {
-            foreach (var checksum in file.GetProperty("checksums").EnumerateArray())
+            foreach (var checksum in file.GetProperty("checksums").EnumerateArray().Where(c => Text(c, "algorithm") == "SHA256"))
             {
-                if (Text(checksum, "algorithm") == "SHA256")
-                {
-                    var fileName = Text(file, "fileName")!;
-                    hashes[fileName.StartsWith("./", StringComparison.Ordinal) ? fileName[2..] : fileName] = Text(checksum, "checksumValue")!.ToLowerInvariant();
-                }
+                var fileName = Text(file, "fileName")!;
+                hashes[fileName.StartsWith("./", StringComparison.Ordinal) ? fileName[2..] : fileName] = Text(checksum, "checksumValue")!.ToLowerInvariant();
             }
         }
 
@@ -157,12 +154,9 @@ internal static class SbomJson
         {
             if (Text(child, "type") == "file" && child.TryGetProperty("hashes", out var list))
             {
-                foreach (var hash in list.EnumerateArray())
+                foreach (var hash in list.EnumerateArray().Where(h => Text(h, "alg") == "SHA-256"))
                 {
-                    if (Text(hash, "alg") == "SHA-256")
-                    {
-                        hashes[Text(child, "name")!] = Text(hash, "content")!.ToLowerInvariant();
-                    }
+                    hashes[Text(child, "name")!] = Text(hash, "content")!.ToLowerInvariant();
                 }
             }
 

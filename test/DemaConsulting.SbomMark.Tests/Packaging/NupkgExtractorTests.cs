@@ -38,7 +38,7 @@ public class NupkgExtractorTests
     {
         // Arrange
         using var fixture = new VerifyFixture();
-        var output = Path.Combine(fixture.Folder, "sidecars", "nested");
+        var output = Path.Join(fixture.Folder, "sidecars", "nested");
         var packageName = Path.GetFileNameWithoutExtension(fixture.Package);
 
         // Act
@@ -50,7 +50,7 @@ public class NupkgExtractorTests
             Directory.GetFiles(output).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal));
         foreach (var name in new[] { ".cdx.json", ".spdx.json" })
         {
-            var document = SbomDocument.Load(Path.Combine(output, packageName + name));
+            var document = SbomDocument.Load(Path.Join(output, packageName + name));
             Assert.Equal(fixture.PackageSha512(), document.Model.Subject!.Hashes[HashAlgorithmId.Sha512]);
         }
     }
@@ -66,7 +66,7 @@ public class NupkgExtractorTests
         var before = File.ReadAllBytes(fixture.Package);
 
         // Act
-        NupkgSbom.Extract(fixture.Package, Path.Combine(fixture.Folder, "unchanged-out"), [SbomFormat.CycloneDx]);
+        NupkgSbom.Extract(fixture.Package, Path.Join(fixture.Folder, "unchanged-out"), [SbomFormat.CycloneDx]);
 
         // Assert
         Assert.Equal(before, File.ReadAllBytes(fixture.Package));
@@ -81,7 +81,7 @@ public class NupkgExtractorTests
     {
         // Arrange
         using var fixture = new VerifyFixture();
-        var output = Path.Combine(fixture.Folder, "out");
+        var output = Path.Join(fixture.Folder, "out");
         var packageName = Path.GetFileNameWithoutExtension(fixture.Package);
 
         // Act
@@ -89,14 +89,14 @@ public class NupkgExtractorTests
 
         // Assert: CycloneDX keeps the serial number and increments the version
         using var embedded = JsonDocument.Parse(fixture.ReadText(NupkgEmbedder.CycloneDxPath));
-        using var extracted = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, packageName + ".cdx.json")));
+        using var extracted = JsonDocument.Parse(File.ReadAllText(Path.Join(output, packageName + ".cdx.json")));
         Assert.Equal(embedded.RootElement.GetProperty("serialNumber").GetString(), extracted.RootElement.GetProperty("serialNumber").GetString());
         Assert.Equal(1, embedded.RootElement.GetProperty("version").GetInt32());
         Assert.Equal(2, extracted.RootElement.GetProperty("version").GetInt32());
 
         // Assert: SPDX gets another namespace
         using var embeddedSpdx = JsonDocument.Parse(fixture.ReadText(NupkgEmbedder.SpdxPath));
-        using var extractedSpdx = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, packageName + ".spdx.json")));
+        using var extractedSpdx = JsonDocument.Parse(File.ReadAllText(Path.Join(output, packageName + ".spdx.json")));
         Assert.NotEqual(
             embeddedSpdx.RootElement.GetProperty("documentNamespace").GetString(),
             extractedSpdx.RootElement.GetProperty("documentNamespace").GetString());
@@ -114,8 +114,8 @@ public class NupkgExtractorTests
         var before = File.ReadAllBytes(fixture.Package);
 
         // Act: extract both formats, and extract again into another folder
-        NupkgSbom.Extract(fixture.Package, Path.Combine(fixture.Folder, "first"), [SbomFormat.CycloneDx, SbomFormat.Spdx]);
-        NupkgSbom.Extract(fixture.Package, Path.Combine(fixture.Folder, "second"), [SbomFormat.Spdx]);
+        NupkgSbom.Extract(fixture.Package, Path.Join(fixture.Folder, "first"), [SbomFormat.CycloneDx, SbomFormat.Spdx]);
+        NupkgSbom.Extract(fixture.Package, Path.Join(fixture.Folder, "second"), [SbomFormat.Spdx]);
 
         // Assert
         Assert.Equal(before, File.ReadAllBytes(fixture.Package));
@@ -131,13 +131,13 @@ public class NupkgExtractorTests
         using var fixture = new VerifyFixture();
         var unsigned = fixture.PackageSha512();
         fixture.MarkSigned();
-        var output = Path.Combine(fixture.Folder, "signed");
+        var output = Path.Join(fixture.Folder, "signed");
 
         // Act
         NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx]);
 
         // Assert
-        var document = SbomDocument.Load(Path.Combine(output, Path.GetFileNameWithoutExtension(fixture.Package) + ".cdx.json"));
+        var document = SbomDocument.Load(Path.Join(output, Path.GetFileNameWithoutExtension(fixture.Package) + ".cdx.json"));
         Assert.Equal(fixture.PackageSha512(), document.Model.Subject!.Hashes[HashAlgorithmId.Sha512]);
         Assert.NotEqual(unsigned, document.Model.Subject.Hashes[HashAlgorithmId.Sha512]);
     }
@@ -149,15 +149,15 @@ public class NupkgExtractorTests
     public void NupkgExtractor_Extract_Twice_IdenticalBytes()
     {
         using var fixture = new VerifyFixture();
-        var first = Path.Combine(fixture.Folder, "first");
-        var second = Path.Combine(fixture.Folder, "second");
+        var first = Path.Join(fixture.Folder, "first");
+        var second = Path.Join(fixture.Folder, "second");
 
         NupkgSbom.Extract(fixture.Package, first, [SbomFormat.CycloneDx, SbomFormat.Spdx]);
         NupkgSbom.Extract(fixture.Package, second, [SbomFormat.CycloneDx, SbomFormat.Spdx]);
 
         foreach (var file in Directory.GetFiles(first))
         {
-            Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(second, Path.GetFileName(file))));
+            Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Join(second, Path.GetFileName(file))));
         }
     }
 
@@ -170,7 +170,7 @@ public class NupkgExtractorTests
         // Arrange: a package that embeds CycloneDX only
         using var fixture = new EmbedFixture();
         NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions { Formats = [SbomFormat.CycloneDx] });
-        var output = Path.Combine(fixture.Folder, "none");
+        var output = Path.Join(fixture.Folder, "none");
 
         // Act
         var exception = Assert.Throws<SbomException>(() =>
@@ -188,10 +188,10 @@ public class NupkgExtractorTests
     public void NupkgExtractor_Extract_BadInput_Rejected()
     {
         using var fixture = new EmbedFixture();
-        var output = Path.Combine(fixture.Folder, "bad");
+        var output = Path.Join(fixture.Folder, "bad");
 
         Assert.Equal("SBM6001", Assert.Throws<SbomException>(() => NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx])).Diagnostics[0].Code);
-        Assert.Equal("SBM3007", Assert.Throws<SbomException>(() => NupkgSbom.Extract(Path.Combine(fixture.Folder, "missing.nupkg"), output, [SbomFormat.Spdx])).Diagnostics[0].Code);
+        Assert.Equal("SBM3007", Assert.Throws<SbomException>(() => NupkgSbom.Extract(Path.Join(fixture.Folder, "missing.nupkg"), output, [SbomFormat.Spdx])).Diagnostics[0].Code);
         Assert.Throws<ArgumentException>(() => NupkgSbom.Extract(fixture.Package, output, []));
         Assert.Throws<ArgumentException>(() => NupkgSbom.Extract(fixture.Package, " ", [SbomFormat.Spdx]));
         Assert.Throws<ArgumentNullException>(() => NupkgSbom.Extract(null!, output, [SbomFormat.Spdx]));

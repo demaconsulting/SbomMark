@@ -39,7 +39,7 @@ public class GenerationEngineTests
         // Arrange: options with a package that does not exist, an invalid namespace base and an unbound assets file
         var options = new SbomGenerationOptions
         {
-            PackagePath = Path.Combine(Path.GetTempPath(), "does-not-exist-" + Guid.NewGuid().ToString("N") + ".nupkg"),
+            PackagePath = Path.Join(Path.GetTempPath(), "does-not-exist-" + Guid.NewGuid().ToString("N") + ".nupkg"),
             NamespaceBase = "ftp://example.org/spdx",
             Assets = [new SbomAssetsBinding { Path = "project.assets.json" }],
         };

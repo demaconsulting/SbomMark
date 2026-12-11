@@ -44,7 +44,7 @@ public class FileScopeTests
         using var workspace = new Workspace();
         workspace.Write("root/docs/LICENSE.txt", "MIT text");
         workspace.Write("secret.txt", "secret");
-        using var scope = OpenScope(Path.Combine(workspace.Path, "root"));
+        using var scope = OpenScope(Path.Join(workspace.Path, "root"));
 
         // Act: read the nested file, list the folder, and ask for a missing file and a path outside the root
         var read = scope.TryOpenRead("docs/LICENSE.txt", out var file, out _);
@@ -87,9 +87,9 @@ public class FileScopeTests
         using var workspace = new Workspace();
         workspace.Write("root/real.txt", "inside");
         workspace.Write("secret.txt", "secret");
-        RequireSymbolicLink(Path.Combine(workspace.Path, "root", "inner.txt"), Path.Combine(workspace.Path, "root", "real.txt"), false);
-        RequireSymbolicLink(Path.Combine(workspace.Path, "root", "outer.txt"), Path.Combine(workspace.Path, "secret.txt"), false);
-        using var scope = OpenScope(Path.Combine(workspace.Path, "root"));
+        RequireSymbolicLink(Path.Join(workspace.Path, "root", "inner.txt"), Path.Join(workspace.Path, "root", "real.txt"), false);
+        RequireSymbolicLink(Path.Join(workspace.Path, "root", "outer.txt"), Path.Join(workspace.Path, "secret.txt"), false);
+        using var scope = OpenScope(Path.Join(workspace.Path, "root"));
 
         // Act and assert: the inner link is read, the outer link is refused
         Assert.Equal("inside", ReadText(scope, "inner.txt"));
@@ -106,9 +106,9 @@ public class FileScopeTests
         // Arrange: a folder beside the root with a file, and a link to it inside the root
         using var workspace = new Workspace();
         workspace.Write("outside/a.txt", "secret");
-        Directory.CreateDirectory(Path.Combine(workspace.Path, "root"));
-        RequireFolderLink(Path.Combine(workspace.Path, "root", "linked"), Path.Combine(workspace.Path, "outside"));
-        using var scope = OpenScope(Path.Combine(workspace.Path, "root"));
+        Directory.CreateDirectory(Path.Join(workspace.Path, "root"));
+        RequireFolderLink(Path.Join(workspace.Path, "root", "linked"), Path.Join(workspace.Path, "outside"));
+        using var scope = OpenScope(Path.Join(workspace.Path, "root"));
 
         // Act and assert: the file behind the link is not read
         Assert.Null(ReadText(scope, "linked/a.txt"));
@@ -124,9 +124,9 @@ public class FileScopeTests
         // Arrange: a file beside the root and a hard link to it inside the root
         using var workspace = new Workspace();
         workspace.Write("secret.txt", "secret");
-        Directory.CreateDirectory(Path.Combine(workspace.Path, "root"));
-        RequireHardLink(Path.Combine(workspace.Path, "root", "LICENSE.txt"), Path.Combine(workspace.Path, "secret.txt"));
-        using var scope = OpenScope(Path.Combine(workspace.Path, "root"));
+        Directory.CreateDirectory(Path.Join(workspace.Path, "root"));
+        RequireHardLink(Path.Join(workspace.Path, "root", "LICENSE.txt"), Path.Join(workspace.Path, "secret.txt"));
+        using var scope = OpenScope(Path.Join(workspace.Path, "root"));
 
         // Act and assert: the hard-linked file is not read
         Assert.Null(ReadText(scope, "LICENSE.txt"));
@@ -143,8 +143,8 @@ public class FileScopeTests
         using var workspace = new Workspace();
         workspace.Write("secret.txt", "secret");
         workspace.Write("root/real.txt", "inside");
-        RequireHardLink(Path.Combine(workspace.Path, "root", "hard.txt"), Path.Combine(workspace.Path, "secret.txt"));
-        using var scope = OpenScope(Path.Combine(workspace.Path, "root"), acceptReducedGuarantees: true);
+        RequireHardLink(Path.Join(workspace.Path, "root", "hard.txt"), Path.Join(workspace.Path, "secret.txt"));
+        using var scope = OpenScope(Path.Join(workspace.Path, "root"), acceptReducedGuarantees: true);
 
         // Act and assert: the real file is read, and the hard link is refused
         Assert.Equal("inside", ReadText(scope, "real.txt"));
@@ -197,7 +197,7 @@ public class FileScopeTests
         /// </summary>
         public Workspace()
         {
-            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ots-filescope-" + Guid.NewGuid().ToString("N"));
+            Path = System.IO.Path.Join(System.IO.Path.GetTempPath(), "ots-filescope-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path);
         }
 
@@ -213,7 +213,7 @@ public class FileScopeTests
         /// <param name="text">The text.</param>
         public void Write(string relative, string text)
         {
-            var full = System.IO.Path.Combine(Path, relative.Replace('/', System.IO.Path.DirectorySeparatorChar));
+            var full = System.IO.Path.Join(Path, relative.Replace('/', System.IO.Path.DirectorySeparatorChar));
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(full)!);
             File.WriteAllText(full, text);
         }

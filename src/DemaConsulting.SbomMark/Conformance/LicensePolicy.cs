@@ -146,13 +146,14 @@ internal sealed class LicensePolicy
         var root = ReadRoot(text, source);
 
         // Every key is known, and the schema is declared
-        foreach (var key in root.Children.Keys)
+        var unknownKeys = root.Children.Keys
+            .Select(key => (key as YamlScalarNode)?.Value)
+            .Where(name => name == null || !Keys.Contains(name, StringComparer.Ordinal))
+            .Take(1)
+            .ToList();
+        if (unknownKeys.Count > 0)
         {
-            var name = (key as YamlScalarNode)?.Value;
-            if (name == null || !Keys.Contains(name, StringComparer.Ordinal))
-            {
-                throw Invalid(source, $"unknown key '{name ?? "(not a text)"}'; the keys are {string.Join(", ", Keys)}");
-            }
+            throw Invalid(source, $"unknown key '{unknownKeys[0] ?? "(not a text)"}'; the keys are {string.Join(", ", Keys)}");
         }
 
         var schema = Scalar(source, root, "schema", true);
@@ -318,7 +319,8 @@ internal sealed class LicensePolicy
         var stream = new YamlStream();
         try
         {
-            stream.Load(new StringReader(text));
+            using var reader = new StringReader(text);
+            stream.Load(reader);
         }
         catch (Exception ex) when (ex is YamlException or ArgumentException or InvalidOperationException)
         {
@@ -377,9 +379,8 @@ internal sealed class LicensePolicy
             throw Invalid(source, $"{key} must be a list of license identifiers");
         }
 
-        foreach (var item in sequence.Children)
+        foreach (var text in sequence.Children.Select(item => (item as YamlScalarNode)?.Value))
         {
-            var text = (item as YamlScalarNode)?.Value;
             if (!LicenseExpression.TryParse(text, out var expression, out var error))
             {
                 throw Invalid(source, $"{key} holds '{text}', which is not an SPDX license identifier: {error}");

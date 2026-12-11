@@ -476,12 +476,11 @@ internal sealed class GenerationEngine
                 _ownNames.Add(entry.Name);
             }
 
-            foreach (var dependencyId in entry.Dependencies.Keys)
+            foreach (var child in entry.Dependencies.Keys
+                         .Select(dependencyId => byName.TryGetValue(dependencyId, out var found) ? found : null)
+                         .OfType<AssetsTargetEntry>())
             {
-                if (byName.TryGetValue(dependencyId, out var child))
-                {
-                    node.Children.Add(NodeKey(child.Name, child.Version));
-                }
+                node.Children.Add(NodeKey(child.Name, child.Version));
             }
 
             // The packaged project references a package directly when its framework lists it, and a project when its

@@ -43,7 +43,7 @@ public class ConfinedFilesTests
         // Arrange
         using var fixture = new PackageFixture();
         fixture.AddCachedPackage("Inside", "1.0.0", string.Empty, new Dictionary<string, byte[]> { ["docs/LICENSE.txt"] = PackageFixture.Text("MIT text\r\n") });
-        var directory = Path.Combine(fixture.Packages, "inside", "1.0.0");
+        var directory = Path.Join(fixture.Packages, "inside", "1.0.0");
 
         // Act / Assert
         Assert.Equal("MIT text\n", PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "docs/LICENSE.txt"));
@@ -52,7 +52,7 @@ public class ConfinedFilesTests
         Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "../../../secret.txt"));
         Assert.True(ConfinedFiles.DirectoryExists(fixture.Packages, "inside/1.0.0"));
         Assert.False(ConfinedFiles.DirectoryExists(fixture.Packages, "inside/9.9.9"));
-        Assert.False(ConfinedFiles.DirectoryExists(Path.Combine(fixture.Packages, "absent"), "inside/1.0.0"));
+        Assert.False(ConfinedFiles.DirectoryExists(Path.Join(fixture.Packages, "absent"), "inside/1.0.0"));
     }
 
     /// <summary>
@@ -64,14 +64,14 @@ public class ConfinedFilesTests
         // Arrange
         using var fixture = new PackageFixture();
         fixture.AddCachedPackage("Inside", "1.0.0", string.Empty, new Dictionary<string, byte[]> { ["lib/a.dll"] = PackageFixture.Binary("a") });
-        var directory = Path.Combine(fixture.Packages, "inside", "1.0.0");
+        var directory = Path.Join(fixture.Packages, "inside", "1.0.0");
 
         // Act
         var names = ConfinedFiles.ListFiles(PackageFolder.Of(directory));
 
         // Assert
         Assert.Equal([".nupkg.metadata", "inside.nuspec"], names);
-        Assert.Empty(ConfinedFiles.ListFiles(PackageFolder.Of(Path.Combine(fixture.Packages, "absent"))));
+        Assert.Empty(ConfinedFiles.ListFiles(PackageFolder.Of(Path.Join(fixture.Packages, "absent"))));
     }
 
 #if NET10_0_OR_GREATER
@@ -84,8 +84,8 @@ public class ConfinedFilesTests
         // Arrange
         using var fixture = new PackageFixture();
         fixture.AddCachedPackage("Inside", "1.0.0", string.Empty, new Dictionary<string, byte[]> { ["real.txt"] = PackageFixture.Text("inside") });
-        var directory = Path.Combine(fixture.Packages, "inside", "1.0.0");
-        RequireSymbolicLink(Path.Combine(directory, "link.txt"), Path.Combine(directory, "real.txt"), false);
+        var directory = Path.Join(fixture.Packages, "inside", "1.0.0");
+        RequireSymbolicLink(Path.Join(directory, "link.txt"), Path.Join(directory, "real.txt"), false);
 
         // Act / Assert
         Assert.Equal("inside", PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "link.txt"));
@@ -100,12 +100,12 @@ public class ConfinedFilesTests
     {
         // Arrange: the secret lies beside the package cache; every name in the package folder links to it
         using var fixture = new PackageFixture();
-        var secret = Path.Combine(fixture.Root, "secret.txt");
+        var secret = Path.Join(fixture.Root, "secret.txt");
         File.WriteAllText(secret, "secret");
         fixture.AddCachedPackage("Evil", "1.0.0", string.Empty);
-        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
-        RequireSymbolicLink(Path.Combine(directory, "LICENSE.txt"), secret, false);
-        RequireSymbolicLink(Path.Combine(directory, "NOTICE"), secret, false);
+        var directory = Path.Join(fixture.Packages, "evil", "1.0.0");
+        RequireSymbolicLink(Path.Join(directory, "LICENSE.txt"), secret, false);
+        RequireSymbolicLink(Path.Join(directory, "NOTICE"), secret, false);
 
         // Act / Assert
         Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "LICENSE.txt"));
@@ -122,14 +122,14 @@ public class ConfinedFilesTests
     {
         // Arrange
         using var fixture = new PackageFixture();
-        var outside = Path.Combine(fixture.Root, "outside");
-        Directory.CreateDirectory(Path.Combine(outside, "1.0.0"));
-        File.WriteAllText(Path.Combine(outside, "1.0.0", "a.txt"), "secret");
-        File.WriteAllText(Path.Combine(outside, "1.0.0", "outside.nuspec"), PackageFixture.Nuspec("Outside", "1.0.0", "<authors>Evil</authors>"));
+        var outside = Path.Join(fixture.Root, "outside");
+        Directory.CreateDirectory(Path.Join(outside, "1.0.0"));
+        File.WriteAllText(Path.Join(outside, "1.0.0", "a.txt"), "secret");
+        File.WriteAllText(Path.Join(outside, "1.0.0", "outside.nuspec"), PackageFixture.Nuspec("Outside", "1.0.0", "<authors>Evil</authors>"));
         fixture.AddCachedPackage("Evil", "1.0.0", string.Empty);
-        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
-        RequireSymbolicLink(Path.Combine(directory, "linked"), Path.Combine(outside, "1.0.0"), true);
-        RequireSymbolicLink(Path.Combine(fixture.Packages, "outside"), outside, true);
+        var directory = Path.Join(fixture.Packages, "evil", "1.0.0");
+        RequireSymbolicLink(Path.Join(directory, "linked"), Path.Join(outside, "1.0.0"), true);
+        RequireSymbolicLink(Path.Join(fixture.Packages, "outside"), outside, true);
         var library = new AssetsLibrary("Outside", "1.0.0", false, null, "outside/1.0.0", []);
 
         // Act / Assert
@@ -148,12 +148,12 @@ public class ConfinedFilesTests
     {
         // Arrange
         using var fixture = new PackageFixture();
-        var outside = Path.Combine(fixture.Root, "outside.nuspec");
+        var outside = Path.Join(fixture.Root, "outside.nuspec");
         File.WriteAllText(outside, PackageFixture.Nuspec("Evil", "1.0.0", "<authors>Evil</authors>"));
         fixture.AddCachedPackage("Evil", "1.0.0", "<authors>Good</authors>");
-        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
-        File.Delete(Path.Combine(directory, "evil.nuspec"));
-        RequireSymbolicLink(Path.Combine(directory, "evil.nuspec"), outside, false);
+        var directory = Path.Join(fixture.Packages, "evil", "1.0.0");
+        File.Delete(Path.Join(directory, "evil.nuspec"));
+        RequireSymbolicLink(Path.Join(directory, "evil.nuspec"), outside, false);
         var library = new AssetsLibrary("Evil", "1.0.0", false, null, "evil/1.0.0", []);
 
         // Act
@@ -173,12 +173,12 @@ public class ConfinedFilesTests
     {
         // Arrange
         using var fixture = new PackageFixture();
-        var secret = Path.Combine(fixture.Root, "secret.txt");
+        var secret = Path.Join(fixture.Root, "secret.txt");
         File.WriteAllText(secret, "secret");
         fixture.AddCachedPackage("Evil", "1.0.0", string.Empty);
-        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
-        RequireHardLink(Path.Combine(directory, "LICENSE.txt"), secret);
-        RequireHardLink(Path.Combine(directory, "NOTICE.txt"), secret);
+        var directory = Path.Join(fixture.Packages, "evil", "1.0.0");
+        RequireHardLink(Path.Join(directory, "LICENSE.txt"), secret);
+        RequireHardLink(Path.Join(directory, "NOTICE.txt"), secret);
 
         // Act / Assert
         Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "LICENSE.txt"));
@@ -195,16 +195,16 @@ public class ConfinedFilesTests
         // Arrange: the package resolves, and its files read normally
         using var fixture = new PackageFixture();
         fixture.AddCachedPackage("Evil", "1.0.0", "<authors>Evil</authors>", new Dictionary<string, byte[]> { ["LICENSE.txt"] = PackageFixture.Text("inside") });
-        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
+        var directory = Path.Join(fixture.Packages, "evil", "1.0.0");
         var metadata = PackageMetadataResolver.Resolve([fixture.Packages], new AssetsLibrary("Evil", "1.0.0", false, null, "evil/1.0.0", []));
         Assert.NotNull(metadata);
         Assert.Equal("inside", PackageMetadataResolver.ReadFileText(metadata.Folder, "LICENSE.txt"));
 
         // Act: the folder is swapped for a link to a folder outside the cache, as in a race between the checks
-        var outside = Path.Combine(fixture.Root, "outside");
+        var outside = Path.Join(fixture.Root, "outside");
         Directory.CreateDirectory(outside);
-        File.WriteAllText(Path.Combine(outside, "LICENSE.txt"), "secret");
-        File.WriteAllText(Path.Combine(outside, "NOTICE"), "secret");
+        File.WriteAllText(Path.Join(outside, "LICENSE.txt"), "secret");
+        File.WriteAllText(Path.Join(outside, "NOTICE"), "secret");
         Directory.Delete(directory, true);
         RequireFolderLink(directory, outside);
 
@@ -228,14 +228,14 @@ public class ConfinedFilesTests
         }
 
         using var fixture = new PackageFixture();
-        var outside = Path.Combine(fixture.Root, "outside");
+        var outside = Path.Join(fixture.Root, "outside");
         Directory.CreateDirectory(outside);
-        File.WriteAllText(Path.Combine(outside, "a.txt"), "secret");
+        File.WriteAllText(Path.Join(outside, "a.txt"), "secret");
         fixture.AddCachedPackage("Evil", "1.0.0", string.Empty, new Dictionary<string, byte[]> { ["real/b.txt"] = PackageFixture.Text("inside") });
-        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
-        RequireFolderLink(Path.Combine(directory, "linked"), outside);
-        Directory.CreateDirectory(Path.Combine(directory, "real"));
-        RequireFolderLink(Path.Combine(directory, "inner"), Path.Combine(directory, "real"));
+        var directory = Path.Join(fixture.Packages, "evil", "1.0.0");
+        RequireFolderLink(Path.Join(directory, "linked"), outside);
+        Directory.CreateDirectory(Path.Join(directory, "real"));
+        RequireFolderLink(Path.Join(directory, "inner"), Path.Join(directory, "real"));
 
         // Act / Assert: the junction to the outside is refused, and a junction that stays inside is followed
         Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "linked/a.txt"));
@@ -252,12 +252,12 @@ public class ConfinedFilesTests
     {
         // Arrange
         using var fixture = new PackageFixture();
-        var outside = Path.Combine(fixture.Root, "outside.dll");
+        var outside = Path.Join(fixture.Root, "outside.dll");
         File.WriteAllBytes(outside, PackageFixture.Binary("outside"));
         fixture.AddCachedPackage("Evil.Pkg", "1.0.0", "<authors>Evil</authors><license type=\"expression\">MIT</license>");
-        var folder = Path.Combine(fixture.Packages, "evil.pkg", "1.0.0", "lib", "net10.0");
+        var folder = Path.Join(fixture.Packages, "evil.pkg", "1.0.0", "lib", "net10.0");
         Directory.CreateDirectory(folder);
-        RequireHardLink(Path.Combine(folder, "outside.dll"), outside);
+        RequireHardLink(Path.Join(folder, "outside.dll"), outside);
 
         // Act / Assert
         AssertNotAttributed(fixture);
@@ -272,12 +272,12 @@ public class ConfinedFilesTests
     {
         // Arrange
         using var fixture = new PackageFixture();
-        var outside = Path.Combine(fixture.Root, "outside.dll");
+        var outside = Path.Join(fixture.Root, "outside.dll");
         File.WriteAllBytes(outside, PackageFixture.Binary("outside"));
         fixture.AddCachedPackage("Evil.Pkg", "1.0.0", "<authors>Evil</authors><license type=\"expression\">MIT</license>");
-        var folder = Path.Combine(fixture.Packages, "evil.pkg", "1.0.0", "lib", "net10.0");
+        var folder = Path.Join(fixture.Packages, "evil.pkg", "1.0.0", "lib", "net10.0");
         Directory.CreateDirectory(folder);
-        RequireSymbolicLink(Path.Combine(folder, "outside.dll"), outside, false);
+        RequireSymbolicLink(Path.Join(folder, "outside.dll"), outside, false);
 
         // Act / Assert
         AssertNotAttributed(fixture);
@@ -316,7 +316,7 @@ public class ConfinedFilesTests
         // Arrange
         using var fixture = new PackageFixture();
         fixture.AddCachedPackage("Inside", "1.0.0", string.Empty, new Dictionary<string, byte[]> { ["real.txt"] = PackageFixture.Text("inside") });
-        var directory = Path.Combine(fixture.Packages, "inside", "1.0.0");
+        var directory = Path.Join(fixture.Packages, "inside", "1.0.0");
         var report = new FileAccessReport();
         var diagnostics = new DiagnosticList();
 
@@ -346,11 +346,11 @@ public class ConfinedFilesTests
     {
         // Arrange
         using var fixture = new PackageFixture();
-        var secret = Path.Combine(fixture.Root, "secret.txt");
+        var secret = Path.Join(fixture.Root, "secret.txt");
         File.WriteAllText(secret, "secret");
         fixture.AddCachedPackage("Evil", "1.0.0", string.Empty);
-        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
-        RequireHardLink(Path.Combine(directory, "LICENSE.txt"), secret);
+        var directory = Path.Join(fixture.Packages, "evil", "1.0.0");
+        RequireHardLink(Path.Join(directory, "LICENSE.txt"), secret);
 
         // Act
         string? text;
@@ -371,11 +371,11 @@ public class ConfinedFilesTests
     {
         // Arrange
         using var fixture = new PackageFixture();
-        var secret = Path.Combine(fixture.Root, "secret.txt");
+        var secret = Path.Join(fixture.Root, "secret.txt");
         File.WriteAllText(secret, "secret");
         fixture.AddCachedPackage("Evil", "1.0.0", string.Empty);
-        var directory = Path.Combine(fixture.Packages, "evil", "1.0.0");
-        RequireSymbolicLink(Path.Combine(directory, "LICENSE.txt"), secret, false);
+        var directory = Path.Join(fixture.Packages, "evil", "1.0.0");
+        RequireSymbolicLink(Path.Join(directory, "LICENSE.txt"), secret, false);
 
         // Act
         string? text;

@@ -59,8 +59,8 @@ public class PackagingSubsystemTests
     {
         // Arrange: the first embed pauses before it replaces the package, holding the lock
         using var fixture = new EmbedFixture();
-        var paused = new ManualResetEventSlim();
-        var resume = new ManualResetEventSlim();
+        using var paused = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
         var first = Task.Run(() => NupkgEmbedder.Embed(
             fixture.Package,
             fixture.Document,

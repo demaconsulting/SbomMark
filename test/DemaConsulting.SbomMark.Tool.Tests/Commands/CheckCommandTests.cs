@@ -186,8 +186,8 @@ public class CheckCommandTests
         using var fixtures = new CheckFixtures();
         var deficient = fixtures.WriteDeficient();
         var good = fixtures.WriteGood();
-        var report = Path.Combine(fixtures.Directory, "reports", "check.md");
-        var goodReport = Path.Combine(fixtures.Directory, "good.md");
+        var report = Path.Join(fixtures.Directory, "reports", "check.md");
+        var goodReport = Path.Join(fixtures.Directory, "good.md");
 
         // Act: check both with a report, the first at heading depth 2
         Run("--depth", "2", "check", deficient, "--report", report);
@@ -221,9 +221,9 @@ public class CheckCommandTests
         var unknownProfile = Run("check", good, "--profile", "pci-dss");
         var blankProfile = Run("check", good, "--profile", " ; ,");
         var invalidPolicy = Run("check", good, "--policy", badPolicy);
-        var missing = Run("check", Path.Combine(fixtures.Directory, "missing.json"));
+        var missing = Run("check", Path.Join(fixtures.Directory, "missing.json"));
         var failOn = Run("check", good, "--fail-on", "info");
-        var missingPackage = Run("check", Path.Combine(fixtures.Directory, "missing.nupkg"));
+        var missingPackage = Run("check", Path.Join(fixtures.Directory, "missing.nupkg"));
 
         // Assert: exit code 1 each time, with the reason
         Assert.All(new[] { noInput, twoInputs, unknownProfile, blankProfile, invalidPolicy, missing, failOn, missingPackage }, r => Assert.Equal(1, r.ExitCode));
@@ -266,7 +266,7 @@ public class CheckCommandTests
     {
         // Arrange: an SBOM whose component name, version and supplier carry Markdown and HTML
         using var fixtures = new CheckFixtures();
-        var sbom = Path.Combine(fixtures.Directory, "hostile.cdx.json");
+        var sbom = Path.Join(fixtures.Directory, "hostile.cdx.json");
         File.WriteAllText(
             sbom,
             """
@@ -281,7 +281,7 @@ public class CheckCommandTests
               "dependencies": [ { "ref": "app", "dependsOn": [ "c" ] } ]
             }
             """);
-        var report = Path.Combine(fixtures.Directory, "hostile.md");
+        var report = Path.Join(fixtures.Directory, "hostile.md");
 
         // Act
         Run("check", sbom, "--report", report);

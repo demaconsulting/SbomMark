@@ -103,7 +103,7 @@ internal static class NupkgExtractor
         var diagnostics = new List<SbomDiagnostic>();
         foreach (var (format, sbom) in selected)
         {
-            diagnostics.AddRange(sbom.Document.Save(Path.Combine(outputDirectory, SidecarName(fullPath, format)), format));
+            diagnostics.AddRange(sbom.Document.Save(Path.Join(outputDirectory, SidecarName(fullPath, format)), format));
         }
 
         return diagnostics;

@@ -30,7 +30,7 @@ namespace DemaConsulting.SbomMark.Generation;
 ///     Follows the NuGet rules that matter for identity: up to four numeric parts, an optional release label and
 ///     build metadata. The normalized form drops build metadata and a zero fourth part. Immutable and thread-safe.
 /// </remarks>
-internal sealed class NuGetVersion
+internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGetVersion>
 {
     /// <summary>
     ///     The numeric parts: major, minor, patch and revision.
@@ -174,6 +174,84 @@ internal sealed class NuGetVersion
 
         return _release.Length.CompareTo(other._release.Length);
     }
+
+    /// <inheritdoc />
+    public bool Equals(NuGetVersion? other) => CompareTo(other) == 0;
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => Equals(obj as NuGetVersion);
+
+    /// <inheritdoc />
+    /// <remarks>
+    ///     Consistent with <see cref="CompareTo"/>: numeric release labels hash by value and the others without regard
+    ///     to case.
+    /// </remarks>
+    public override int GetHashCode()
+    {
+        var hash = 17;
+        foreach (var part in _parts)
+        {
+            hash = unchecked((hash * 31) + part);
+        }
+
+        foreach (var label in _release)
+        {
+            var labelHash = long.TryParse(label, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                ? number.GetHashCode()
+                : StringComparer.OrdinalIgnoreCase.GetHashCode(label);
+            hash = unchecked((hash * 31) + labelHash);
+        }
+
+        return hash;
+    }
+
+    /// <summary>
+    ///     Tests two versions for equality.
+    /// </summary>
+    /// <param name="left">The first version.</param>
+    /// <param name="right">The second version.</param>
+    /// <returns>True when both are null or <see cref="Equals(NuGetVersion?)"/> holds.</returns>
+    public static bool operator ==(NuGetVersion? left, NuGetVersion? right) => left is null ? right is null : left.Equals(right);
+
+    /// <summary>
+    ///     Tests two versions for inequality.
+    /// </summary>
+    /// <param name="left">The first version.</param>
+    /// <param name="right">The second version.</param>
+    /// <returns>True when the versions are not equal.</returns>
+    public static bool operator !=(NuGetVersion? left, NuGetVersion? right) => !(left == right);
+
+    /// <summary>
+    ///     Tests whether the first version is lower; null is lower than any version.
+    /// </summary>
+    /// <param name="left">The first version.</param>
+    /// <param name="right">The second version.</param>
+    /// <returns>True when the first version is lower.</returns>
+    public static bool operator <(NuGetVersion? left, NuGetVersion? right) => left is null ? right is not null : left.CompareTo(right) < 0;
+
+    /// <summary>
+    ///     Tests whether the first version is lower or equal.
+    /// </summary>
+    /// <param name="left">The first version.</param>
+    /// <param name="right">The second version.</param>
+    /// <returns>True when the first version is not higher.</returns>
+    public static bool operator <=(NuGetVersion? left, NuGetVersion? right) => left is null || left.CompareTo(right) <= 0;
+
+    /// <summary>
+    ///     Tests whether the first version is higher.
+    /// </summary>
+    /// <param name="left">The first version.</param>
+    /// <param name="right">The second version.</param>
+    /// <returns>True when the first version is higher.</returns>
+    public static bool operator >(NuGetVersion? left, NuGetVersion? right) => left is not null && left.CompareTo(right) > 0;
+
+    /// <summary>
+    ///     Tests whether the first version is higher or equal.
+    /// </summary>
+    /// <param name="left">The first version.</param>
+    /// <param name="right">The second version.</param>
+    /// <returns>True when the first version is not lower.</returns>
+    public static bool operator >=(NuGetVersion? left, NuGetVersion? right) => left is null ? right is null : left.CompareTo(right) >= 0;
 
     /// <summary>
     ///     Checks whether a version lies inside a NuGet version range.

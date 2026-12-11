@@ -51,7 +51,7 @@ internal static class GenerationScenarios
             PackagePath = package,
 
             // The fixture keeps its package folder next to the assets file; it stands for the NuGet configuration
-            PackageFolders = [Path.Combine(Path.GetDirectoryName(Path.GetFullPath(assets))!, "packages")],
+            PackageFolders = [Path.Join(Path.GetDirectoryName(Path.GetFullPath(assets))!, "packages")],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = frameworks.Length == 0 ? ["net10.0"] : frameworks }],
             Timestamp = Timestamp,
         };

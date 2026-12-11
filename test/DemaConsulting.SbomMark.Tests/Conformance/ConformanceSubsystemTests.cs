@@ -130,7 +130,7 @@ public class ConformanceSubsystemTests
             c.ConcludedLicense = LicenseValue.NoAssertion;
             c.ConcludedProvenance = null;
         }, true, true);
-        var policy = Path.Combine(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
+        var policy = Path.Join(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
         File.WriteAllText(policy, "schema: sbommark-license-policy/1\nallow: [MIT]\n");
         try
         {

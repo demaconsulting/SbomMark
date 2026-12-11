@@ -111,7 +111,8 @@ internal static class DecorationFileReader
         var events = new List<ParsingEvent>();
         try
         {
-            var parser = new Parser(new StringReader(content));
+            using var reader = new StringReader(content);
+            var parser = new Parser(reader);
             while (parser.MoveNext())
             {
                 events.Add(parser.Current!);

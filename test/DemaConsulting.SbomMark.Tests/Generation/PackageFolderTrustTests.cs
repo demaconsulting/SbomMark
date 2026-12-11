@@ -44,7 +44,7 @@ public class PackageFolderTrustTests
 
         // Act
         var selected = PackageFolderTrust.Select(
-            [fixture.Packages + Path.DirectorySeparatorChar, Path.Combine(fixture.Packages, "..", "packages")],
+            [fixture.Packages + Path.DirectorySeparatorChar, Path.Join(fixture.Packages, "..", "packages")],
             trusted,
             false,
             new HashSet<string>(StringComparer.OrdinalIgnoreCase),
@@ -66,12 +66,12 @@ public class PackageFolderTrustTests
         // Arrange
         using var fixture = new PackageFixture();
         var trusted = PackageFolderTrust.TrustedFolders([fixture.Packages]);
-        var outside = Path.Combine(fixture.Root, "elsewhere");
+        var outside = Path.Join(fixture.Root, "elsewhere");
         var diagnostics = new DiagnosticList();
         var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // Act: select twice (two target frameworks), with a folder inside and the parent of the trusted folder
-        var first = PackageFolderTrust.Select([outside, Path.Combine(fixture.Packages, "inside"), fixture.Root], trusted, false, reported, diagnostics);
+        var first = PackageFolderTrust.Select([outside, Path.Join(fixture.Packages, "inside"), fixture.Root], trusted, false, reported, diagnostics);
         var second = PackageFolderTrust.Select([outside], trusted, false, reported, diagnostics);
 
         // Assert: nothing is selected, and each folder is reported once as a warning that names it
@@ -117,7 +117,7 @@ public class PackageFolderTrustTests
 
         using var fixture = new PackageFixture();
         var trusted = PackageFolderTrust.TrustedFolders([fixture.Packages]);
-        var variant = Path.Combine(fixture.Root, "Packages");
+        var variant = Path.Join(fixture.Root, "Packages");
         var diagnostics = new DiagnosticList();
         var reported = new HashSet<string>(PackageFolderTrust.PathComparer);
 
@@ -163,7 +163,7 @@ public class PackageFolderTrustTests
 
         // Assert: the configured folder once, and the default global folder of the user profile
         Assert.Single(folders, f => string.Equals(f, fixture.Packages, StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(folders, f => f.EndsWith(Path.Combine(".nuget", "packages"), StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(folders, f => f.EndsWith(Path.Join(".nuget", "packages"), StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -232,7 +232,7 @@ public class PackageFolderTrustTests
         // Arrange: the configured folder holds no package, and the assets file names a decoy folder that holds them
         using var fixture = new PackageFixture();
         var (package, assets) = DeclaredDependencies(fixture);
-        var configured = Path.Combine(fixture.Root, "configured");
+        var configured = Path.Join(fixture.Root, "configured");
         Directory.CreateDirectory(configured);
         var options = new SbomGenerationOptions
         {

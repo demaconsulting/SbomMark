@@ -619,12 +619,11 @@ internal static class CycloneDxReader
                 }
             }
 
-            foreach (var key in Resolve(composition.Dependencies))
+            foreach (var component in Resolve(composition.Dependencies)
+                         .Select(key => _model.Components.TryGetValue(key, out var found) ? found : null)
+                         .OfType<Component>())
             {
-                if (_model.Components.TryGetValue(key, out var component))
-                {
-                    component.DependencyCompleteness = completeness;
-                }
+                component.DependencyCompleteness = completeness;
             }
 
             _model.CountUnmapped("vulnerability compositions", composition.Vulnerabilities?.Count ?? 0);

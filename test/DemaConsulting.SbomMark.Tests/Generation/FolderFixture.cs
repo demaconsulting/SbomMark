@@ -37,8 +37,8 @@ internal sealed class FolderFixture : IDisposable
     /// </summary>
     public FolderFixture()
     {
-        Root = Path.Combine(Path.GetTempPath(), "sbommark-folder-" + Guid.NewGuid().ToString("N"));
-        Folder = Path.Combine(Root, "publish");
+        Root = Path.Join(Path.GetTempPath(), "sbommark-folder-" + Guid.NewGuid().ToString("N"));
+        Folder = Path.Join(Root, "publish");
         Directory.CreateDirectory(Folder);
         WriteFile("MyApp.dll", PackageFixture.Binary("app"));
         WriteFile("Lib.Core.dll", PackageFixture.Binary("lib-core"));
@@ -119,7 +119,7 @@ internal sealed class FolderFixture : IDisposable
     /// <param name="content">The content.</param>
     public void WriteFile(string relative, byte[] content)
     {
-        var path = Path.Combine(Folder, relative.Replace('/', Path.DirectorySeparatorChar));
+        var path = Path.Join(Folder, relative.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, content);
     }

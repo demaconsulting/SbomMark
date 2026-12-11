@@ -86,7 +86,7 @@ public class FolderGenerationTests
     {
         // Arrange
         using var fixture = new FolderFixture();
-        var decorationPath = Path.Combine(fixture.Root, "decoration.yaml");
+        var decorationPath = Path.Join(fixture.Root, "decoration.yaml");
         File.WriteAllText(
             decorationPath,
             "schema: sbommark-decoration/1\noverrides:\n  - match: { name: Newtonsoft.Json }\n    supplier: { organization: James Newton-King }\n");

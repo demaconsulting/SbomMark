@@ -97,7 +97,7 @@ public class PackagingVerifyExtractSubsystemTests
     {
         // Arrange
         using var fixture = new VerifyFixture();
-        var output = Path.Combine(fixture.Folder, "sidecars");
+        var output = Path.Join(fixture.Folder, "sidecars");
         var name = Path.GetFileNameWithoutExtension(fixture.Package);
 
         // Act
@@ -107,19 +107,19 @@ public class PackagingVerifyExtractSubsystemTests
         Assert.DoesNotContain(diagnostics, d => d.Severity == SbomSeverity.Error);
         foreach (var file in new[] { name + ".cdx.json", name + ".spdx.json" })
         {
-            var document = SbomDocument.Load(Path.Combine(output, file));
+            var document = SbomDocument.Load(Path.Join(output, file));
             Assert.Equal(fixture.PackageSha512(), document.Model.Subject!.Hashes[HashAlgorithmId.Sha512]);
         }
 
         // Assert: the revision metadata
         using var embedded = JsonDocument.Parse(fixture.ReadText(NupkgEmbedder.CycloneDxPath));
-        using var extracted = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, name + ".cdx.json")));
+        using var extracted = JsonDocument.Parse(File.ReadAllText(Path.Join(output, name + ".cdx.json")));
         Assert.Equal(embedded.RootElement.GetProperty("serialNumber").GetString(), extracted.RootElement.GetProperty("serialNumber").GetString());
         Assert.Equal(
             embedded.RootElement.GetProperty("version").GetInt32() + 1,
             extracted.RootElement.GetProperty("version").GetInt32());
         using var embeddedSpdx = JsonDocument.Parse(fixture.ReadText(NupkgEmbedder.SpdxPath));
-        using var extractedSpdx = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, name + ".spdx.json")));
+        using var extractedSpdx = JsonDocument.Parse(File.ReadAllText(Path.Join(output, name + ".spdx.json")));
         Assert.NotEqual(
             embeddedSpdx.RootElement.GetProperty("documentNamespace").GetString(),
             extractedSpdx.RootElement.GetProperty("documentNamespace").GetString());
@@ -134,7 +134,7 @@ public class PackagingVerifyExtractSubsystemTests
         // Arrange
         using var fixture = new VerifyFixture();
         var before = File.ReadAllBytes(fixture.Package);
-        var output = Path.Combine(fixture.Folder, "sidecars");
+        var output = Path.Join(fixture.Folder, "sidecars");
 
         // Act
         var diagnostics = NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx, SbomFormat.Spdx]);

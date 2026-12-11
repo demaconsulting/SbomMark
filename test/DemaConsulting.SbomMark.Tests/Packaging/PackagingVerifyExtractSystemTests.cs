@@ -58,21 +58,21 @@ public class PackagingVerifyExtractSystemTests
         // Arrange: the package is signed after the SBOMs were embedded
         using var fixture = new VerifyFixture();
         fixture.MarkSigned();
-        var output = Path.Combine(fixture.Folder, "release");
+        var output = Path.Join(fixture.Folder, "release");
 
         // Act
         NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx, SbomFormat.Spdx]);
 
         // Assert: the CycloneDX file holds the hash of the signed package as the hash of the subject component
         var name = Path.GetFileNameWithoutExtension(fixture.Package);
-        using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, name + ".cdx.json")));
+        using var json = JsonDocument.Parse(File.ReadAllText(Path.Join(output, name + ".cdx.json")));
         var hashes = json.RootElement.GetProperty("metadata").GetProperty("component").GetProperty("hashes");
         var sha512 = hashes.EnumerateArray().Single(h => h.GetProperty("alg").GetString() == "SHA-512").GetProperty("content").GetString();
         Assert.Equal(fixture.PackageSha512(), sha512);
 
         // Assert: it is a revision of the embedded SBOM, and it still describes the package
         Assert.Equal(2, json.RootElement.GetProperty("version").GetInt32());
-        Assert.Empty(NupkgSbom.Verify(fixture.Package, SbomDocument.Load(Path.Combine(output, name + ".cdx.json"))));
-        Assert.Empty(NupkgSbom.Verify(fixture.Package, SbomDocument.Load(Path.Combine(output, name + ".spdx.json"))));
+        Assert.Empty(NupkgSbom.Verify(fixture.Package, SbomDocument.Load(Path.Join(output, name + ".cdx.json"))));
+        Assert.Empty(NupkgSbom.Verify(fixture.Package, SbomDocument.Load(Path.Join(output, name + ".spdx.json"))));
     }
 }

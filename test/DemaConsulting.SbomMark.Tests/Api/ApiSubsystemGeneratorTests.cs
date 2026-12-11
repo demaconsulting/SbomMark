@@ -52,7 +52,8 @@ public class ApiSubsystemGeneratorTests
 
         // Assert: a document that saves in both formats, and an unknown kind is an argument error
         Assert.Equal("Fixture.Lib", result.Document.Subject?.Name);
-        var saved = result.Document.Save(new MemoryStream(), SbomFormat.CycloneDx);
+        using var stream = new MemoryStream();
+        var saved = result.Document.Save(stream, SbomFormat.CycloneDx);
         Assert.True(saved.Count == 0, string.Join("; ", saved));
         Assert.Throws<ArgumentException>(() => SbomGenerator.Generate(new SbomGenerationOptions { PackagePath = package, Assets = options.Assets, SubjectKind = "gadget" }));
         Assert.Throws<ArgumentNullException>(() => SbomGenerator.Generate(null!));

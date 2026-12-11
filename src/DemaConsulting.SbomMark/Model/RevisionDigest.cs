@@ -223,8 +223,8 @@ internal static class RevisionDigest
             ("context", creation.Context),
             ("comment", creation.Comment)));
         Put(root, "described", List(model.DescribedKeys));
-        Put(root, "components", Map(model.Components.Select(c => (c.Key, (object?)ProjectComponent(c.Value)))));
-        Put(root, "files", Map(model.Files.Select(f => (f.Key, (object?)ProjectFile(f.Value)))));
+        Put(root, "components", Map(model.Components.Select(c => Entry(c.Key, ProjectComponent(c.Value)))));
+        Put(root, "files", Map(model.Files.Select(f => Entry(f.Key, ProjectFile(f.Value)))));
         Put(root, "relationships", List(model.Relationships.Select(r => Obj(
             ("from", r.From),
             ("kind", r.Kind.ToString()),
@@ -232,7 +232,7 @@ internal static class RevisionDigest
             ("to", r.To),
             ("comment", r.Comment),
             ("sourceType", r.SourceType)))));
-        Put(root, "extractedLicenses", Map(model.ExtractedLicenses.Select(l => (l.Key, (object?)Obj(
+        Put(root, "extractedLicenses", Map(model.ExtractedLicenses.Select(l => Entry(l.Key, Obj(
             ("name", l.Value.Name),
             ("text", l.Value.Text),
             ("seeAlso", List(l.Value.SeeAlso)),
@@ -272,7 +272,7 @@ internal static class RevisionDigest
         ("concludedProvenance", c.ConcludedProvenance?.ToString()),
         ("dependencyCompleteness", c.DependencyCompleteness.ToString()),
         ("contentCompleteness", c.ContentCompleteness.ToString()),
-        ("properties", Map(c.Properties.Select(p => (p.Key, (object?)p.Value)))),
+        ("properties", Map(c.Properties.Select(p => Entry(p.Key, p.Value)))),
         ("extensions", ProjectBag(c.Extensions)));
 
     /// <summary>
@@ -315,7 +315,7 @@ internal static class RevisionDigest
     /// <param name="hashes">The hashes.</param>
     /// <returns>The projection.</returns>
     private static SortedDictionary<string, object?>? ProjectHashes(ContentHashes hashes) =>
-        Map(hashes.Select(h => (h.Key.ToString(), (object?)h.Value)));
+        Map(hashes.Select(h => Entry(h.Key.ToString(), h.Value)));
 
     /// <summary>
     ///     Projects an extension bag: its members parsed from their JSON text.
@@ -362,6 +362,14 @@ internal static class RevisionDigest
 
         return node;
     }
+
+    /// <summary>
+    ///     Creates one member of a map, typed as an object value so that the pairs of a map share one type.
+    /// </summary>
+    /// <param name="name">The member name.</param>
+    /// <param name="value">The member value.</param>
+    /// <returns>The pair.</returns>
+    private static (string Name, object? Value) Entry(string name, object? value) => (name, value);
 
     /// <summary>
     ///     Creates an object node from a sequence of pairs; an empty node is returned as null.

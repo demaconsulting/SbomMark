@@ -246,13 +246,13 @@ public class NupkgVerifierTests
     public void NupkgVerifier_Verify_BadInput_Rejected()
     {
         using var fixture = new VerifyFixture();
-        var notZip = Path.Combine(fixture.Folder, "not-a-zip.nupkg");
+        var notZip = Path.Join(fixture.Folder, "not-a-zip.nupkg");
         File.WriteAllText(notZip, "text");
 
         Assert.Throws<ArgumentNullException>(() => NupkgSbom.Verify(null!));
         Assert.Throws<ArgumentNullException>(() => NupkgSbom.Verify(fixture.Package, null!));
         Assert.Throws<ArgumentException>(() => NupkgSbom.Verify(" "));
-        Assert.Equal("SBM3007", Assert.Throws<SbomException>(() => NupkgSbom.Verify(Path.Combine(fixture.Folder, "missing.nupkg"))).Diagnostics[0].Code);
+        Assert.Equal("SBM3007", Assert.Throws<SbomException>(() => NupkgSbom.Verify(Path.Join(fixture.Folder, "missing.nupkg"))).Diagnostics[0].Code);
         Assert.Equal("SBM3007", Assert.Throws<SbomException>(() => NupkgSbom.Verify(notZip)).Diagnostics[0].Code);
 
         // An embedded SBOM that is not an SBOM is reported with the entry that holds it

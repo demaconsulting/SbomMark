@@ -65,12 +65,13 @@ internal static class PackageFolderTrust
     {
         var folders = new List<string>();
         var candidates = new List<string?>(configured) { Environment.GetEnvironmentVariable("NUGET_PACKAGES"), DefaultGlobalFolder() };
-        foreach (var candidate in candidates)
+        // The query is lazy: a folder is added before the next candidate is tested, so duplicates are left out
+        foreach (var folder in candidates
+                     .Select(Normalize)
+                     .OfType<string>()
+                     .Where(folder => !folders.Exists(f => string.Equals(f, folder, PathComparison))))
         {
-            if (Normalize(candidate) is { } folder && !folders.Exists(f => string.Equals(f, folder, PathComparison)))
-            {
-                folders.Add(folder);
-            }
+            folders.Add(folder);
         }
 
         return folders;
@@ -132,7 +133,7 @@ internal static class PackageFolderTrust
     /// <returns>The <c>.nuget/packages</c> folder of the user profile, or null when there is no profile folder.</returns>
     private static string? DefaultGlobalFolder() =>
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { Length: > 0 } profile
-            ? Path.Combine(profile, ".nuget", "packages")
+            ? Path.Join(profile, ".nuget", "packages")
             : null;
 
     /// <summary>
