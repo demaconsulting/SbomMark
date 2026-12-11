@@ -219,9 +219,9 @@ packages of one release agree with each other.
 - **Self-contained SBOMs**: each package's SBOM repeats its dependencies and never relies on a sibling SBOM. The same
   component has the same purl and `bom-ref` in every sibling SBOM, because both come from the canonical identity [D27].
 - **Cross-links**: cross-links to sibling SBOMs (a CycloneDX BOM-Link external reference, an SPDX
-  `externalDocumentRef`) are deferred to a later pull request. Until then the sibling SBOMs of one release agree
-  through identical purls and `bom-ref` values only, which the deterministic identity [D8] and the canonical
-  identifiers [D27] already provide, so the packages can be built in any order.
+  `externalDocumentRef`) are not planned any more: a referenced SBOM is merged, not linked [D32]. The sibling SBOMs
+  of one release agree through identical purls and `bom-ref` values, which the deterministic identity [D8] and the
+  canonical identifiers [D27] already provide, so the packages can be built in any order.
 - **Edge cases**: projects with differing versions in one repository use the version of their own build. A bundled
   DLL whose target framework differs from the published package's set records the shipped framework in
   `sbommark:targetFrameworks`. An internal non-packable project is a first-party component only when it is bundled.
@@ -368,9 +368,8 @@ onward, the decoration, the conformance warnings, the canonical order and the id
   so licenses and suppliers stay NOASSERTION unless a decoration supplies them.
 - *Attribution* [D6]: each file belongs to the component that contributes it, by its path in the folder; a binary that
   no component contains and that is not an assembly of the folder's own projects is SBM3016.
-- *Cross-links*: a CycloneDX BOM-Link or an SPDX `externalDocumentRef` to a sibling SBOM (decision D28) is not written
-  yet. The targets would come from the deterministic identity of each sibling, so adding them later changes no
-  generation input.
+- *Cross-links*: a CycloneDX BOM-Link or an SPDX `externalDocumentRef` to a sibling SBOM is not written, and is no
+  longer planned: a referenced SBOM is merged instead (decisions D28 and D32).
 
 #### Units
 

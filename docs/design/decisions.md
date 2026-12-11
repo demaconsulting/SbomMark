@@ -1,11 +1,11 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D30. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D32. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0-beta.1` ships to the fleet. The guiding principle is **start strict
 and relax additively**. Decisions with the status Proposed or Revised await owner sign-off in the design pull request.
 
-The decisions incorporate the owner decisions of 2026-12-09 and the two independent design reviews (design soundness;
-standards fidelity).
+The decisions incorporate the owner decisions of 2026-12-09 and 2026-12-10 and the two independent design reviews
+(design soundness; standards fidelity).
 
 ## Status Legend
 
@@ -82,12 +82,19 @@ after final signing.
   references that become package dependencies are NuGet dependency components; bundled project references are
   contained components with their dependencies; unpublished internal projects are first-party components without a
   NuGet purl; every package's SBOM is self-contained, with the same identity for the same component across sibling
-  SBOMs and optional deterministic cross-links.
+  SBOMs. Cross-links to sibling SBOMs are replaced by merging (D32).
 - **D29** (**Approved (owner)**): Format types are SbomMark's own. CycloneDX and SPDX JSON are read and written through
   SbomMark's own internal models of the official schemas; no project references a third-party SBOM format library or
   a package under a fee agreement or EULA; internal format adapters are the extension point for new serializations.
 - **D30** (**Revised**, PR 10): Installer SBOMs hash the bytes that the MSI installs, taken from its administrative
   image (`msiexec /a`); anything else is labeled as fallback evidence.
+- **D31** (**Approved (owner)**): Detectors. Dependency detection is an extension point of the core library: a
+  detector turns one kind of evidence into components, dependency edges and provenance. SbomMark ships standard
+  detectors (the `project.assets.json` logic first) and a public plugin interface; each component records the
+  detectors that produced it.
+- **D32** (**Approved (owner)**): Merge referenced SBOMs. An SBOM that a dependency carries is merged into the
+  generated SBOM (its components and relationships, under the dependency), not linked with BOM-Link or
+  `externalDocumentRef`; the rules cover matching, duplicates, conflicts, provenance, trust and depth.
 
 ## Decisions
 
@@ -693,12 +700,15 @@ after final signing.
     DEMA, the repository license, the release version, and **no NuGet purl**.
 - **Self-contained SBOMs**: each package's SBOM repeats its dependencies and does not rely on sibling SBOMs.
 - **Same identity everywhere**: the same component has the same purl and `bom-ref` in all sibling SBOMs of a release.
-- **Optional cross-links**: a CycloneDX BOM-Link external reference to a sibling SBOM, and an SPDX
-  `externalDocumentRef` only when the checksum can be obtained. The targets are computed from the deterministic serial
-  number and namespace (D8), so there is no build-order dependency between packages. **Implementation (PR 9)**: not
-  written yet. The folder generation of PR 9 uses the project reference rules of this decision, but a sibling SBOM
-  cannot be linked from a generation that does not know the siblings; the link needs an option that lists them, which
-  is deferred to the pilots.
+- **Optional cross-links** (deferred item, **replaced by D32**, 2026-12-10): a CycloneDX BOM-Link external reference
+  to a sibling SBOM, and an SPDX `externalDocumentRef` only when the checksum can be obtained, were planned. They are
+  not written and no option for them is planned: external references do not transport well, so a referenced SBOM is
+  merged (D32). Siblings are treated as follows. A sibling that is a project reference is described by the rules of
+  this decision from the restore graph, and no sibling SBOM is read, so that there is no build-order dependency
+  between packages and the identities still agree (D8, D27). A sibling that is consumed as a package, with an SBOM
+  inside it, is merged like any other referenced SBOM (D32). The original wording follows for the record: the targets
+  were to be computed from the deterministic serial number and namespace (D8); the folder generation of PR 9 uses
+  the project reference rules of this decision.
 - **Provenance**: first-party components carry the property `sbommark:provenance=built-from-source` (built from source
   in this build), so that they are not mistaken for downloaded components.
 - **Edge cases**:
@@ -815,6 +825,151 @@ after final signing.
   - Files that an installer creates in other ways (custom actions, registry data) are not files of the image and are not
     listed.
   - An MSI with uncompressed files that sit next to it cannot be extracted without those files; it falls back.
+
+### D31. Detectors: dependency detection as an extension point
+
+- **Status**: **Approved (owner)** (2026-12-10). Design only: no detector interface exists yet; the names below are
+  planned and are fixed when the code is written.
+- **Problem**: Today the dependencies of a package come from one kind of evidence: `project.assets.json` (and the assets
+  of referenced projects, D28), with metadata from the local NuGet package folders. The MSBuild extension describes the
+  package or packages that NuGet reports as the pack output (D2), and `generate` takes `--nupkg` with `--assets`,
+  `--folder` (`*.deps.json`) or `--msi`. Other projects have other evidence (`packages.config` in a vcxproj or an IAR
+  project, vcpkg and conan manifests, SBOMs that dependency packages carry, SBOMs of other tools). Each would otherwise
+  be a special case in the generation engine.
+- **Decision**:
+  1. A **detector** is an extension point of the core library. It turns one kind of evidence into components,
+     dependency edges and provenance in the neutral model (Model subsystem), plus diagnostics. It reads no network and
+     reads package folders only through the trusted, confined reads of D12 and SBM3021. It decides nothing about
+     formats: the writers (D29) are unchanged.
+  2. SbomMark **ships a set of standard detectors** for common formats and keeps a **public plugin interface** for
+     others. The interface is public API, so it is added additively to `PublicAPI.Unshipped.txt` (D15) and its names
+     are fixed with the code. The existing `project.assets.json` logic (restore graph, D20 binding and D28 project
+     references) becomes the first standard detector, with unchanged output.
+  3. The planned standard detectors, in roadmap order:
+     1. **Embedded SBOMs**: the SBOMs in the `_manifest/` folder of dependency packages (SbomMark's CycloneDX and
+        SPDX, and the SPDX 2.2 of `Microsoft.Sbom.Targets`), merged as D32 says.
+     2. **`packages.config`** (vcxproj, IAR and any project type): the file is a flat list, so the edges are rebuilt
+        from the nuspec files in the `packages/` folder.
+     3. **vcxproj with `PackageReference`**: the assets file exists; the detector needs project discovery (finding
+        the project and its assets file).
+     4. **Further ecosystems as needed**: vcpkg and conan first for C and C++, then npm, pip, cargo and others.
+     5. **Bring your own SBOM**: any CycloneDX or SPDX document that another tool produced (for example
+        microsoft/component-detection or CycloneDX Generator) is read by the existing readers (D29) and merged as an
+        evidence source, by the rules of D32 with the document's root matched to the subject. SbomMark does not
+        depend on those tools and does not run them.
+  4. **Selection**: planned names are the MSBuild property `SbomMarkDetectors`, the CLI option `--detector` (repeatable)
+     and `SbomGenerationOptions.Detectors`. By default the standard detectors whose evidence exists run, so a project
+     that has an assets file behaves as today; naming detectors explicitly restricts the set. The SBOM of another tool
+     (item 5) is never discovered: it runs only when its file is named. How the tool and the MSBuild extension load
+     third-party detectors is decided with the plugin interface; standard detectors need no loading.
+  5. **Combining detectors**: components are identified by canonical purl (D27). The same component from several
+     detectors is one component whose data is combined by a fixed precedence per fact (D20): metadata read from the
+     trusted package folder wins over the claims of an SBOM, and the data of a more specific detector wins over that
+     of a less specific one. A value that loses and differs is reported as a diagnostic; nothing is overwritten
+     silently. Edges are the union. Completeness is the weakest of the contributing graphs (D20): a flat list such as
+     `packages.config` rebuilt from nuspec files is Complete only for the edges that the nuspec files name.
+  6. **Provenance**: each component records every detector that produced it, in the property `sbommark:detector`
+     (one value per detector, sorted), mapped like the other `sbommark:` properties (formats design). A component
+     that came out of a merged SBOM also records the source SBOM (D32).
+- **Alternatives considered**:
+  1. Keep one hard-wired restore-graph reader and tell other project types to produce an SBOM elsewhere and use
+     `decorate` or `merge` (a later command). Rejected: vcxproj and IAR projects need dependency capture in the same
+     build step, and a second tool run would be needed for every project.
+  2. Run other tools (component-detection, CycloneDX Generator) and import their results automatically. Rejected: it
+     adds dependencies and a process to every build; reading their documents (item 5) gives the same result without
+     them.
+  3. A plugin interface only, with no standard detectors. Rejected: the common formats should work without extra
+     packages, and the first plugins would be written by DEMA anyway.
+- **Consequences**:
+  - `GenerationEngine` becomes the orchestrator of detectors; the restore graph step (step 3 of the pipeline) moves
+    into the first detector. Classification (D6), licenses, suppliers and payload attribution stay in the engine and
+    work on the combined model.
+  - The public API grows by the plugin interface and the detector selection (D15); the tool and MSBuild extension grow
+    by the selection options.
+  - Each standard detector needs its own requirements, tests and verification when it is built; the order is in the
+    roadmap. The reading of `*.deps.json` (folder and MSI generation, D30) is evidence of the same kind and can move
+    behind the interface when the interface exists; this decision does not require it.
+  - Detectors that run on untrusted files (an SBOM, a manifest) are bound by the confined reads and the trust rules of
+    D12 and D32.
+
+### D32. Merge referenced SBOMs; do not link them
+
+- **Status**: **Approved (owner)** (2026-12-10). Design only. Item 1 of D31 implements it.
+- **Problem**: A dependency package can carry its own SBOM (`_manifest/`), and that SBOM knows what NuGet cannot: the
+  components that the dependency bundles (native binaries, embedded or vendored code, repackaged tools). A BOM-Link or
+  an SPDX `externalDocumentRef` to it would leave that knowledge outside the generated document. External references
+  do not transport well: consumers rarely resolve them, and documents travel alone.
+- **Precedent**: the owner's SpdxTool command `copy-package` (and SpdxModel `Enhance`) copies a package and, with
+  `recursive`, the packages reachable through its relationships from one SPDX document into another. A package that
+  the destination already has (same name and version, not the same SPDX ID) is enhanced, not duplicated: a concrete
+  value fills a missing one (absent, empty or `NOASSERTION`), arrays such as checksums and external references are
+  merged without duplicates, and the ID is reconciled. Relationships are added idempotently, a visited set stops
+  cycles, and files are copied only on request (the copy is marked as not analyzed so that the document does not claim
+  file data it lacks; the file ID list is not merged because the IDs are document-scoped).
+- **Decision**: when a dependency carries an SBOM, SbomMark **merges** the components and relationships of that SBOM
+  into the generated SBOM. It writes no BOM-Link and no `externalDocumentRef`. The rules, analogous to `copy-package`
+  with `recursive` and extended for identity, trust and provenance:
+  1. **Root matching**: the root of the referenced SBOM (CycloneDX `metadata.component`; the target of the SPDX
+     DESCRIBES relationship) is matched to the dependency component by canonical purl (D27), else by package id and
+     normalized version (the `copy-package` key is name and version). No match, or several roots, gives a warning
+     diagnostic and the SBOM is not merged. Where the SBOM lists file hashes, they are checked against the files of the
+     dependency in the trusted package folder (the check that `verify` does); a mismatch is the same warning. The
+     package hash itself cannot be inside the package's own SBOM (D19, D30), so it is checked only for a sidecar that
+     carries it.
+  2. **Structure**: the components of the referenced SBOM are added beneath the matched dependency (CONTAINS or
+     `dependsOn`, as the source says), with their relationships; they enter the model, so each writer places them
+     like any other component (D14). Cycles are guarded by a visited set. File entries of the referenced SBOM are not
+     merged: they describe the dependency's payload, not ours (the `files` flag of `copy-package` is off).
+  3. **Duplicates**: components are unified by canonical purl (D27), the way `copy-package` unifies by name and
+     version. A dependency that the restore graph found and the referenced SBOM lists again is one component with the
+     union of the edges. The `bom-ref` and SPDXID are those of our document (D27, D28: derived from the purl), never
+     the ones of the source document, because they are document-scoped.
+  4. **Conflicts**: the rule has two cases, with the reason.
+     - A component that the generator also knows from its own evidence (the dependency itself, anything found by the
+       restore graph): the generator's data stays and gaps are filled from the referenced SBOM, as `Enhance` fills
+       missing fields, because that data comes from the package folders that this build actually restored. A different
+       concrete value, for example another declared license, is kept as an information diagnostic and as the property
+       `sbommark:conflict` of the component, with the value from the SBOM.
+     - A component that only the referenced SBOM lists (the dependency's bundled parts): the data of the referenced
+       SBOM is authoritative for that subtree, including declared licenses, suppliers and hashes, because the
+       dependency's author built that package and nothing else in this build describes those parts.
+     - The concluded license of a referenced SBOM is not copied (D23: a conclusion is not set for third-party
+       components from another document); the declared license is. Scope follows the flow to consumers (D6): the
+       components that the referenced SBOM marks as shipped (Runtime) are merged; its build-only and development-only
+       components do not flow to a consumer of the dependency and are left out, counted in one information diagnostic.
+     - Completeness comes from the referenced SBOM's own claim (D20); a missing claim is Unknown.
+  5. **Provenance**: each merged component records the source SBOM: the property `sbommark:sourceSbom` (the purl of the
+     dependency whose SBOM it came from, plus the format and the creation time of the document), written like every
+     other component property: a CycloneDX `properties` entry, and in SPDX a `name=value` line of the package `comment`
+     (`sbommark:sourceSbom={value}`, formats design). It
+     also records the detector `embedded-sbom` (D31). A component that exists in both the generator's evidence and the
+     SBOM records both sources.
+  6. **Trust**: SBOMs are merged only from packages in the trusted package folders (D12, SBM3021), read through the
+     confined reads, with a size limit and no external resolution. A malformed, unsupported or mismatched SBOM (no
+     matching root, hash mismatch) gives a warning diagnostic, and generation falls back to the detector data, as if
+     the dependency carried no SBOM. Signatures on a referenced SBOM are not verified (D26) and not carried over. For
+     bring-your-own SBOMs (D31, item 5) the trust is the explicit naming of the file.
+  7. **Depth**: recursive by nature. A referenced SBOM already holds the transitive closure of its dependency, so one
+     merge per dependency is enough and the merge does not open the SBOMs of the components inside it. A package that
+     the restore graph also lists as a dependency is merged on its own, as a dependency. A package merges at most
+     once per generation.
+- **Alternatives considered**:
+  1. Link with BOM-Link and `externalDocumentRef` (the optional cross-links of D28). Rejected: consumers rarely resolve
+     them and documents travel alone; the SPDX form also needs the checksum of the other document.
+  2. Merge only when the dependency is not otherwise described. Rejected: the dependency is always described by the
+     restore graph, and the value of the merge is the bundled parts that NuGet cannot see.
+  3. Let the referenced SBOM win everywhere. Rejected: an SBOM is a claim; the restored package folder is evidence
+     that this build used, and SBOMs from other tools have no standing to override it.
+- **Consequences**:
+  - The generated SBOM is larger and self-contained; the siblings and the dependencies need no other document to be
+    understood. The report and notices (D25) see the merged components without change.
+  - The merge needs a Model operation that adds a sub-graph under a component with identity unification, tested on
+    both formats, and the readers of D29 (CycloneDX 1.4 to 1.7, SPDX 2.2 and 2.3).
+  - D28 changes: its optional cross-links are replaced by the merge (see the update in D28). Siblings built in the same
+    run are not merged: their SBOMs do not exist yet and the build order stays free; they follow the project
+    reference rules of D28.
+  - Property names (`sbommark:detector`, `sbommark:sourceSbom`, `sbommark:conflict`) and the diagnostic codes are fixed
+    with the implementation (D13).
 
 ## Review Disposition
 
