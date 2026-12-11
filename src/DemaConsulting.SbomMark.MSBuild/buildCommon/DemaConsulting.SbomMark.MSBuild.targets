@@ -139,6 +139,7 @@
                            IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            PublishedProjects="$(SbomMarkPublishedProjects)"
+                           Detectors="$(SbomMarkDetectors)"
                            PackageFolders="$(NuGetPackageFolders);$(NuGetPackageRoot)"
                            TrustAssetsPackageFolders="$(SbomMarkTrustAssetsPackageFolders)"
                            AssemblyName="$(AssemblyName)"

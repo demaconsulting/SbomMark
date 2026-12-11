@@ -326,7 +326,7 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal)
                     {
                         "--nupkg", "--assets", "--kind", "--supplier", "--author", "--author-url", "--author-email",
-                        "--manufacturer-url", "--published-project", "--package-folder", "--assembly-name", "--format", "--output", "--timestamp",
+                        "--manufacturer-url", "--published-project", "--detector", "--package-folder", "--assembly-name", "--format", "--output", "--timestamp",
                         "--deterministic-timestamp", "--namespace-base", "--build-dependencies", "--decoration",
                         "--variable", "--conformance", "--expected-name", "--expected-version", "--report-file", "--notices-file",
                         "--report-group", "--report-dependencies", "--notices-depth",

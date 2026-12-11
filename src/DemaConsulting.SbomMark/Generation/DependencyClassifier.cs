@@ -94,6 +94,11 @@ internal sealed class DependencyNode
     public SortedSet<string> Frameworks { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    ///     Gets the names of the detectors that found the node.
+    /// </summary>
+    public SortedSet<string> Detectors { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     ///     Gets the keys of the nodes that this node depends on.
     /// </summary>
     public SortedSet<string> Children { get; } = new(StringComparer.Ordinal);

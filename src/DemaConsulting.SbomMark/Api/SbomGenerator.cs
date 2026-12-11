@@ -98,7 +98,7 @@ public static class SbomGenerator
     /// <exception cref="ArgumentException">Thrown when <see cref="SbomGenerationOptions.SubjectKind"/> is not known.</exception>
     /// <exception cref="SbomException">
     ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
-    ///     SBM3011 or SBM3012, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, SBM7306 for an unknown
+    ///     SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or fails, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, SBM7306 for an unknown
     ///     conformance profile, or SBM9001 on an internal error.
     /// </exception>
     public static SbomGenerationResult Generate(SbomGenerationOptions options)
@@ -106,9 +106,15 @@ public static class SbomGenerator
         ArgumentNullException.ThrowIfNull(options);
         try
         {
-            var (model, diagnostics) = string.IsNullOrWhiteSpace(options.PayloadDirectory)
-                ? GenerationEngine.Run(options)
-                : FolderEngine.Run(options);
+            var folder = !string.IsNullOrWhiteSpace(options.PayloadDirectory);
+            var (model, diagnostics) = folder
+                ? FolderEngine.Run(options)
+                : GenerationEngine.Run(options);
+            if (folder && (options.Detectors.Count > 0 || options.DetectorPlugins.Count > 0))
+            {
+                // Detectors describe packages; a folder takes its components from its *.deps.json files
+                diagnostics = [.. diagnostics, DiagnosticCatalog.Create("SBM3028", "the detector selection was ignored", null)];
+            }
             if (options.Decoration is { } decoration)
             {
                 // Step 11 of the pipeline: decorate before the document canonicalizes the model

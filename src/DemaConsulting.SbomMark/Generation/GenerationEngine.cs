@@ -119,7 +119,8 @@ internal sealed class GenerationEngine
     private void Execute()
     {
         var kind = ParseKind(_options.SubjectKind);
-        var timestamp = ValidateInputs();
+        var detectors = DetectorSelection.Select(_options, _diagnostics);
+        var timestamp = ValidateInputs(detectors.Any(d => d is AssetsDetector));
         ThrowIfErrors();
 
         // Payload
@@ -128,9 +129,10 @@ internal sealed class GenerationEngine
         var nuspec = _payload.Nuspec!;
         CrossCheckIdentity(nuspec);
 
-        // Restore graph and package metadata
-        var assets = ReadAssets();
+        // Detectors: the restore graph and package metadata, and the evidence of the plugins (decision D31)
+        var state = RunDetectors(detectors, nuspec);
         ThrowIfErrors();
+        var assets = state.FirstAssets;
         var declaredIds = new HashSet<string>(nuspec.Dependencies.Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
         var unmatched = CrossCheckNuspec(nuspec);
         DependencyClassifier.Classify(
@@ -158,6 +160,14 @@ internal sealed class GenerationEngine
         var unmatchedComponents = unmatched.Select(CreateUnmatchedComponent).ToList();
         AddRelationships(unmatchedComponents);
         AttributeBinaries();
+
+        // The components of the plugins join the model; the components of the standard detectors win (decision D31)
+        DetectorCombiner.Combine(
+            _model,
+            _subject,
+            state.Detections,
+            _diagnostics,
+            (from, to) => AddEdge(from, RelationshipKind.DependsOn, DependencyScope.Runtime, to));
         _model.ArtifactType = ArtifactType.Nupkg;
         _model.NamespaceBase = Clean(_options.NamespaceBase);
         _model.RandomIdentity = _options.RandomIdentity;
@@ -211,10 +221,52 @@ internal sealed class GenerationEngine
     }
 
     /// <summary>
+    ///     Runs the detectors in order and returns the state that they filled.
+    /// </summary>
+    /// <param name="detectors">The detectors of the run.</param>
+    /// <param name="nuspec">The nuspec of the package.</param>
+    /// <returns>The state with the restore graph and the detections of the plugins.</returns>
+    private DetectionState RunDetectors(IReadOnlyList<IDetector> detectors, NuspecInfo nuspec)
+    {
+        // The assemblies of the packaged project are its own: the package id, and the names that the build reports
+        // (a custom AssemblyName)
+        _ownNames.Add(nuspec.Id);
+        foreach (var assemblyName in _options.AssemblyNames.Select(Clean).OfType<string>())
+        {
+            _ownNames.Add(assemblyName);
+        }
+
+        var state = new DetectionState(
+            _options,
+            _diagnostics,
+            _access,
+            _nodes,
+            _ownNames,
+            nuspec.Id,
+            NuGetVersion.Normalize(nuspec.Version),
+            SubjectPackageUrl(nuspec).ToString());
+        foreach (var detector in detectors)
+        {
+            detector.Detect(state);
+        }
+
+        return state;
+    }
+
+    /// <summary>
+    ///     Gets the package URL of the subject.
+    /// </summary>
+    /// <param name="nuspec">The nuspec of the package.</param>
+    /// <returns>The canonical package URL.</returns>
+    private static PackageUrl SubjectPackageUrl(NuspecInfo nuspec) =>
+        PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(nuspec.Id) + "@" + Uri.EscapeDataString(NuGetVersion.Normalize(nuspec.Version)));
+
+    /// <summary>
     ///     Validates the inputs that do not need a file, and resolves the timestamp.
     /// </summary>
+    /// <param name="restoreGraph">True when the restore graph detector runs, which needs a bound assets file.</param>
     /// <returns>The timestamp of the SBOM.</returns>
-    private DateTimeOffset ValidateInputs()
+    private DateTimeOffset ValidateInputs(bool restoreGraph)
     {
         if (string.IsNullOrWhiteSpace(_options.PackagePath) || !File.Exists(_options.PackagePath))
         {
@@ -226,14 +278,17 @@ internal sealed class GenerationEngine
             _diagnostics.Add("SBM3011", _options.NamespaceBase);
         }
 
-        if (_options.Assets.Count == 0)
+        if (restoreGraph && _options.Assets.Count == 0)
         {
             _diagnostics.Add("SBM3001", "no assets file is bound");
         }
 
-        foreach (var binding in _options.Assets.Where(b => b.TargetFrameworks.Count == 0))
+        if (restoreGraph)
         {
-            _diagnostics.Add("SBM3002", binding.Path + " (no target framework)");
+            foreach (var binding in _options.Assets.Where(b => b.TargetFrameworks.Count == 0))
+            {
+                _diagnostics.Add("SBM3002", binding.Path + " (no target framework)");
+            }
         }
 
         return ResolveTimestamp(_options, _diagnostics);
@@ -351,157 +406,6 @@ internal sealed class GenerationEngine
     }
 
     /// <summary>
-    ///     Reads the bound assets files and builds the union graph over the bindings.
-    /// </summary>
-    /// <returns>The first assets file, for the project name.</returns>
-    private AssetsFile? ReadAssets()
-    {
-        AssetsFile? first = null;
-        var subjectId = _payload.Nuspec!.Id;
-        _ownNames.Add(subjectId);
-
-        // The assembly names that the build reports for the packaged project (a custom AssemblyName) are its own
-        foreach (var assemblyName in _options.AssemblyNames.Select(Clean).OfType<string>())
-        {
-            _ownNames.Add(assemblyName);
-        }
-
-        var trusted = PackageFolderTrust.TrustedFolders(_options.PackageFolders);
-        var reportedFolders = new HashSet<string>(PackageFolderTrust.PathComparer);
-        foreach (var binding in _options.Assets.Where(b => b.TargetFrameworks.Count > 0))
-        {
-            var file = AssetsFile.Read(binding.Path, _diagnostics);
-            if (file == null)
-            {
-                continue;
-            }
-
-            first ??= file;
-            if (file.ProjectName is { Length: > 0 } projectName)
-            {
-                _ownNames.Add(projectName);
-            }
-
-            // Only the package folders of the NuGet configuration are read; the others of the file are refused (SBM3021)
-            var folders = PackageFolderTrust.Select(
-                file.PackageFolders,
-                trusted,
-                _options.TrustAssetsPackageFolders,
-                reportedFolders,
-                _diagnostics);
-
-            foreach (var framework in binding.TargetFrameworks)
-            {
-                var target = file.FindTarget(framework, binding.RuntimeIdentifier);
-                if (target == null)
-                {
-                    _diagnostics.Add("SBM3002", binding.Path + " (no target " + framework +
-                                                (string.IsNullOrEmpty(binding.RuntimeIdentifier) ? string.Empty : "/" + binding.RuntimeIdentifier) + ")");
-                    continue;
-                }
-
-                Ingest(file, folders, framework, target, subjectId);
-            }
-        }
-
-        return first;
-    }
-
-    /// <summary>
-    ///     Adds one bound target to the graph.
-    /// </summary>
-    /// <param name="file">The assets file.</param>
-    /// <param name="packageFolders">The package folders of the file that may be read.</param>
-    /// <param name="framework">The target framework.</param>
-    /// <param name="entries">The entries of the target.</param>
-    /// <param name="subjectId">The package id of the subject, whose own entry is skipped.</param>
-    private void Ingest(AssetsFile file, IReadOnlyList<string> packageFolders, string framework, IReadOnlyList<AssetsTargetEntry> entries, string subjectId)
-    {
-        var usable = entries.Where(e => !string.Equals(e.Name, subjectId, StringComparison.OrdinalIgnoreCase)).ToList();
-        var byName = new Dictionary<string, AssetsTargetEntry>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in usable)
-        {
-            byName.TryAdd(entry.Name, entry);
-        }
-
-        var referenced = new HashSet<string>(usable.SelectMany(e => e.Dependencies.Keys), StringComparer.OrdinalIgnoreCase);
-        var directPackages = file.DirectPackages(framework);
-        var directProjects = file.DirectProjects(framework);
-        var noDirectInfo = directPackages.Count == 0 && directProjects.Count == 0;
-
-        foreach (var entry in usable)
-        {
-            var key = NodeKey(entry.Name, entry.Version);
-            if (!_nodes.TryGetValue(key, out var node))
-            {
-                var library = file.Libraries.TryGetValue(entry.Name + "/" + entry.Version, out var found)
-                    ? found
-                    : new AssetsLibrary(entry.Name, entry.Version, entry.IsProject, null, null, []);
-                node = new DependencyNode
-                {
-                    Key = key,
-                    Id = entry.Name,
-                    Version = NuGetVersion.Normalize(entry.Version),
-                    Library = library,
-                };
-                if (!entry.IsProject)
-                {
-                    node.Metadata = PackageMetadataResolver.Resolve(packageFolders, library, _access);
-                    if (node.Metadata == null)
-                    {
-                        _diagnostics.Add("SBM3003", entry.Name);
-                    }
-                }
-
-                _nodes[key] = node;
-            }
-
-            node.CompilesContent |= entry.CompilesContent;
-            node.Frameworks.Add(framework);
-            foreach (var assembly in entry.AssemblyFiles)
-            {
-                var assemblyFile = assembly.Substring(assembly.LastIndexOfAny(['/', '\\']) + 1);
-                node.AssemblyNames.Add(assemblyFile);
-
-                // A bundled project reference names its real output assemblies in its restore entry, so a custom
-                // AssemblyName of the referenced project is its own binary too
-                if (entry.IsProject)
-                {
-                    _ownNames.Add(Path.GetFileNameWithoutExtension(assemblyFile));
-                }
-            }
-
-            if (entry.IsProject)
-            {
-                _ownNames.Add(entry.Name);
-            }
-
-            foreach (var child in entry.Dependencies.Keys
-                         .Select(dependencyId => byName.TryGetValue(dependencyId, out var found) ? found : null)
-                         .OfType<AssetsTargetEntry>())
-            {
-                node.Children.Add(NodeKey(child.Name, child.Version));
-            }
-
-            // The packaged project references a package directly when its framework lists it, and a project when its
-            // restore data does or when nothing else depends on it
-            var isRoot = !referenced.Contains(entry.Name);
-            node.Direct |= entry.IsProject
-                ? directProjects.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || isRoot
-                : directPackages.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || (noDirectInfo && isRoot);
-        }
-    }
-
-    /// <summary>
-    ///     Gets the key of a graph node.
-    /// </summary>
-    /// <param name="id">The id.</param>
-    /// <param name="version">The version text.</param>
-    /// <returns>The lowercase id and normalized version.</returns>
-    private static string NodeKey(string id, string version) =>
-        id.ToLowerInvariant() + "/" + NuGetVersion.Normalize(version).ToLowerInvariant();
-
-    /// <summary>
     ///     Compares the nuspec dependencies with the restore graph (SBM3014).
     /// </summary>
     /// <param name="nuspec">The nuspec of the package.</param>
@@ -540,7 +444,7 @@ internal sealed class GenerationEngine
     private Component CreateSubject(NuspecInfo nuspec, ComponentKind kind, AssetsFile? assets)
     {
         var version = NuGetVersion.Normalize(nuspec.Version);
-        var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(nuspec.Id) + "@" + Uri.EscapeDataString(version));
+        var purl = SubjectPackageUrl(nuspec);
         var supplierName = Clean(_options.Supplier) ?? nuspec.Authors;
         var url = Clean(_options.ManufacturerUrl) ?? nuspec.ProjectUrl ?? nuspec.RepositoryUrl;
 
@@ -636,6 +540,12 @@ internal sealed class GenerationEngine
         if (node.Frameworks.Count > 0)
         {
             component.Properties[GenerationProperties.TargetFrameworks] = string.Join(",", node.Frameworks);
+        }
+
+        // The provenance (decision D31): every detector that found the node
+        if (node.Detectors.Count > 0)
+        {
+            component.Properties[GenerationProperties.Detector] = string.Join(",", node.Detectors);
         }
 
         _model.Components[component.Key] = component;

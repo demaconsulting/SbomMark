@@ -169,3 +169,46 @@ DemaConsulting.SbomMark.SbomInstallerEvidence.None = 0 -> DemaConsulting.SbomMar
 DemaConsulting.SbomMark.SbomInstallerEvidence.PayloadFolder = 2 -> DemaConsulting.SbomMark.SbomInstallerEvidence
 DemaConsulting.SbomMark.SbomGenerationOptions.InstallerEvidence.get -> DemaConsulting.SbomMark.SbomInstallerEvidence
 DemaConsulting.SbomMark.SbomGenerationOptions.InstallerEvidence.init -> void
+DemaConsulting.SbomMark.ISbomDetector
+DemaConsulting.SbomMark.ISbomDetector.Detect(DemaConsulting.SbomMark.SbomDetectionContext! context) -> DemaConsulting.SbomMark.SbomDetection!
+DemaConsulting.SbomMark.ISbomDetector.Name.get -> string!
+DemaConsulting.SbomMark.SbomDetectedComponent
+DemaConsulting.SbomMark.SbomDetectedComponent.DependsOn.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomDetectedComponent.DependsOn.init -> void
+DemaConsulting.SbomMark.SbomDetectedComponent.Description.get -> string?
+DemaConsulting.SbomMark.SbomDetectedComponent.Description.init -> void
+DemaConsulting.SbomMark.SbomDetectedComponent.Direct.get -> bool
+DemaConsulting.SbomMark.SbomDetectedComponent.Direct.init -> void
+DemaConsulting.SbomMark.SbomDetectedComponent.Homepage.get -> string?
+DemaConsulting.SbomMark.SbomDetectedComponent.Homepage.init -> void
+DemaConsulting.SbomMark.SbomDetectedComponent.License.get -> string?
+DemaConsulting.SbomMark.SbomDetectedComponent.License.init -> void
+DemaConsulting.SbomMark.SbomDetectedComponent.Name.get -> string?
+DemaConsulting.SbomMark.SbomDetectedComponent.Name.init -> void
+DemaConsulting.SbomMark.SbomDetectedComponent.Purl.get -> string!
+DemaConsulting.SbomMark.SbomDetectedComponent.Purl.init -> void
+DemaConsulting.SbomMark.SbomDetectedComponent.SbomDetectedComponent() -> void
+DemaConsulting.SbomMark.SbomDetectedComponent.Supplier.get -> string?
+DemaConsulting.SbomMark.SbomDetectedComponent.Supplier.init -> void
+DemaConsulting.SbomMark.SbomDetectedComponent.Version.get -> string?
+DemaConsulting.SbomMark.SbomDetectedComponent.Version.init -> void
+DemaConsulting.SbomMark.SbomDetection
+DemaConsulting.SbomMark.SbomDetection.Components.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDetectedComponent!>!
+DemaConsulting.SbomMark.SbomDetection.Components.init -> void
+DemaConsulting.SbomMark.SbomDetection.SbomDetection() -> void
+DemaConsulting.SbomMark.SbomDetection.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomDetection.Warnings.init -> void
+DemaConsulting.SbomMark.SbomDetectionContext
+DemaConsulting.SbomMark.SbomDetectionContext.Options.get -> DemaConsulting.SbomMark.SbomGenerationOptions!
+DemaConsulting.SbomMark.SbomDetectionContext.Options.init -> void
+DemaConsulting.SbomMark.SbomDetectionContext.SbomDetectionContext() -> void
+DemaConsulting.SbomMark.SbomDetectionContext.SubjectName.get -> string!
+DemaConsulting.SbomMark.SbomDetectionContext.SubjectName.init -> void
+DemaConsulting.SbomMark.SbomDetectionContext.SubjectPurl.get -> string!
+DemaConsulting.SbomMark.SbomDetectionContext.SubjectPurl.init -> void
+DemaConsulting.SbomMark.SbomDetectionContext.SubjectVersion.get -> string!
+DemaConsulting.SbomMark.SbomDetectionContext.SubjectVersion.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.DetectorPlugins.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.ISbomDetector!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.DetectorPlugins.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.Detectors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.Detectors.init -> void

@@ -333,4 +333,67 @@ public class GenerateCommandTests
         Assert.Equal(1, exitCode);
         Assert.Matches(@"error SBM\d{4}:", log);
     }
+
+    /// <summary>
+    ///     Test that --detector project-assets, the standard detector, writes the same files as the default, and that
+    ///     the option repeats.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_DetectorStandard_SameFilesAsDefault()
+    {
+        // Arrange: the fixture package
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var defaults = folder.Combine("defaults");
+        var named = folder.Combine("named");
+
+        // Act: generate without the option, and with the standard detector named twice
+        CommandRunner.Run(GenerateCommand.Run, folder, out _, fixture.GenerateArguments(defaults));
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, fixture.GenerateArguments(named, "--detector", "project-assets", "--detector", "PROJECT-ASSETS"));
+
+        // Assert: both formats are byte-identical
+        Assert.Equal(0, exitCode);
+        foreach (var name in new[] { ".cdx.json", ".spdx.json" }.Select(extension => GenerationFixture.BaseName + extension))
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Join(defaults, name)), File.ReadAllBytes(Path.Join(named, name)));
+        }
+    }
+
+    /// <summary>
+    ///     Test that a --detector name that no standard detector has reports SBM3024 and writes nothing, because the
+    ///     tool loads no other detector.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_DetectorUnknown_ReportsSbm3024AndWritesNothing()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run, folder, out var log, fixture.GenerateArguments(output, "--detector", "vendor-list"));
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error SBM3024:", log);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that --detector is an argument error for a folder, which has no detectors.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_DetectorWithFolder_ThrowsArgumentException()
+    {
+        // Arrange and act
+        using var folder = new TestFolder();
+        var exception = Assert.Throws<ArgumentException>(() => CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, "generate", "--folder", folder.Path, "--subject-name", "App", "--subject-version", "1.0.0", "--detector", "project-assets"));
+
+        // Assert
+        Assert.Equal("--detector applies only with --nupkg", exception.Message);
+    }
 }

@@ -1,0 +1,182 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     The standard detector <c>project-assets</c> (decision D31): the restore graph of the bound
+///     <c>project.assets.json</c> files with the project references of the packaged project (decisions D20 and D28).
+/// </summary>
+/// <remarks>
+///     It builds the graph nodes with the package metadata of the trusted package folders; the engine classifies them
+///     (decision D6) and turns them into components. Every node records this detector as its provenance. Stateless.
+/// </remarks>
+internal sealed class AssetsDetector : IDetector
+{
+    /// <inheritdoc />
+    public string Name => GenerationProperties.ProjectAssetsDetector;
+
+    /// <inheritdoc />
+    public void Detect(DetectionState state)
+    {
+        var options = state.Options;
+        var diagnostics = state.Diagnostics;
+        var subjectId = state.SubjectId;
+        var trusted = PackageFolderTrust.TrustedFolders(options.PackageFolders);
+        var reportedFolders = new HashSet<string>(PackageFolderTrust.PathComparer);
+        foreach (var binding in options.Assets.Where(b => b.TargetFrameworks.Count > 0))
+        {
+            var file = AssetsFile.Read(binding.Path, diagnostics);
+            if (file == null)
+            {
+                continue;
+            }
+
+            state.FirstAssets ??= file;
+            if (file.ProjectName is { Length: > 0 } projectName)
+            {
+                state.OwnNames.Add(projectName);
+            }
+
+            // Only the package folders of the NuGet configuration are read; the others of the file are refused (SBM3021)
+            var folders = PackageFolderTrust.Select(
+                file.PackageFolders,
+                trusted,
+                options.TrustAssetsPackageFolders,
+                reportedFolders,
+                diagnostics);
+
+            foreach (var framework in binding.TargetFrameworks)
+            {
+                var target = file.FindTarget(framework, binding.RuntimeIdentifier);
+                if (target == null)
+                {
+                    diagnostics.Add("SBM3002", binding.Path + " (no target " + framework +
+                                               (string.IsNullOrEmpty(binding.RuntimeIdentifier) ? string.Empty : "/" + binding.RuntimeIdentifier) + ")");
+                    continue;
+                }
+
+                Ingest(state, file, folders, framework, target, subjectId);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Adds one bound target to the graph.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="file">The assets file.</param>
+    /// <param name="packageFolders">The package folders of the file that may be read.</param>
+    /// <param name="framework">The target framework.</param>
+    /// <param name="entries">The entries of the target.</param>
+    /// <param name="subjectId">The package id of the subject, whose own entry is skipped.</param>
+    private void Ingest(
+        DetectionState state,
+        AssetsFile file,
+        IReadOnlyList<string> packageFolders,
+        string framework,
+        IReadOnlyList<AssetsTargetEntry> entries,
+        string subjectId)
+    {
+        var usable = entries.Where(e => !string.Equals(e.Name, subjectId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var byName = new Dictionary<string, AssetsTargetEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in usable)
+        {
+            byName.TryAdd(entry.Name, entry);
+        }
+
+        var referenced = new HashSet<string>(usable.SelectMany(e => e.Dependencies.Keys), StringComparer.OrdinalIgnoreCase);
+        var directPackages = file.DirectPackages(framework);
+        var directProjects = file.DirectProjects(framework);
+        var noDirectInfo = directPackages.Count == 0 && directProjects.Count == 0;
+
+        foreach (var entry in usable)
+        {
+            var key = NodeKey(entry.Name, entry.Version);
+            if (!state.Nodes.TryGetValue(key, out var node))
+            {
+                var library = file.Libraries.TryGetValue(entry.Name + "/" + entry.Version, out var found)
+                    ? found
+                    : new AssetsLibrary(entry.Name, entry.Version, entry.IsProject, null, null, []);
+                node = new DependencyNode
+                {
+                    Key = key,
+                    Id = entry.Name,
+                    Version = NuGetVersion.Normalize(entry.Version),
+                    Library = library,
+                };
+                if (!entry.IsProject)
+                {
+                    node.Metadata = PackageMetadataResolver.Resolve(packageFolders, library, state.Access);
+                    if (node.Metadata == null)
+                    {
+                        state.Diagnostics.Add("SBM3003", entry.Name);
+                    }
+                }
+
+                state.Nodes[key] = node;
+            }
+
+            node.Detectors.Add(Name);
+            node.CompilesContent |= entry.CompilesContent;
+            node.Frameworks.Add(framework);
+            foreach (var assembly in entry.AssemblyFiles)
+            {
+                var assemblyFile = assembly.Substring(assembly.LastIndexOfAny(['/', '\\']) + 1);
+                node.AssemblyNames.Add(assemblyFile);
+
+                // A bundled project reference names its real output assemblies in its restore entry, so a custom
+                // AssemblyName of the referenced project is its own binary too
+                if (entry.IsProject)
+                {
+                    state.OwnNames.Add(Path.GetFileNameWithoutExtension(assemblyFile));
+                }
+            }
+
+            if (entry.IsProject)
+            {
+                state.OwnNames.Add(entry.Name);
+            }
+
+            foreach (var child in entry.Dependencies.Keys
+                         .Select(dependencyId => byName.TryGetValue(dependencyId, out var found) ? found : null)
+                         .OfType<AssetsTargetEntry>())
+            {
+                node.Children.Add(NodeKey(child.Name, child.Version));
+            }
+
+            // The packaged project references a package directly when its framework lists it, and a project when its
+            // restore data does or when nothing else depends on it
+            var isRoot = !referenced.Contains(entry.Name);
+            node.Direct |= entry.IsProject
+                ? directProjects.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || isRoot
+                : directPackages.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || (noDirectInfo && isRoot);
+        }
+    }
+
+    /// <summary>
+    ///     Gets the key of a graph node.
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="version">The version text.</param>
+    /// <returns>The lowercase id and normalized version.</returns>
+    private static string NodeKey(string id, string version) =>
+        id.ToLowerInvariant() + "/" + NuGetVersion.Normalize(version).ToLowerInvariant();
+}

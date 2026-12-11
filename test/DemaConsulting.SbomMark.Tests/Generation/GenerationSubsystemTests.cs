@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text;
 using DemaConsulting.SbomMark.Model;
 using static DemaConsulting.SbomMark.Tests.Generation.GenerationScenarios;
 
@@ -891,5 +892,219 @@ public class GenerationSubsystemTests
         Assert.Equal(LicenseProvenance.FirstParty, SubjectOf(defaults).ConcludedProvenance);
         Assert.Equal("MIT", SubjectOf(defaults).ConcludedLicense.ToString());
         Assert.Empty(defaults.Validate());
+    }
+
+    /// <summary>
+    ///     Proves that the explicit selection of the standard detector gives the same bytes as the default, in both
+    ///     formats, so that naming a detector changes nothing for a project that has an assets file.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_DetectorSelection_ExplicitStandardDetector_SameBytesAsDefault()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var explicitOptions = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [Path.Join(Path.GetDirectoryName(Path.GetFullPath(assets))!, "packages")],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            Detectors = ["Project-Assets"],
+        };
+
+        // Act
+        var byDefault = SbomGenerator.Generate(Options(package, assets)).Document;
+        var named = SbomGenerator.Generate(explicitOptions).Document;
+
+        // Assert
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            Assert.Equal(Corpus.TestSupport.Save(byDefault, format).Bytes, Corpus.TestSupport.Save(named, format).Bytes);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a plugin detector adds its components and edges to the SBOM beside the standard detector,
+    ///     records itself as the provenance and is given the identity of the package.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance()
+    {
+        // Arrange: a plugin that lists a native library and a dependency of it
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var plugin = ScriptedDetector.Returning(
+            "native-list",
+            new SbomDetectedComponent { Purl = "pkg:generic/zlib@1.3.1", License = "Zlib", DependsOn = ["pkg:generic/helper@2.0"] },
+            new SbomDetectedComponent { Purl = "pkg:generic/helper@2.0", Direct = false });
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            DetectorPlugins = [plugin],
+        };
+
+        // Act
+        var result = SbomGenerator.Generate(options);
+        var model = ModelOf(result);
+
+        // Assert: the plugin was called once with the package identity
+        var context = Assert.Single(plugin.Contexts);
+        Assert.Same(options, context.Options);
+        Assert.Equal("Fixture.Lib", context.SubjectName);
+        Assert.Equal("1.0.0", context.SubjectVersion);
+        Assert.Equal("pkg:nuget/Fixture.Lib@1.0.0", context.SubjectPurl);
+
+        // Assert: the new components, their edges and their provenance; the standard components keep theirs
+        var zlib = Find(model, "zlib");
+        Assert.Equal("native-list", zlib.Properties["sbommark:detector"]);
+        Assert.Equal("Zlib", zlib.DeclaredLicense.ToString());
+        Assert.Equal("project-assets", Find(model, "Declared.Pkg").Properties["sbommark:detector"]);
+        var subject = SubjectOf(model);
+        Assert.Contains(model.Relationships, r => r.From == subject.Key && r.To == zlib.Key && r.Kind == RelationshipKind.DependsOn);
+        Assert.Contains(model.Relationships, r => r.From == zlib.Key && r.To == Find(model, "helper").Key);
+        Assert.DoesNotContain(model.Relationships, r => r.From == subject.Key && r.To == Find(model, "helper").Key);
+
+        // Assert: the public view shows the dependency, and both formats are written with the provenance
+        Assert.Contains(result.Document.Subject!.DependsOn, d => d.Name == "zlib");
+        Assert.Contains("sbommark:detector=native-list", Encoding.UTF8.GetString(Corpus.TestSupport.Save(result.Document, SbomFormat.Spdx).Bytes), StringComparison.Ordinal);
+        Assert.Empty(model.Validate());
+    }
+
+    /// <summary>
+    ///     Proves that a plugin that reports a package that the restore graph also found makes one component, which
+    ///     keeps the trusted data, records both detectors, and reports the differing license as information.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Plugin_SamePackageAsRestoreGraph_OneComponentWithBothDetectors()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var plugin = ScriptedDetector.Returning(
+            "vendor-list",
+            new SbomDetectedComponent { Purl = "pkg:nuget/declared.pkg@1.0.0", License = "MIT", Description = "Listed by the vendor" });
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            DetectorPlugins = [plugin],
+        };
+
+        // Act
+        var result = SbomGenerator.Generate(options);
+        var model = ModelOf(result);
+
+        // Assert
+        var component = Find(model, "Declared.Pkg");
+        Assert.Equal("Apache-2.0", component.DeclaredLicense.ToString());
+        Assert.Equal("Listed by the vendor", component.Description);
+        Assert.Equal("project-assets,vendor-list", component.Properties["sbommark:detector"]);
+        var info = Assert.Single(result.Diagnostics, d => d.Code == "SBM3027");
+        Assert.Equal(SbomSeverity.Info, info.Severity);
+        Assert.Contains("'Apache-2.0' is kept, 'MIT'", info.Message, StringComparison.Ordinal);
+        Assert.Equal(1, model.Components.Values.Count(c => c.Name == "Declared.Pkg"));
+    }
+
+    /// <summary>
+    ///     Proves that naming only a plugin leaves the restore graph out: no assets file is needed, and the nuspec
+    ///     dependencies that nothing satisfies stay unknown.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Plugin_OnlyPluginSelected_NoAssetsNeeded()
+    {
+        // Arrange: a package, no assets file, and only the plugin selected
+        using var fixture = new PackageFixture();
+        var (package, _) = DeclaredDependencies(fixture);
+        var plugin = ScriptedDetector.Returning("only-me", new SbomDetectedComponent { Purl = "pkg:generic/lib@1.0" });
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            Timestamp = Timestamp,
+            Detectors = ["only-me"],
+            DetectorPlugins = [plugin],
+        };
+
+        // Act
+        var result = SbomGenerator.Generate(options);
+        var model = ModelOf(result);
+
+        // Assert: the plugin component and the unmatched nuspec dependency are there, the restore graph is not
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3001");
+        Assert.Equal("only-me", Find(model, "lib").Properties["sbommark:detector"]);
+        Assert.Equal(Completeness.Unknown, Find(model, "Declared.Pkg").DependencyCompleteness);
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "Analyzer.Pkg");
+    }
+
+    /// <summary>
+    ///     Proves that a detector name that no detector has is the error SBM3024, a failing plugin is the error
+    ///     SBM3026, and a warning of a plugin is the warning SBM3025.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        SbomGenerationOptions With(IReadOnlyList<string> names, params ISbomDetector[] plugins) => new()
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            Detectors = names,
+            DetectorPlugins = plugins,
+        };
+        var failing = new ScriptedDetector("failing", _ => throw new InvalidOperationException("boom"));
+        var warning = new ScriptedDetector("warns", _ => new SbomDetection { Warnings = ["no evidence found"] });
+
+        // Act
+        var unknown = Assert.Throws<SbomException>(() => SbomGenerator.Generate(With(["missing"])));
+        var failed = Assert.Throws<SbomException>(() => SbomGenerator.Generate(With([], failing)));
+        var warned = SbomGenerator.Generate(With([], warning));
+
+        // Assert
+        Assert.Equal("SBM3024", Assert.Single(unknown.Diagnostics).Code);
+        var failure = Assert.Single(failed.Diagnostics);
+        Assert.Equal("SBM3026", failure.Code);
+        Assert.Contains("failing: boom", failure.Message, StringComparison.Ordinal);
+        var finding = Assert.Single(warned.Diagnostics, d => d.Code == "SBM3025");
+        Assert.Equal(SbomSeverity.Warning, finding.Severity);
+        Assert.Contains("warns: no evidence found", finding.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a folder SBOM ignores the detector selection with the warning SBM3028 and that the plugin is
+    ///     not called.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var folder = Path.Join(fixture.Root, "publish");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Join(folder, "app.txt"), "x");
+        var plugin = new ScriptedDetector("plugin");
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = folder,
+            SubjectName = "App",
+            SubjectVersion = "1.0.0",
+            Supplier = "Me",
+            Timestamp = Timestamp,
+            DetectorPlugins = [plugin],
+        });
+
+        // Assert
+        Assert.Equal(SbomSeverity.Warning, Assert.Single(result.Diagnostics, d => d.Code == "SBM3028").Severity);
+        Assert.Empty(plugin.Contexts);
     }
 }
