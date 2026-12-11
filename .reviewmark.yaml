@@ -224,6 +224,10 @@ reviews:
       - "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomInstallerEvidence.cs"
+      - "src/DemaConsulting.SbomMark/Api/ISbomDetector.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomDetectionContext.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomDetection.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomDetectedComponent.cs"
       - "test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs"
 
   - id: SbomMarkCore-Api-NupkgSbom
@@ -824,6 +828,54 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/deps-file.md"
       - "src/DemaConsulting.SbomMark/Generation/DepsFile.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/DepsFileTests.cs"
+
+  - id: SbomMarkCore-Generation-DetectorSelection
+    title: Review that SbomMarkCore Generation DetectorSelection Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+      - test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/detector-selection.yaml"
+      - "docs/design/sbom-mark-core/generation/detector-selection.md"
+      - "docs/verification/sbom-mark-core/generation/detector-selection.md"
+      - "src/DemaConsulting.SbomMark/Generation/DetectorSelection.cs"
+      - "src/DemaConsulting.SbomMark/Generation/IDetector.cs"
+      - "src/DemaConsulting.SbomMark/Generation/DetectionState.cs"
+      - "src/DemaConsulting.SbomMark/Generation/PluginDetector.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/DetectorSelectionTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/ScriptedDetector.cs"
+
+  - id: SbomMarkCore-Generation-AssetsDetector
+    title: Review that SbomMarkCore Generation AssetsDetector Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+      - test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/assets-detector.yaml"
+      - "docs/design/sbom-mark-core/generation/assets-detector.md"
+      - "docs/verification/sbom-mark-core/generation/assets-detector.md"
+      - "src/DemaConsulting.SbomMark/Generation/AssetsDetector.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs"
+
+  - id: SbomMarkCore-Generation-DetectorCombiner
+    title: Review that SbomMarkCore Generation DetectorCombiner Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/detector-combiner.yaml"
+      - "docs/design/sbom-mark-core/generation/detector-combiner.md"
+      - "docs/verification/sbom-mark-core/generation/detector-combiner.md"
+      - "src/DemaConsulting.SbomMark/Generation/DetectorCombiner.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/DetectorCombinerTests.cs"
 
   - id: SbomMarkCore-Reporting-MarkdownReporter
     title: Review that SbomMarkCore Reporting MarkdownReporter Implementation is Correct

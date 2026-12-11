@@ -35,17 +35,15 @@ holds only the Markdown. A command prints no banner.
 **generate**: writes the SBOMs for a `.nupkg` or a folder.
 
 - *Synopsis*: `sbommark generate (--nupkg <file> | --folder <dir> --subject-name <name> --subject-version <version>)`,
-  with the options
-  `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`,
-  `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable),
-  `--package-folder <dir>` (repeatable), `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable),
-  `--decoration <file>` with `--variable k=v`
-  (repeatable), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`,
-  `--deterministic-timestamp`, `--namespace-base`,
-  `--random-identity`, `--build-dependencies include|exclude` (default `include`, decision D6),
-  `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
-  `--notices-file <md>` (these write the dependency report and the notices from the generated SBOM; the report options
-  of `report` below also apply, as `--report-*` options) and `--msbuild-diagnostics`.
+  with the options `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`, `--author`,
+  `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable), `--detector <name>`
+  (repeatable), `--package-folder <dir>` (repeatable), `--trust-assets-package-folders`, `--assembly-name <name>`
+  (repeatable), `--decoration <file>` with `--variable k=v` (repeatable), `--format cyclonedx|spdx|all`,
+  `--output <dir>`, `--embed`, `--timestamp`, `--deterministic-timestamp`, `--namespace-base`, `--random-identity`,
+  `--build-dependencies include|exclude` (default `include`, decision D6), `--conclude-from-declared`,
+  `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and `--notices-file <md>` (these write the
+  dependency report and the notices from the generated SBOM; the report options of `report` below also apply, as
+  `--report-*` options) and `--msbuild-diagnostics`.
 - *Stages*: `--nupkg` with loose files in PR 5 (implemented), `--embed`, `--embed-notices`, `--report-file`,
   `--notices-file` and the options `--report-group`, `--report-dependencies`, `--report-third-party-only`,
   `--report-build-dependencies` and `--notices-depth` in PR 6 (implemented; the global `--depth` is the report depth,

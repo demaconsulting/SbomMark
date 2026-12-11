@@ -197,6 +197,11 @@ with the scope `excluded`. This scenario is tested by `SbomMarkMsbuild_Pack_Defa
 component is in neither SBOM. This scenario is tested by
 `SbomMarkMsbuild_Pack_IncludeBuildDependenciesFalse_SbomOmitsThem`.
 
+**SbomMarkMsbuild_Pack_DetectorsStandard_ProvenanceWithDefaultAndNamed** and
+**SbomMarkMsbuild_Pack_DetectorsUnknown_FailsWithDetectorCode**: A pack with the default and with
+`SbomMarkDetectors=project-assets` embeds an SBOM whose dependencies record `sbommark:detector`; a pack with
+`SbomMarkDetectors=vendor-list` fails with SBM3024. These scenarios are tested by the two tests of the same names.
+
 **SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind**: The tool SBOM has `Sample.Core` without a purl,
 with its binary; `Sample.Lib` under `pkg:nuget/Sample.Lib@2.0.0`; and Newtonsoft.Json. This scenario is tested by
 `SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind`.

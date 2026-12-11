@@ -9,10 +9,10 @@ package SbomMarkCore_SbomGenerator {
     private import SbomMarkCore_SbomDocument::*;
 
     part def SbomGenerator {
-        doc /* The public entry point of generation of a package or of a folder (including an MSI image), which applies the decoration and evaluates the conformance profiles, with the data types of its inputs and result (SbomGenerationOptions, SbomAssetsBinding, SbomInstallerEvidence, SbomGenerationResult) and the options of the report methods (SbomReportOptions, SbomNoticesOptions). */
+        doc /* The public entry point of generation of a package or of a folder (including an MSI image), which applies the decoration and evaluates the conformance profiles, with the public detector plugin interface (ISbomDetector, SbomDetectionContext, SbomDetection, SbomDetectedComponent) and the data types of its inputs and result (SbomGenerationOptions, SbomAssetsBinding, SbomInstallerEvidence, SbomGenerationResult) and the options of the report methods (SbomReportOptions, SbomNoticesOptions). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Api/SbomGenerator.cs", "src/DemaConsulting.SbomMark/Api/SbomGenerationOptions.cs", "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs", "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs", "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs", "src/DemaConsulting.SbomMark/Api/SbomInstallerEvidence.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Api/SbomGenerator.cs", "src/DemaConsulting.SbomMark/Api/SbomGenerationOptions.cs", "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs", "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs", "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs", "src/DemaConsulting.SbomMark/Api/SbomInstallerEvidence.cs", "src/DemaConsulting.SbomMark/Api/ISbomDetector.cs", "src/DemaConsulting.SbomMark/Api/SbomDetectionContext.cs", "src/DemaConsulting.SbomMark/Api/SbomDetection.cs", "src/DemaConsulting.SbomMark/Api/SbomDetectedComponent.cs");
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Api/ApiSubsystemGeneratorTests.cs");
             designFiles = ("docs/design/sbom-mark-core/api/sbom-generator.md");
             verificationFiles = ("docs/verification/sbom-mark-core/api/sbom-generator.md");

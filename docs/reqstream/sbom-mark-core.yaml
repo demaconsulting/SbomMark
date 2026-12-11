@@ -659,6 +659,24 @@ sections:
         tests:
           - SbomMarkCore_Generate_PublishFolder_ListsDepsJsonPackages
 
+      - id: SbomMarkCore-System-Detectors
+        title: >-
+          The library shall find the dependencies of a package with detectors: the standard detector of the restore
+          graph, chosen by name, and detectors that callers add through a public plugin interface; it shall combine
+          their results by canonical package URL and record the detectors that produced each component.
+        tags: [system]
+        justification: |
+          Dependency evidence comes in more kinds than the restore graph, and each kind would otherwise be a special
+          case of the generation engine. The detector is the extension point, the standard detector keeps the output
+          of a project that has an assets file as it was, and the provenance tells a reader which evidence a component
+          came from (decision D31).
+        children:
+          - SbomMarkCore-Generation-DetectorSelection
+          - SbomMarkCore-Generation-DetectorCombination
+          - SbomMarkCore-SbomGenerator-Detectors
+        tests:
+          - SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
+          - SbomMarkCore_Generate_DetectorProvenance_WrittenInBothFormats
       - id: SbomMarkCore-System-ExtractSidecars
         title: >-
           The library shall write the embedded SBOMs of a final (possibly signed) package as standalone files, adding

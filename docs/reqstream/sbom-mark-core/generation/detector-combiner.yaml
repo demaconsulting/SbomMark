@@ -1,0 +1,59 @@
+---
+# Software Unit Requirements for the DetectorCombiner Unit
+#
+# The DetectorCombiner class combines the detections of the plugins into the model by the rules of decision D31.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: DetectorCombiner Unit Requirements
+            requirements:
+              - id: SbomMarkCore-DetectorCombiner-Identity
+                title: >-
+                  The DetectorCombiner class shall identify a component by its canonical package URL, add a component
+                  that the model does not have with unknown dependency completeness and the property
+                  sbommark:detector, and combine a component that the model has into one component whose
+                  sbommark:detector lists every detector, sorted.
+                justification: |
+                  The same component from several detectors is one component, and its provenance names all the evidence
+                  that produced it (decision D31).
+                tests:
+                  - DetectorCombiner_Combine_NewComponent_AddedWithDataAndProvenance
+                  - DetectorCombiner_Combine_SamePackageOtherCase_OneComponentKeptDataWinsGapsFilled
+
+              - id: SbomMarkCore-DetectorCombiner-Precedence
+                title: >-
+                  The DetectorCombiner class shall keep the data that the model already has (the standard detector, then
+                  the earlier detector), fill a gap from the other detector, and report a value that loses and differs
+                  as the information SBM3027 without overwriting anything.
+                justification: |
+                  Metadata read from the trusted package folders wins over a claim of another detector, and nothing is
+                  overwritten silently (decisions D20 and D31).
+                tests:
+                  - DetectorCombiner_Combine_SamePackageOtherCase_OneComponentKeptDataWinsGapsFilled
+                  - DetectorCombiner_Combine_TwoPlugins_EarlierWins
+
+              - id: SbomMarkCore-DetectorCombiner-Edges
+                title: >-
+                  The DetectorCombiner class shall add the dependency edges of a detection to those that the model has,
+                  attach each direct component and each component that nothing else reaches to the subject, and add
+                  each edge once.
+                justification: |
+                  Edges are the union of the detectors (decision D31), and a component that nothing reaches would
+                  otherwise be unreachable in the dependency graph.
+                tests:
+                  - DetectorCombiner_Combine_Edges_UnionWithSubjectAttachment
+
+              - id: SbomMarkCore-DetectorCombiner-Skipped
+                title: >-
+                  The DetectorCombiner class shall skip a component without a valid package URL, a dependency that is no
+                  component of the SBOM and a listing of the subject itself, with the warning SBM3025 where data is
+                  lost, and shall ignore a license that is not valid or refers to a license text.
+                justification: |
+                  A plugin is foreign code: what it reports wrongly must not corrupt the model or the subject, and must
+                  be visible to the caller.
+                tests:
+                  - DetectorCombiner_Combine_InvalidData_SkippedWithWarning
+                  - DetectorCombiner_Combine_UnusableLicense_Ignored

@@ -12,8 +12,9 @@ generator without sharing build-engine types.
 
 The unit is in `SbomGenerator.cs`. It is documented together with the public data types that carry its inputs and
 result, which are in the root namespace `DemaConsulting.SbomMark`: `SbomGenerationOptions`, `SbomAssetsBinding`,
-`SbomInstallerEvidence` (in `SbomInstallerEvidence.cs`) and `SbomGenerationResult` (the generator), and
-`SbomReportOptions` (with `SbomReportGrouping` and `SbomReportDependencies`) and `SbomNoticesOptions` (the report
+`SbomInstallerEvidence` (in `SbomInstallerEvidence.cs`) and `SbomGenerationResult` (the generator), the plugin interface
+`ISbomDetector` with its `SbomDetectionContext`, `SbomDetection` and `SbomDetectedComponent` (see *Plugin interface*),
+and `SbomReportOptions` (with `SbomReportGrouping` and `SbomReportDependencies`) and `SbomNoticesOptions` (the report
 methods of `SbomDocument`, see *SbomDocument Design*). The embedding class `NupkgSbom` and its options
 `SbomEmbedOptions` are the unit `NupkgSbom` (see *NupkgSbom Design*).
 
@@ -50,6 +51,12 @@ the nuspec inside the package [D10], so there is no name or version member.
 - `PublishedProjects`: `IReadOnlyList<string>` — the package ids of the projects published in the same release
   (decision D28): a bundled project reference with one of these ids keeps its real `pkg:nuget` identity, and any other
   bundled project is a first-party component without a NuGet purl.
+- `Detectors`: `IReadOnlyList<string>` — the names of the detectors that find the dependencies (decision D31); empty
+  runs the standard detector and every plugin, a list runs exactly the named detectors, and an unknown name is SBM3024.
+  `DetectorPlugins`: `IReadOnlyList<ISbomDetector>` — the plugins that a library user adds. They apply to packages only;
+  a folder ignores them with SBM3028. The tool (`--detector`) and the MSBuild extension (`SbomMarkDetectors`) set
+  `Detectors` and never load a plugin, because decision D31 leaves the loading of third-party detectors open and this
+  step adds no assembly loading.
 - `IncludeBuildDependencies`: `bool`, default true [D6].
 - `ConcludeFromDeclared`: `bool`, default false [D23].
 - `Timestamp`: `string?` — an ISO 8601 date or time, or epoch seconds; `DeterministicTimestamp`: `string?` — the value
@@ -75,6 +82,26 @@ include one conformance warning per failed rule of the profiles.
 none, license or supplier), `ThirdPartyOnly`, `Dependencies` (`SbomReportDependencies`: direct, the default, or all) and
 `IncludeBuildDependencies` (default false). **SbomNoticesOptions**: `Depth` and `Title`.
 
+**Plugin interface** (decision D31, PR 12): the public surface for detector plugins is kept to one interface and three
+data types, plus the two options above.
+
+- `ISbomDetector` — `string Name { get; }` (the name that components record and the selection names; letters, digits,
+  `.`, `_` and `-`, not the name of a standard detector, unique ignoring letter case) and
+  `SbomDetection Detect(SbomDetectionContext context)`.
+- `SbomDetectionContext` — `init`-only `Options` (the `SbomGenerationOptions` of the run), `SubjectName`,
+  `SubjectVersion` and `SubjectPurl` of the package that is described.
+- `SbomDetection` — `Components` (`IReadOnlyList<SbomDetectedComponent>`) and `Warnings` (`IReadOnlyList<string>`, each
+  reported as SBM3025 naming the detector).
+- `SbomDetectedComponent` — `Purl` (the identity, required), `Name`, `Version`, `License` (an SPDX expression),
+  `Supplier`, `Description`, `Homepage`, `Direct` (default true: the package depends on it) and `DependsOn` (the package
+  URLs of the components it depends on). A plugin reports runtime dependencies; scope, classification and payload
+  attribution are not available to it. The combination rules are in *DetectorCombiner Design*.
+
+The context and the detection types are classes with `init`-only members, like the options, so that a plugin can be
+tested without the generator. No model type appears in them: the components are the data that the plugin knows, and
+`DetectorCombiner` turns them into the internal model. The interface is documented with an example in the XML
+documentation of `ISbomDetector`.
+
 Invariants: the types hold data only, no MSBuild type and no model type appears in them, and they are tracked in
 `PublicAPI.Unshipped.txt` [D15].
 
@@ -88,7 +115,8 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
 - *Postconditions*: The document is in canonical order and has no source format; identical options and an identical
   timestamp give a byte-identical document when it is saved.
 
-The method calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder, applies the decoration with
+The method calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder (a folder with a detector
+selection or plugins gets the warning SBM3028), applies the decoration with
 `DecorationEngine.Apply` when `Decoration` is set (step 11 of the pipeline, before the model is canonicalized), wraps
 the model in an `SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on the document with
 `RuleEngine.EvaluateForGeneration`; the decoration warnings and the conformance warnings are added to the diagnostics.
@@ -97,9 +125,9 @@ the model in an `SbomDocument` with no load diagnostics, and evaluates `Conforma
 
 - A null `options` throws `ArgumentNullException`; an unknown `SubjectKind` throws `ArgumentException`.
 - A missing or invalid input throws `SbomException` with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
-  SBM3011 or SBM3012, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, or SBM7306 for an unknown
-  conformance profile (see *Api Design* for the catalog). An unknown `SubjectKind` or `InstallerEvidence` is an
-  `ArgumentException`.
+  SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or that fails, SBM4005, SBM4006 or SBM4009
+  when a decoration cannot be applied, or SBM7306 for an unknown conformance profile (see *Api Design* for the catalog).
+  An unknown `SubjectKind` or `InstallerEvidence` is an `ArgumentException`.
 - Any other exception, including I/O errors, is wrapped as `SbomException` with SBM9001 and the original exception as
   inner exception; `SbomException` and `ArgumentException` pass through unchanged.
 

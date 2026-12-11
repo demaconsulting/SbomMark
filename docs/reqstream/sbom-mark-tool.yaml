@@ -260,6 +260,18 @@ sections:
         tests:
           - SbomMarkTool_Generate_Nupkg_WritesBothFormats
 
+      - id: SbomMarkTool-System-GenerateDetectors
+        title: >-
+          The tool shall let the generate command choose the standard detectors that find the dependencies of a
+          package, and shall load no other detector.
+        tags: [system]
+        justification: |
+          The detector selection of the core library is available from the command line; third-party detectors are
+          supplied through the API only, so the tool never loads code (decision D31).
+        children:
+          - SbomMarkTool-Commands-GenerateDetectors
+        tests:
+          - SbomMarkTool_Generate_Detector_StandardWorksUnknownFails
       - id: SbomMarkTool-System-GenerateEmbed
         title: >-
           The tool shall embed the SBOMs of a .nupkg package into the package when the generate command is given with

@@ -1,0 +1,68 @@
+### DetectorSelection
+
+![Generation Structure](GenerationView.svg)
+
+#### Purpose
+
+`DetectorSelection` chooses the detectors of a run (decision D31). Its single responsibility is to turn the detector
+names and the plugins of the options into the ordered list of detectors that run, and to refuse a selection that cannot
+work.
+
+The unit is in `DetectorSelection.cs` and is accompanied by three small types that make up the internal detector
+contract: `IDetector.cs` (the interface that the standard detectors and the plugin adapter implement),
+`DetectionState.cs` (what the detectors of a run share) and `PluginDetector.cs` (the adapter that runs a public
+`ISbomDetector`).
+
+#### Data Model
+
+**DetectorSelection**: `static class`, stateless and thread-safe. `StandardNames` holds the names of the standard
+detectors in order of precedence (today `project-assets`).
+
+**IDetector**: `internal interface` with `string Name` and `void Detect(DetectionState state)`. A detector reads one
+kind of evidence and records the result in the state.
+
+**DetectionState**: `sealed class`, one per run, not thread-safe: the options, the `DiagnosticList`, the
+`FileAccessReport`, the restore graph (`SortedDictionary<string, DependencyNode>`), the names of the own assemblies, the
+identity of the subject (id, version and package URL), the first assets file that was read and the list of the
+detections of the plugins in the order in which the detectors ran.
+
+**PluginDetector**: `sealed class` over one `ISbomDetector`.
+
+#### Key Methods
+
+**Select**: Chooses the detectors that run.
+
+- *Parameters*: `SbomGenerationOptions options`; `DiagnosticList diagnostics`.
+- *Returns*: `IReadOnlyList<IDetector>` — the standard detectors that are selected, then the selected plugins in the
+  order of `DetectorPlugins`.
+
+With no names (empty entries are ignored), the standard detectors and every plugin run. With names, only the named
+detectors run; names are compared ignoring letter case and repeats count once. A name that no detector has gives SBM3024
+and names the standard detectors. A plugin is refused with SBM3024 when it is null, when its name is not valid (see
+`IsValidName`), or when its name is used twice or is the name of a standard detector; a plugin whose `Name` throws is
+SBM3026. A refused plugin is not run.
+
+**IsValidName**: True when a name starts with a letter or digit and holds only letters, digits, `.`, `_` and `-`. The
+restriction keeps the provenance value (comma-separated names) unambiguous.
+
+**PluginDetector.Detect**: Calls the plugin with an `SbomDetectionContext` (the options, and the id, the normalized
+version and the package URL of the subject), reports each warning of the result as SBM3025 with the detector name,
+and adds the result to the detections of the state. An exception of the plugin is SBM3026, and the run stops with the
+errors that were collected. A null result is an empty detection.
+
+#### Error Handling
+
+All findings are diagnostics: SBM3024 and SBM3026 are errors that the engine throws with the other input errors, and
+SBM3025 is a warning. Catching every exception of a plugin is deliberate: a plugin is foreign code, and what it throws
+is a detector failure of the run, not an internal error.
+
+#### Dependencies
+
+- **DiagnosticList** (Api) — receives SBM3024, SBM3025 and SBM3026.
+- **AssetsDetector** — the standard detector that the selection creates.
+- **SbomGenerationOptions**, **ISbomDetector**, **SbomDetectionContext** and **SbomDetection** (Api) — the inputs and
+  the plugin contract.
+
+#### Callers
+
+- **GenerationEngine** — selects the detectors before it validates the inputs, runs them, and keeps their state.

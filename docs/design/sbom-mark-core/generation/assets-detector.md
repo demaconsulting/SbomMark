@@ -1,0 +1,52 @@
+### AssetsDetector
+
+![Generation Structure](GenerationView.svg)
+
+#### Purpose
+
+`AssetsDetector` is the standard detector `project-assets` (decision D31): the first standard detector, which is the
+restore graph logic that the generation engine had before detectors existed. Its single responsibility is to read the
+bound `project.assets.json` files and build the dependency graph with the package metadata of the trusted package
+folders, including the project references of the packaged project (decisions D20 and D28).
+
+The unit is in `AssetsDetector.cs`. The move behind the detector contract changes nothing in the graph: the golden files
+of the release before detectors, compared without the provenance property, prove it.
+
+#### Data Model
+
+`AssetsDetector` is a `sealed class` that implements `IDetector`; it is stateless. It records its results in the
+`DetectionState`: the nodes of the restore graph (`DependencyNode`, which has the set `Detectors` that names the
+detectors that found it), the names of the own assemblies and the first assets file.
+
+#### Key Methods
+
+**Detect**: Reads the bound assets files.
+
+- *Parameters*: `DetectionState state`.
+- *Postconditions*: the graph holds the union over the bindings; each node has the detector `project-assets`.
+
+For each binding that has target frameworks, the file is read with `AssetsFile.Read` (SBM3001 when it is missing or
+not supported). The package folders that may be read are chosen with `PackageFolderTrust` (SBM3021). For each target
+framework, `FindTarget` finds the target (SBM3002 when the file has none), and each entry of the target except the
+subject itself becomes or updates a node: its key is the lowercase id and the normalized version, its frameworks and
+assembly names accumulate, its children are the dependencies that the same target holds, and its package metadata is
+resolved from the trusted folders (SBM3003 when missing). A node is *direct* when the packaged project references it:
+a package that the framework lists, or, when the file has no direct information, a package that nothing else depends
+on; a project that the restore data names, or that nothing else depends on. A project reference adds the names of its
+output assemblies to the own assemblies.
+
+#### Error Handling
+
+The same diagnostics as before the move: SBM3001, SBM3002, SBM3003 and SBM3021 are reported through the state; a file
+that cannot be read is skipped and reported, and the engine throws the collected errors after the detectors ran.
+
+#### Dependencies
+
+- **AssetsFile**, **PackageMetadataResolver** and **PackageFolderTrust** — the reading of the assets file, of the
+  package metadata and the choice of the package folders.
+- **DependencyNode** (see *DependencyClassifier Design*) — the node that it creates.
+- **DiagnosticList** (Api) — receives the findings.
+
+#### Callers
+
+- **DetectorSelection** — creates it as the standard detector; **GenerationEngine** runs it.

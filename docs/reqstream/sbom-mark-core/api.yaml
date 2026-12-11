@@ -61,6 +61,7 @@ sections:
               - SbomMarkCore-SbomGenerator-Folder
               - SbomMarkCore-SbomGenerator-Decoration
               - SbomMarkCore-SbomGenerator-Conformance
+              - SbomMarkCore-SbomGenerator-Detectors
             tests:
               - ApiSubsystem_Generate_FromFixtureFiles_Succeeds
 

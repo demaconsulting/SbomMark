@@ -57,6 +57,9 @@ This document covers the verification design for the following software items:
     - **GenerationEngine** — the generation pipeline of a package
     - **FolderEngine** — the generation pipeline of a folder, including an MSI image
     - **DepsFile** — the reader of a `*.deps.json` file
+    - **DetectorSelection** — the choice of the detectors that run, with the plugin adapter
+    - **AssetsDetector** — the standard detector of the restore graph
+    - **DetectorCombiner** — the combination of the results of plugin detectors
   - **Decoration** subsystem
     - **DecorationFileReader** — reading and validation of a decoration file
     - **DecorationEngine** — applying a decoration to a model

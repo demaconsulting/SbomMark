@@ -234,3 +234,40 @@ sections:
             tests:
               - GenerationSubsystem_Folder_BothFormatsRoundTrip
               - GenerationSubsystem_Folder_DecorationSetsSupplier
+
+          - id: SbomMarkCore-Generation-DetectorSelection
+            title: >-
+              The Generation subsystem shall find the dependencies of a package with the detectors that the options
+              select: the standard restore-graph detector and every plugin by default, only the named detectors when
+              names are given, with an unknown name reported as an error, and for a project that has an assets file
+              the same output as before except for the provenance property of its components.
+            justification: |
+              Detection is an extension point (decision D31): naming detectors must be able to restrict the set, a typo
+              must not silently find nothing, and moving the restore graph behind the interface must not change what a
+              project gets.
+            children:
+              - SbomMarkCore-DetectorSelection-Select
+              - SbomMarkCore-DetectorSelection-Plugins
+              - SbomMarkCore-AssetsDetector-RestoreGraph
+            tests:
+              - GenerationSubsystem_DetectorSelection_ExplicitStandardDetector_SameBytesAsDefault
+              - GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported
+              - GenerationSubsystem_Plugin_OnlyPluginSelected_NoAssetsNeeded
+
+          - id: SbomMarkCore-Generation-DetectorCombination
+            title: >-
+              The Generation subsystem shall combine the results of the detectors into one model: a component is
+              identified by its canonical package URL, the data of the standard detector and of the earlier detector
+              wins and gaps are filled, a value that loses and differs is reported, the edges are the union, and each
+              component records the detectors that produced it in the property sbommark:detector.
+            justification: |
+              The same component from several detectors must be one component, with a fixed precedence per fact and no
+              silent overwrite, and the provenance names the evidence that each component came from (decision D31).
+            children:
+              - SbomMarkCore-DetectorCombiner-Identity
+              - SbomMarkCore-DetectorCombiner-Precedence
+              - SbomMarkCore-DetectorCombiner-Edges
+              - SbomMarkCore-DetectorCombiner-Skipped
+            tests:
+              - GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance
+              - GenerationSubsystem_Plugin_SamePackageAsRestoreGraph_OneComponentWithBothDetectors

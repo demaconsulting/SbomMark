@@ -12,15 +12,19 @@ classifies dependencies by shipping evidence, fills the BSI TR-03183-2 fields th
 neutral model, which the *Api* subsystem wraps in an `SbomDocument`. The later *Decoration* and *Conformance*
 subsystems finish the document.
 
-The subsystem holds eleven units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
+The subsystem holds fourteen units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
 `PackageMetadataResolver`, `ConfinedFiles`, `PackageFolderTrust`, `LicenseResolver`, `DependencyClassifier`,
-`GenerationEngine`, `FolderEngine` and `DepsFile`.
+`GenerationEngine`, `FolderEngine`, `DepsFile`, `DetectorSelection`, `AssetsDetector` and `DetectorCombiner`.
 The design planned the unit `AssetsFileReader`; it is named `AssetsFile` (see *AssetsFile Design*), and its helper
 `NuGetVersion` is documented there. The helpers `NuspecInfo` (see *PackageMetadataResolver Design*) and
 `GenerationProperties` (see *GenerationEngine Design*) are documented with the units that use them. Generation covers a
 `.nupkg` artifact (`GenerationEngine`) and a folder of files such as a publish folder (`FolderEngine`, with `DepsFile`,
 PR 9; see *Folder generation*); MSI generation is the folder engine with installer evidence (PR 10). Decoration and
 conformance are applied to the generated document by `SbomGenerator` for both.
+
+Dependency detection is an extension point (decision D31, PR 12): the restore graph (steps 3 and 4 below) is the
+standard detector `project-assets`, and plugins that library users supply add components and edges that
+`DetectorCombiner` combines into the model (see *Detectors*).
 
 The subsystem implements decisions D5 (licenses), D6 (dependency classification), D7 (timestamp), D8 (identity), D10
 (identity authority), D11 (supplier and manufacturer), D12 (payload paths), D20 (input authority and completeness), D22
@@ -93,6 +97,37 @@ complete catalog.
 
 ### Design
 
+#### Detectors
+
+Dependency detection is an extension point (decision D31). A **detector** turns one kind of evidence into components,
+dependency edges and provenance. The engine selects the detectors (`DetectorSelection`), runs them in order after it has
+read the payload, and combines their results; the classification of decision D6, licenses, suppliers and payload
+attribution stay in the engine and work on the combined model.
+
+- The standard detector is `project-assets` (`AssetsDetector`): the restore graph of the bound assets files, with the
+  package metadata of the trusted package folders and the project references of the packaged project (decisions D20 and
+  D28). It fills the dependency graph that the engine classifies. Its output is that of the release before detectors
+  existed, plus the property `sbommark:detector` on each component that it found.
+- A plugin is an `ISbomDetector` that a library user passes in `SbomGenerationOptions.DetectorPlugins`. It returns
+  components identified by package URL and the edges between them; `PluginDetector` runs it and hands the result to
+  `DetectorCombiner`, which adds it to the model after the relationships of the restore graph are built.
+- **Selection**: no names run the standard detector and every plugin; `SbomGenerationOptions.Detectors` (tool
+  `--detector`, MSBuild `SbomMarkDetectors`) names exactly the detectors that run. A name that no detector has is the
+  error SBM3024, so a typo does not silently find nothing. The tool and the MSBuild extension select standard detectors
+  by name only: decision D31 leaves the loading of third-party detectors open, and this step adds no assembly loading,
+  so plugins reach the generator through the API only. A folder SBOM does not use detectors (its `*.deps.json` reading
+  is evidence of the same kind that can move behind the interface later) and ignores the selection with SBM3028.
+- **Combination** (decision D31, item 5): a component is identified by its canonical package URL. The data of the
+  restore graph (read from the trusted package folders) wins over a plugin, and an earlier plugin wins over a later one;
+  a gap is filled from the other detector, and a value that loses and differs is reported as the information SBM3027;
+  nothing is overwritten silently. Edges are the union. A plugin component has unknown dependency completeness, the
+  weakest claim (decision D20).
+- **Provenance** (decision D31, item 6): each component records the detectors that produced it in the property
+  `sbommark:detector`. A component property holds one value in both formats, so the value is the sorted detector names
+  separated by commas (for example `project-assets,vendor-list`); it is a CycloneDX property and an SPDX `name=value`
+  line like the other `sbommark:` properties. The subject is not produced by a detector and has none, and a component
+  that the engine adds for an unmatched nuspec dependency (SBM3014) has none either.
+
 #### Pipeline
 
 `GenerationEngine` runs the following steps in order. Each step names the unit that does the work.
@@ -110,7 +145,8 @@ complete catalog.
    BSI classification from the first bytes of the entry. Then the `.nuspec` entry is read: id, version, authors,
    license, licenseUrl, description, copyright, projectUrl, repository and the dependency groups. DTD processing is
    prohibited.
-3. **Restore graph** (`AssetsFile`, assets file versions 3 and 4, read with System.Text.Json):
+3. **Restore graph** (the standard detector `AssetsDetector`, which reads with `AssetsFile`, assets file versions 3 and
+   4, with System.Text.Json; see *Detectors*):
    - for each binding, the direct dependencies come from `project.frameworks[alias].dependencies`, and the transitive
      closure comes from `targets[tfm or tfm/rid]`;
    - the property `sbommark:targetFrameworks` records which bindings use each package;
@@ -373,7 +409,7 @@ onward, the decoration, the conformance warnings, the canonical order and the id
 
 #### Units
 
-The subsystem has eleven units. Each has its own design document, which this section summarizes:
+The subsystem has fourteen units. Each has its own design document, which this section summarizes:
 
 - **PayloadReader** (see *PayloadReader Design*): enumerates the zip entries of the package, applies the exclusion list
   and the path safety rules of D12, hashes and classifies each entry, and reads the nuspec and the license file. It
@@ -405,3 +441,10 @@ The subsystem has eleven units. Each has its own design document, which this sec
   `GenerationProperties` names the recorded properties.
 - **FolderEngine** (see *FolderEngine Design*): the engine of a folder of files; see *Folder generation*.
 - **DepsFile** (see *DepsFile Design*): reads a `*.deps.json` file for the folder engine.
+- **DetectorSelection** (see *DetectorSelection Design*): chooses the detectors of a run from the options, and holds the
+  internal detector contract (`IDetector`, `DetectionState`) and the adapter of public plugins (`PluginDetector`). It
+  reports SBM3024, SBM3025 and SBM3026.
+- **AssetsDetector** (see *AssetsDetector Design*): the standard detector `project-assets`: the restore graph and the
+  project references of steps 3 and 4, with the provenance of its nodes.
+- **DetectorCombiner** (see *DetectorCombiner Design*): combines the detections of plugins into the model by the rules
+  of decision D31. It reports SBM3025 and SBM3027.

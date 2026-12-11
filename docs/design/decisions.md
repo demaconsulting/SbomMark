@@ -828,8 +828,13 @@ after final signing.
 
 ### D31. Detectors: dependency detection as an extension point
 
-- **Status**: **Approved (owner)** (2026-12-10). Design only: no detector interface exists yet; the names below are
-  planned and are fixed when the code is written.
+- **Status**: **Approved (owner)** (2026-12-10). Item 2 is implemented by PR 12 (the interface, the selection, the
+  combination rules and the `project-assets` detector); the names are fixed: the interface `ISbomDetector` with
+  `SbomDetectionContext`, `SbomDetection` and `SbomDetectedComponent`, the selection `SbomGenerationOptions.Detectors`
+  with the plugins in `SbomGenerationOptions.DetectorPlugins`, the CLI option `--detector` and the MSBuild property
+  `SbomMarkDetectors`, the provenance value (the sorted detector names, comma-separated, in one property), and the codes
+  SBM3024 to SBM3028 (see the *PR 12 implementation note* in the consequences). The standard detectors of item 3 follow
+  in the roadmap order.
 - **Problem**: Today the dependencies of a package come from one kind of evidence: `project.assets.json` (and the assets
   of referenced projects, D28), with metadata from the local NuGet package folders. The MSBuild extension describes the
   package or packages that NuGet reports as the pack output (D2), and `generate` takes `--nupkg` with `--assets`,
@@ -891,6 +896,16 @@ after final signing.
     behind the interface when the interface exists; this decision does not require it.
   - Detectors that run on untrusted files (an SBOM, a manifest) are bound by the confined reads and the trust rules of
     D12 and D32.
+- **PR 12 implementation note**: the loading of third-party detectors, which item 4 left to the plugin interface, is
+  decided as follows: plugins are supplied through the API (`SbomGenerationOptions.DetectorPlugins`) only. The tool and
+  the MSBuild extension select standard detectors by name and load no assembly, because loading foreign code into a
+  build or a tool run is a trust decision of its own (a later PR can add it, for example a plugin folder or an assembly
+  option, if the owner wants it). A component property holds one value in both formats, so `sbommark:detector` holds the
+  sorted detector names separated by commas instead of several values; a name is limited to letters, digits, `.`, `_`
+  and `-`, so the list is unambiguous. The subject and the components that the engine adds for an unmatched nuspec
+  dependency (SBM3014) are not produced by a detector and carry none. A folder SBOM uses no detectors (its `*.deps.json`
+  reading can move behind the interface later) and ignores the selection with SBM3028. A conflict is reported as the
+  information SBM3027; D32 adds the property `sbommark:conflict` when it is implemented.
 
 ### D32. Merge referenced SBOMs; do not link them
 

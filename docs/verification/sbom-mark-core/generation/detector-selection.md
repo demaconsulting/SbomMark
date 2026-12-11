@@ -1,0 +1,50 @@
+### DetectorSelection
+
+#### Verification Approach
+
+`DetectorSelection` is verified with unit tests in `Generation/DetectorSelectionTests.cs`, which call `Select` and
+`IsValidName` directly with options that hold test plugins (`ScriptedDetector`, a plugin that the test scripts) and a
+real `DiagnosticList`. The plugin adapter `PluginDetector`, `IDetector` and `DetectionState` need a whole generation, so
+the Generation subsystem tests prove them through `SbomGenerator.Generate` (see *Generation Verification*). Nothing is
+mocked.
+
+#### Test Environment
+
+N/A - standard test environment.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- With no names the standard detector and every plugin are selected, the standard detector first.
+- With names only the named detectors are selected, ignoring letter case, empty names and repeats.
+- A name that no detector has gives SBM3024 and names the standard detectors.
+- A plugin name that is empty, has a space or comma, starts with a punctuation mark, is the name of a standard detector
+  or is used twice gives SBM3024 and the plugin is not selected.
+- A plugin is called with the options and the identity of the package, its warnings are SBM3025, and its exception is
+  SBM3026 (subsystem tests).
+
+#### Test Scenarios
+
+**DetectorSelection_Select_NoNames_StandardThenAllPlugins**: No names select `project-assets`, then both plugins in
+order, with no diagnostic. This scenario is tested by `DetectorSelection_Select_NoNames_StandardThenAllPlugins`.
+
+**DetectorSelection_Select_NamedPlugin_RunsOnlyTheNamedDetectors**: The names `BETA` and a blank select only `beta`; the
+restore graph is not selected. This scenario is tested by
+`DetectorSelection_Select_NamedPlugin_RunsOnlyTheNamedDetectors`.
+
+**DetectorSelection_Select_UnknownName_ReportsSbm3024**: An unknown name gives the error SBM3024 that names it and the
+standard detector. This scenario is tested by `DetectorSelection_Select_UnknownName_ReportsSbm3024`.
+
+**DetectorSelection_Select_BadPluginName_ReportsSbm3024** and
+**DetectorSelection_Select_DuplicatePluginName_ReportsSbm3024**: Invalid names, the name of the standard detector in
+another letter case and a duplicate name give SBM3024 and are not selected. These scenarios are tested by the two tests
+of the same names.
+
+**DetectorSelection_IsValidName_Names_FollowTheRule**: The name rule accepts letters, digits, `.`, `_` and `-` after a
+letter or digit, and rejects empty, null, leading punctuation, spaces and commas. This scenario is tested by
+`DetectorSelection_IsValidName_Names_FollowTheRule`.
+
+**GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance** and
+**GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported**: The adapter gives the plugin its context once, a
+failing plugin is SBM3026 and a warning is SBM3025. These scenarios are tested by the two tests of the same names (see
+*Generation Verification*).

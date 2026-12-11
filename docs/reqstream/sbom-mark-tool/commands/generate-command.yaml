@@ -179,6 +179,18 @@ sections:
                 tests:
                   - GenerateCommand_Run_ExpectedIdentityDiffers_ReportsWarningSbm5003
 
+              - id: SbomMarkTool-GenerateCommand-Detector
+                title: >-
+                  The GenerateCommand class shall pass each --detector value to the generator as a detector name, give
+                  the same files as the default for the standard detector, report an unknown name with its code and exit
+                  with code 1 without writing a file, and reject --detector with a folder or an installer.
+                justification: |
+                  The tool selects the standard detectors by name; a name it does not have must fail loudly, and an
+                  option that does not apply to the input must not be ignored (decision D31).
+                tests:
+                  - GenerateCommand_Run_DetectorStandard_SameFilesAsDefault
+                  - GenerateCommand_Run_DetectorUnknown_ReportsSbm3024AndWritesNothing
+                  - GenerateCommand_Run_DetectorWithFolder_ThrowsArgumentException
               - id: SbomMarkTool-GenerateCommand-Folder
                 title: >-
                   The GenerateCommand class shall, with --folder, --subject-name and --subject-version, write one SBOM
