@@ -25,6 +25,7 @@ N/A - standard test environment.
   `sbommark:conflict`, an earlier SBOM wins against a later one, and completeness and properties of the model are kept.
 - Components are unified by canonical package URL or by name and version, and no key of the source document is used.
 - Every contributed component records the detector and the source, sorted and without duplicates.
+- An SBOM that lists the subject gets no edge from or to it, and nothing that only the subject reaches is merged.
 - Files are not merged, cycles end, self edges are not added, a nameless component is skipped with SBM3025, and the
   order of the SBOM does not change the result.
 
@@ -55,6 +56,7 @@ package URL and an invalid one. These scenarios are tested by the tests of the s
 and a new one record `embedded-sbom` (with `project-assets` where present) and the source entry. This scenario is tested
 by the test of the same name.
 
+**EmbeddedSbomMerger_Merge_ListingOfTheSubject_NoEdgesAndNothingBehindIt**,
 **EmbeddedSbomMerger_Merge_FilesCyclesAndSelfEdges_Guarded**,
 **EmbeddedSbomMerger_Merge_ContainsAndNamelessComponents_KeptAndSkipped** and
 **EmbeddedSbomMerger_Merge_OrderOfTheSbom_DoesNotChangeTheResult**: The guards and the determinism. These scenarios are

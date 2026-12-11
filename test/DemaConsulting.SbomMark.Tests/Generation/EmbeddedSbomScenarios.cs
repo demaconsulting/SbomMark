@@ -56,7 +56,17 @@ internal static class EmbeddedSbomScenarios
     /// <summary>
     ///     Gets the SHA-512 of the vendor package as the fixture writes it into the assets file, in lowercase hex.
     /// </summary>
-    public static string VendorSha512 { get; } = ContentHashes.ToHex(SHA512.Create().ComputeHash(Encoding.UTF8.GetBytes("Vendor.Lib2.0.0")));
+    public static string VendorSha512 { get; } = ComputeVendorSha512();
+
+    /// <summary>
+    ///     Computes the SHA-512 that the fixture gives the vendor package.
+    /// </summary>
+    /// <returns>The lowercase hex hash.</returns>
+    private static string ComputeVendorSha512()
+    {
+        using var sha512 = SHA512.Create();
+        return ContentHashes.ToHex(sha512.ComputeHash(Encoding.UTF8.GetBytes("Vendor.Lib2.0.0")));
+    }
 
     /// <summary>
     ///     Generates the SBOM of the vendor package with SbomMark, the way a vendor embeds it.

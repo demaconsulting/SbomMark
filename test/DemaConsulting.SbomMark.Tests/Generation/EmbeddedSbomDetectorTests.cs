@@ -283,6 +283,74 @@ public class EmbeddedSbomDetectorTests
         Assert.Equal(accepted ? 0 : 1, result.Diagnostics.Count(d => d.Code == "SBM3030"));
     }
     /// <summary>
+    ///     Proves that a NuGet package URL on the root of a Microsoft manifest is an identity that must match the
+    ///     package: the placeholder-version rule applies only to a root without one.
+    /// </summary>
+    /// <param name="locator">The package URL of the root.</param>
+    /// <param name="accepted">Whether the manifest is merged.</param>
+    [Theory]
+    [InlineData("pkg:nuget/Vendor.Lib@9.9.9", false)]
+    [InlineData("pkg:nuget/Other.Lib@2.0.0", false)]
+    [InlineData("pkg:nuget/Vendor.Lib@2.0.0", true)]
+    [InlineData("pkg:swid/Vendor%20Inc/spdx.org/Vendor.Lib@1.0.0", true)]
+    public void EmbeddedSbomDetector_MicrosoftSpdx_RootWithNuGetPurl_MustMatchThePackage(string locator, bool accepted)
+    {
+        // Arrange: the root has the placeholder version 1.0.0 and the package URL under test
+        var text = Encoding.UTF8.GetString(FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"));
+        text = System.Text.RegularExpressions.Regex.Replace(
+            text,
+            "\"versionInfo\": \"2.0.0\"(,\\s*\"externalRefs\": \\[\\s*\\{[^}]*\"referenceLocator\": \")pkg:swid[^\"]*\"",
+            "\"versionInfo\": \"1.0.0\"$1" + locator + "\"");
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, "_manifest/spdx_2.2/manifest.spdx.json", Encoding.UTF8.GetBytes(text));
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert
+        Assert.Equal(accepted, ModelOf(result).Components.Values.Any(c => c.Name == "zlib"));
+        Assert.Equal(accepted ? 0 : 1, result.Diagnostics.Count(d => d.Code == "SBM3030"));
+    }
+
+    /// <summary>
+    ///     Proves that the version of the specification must be the one that the path says: SPDX 2.2 in the SPDX 2.3
+    ///     folder, SPDX 2.3 in the Microsoft 2.2 folder and CycloneDX 1.5 in the 1.6 folder are SBM3029.
+    /// </summary>
+    /// <param name="kind">The mismatch under test.</param>
+    [Theory]
+    [InlineData("spdx22In23")]
+    [InlineData("spdx23In22")]
+    [InlineData("cdx15In16")]
+    public void EmbeddedSbomDetector_SpecVersionOfAnotherLocation_WarnsSbm3029(string kind)
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        switch (kind)
+        {
+            case "spdx22In23":
+                Place(vendorFolder, "_manifest/spdx_2.3/manifest.spdx.json", FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"));
+                break;
+            case "spdx23In22":
+                Place(vendorFolder, "_manifest/spdx_2.2/manifest.spdx.json", TestSupport.Save(VendorSbom(), SbomFormat.Spdx).Bytes);
+                break;
+            default:
+                var cdx = Encoding.UTF8.GetString(TestSupport.Save(VendorSbom(), SbomFormat.CycloneDx).Bytes).Replace("\"specVersion\": \"1.6\"", "\"specVersion\": \"1.5\"");
+                Assert.Contains("\"specVersion\": \"1.5\"", cdx, StringComparison.Ordinal);
+                Place(vendorFolder, "_manifest/cyclonedx_1.6/manifest.cdx.json", Encoding.UTF8.GetBytes(cdx));
+                break;
+        }
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert: nothing is merged and the mismatch is reported
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == "SBM3029");
+        Assert.Contains(", not ", warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(ModelOf(result).Components.Values, c => c.Properties.ContainsKey("sbommark:sourceSbom"));
+    }
+    /// <summary>
     ///     Proves the preference order: SbomMark's CycloneDX 1.6 is used before SbomMark's SPDX 2.3 and the SPDX 2.2 of
     ///     Microsoft, and a document that is not usable is reported and the next one is tried.
     /// </summary>

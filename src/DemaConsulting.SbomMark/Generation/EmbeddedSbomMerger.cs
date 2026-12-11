@@ -98,7 +98,7 @@ internal static class EmbeddedSbomMerger
         var keyOf = referenced.Components.Values.ToDictionary(c => c.Key, IdentityOf, StringComparer.Ordinal);
         keyOf[sbom.RootKey] = dependency.Key;
 
-        var outgoing = FollowedEdges(sbom, dependency, declaredIds, keyOf);
+        var outgoing = FollowedEdges(sbom, dependency, model.Subject?.Key, declaredIds, keyOf);
         var reached = Reach(sbom.RootKey, outgoing);
         var context = new Context(model, dependency, referenced, sourcePurl, diagnostics);
 
@@ -112,11 +112,16 @@ internal static class EmbeddedSbomMerger
             var component = referenced.Components[key];
             var identity = keyOf[key];
 
-            // The dependency listed again (Microsoft.Sbom.Targets lists the package among its own dependencies) and
-            // the subject are components that the model has and that the SBOM cannot change
+            // The dependency listed again (Microsoft.Sbom.Targets lists the package among its own dependencies) is the
+            // dependency, and the subject is the generated package: the SBOM cannot change either, and no edge reaches
+            // the subject (see FollowedEdges)
             if (identity == dependency.Key || identity == model.Subject?.Key)
             {
-                map[key] = identity;
+                if (identity == dependency.Key)
+                {
+                    map[key] = identity;
+                }
+
                 continue;
             }
 
@@ -136,10 +141,18 @@ internal static class EmbeddedSbomMerger
 
         foreach (var (from, edges) in outgoing.OrderBy(o => keyOf[o.Key], StringComparer.Ordinal))
         {
-            foreach (var edge in edges.Where(e => map.ContainsKey(from) && map.ContainsKey(e.To) && map[from] != map[e.To]))
+            if (!map.TryGetValue(from, out var fromKey))
             {
-                DependencyScope? scope = edge.Kind == RelationshipKind.Contains ? null : DependencyScope.Runtime;
-                addEdge(map[from], edge.Kind, scope, map[edge.To]);
+                continue;
+            }
+
+            foreach (var edge in edges)
+            {
+                if (map.TryGetValue(edge.To, out var toKey) && fromKey != toKey)
+                {
+                    DependencyScope? scope = edge.Kind == RelationshipKind.Contains ? null : DependencyScope.Runtime;
+                    addEdge(fromKey, edge.Kind, scope, toKey);
+                }
             }
         }
 
@@ -170,12 +183,14 @@ internal static class EmbeddedSbomMerger
     /// </summary>
     /// <param name="sbom">The SBOM.</param>
     /// <param name="dependency">The dependency that carried it.</param>
+    /// <param name="subjectKey">The key of the generated subject, which no followed edge touches, or null.</param>
     /// <param name="declaredIds">The package ids that the nuspec declares, or null when unknown.</param>
     /// <param name="keyOf">The identity of every component by its key in the SBOM.</param>
     /// <returns>The followed edges by source key.</returns>
     private static Dictionary<string, List<Relationship>> FollowedEdges(
         EmbeddedSbom sbom,
         Component dependency,
+        string? subjectKey,
         ISet<string>? declaredIds,
         Dictionary<string, string> keyOf)
     {
@@ -184,8 +199,15 @@ internal static class EmbeddedSbomMerger
         foreach (var relationship in referenced.Relationships)
         {
             // Files and dangling references are not components; a depends-on edge that is not runtime is build-only
-            if (!referenced.Components.ContainsKey(relationship.From) || !referenced.Components.ContainsKey(relationship.To) ||
+            if (!referenced.Components.TryGetValue(relationship.From, out _) || !referenced.Components.TryGetValue(relationship.To, out var target) ||
                 (relationship.Kind == RelationshipKind.DependsOn && relationship.Scope is { } scope && scope != DependencyScope.Runtime))
+            {
+                continue;
+            }
+
+            // The generated subject is not part of the dependency: an edge from or to it (a cycle back to the consumer)
+            // is not followed, so nothing that only it reaches is merged either
+            if (subjectKey != null && (keyOf[relationship.From] == subjectKey || keyOf[relationship.To] == subjectKey))
             {
                 continue;
             }
@@ -194,7 +216,7 @@ internal static class EmbeddedSbomMerger
             // dependency does not declare, is a private asset of its build
             if (sbom.Kind == EmbeddedSbomKind.MicrosoftSpdx && relationship.From == sbom.RootKey &&
                 declaredIds != null && keyOf[relationship.To] != dependency.Key &&
-                IsUndeclaredPackage(referenced.Components[relationship.To], declaredIds))
+                IsUndeclaredPackage(target, declaredIds))
             {
                 continue;
             }
@@ -501,11 +523,11 @@ internal static class EmbeddedSbomMerger
             texts.Add(text);
         }
 
-        foreach (var text in texts.Where(t => !context.Model.ExtractedLicenses.ContainsKey(t.Id)))
+        foreach (var text in texts)
         {
             var copy = new ExtractedLicense { Id = text.Id, Name = text.Name, Text = text.Text };
             copy.SeeAlso.AddRange(text.SeeAlso);
-            context.Model.ExtractedLicenses[copy.Id] = copy;
+            context.Model.ExtractedLicenses.TryAdd(copy.Id, copy);
         }
 
         return license;

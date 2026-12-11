@@ -47,7 +47,9 @@ reported. The count that the merger returns is reported as SBM3031.
 1. The file is read through `ConfinedFiles.ReadFile` (confined to the trusted package cache folder, decision D12) with a
    limit of 16 MiB; no external reference is ever resolved. A missing file is not an error.
 2. A document that is larger than the limit, is not JSON, is not an SBOM, has a format or version that no reader
-   accepts, or fails in its reader is SBM3029. So is a document whose format family is not the one that its path says.
+   accepts, or fails in its reader is SBM3029. So is a document whose format family or version is not the one that its
+   path says (SPDX 2.2 in the `spdx_2.3` folder, for example): the paths name the specification, and the kind decides
+   how the document is read.
 3. **Root**: the document must describe exactly one component (CycloneDX `metadata.component`, the target of the SPDX
    DESCRIBES relationship), else SBM3030. The root must be the dependency (`RootMatches`): by the NuGet package URL when
    it has one (id compared ignoring letter case, version compared normalized), else by name and normalized version.

@@ -32,7 +32,9 @@ The rules, in the order in which they apply:
 1. **Identity** (decision D27): each component of the SBOM gets the key of its canonical package URL, else
    `component:{name}@{version}`. The key of the source document is never used; the root is the dependency. A component
    that has the identity of the dependency (a Microsoft manifest lists the package among its own dependencies) or of the
-   subject is that component and is merged into nothing else.
+   subject is that component and is merged into nothing else. No followed edge starts or ends at the subject (a
+   dependency SBOM that lists the consumer would otherwise create a cycle), so nothing that only the subject reaches is
+   merged.
 2. **Build-only components are left out** (decision D6): the components that the root reaches through contains edges and
    runtime depends-on edges are merged. An edge with another scope is not followed, so a CycloneDX component with scope
    `excluded` and an SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF`

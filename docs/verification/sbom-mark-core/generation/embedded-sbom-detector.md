@@ -36,9 +36,9 @@ The test that exceeds the size limit writes a file of 16 MiB.
   the dependency itself records both detectors and the source.
 - One SBOM is used per package, in the order CycloneDX 1.6, SPDX 2.3, SPDX 2.2; a document that is not usable is
   reported and the next is tried.
-- A malformed, unsupported, mismatching-format or too large SBOM is SBM3029, and an SBOM whose root is another package,
-  whose root hash or a file hash differs is SBM3030; in both cases the output is byte-identical to that of a package
-  without an SBOM.
+- A malformed, unsupported, mismatching-format-or-version or too large SBOM is SBM3029, and an SBOM whose root is
+  another package, whose root hash or a file hash differs is SBM3030; in both cases the output is byte-identical to that
+  of a package without an SBOM.
 - The root of a Microsoft manifest is accepted with a placeholder version or when the package lists itself, and not with
   another name; the real manifest of DemaConsulting.TestResults is accepted and all its six build tools are left out.
 - The SBOM of a package in an untrusted folder, and of a build-only package, is not read.
@@ -65,6 +65,14 @@ name.
 **EmbeddedSbomDetector_MicrosoftSpdx_RootIdentity_NameAndPlaceholderOrOwnListing**: The real manifest is accepted,
 nothing is merged but six build tools are counted; the root identity rule accepts `0.0.0`, `1.0.0` and a listing of the
 package itself and refuses another name. These scenarios are tested by the tests of the same names.
+
+**EmbeddedSbomDetector_MicrosoftSpdx_RootWithNuGetPurl_MustMatchThePackage**: A NuGet package URL on a Microsoft root
+with a placeholder version must match the package, a swid one falls back to the name rule. This scenario is tested by
+the test of the same name.
+
+**EmbeddedSbomDetector_SpecVersionOfAnotherLocation_WarnsSbm3029**: SPDX 2.2 in the 2.3 folder, SPDX 2.3 in the 2.2
+folder and CycloneDX 1.5 in the 1.6 folder are SBM3029 and nothing is merged. This scenario is tested by the test of the
+same name.
 
 **EmbeddedSbomDetector_SeveralSboms_OnePerPackageByPreference** and
 **EmbeddedSbomDetector_Locations_SbomMarkPathsAreTheEmbeddedOnes**: All three documents are placed, then the first two

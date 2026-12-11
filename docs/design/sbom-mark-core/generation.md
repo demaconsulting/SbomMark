@@ -423,7 +423,7 @@ onward, the decoration, the conformance warnings, the canonical order and the id
 
 #### Units
 
-The subsystem has fourteen units. Each has its own design document, which this section summarizes:
+The subsystem has sixteen units. Each has its own design document, which this section summarizes:
 
 - **PayloadReader** (see *PayloadReader Design*): enumerates the zip entries of the package, applies the exclusion list
   and the path safety rules of D12, hashes and classifies each entry, and reads the nuspec and the license file. It

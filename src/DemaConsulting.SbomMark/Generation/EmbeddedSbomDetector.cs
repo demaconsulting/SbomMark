@@ -85,15 +85,15 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     internal const long MaxBytes = 16L * 1024 * 1024;
 
     /// <summary>
-    ///     The SBOM locations in the order of preference: the path in the package, the kind and the format family that
-    ///     the document must have. The first two are the paths that SbomMark embeds, the third is the path of
+    ///     The SBOM locations in the order of preference: the path in the package, the kind, and the format family and
+    ///     version that the document must have. The first two are the paths that SbomMark embeds, the third is the path of
     ///     Microsoft.Sbom.Targets.
     /// </summary>
-    internal static readonly IReadOnlyList<(string Path, EmbeddedSbomKind Kind, FormatFamily Family)> Locations =
+    internal static readonly IReadOnlyList<(string Path, EmbeddedSbomKind Kind, FormatFamily Family, string Version)> Locations =
     [
-        ("_manifest/cyclonedx_1.6/manifest.cdx.json", EmbeddedSbomKind.SbomMarkCycloneDx, FormatFamily.CycloneDx),
-        ("_manifest/spdx_2.3/manifest.spdx.json", EmbeddedSbomKind.SbomMarkSpdx, FormatFamily.Spdx),
-        ("_manifest/spdx_2.2/manifest.spdx.json", EmbeddedSbomKind.MicrosoftSpdx, FormatFamily.Spdx),
+        ("_manifest/cyclonedx_1.6/manifest.cdx.json", EmbeddedSbomKind.SbomMarkCycloneDx, FormatFamily.CycloneDx, "1.6"),
+        ("_manifest/spdx_2.3/manifest.spdx.json", EmbeddedSbomKind.SbomMarkSpdx, FormatFamily.Spdx, "2.3"),
+        ("_manifest/spdx_2.2/manifest.spdx.json", EmbeddedSbomKind.MicrosoftSpdx, FormatFamily.Spdx, "2.2"),
     ];
 
     /// <inheritdoc />
@@ -196,7 +196,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     private static EmbeddedSbom? Load(
         DetectionState state,
         DependencyNode node,
-        (string Path, EmbeddedSbomKind Kind, FormatFamily Family) location,
+        (string Path, EmbeddedSbomKind Kind, FormatFamily Family, string Version) location,
         byte[]? content)
     {
         var label = node.Id + " " + node.Version + " " + location.Path;
@@ -222,9 +222,11 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
             return null;
         }
 
-        if (detected.Format.Family != location.Family)
+        if (detected.Format.Family != location.Family || detected.Format.Version != location.Version)
         {
-            state.Diagnostics.Add("SBM3029", label + " (the document is " + detected.Format.Family + ", not " + location.Family + ")");
+            state.Diagnostics.Add(
+                "SBM3029",
+                label + " (the document is " + detected.Format.Family + " " + detected.Format.Version + ", not " + location.Family + " " + location.Version + ")");
             return null;
         }
 
@@ -320,7 +322,10 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     private static bool MicrosoftRootNamesPackage(SbomModel model, string rootKey, DependencyNode node)
     {
         var root = model.Components[rootKey];
-        if (!string.Equals(root.Name, node.Id, StringComparison.OrdinalIgnoreCase))
+
+        // A NuGet package URL on the root is an identity and has been compared already; the rule is for roots without one
+        if (!string.Equals(root.Name, node.Id, StringComparison.OrdinalIgnoreCase) ||
+            (PackageUrl.TryParse(root.Purl, out var rootPurl) && string.Equals(rootPurl!.Type, "nuget", StringComparison.Ordinal)))
         {
             return false;
         }

@@ -64,6 +64,7 @@ sections:
                   - EmbeddedSbomDetector_RootOfAnotherPackage_WarnsSbm3030AndFallsBack
                   - EmbeddedSbomDetector_Hashes_MismatchWarnsSbm3030AndMatchOrMissingMerges
                   - EmbeddedSbomDetector_MicrosoftSpdx_RootIdentity_NameAndPlaceholderOrOwnListing
+                  - EmbeddedSbomDetector_MicrosoftSpdx_RootWithNuGetPurl_MustMatchThePackage
                   - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut
 
               - id: SbomMarkCore-EmbeddedSbomDetector-Fallback
@@ -76,6 +77,7 @@ sections:
                   tells the owner of the dependency what to fix.
                 tests:
                   - EmbeddedSbomDetector_BrokenSbom_WarnsSbm3029AndFallsBack
+                  - EmbeddedSbomDetector_SpecVersionOfAnotherLocation_WarnsSbm3029
                   - EmbeddedSbomDetector_RootOfAnotherPackage_WarnsSbm3030AndFallsBack
 
               - id: SbomMarkCore-EmbeddedSbomDetector-Selection

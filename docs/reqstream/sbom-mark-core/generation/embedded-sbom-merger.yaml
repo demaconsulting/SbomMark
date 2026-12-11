@@ -95,5 +95,6 @@ sections:
                   (decision D32).
                 tests:
                   - EmbeddedSbomMerger_Merge_ContainsAndNamelessComponents_KeptAndSkipped
+                  - EmbeddedSbomMerger_Merge_ListingOfTheSubject_NoEdgesAndNothingBehindIt
                   - EmbeddedSbomMerger_Merge_FilesCyclesAndSelfEdges_Guarded
                   - EmbeddedSbomMerger_Merge_OrderOfTheSbom_DoesNotChangeTheResult

@@ -466,6 +466,33 @@ public class EmbeddedSbomMergerTests
     }
 
     /// <summary>
+    ///     Proves that an SBOM that lists the consumer (the generated subject) creates no edge from or to the subject
+    ///     and brings nothing that only the subject reaches, and that the subject is not counted as left out.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_ListingOfTheSubject_NoEdgesAndNothingBehindIt()
+    {
+        // Arrange: root -> A -> Subject -> OnlyViaSubject, and root -> Subject
+        var fixture = new Fixture();
+        fixture.Add("a", "pkg:nuget/A@1.0.0", "A");
+        fixture.Add("s", "pkg:nuget/Subject@1.0.0", "Subject");
+        fixture.Add("x", "pkg:nuget/OnlyViaSubject@1.0.0", "OnlyViaSubject");
+        fixture.DependsOn("root", "a");
+        fixture.DependsOn("a", "s");
+        fixture.DependsOn("root", "s");
+        fixture.DependsOn("s", "x");
+        fixture.DependsOn("s", "a");
+
+        // Act
+        var excluded = fixture.Merge();
+
+        // Assert: what only the subject reaches is counted as left out, the subject itself is not
+        Assert.Equal(1, excluded);
+        Assert.Equal(["pkg:nuget/dep.pkg@1.0.0 -> DependsOn Runtime -> pkg:nuget/a@1.0.0"], fixture.Edges);
+        Assert.DoesNotContain(fixture.Model.Components.Values, c => c.Name == "OnlyViaSubject");
+        Assert.Empty(fixture.Get("pkg:nuget/Subject@1.0.0").Properties);
+    }
+    /// <summary>
     ///     Proves that a contains edge of the SBOM stays a contains edge and a component without a name is skipped with
     ///     SBM3025.
     /// </summary>
