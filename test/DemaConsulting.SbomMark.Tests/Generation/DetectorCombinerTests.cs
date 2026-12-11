@@ -176,7 +176,7 @@ public class DetectorCombinerTests
         Assert.Equal("SBM3027", finding.Code);
         Assert.Equal(SbomSeverity.Info, finding.Severity);
         Assert.Contains("license 'Apache-2.0' is kept, 'MIT'", finding.Message, StringComparison.Ordinal);
-        Assert.Contains("supplier 'Kept Supplier' is kept, 'Other Supplier'", finding.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("supplier", finding.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

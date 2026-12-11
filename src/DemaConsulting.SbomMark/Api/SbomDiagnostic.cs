@@ -265,8 +265,8 @@ public sealed class SbomDiagnostic
     ///         that data was skipped.</description></item>
     ///         <item><description><c>SBM3026</c> (error, thrown): a detector plugin threw an exception; the message
     ///         names the detector.</description></item>
-    ///         <item><description><c>SBM3027</c> (info): a detector reported a value (a license, supplier, description
-    ///         or home page) that differs from the one that the SBOM keeps for the same component. The kept value comes
+    ///         <item><description><c>SBM3027</c> (info): a detector reported a value (a license, description
+    ///         or home page; never a supplier) that differs from the one that the SBOM keeps for the same component. The kept value comes
     ///         from the standard detector or from the earlier detector; the message names both values.
     ///         </description></item>
     ///         <item><description><c>SBM3028</c> (warning): detectors apply to packages, so the detector selection was

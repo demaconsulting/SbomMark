@@ -32,8 +32,8 @@ name, and the subject depends on it. This scenario is tested by
 
 **DetectorCombiner_Combine_SamePackageOtherCase_OneComponentKeptDataWinsGapsFilled**: The same NuGet package with
 another letter case and a four-part version is one component with the kept license and supplier, the filled description,
-the provenance `another,project-assets`, and one SBM3027 that names the license and the supplier. This scenario is
-tested by `DetectorCombiner_Combine_SamePackageOtherCase_OneComponentKeptDataWinsGapsFilled`.
+the provenance `another,project-assets`, and one SBM3027 that names the license and not the supplier (decision D40).
+This scenario is tested by `DetectorCombiner_Combine_SamePackageOtherCase_OneComponentKeptDataWinsGapsFilled`.
 
 **DetectorCombiner_Combine_TwoPlugins_EarlierWins**: Two plugins give one component two licenses; the first license is
 kept, the provenance is `first,second` and SBM3027 is reported. This scenario is tested by

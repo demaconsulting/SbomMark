@@ -1233,8 +1233,9 @@ after final signing.
      `_manifest/**/*.cdx.json` and `_manifest/**/*.spdx.json`. The three standard locations (CycloneDX 1.6, SPDX 2.3,
      SPDX 2.2 of `Microsoft.Sbom.Targets`) are preferred and tried first, in that order; the other files follow in
      path order. One SBOM is used per package: the first that is valid and describes the package.
-  4. **Supplier** is dropped from the conflict facts of SBM3027: a supplier is named differently by every author, so a
-     difference is no information. A gap is still filled from the SBOM.
+  4. **Supplier** is dropped from the conflict facts of SBM3027 everywhere, for embedded SBOMs and for the detections of
+     plugins alike: a supplier is named differently by every author, so a difference is no information. A gap is still
+     filled from the SBOM or the detector.
 - **Consequences**: The format family of a discovered file comes from its extension and its version from the
   document; a version that no reader supports is SBM3029.
 

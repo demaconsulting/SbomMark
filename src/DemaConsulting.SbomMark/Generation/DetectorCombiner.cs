@@ -187,8 +187,9 @@ internal static class DetectorCombiner
         existing.Description = Combine(existing.Description, source.Description, "description", label, detector, diagnostics);
         existing.Homepage = Combine(existing.Homepage, source.Homepage, "homepage", label, detector, diagnostics);
 
-        var supplier = Combine(existing.Supplier?.Name, source.Supplier, "supplier", label, detector, diagnostics);
-        if (existing.Supplier == null && supplier != null)
+        // A supplier is named differently by every author, so a different one is no conflict (decision D40): only a gap
+        // is filled
+        if (existing.Supplier == null && GenerationEngine.Clean(source.Supplier) is { } supplier)
         {
             existing.Supplier = new Party { Name = supplier, Source = ValueSource.Declared };
         }
