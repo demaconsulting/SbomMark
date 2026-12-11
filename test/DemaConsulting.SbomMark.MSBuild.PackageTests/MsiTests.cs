@@ -231,7 +231,7 @@ public class MsiTests
             Directory.CreateDirectory(folder);
 
             // Windows Installer runs one installation at a time: exit code 1618 (another installation is in progress)
-            // or 1603 (a fatal error that the same contention can cause) is retried after a short wait
+            // is retried after a short wait; any other exit code, such as the generic failure 1603, is final
             var exitCode = -1;
             for (var attempt = 1; attempt <= 6; attempt++)
             {
@@ -244,7 +244,7 @@ public class MsiTests
                 using var process = Process.Start(startInfo)!;
                 Assert.True(process.WaitForExit(TimeSpan.FromMinutes(5)), "The administrative install finished");
                 exitCode = process.ExitCode;
-                if (exitCode is not (1618 or 1603))
+                if (exitCode != 1618)
                 {
                     break;
                 }

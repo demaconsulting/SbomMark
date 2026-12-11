@@ -43,7 +43,7 @@ internal sealed class MsiImage : IDisposable
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    ///     How many times <c>msiexec</c> is run when Windows Installer is busy (exit code 1618 or 1603).
+    ///     How many times <c>msiexec</c> is run when Windows Installer is busy (exit code 1618).
     /// </summary>
     private const int Attempts = 6;
 
@@ -155,10 +155,10 @@ internal sealed class MsiImage : IDisposable
     ///     Windows Installer is busy.
     /// </summary>
     /// <remarks>
-    ///     Windows Installer runs one installation at a time per machine, so <c>msiexec</c> exits with 1618 (another
-    ///     installation is in progress), or with 1603 (a fatal error that the same contention can cause), when another
-    ///     installer is running. Those two exit codes are retried up to <see cref="Attempts"/> times with a growing
-    ///     wait; any other failure is final.
+    ///     Windows Installer runs one installation at a time per machine, so <c>msiexec</c> exits with 1618
+    ///     (ERROR_INSTALL_ALREADY_RUNNING) when another installer is running. Only that exit code is retried, up to
+    ///     <see cref="Attempts"/> times with a growing wait; every other failure is final, because for example 1603
+    ///     (ERROR_INSTALL_FAILURE) is a real failure whose retry would run the MSI, including its custom actions, again.
     /// </remarks>
     /// <param name="msi">The full path of the MSI.</param>
     private void RunMsiexec(string msi)
@@ -171,7 +171,7 @@ internal sealed class MsiImage : IDisposable
                 return;
             }
 
-            if (attempt == Attempts || exitCode is not (1618 or 1603))
+            if (attempt == Attempts || exitCode != 1618)
             {
                 throw new IOException($"The administrative install of '{msi}' failed with msiexec exit code {exitCode}.");
             }

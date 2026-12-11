@@ -72,8 +72,9 @@ For an MSI the command first makes the administrative image with the helper `Msi
 runs `msiexec /a "{msi}" /qn /norestart TARGETDIR="{temporary folder}"`, which extracts the files of the product
 without a user interface and installs and registers nothing (it is not a sandbox: custom actions of the administrative
 sequence of an MSI run, so only a trusted MSI is given to it), waits at most ten minutes per run and requires
-exit code 0 (exit codes 1618, another installation in progress, and 1603 are retried up to six runs in all, after a
-growing wait of five seconds times the attempt number, because Windows Installer runs one installation at a time),
+exit code 0 (exit code 1618, another installation in progress, is retried up to six runs in all, after a
+growing wait of five seconds times the attempt number, because Windows Installer runs one installation at a time; every
+other failure, including the generic 1603, is final so that a failed MSI is not run again),
 removes the copy of the MSI itself and the copies of its external cabinets from the root of the image, and
 deletes the folder when the command ends. The generator then describes the image with
 `SbomInstallerEvidence.InstalledBytes`, so the hashes are those of the installed bytes. When no image can be made (not

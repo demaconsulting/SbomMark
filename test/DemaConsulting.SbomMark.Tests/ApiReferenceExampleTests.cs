@@ -36,7 +36,7 @@ public class ApiReferenceExampleTests
     ///     generate the SBOM of a package, embed it, verify it, then load, check and list an SBOM.
     /// </summary>
     [Fact]
-    public void ApiReferenceExample_GenerateEmbedVerifyLoadCheck_RunsAsDocumented()
+    public void SbomMarkCore_ApiReference_GenerateEmbedVerifyLoadCheck_RunsAsDocumented()
     {
         // Arrange: a package, its restore data and the package folders, as the example names them
         using var fixture = new PackageFixture();
@@ -89,7 +89,7 @@ public class ApiReferenceExampleTests
     ///     that the hand-written reference cannot drift from the code.
     /// </summary>
     [Fact]
-    public void ApiReferenceCatalog_EveryDiagnosticCode_IsDocumentedOnceWithItsSeverity()
+    public void SbomMarkCore_ApiReference_EveryDiagnosticCode_IsDocumentedOnceWithItsSeverity()
     {
         // Arrange: the XML documentation of the code property, as ApiMark reads it
         var xmlPath = Path.ChangeExtension(typeof(SbomDiagnostic).Assembly.Location, ".xml");
@@ -169,7 +169,7 @@ public class ApiReferenceExampleTests
     ///     licenses and the dependencies of the subject appear in the view and in both saved formats.
     /// </summary>
     [Fact]
-    public void ApiReferenceExample_DecorationFileOnFolder_CreatesDocumentFromScratch()
+    public void SbomMarkCore_ApiReference_DecorationFileOnFolder_CreatesDocumentFromScratch()
     {
         // Arrange: a folder with the file that the decoration selects, and the documented decoration
         using var fixture = new PackageFixture();
@@ -212,7 +212,7 @@ public class ApiReferenceExampleTests
     ///     <c>concluded-license</c> sets the license that the view shows.
     /// </summary>
     [Fact]
-    public void ApiReferenceExample_LicenseOverride_DeclaredVersusConcluded()
+    public void SbomMarkCore_ApiReference_LicenseOverride_DeclaredVersusConcluded()
     {
         // Arrange: a generated document whose dependency Declared.Pkg has a declared license and no concluded one
         using var fixture = new PackageFixture();
@@ -244,7 +244,7 @@ public class ApiReferenceExampleTests
     ///     and the timestamp is set (the current time) when none is given.
     /// </summary>
     [Fact]
-    public void ApiReferenceExample_Timestamp_FixedGivesIdenticalBytesAndDefaultIsSet()
+    public void SbomMarkCore_ApiReference_Timestamp_FixedGivesIdenticalBytesAndDefaultIsSet()
     {
         // Arrange: a package and its restore data
         using var fixture = new PackageFixture();
@@ -285,7 +285,7 @@ public class ApiReferenceExampleTests
     ///     findings with error severity are returned, not thrown.
     /// </summary>
     [Fact]
-    public void ApiReferenceExample_LicensePolicy_DocumentedFileChecksDocument()
+    public void SbomMarkCore_ApiReference_LicensePolicy_DocumentedFileChecksDocument()
     {
         // Arrange: a document, and the documented policy that does not allow the license of a dependency
         using var fixture = new PackageFixture();
