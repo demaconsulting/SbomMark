@@ -57,7 +57,8 @@ public class SpdxLicenseListTests
     public void SpdxLicenseList_Parse_MalformedRow_Throws(string text)
     {
         // Act / Assert: the resource is rejected
-        Assert.Throws<InvalidOperationException>(() => SpdxLicenseList.Parse(new StringReader(text)));
+        using var reader = new StringReader(text);
+        Assert.Throws<InvalidOperationException>(() => SpdxLicenseList.Parse(reader));
     }
 
     /// <summary>
@@ -67,8 +68,9 @@ public class SpdxLicenseListTests
     public void SpdxLicenseList_Parse_WellFormedRows_Parsed()
     {
         // Act
-        var data = SpdxLicenseList.Parse(new StringReader(
-            "# comment\nlist-version\t9.9\nlicense\tMIT\tfalse\nlicense\tGPL-2.0+\ttrue\nexception\tFoo-exception\tfalse\n"));
+        using var reader = new StringReader(
+            "# comment\nlist-version\t9.9\nlicense\tMIT\tfalse\nlicense\tGPL-2.0+\ttrue\nexception\tFoo-exception\tfalse\n");
+        var data = SpdxLicenseList.Parse(reader);
 
         // Assert
         Assert.Equal("9.9", data.ListVersion);

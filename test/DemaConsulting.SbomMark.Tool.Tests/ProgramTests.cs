@@ -256,8 +256,8 @@ public class ProgramTests
 
             // Assert: the command ran and reported an error with exit code 1, and printed no banner
             Assert.Equal(1, context.ExitCode);
-            Assert.DoesNotContain("Copyright", outWriter.ToString());
-            Assert.Contains("error SBM", errWriter.ToString() + outWriter.ToString());
+            Assert.DoesNotContain("Copyright", $"{outWriter}");
+            Assert.Contains("error SBM", $"{errWriter}{outWriter}");
         }
         finally
         {

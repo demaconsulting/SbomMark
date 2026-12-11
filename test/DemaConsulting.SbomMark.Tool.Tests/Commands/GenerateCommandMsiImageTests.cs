@@ -194,7 +194,11 @@ public class GenerateCommandMsiImageTests
         Assert.True(result == 0, $"A Windows Installer API call failed with error {result}.");
 
     /// <summary>
-    ///     The functions of the Windows Installer API that write a database.
+    ///     The functions of the Windows Installer API (<c>msi.dll</c>) that write a database. This is the only
+    ///     unmanaged code in the repository: the fixture authors a minimal MSI with the installer's own API, and the
+    ///     test is skipped outside Windows. The declarations stay together here, so CodeQL's <c>cs/unmanaged-code</c>
+    ///     findings (the declarations) and <c>cs/call-to-unmanaged-code</c> findings (the fixture calls) are confined
+    ///     to this one class and its callers.
     /// </summary>
     private static class NativeMethods
     {
