@@ -46,9 +46,10 @@ internal sealed class PluginDetector(ISbomDetector plugin) : IDetector
         {
             detection = plugin.Detect(context);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // A plugin is foreign code: whatever it throws is a detector failure of the run, not an internal error
+            // A plugin is foreign code: whatever it throws (except the exhaustion of the process itself) is a detector
+            // failure of the run, reported as SBM3026, not an internal error
             state.Diagnostics.Add("SBM3026", Name + ": " + ex.Message);
             return;
         }

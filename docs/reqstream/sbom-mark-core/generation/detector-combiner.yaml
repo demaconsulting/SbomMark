@@ -34,6 +34,7 @@ sections:
                 tests:
                   - DetectorCombiner_Combine_SamePackageOtherCase_OneComponentKeptDataWinsGapsFilled
                   - DetectorCombiner_Combine_TwoPlugins_EarlierWins
+                  - DetectorCombiner_Combine_VersionSpellingDiffers_KeepsFirstAndReports
 
               - id: SbomMarkCore-DetectorCombiner-Edges
                 title: >-
@@ -45,6 +46,7 @@ sections:
                   otherwise be unreachable in the dependency graph.
                 tests:
                   - DetectorCombiner_Combine_Edges_UnionWithSubjectAttachment
+                  - DetectorCombiner_Combine_EdgeToComponentOfLaterDetector_Kept
 
               - id: SbomMarkCore-DetectorCombiner-Skipped
                 title: >-

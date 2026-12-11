@@ -287,4 +287,46 @@ public class DetectorCombinerTests
         // Assert
         Assert.Equal(LicenseValue.NoAssertion, fixture.Get("pkg:generic/lib@1").DeclaredLicense);
     }
+
+    /// <summary>
+    ///     Proves that an edge can name a component that a later detector reports: the edges are resolved after the
+    ///     components of every detection are in the model.
+    /// </summary>
+    [Fact]
+    public void DetectorCombiner_Combine_EdgeToComponentOfLaterDetector_Kept()
+    {
+        // Arrange: detector A lists a component that depends on b, which only detector B reports
+        var fixture = new Fixture();
+        var first = new SbomDetection { Components = [new SbomDetectedComponent { Purl = "pkg:generic/a@1", DependsOn = ["pkg:generic/b@1"] }] };
+        var second = new SbomDetection { Components = [new SbomDetectedComponent { Purl = "pkg:generic/b@1", Direct = false }] };
+
+        // Act
+        fixture.Combine(("first", first), ("second", second));
+
+        // Assert: the edge a -> b exists, and b is reached through it instead of hanging off the subject
+        Assert.Contains("pkg:generic/a@1 -> pkg:generic/b@1", fixture.Edges);
+        Assert.DoesNotContain(fixture.Edges, e => e.EndsWith("-> pkg:generic/b@1", StringComparison.Ordinal) && e.StartsWith(fixture.Subject.Key, StringComparison.Ordinal));
+        Assert.DoesNotContain(fixture.Diagnostics.ToList(), d => d.Code == "SBM3025");
+    }
+
+    /// <summary>
+    ///     Proves that a version spelling that differs from the kept one (the purl key collapses equivalent NuGet
+    ///     spellings) keeps the first value and is reported as SBM3027, like the other facts.
+    /// </summary>
+    [Fact]
+    public void DetectorCombiner_Combine_VersionSpellingDiffers_KeepsFirstAndReports()
+    {
+        // Arrange: the same package with an explicit version of another spelling
+        var fixture = new Fixture();
+        var detection = new SbomDetection { Components = [new SbomDetectedComponent { Purl = "pkg:nuget/Kept.Pkg@1.0.0", Version = "1.0.0.0" }] };
+
+        // Act
+        fixture.Combine(("another", detection));
+
+        // Assert
+        Assert.Equal("1.0.0", fixture.Get("pkg:nuget/Kept.Pkg@1.0.0").Version);
+        var finding = Assert.Single(fixture.Diagnostics.ToList());
+        Assert.Equal("SBM3027", finding.Code);
+        Assert.Contains("version '1.0.0' is kept, '1.0.0.0'", finding.Message, StringComparison.Ordinal);
+    }
 }

@@ -18,7 +18,8 @@ N/A - standard test environment.
 - The same package in another letter case is one component; the kept data wins, a gap is filled, a differing value is
   the information SBM3027, and the provenance lists both detectors sorted.
 - Of two plugins the earlier wins.
-- The edges are the union, a direct component and a component that nothing reaches hang off the subject.
+- The edges are the union, resolved after the components of every detector are in the model (an edge can name a
+  component of a later detector); a direct component and a component that nothing reaches hang off the subject.
 - A component without a valid package URL, a dependency that is no component and a listing of the subject are skipped
   (SBM3025 where data is lost); an invalid license or a license reference is ignored.
 
@@ -41,6 +42,14 @@ kept, the provenance is `first,second` and SBM3027 is reported. This scenario is
 **DetectorCombiner_Combine_Edges_UnionWithSubjectAttachment**: A root that depends on a leaf and on the restore-graph
 component, the leaf (not direct) and a stray component (not direct) give exactly four edges, with the stray one attached
 to the subject. This scenario is tested by `DetectorCombiner_Combine_Edges_UnionWithSubjectAttachment`.
+
+**DetectorCombiner_Combine_EdgeToComponentOfLaterDetector_Kept**: A component of the first detector depends on a
+component that only the second detector reports; the edge exists, the second component is not attached to the subject
+and there is no SBM3025. This scenario is tested by `DetectorCombiner_Combine_EdgeToComponentOfLaterDetector_Kept`.
+
+**DetectorCombiner_Combine_VersionSpellingDiffers_KeepsFirstAndReports**: The same NuGet package reported with the
+version spelling `1.0.0.0` keeps the version `1.0.0` and gives one SBM3027 that names both. This scenario is tested by
+`DetectorCombiner_Combine_VersionSpellingDiffers_KeepsFirstAndReports`.
 
 **DetectorCombiner_Combine_InvalidData_SkippedWithWarning** and **DetectorCombiner_Combine_UnusableLicense_Ignored**: An
 invalid package URL, a missing dependency and a listing of the subject are skipped (one new component, the subject

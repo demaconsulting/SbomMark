@@ -76,9 +76,9 @@ internal static class DetectorSelection
             {
                 name = plugin.Name;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                // The name of a plugin comes from foreign code
+                // The name of a plugin comes from foreign code; only a failure of the process itself is not caught
                 diagnostics.Add("SBM3026", plugin.GetType().Name + ": " + ex.Message);
                 continue;
             }

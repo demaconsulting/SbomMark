@@ -52,6 +52,8 @@ internal static class DetectorCombiner
         DiagnosticList diagnostics,
         Action<string, string> addDependsOn)
     {
+        // Components of every detection first, so that an edge can name a component that a later detector reports
+        var all = new List<(string Detector, SortedDictionary<string, SbomDetectedComponent> Listed)>();
         foreach (var (detector, detection) in detections)
         {
             var listed = new SortedDictionary<string, SbomDetectedComponent>(StringComparer.Ordinal);
@@ -71,7 +73,7 @@ internal static class DetectorCombiner
 
                 if (model.Components.TryGetValue(purl.Key, out var existing))
                 {
-                    Merge(existing, source, detector, diagnostics);
+                    Merge(existing, purl, source, detector, diagnostics);
                 }
                 else
                 {
@@ -79,18 +81,35 @@ internal static class DetectorCombiner
                 }
             }
 
-            AddEdges(model, subject, detector, listed, diagnostics, addDependsOn);
+            all.Add((detector, listed));
+        }
+
+        // Then the edges of every detection, against the components of all of them; a component that a dependency of
+        // any detection reaches does not hang off the subject unless its own detection says it is direct
+        var reached = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (detector, listed) in all)
+        {
+            AddEdges(model, subject, detector, listed, reached, diagnostics, addDependsOn);
+        }
+
+        foreach (var (_, listed) in all)
+        {
+            foreach (var key in listed.Where(l => l.Value.Direct || !reached.Contains(l.Key)).Select(l => l.Key))
+            {
+                addDependsOn(subject.Key, key);
+            }
         }
     }
 
     /// <summary>
-    ///     Adds the edges of one detection: the subject to its direct components, and the components to their
-    ///     dependencies; a component that nothing reaches hangs off the subject.
+    ///     Adds the dependency edges of one detection between the components of the model and records which components
+    ///     they reach.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="subject">The subject.</param>
     /// <param name="detector">The name of the detector.</param>
     /// <param name="listed">The components of the detection by key.</param>
+    /// <param name="reached">Receives the keys that a dependency reaches.</param>
     /// <param name="diagnostics">Receives SBM3025 for a dependency that no component has.</param>
     /// <param name="addDependsOn">Adds a runtime depends-on edge, once.</param>
     private static void AddEdges(
@@ -98,10 +117,10 @@ internal static class DetectorCombiner
         Component subject,
         string detector,
         SortedDictionary<string, SbomDetectedComponent> listed,
+        HashSet<string> reached,
         DiagnosticList diagnostics,
         Action<string, string> addDependsOn)
     {
-        var reached = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (key, source) in listed)
         {
             foreach (var target in source.DependsOn ?? [])
@@ -115,11 +134,6 @@ internal static class DetectorCombiner
                 reached.Add(targetPurl.Key);
                 addDependsOn(key, targetPurl.Key);
             }
-        }
-
-        foreach (var key in listed.Where(l => l.Value.Direct || !reached.Contains(l.Key)).Select(l => l.Key))
-        {
-            addDependsOn(subject.Key, key);
         }
     }
 
@@ -161,13 +175,15 @@ internal static class DetectorCombiner
     ///     filled, differing values are reported and the detector is recorded.
     /// </summary>
     /// <param name="existing">The component of the model.</param>
+    /// <param name="purl">The parsed package URL of the detected component.</param>
     /// <param name="source">The detected component.</param>
     /// <param name="detector">The name of the detector.</param>
     /// <param name="diagnostics">Receives SBM3027 for each value that loses and differs.</param>
-    private static void Merge(Component existing, SbomDetectedComponent source, string detector, DiagnosticList diagnostics)
+    private static void Merge(Component existing, PackageUrl purl, SbomDetectedComponent source, string detector, DiagnosticList diagnostics)
     {
         var label = existing.Purl ?? existing.Key;
-        existing.Version ??= GenerationEngine.Clean(source.Version);
+        // The key collapses equivalent spellings of a NuGet version, so the spelling of the detector is a fact like the others
+        existing.Version = Combine(existing.Version, GenerationEngine.Clean(source.Version) ?? purl.Version, "version", label, detector, diagnostics);
         existing.Description = Combine(existing.Description, source.Description, "description", label, detector, diagnostics);
         existing.Homepage = Combine(existing.Homepage, source.Homepage, "homepage", label, detector, diagnostics);
 
