@@ -189,7 +189,9 @@ One pilot SBOM is also imported into Dependency-Track, and the result recorded.
 ## Phase 8: Detectors (post-alpha)
 
 Dependency detection becomes an extension point, and the standard detectors arrive one capability at a time (decision
-D31); referenced SBOMs are merged, not linked (decision D32). These PRs follow the alpha (PR 9) and run in parallel
+D31); referenced SBOMs are merged, not linked (decision D32). The owner adopted the design of the native-package stories
+on 2026-12-11 (decisions D33 to D40), which splits the later PRs into five parts that each deliver one capability.
+These PRs follow the alpha (PR 9) and run in parallel
 with the pilots and the beta unless the owner moves them. The order below is the owner's.
 
 ### PR 12: Detector extension point
@@ -211,21 +213,51 @@ with the pilots and the beta unless the owner moves them. The order below is the
   the roots of the manifests of `Microsoft.Sbom.Targets`, the preference order). Requirements introduced: the core
   requirements for embedded SBOMs.
 
-### PR 14: `packages.config`
+### PR 14a: Native library packages get SBOMs
 
-- The detector for `packages.config` (vcxproj, IAR and any project type): a flat list, with the edges rebuilt from the
-  nuspec files in the `packages/` folder.
+- A package that is packed by hand (`nuget pack` of a handwritten nuspec) gets an SBOM without an assets file
+  (decisions D33 and D34): the `nuspec` standard detector (the dependencies of the produced nuspec, a version range
+  resolved to the lowest version present in the trusted package folders), the default detector set of the detectors
+  whose evidence exists (`project-assets` is skipped with an information diagnostic when no assets file is given;
+  naming it explicitly stays the error SBM3001), and `--nupkg` without `--assets`.
+- The small fixes of decisions D39 and D40: the swid root of the SPDX 2.2 of `Microsoft.Sbom.Targets` with the real
+  version, static libraries (`!<arch>`, `.lib` and `.a`) recognized as content, `native`, `native0.0` and
+  `native,Version=v0.0` as one framework name, the embedded SBOM discovery globs with the standard locations
+  preferred, and no supplier in the conflict facts of SBM3027.
+- The user guide section "SBOMs of a hand-packed package".
 
-### PR 15: vcxproj with `PackageReference`
+### PR 14b: A firmware application package gets a full SBOM
 
-- The assets file exists; the PR adds the project discovery that finds the project and its assets file.
+- The `packages.config` detector (decision D35) for a package, a folder and an installer, and the folder and installer
+  generation that honors the detector selection (SBM3028 narrows).
+- The linkage vocabulary `static` and `dynamic` with its basis and the inference from package content (decision D36),
+  and the reading of `STATIC_LINK` and `DYNAMIC_LINK`.
 
-### Later PRs: further ecosystems and your own SBOM
+### PR 14c: Vendored code and toolchains are declared once, not typed
+
+- `--input-sbom` with the roles `contained`, `subject` and `depends-on`, and the MSBuild item `SbomMarkInputSbom`
+  (decision D38).
+- A repeatable `--decoration` and `--variable-file`, and the decoration key `linkage` (decision D37); shared
+  decoration samples in the user guide.
+
+### PR 14d: A vcxproj build produces its SBOM
+
+- The MSBuild hook for vcxproj and other projects with an output folder and a `packages.config`, the opt-in recording
+  of the build engine and the toolchain, and one pilot in a real project.
+
+### PR 15: Folders and installers with restore evidence; native assets
+
+- `--assets` with `--folder` and `--msi` (decision D33), the WiX property for the assets file of the harvested project,
+  and the optional project discovery that finds the project and its assets file (vcxproj with `PackageReference`).
+  The normalization of the native framework name arrives with PR 14a.
+
+### Later PRs: further ecosystems
 
 - Further ecosystems as needed, one detector each: vcpkg and conan first for C and C++, then npm, pip, cargo and
-  others.
-- Bring your own SBOM: any CycloneDX or SPDX document from another tool (for example microsoft/component-detection or
-  CycloneDX Generator) merged as an evidence source by the rules of D32. SbomMark does not depend on those tools.
+  others; a linker-map reader as stronger evidence for the linkage of decision D36.
+- Bring your own SBOM is PR 14c (decision D38): any CycloneDX or SPDX document from another tool (for example
+  microsoft/component-detection or CycloneDX Generator) merged as an evidence source by the rules of D32. SbomMark does
+  not depend on those tools.
 
 ---
 
@@ -242,7 +274,8 @@ with the pilots and the beta unless the owner moves them. The order below is the
 ## Order and Gates
 
 - PRs 3 to 9 are sequential.
-- PRs 12 to 15 are sequential and start after the alpha; they do not gate the beta unless the owner decides so.
+- PRs 12 to 15 (with 14a to 14d) are sequential and start after the alpha; they do not gate the beta unless the owner
+  decides so.
 - PR 10 can run in parallel with the pilots after PR 9.
 - PR 11 waits for the pilots and PR 10.
 - Owner sign-off on the design decisions (see the Design Decisions document) is needed before the contracts they fix

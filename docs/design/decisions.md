@@ -1,11 +1,11 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D32. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D40. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0-beta.1` ships to the fleet. The guiding principle is **start strict
 and relax additively**. Decisions with the status Proposed or Revised await owner sign-off in the design pull request.
 
-The decisions incorporate the owner decisions of 2026-12-09 and 2026-12-10 and the two independent design reviews
-(design soundness; standards fidelity).
+The decisions incorporate the owner decisions of 2026-12-09, 2026-12-10 and 2026-12-11 and the two independent design
+reviews (design soundness; standards fidelity).
 
 ## Status Legend
 
@@ -95,6 +95,24 @@ after final signing.
 - **D32** (**Approved (owner)**): Merge referenced SBOMs. An SBOM that a dependency carries is merged into the
   generated SBOM (its components and relationships, under the dependency), not linked with BOM-Link or
   `externalDocumentRef`; the rules cover matching, duplicates, conflicts, provenance, trust and depth.
+- **D33** (**Approved (owner)**, 2026-12-11): Evidence is independent of the subject. Every evidence option works with
+  a package, a folder and an installer; no new subject kinds.
+- **D34** (**Approved (owner)**, 2026-12-11): The `nuspec` detector and the default detector set. The dependencies that
+  a package's own nuspec declares are a standard detector, and the default set is the standard detectors whose
+  evidence exists.
+- **D35** (**Approved (owner)**, 2026-12-11): `packages.config` reading rules: both folder layouts, a walk into the
+  package folder, every listed entry is direct.
+- **D36** (**Approved (owner)**, 2026-12-11): Linkage vocabulary `static` and `dynamic`, with the basis of the claim,
+  inferred from package content; SPDX `STATIC_LINK` and `DYNAMIC_LINK`.
+- **D37** (**Approved (owner)**, 2026-12-11): Build tools are declared, never probed: a repeatable decoration file and
+  a variable file that carries the captured versions.
+- **D38** (**Approved (owner)**, 2026-12-11): Bring your own SBOM with a role: `contained` (default), `subject` or
+  `depends-on` first.
+- **D39** (**Approved (owner)**, 2026-12-11): Small fixes that unblock native packages: the root rule of
+  Microsoft's SPDX, `STATIC_LINK` and `DYNAMIC_LINK` on reading, static libraries as content, native framework names.
+- **D40** (**Approved (owner)**, 2026-12-11): Owner answers that refine D31 and D32: the provenance stays a comma-joined
+  list, no third-party detector loading from the tool or MSBuild, the embedded SBOM discovery globs, and no supplier
+  in the conflict facts.
 
 ## Decisions
 
@@ -834,7 +852,10 @@ after final signing.
   with the plugins in `SbomGenerationOptions.DetectorPlugins`, the CLI option `--detector` and the MSBuild property
   `SbomMarkDetectors`, the provenance value (the sorted detector names, comma-separated, in one property), and the codes
   SBM3024 to SBM3028 (see the *PR 12 implementation note* in the consequences). The standard detectors of item 3 follow
-  in the roadmap order.
+  in the roadmap order. **Refined 2026-12-11** by D33 (evidence independent of the subject), D34 (the `nuspec` detector
+  joins the standard detectors; the default set is the detectors whose evidence exists, which makes item 4 concrete),
+  D35 (`packages.config`, item 3.2), D38 (bring your own SBOM, item 3.5, with roles) and D40 (the answers on the
+  provenance, the plugin loading and the embedded SBOM discovery).
 - **Problem**: Today the dependencies of a package come from one kind of evidence: `project.assets.json` (and the assets
   of referenced projects, D28), with metadata from the local NuGet package folders. The MSBuild extension describes the
   package or packages that NuGet reports as the pack output (D2), and `generate` takes `--nupkg` with `--assets`,
@@ -910,7 +931,8 @@ after final signing.
 ### D32. Merge referenced SBOMs; do not link them
 
 - **Status**: **Approved (owner)** (2026-12-10). Implemented by PR 13, as item 1 of D31 (see the *PR 13 implementation
-  note* in the consequences).
+  note* in the consequences). Refined 2026-12-11 by D39 (the root rule of Microsoft's SPDX) and D40 (the discovery
+  globs, the supplier).
 - **Problem**: A dependency package can carry its own SBOM (`_manifest/`), and that SBOM knows what NuGet cannot: the
   components that the dependency bundles (native binaries, embedded or vendored code, repackaged tools). A BOM-Link or
   an SPDX `externalDocumentRef` to it would leave that knowledge outside the generated document. External references
@@ -1049,6 +1071,172 @@ after final signing.
     SBM3032 (warning) and SBM3033 (information): what the format reader reported while reading a used SBOM and the kinds
     of data that the model has no place for (review of PR 24); a component without a name is skipped with SBM3025 and a
     conflict is SBM3027.
+  - **Refined by D34 and D40** (2026-12-11): the embedded SBOM is also read for a package that the `nuspec` detector
+    found, not only for one of the restore graph; the SBOM is looked for by the globs of D40, with the three standard
+    locations above preferred; a supplier that differs is no longer a conflict fact; and the root rule for the SPDX 2.2
+    of `Microsoft.Sbom.Targets` also accepts a swid root with the real version (D39).
+
+### D33. Evidence is independent of the subject
+
+- **Status**: **Approved (owner)** (2026-12-11). The contract holds for all of Phase 8; PR 14a is the first part that
+  uses it (a package without an assets file), the options arrive with the PRs that implement them.
+- **Problem**: A package that is packed by hand (`nuget pack` of a handwritten nuspec, an IAR or Make build) has its
+  dependencies in a file that is not the package: a `packages.config`, an assets file of a project beside it, a
+  decoration, an SBOM of vendored code. If each kind of evidence belonged to one kind of subject, such a package could
+  not be described, and every combination would be a special case.
+- **Decision**: The subject (a `.nupkg`, a folder with `--folder`, an installer with `--msi`) says what is described;
+  the evidence says what is known about it. `--packages-config`, `--packages-dir`, `--assets`, `--input-sbom`,
+  `--decoration` and `--variable-file` work with all three subjects. The engine builds one graph of nodes and edges from
+  all evidence and one payload view (entries of the package, the folder or the image), then classifies once (D6). No
+  new subject kinds are added (no `--file`, no archive, no "dependency list only" subject): an archive is described
+  through the folder that it contains and its hash is the job of release attestation (D26).
+- **Alternatives considered**: One option set per subject, with the others refused. Rejected: it makes the hand-packed
+  package impossible and doubles the tests.
+- **Consequences**: Options that today apply to one subject only (`--assets` with a package, for example) lose that
+  restriction one PR at a time; each PR states which combinations it opens. Trust is unchanged: a named file is
+  trusted because it is named, a discovered file only inside the repository boundary (D12).
+
+### D34. The `nuspec` detector and the default detector set
+
+- **Status**: **Approved (owner)** (2026-12-11). Implemented by PR 14a (see the implementation note).
+- **Problem**: Without an assets file generation fails with SBM3001, so no hand-packed package can get an SBOM. Its
+  nuspec already declares its dependencies (D6: declared dependencies flow to consumers), and the cross-check of
+  decision D20 knows them, but only as components without a version.
+- **Decision**:
+  1. **`nuspec` is a standard detector.** The dependencies of all dependency groups of the produced nuspec, each
+     package id once, become Runtime dependencies of the subject. A version range is resolved to **the lowest version
+     present** in the trusted package folders (NuGet resolves a range to its lowest applicable version), so that the
+     package folder, its metadata and its embedded SBOM (D32) can be found. A dependency that no trusted folder holds
+     with an applicable version is the existing component without a version, with its range (SBM3017 does not apply
+     to a component that has one), and SBM3003.
+  2. **The default set is the standard detectors whose evidence exists** (D31, item 4). `project-assets` needs an
+     assets file; when none is supplied it is skipped with one information diagnostic. `nuspec` runs only when no
+     assets file is supplied: the restore graph already lists the declared dependencies with exact versions. Naming a
+     detector restricts the set: `--detector project-assets` without an assets file stays the error SBM3001, and
+     `--detector nuspec` runs it also next to an assets file (it adds only what the graph lacks). `embedded-sbom` runs
+     for the packages that either detector found.
+  3. **Completeness is honest.** The nuspec lists what the author declared, not what is inside (vendored headers are
+     common, and an empty dependency group is no proof). A package described from its nuspec alone has the dependency
+     completeness Unknown (an SPDX `DEPENDS_ON NOASSERTION`), and so has each of its dependencies, unless the
+     decoration asserts `dependencies-complete: true`.
+- **Alternatives considered**: (a) Keep the error and tell the user to restore a throwaway project. Rejected: a
+  hand-packed native package has no restore. (b) Run `nuspec` always, next to the assets file. Rejected: two sources
+  for the same fact, with possibly different versions.
+- **Consequences**: `--nupkg` no longer needs `--assets`. The MSBuild pack hook always passes the assets file, so
+  SDK-style projects see no change. The warning SBM3025 for `embedded-sbom` without `project-assets` applies only when
+  neither detector of the dependencies runs.
+- **PR 14a implementation note**: the nodes of the `nuspec` detector are the nodes of the restore graph (same
+  classification and merge); a dependency is looked up under `{folder}/{lowercase id}/{version}` in every trusted
+  folder and the lowest applicable version wins, ties going to the first folder. The SBM3014 cross-check of the nuspec
+  with the graph is made only when `project-assets` ran. SBM3034 is the information for a skipped detector.
+
+### D35. `packages.config` reading rules
+
+- **Status**: **Approved (owner)** (2026-12-11). Implemented by PR 14b.
+- **Problem**: The file is a flat list of what the project asked for. `nuget install` also installs the dependencies
+  of those packages, which the file does not list, and an IAR project installs with `-x`, which leaves
+  `packages/{id}` without the version in the folder name. The file has no `userInstalled` attribute in the real
+  projects.
+- **Decision**: (1) The package folder is tried as `{id}.{version}`, then as `{id}`, accepted only when its nuspec
+  version equals the listed one (else a mismatch diagnostic), then by a case-insensitive scan of the folder names.
+  (2) The edges are rebuilt from the nuspec files, walking each dependency into the packages folder, including packages
+  that are installed but not listed; a dependency that is not installed is the component without a version (SBM3003).
+  (3) If any entry has `userInstalled="true"`, those entries are direct; otherwise every listed entry is direct.
+  (4) The folder is found in this order: the explicit `--packages-dir`, the `repositoryPath` of `nuget.config`, the
+  folder of the solution above the file, the folder beside the file, its parent. (5) The detector works with every
+  subject (D33).
+- **Alternatives considered**: "Roots are direct" as in a restore graph. Rejected: headers packages are listed and also
+  depended on by the library packages, and the file does not say which entries were typed by a person.
+- **Consequences**: The completeness of a package found this way is the weakest of the contributing graphs (D31,
+  item 5): Complete only for the edges that its nuspec names.
+
+### D36. Linkage vocabulary
+
+- **Status**: **Approved (owner)** (2026-12-11). Implemented by PR 14b.
+- **Problem**: Static linking is the normal case for native packages, and SbomMark has only `embedded-source`. The
+  SBOMs that are made by hand today say `STATIC_LINK`.
+- **Decision**: The values of the component property `sbommark:linkage` are `static`, `dynamic` and `embedded-source`.
+  The new property `sbommark:linkageBasis` says how the claim is known: `payload` (a file of the package matches a
+  payload file by hash), `declared` (a decoration) or `package-content` (inferred). The inference from package content
+  is: static libraries (`.lib`, `.a`) under `lib/native` and no payload match give `static`; a shared library with a
+  matching payload file gives `dynamic`; only headers give `embedded-source`; only `build/`, `tools/` or `analyzers/`
+  is a build tool (unchanged). A decoration can set or remove the linkage (`static`, `dynamic`, `embedded-source`,
+  `none`). SPDX writes `STATIC_LINK` and `DYNAMIC_LINK` instead of `DEPENDS_ON` on the edge; CycloneDX writes
+  `dependsOn` and the property. Inference is on and visible: one information diagnostic counts the inferred packages.
+- **Alternatives considered**: Leaving the linkage unset (honest, but loses the one fact that SPDX can express and the
+  old SBOMs carry). Reading linker maps or project files: better evidence, vendor specific, later.
+- **Consequences**: The edge type of the SPDX writer depends on a component property (small, inside the format
+  shared code). A static library in a package that the project does not link would be marked `static`; the basis, the
+  information message and the decoration `linkage: none` are the mitigation.
+
+### D37. Build tools are declared, never probed
+
+- **Status**: **Approved (owner)** (2026-12-11). Implemented by PR 14c.
+- **Problem**: A compiler, a packager or a build engine is not a dependency of anything that SbomMark can read, and D32
+  correctly leaves the build tools of a dependency out. Every product SBOM must therefore declare its own tools.
+- **Decision**: The facts of a tool (name, supplier, license, package URL) are static and live in a decoration file
+  (D3); the versions are never typed: they come from a capture. `--decoration` and the MSBuild decoration property
+  become repeatable (files are applied in order; a duplicate `id` is the existing SBM4006), so that a shared
+  toolchain file and a product file can be combined. `--variable-file` (and its MSBuild property) reads a flat JSON
+  object or a VersionMark capture (its `Versions` map) into decoration variables; `--variable` wins. SbomMark never
+  runs a tool to find its version and has no built-in catalog of tools.
+- **Alternatives considered**: A catalog with probes (`--build-tool iar` runs the compiler). Rejected: it executes
+  tools from the SBOM generator, needs a hand-kept catalog and breaks reproducibility offline. Taking the tools from
+  the SBOMs of dependencies: rejected by D32.
+- **Consequences**: Shared toolchain files are samples in the user guide, copied by the repositories.
+
+### D38. Bring your own SBOM with a role
+
+- **Status**: **Approved (owner)** (2026-12-11). Implemented by PR 14c.
+- **Problem**: Item 5 of D31 says that an SBOM of another tool is an evidence source when its file is named. The root
+  of such a document can be the subject itself, a part inside it (vendored code) or a dependency, and the merge
+  needs to know which.
+- **Decision**: `--input-sbom <file>[;role=<role>]` (repeatable; the MSBuild item `SbomMarkInputSbom` with the metadata
+  `Role`), detector name `input-sbom`. The roles: `contained` (the default: the root becomes a component contained in
+  the subject, with its tree), `subject` (the root is the subject: its components and edges are added under it) and
+  `depends-on` (the root is a runtime dependency). The link roles and `build-tool` follow with D36. The merge rules
+  are those of D32 except that the root check of item 1 does not apply, because the role defines the root; the
+  property `sbommark:sourceSbom` names the file and the creation time. Trust is the explicit naming of the file, a
+  confined read, a size limit and no external resolution; nothing is discovered.
+- **Alternatives considered**: Copying the data into a decoration by hand. Rejected: it duplicates data that already
+  has an SBOM and drifts.
+- **Consequences**: A wrong role gives a wrong edge, so the diagnostics name the file and the root and the user guide
+  shows an example per role.
+
+### D39. Small fixes that unblock native packages
+
+- **Status**: **Approved (owner)** (2026-12-11). The root rule and the static libraries are implemented by PR 14a, the
+  mapping of the link types by PR 14b, the framework names by PR 14a.
+- **Decision**:
+  1. **Root of the SPDX 2.2 of `Microsoft.Sbom.Targets`** (refines D32): a root whose name is the package id and whose
+     package URL is a swid URL or absent names the package when its normalized version equals the version of the
+     package. The earlier acceptance of the placeholder versions `0.0.0` and `1.0.0` and of a listed package stays. The
+     checks of the hashes stay.
+  2. **Reading `STATIC_LINK` and `DYNAMIC_LINK`**: both map to a runtime dependency with the linkage property of D36
+     (today they are dropped and counted).
+  3. **Static libraries**: a file that starts with `!<arch>` (a COFF `.lib`, a Unix `.a`) is recognized as a static
+     library: a binary file type, not an executable, not an archive. It belongs to the subject like any payload file
+     (or to a component that the decoration names); SBM3016 reports one only when it lies outside the `lib/` folder of
+     a package and nothing names it.
+  4. **Native framework names**: `native`, `native0.0` and `native,Version=v0.0` are one name, `native`, so that a
+     binding to the assets file of a native project matches.
+- **Consequences**: Item 1 weakens the root check of D32 only by what the name and the version already prove.
+
+### D40. Owner answers of 2026-12-11 that refine D31 and D32
+
+- **Status**: **Approved (owner)** (2026-12-11). The discovery globs and the supplier rule are implemented by PR 14a.
+- **Decision**:
+  1. `sbommark:detector` stays one comma-joined list of the sorted detector names (D31, item 6).
+  2. No third-party detector is loaded by the tool or the MSBuild extension: plugins are API only. The command-line
+     route for "something else knows the dependencies" is a bring-your-own SBOM (D38).
+  3. **Embedded SBOM discovery** (refines D32): the SBOMs of a package are looked for with the globs
+     `_manifest/**/*.cdx.json` and `_manifest/**/*.spdx.json`. The three standard locations (CycloneDX 1.6, SPDX 2.3,
+     SPDX 2.2 of `Microsoft.Sbom.Targets`) are preferred and tried first, in that order; the other files follow in
+     path order. One SBOM is used per package: the first that is valid and describes the package.
+  4. **Supplier** is dropped from the conflict facts of SBM3027: a supplier is named differently by every author, so a
+     difference is no information. A gap is still filled from the SBOM.
+- **Consequences**: The format family of a discovered file comes from its extension and its version from the
+  document; a version that no reader supports is SBM3029.
 
 ## Review Disposition
 
