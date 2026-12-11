@@ -1,0 +1,593 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Generation;
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Tests.Generation;
+
+/// <summary>
+///     Unit tests of the <c>EmbeddedSbomMerger</c> class (decision D32): the rules of the merge on hand-built models, so
+///     that each rule is proved alone: build-only components, licenses, precedence, identity, provenance and the
+///     guards.
+/// </summary>
+public class EmbeddedSbomMergerTests
+{
+    /// <summary>
+    ///     The package URL of the dependency that carries the SBOM.
+    /// </summary>
+    private const string DependencyPurl = "pkg:nuget/Dep.Pkg@1.0.0";
+
+    /// <summary>
+    ///     The model of the run with a subject and the dependency, a referenced SBOM with the root, and the results of
+    ///     the merge.
+    /// </summary>
+    private sealed class Fixture
+    {
+        /// <summary>Gets the model of the run.</summary>
+        public SbomModel Model { get; } = new();
+
+        /// <summary>Gets the dependency, which the referenced root stands for.</summary>
+        public Component Dependency { get; }
+
+        /// <summary>Gets the referenced SBOM.</summary>
+        public SbomModel Referenced { get; } = new();
+
+        /// <summary>Gets the diagnostics.</summary>
+        public DiagnosticList Diagnostics { get; } = new();
+
+        /// <summary>Gets the edges that were added, as <c>from -> kind scope -> to</c> text.</summary>
+        public List<string> Edges { get; } = [];
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="Fixture"/> class.
+        /// </summary>
+        public Fixture()
+        {
+            var subject = AddTo(Model, "pkg:nuget/Subject@1.0.0", "Subject");
+            Model.DescribedKeys.Add(subject.Key);
+            Dependency = AddTo(Model, DependencyPurl, "Dep.Pkg");
+            Referenced.Components["root"] = new Component { Key = "root", Name = "Dep.Pkg", Version = "1.0.0", Purl = DependencyPurl };
+            Referenced.DescribedKeys.Add("root");
+        }
+
+        /// <summary>
+        ///     Adds a component to the referenced SBOM under a document-scoped key.
+        /// </summary>
+        /// <param name="key">The key in the referenced SBOM.</param>
+        /// <param name="purl">The package URL, or null.</param>
+        /// <param name="name">The name.</param>
+        /// <param name="version">The version.</param>
+        /// <returns>The component.</returns>
+        public Component Add(string key, string? purl, string name, string? version = "1.0.0")
+        {
+            var component = new Component { Key = key, Name = name, Version = version, Purl = purl };
+            Referenced.Components[key] = component;
+            return component;
+        }
+
+        /// <summary>
+        ///     Adds an edge to the referenced SBOM.
+        /// </summary>
+        /// <param name="from">The source key.</param>
+        /// <param name="to">The target key.</param>
+        /// <param name="scope">The scope of a depends-on edge.</param>
+        public void DependsOn(string from, string to, DependencyScope scope = DependencyScope.Runtime) =>
+            Referenced.Relationships.Add(new Relationship(from, RelationshipKind.DependsOn, scope, to));
+
+        /// <summary>
+        ///     Merges the referenced SBOM.
+        /// </summary>
+        /// <param name="kind">The kind of the SBOM.</param>
+        /// <param name="declared">The package ids that the nuspec declares, or null.</param>
+        /// <returns>The number of components that were left out.</returns>
+        public int Merge(EmbeddedSbomKind kind = EmbeddedSbomKind.SbomMarkCycloneDx, params string[]? declared) =>
+            EmbeddedSbomMerger.Merge(
+                Model,
+                Dependency,
+                new EmbeddedSbom(Referenced, kind, "_manifest/x.json", "root", "CycloneDX 1.6", "2026-01-02T03:04:05Z"),
+                declared == null || declared.Length == 0 ? null : new HashSet<string>(declared, StringComparer.OrdinalIgnoreCase),
+                "pkg:nuget/Dep.Pkg@1.0.0",
+                Diagnostics,
+                (from, kindOf, scope, to) => Edges.Add(from + " -> " + kindOf + " " + scope + " -> " + to));
+
+        /// <summary>
+        ///     Gets a component of the run by package URL.
+        /// </summary>
+        /// <param name="purl">The package URL.</param>
+        /// <returns>The component.</returns>
+        public Component Get(string purl) => Model.Components[PackageUrl.Parse(purl).Key];
+
+        /// <summary>
+        ///     Adds a component to a model.
+        /// </summary>
+        /// <param name="model">The model.</param>
+        /// <param name="purl">The package URL.</param>
+        /// <param name="name">The name.</param>
+        /// <returns>The component.</returns>
+        public static Component AddTo(SbomModel model, string purl, string name)
+        {
+            var parsed = PackageUrl.Parse(purl);
+            var component = new Component { Key = parsed.Key, Name = name, Version = parsed.Version, Purl = parsed.ToString() };
+            model.Components[component.Key] = component;
+            return component;
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a runtime component that only the SBOM describes is added with the data of the SBOM, beneath the
+    ///     dependency, with the completeness claim of the SBOM and the provenance.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_RuntimeComponent_AddedBeneathDependencyWithTheDataOfTheSbom()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        var source = fixture.Add("SPDXRef-Package-1", "pkg:nuget/New.Pkg@2.0.0", "New.Pkg", "2.0.0");
+        source.Supplier = new Party { Name = "New Supplier", Source = ValueSource.Inferred };
+        source.DeclaredLicense = LicenseValue.Parse("MIT");
+        source.Description = "A new package";
+        source.Hashes.Add(HashAlgorithmId.Sha512, new string('b', 128));
+        source.DependencyCompleteness = Completeness.Complete;
+        source.Classification.Archive = true;
+        fixture.DependsOn("root", "SPDXRef-Package-1");
+
+        // Act
+        var excluded = fixture.Merge();
+
+        // Assert: the document key is not used; the identity is the canonical package URL
+        Assert.Equal(0, excluded);
+        var merged = fixture.Get("pkg:nuget/New.Pkg@2.0.0");
+        Assert.Equal("pkg:nuget/new.pkg@2.0.0", merged.Key);
+        Assert.Equal("New Supplier", merged.Supplier?.Name);
+        Assert.Equal(ValueSource.Declared, merged.Supplier?.Source);
+        Assert.Equal("MIT", merged.DeclaredLicense.ToString());
+        Assert.Equal("A new package", merged.Description);
+        Assert.Equal(new string('b', 128), merged.Hashes[HashAlgorithmId.Sha512]);
+        Assert.Equal(Completeness.Complete, merged.DependencyCompleteness);
+        Assert.Equal(Completeness.Unknown, merged.ContentCompleteness);
+        Assert.True(merged.Classification.Archive);
+        Assert.Equal(["pkg:nuget/dep.pkg@1.0.0 -> DependsOn Runtime -> pkg:nuget/new.pkg@2.0.0"], fixture.Edges);
+        Assert.Empty(fixture.Diagnostics.ToList());
+    }
+
+    /// <summary>
+    ///     Proves rule (a): the concluded license of the SBOM is never copied, whether the component is new or exists,
+    ///     and the concluded license of an existing component is not touched.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_ConcludedLicense_NeverCopied()
+    {
+        // Arrange: a new component and a known one, both concluded in the SBOM
+        var fixture = new Fixture();
+        var known = Fixture.AddTo(fixture.Model, "pkg:nuget/Known.Pkg@1.0.0", "Known.Pkg");
+        known.ConcludedLicense = LicenseValue.Parse("Apache-2.0");
+        known.ConcludedProvenance = LicenseProvenance.DeclaredCopy;
+        foreach (var (key, purl, name) in new[] { ("a", "pkg:nuget/New.Pkg@1.0.0", "New.Pkg"), ("b", "pkg:nuget/Known.Pkg@1.0.0", "Known.Pkg") })
+        {
+            var source = fixture.Add(key, purl, name);
+            source.DeclaredLicense = LicenseValue.Parse("MIT");
+            source.ConcludedLicense = LicenseValue.Parse("MIT");
+            source.ConcludedProvenance = LicenseProvenance.FirstParty;
+            fixture.DependsOn("root", key);
+        }
+
+        // Act
+        fixture.Merge();
+
+        // Assert: the declared license is copied, the concluded one is not
+        var created = fixture.Get("pkg:nuget/New.Pkg@1.0.0");
+        Assert.Equal("MIT", created.DeclaredLicense.ToString());
+        Assert.False(created.ConcludedLicense.IsExpression);
+        Assert.Null(created.ConcludedProvenance);
+        Assert.Equal("Apache-2.0", known.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.DeclaredCopy, known.ConcludedProvenance);
+    }
+
+    /// <summary>
+    ///     Proves rule (b) for the marks of the formats: components that the root reaches only through build or
+    ///     development edges are left out and counted, and a component that a runtime edge also reaches stays.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_BuildAndDevelopmentEdges_LeaveComponentsOutAndCountThem()
+    {
+        // Arrange: runtime A; build tool B with its own runtime child D; development tool C; E reached both ways
+        var fixture = new Fixture();
+        foreach (var (key, name) in new[] { ("a", "A"), ("b", "B"), ("c", "C"), ("d", "D"), ("e", "E") })
+        {
+            fixture.Add(key, "pkg:nuget/" + name + "@1.0.0", name);
+        }
+
+        fixture.DependsOn("root", "a");
+        fixture.DependsOn("root", "b", DependencyScope.Build);
+        fixture.DependsOn("root", "c", DependencyScope.Development);
+        fixture.DependsOn("b", "d");
+        fixture.DependsOn("root", "e", DependencyScope.Build);
+        fixture.DependsOn("a", "e");
+
+        // Act
+        var excluded = fixture.Merge();
+
+        // Assert: B, C and D are left out; the edge from B and the build edges are not added either
+        Assert.Equal(3, excluded);
+        Assert.Equal(["A", "Dep.Pkg", "E", "Subject"], fixture.Model.Components.Values.Select(c => c.Name).OrderBy(n => n, StringComparer.Ordinal));
+        Assert.Equal(
+            ["pkg:nuget/a@1.0.0 -> DependsOn Runtime -> pkg:nuget/e@1.0.0", "pkg:nuget/dep.pkg@1.0.0 -> DependsOn Runtime -> pkg:nuget/a@1.0.0"],
+            fixture.Edges.OrderBy(e => e, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves rule (b) for the SPDX 2.2 of Microsoft.Sbom.Targets, which marks nothing: a NuGet package that the root
+    ///     depends on and the nuspec does not declare is build-only together with what only it reaches, a component
+    ///     that is not a NuGet package stays, the package that the SBOM lists as its own dependency is not counted, and
+    ///     an SBOM of the same shape from SbomMark keeps the package.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_MicrosoftKind_UndeclaredNuGetPackagesAreBuildOnly()
+    {
+        // Arrange: declared D with child T, undeclared U with child V (V also reached from D's child), a generic G, and
+        // the package itself
+        var fixture = new Fixture();
+        fixture.Add("d", "pkg:nuget/Declared@1.0.0", "Declared");
+        fixture.Add("t", "pkg:nuget/Transitive@1.0.0", "Transitive");
+        fixture.Add("u", "pkg:nuget/Undeclared@1.0.0", "Undeclared");
+        fixture.Add("v", "pkg:nuget/OnlyViaUndeclared@1.0.0", "OnlyViaUndeclared");
+        fixture.Add("g", "pkg:generic/zlib@1.3.1", "zlib", "1.3.1");
+        fixture.Add("self", "pkg:nuget/dep.pkg@1.0.0", "Dep.Pkg");
+        fixture.DependsOn("root", "d");
+        fixture.DependsOn("root", "u");
+        fixture.DependsOn("root", "g");
+        fixture.DependsOn("root", "self");
+        fixture.DependsOn("d", "t");
+        fixture.DependsOn("u", "v");
+
+        // Act: the Microsoft kind with the nuspec of the dependency, then the SbomMark kind in a second run
+        var excluded = fixture.Merge(EmbeddedSbomKind.MicrosoftSpdx, "Declared");
+        var sbomMark = new Fixture();
+        foreach (var component in fixture.Referenced.Components)
+        {
+            sbomMark.Referenced.Components[component.Key] = component.Value;
+        }
+
+        sbomMark.Referenced.Relationships.AddRange(fixture.Referenced.Relationships);
+        var keptByDefault = sbomMark.Merge(EmbeddedSbomKind.SbomMarkCycloneDx, "Declared");
+
+        // Assert: Undeclared and OnlyViaUndeclared are left out; the package listed as itself is neither merged nor counted
+        Assert.Equal(2, excluded);
+        Assert.Equal(["Declared", "Dep.Pkg", "Subject", "Transitive", "zlib"], fixture.Model.Components.Values.Select(c => c.Name).OrderBy(n => n, StringComparer.Ordinal));
+        Assert.Equal(0, keptByDefault);
+        Assert.Contains(sbomMark.Model.Components.Values, c => c.Name == "Undeclared");
+    }
+
+    /// <summary>
+    ///     Proves that without a nuspec nothing is marked build-only by the Microsoft rule.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_MicrosoftKind_WithoutNuspec_KeepsEverythingRuntime()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        fixture.Add("u", "pkg:nuget/Undeclared@1.0.0", "Undeclared");
+        fixture.DependsOn("root", "u");
+
+        // Act
+        var excluded = fixture.Merge(EmbeddedSbomKind.MicrosoftSpdx);
+
+        // Assert
+        Assert.Equal(0, excluded);
+        Assert.Contains(fixture.Model.Components.Values, c => c.Name == "Undeclared");
+    }
+
+    /// <summary>
+    ///     Proves rule (c): the data that the model has wins, gaps are filled, a different concrete value is information
+    ///     SBM3027 and the property sbommark:conflict, and the completeness and the concluded license are untouched.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_KnownComponent_KeepsDataFillsGapsAndRecordsConflicts()
+    {
+        // Arrange: Known has a license, a supplier and a hash; the SBOM has others, plus a description
+        var fixture = new Fixture();
+        var known = Fixture.AddTo(fixture.Model, "pkg:nuget/Known.Pkg@1.0.0", "Known.Pkg");
+        known.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+        known.Supplier = new Party { Name = "Kept Supplier", Source = ValueSource.Inferred };
+        known.Hashes.Add(HashAlgorithmId.Sha512, new string('a', 128));
+        known.DependencyCompleteness = Completeness.Complete;
+        var source = fixture.Add("k", "pkg:nuget/Known.Pkg@1.0.0", "Known.Pkg");
+        source.DeclaredLicense = LicenseValue.Parse("MIT");
+        source.Supplier = new Party { Name = "Other Supplier" };
+        source.Description = "Described by the SBOM";
+        source.Hashes.Add(HashAlgorithmId.Sha512, new string('c', 128));
+        source.Hashes.Add(HashAlgorithmId.Sha256, new string('d', 64));
+        source.DependencyCompleteness = Completeness.Unknown;
+        fixture.DependsOn("root", "k");
+
+        // Act
+        fixture.Merge();
+
+        // Assert: the model wins, the gaps are filled and every different value is reported
+        Assert.Equal("Apache-2.0", known.DeclaredLicense.ToString());
+        Assert.Equal("Kept Supplier", known.Supplier.Name);
+        Assert.Equal(new string('a', 128), known.Hashes[HashAlgorithmId.Sha512]);
+        Assert.Equal(new string('d', 64), known.Hashes[HashAlgorithmId.Sha256]);
+        Assert.Equal("Described by the SBOM", known.Description);
+        Assert.Equal(Completeness.Complete, known.DependencyCompleteness);
+        Assert.Equal("declaredLicense=MIT; hash sha512=" + new string('c', 128) + "; supplier=Other Supplier", known.Properties["sbommark:conflict"]);
+        var info = Assert.Single(fixture.Diagnostics.ToList());
+        Assert.Equal("SBM3027", info.Code);
+        Assert.Equal(SbomSeverity.Info, info.Severity);
+        Assert.Contains("3 occurrence(s)", info.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the first SBOM that describes a component wins against a later one: the later one fills no
+    ///     concrete value and its different value is a conflict.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst()
+    {
+        // Arrange: two merges of different SBOMs that both describe New.Pkg
+        var fixture = new Fixture();
+        var first = fixture.Add("n", "pkg:nuget/New.Pkg@1.0.0", "New.Pkg");
+        first.DeclaredLicense = LicenseValue.Parse("MIT");
+        fixture.DependsOn("root", "n");
+        fixture.Merge();
+        var second = new Fixture();
+        second.Add("n", "pkg:nuget/New.Pkg@1.0.0", "New.Pkg").DeclaredLicense = LicenseValue.Parse("BSD-3-Clause");
+        second.DependsOn("root", "n");
+
+        // Act: merge the second SBOM into the model of the first run
+        EmbeddedSbomMerger.Merge(
+            fixture.Model,
+            fixture.Dependency,
+            new EmbeddedSbom(second.Referenced, EmbeddedSbomKind.SbomMarkSpdx, "p", "root", "SPDX 2.3", null),
+            null,
+            "pkg:nuget/Other.Dep@2.0.0",
+            fixture.Diagnostics,
+            (_, _, _, _) => { });
+
+        // Assert: MIT is kept, the conflict is recorded, and both sources are recorded in order
+        var merged = fixture.Get("pkg:nuget/New.Pkg@1.0.0");
+        Assert.Equal("MIT", merged.DeclaredLicense.ToString());
+        Assert.Equal("declaredLicense=BSD-3-Clause", merged.Properties["sbommark:conflict"]);
+        Assert.Equal(
+            "pkg:nuget/Dep.Pkg@1.0.0 (CycloneDX 1.6, 2026-01-02T03:04:05Z); pkg:nuget/Other.Dep@2.0.0 (SPDX 2.3)",
+            merged.Properties["sbommark:sourceSbom"]);
+        Assert.Equal("embedded-sbom", merged.Properties["sbommark:detector"]);
+    }
+
+    /// <summary>
+    ///     Proves identity: two spellings of one package URL are one component, a component without a package URL is
+    ///     identified by name and version, and the key of the referenced document is never used.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_Identity_UnifiesByCanonicalPurlAndNameVersion()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        fixture.Add("SPDXRef-1", "pkg:nuget/Dup.Pkg@1.0", "Dup.Pkg").Description = "First";
+        fixture.Add("SPDXRef-2", "PKG:nuget/dup.pkg@1.0.0", "dup.pkg").Homepage = "https://example.org/dup";
+        fixture.Add("SPDXRef-3", null, "native-lib", "4.5");
+        fixture.Add("SPDXRef-4", "not a purl", "native-lib", "4.5");
+        foreach (var key in new[] { "SPDXRef-1", "SPDXRef-2", "SPDXRef-3", "SPDXRef-4" })
+        {
+            fixture.DependsOn("root", key);
+        }
+
+        // Act
+        fixture.Merge();
+
+        // Assert: one Dup.Pkg with the data of both, one native-lib; document keys are gone
+        Assert.Equal(["Dep.Pkg", "Dup.Pkg", "Subject", "native-lib"], fixture.Model.Components.Values.Select(c => c.Name).OrderBy(n => n, StringComparer.Ordinal));
+        var dup = fixture.Get("pkg:nuget/Dup.Pkg@1.0.0");
+        Assert.Equal("First", dup.Description);
+        Assert.Equal("https://example.org/dup", dup.Homepage);
+        Assert.Contains("component:native-lib@4.5", fixture.Model.Components.Keys);
+        Assert.Null(fixture.Model.Components["component:native-lib@4.5"].Purl);
+        Assert.DoesNotContain(fixture.Model.Components.Keys, k => k.StartsWith("SPDXRef", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves provenance on every component that the SBOM contributed to, including the dependency itself.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_Provenance_DetectorAndSourceOnEveryContributedComponent()
+    {
+        // Arrange: the dependency already has the detector of the restore graph
+        var fixture = new Fixture();
+        fixture.Dependency.Properties["sbommark:detector"] = "project-assets";
+        fixture.Add("n", "pkg:nuget/New.Pkg@1.0.0", "New.Pkg");
+        fixture.DependsOn("root", "n");
+        var known = Fixture.AddTo(fixture.Model, "pkg:nuget/Known.Pkg@1.0.0", "Known.Pkg");
+        known.Properties["sbommark:detector"] = "project-assets";
+        fixture.Add("k", "pkg:nuget/Known.Pkg@1.0.0", "Known.Pkg");
+        fixture.DependsOn("root", "k");
+
+        // Act
+        fixture.Merge();
+
+        // Assert
+        const string source = "pkg:nuget/Dep.Pkg@1.0.0 (CycloneDX 1.6, 2026-01-02T03:04:05Z)";
+        Assert.Equal("embedded-sbom,project-assets", fixture.Dependency.Properties["sbommark:detector"]);
+        Assert.Equal("embedded-sbom,project-assets", known.Properties["sbommark:detector"]);
+        Assert.Equal("embedded-sbom", fixture.Get("pkg:nuget/New.Pkg@1.0.0").Properties["sbommark:detector"]);
+        Assert.All(new[] { fixture.Dependency, known, fixture.Get("pkg:nuget/New.Pkg@1.0.0") }, c => Assert.Equal(source, c.Properties["sbommark:sourceSbom"]));
+    }
+
+    /// <summary>
+    ///     Proves that files and their edges are not merged, that cycles end, and that an edge to the dependency itself
+    ///     or from a component to itself is not added.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_FilesCyclesAndSelfEdges_Guarded()
+    {
+        // Arrange: a file with a contains edge, a cycle between A and B, and edges back to the root
+        var fixture = new Fixture();
+        fixture.Referenced.Files["f"] = new FileEntry { Key = "f", Path = "lib/x.dll" };
+        fixture.Referenced.Relationships.Add(new Relationship("root", RelationshipKind.Contains, null, "f"));
+        fixture.Add("a", "pkg:nuget/A@1.0.0", "A");
+        fixture.Add("b", "pkg:nuget/B@1.0.0", "B");
+        fixture.DependsOn("root", "a");
+        fixture.DependsOn("a", "b");
+        fixture.DependsOn("b", "a");
+        fixture.DependsOn("b", "root");
+        fixture.DependsOn("a", "a");
+
+        // Act
+        var excluded = fixture.Merge();
+
+        // Assert
+        Assert.Equal(0, excluded);
+        Assert.Empty(fixture.Model.Files);
+        Assert.Equal(
+            [
+                "pkg:nuget/a@1.0.0 -> DependsOn Runtime -> pkg:nuget/b@1.0.0",
+                "pkg:nuget/b@1.0.0 -> DependsOn Runtime -> pkg:nuget/a@1.0.0",
+                "pkg:nuget/b@1.0.0 -> DependsOn Runtime -> pkg:nuget/dep.pkg@1.0.0",
+                "pkg:nuget/dep.pkg@1.0.0 -> DependsOn Runtime -> pkg:nuget/a@1.0.0",
+            ],
+            fixture.Edges.OrderBy(e => e, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that an SBOM that lists the consumer (the generated subject) creates no edge from or to the subject
+    ///     and brings nothing that only the subject reaches, and that the subject is not counted as left out.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_ListingOfTheSubject_NoEdgesAndNothingBehindIt()
+    {
+        // Arrange: root -> A -> Subject -> OnlyViaSubject, and root -> Subject
+        var fixture = new Fixture();
+        fixture.Add("a", "pkg:nuget/A@1.0.0", "A");
+        fixture.Add("s", "pkg:nuget/Subject@1.0.0", "Subject");
+        fixture.Add("x", "pkg:nuget/OnlyViaSubject@1.0.0", "OnlyViaSubject");
+        fixture.DependsOn("root", "a");
+        fixture.DependsOn("a", "s");
+        fixture.DependsOn("root", "s");
+        fixture.DependsOn("s", "x");
+        fixture.DependsOn("s", "a");
+
+        // Act
+        var excluded = fixture.Merge();
+
+        // Assert: what only the subject reaches is counted as left out, the subject itself is not
+        Assert.Equal(1, excluded);
+        Assert.Equal(["pkg:nuget/dep.pkg@1.0.0 -> DependsOn Runtime -> pkg:nuget/a@1.0.0"], fixture.Edges);
+        Assert.DoesNotContain(fixture.Model.Components.Values, c => c.Name == "OnlyViaSubject");
+        Assert.Empty(fixture.Get("pkg:nuget/Subject@1.0.0").Properties);
+    }
+    /// <summary>
+    ///     Proves that a contains edge of the SBOM stays a contains edge and a component without a name is skipped with
+    ///     SBM3025.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_ContainsAndNamelessComponents_KeptAndSkipped()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        fixture.Add("c", "pkg:generic/native@1.0", "native");
+        fixture.Referenced.Relationships.Add(new Relationship("root", RelationshipKind.Contains, null, "c"));
+        fixture.Add("x", null, string.Empty, null);
+        fixture.DependsOn("root", "x");
+
+        // Act
+        fixture.Merge();
+
+        // Assert
+        Assert.Equal(["pkg:nuget/dep.pkg@1.0.0 -> Contains  -> pkg:generic/native@1.0"], fixture.Edges);
+        var skipped = Assert.Single(fixture.Diagnostics.ToList());
+        Assert.Equal("SBM3025", skipped.Code);
+        Assert.Contains("has no name", skipped.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a license that refers to a license text brings the text along, and that a text that differs from
+    ///     one that the model has is not copied and is reported.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_LicenseRef_TextCopiedOrRefusedWhenDifferent()
+    {
+        // Arrange: two components with a LicenseRef; the model already has another text under the id of the second
+        var fixture = new Fixture();
+        foreach (var (key, name, id) in new[] { ("a", "A", "LicenseRef-one"), ("b", "B", "LicenseRef-two") })
+        {
+            fixture.Add(key, "pkg:nuget/" + name + "@1.0.0", name).DeclaredLicense = LicenseValue.Parse(id);
+            fixture.Referenced.ExtractedLicenses[id] = new ExtractedLicense { Id = id, Name = id, Text = "text of " + id };
+            fixture.DependsOn("root", key);
+        }
+
+        fixture.Model.ExtractedLicenses["LicenseRef-two"] = new ExtractedLicense { Id = "LicenseRef-two", Name = "two", Text = "another text" };
+
+        // Act
+        fixture.Merge();
+
+        // Assert
+        Assert.Equal("LicenseRef-one", fixture.Get("pkg:nuget/A@1.0.0").DeclaredLicense.ToString());
+        Assert.Equal("text of LicenseRef-one", fixture.Model.ExtractedLicenses["LicenseRef-one"].Text);
+        Assert.False(fixture.Get("pkg:nuget/B@1.0.0").DeclaredLicense.IsExpression);
+        Assert.Equal("another text", fixture.Model.ExtractedLicenses["LicenseRef-two"].Text);
+        Assert.Equal("SBM3027", Assert.Single(fixture.Diagnostics.ToList()).Code);
+    }
+
+    /// <summary>
+    ///     Proves that the result does not depend on the order of the components and relationships of the SBOM.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_OrderOfTheSbom_DoesNotChangeTheResult()
+    {
+        // Arrange: the same graph, built in two orders
+        List<string> Run(bool reverse)
+        {
+            var fixture = new Fixture();
+            var keys = new[] { "a", "b", "c", "d" };
+            foreach (var key in reverse ? keys.Reverse() : keys)
+            {
+                fixture.Add(key, "pkg:nuget/" + key.ToUpperInvariant() + "@1.0.0", key.ToUpperInvariant());
+            }
+
+            var edges = new[] { ("root", "a"), ("a", "b"), ("root", "c"), ("c", "d"), ("b", "d") };
+            foreach (var (from, to) in reverse ? edges.Reverse() : edges)
+            {
+                fixture.DependsOn(from, to);
+            }
+
+            fixture.Merge();
+            return [.. fixture.Edges.OrderBy(e => e, StringComparer.Ordinal), .. fixture.Model.Components.Keys];
+        }
+
+        // Act and assert
+        Assert.Equal(Run(false), Run(true));
+    }
+
+    /// <summary>
+    ///     Proves the identity rule on its own.
+    /// </summary>
+    [Theory]
+    [InlineData("pkg:nuget/Foo.Bar@1.0.0.0", "Foo.Bar", "1.0.0.0", "pkg:nuget/foo.bar@1.0.0")]
+    [InlineData("pkg:generic/zlib@1.3", "zlib", "1.3", "pkg:generic/zlib@1.3")]
+    [InlineData(null, "lib", "2", "component:lib@2")]
+    [InlineData(null, "lib", null, "component:lib")]
+    [InlineData("garbage", "lib", "2", "component:lib@2")]
+    public void EmbeddedSbomMerger_IdentityOf_Components_FollowTheRule(string? purl, string name, string? version, string expected)
+    {
+        var component = new Component { Key = "k", Name = name, Version = version, Purl = purl };
+
+        Assert.Equal(expected, EmbeddedSbomMerger.IdentityOf(component));
+    }
+}

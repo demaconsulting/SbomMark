@@ -1,0 +1,563 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     Merges the components and relationships of an SBOM that a dependency carries into the model of the run, beneath
+///     the dependency (decision D32).
+/// </summary>
+/// <remarks>
+///     <para>
+///         The rules, each with its reason:
+///     </para>
+///     <list type="bullet">
+///         <item><description>
+///         <b>Build-only components are not merged</b> (decision D6): a component enters only when the root of the
+///         referenced SBOM reaches it through contains edges and runtime depends-on edges. An edge that the SBOM marks
+///         build or development (a CycloneDX component with scope <c>excluded</c>, an SPDX <c>BUILD_TOOL_OF</c>,
+///         <c>DEV_TOOL_OF</c>, <c>DEV_DEPENDENCY_OF</c>, <c>TEST_DEPENDENCY_OF</c> or <c>TEST_TOOL_OF</c>) is not
+///         followed, so everything that only such edges reach is left out. The SPDX 2.2 document of
+///         Microsoft.Sbom.Targets carries no such mark, so there a NuGet package that the root depends on directly and
+///         that the nuspec of the dependency does not declare is build-only (a private asset does not flow to a
+///         consumer, decision D6), and so is everything only that package reaches. The left-out components are counted
+///         and reported in one information diagnostic.
+///         </description></item>
+///         <item><description>
+///         <b>Licenses</b> (decision D23): the declared license is copied, the concluded license never is; a copied
+///         component has no concluded license.
+///         </description></item>
+///         <item><description>
+///         <b>Precedence</b> (decision D20): the data that the model already has wins, gaps are filled, and a different
+///         concrete value is kept in the information SBM3027 and in the property <c>sbommark:conflict</c>. The SBOM is
+///         authoritative only for a component that nothing else in the model describes. The first SBOM merged wins
+///         against a later one, in node order.
+///         </description></item>
+///         <item><description>
+///         <b>Identity</b>: components are unified by canonical package URL; a component without one by
+///         <c>component:{name}@{version}</c>. Keys of the referenced document are never used.
+///         </description></item>
+///         <item><description>
+///         <b>Provenance</b>: every component that the SBOM contributed to records the detector and the source SBOM.
+///         </description></item>
+///     </list>
+///     <para>
+///         File entries are not merged (they describe the payload of the dependency), the contents of a component that
+///         the SBOM lists are not opened (the SBOM holds the closure already), and properties and extension data of the
+///         source are not copied. Stateless and thread-safe.
+///     </para>
+/// </remarks>
+internal static class EmbeddedSbomMerger
+{
+    /// <summary>
+    ///     The separator of the entries of a multi-valued property.
+    /// </summary>
+    private const string EntrySeparator = "; ";
+
+    /// <summary>
+    ///     Merges an SBOM beneath the dependency that carried it.
+    /// </summary>
+    /// <param name="model">The model of the run.</param>
+    /// <param name="dependency">The component of the dependency, which is the root of the SBOM.</param>
+    /// <param name="sbom">The SBOM, which describes the dependency.</param>
+    /// <param name="declaredIds">The package ids that the nuspec of the dependency declares, or null when unknown.</param>
+    /// <param name="sourcePurl">The package URL of the dependency, without qualifiers, which names the source SBOM.</param>
+    /// <param name="diagnostics">Receives SBM3025 and SBM3027.</param>
+    /// <param name="addEdge">Adds a relationship to the model once (from, kind, scope, to).</param>
+    /// <returns>The number of components of the SBOM that are build-only and were left out.</returns>
+    public static int Merge(
+        SbomModel model,
+        Component dependency,
+        EmbeddedSbom sbom,
+        ISet<string>? declaredIds,
+        string sourcePurl,
+        DiagnosticList diagnostics,
+        Action<string, RelationshipKind, DependencyScope?, string> addEdge)
+    {
+        var source = sourcePurl + " (" + sbom.Format + (sbom.Created == null ? string.Empty : ", " + sbom.Created) + ")";
+        var referenced = sbom.Model;
+        var keyOf = referenced.Components.Values.ToDictionary(c => c.Key, IdentityOf, StringComparer.Ordinal);
+        keyOf[sbom.RootKey] = dependency.Key;
+
+        var outgoing = FollowedEdges(sbom, dependency, model.Subject?.Key, declaredIds, keyOf);
+        var reached = Reach(sbom.RootKey, outgoing);
+        var context = new Context(model, dependency, referenced, sourcePurl, diagnostics);
+
+        // The root is the dependency itself: the model's data wins and gaps are filled
+        Enhance(context, dependency, referenced.Components[sbom.RootKey]);
+        AddProvenance(dependency, source);
+
+        var map = new Dictionary<string, string>(StringComparer.Ordinal) { [sbom.RootKey] = dependency.Key };
+        foreach (var key in reached.Where(k => k != sbom.RootKey).OrderBy(k => keyOf[k], StringComparer.Ordinal))
+        {
+            var component = referenced.Components[key];
+            var identity = keyOf[key];
+
+            // The dependency listed again (Microsoft.Sbom.Targets lists the package among its own dependencies) is the
+            // dependency, and the subject is the generated package: the SBOM cannot change either, and no edge reaches
+            // the subject (see FollowedEdges)
+            if (identity == dependency.Key || identity == model.Subject?.Key)
+            {
+                if (identity == dependency.Key)
+                {
+                    map[key] = identity;
+                }
+
+                continue;
+            }
+
+            if (model.Components.TryGetValue(identity, out var existing))
+            {
+                Enhance(context, existing, component);
+                AddProvenance(existing, source);
+                map[key] = identity;
+            }
+            else if (Create(context, component, identity) is { } created)
+            {
+                model.Components[identity] = created;
+                AddProvenance(created, source);
+                map[key] = identity;
+            }
+        }
+
+        foreach (var (from, edges) in outgoing.OrderBy(o => keyOf[o.Key], StringComparer.Ordinal))
+        {
+            if (!map.TryGetValue(from, out var fromKey))
+            {
+                continue;
+            }
+
+            foreach (var edge in edges.Where(e => map.TryGetValue(e.To, out var target) && target != fromKey))
+            {
+                DependencyScope? scope = edge.Kind == RelationshipKind.Contains ? null : DependencyScope.Runtime;
+                addEdge(fromKey, edge.Kind, scope, map[edge.To]);
+            }
+        }
+
+        // The build-only components: the ones that the root does not reach, without the dependency itself
+        return referenced.Components.Keys.Count(k => !reached.Contains(k) && keyOf[k] != dependency.Key && keyOf[k] != model.Subject?.Key);
+    }
+
+    /// <summary>
+    ///     Gets the identity of a component of the referenced SBOM: its canonical package URL key, else
+    ///     <c>component:{name}@{version}</c>.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <returns>The identity.</returns>
+    internal static string IdentityOf(Component component)
+    {
+        if (PackageUrl.TryParse(component.Purl, out var purl))
+        {
+            return purl!.Key;
+        }
+
+        var version = component.Version == null ? string.Empty : "@" + component.Version;
+        return "component:" + component.Name + version;
+    }
+
+    /// <summary>
+    ///     Selects the edges that carry a component to a consumer: contains edges and runtime depends-on edges between
+    ///     components, without the edges that the Microsoft SPDX rule marks build-only.
+    /// </summary>
+    /// <param name="sbom">The SBOM.</param>
+    /// <param name="dependency">The dependency that carried it.</param>
+    /// <param name="subjectKey">The key of the generated subject, which no followed edge touches, or null.</param>
+    /// <param name="declaredIds">The package ids that the nuspec declares, or null when unknown.</param>
+    /// <param name="keyOf">The identity of every component by its key in the SBOM.</param>
+    /// <returns>The followed edges by source key.</returns>
+    private static Dictionary<string, List<Relationship>> FollowedEdges(
+        EmbeddedSbom sbom,
+        Component dependency,
+        string? subjectKey,
+        ISet<string>? declaredIds,
+        Dictionary<string, string> keyOf)
+    {
+        var referenced = sbom.Model;
+        var outgoing = new Dictionary<string, List<Relationship>>(StringComparer.Ordinal);
+        foreach (var relationship in referenced.Relationships)
+        {
+            // Files and dangling references are not components; a depends-on edge that is not runtime is build-only
+            if (!referenced.Components.TryGetValue(relationship.From, out _) || !referenced.Components.TryGetValue(relationship.To, out var target) ||
+                (relationship.Kind == RelationshipKind.DependsOn && relationship.Scope is { } scope && scope != DependencyScope.Runtime))
+            {
+                continue;
+            }
+
+            // The generated subject is not part of the dependency: an edge from or to it (a cycle back to the consumer)
+            // is not followed, so nothing that only it reaches is merged either
+            if (subjectKey != null && (keyOf[relationship.From] == subjectKey || keyOf[relationship.To] == subjectKey))
+            {
+                continue;
+            }
+
+            // The SPDX 2.2 of Microsoft.Sbom.Targets marks nothing: a NuGet package that the root depends on, that the
+            // dependency does not declare, is a private asset of its build
+            if (sbom.Kind == EmbeddedSbomKind.MicrosoftSpdx && relationship.From == sbom.RootKey &&
+                declaredIds != null && keyOf[relationship.To] != dependency.Key &&
+                IsUndeclaredPackage(target, declaredIds))
+            {
+                continue;
+            }
+
+            if (!outgoing.TryGetValue(relationship.From, out var list))
+            {
+                outgoing[relationship.From] = list = [];
+            }
+
+            list.Add(relationship);
+        }
+
+        return outgoing;
+    }
+
+    /// <summary>
+    ///     Checks whether a component is a NuGet package that the nuspec does not declare.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="declaredIds">The package ids that the nuspec declares.</param>
+    /// <returns>True for a NuGet package that is not declared.</returns>
+    private static bool IsUndeclaredPackage(Component component, ISet<string> declaredIds) =>
+        PackageUrl.TryParse(component.Purl, out var purl) &&
+        string.Equals(purl!.Type, "nuget", StringComparison.Ordinal) &&
+        !declaredIds.Contains(purl.Name);
+
+    /// <summary>
+    ///     Finds the keys that the root reaches over the followed edges; a visited set stops cycles.
+    /// </summary>
+    /// <param name="rootKey">The key of the root.</param>
+    /// <param name="outgoing">The followed edges by source key.</param>
+    /// <returns>The keys of the root and of everything that it reaches.</returns>
+    private static HashSet<string> Reach(string rootKey, Dictionary<string, List<Relationship>> outgoing)
+    {
+        var reached = new HashSet<string>(StringComparer.Ordinal) { rootKey };
+        var queue = new Queue<string>();
+        queue.Enqueue(rootKey);
+        while (queue.Count > 0)
+        {
+            if (!outgoing.TryGetValue(queue.Dequeue(), out var edges))
+            {
+                continue;
+            }
+
+            foreach (var edge in edges.Where(e => reached.Add(e.To)))
+            {
+                queue.Enqueue(edge.To);
+            }
+        }
+
+        return reached;
+    }
+
+    /// <summary>
+    ///     Creates the component of a referenced component that nothing else in the model describes: the data of the
+    ///     SBOM is authoritative, except for the concluded license (decision D23).
+    /// </summary>
+    /// <param name="context">The merge in progress.</param>
+    /// <param name="source">The referenced component.</param>
+    /// <param name="identity">The identity of the component.</param>
+    /// <returns>The component, or null when it has no name.</returns>
+    private static Component? Create(Context context, Component source, string identity)
+    {
+        var purl = PackageUrl.TryParse(source.Purl, out var parsed) ? parsed : null;
+        var name = GenerationEngine.Clean(source.Name) ?? purl?.Name;
+        if (name == null)
+        {
+            context.Diagnostics.Add("SBM3025", GenerationProperties.EmbeddedSbomDetector + ": a component of the SBOM of " +
+                                               context.SourcePurl + " has no name and was skipped");
+            return null;
+        }
+
+        var component = new Component
+        {
+            Key = identity,
+            Kind = source.Kind,
+            Group = source.Group,
+            Name = name,
+            Version = source.Version ?? purl?.Version,
+            Purl = purl?.ToString(),
+            Cpe = source.Cpe,
+            Description = source.Description,
+            Copyright = source.Copyright,
+            NoticeText = source.NoticeText,
+            FileName = source.FileName,
+            SourceRepository = source.SourceRepository,
+            Homepage = source.Homepage,
+            Supplier = Clone(source.Supplier),
+            Manufacturer = Clone(source.Manufacturer),
+
+            // The completeness is the claim of the referenced SBOM; a missing claim is unknown (decision D20)
+            DependencyCompleteness = source.DependencyCompleteness,
+            ContentCompleteness = source.ContentCompleteness,
+            DeclaredLicense = ImportLicense(context, source, identity) ?? LicenseValue.NoAssertion,
+        };
+        component.Originators.AddRange(source.Originators.Select(Clone).OfType<Party>());
+        component.Hashes.AddMissing(source.Hashes);
+        component.Classification.Executable = source.Classification.Executable;
+        component.Classification.Archive = source.Classification.Archive;
+        component.Classification.Structured = source.Classification.Structured;
+        if (source.Distribution != null)
+        {
+            component.Distribution = new DistributionRef { Url = source.Distribution.Url };
+            component.Distribution.Hashes.AddMissing(source.Distribution.Hashes);
+        }
+
+        return component;
+    }
+
+    /// <summary>
+    ///     Combines a referenced component into a component that the model already has: the model's data wins, gaps are
+    ///     filled, and a different concrete value is reported and recorded (decisions D20 and D32). The concluded
+    ///     license, the completeness and the properties of the model are never touched.
+    /// </summary>
+    /// <param name="context">The merge in progress.</param>
+    /// <param name="existing">The component of the model.</param>
+    /// <param name="source">The referenced component.</param>
+    private static void Enhance(Context context, Component existing, Component source)
+    {
+        var label = existing.Purl ?? existing.Key;
+        var conflicts = new SortedSet<string>(StringComparer.Ordinal);
+        existing.Description = Fill(existing.Description, source.Description, "description", label, context, conflicts);
+        existing.Copyright = Fill(existing.Copyright, source.Copyright, "copyright", label, context, conflicts);
+        existing.Homepage = Fill(existing.Homepage, source.Homepage, "homepage", label, context, conflicts);
+        existing.SourceRepository = Fill(existing.SourceRepository, source.SourceRepository, "sourceRepository", label, context, conflicts);
+        existing.Cpe ??= source.Cpe;
+        existing.NoticeText ??= source.NoticeText;
+        existing.FileName ??= source.FileName;
+
+        var supplier = Fill(existing.Supplier?.Name, source.Supplier?.Name, "supplier", label, context, conflicts);
+        if (existing.Supplier == null && supplier != null)
+        {
+            existing.Supplier = Clone(source.Supplier);
+        }
+
+        existing.Manufacturer ??= Clone(source.Manufacturer);
+        if (existing.Originators.Count == 0)
+        {
+            existing.Originators.AddRange(source.Originators.Select(Clone).OfType<Party>());
+        }
+
+        if (ImportLicense(context, source, label) is { IsExpression: true } license)
+        {
+            if (existing.DeclaredLicense.Kind == LicenseValueKind.NoAssertion)
+            {
+                existing.DeclaredLicense = license;
+            }
+            else if (existing.DeclaredLicense.IsExpression && !existing.DeclaredLicense.Equals(license))
+            {
+                Report(context, conflicts, label, "declaredLicense", existing.DeclaredLicense.ToString(), license.ToString());
+            }
+        }
+
+        foreach (var (algorithm, value) in source.Hashes)
+        {
+            if (existing.Hashes[algorithm] is not { } kept)
+            {
+                existing.Hashes.Add(algorithm, value);
+            }
+            else if (!string.Equals(kept, value, StringComparison.OrdinalIgnoreCase))
+            {
+                Report(context, conflicts, label, "hash " + algorithm.ToString().ToLowerInvariant(), kept, value);
+            }
+        }
+
+        existing.Classification.Executable ??= source.Classification.Executable;
+        existing.Classification.Archive ??= source.Classification.Archive;
+        existing.Classification.Structured ??= source.Classification.Structured;
+        if (existing.Distribution == null && source.Distribution != null)
+        {
+            existing.Distribution = new DistributionRef { Url = source.Distribution.Url };
+            existing.Distribution.Hashes.AddMissing(source.Distribution.Hashes);
+        }
+
+        RecordConflicts(existing, conflicts);
+    }
+
+    /// <summary>
+    ///     Keeps a value of the model, fills a gap from the SBOM, and reports a different concrete value.
+    /// </summary>
+    /// <param name="kept">The value of the model, or null.</param>
+    /// <param name="offered">The value of the SBOM, or null.</param>
+    /// <param name="fact">The name of the fact.</param>
+    /// <param name="label">The component, for the report.</param>
+    /// <param name="context">The merge in progress.</param>
+    /// <param name="conflicts">Receives the conflict entry of a different value.</param>
+    /// <returns>The value to keep.</returns>
+    private static string? Fill(string? kept, string? offered, string fact, string label, Context context, SortedSet<string> conflicts)
+    {
+        var value = GenerationEngine.Clean(offered);
+        if (value == null)
+        {
+            return kept;
+        }
+
+        if (GenerationEngine.Clean(kept) == null)
+        {
+            return value;
+        }
+
+        if (!string.Equals(kept!.Trim(), value, StringComparison.Ordinal))
+        {
+            Report(context, conflicts, label, fact, kept.Trim(), value);
+        }
+
+        return kept;
+    }
+
+    /// <summary>
+    ///     Reports a value of the SBOM that differs from the value that the model keeps.
+    /// </summary>
+    /// <param name="context">The merge in progress.</param>
+    /// <param name="conflicts">Receives the entry of the property.</param>
+    /// <param name="label">The component.</param>
+    /// <param name="fact">The name of the fact.</param>
+    /// <param name="kept">The value that is kept.</param>
+    /// <param name="offered">The value of the SBOM.</param>
+    private static void Report(Context context, SortedSet<string> conflicts, string label, string fact, string kept, string offered)
+    {
+        conflicts.Add(fact + "=" + OneLine(offered));
+        context.Diagnostics.Add(
+            "SBM3027",
+            label + ": " + fact + " '" + kept + "' is kept, '" + offered + "' of the embedded SBOM of '" +
+            context.SourcePurl + "' differs");
+    }
+
+    /// <summary>
+    ///     Records the conflicts of a merge in the property <c>sbommark:conflict</c>, with those of earlier merges.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="conflicts">The new entries.</param>
+    private static void RecordConflicts(Component component, SortedSet<string> conflicts)
+    {
+        if (conflicts.Count > 0)
+        {
+            AddEntries(component, GenerationProperties.Conflict, conflicts);
+        }
+    }
+
+    /// <summary>
+    ///     Records the detector and the source SBOM on a component that the SBOM contributed to.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="source">The source entry.</param>
+    private static void AddProvenance(Component component, string source)
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal) { GenerationProperties.EmbeddedSbomDetector };
+        if (component.Properties.TryGetValue(GenerationProperties.Detector, out var recorded))
+        {
+            names.UnionWith(recorded.Split(','));
+        }
+
+        component.Properties[GenerationProperties.Detector] = string.Join(",", names);
+        AddEntries(component, GenerationProperties.SourceSbom, [OneLine(source)]);
+    }
+
+    /// <summary>
+    ///     Adds entries to a multi-valued property: the union with the entries that it holds, sorted.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="property">The property name.</param>
+    /// <param name="entries">The entries to add.</param>
+    private static void AddEntries(Component component, string property, IEnumerable<string> entries)
+    {
+        var all = new SortedSet<string>(entries, StringComparer.Ordinal);
+        if (component.Properties.TryGetValue(property, out var recorded))
+        {
+            all.UnionWith(recorded.Split([EntrySeparator], StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        component.Properties[property] = string.Join(EntrySeparator, all);
+    }
+
+    /// <summary>
+    ///     Gets the declared license of a referenced component as a value that the model can hold: a license that
+    ///     refers to a license text brings the text along, unless the model has a different text under the same id.
+    /// </summary>
+    /// <param name="context">The merge in progress.</param>
+    /// <param name="source">The referenced component.</param>
+    /// <param name="label">The component, for the report.</param>
+    /// <returns>The license, or null when the source declares none or it cannot be copied.</returns>
+    private static LicenseValue? ImportLicense(Context context, Component source, string label)
+    {
+        var license = source.DeclaredLicense;
+        if (!license.IsExpression)
+        {
+            return null;
+        }
+
+        var references = license.Expression!.GetLicenseRefs().Distinct(StringComparer.Ordinal).ToList();
+        var texts = new List<ExtractedLicense>();
+        foreach (var id in references)
+        {
+            if (!context.Referenced.ExtractedLicenses.TryGetValue(id, out var text) ||
+                (context.Model.ExtractedLicenses.TryGetValue(id, out var present) &&
+                 (present.Text != text.Text || present.Name != text.Name)))
+            {
+                context.Diagnostics.Add(
+                    "SBM3027",
+                    label + ": the declared license '" + license + "' of the embedded SBOM is not copied, its license text is missing or differs from the one that the SBOM already has");
+                return null;
+            }
+
+            texts.Add(text);
+        }
+
+        foreach (var text in texts)
+        {
+            var copy = new ExtractedLicense { Id = text.Id, Name = text.Name, Text = text.Text };
+            copy.SeeAlso.AddRange(text.SeeAlso);
+            context.Model.ExtractedLicenses.TryAdd(copy.Id, copy);
+        }
+
+        return license;
+    }
+
+    /// <summary>
+    ///     Copies a party as a declared value.
+    /// </summary>
+    /// <param name="party">The party, or null.</param>
+    /// <returns>The copy, or null.</returns>
+    private static Party? Clone(Party? party) => party == null
+        ? null
+        : new Party { Kind = party.Kind, Name = party.Name, Email = party.Email, Url = party.Url, Source = ValueSource.Declared };
+
+    /// <summary>
+    ///     Puts a value on one line, so that it can be written as a property value in both formats.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The value with every line break replaced by a space.</returns>
+    private static string OneLine(string value) => value.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
+
+    /// <summary>
+    ///     The merge in progress.
+    /// </summary>
+    /// <param name="Model">The model of the run.</param>
+    /// <param name="Dependency">The dependency that carried the SBOM.</param>
+    /// <param name="Referenced">The model of the SBOM.</param>
+    /// <param name="SourcePurl">The package URL of the dependency, without qualifiers.</param>
+    /// <param name="Diagnostics">The diagnostics of the run.</param>
+    private sealed record Context(
+        SbomModel Model,
+        Component Dependency,
+        SbomModel Referenced,
+        string SourcePurl,
+        DiagnosticList Diagnostics);
+}

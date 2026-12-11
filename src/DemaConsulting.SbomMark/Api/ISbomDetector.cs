@@ -26,8 +26,9 @@ namespace DemaConsulting.SbomMark;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         SbomMark ships the standard detector <c>project-assets</c> (the restore graph of
-///         <c>project.assets.json</c>, with the project references of the packaged project). Library users add their own
+///         SbomMark ships the standard detectors <c>project-assets</c> (the restore graph of
+///         <c>project.assets.json</c>, with the project references of the packaged project) and <c>embedded-sbom</c>
+///         (the SBOMs that dependency packages carry in their <c>_manifest/</c> folder). Library users add their own
 ///         detectors with <see cref="SbomGenerationOptions.DetectorPlugins"/>; the MSBuild extension and the tool select
 ///         only the standard detectors by name (<see cref="SbomGenerationOptions.Detectors"/>) and load no other code.
 ///     </para>

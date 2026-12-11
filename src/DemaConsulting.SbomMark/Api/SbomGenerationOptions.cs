@@ -195,12 +195,15 @@ public sealed class SbomGenerationOptions
 
     /// <summary>
     ///     Gets the names of the detectors that find the dependencies of a package, or an empty list for the default.
-    ///     The standard detector is <c>project-assets</c> (the restore graph of the bound assets files, with the project
-    ///     references of the packaged project); the names of <see cref="DetectorPlugins"/> are accepted too. Names are
-    ///     compared ignoring letter case. The default (an empty list) runs the standard detectors and every detector of
-    ///     <see cref="DetectorPlugins"/>, which for a caller without plugins is the restore graph only, as before. A
-    ///     list names exactly the detectors that run: leave <c>project-assets</c> out and the restore graph is not read
-    ///     (no assets file is then required). A name that no detector has is the error SBM3024. Detectors apply to a
+    ///     The standard detectors are <c>project-assets</c> (the restore graph of the bound assets files, with the
+    ///     project references of the packaged project) and <c>embedded-sbom</c> (the SBOMs that dependency packages carry
+    ///     in <c>_manifest/</c>, merged beneath the dependencies; it needs <c>project-assets</c> for the packages to
+    ///     read); the names of <see cref="DetectorPlugins"/> are accepted too. Names are compared ignoring letter case.
+    ///     The default (an empty list) runs the standard detectors and every detector of <see cref="DetectorPlugins"/>,
+    ///     which for a caller without plugins is the restore graph and, for a dependency that carries an SBOM, its
+    ///     merge. A list names exactly the detectors that run: leave <c>project-assets</c> out and the restore graph is
+    ///     not read (no assets file is then required); leave <c>embedded-sbom</c> out and no SBOM of a dependency is
+    ///     merged. A name that no detector has is the error SBM3024. Detectors apply to a
     ///     package, not to a folder (<see cref="PayloadDirectory"/>): a folder SBOM ignores them with the warning
     ///     SBM3028.
     /// </summary>

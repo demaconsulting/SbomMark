@@ -29,7 +29,7 @@ namespace DemaConsulting.SbomMark.Tests.Generation;
 public class DetectorSelectionTests
 {
     /// <summary>
-    ///     Proves that no selection runs the standard detector and every plugin, standard detectors first.
+    ///     Proves that no selection runs the standard detectors and every plugin, standard detectors first.
     /// </summary>
     [Fact]
     public void DetectorSelection_Select_NoNames_StandardThenAllPlugins()
@@ -42,7 +42,7 @@ public class DetectorSelectionTests
         var selected = DetectorSelection.Select(options, diagnostics);
 
         // Assert
-        Assert.Equal(["project-assets", "alpha", "beta"], selected.Select(d => d.Name));
+        Assert.Equal(["project-assets", "embedded-sbom", "alpha", "beta"], selected.Select(d => d.Name));
         Assert.Empty(diagnostics.ToList());
     }
 
@@ -85,7 +85,7 @@ public class DetectorSelectionTests
         Assert.Equal("SBM3024", finding.Code);
         Assert.Equal(SbomSeverity.Error, finding.Severity);
         Assert.Contains("nope", finding.Message, StringComparison.Ordinal);
-        Assert.Contains("project-assets", finding.Message, StringComparison.Ordinal);
+        Assert.Contains("project-assets, embedded-sbom", finding.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -98,6 +98,7 @@ public class DetectorSelectionTests
     [InlineData("a,b")]
     [InlineData("-leading")]
     [InlineData("PROJECT-ASSETS")]
+    [InlineData("Embedded-SBOM")]
     public void DetectorSelection_Select_BadPluginName_ReportsSbm3024(string name)
     {
         // Arrange
@@ -107,7 +108,7 @@ public class DetectorSelectionTests
         var selected = DetectorSelection.Select(new SbomGenerationOptions { DetectorPlugins = [new ScriptedDetector(name)] }, diagnostics);
 
         // Assert
-        Assert.Equal(["project-assets"], selected.Select(d => d.Name));
+        Assert.Equal(["project-assets", "embedded-sbom"], selected.Select(d => d.Name));
         Assert.Equal("SBM3024", Assert.Single(diagnostics.ToList()).Code);
     }
 
@@ -125,8 +126,28 @@ public class DetectorSelectionTests
         var selected = DetectorSelection.Select(options, diagnostics);
 
         // Assert
-        Assert.Equal(["project-assets", "same"], selected.Select(d => d.Name));
+        Assert.Equal(["project-assets", "embedded-sbom", "same"], selected.Select(d => d.Name));
         Assert.Equal("SBM3024", Assert.Single(diagnostics.ToList()).Code);
+    }
+
+    /// <summary>
+    ///     Proves that the standard detector of the embedded SBOMs can be named alone or with the restore graph, and that
+    ///     it is a detector that runs after the classification.
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_EmbeddedSbomNamed_RunsAfterTheClassification()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+
+        // Act
+        var selected = DetectorSelection.Select(new SbomGenerationOptions { Detectors = ["EMBEDDED-SBOM"] }, diagnostics);
+
+        // Assert: only the embedded SBOM detector, which merges after the dependencies are classified
+        var detector = Assert.Single(selected);
+        Assert.Equal("embedded-sbom", detector.Name);
+        Assert.IsAssignableFrom<IPostClassificationDetector>(detector);
+        Assert.Empty(diagnostics.ToList());
     }
 
     /// <summary>

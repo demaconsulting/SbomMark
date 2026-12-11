@@ -877,6 +877,35 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/DetectorCombiner.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/DetectorCombinerTests.cs"
 
+  - id: SbomMarkCore-Generation-EmbeddedSbomDetector
+    title: Review that SbomMarkCore Generation EmbeddedSbomDetector Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/embedded-sbom-detector.yaml"
+      - "docs/design/sbom-mark-core/generation/embedded-sbom-detector.md"
+      - "docs/verification/sbom-mark-core/generation/embedded-sbom-detector.md"
+      - "src/DemaConsulting.SbomMark/Generation/EmbeddedSbomDetector.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/EmbeddedSbomDetectorTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/EmbeddedSbomScenarios.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Fixtures/Embedded/**"
+
+  - id: SbomMarkCore-Generation-EmbeddedSbomMerger
+    title: Review that SbomMarkCore Generation EmbeddedSbomMerger Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/embedded-sbom-merger.yaml"
+      - "docs/design/sbom-mark-core/generation/embedded-sbom-merger.md"
+      - "docs/verification/sbom-mark-core/generation/embedded-sbom-merger.md"
+      - "src/DemaConsulting.SbomMark/Generation/EmbeddedSbomMerger.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/EmbeddedSbomMergerTests.cs"
   - id: SbomMarkCore-Reporting-MarkdownReporter
     title: Review that SbomMarkCore Reporting MarkdownReporter Implementation is Correct
     context:

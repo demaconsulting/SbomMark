@@ -51,4 +51,20 @@ internal static class GenerationProperties
 
     /// <summary>The name of the standard detector of the restore graph and the project references.</summary>
     public const string ProjectAssetsDetector = "project-assets";
+
+    /// <summary>The name of the standard detector of the SBOMs that dependency packages carry (decision D32).</summary>
+    public const string EmbeddedSbomDetector = "embedded-sbom";
+
+    /// <summary>
+    ///     The SBOMs that a merged component came from (decision D32): one entry per source, sorted and separated by
+    ///     <c>; </c>, each the package URL of the dependency that carried the SBOM, then the format and the creation
+    ///     time of the document in parentheses.
+    /// </summary>
+    public const string SourceSbom = "sbommark:sourceSbom";
+
+    /// <summary>
+    ///     The values of an embedded SBOM that differ from the concrete value that the component keeps (decision D32):
+    ///     the entries <c>fact=value</c> with the value from the SBOM, sorted and separated by <c>; </c>.
+    /// </summary>
+    public const string Conflict = "sbommark:conflict";
 }

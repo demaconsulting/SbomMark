@@ -60,6 +60,8 @@ This document covers the verification design for the following software items:
     - **DetectorSelection** — the choice of the detectors that run, with the plugin adapter
     - **AssetsDetector** — the standard detector of the restore graph
     - **DetectorCombiner** — the combination of the results of plugin detectors
+    - **EmbeddedSbomDetector** — the standard detector of the SBOMs that dependency packages carry
+    - **EmbeddedSbomMerger** — the merge of such an SBOM beneath its dependency
   - **Decoration** subsystem
     - **DecorationFileReader** — reading and validation of a decoration file
     - **DecorationEngine** — applying a decoration to a model

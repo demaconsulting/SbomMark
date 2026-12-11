@@ -34,12 +34,13 @@ internal static class DetectorSelection
     ///     Gets the standard detectors in their order of precedence. Standard detectors need no loading.
     /// </summary>
     /// <returns>New instances of the standard detectors.</returns>
-    public static IReadOnlyList<IDetector> StandardDetectors() => [new AssetsDetector()];
+    public static IReadOnlyList<IDetector> StandardDetectors() => [new AssetsDetector(), new EmbeddedSbomDetector()];
 
     /// <summary>
     ///     Gets the names of the standard detectors, in their order of precedence.
     /// </summary>
-    public static IReadOnlyList<string> StandardNames { get; } = [GenerationProperties.ProjectAssetsDetector];
+    public static IReadOnlyList<string> StandardNames { get; } =
+        [GenerationProperties.ProjectAssetsDetector, GenerationProperties.EmbeddedSbomDetector];
 
     /// <summary>
     ///     Gets whether a detector name is valid: it starts with a letter or digit and holds only letters, digits,

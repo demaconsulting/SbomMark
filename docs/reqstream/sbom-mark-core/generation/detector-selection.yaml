@@ -15,7 +15,7 @@ sections:
             requirements:
               - id: SbomMarkCore-DetectorSelection-Select
                 title: >-
-                  The DetectorSelection class shall select the standard detector and every plugin when no detector is
+                  The DetectorSelection class shall select the standard detectors and every plugin when no detector is
                   named, only the named detectors (ignoring letter case, empty names and repeats) otherwise, standard
                   detectors before plugins, and shall report a name that no detector has, a plugin name that is not
                   valid or is used twice, and a plugin that takes a standard name, with the error SBM3024.
@@ -30,6 +30,7 @@ sections:
                   - DetectorSelection_Select_BadPluginName_ReportsSbm3024
                   - DetectorSelection_Select_DuplicatePluginName_ReportsSbm3024
                   - DetectorSelection_IsValidName_Names_FollowTheRule
+                  - DetectorSelection_Select_EmbeddedSbomNamed_RunsAfterTheClassification
 
               - id: SbomMarkCore-DetectorSelection-Plugins
                 title: >-

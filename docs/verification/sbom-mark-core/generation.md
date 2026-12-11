@@ -24,7 +24,8 @@ The units of the subsystem are verified in their own documents: see *PayloadRead
 Verification*, *AssetsFile Verification*, *PackageMetadataResolver Verification*, *ConfinedFiles Verification*,
 *PackageFolderTrust Verification*, *LicenseResolver Verification*, *DependencyClassifier Verification*,
 *GenerationEngine Verification*, *FolderEngine Verification*, *DepsFile Verification*, *DetectorSelection Verification*,
-*AssetsDetector Verification* and *DetectorCombiner Verification*.
+*AssetsDetector Verification*, *DetectorCombiner Verification*, *EmbeddedSbomDetector Verification* and
+*EmbeddedSbomMerger Verification*.
 
 ### Test Environment
 
@@ -47,6 +48,9 @@ no network access is needed. The test that depends on `SOURCE_DATE_EPOCH` sets a
   warning of a plugin are reported with SBM3024, SBM3026 and SBM3025; a plugin adds its components, edges and
   provenance; a package that the restore graph and a plugin both found is one component with both detectors, the kept
   data of the restore graph, and the difference reported as SBM3027; selecting only a plugin needs no assets file.
+- The SBOM that a dependency carries is merged beneath it (the whole behavior is verified in the units, which are whole
+  generations): the three kinds of SBOM, the rules for licenses, build-only components and precedence, the fallback with
+  a warning, the trust of the package folder, and the provenance in both formats.
 - The SBOM of a folder lists the packages of its deps files, is written and read back in both formats, and takes a
   decoration like any other SBOM (the folder tests of `FolderGenerationTests.cs`).
 

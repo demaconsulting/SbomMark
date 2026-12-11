@@ -1,0 +1,105 @@
+---
+# Software Unit Requirements for the EmbeddedSbomDetector Unit
+#
+# The EmbeddedSbomDetector class is the standard detector embedded-sbom (decisions D31 and D32): it finds, reads and
+# checks the SBOM that a dependency package carries in its _manifest/ folder and hands it to EmbeddedSbomMerger. The
+# unit tests are whole generations on fixture packages: the vendor SBOMs of SbomMark's formats are generated with
+# SbomMark, the SPDX 2.2 documents are the real manifest of DemaConsulting.TestResults 1.5.0 and a hand-written document
+# of the same shape from Microsoft.Sbom.Targets.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: EmbeddedSbomDetector Unit Requirements
+            requirements:
+              - id: SbomMarkCore-EmbeddedSbomDetector-Sources
+                title: >-
+                  The EmbeddedSbomDetector class shall read, for each dependency package that flows to a consumer, the
+                  SBOM in its _manifest/ folder (SbomMark's CycloneDX 1.6, SbomMark's SPDX 2.3 or the SPDX 2.2 of
+                  Microsoft.Sbom.Targets), use one SBOM per package in that order of preference, try the next one when a
+                  document is not usable, and not read the SBOM of a package that does not flow to a consumer.
+                justification: |
+                  The SBOMs of SbomMark and of Microsoft.Sbom.Targets are the two kinds that dependency packages carry
+                  today. The SbomMark documents carry the scope and the declared licenses, so they come first, and
+                  CycloneDX before SPDX because it is the richer; one SBOM is enough because a package's documents
+                  describe the same package. The parts of a build-only package do not flow to a consumer (decisions D6
+                  and D32), so its SBOM is not read.
+                tests:
+                  - EmbeddedSbomDetector_SbomMarkCycloneDx_MergesRuntimeComponentsOnly
+                  - EmbeddedSbomDetector_SbomMarkSpdx_MergesRuntimeComponentsOnly
+                  - EmbeddedSbomDetector_MicrosoftSpdx_MergesDeclaredClosureAndBundledComponents
+                  - EmbeddedSbomDetector_SeveralSboms_OnePerPackageByPreference
+                  - EmbeddedSbomDetector_BuildOnlyDependency_SbomNotRead
+                  - EmbeddedSbomDetector_Locations_SbomMarkPathsAreTheEmbeddedOnes
+
+              - id: SbomMarkCore-EmbeddedSbomDetector-Trust
+                title: >-
+                  The EmbeddedSbomDetector class shall read an SBOM only from the package folder of a package that the
+                  trusted package folders gave, through the confined reads, with a size limit of 16 MiB and without
+                  resolving any external reference.
+                justification: |
+                  An embedded SBOM is untrusted data inside a package (decisions D12 and D32): it must not be read from
+                  a folder that only the assets file names, must not escape the package folder, and must not exhaust
+                  memory.
+                tests:
+                  - EmbeddedSbomDetector_UntrustedPackageFolder_SbomNotRead
+                  - EmbeddedSbomDetector_BrokenSbom_WarnsSbm3029AndFallsBack
+
+              - id: SbomMarkCore-EmbeddedSbomDetector-RootMatching
+                title: >-
+                  The EmbeddedSbomDetector class shall merge an SBOM only when it describes exactly one root that is the
+                  dependency (by the NuGet package URL, else by name and normalized version; for the SPDX 2.2 of
+                  Microsoft.Sbom.Targets also with a placeholder version or the package listed as its own dependency),
+                  when a SHA-512 of the root equals the hash of the restored package, and when every file hash of the
+                  SBOM agrees with the file of the package folder that exists; any other SBOM shall be the warning
+                  SBM3030.
+                justification: |
+                  The SBOM is a claim; the restored package is the evidence (decisions D20 and D32). Microsoft's tool
+                  writes a swid package URL and a root version that is a placeholder before the version of the build is
+                  final, which the real manifests of DemaConsulting.TestResults and coverlet show, so that format needs
+                  a looser root rule than a NuGet package URL.
+                tests:
+                  - EmbeddedSbomDetector_RootOfAnotherPackage_WarnsSbm3030AndFallsBack
+                  - EmbeddedSbomDetector_Hashes_MismatchWarnsSbm3030AndMatchOrMissingMerges
+                  - EmbeddedSbomDetector_MicrosoftSpdx_RootIdentity_NameAndPlaceholderOrOwnListing
+                  - EmbeddedSbomDetector_MicrosoftSpdx_RootWithNuGetPurl_MustMatchThePackage
+                  - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut
+
+              - id: SbomMarkCore-EmbeddedSbomDetector-Fallback
+                title: >-
+                  The EmbeddedSbomDetector class shall report an SBOM that is malformed, unsupported, of another format
+                  than its path says, too large or that does not describe the package as a warning (SBM3029 or SBM3030)
+                  and leave the model as if the package carried no SBOM.
+                justification: |
+                  A broken or foreign SBOM must neither fail the build nor change the result (decision D32); the warning
+                  tells the owner of the dependency what to fix.
+                tests:
+                  - EmbeddedSbomDetector_BrokenSbom_WarnsSbm3029AndFallsBack
+                  - EmbeddedSbomDetector_SpecVersionOfAnotherLocation_WarnsSbm3029
+                  - EmbeddedSbomDetector_RootOfAnotherPackage_WarnsSbm3030AndFallsBack
+
+              - id: SbomMarkCore-EmbeddedSbomDetector-Selection
+                title: >-
+                  The EmbeddedSbomDetector class shall run by default and change nothing for a dependency without an
+                  embedded SBOM, shall not run when the detectors are named without it, and shall warn (SBM3025) when it
+                  is named without the restore-graph detector, whose packages it reads.
+                justification: |
+                  Decision D31 runs the standard detectors whose evidence exists by default, so a project whose
+                  dependencies carry no SBOM keeps its output; naming detectors must be exact.
+                tests:
+                  - EmbeddedSbomDetector_Selection_DefaultOnAndNoSbomMeansUnchangedBytes
+                  - DetectorSelection_Select_EmbeddedSbomNamed_RunsAfterTheClassification
+
+              - id: SbomMarkCore-EmbeddedSbomDetector-Reproducible
+                title: >-
+                  The EmbeddedSbomDetector class shall give the same output for the same evidence, independent of the
+                  order of the evidence, and shall record the merge in both formats (a CycloneDX property and an SPDX
+                  comment line).
+                justification: |
+                  The SBOM must stay reproducible (decision D8), and the provenance must reach a reader of either
+                  format.
+                tests:
+                  - EmbeddedSbomDetector_Merge_SameInputsSameBytes
+                  - EmbeddedSbomDetector_Provenance_WrittenInBothFormats

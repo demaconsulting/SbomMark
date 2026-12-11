@@ -269,6 +269,15 @@ public sealed class SbomDiagnostic
     ///         </description></item>
     ///         <item><description><c>SBM3028</c> (warning): detectors apply to packages, so the detector selection was
     ///         ignored for a folder SBOM.</description></item>
+    ///         <item><description><c>SBM3029</c> (warning): an SBOM in the <c>_manifest/</c> folder of a dependency
+    ///         package could not be read (it is not valid JSON, not a supported SBOM, not of the format that its path
+    ///         says, or larger than the limit) and was not merged; generation falls back to the other evidence.
+    ///         </description></item>
+    ///         <item><description><c>SBM3030</c> (warning): an SBOM that a dependency package carries does not describe
+    ///         that package (no root, several roots, a root that is another package, or a package or file hash that
+    ///         differs from the restored package) and was not merged.</description></item>
+    ///         <item><description><c>SBM3031</c> (info): the build-only components of the SBOMs that dependency packages
+    ///         carry were left out, counted; they do not flow to a consumer.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

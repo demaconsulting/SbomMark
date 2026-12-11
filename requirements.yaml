@@ -48,6 +48,8 @@ includes:
   - docs/reqstream/sbom-mark-core/generation/detector-selection.yaml
   - docs/reqstream/sbom-mark-core/generation/assets-detector.yaml
   - docs/reqstream/sbom-mark-core/generation/detector-combiner.yaml
+  - docs/reqstream/sbom-mark-core/generation/embedded-sbom-detector.yaml
+  - docs/reqstream/sbom-mark-core/generation/embedded-sbom-merger.yaml
   - docs/reqstream/sbom-mark-core/generation/folder-engine.yaml
   - docs/reqstream/sbom-mark-core/generation/deps-file.yaml
   - docs/reqstream/sbom-mark-core/reporting.yaml

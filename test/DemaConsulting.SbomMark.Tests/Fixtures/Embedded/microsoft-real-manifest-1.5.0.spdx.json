@@ -1,0 +1,456 @@
+{
+  "files": [
+    {
+      "fileName": "./DemaConsulting.TestResults.nuspec",
+      "SPDXID": "SPDXRef-File--DemaConsulting.TestResults.nuspec-A8E2A6E7E2BAFE8B6FAF385A6A271589ED230CAF",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "7df6aabb94631526af34609974e4275456041e5379cf4a5b77c6d86522bae673"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "a8e2a6e7e2bafe8b6faf385a6a271589ed230caf"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./Icon.png",
+      "SPDXID": "SPDXRef-File--Icon.png-5183E32EF47712ADAF41C078995D1D18796B67C3",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "2d1a363487d8c73f72b9bd2a48d88c2810b4c59ad098fb208a7015ce8f8875b1"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "5183e32ef47712adaf41c078995d1d18796b67c3"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./lib/net9.0/DemaConsulting.TestResults.dll",
+      "SPDXID": "SPDXRef-File--lib-net9.0-DemaConsulting.TestResults.dll-AEBA0645C0744DF522E31B5C8E74D81817D540D9",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "78da1b03548d7aa7068d528d11fb92b41fd8d4989763006fe0f889b1d1bd2a7b"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "aeba0645c0744df522e31b5c8e74d81817d540d9"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./[Content_Types].xml",
+      "SPDXID": "SPDXRef-File---Content-Types-.xml-A891756D116894102445BD111FBF566FFAFE5F27",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "b858fadd5794c5a53fcbaa7a45db7aa5f6ab1fd173ba71cc2625214ee1509c6a"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "a891756d116894102445bd111fbf566ffafe5f27"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./lib/net9.0/DemaConsulting.TestResults.xml",
+      "SPDXID": "SPDXRef-File--lib-net9.0-DemaConsulting.TestResults.xml-889BA5B13D02FE3F1385656B57DCA39E51FEAE2B",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "154d3b849ea3643e5d468ac69cd417f920a7b98950feb7a539c902ee144f4973"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "889ba5b13d02fe3f1385656b57dca39e51feae2b"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./lib/net8.0/DemaConsulting.TestResults.xml",
+      "SPDXID": "SPDXRef-File--lib-net8.0-DemaConsulting.TestResults.xml-889BA5B13D02FE3F1385656B57DCA39E51FEAE2B",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "154d3b849ea3643e5d468ac69cd417f920a7b98950feb7a539c902ee144f4973"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "889ba5b13d02fe3f1385656b57dca39e51feae2b"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./lib/net8.0/DemaConsulting.TestResults.dll",
+      "SPDXID": "SPDXRef-File--lib-net8.0-DemaConsulting.TestResults.dll-48F4B970E69D87F0F601653624119D098557E59B",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "77c3dc44f065bbfb4ab3c493d67945b5ff46768582e17d3a49fc23755f49d347"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "48f4b970e69d87f0f601653624119d098557e59b"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./_rels/.rels",
+      "SPDXID": "SPDXRef-File---rels-.rels-79BC089C4B599C1CB395B1A0187C0A61433885B0",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "3d9e45868dc7d1af1f0e3063bd5d723344a716df6c6b24876d00bd1e67c17b58"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "79bc089c4b599c1cb395b1a0187c0a61433885b0"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./package/services/metadata/core-properties/a1b19f9b404c433a94118a3a1361c930.psmdcp",
+      "SPDXID": "SPDXRef-File--package-services-metadata-core-properties-a1b19f9b404c433a94118a3a1361c930.psmdcp-E6B2CD9BAA43171B5D57F089A88192AAB5C5A7AF",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "8ebe74fb5a9843913e7b11045c49b135233e6e21b6a78e4bd3d7c1ca8d4fa3e8"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "e6b2cd9baa43171b5d57f089a88192aab5c5a7af"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./README.md",
+      "SPDXID": "SPDXRef-File--README.md-364D9F2E2B62901245ABE63E967768AE7E038CF7",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "2f21e43247b1251f6ecdbf6d0efd5fd072dbb07529a70dcfa7865cffaf3c0038"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "364d9f2e2b62901245abe63e967768ae7e038cf7"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./lib/net10.0/DemaConsulting.TestResults.dll",
+      "SPDXID": "SPDXRef-File--lib-net10.0-DemaConsulting.TestResults.dll-9EB9F9C7ED0098A02DD2261E47C676434006B24C",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "44511439e6f5de12fa0305d7a2501f8746f3e3180c54dca83fdc05ff9027806c"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "9eb9f9c7ed0098a02dd2261e47c676434006b24c"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./lib/net10.0/DemaConsulting.TestResults.xml",
+      "SPDXID": "SPDXRef-File--lib-net10.0-DemaConsulting.TestResults.xml-889BA5B13D02FE3F1385656B57DCA39E51FEAE2B",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "154d3b849ea3643e5d468ac69cd417f920a7b98950feb7a539c902ee144f4973"
+        },
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "889ba5b13d02fe3f1385656b57dca39e51feae2b"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ],
+      "copyrightText": "NOASSERTION"
+    }
+  ],
+  "packages": [
+    {
+      "name": "Microsoft.Build.Tasks.Git",
+      "SPDXID": "SPDXRef-Package-8745EF11F99050127BCB08EB54BBB0323713B0BEF1326E74B38428838610EE20",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "10.0.103",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Microsoft.Build.Tasks.Git@10.0.103"
+        }
+      ],
+      "supplier": "NOASSERTION"
+    },
+    {
+      "name": "SonarAnalyzer.CSharp",
+      "SPDXID": "SPDXRef-Package-13EC30A03F0183371D41CCE41E32A1FD83181E04E132CC32CF71E740E6A90D1B",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "10.19.0.132793",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/SonarAnalyzer.CSharp@10.19.0.132793"
+        }
+      ],
+      "supplier": "NOASSERTION"
+    },
+    {
+      "name": "Microsoft.Sbom.Targets",
+      "SPDXID": "SPDXRef-Package-187EFE2F1CB79DC28F70C62C1D8E0B6D840AF97A56D8D381EC4C4E7A968129CB",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "4.1.5",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Microsoft.Sbom.Targets@4.1.5"
+        }
+      ],
+      "supplier": "NOASSERTION"
+    },
+    {
+      "name": "Microsoft.SourceLink.Common",
+      "SPDXID": "SPDXRef-Package-5C60DABF8DA22FC2DD8246EBEF226B709689D6DB57C8EAE517CFEF1F43C203FD",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "10.0.103",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Microsoft.SourceLink.Common@10.0.103"
+        }
+      ],
+      "supplier": "NOASSERTION"
+    },
+    {
+      "name": "Microsoft.CodeAnalysis.NetAnalyzers",
+      "SPDXID": "SPDXRef-Package-5D8DF0799165723C3F9BE3B0FB3DBEB06D271BF9F48BAF31CB9085A04ACCFBCC",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "10.0.103",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Microsoft.CodeAnalysis.NetAnalyzers@10.0.103"
+        }
+      ],
+      "supplier": "NOASSERTION"
+    },
+    {
+      "name": "Microsoft.SourceLink.GitHub",
+      "SPDXID": "SPDXRef-Package-DA81D6027679BDC5F9073AAEC47969498634EB43E4A04F0CF18AC83B0433A349",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "10.0.103",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/Microsoft.SourceLink.GitHub@10.0.103"
+        }
+      ],
+      "supplier": "NOASSERTION"
+    },
+    {
+      "name": "DemaConsulting.TestResults",
+      "SPDXID": "SPDXRef-Package-24B797E8344CD31E632D33641AEC92B05800326C6407D6A06534DD2C37883E10",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "1.5.0",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:nuget/DemaConsulting.TestResults@1.5.0"
+        }
+      ],
+      "supplier": "Organization: DEMA Consulting"
+    },
+    {
+      "name": "DemaConsulting.TestResults",
+      "SPDXID": "SPDXRef-RootPackage",
+      "downloadLocation": "NOASSERTION",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "f147e669d2afef813e7fe43d2cddd1a7c6689bd2"
+      },
+      "filesAnalyzed": true,
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoFromFiles": [
+        "NOASSERTION"
+      ],
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "versionInfo": "0.0.0",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:swid/DEMA%20Consulting/spdx.org/DemaConsulting.TestResults@0.0.0?tag_id=9eb1adfe-4023-4d94-a252-fc514960c261"
+        }
+      ],
+      "supplier": "Organization: DEMA Consulting",
+      "hasFiles": [
+        "SPDXRef-File--lib-net10.0-DemaConsulting.TestResults.dll-9EB9F9C7ED0098A02DD2261E47C676434006B24C",
+        "SPDXRef-File---Content-Types-.xml-A891756D116894102445BD111FBF566FFAFE5F27",
+        "SPDXRef-File--package-services-metadata-core-properties-a1b19f9b404c433a94118a3a1361c930.psmdcp-E6B2CD9BAA43171B5D57F089A88192AAB5C5A7AF",
+        "SPDXRef-File---rels-.rels-79BC089C4B599C1CB395B1A0187C0A61433885B0",
+        "SPDXRef-File--lib-net8.0-DemaConsulting.TestResults.xml-889BA5B13D02FE3F1385656B57DCA39E51FEAE2B",
+        "SPDXRef-File--lib-net10.0-DemaConsulting.TestResults.xml-889BA5B13D02FE3F1385656B57DCA39E51FEAE2B",
+        "SPDXRef-File--Icon.png-5183E32EF47712ADAF41C078995D1D18796B67C3",
+        "SPDXRef-File--README.md-364D9F2E2B62901245ABE63E967768AE7E038CF7",
+        "SPDXRef-File--lib-net8.0-DemaConsulting.TestResults.dll-48F4B970E69D87F0F601653624119D098557E59B",
+        "SPDXRef-File--lib-net9.0-DemaConsulting.TestResults.dll-AEBA0645C0744DF522E31B5C8E74D81817D540D9",
+        "SPDXRef-File--lib-net9.0-DemaConsulting.TestResults.xml-889BA5B13D02FE3F1385656B57DCA39E51FEAE2B",
+        "SPDXRef-File--DemaConsulting.TestResults.nuspec-A8E2A6E7E2BAFE8B6FAF385A6A271589ED230CAF"
+      ]
+    }
+  ],
+  "externalDocumentRefs": [],
+  "relationships": [
+    {
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-RootPackage",
+      "spdxElementId": "SPDXRef-DOCUMENT"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-DA81D6027679BDC5F9073AAEC47969498634EB43E4A04F0CF18AC83B0433A349",
+      "spdxElementId": "SPDXRef-RootPackage"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-24B797E8344CD31E632D33641AEC92B05800326C6407D6A06534DD2C37883E10",
+      "spdxElementId": "SPDXRef-RootPackage"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-5D8DF0799165723C3F9BE3B0FB3DBEB06D271BF9F48BAF31CB9085A04ACCFBCC",
+      "spdxElementId": "SPDXRef-RootPackage"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-5C60DABF8DA22FC2DD8246EBEF226B709689D6DB57C8EAE517CFEF1F43C203FD",
+      "spdxElementId": "SPDXRef-Package-DA81D6027679BDC5F9073AAEC47969498634EB43E4A04F0CF18AC83B0433A349"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-187EFE2F1CB79DC28F70C62C1D8E0B6D840AF97A56D8D381EC4C4E7A968129CB",
+      "spdxElementId": "SPDXRef-RootPackage"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-8745EF11F99050127BCB08EB54BBB0323713B0BEF1326E74B38428838610EE20",
+      "spdxElementId": "SPDXRef-Package-DA81D6027679BDC5F9073AAEC47969498634EB43E4A04F0CF18AC83B0433A349"
+    },
+    {
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-13EC30A03F0183371D41CCE41E32A1FD83181E04E132CC32CF71E740E6A90D1B",
+      "spdxElementId": "SPDXRef-RootPackage"
+    }
+  ],
+  "spdxVersion": "SPDX-2.2",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "DemaConsulting.TestResults 0.0.0",
+  "documentNamespace": "http://spdx.org/spdxdocs/DemaConsulting.TestResults/DemaConsulting.TestResults/0.0.0/72tPZ-KRAkKbCgcat2OCOQ",
+  "creationInfo": {
+    "created": "2026-02-19T21:09:43Z",
+    "creators": [
+      "Organization: DEMA Consulting",
+      "Tool: Microsoft.SBOMTool-4.1.5"
+    ]
+  },
+  "documentDescribes": [
+    "SPDXRef-RootPackage"
+  ]
+}

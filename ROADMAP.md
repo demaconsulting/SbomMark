@@ -204,6 +204,12 @@ with the pilots and the beta unless the owner moves them. The order below is the
 - The detector for the SBOMs in `_manifest/` of dependency packages (SbomMark's CycloneDX and SPDX, and the SPDX 2.2
   of `Microsoft.Sbom.Targets`), with the merge of decision D32: root matching, duplicates, conflicts, provenance
   (`sbommark:sourceSbom`), trust and fallback.
+- Delivered: the standard detector `embedded-sbom` (on by default; `EmbeddedSbomDetector` and `EmbeddedSbomMerger`),
+  with the rules that the owner accepted on 2026-12-10 (declared licenses only, build-only components left out, the
+  evidence of the build wins), the codes SBM3029 to SBM3031, the properties `sbommark:sourceSbom` and
+  `sbommark:conflict`, and the implementation note of decision D32 (how build-only components are recognized per format,
+  the roots of the manifests of `Microsoft.Sbom.Targets`, the preference order). Requirements introduced: the core
+  requirements for embedded SBOMs.
 
 ### PR 14: `packages.config`
 

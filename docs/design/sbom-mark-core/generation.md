@@ -12,9 +12,10 @@ classifies dependencies by shipping evidence, fills the BSI TR-03183-2 fields th
 neutral model, which the *Api* subsystem wraps in an `SbomDocument`. The later *Decoration* and *Conformance*
 subsystems finish the document.
 
-The subsystem holds fourteen units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
+The subsystem holds sixteen units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
 `PackageMetadataResolver`, `ConfinedFiles`, `PackageFolderTrust`, `LicenseResolver`, `DependencyClassifier`,
-`GenerationEngine`, `FolderEngine`, `DepsFile`, `DetectorSelection`, `AssetsDetector` and `DetectorCombiner`.
+`GenerationEngine`, `FolderEngine`, `DepsFile`, `DetectorSelection`, `AssetsDetector`, `DetectorCombiner`,
+`EmbeddedSbomDetector` and `EmbeddedSbomMerger`.
 The design planned the unit `AssetsFileReader`; it is named `AssetsFile` (see *AssetsFile Design*), and its helper
 `NuGetVersion` is documented there. The helpers `NuspecInfo` (see *PackageMetadataResolver Design*) and
 `GenerationProperties` (see *GenerationEngine Design*) are documented with the units that use them. Generation covers a
@@ -23,8 +24,9 @@ PR 9; see *Folder generation*); MSI generation is the folder engine with install
 conformance are applied to the generated document by `SbomGenerator` for both.
 
 Dependency detection is an extension point (decision D31, PR 12): the restore graph (steps 3 and 4 below) is the
-standard detector `project-assets`, and plugins that library users supply add components and edges that
-`DetectorCombiner` combines into the model (see *Detectors*).
+standard detector `project-assets`, the SBOMs that dependency packages carry are merged beneath the dependencies by
+the standard detector `embedded-sbom` (decision D32, PR 13), and plugins that library users supply add components and
+edges that `DetectorCombiner` combines into the model (see *Detectors*).
 
 The subsystem implements decisions D5 (licenses), D6 (dependency classification), D7 (timestamp), D8 (identity), D10
 (identity authority), D11 (supplier and manufacturer), D12 (payload paths), D20 (input authority and completeness), D22
@@ -79,10 +81,12 @@ complete catalog.
   declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found),
   SBM3016 (a shipped binary cannot be attributed to a component), SBM3017 (a component has no resolvable
   version), SBM3019 (a `*.deps.json` file of a folder cannot be read), SBM3020 (links in a folder were not followed),
-  SBM3021 (a package folder that only the assets file names is not trusted and was skipped) and SBM3022 (installer
-  evidence that is not the installed bytes).
+  SBM3021 (a package folder that only the assets file names is not trusted and was skipped), SBM3022 (installer
+  evidence that is not the installed bytes), SBM3029 (an SBOM of a dependency is not valid or too large) and SBM3030 (an
+  SBOM of a dependency does not describe it).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3013 (build-only packages left out because
-  `IncludeBuildDependencies` is off, names listed) and SBM3018 (package folders read with reduced file-access
+  `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left
+  out, counted) and SBM3018 (package folders read with reduced file-access
   guarantees because their file system is not classified as local).
 
 **Model consumption**: The subsystem produces the internal model described in *Model Design*.
@@ -108,10 +112,20 @@ attribution stay in the engine and work on the combined model.
   package metadata of the trusted package folders and the project references of the packaged project (decisions D20 and
   D28). It fills the dependency graph that the engine classifies. Its output is that of the release before detectors
   existed, plus the property `sbommark:detector` on each component that it found.
+- The standard detector `embedded-sbom` (`EmbeddedSbomDetector` and `EmbeddedSbomMerger`, decision D32) runs after the
+  dependencies are classified. For each dependency package that flows to a consumer and comes from a trusted package
+  folder, it reads the SBOM in the `_manifest/` folder of the package (SbomMark's CycloneDX 1.6 and SPDX 2.3, then the
+  SPDX 2.2 of Microsoft.Sbom.Targets; one per package, in that order), checks that it describes the package (the root,
+  the package hash and the file hashes), and merges its runtime components beneath the dependency: the declared
+  licenses are copied and the concluded licenses never, build-only components are left out (SBM3031), the data that
+  the build evidence has wins and a different value is reported (SBM3027, `sbommark:conflict`), and each component
+  records the source (`sbommark:sourceSbom`). A malformed or mismatched SBOM is the warning SBM3029 or SBM3030 and the
+  generation falls back to the other detectors. It is on by default and changes nothing for a package that carries no
+  SBOM.
 - A plugin is an `ISbomDetector` that a library user passes in `SbomGenerationOptions.DetectorPlugins`. It returns
   components identified by package URL and the edges between them; `PluginDetector` runs it and hands the result to
   `DetectorCombiner`, which adds it to the model after the relationships of the restore graph are built.
-- **Selection**: no names run the standard detector and every plugin; `SbomGenerationOptions.Detectors` (tool
+- **Selection**: no names run the standard detectors and every plugin; `SbomGenerationOptions.Detectors` (tool
   `--detector`, MSBuild `SbomMarkDetectors`) names exactly the detectors that run. A name that no detector has is the
   error SBM3024, so a typo does not silently find nothing. The tool and the MSBuild extension select standard detectors
   by name only: decision D31 leaves the loading of third-party detectors open, and this step adds no assembly loading,
@@ -409,7 +423,7 @@ onward, the decoration, the conformance warnings, the canonical order and the id
 
 #### Units
 
-The subsystem has fourteen units. Each has its own design document, which this section summarizes:
+The subsystem has sixteen units. Each has its own design document, which this section summarizes:
 
 - **PayloadReader** (see *PayloadReader Design*): enumerates the zip entries of the package, applies the exclusion list
   and the path safety rules of D12, hashes and classifies each entry, and reads the nuspec and the license file. It
@@ -448,3 +462,7 @@ The subsystem has fourteen units. Each has its own design document, which this s
   project references of steps 3 and 4, with the provenance of its nodes.
 - **DetectorCombiner** (see *DetectorCombiner Design*): combines the detections of plugins into the model by the rules
   of decision D31. It reports SBM3025 and SBM3027.
+- **EmbeddedSbomDetector** (see *EmbeddedSbomDetector Design*): the standard detector `embedded-sbom`: finds, reads and
+  checks the SBOM of each dependency package. It reports SBM3029, SBM3030 and SBM3031.
+- **EmbeddedSbomMerger** (see *EmbeddedSbomMerger Design*): merges a checked SBOM beneath its dependency by the rules of
+  decision D32. It reports SBM3025 and SBM3027.

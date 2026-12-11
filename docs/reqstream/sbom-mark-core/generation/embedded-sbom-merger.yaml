@@ -1,0 +1,100 @@
+---
+# Software Unit Requirements for the EmbeddedSbomMerger Unit
+#
+# The EmbeddedSbomMerger class merges the components and relationships of an SBOM that a dependency carries into the
+# model of the run (decision D32). The unit tests build the referenced SBOM and the model by hand, so that each rule is
+# proved alone: the three rules that the owner accepted on 2026-12-10 (licenses, build-only components, precedence) and
+# identity, provenance and the guards.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: EmbeddedSbomMerger Unit Requirements
+            requirements:
+              - id: SbomMarkCore-EmbeddedSbomMerger-Licenses
+                title: >-
+                  The EmbeddedSbomMerger class shall copy the declared license of a component of the referenced SBOM
+                  (with the text of a LicenseRef that the model can hold) and shall never copy its concluded license.
+                justification: |
+                  A conclusion is not made for third-party components from another document (decision D23), while the
+                  declared license is a fact of the component that its author gave (decision D32, owner rule a).
+                tests:
+                  - EmbeddedSbomMerger_Merge_ConcludedLicense_NeverCopied
+                  - EmbeddedSbomMerger_Merge_LicenseRef_TextCopiedOrRefusedWhenDifferent
+                  - EmbeddedSbomMerger_Merge_RuntimeComponent_AddedBeneathDependencyWithTheDataOfTheSbom
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-BuildOnly
+                title: >-
+                  The EmbeddedSbomMerger class shall merge only the components that the root of the referenced SBOM
+                  reaches through contains edges and runtime depends-on edges, leave out and count the components that
+                  only build or development edges reach (a CycloneDX scope excluded, the SPDX types BUILD_TOOL_OF,
+                  DEV_TOOL_OF, DEV_DEPENDENCY_OF, TEST_DEPENDENCY_OF and TEST_TOOL_OF), and, for the SPDX 2.2 of
+                  Microsoft.Sbom.Targets, which marks nothing, also leave out the NuGet packages that the root depends
+                  on and the nuspec of the dependency does not declare.
+                justification: |
+                  Build-only and development-only components do not flow to a consumer of the dependency (decisions D6
+                  and D32, owner rule b). The formats mark them with scopes and relationship types; Microsoft's tool
+                  lists build tools such as Microsoft.Sbom.Targets as plain dependencies, so the nuspec, which says what
+                  flows to a consumer, decides there.
+                tests:
+                  - EmbeddedSbomMerger_Merge_BuildAndDevelopmentEdges_LeaveComponentsOutAndCountThem
+                  - EmbeddedSbomMerger_Merge_MicrosoftKind_UndeclaredNuGetPackagesAreBuildOnly
+                  - EmbeddedSbomMerger_Merge_MicrosoftKind_WithoutNuspec_KeepsEverythingRuntime
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-Precedence
+                title: >-
+                  The EmbeddedSbomMerger class shall keep the data that the model already has for a component, fill its
+                  gaps from the referenced SBOM, record a different concrete value in the information SBM3027 and in the
+                  property sbommark:conflict, leave the concluded license, the completeness and the properties of the
+                  model alone, let an earlier merged SBOM win against a later one, and take the data of the SBOM, with
+                  its completeness claim, only for a component that nothing else describes.
+                justification: |
+                  The evidence of this build wins on the fields it already has; the referenced SBOM is authoritative
+                  only for the components nothing else describes (decisions D20 and D32, owner rule c).
+                tests:
+                  - EmbeddedSbomMerger_Merge_KnownComponent_KeepsDataFillsGapsAndRecordsConflicts
+                  - EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst
+                  - EmbeddedSbomMerger_Merge_RuntimeComponent_AddedBeneathDependencyWithTheDataOfTheSbom
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-Identity
+                title: >-
+                  The EmbeddedSbomMerger class shall unify the components of the referenced SBOM with the model by
+                  canonical package URL (a component without one by name and version), never use the keys of the
+                  referenced document, treat a listing of the dependency itself as the dependency, and not merge files.
+                justification: |
+                  The same component from several sources is one component, and keys are document-scoped (decisions D27
+                  and D32); the payload files of the dependency are not ours.
+                tests:
+                  - EmbeddedSbomMerger_Merge_Identity_UnifiesByCanonicalPurlAndNameVersion
+                  - EmbeddedSbomMerger_IdentityOf_Components_FollowTheRule
+                  - EmbeddedSbomMerger_Merge_FilesCyclesAndSelfEdges_Guarded
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-Provenance
+                title: >-
+                  The EmbeddedSbomMerger class shall record on every component that the referenced SBOM contributed to,
+                  the dependency included, the detector embedded-sbom in sbommark:detector and the source SBOM (the
+                  package URL of the dependency, the format and the creation time) in sbommark:sourceSbom, as sorted
+                  entries without duplicates.
+                justification: |
+                  A reader must see which evidence each component came from, and a component that two sources describe
+                  records both (decision D32).
+                tests:
+                  - EmbeddedSbomMerger_Merge_Provenance_DetectorAndSourceOnEveryContributedComponent
+                  - EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-Edges
+                title: >-
+                  The EmbeddedSbomMerger class shall add the contains and runtime depends-on edges of the followed
+                  components beneath the dependency, end cycles with a visited set, add no edge from a component to
+                  itself, skip a component without a name with SBM3025, and give the same result for any order of the
+                  referenced SBOM.
+                justification: |
+                  The merged sub-graph must hang off the dependency, terminate on any input and be deterministic
+                  (decision D32).
+                tests:
+                  - EmbeddedSbomMerger_Merge_ContainsAndNamelessComponents_KeptAndSkipped
+                  - EmbeddedSbomMerger_Merge_ListingOfTheSubject_NoEdgesAndNothingBehindIt
+                  - EmbeddedSbomMerger_Merge_FilesCyclesAndSelfEdges_Guarded
+                  - EmbeddedSbomMerger_Merge_OrderOfTheSbom_DoesNotChangeTheResult

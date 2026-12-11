@@ -238,9 +238,10 @@ sections:
           - id: SbomMarkCore-Generation-DetectorSelection
             title: >-
               The Generation subsystem shall find the dependencies of a package with the detectors that the options
-              select: the standard restore-graph detector and every plugin by default, only the named detectors when
-              names are given, with an unknown name reported as an error, and for a project that has an assets file
-              the same output as before except for the provenance property of its components.
+              select: the standard detectors (the restore graph and the embedded SBOMs) and every plugin by default,
+              only the named detectors when names are given, with an unknown name reported as an error, and for a
+              project that has an assets file the same output as before except for the provenance property of its
+              components.
             justification: |
               Detection is an extension point (decision D31): naming detectors must be able to restrict the set, a typo
               must not silently find nothing, and moving the restore graph behind the interface must not change what a
@@ -271,3 +272,34 @@ sections:
             tests:
               - GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance
               - GenerationSubsystem_Plugin_SamePackageAsRestoreGraph_OneComponentWithBothDetectors
+
+          - id: SbomMarkCore-Generation-EmbeddedSboms
+            title: >-
+              The Generation subsystem shall merge the SBOM that a dependency package carries in its _manifest/ folder
+              (SbomMark's CycloneDX and SPDX, and the SPDX 2.2 of Microsoft.Sbom.Targets) beneath the dependency when
+              the package comes from a trusted package folder and the SBOM describes it: the runtime components with
+              their declared licenses and never the concluded ones, without the build-only components, with the evidence
+              of the build winning on every field it already has, with the provenance recorded in sbommark:detector,
+              sbommark:sourceSbom and sbommark:conflict, and with a warning and the data of the other detectors when the
+              SBOM is malformed or does not match.
+            justification: |
+              A dependency knows what NuGet cannot: the components that it bundles (decision D32). Merging them makes
+              the generated SBOM self-contained, and the rules keep the evidence of the build authoritative and the
+              SBOM a claim.
+            children:
+              - SbomMarkCore-EmbeddedSbomDetector-Sources
+              - SbomMarkCore-EmbeddedSbomDetector-Trust
+              - SbomMarkCore-EmbeddedSbomDetector-RootMatching
+              - SbomMarkCore-EmbeddedSbomDetector-Fallback
+              - SbomMarkCore-EmbeddedSbomDetector-Selection
+              - SbomMarkCore-EmbeddedSbomDetector-Reproducible
+              - SbomMarkCore-EmbeddedSbomMerger-Licenses
+              - SbomMarkCore-EmbeddedSbomMerger-BuildOnly
+              - SbomMarkCore-EmbeddedSbomMerger-Precedence
+              - SbomMarkCore-EmbeddedSbomMerger-Identity
+              - SbomMarkCore-EmbeddedSbomMerger-Provenance
+              - SbomMarkCore-EmbeddedSbomMerger-Edges
+            tests:
+              - EmbeddedSbomDetector_SbomMarkCycloneDx_MergesRuntimeComponentsOnly
+              - EmbeddedSbomDetector_KnownComponent_KeepsEvidenceFillsGapsAndRecordsConflict
+              - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut

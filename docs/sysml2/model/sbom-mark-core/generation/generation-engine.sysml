@@ -6,6 +6,7 @@ package SbomMarkCore_GenerationEngine {
     private import SbomMarkCore_DependencyClassifier::*;
     private import SbomMarkCore_DetectorCombiner::*;
     private import SbomMarkCore_DetectorSelection::*;
+    private import SbomMarkCore_EmbeddedSbomDetector::*;
     private import SbomMarkCore_LicenseResolver::*;
     private import SbomMarkCore_PackageFolderTrust::*;
     private import SbomMarkCore_PackageMetadataResolver::*;
@@ -31,6 +32,7 @@ package SbomMarkCore_GenerationEngine {
     dependency GenerationEngine to PayloadReader;
     dependency GenerationEngine to DetectorSelection;
     dependency GenerationEngine to AssetsDetector;
+    dependency GenerationEngine to EmbeddedSbomDetector;
     dependency GenerationEngine to DetectorCombiner;
     dependency GenerationEngine to PackageMetadataResolver;
     dependency GenerationEngine to LicenseResolver;
