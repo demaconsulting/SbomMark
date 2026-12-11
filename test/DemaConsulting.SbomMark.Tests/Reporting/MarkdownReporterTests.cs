@@ -206,9 +206,8 @@ public class MarkdownReporterTests
     public void StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder()
     {
         // Act / Assert
-        foreach (var id in new[] { "MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC" })
+        foreach (var text in new[] { "MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC" }.Select(Reporting_StandardLicenseTexts))
         {
-            var text = Reporting_StandardLicenseTexts(id);
             Assert.NotNull(text);
             Assert.DoesNotContain("<year>", text, StringComparison.Ordinal);
         }

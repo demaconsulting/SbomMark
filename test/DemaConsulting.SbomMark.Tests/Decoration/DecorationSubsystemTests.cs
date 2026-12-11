@@ -422,10 +422,29 @@ public class DecorationSubsystemTests
     /// <param name="type">The type, or null.</param>
     /// <returns>True when it does.</returns>
     private static bool IsYaml(Type? type) =>
-        type != null &&
-        (string.Equals(type.Assembly.GetName().Name, "YamlDotNet", StringComparison.Ordinal) ||
-         (type.HasElementType && IsYaml(type.GetElementType())) ||
-         (type.IsGenericType && type.GetGenericArguments().Any(IsYaml)));
+        type != null && (IsYamlAssembly(type) || HasYamlElementType(type) || HasYamlTypeArgument(type));
+
+    /// <summary>
+    ///     Checks whether a type is declared in the YamlDotNet assembly.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>True when it is.</returns>
+    private static bool IsYamlAssembly(Type type) =>
+        string.Equals(type.Assembly.GetName().Name, "YamlDotNet", StringComparison.Ordinal);
+
+    /// <summary>
+    ///     Checks whether the element type of an array, pointer or reference type comes from YamlDotNet.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>True when it has an element type from YamlDotNet.</returns>
+    private static bool HasYamlElementType(Type type) => type.HasElementType && IsYaml(type.GetElementType());
+
+    /// <summary>
+    ///     Checks whether a type argument of a generic type comes from YamlDotNet.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>True when it has a type argument from YamlDotNet.</returns>
+    private static bool HasYamlTypeArgument(Type type) => type.IsGenericType && type.GetGenericArguments().Any(IsYaml);
 
     /// <summary>
     ///     Scans the IL of a method for member tokens (calls, object creation, field and type access) that resolve

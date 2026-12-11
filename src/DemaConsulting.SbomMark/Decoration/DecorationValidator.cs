@@ -95,28 +95,27 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     {
         var data = new DecorationData { SchemaVersion = 1 };
         CheckKeys(root, RootKeys, "the top level");
-        foreach (var node in Items(root.Find("components"), "components"))
+        // The queries are lazy: each item is read, and counted, before the next one, so the index of an item is the
+        // number of the items accepted so far
+        foreach (var component in Items(root.Find("components"), "components")
+                     .Select(node => ReadComponent(node, data.Components.Count))
+                     .OfType<DecoratedComponent>())
         {
-            if (ReadComponent(node, data.Components.Count) is { } component)
-            {
-                data.Components.Add(component);
-            }
+            data.Components.Add(component);
         }
 
-        foreach (var node in Items(root.Find("overrides"), "overrides"))
+        foreach (var decorationOverride in Items(root.Find("overrides"), "overrides")
+                     .Select(node => ReadOverride(node, data.Overrides.Count))
+                     .OfType<DecorationOverride>())
         {
-            if (ReadOverride(node, data.Overrides.Count) is { } decorationOverride)
-            {
-                data.Overrides.Add(decorationOverride);
-            }
+            data.Overrides.Add(decorationOverride);
         }
 
-        foreach (var node in Items(root.Find("relationships"), "relationships"))
+        foreach (var relationship in Items(root.Find("relationships"), "relationships")
+                     .Select(node => ReadRelationship(node, data.Relationships.Count))
+                     .OfType<DecorationRelationship>())
         {
-            if (ReadRelationship(node, data.Relationships.Count) is { } relationship)
-            {
-                data.Relationships.Add(relationship);
-            }
+            data.Relationships.Add(relationship);
         }
 
         return data;

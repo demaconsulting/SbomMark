@@ -314,10 +314,10 @@ public class FormatsSubsystemTests
     [Fact]
     public void FormatsSubsystem_Write_OnAnyOs_LfOnlyNoBom()
     {
-        foreach (var family in new[] { FormatFamily.CycloneDx, FormatFamily.Spdx })
+        // Act: write the full package in each format
+        foreach (var bytes in new[] { FormatFamily.CycloneDx, FormatFamily.Spdx }
+                     .Select(family => WriteBytes(CorpusModels.FullPackage(), family).Bytes))
         {
-            // Act: write the full package
-            var bytes = WriteBytes(CorpusModels.FullPackage(), family).Bytes;
 
             // Assert: no carriage return, no byte order mark, one final newline
             Assert.DoesNotContain((byte)'\r', bytes);

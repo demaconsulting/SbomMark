@@ -315,14 +315,10 @@ internal sealed class AssetsFile
                     }
                 }
 
-                var assemblies = new List<string>();
-                foreach (var section in new[] { "compile", "runtime" })
-                {
-                    if (value.TryGetProperty(section, out var files) && files.ValueKind == JsonValueKind.Object)
-                    {
-                        assemblies.AddRange(files.EnumerateObject().Select(f => f.Name));
-                    }
-                }
+                var assemblies = new[] { "compile", "runtime" }
+                    .Where(section => HasObject(value, section))
+                    .SelectMany(section => value.GetProperty(section).EnumerateObject().Select(f => f.Name))
+                    .ToList();
 
                 var compiles = value.TryGetProperty("contentFiles", out var content) &&
                                content.ValueKind == JsonValueKind.Object &&
@@ -364,33 +360,36 @@ internal sealed class AssetsFile
             if (restore.TryGetProperty("frameworks", out var restoreFrameworks) &&
                 restoreFrameworks.ValueKind == JsonValueKind.Object)
             {
-                foreach (var framework in restoreFrameworks.EnumerateObject())
+                foreach (var framework in restoreFrameworks.EnumerateObject()
+                             .Where(f => f.Value.ValueKind == JsonValueKind.Object && HasObject(f.Value, "projectReferences")))
                 {
-                    if (framework.Value.ValueKind == JsonValueKind.Object &&
-                        framework.Value.TryGetProperty("projectReferences", out var references) &&
-                        references.ValueKind == JsonValueKind.Object)
-                    {
-                        _directProjects[framework.Name] = references.EnumerateObject()
-                            .Select(r => System.IO.Path.GetFileNameWithoutExtension(r.Name.Replace('\\', '/')))
-                            .ToList();
-                    }
+                    _directProjects[framework.Name] = framework.Value.GetProperty("projectReferences").EnumerateObject()
+                        .Select(r => System.IO.Path.GetFileNameWithoutExtension(r.Name.Replace('\\', '/')))
+                        .ToList();
                 }
             }
         }
 
         if (project.TryGetProperty("frameworks", out var frameworks) && frameworks.ValueKind == JsonValueKind.Object)
         {
-            foreach (var framework in frameworks.EnumerateObject())
+            foreach (var framework in frameworks.EnumerateObject()
+                         .Where(f => f.Value.ValueKind == JsonValueKind.Object && HasObject(f.Value, "dependencies")))
             {
-                if (framework.Value.ValueKind == JsonValueKind.Object &&
-                    framework.Value.TryGetProperty("dependencies", out var dependencies) &&
-                    dependencies.ValueKind == JsonValueKind.Object)
-                {
-                    _directPackages[framework.Name] = dependencies.EnumerateObject().Select(d => d.Name).ToList();
-                }
+                _directPackages[framework.Name] = framework.Value.GetProperty("dependencies").EnumerateObject()
+                    .Select(d => d.Name)
+                    .ToList();
             }
         }
     }
+
+    /// <summary>
+    ///     Checks whether an object has a property that is itself an object.
+    /// </summary>
+    /// <param name="element">The object.</param>
+    /// <param name="name">The property name.</param>
+    /// <returns>True when the property exists and is an object.</returns>
+    private static bool HasObject(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.Object;
 
     /// <summary>
     ///     Gets a string property of an object, or null.

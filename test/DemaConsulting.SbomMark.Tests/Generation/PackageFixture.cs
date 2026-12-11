@@ -468,7 +468,8 @@ internal sealed class PackageFixture : IDisposable
                     return new Dictionary<string, object> { ["type"] = "project", ["path"] = @"..\" + Id + @"\" + Id + ".csproj" };
                 }
 
-                var hash = Convert.ToBase64String(SHA512.Create().ComputeHash(Encoding.UTF8.GetBytes(Id + Version)));
+                using var sha512 = SHA512.Create();
+                var hash = Convert.ToBase64String(sha512.ComputeHash(Encoding.UTF8.GetBytes(Id + Version)));
                 return new Dictionary<string, object>
                 {
                     ["sha512"] = hash,

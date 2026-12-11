@@ -267,7 +267,8 @@ public class SbomDocumentTests
 
         // Act / Assert: a save does not modify it; a change does; changing it back does not
         Assert.False(document.IsModified);
-        document.Save(new MemoryStream(), SbomFormat.CycloneDx);
+        using var stream = new MemoryStream();
+        document.Save(stream, SbomFormat.CycloneDx);
         Assert.False(document.IsModified);
         component.Description = "A change.";
         Assert.True(document.IsModified);

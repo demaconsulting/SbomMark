@@ -37,7 +37,8 @@ public class YamlDotNetTests
     /// <returns>The events in order.</returns>
     private static List<ParsingEvent> Events(string text)
     {
-        var parser = new Parser(new StringReader(text));
+        using var reader = new StringReader(text);
+        var parser = new Parser(reader);
         var events = new List<ParsingEvent>();
         while (parser.MoveNext())
         {

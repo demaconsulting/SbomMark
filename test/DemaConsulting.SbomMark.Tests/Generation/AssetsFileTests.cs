@@ -79,6 +79,37 @@ public class AssetsFileTests
     }
 
     /// <summary>
+    ///     Proves that the version is an <see cref="IComparable{T}"/> and <see cref="IEquatable{T}"/> whose equality
+    ///     and hash code agree with the comparison: build metadata, trailing zeros and label case do not matter.
+    /// </summary>
+    [Fact]
+    public void NuGetVersion_Equals_AgreesWithCompareTo()
+    {
+        Assert.True(NuGetVersion.TryParse("1.0.0-Beta.01+abc", out var left));
+        Assert.True(NuGetVersion.TryParse("1.0.0.0-beta.1", out var right));
+        Assert.True(NuGetVersion.TryParse("1.0.0-beta.2", out var other));
+        IComparable<NuGetVersion> comparable = left;
+        Assert.Equal(0, comparable.CompareTo(right));
+        Assert.True(left.Equals(right));
+        Assert.True(left.Equals((object)right));
+        Assert.Equal(left.GetHashCode(), right.GetHashCode());
+        Assert.False(left.Equals(other));
+        Assert.False(left.Equals(null));
+        Assert.False(left.Equals("1.0.0-beta.1"));
+        Assert.True(comparable.CompareTo(other) < 0);
+        Assert.True(left == right);
+        Assert.True(left != other);
+        Assert.True(left < other);
+        Assert.True(left <= right);
+        Assert.True(other > left);
+        Assert.True(right >= left);
+        Assert.False(left >= other);
+        Assert.False(left == null);
+        Assert.True(null < left);
+        Assert.True(null == (NuGetVersion?)null);
+    }
+
+    /// <summary>
     ///     Proves that the assets file reader reads libraries, targets, direct dependencies and package folders, and
     ///     finds targets by long and short framework names.
     /// </summary>

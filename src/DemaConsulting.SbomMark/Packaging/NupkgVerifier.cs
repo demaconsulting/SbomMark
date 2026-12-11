@@ -325,15 +325,14 @@ internal static class NupkgVerifier
     private static bool Matches(ContentHashes left, ContentHashes right)
     {
         var compared = 0;
-        foreach (var algorithm in ComparableAlgorithms)
+        foreach (var (a, b) in ComparableAlgorithms
+                     .Select(algorithm => (A: left[algorithm], B: right[algorithm]))
+                     .Where(pair => pair.A is not null && pair.B is not null))
         {
-            if (left[algorithm] is { } a && right[algorithm] is { } b)
+            compared++;
+            if (!string.Equals(a, b, StringComparison.Ordinal))
             {
-                compared++;
-                if (!string.Equals(a, b, StringComparison.Ordinal))
-                {
-                    return false;
-                }
+                return false;
             }
         }
 

@@ -754,12 +754,11 @@ internal static class SpdxReader
         {
             foreach (var (package, files) in _hasFiles)
             {
-                foreach (var file in files)
+                foreach (var fileKey in files
+                             .Select(file => TryResolve(file, out var resolved) ? resolved : null)
+                             .OfType<string>())
                 {
-                    if (TryResolve(file, out var fileKey))
-                    {
-                        AddEdge(package, RelationshipKind.Contains, null, fileKey, null, null);
-                    }
+                    AddEdge(package, RelationshipKind.Contains, null, fileKey, null, null);
                 }
             }
 
