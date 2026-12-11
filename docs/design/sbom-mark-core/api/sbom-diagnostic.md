@@ -90,7 +90,7 @@ create them):
 - **SBM3004** (warning): Licenses could not be resolved.
 - **SBM3005** (info): Licenses were mapped from known URLs.
 - **SBM3006** (warning): The supplier is missing or repeats the assembly name or package id.
-- **SBM3007** (error): The payload source is missing.
+- **SBM3007** (error): The payload source is missing or is not a readable archive.
 - **SBM3008** (warning): The payload is empty.
 - **SBM3009** (error): The timestamp is invalid.
 - **SBM3010** (warning): The license of the package is not declared.

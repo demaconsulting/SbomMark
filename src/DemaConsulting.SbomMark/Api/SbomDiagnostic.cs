@@ -40,7 +40,8 @@ namespace DemaConsulting.SbomMark;
 ///         diagnostics of a returned list.
 ///     </para>
 ///     <para>
-///         Code areas:
+///         Code areas (the catalog of every code, with its severity and what to do, is on
+///         <see cref="Code"/>):
 ///     </para>
 ///     <list type="bullet">
 ///         <item><description>1xxx, loading an SBOM. SBM1001 to SBM1004 are thrown (file not found, not JSON, not an
@@ -123,6 +124,306 @@ public sealed class SbomDiagnostic
     /// <summary>
     ///     Gets the code: <c>SBM</c> followed by four digits.
     /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The catalog of every code, with its fixed severity and what to do. "Thrown" means that the code is
+    ///         carried by an <see cref="SbomException"/>; the others are returned in diagnostic lists (see the remarks of
+    ///         <see cref="SbomDiagnostic"/> for which operations return which severities). A conformance rule
+    ///         finding names the number of affected components and examples, and cites its specification clause in
+    ///         <see cref="Clause"/>.
+    ///     </para>
+    ///     <para>
+    ///         1xxx, loading and reading an SBOM:
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM1001</c> (error): the SBOM file was not found. Thrown by <c>Load</c>. Check the
+    ///         path (an empty path or a folder counts as missing).</description></item>
+    ///         <item><description><c>SBM1002</c> (error): the input is not valid JSON. Thrown by <c>Load</c>.
+    ///         The message carries the parser position.</description></item>
+    ///         <item><description><c>SBM1003</c> (error): the input is JSON but not an SBOM. Thrown by <c>Load</c>.
+    ///         </description></item>
+    ///         <item><description><c>SBM1004</c> (error): the format or version is not supported (naming both).
+    ///         Thrown by <c>Load</c>. Convert the file to CycloneDX 1.4 to 1.7 or SPDX 2.2 or 2.3.</description></item>
+    ///         <item><description><c>SBM1101</c> (warning): dangling references were dropped on load. In
+    ///         <see cref="SbomDocument.LoadDiagnostics"/>. Fix the producer of the file.</description></item>
+    ///         <item><description><c>SBM1102</c> (warning): duplicate element references were renamed on load.
+    ///         In <see cref="SbomDocument.LoadDiagnostics"/>.</description></item>
+    ///         <item><description><c>SBM1103</c> (info): an SPDX 2.2 source was written as SPDX 2.3. Returned by
+    ///         <c>Save</c>. Nothing to do.</description></item>
+    ///         <item><description><c>SBM1104</c> (warning): an invalid license expression was replaced by NOASSERTION.
+    ///         In <see cref="SbomDocument.LoadDiagnostics"/> or at generation. Fix the license in the source.
+    ///         </description></item>
+    ///         <item><description><c>SBM1105</c> (info): a CycloneDX 1.4 or 1.5 source was written as 1.6. Returned by
+    ///         <c>Save</c>. Nothing to do.</description></item>
+    ///         <item><description><c>SBM1106</c> (info): a CycloneDX 1.7 source was written as 1.6. Returned by
+    ///         <c>Save</c>. Nothing to do.</description></item>
+    ///     </list>
+    ///     <para>
+    ///         2xxx, data that the target format of <c>Save</c> cannot carry (all warnings, returned by <c>Save</c>;
+    ///         one diagnostic per kind with a count; save in the other format if the data matters):
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM2001</c> (warning): relationship types that the model cannot represent were
+    ///         dropped.</description></item>
+    ///         <item><description><c>SBM2002</c> (warning): relationship comments were dropped (CycloneDX has no
+    ///         field for them).</description></item>
+    ///         <item><description><c>SBM2003</c> (warning): declared licenses were dropped under the CycloneDX
+    ///         one-expression rule; the concluded license is kept.</description></item>
+    ///         <item><description><c>SBM2004</c> (warning): LicenseRef texts inside compound expressions were dropped.
+    ///         </description></item>
+    ///         <item><description><c>SBM2005</c> (warning): extra described elements are not marked as described in
+    ///         CycloneDX.</description></item>
+    ///         <item><description><c>SBM2006</c> (warning): source data that the model does not carry was dropped.
+    ///         </description></item>
+    ///         <item><description><c>SBM2007</c> (warning): files with more than one container were nested under the
+    ///         first one.</description></item>
+    ///         <item><description><c>SBM2008</c> (warning): mixed dependency scopes were collapsed to one scope per
+    ///         component.</description></item>
+    ///         <item><description><c>SBM2009</c> (warning): hash algorithms that the target format does not support
+    ///         were dropped.</description></item>
+    ///         <item><description><c>SBM2010</c> (warning): extra originators were dropped (SPDX holds one).
+    ///         </description></item>
+    ///         <item><description><c>SBM2011</c> (warning): files without a SHA-1 hash were dropped (SPDX requires
+    ///         one).</description></item>
+    ///         <item><description><c>SBM2012</c> (warning): packages were written with filesAnalyzed false; their file
+    ///         containment is not written.</description></item>
+    ///         <item><description><c>SBM2013</c> (warning): extra creating organizations were dropped (CycloneDX holds
+    ///         one).</description></item>
+    ///         <item><description><c>SBM2014</c> (warning): the creation comment was dropped (CycloneDX has no field
+    ///         for it).</description></item>
+    ///         <item><description><c>SBM2015</c> (warning): file types were dropped (CycloneDX has no field for them).
+    ///         </description></item>
+    ///         <item><description><c>SBM2016</c> (warning): restored source data was dropped because the element it
+    ///         refers to is gone.</description></item>
+    ///         <item><description><c>SBM2017</c> (warning): a signature was removed because the document was modified.
+    ///         </description></item>
+    ///         <item><description><c>SBM2018</c> (warning): component kinds that SPDX cannot represent were written as
+    ///         primaryPackagePurpose OTHER.</description></item>
+    ///     </list>
+    ///     <para>
+    ///         3xxx, generation (<see cref="SbomGenerator.Generate"/>):
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM3001</c> (error, thrown): no assets file is bound, or it is missing or an
+    ///         unsupported version. Bind a <c>project.assets.json</c> with <see cref="SbomGenerationOptions.Assets"/>.
+    ///         </description></item>
+    ///         <item><description><c>SBM3002</c> (error, thrown): an assets binding has no target frameworks, or the
+    ///         bound target is not in the file. Name a target framework that the file has.</description></item>
+    ///         <item><description><c>SBM3003</c> (warning): packages were not found in the local package folders, so
+    ///         their license and supplier are unknown. Restore first, or add the folder to
+    ///         <see cref="SbomGenerationOptions.PackageFolders"/>.</description></item>
+    ///         <item><description><c>SBM3004</c> (warning): licenses could not be resolved. Set them with a decoration
+    ///         override.</description></item>
+    ///         <item><description><c>SBM3005</c> (info): licenses were mapped from known license URLs.
+    ///         </description></item>
+    ///         <item><description><c>SBM3006</c> (warning): the supplier is missing or repeats the assembly name or
+    ///         package id. Set <see cref="SbomGenerationOptions.Supplier"/>.</description></item>
+    ///         <item><description><c>SBM3007</c> (error, thrown): the package or folder is missing, the package is not a
+    ///         readable zip archive (the message names the cause), the package has no nuspec with an id and version, or a
+    ///         folder lacks its subject name and version.</description></item>
+    ///         <item><description><c>SBM3008</c> (warning): the payload is empty. Expected when a decoration supplies
+    ///         all the content.</description></item>
+    ///         <item><description><c>SBM3009</c> (error, thrown): the timestamp is invalid. Use ISO 8601 or epoch
+    ///         seconds.</description></item>
+    ///         <item><description><c>SBM3010</c> (warning): the license of the package is not declared. Set it with a
+    ///         decoration override on the subject; the warning is evaluated before the decoration.</description></item>
+    ///         <item><description><c>SBM3011</c> (error, thrown): the namespace base is invalid (an absolute http or
+    ///         https URI without query or fragment).</description></item>
+    ///         <item><description><c>SBM3012</c> (error, thrown): a payload path is unsafe or differs from another only
+    ///         by case.</description></item>
+    ///         <item><description><c>SBM3013</c> (info): build-only packages were left out of the SBOM
+    ///         (<see cref="SbomGenerationOptions.IncludeBuildDependencies"/>).</description></item>
+    ///         <item><description><c>SBM3014</c> (warning): the assets graph does not match the packed nuspec: the
+    ///         restore is stale, the assets file belongs to another project, or the nuspec is hand-written. Restore
+    ///         again and bind the right file.</description></item>
+    ///         <item><description><c>SBM3015</c> (warning): license file texts were not found.</description></item>
+    ///         <item><description><c>SBM3016</c> (warning): shipped binaries cannot be attributed to a component. Name
+    ///         the output assemblies in <see cref="SbomGenerationOptions.AssemblyNames"/> or add the component with a
+    ///         decoration.</description></item>
+    ///         <item><description><c>SBM3017</c> (warning): components have no resolvable version.</description></item>
+    ///         <item><description><c>SBM3018</c> (info): reduced file-access guarantees were used for package folders
+    ///         on a file system that is not classified as local.</description></item>
+    ///         <item><description><c>SBM3019</c> (warning): a <c>*.deps.json</c> file of the folder could not be read;
+    ///         its components are missing.</description></item>
+    ///         <item><description><c>SBM3020</c> (warning): links in the folder were not followed and are not part of
+    ///         the payload.</description></item>
+    ///         <item><description><c>SBM3021</c> (warning): a package folder that only the assets file names is not
+    ///         trusted and was skipped. Add it to <see cref="SbomGenerationOptions.PackageFolders"/>, or set
+    ///         <see cref="SbomGenerationOptions.TrustAssetsPackageFolders"/> for a file you control.</description></item>
+    ///         <item><description><c>SBM3022</c> (warning): an installer SBOM hashes the payload files, which are not
+    ///         verified against the installed bytes (fallback evidence).</description></item>
+    ///         <item><description><c>SBM3023</c> (info): an installer SBOM describes the payload folder that is bound
+    ///         into the installer.</description></item>
+    ///     </list>
+    ///     <para>
+    ///         4xxx, decoration (see <see cref="SbomDecoration"/>):
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM4001</c> (error, thrown): the decoration file was not found or is not valid
+    ///         YAML.</description></item>
+    ///         <item><description><c>SBM4002</c> (error, thrown): the schema is missing or not
+    ///         <c>sbommark-decoration/1</c>.</description></item>
+    ///         <item><description><c>SBM4003</c> (error, thrown): an unknown key or a forbidden YAML construct (anchor,
+    ///         alias, tag, merge key, duplicate key, second document).</description></item>
+    ///         <item><description><c>SBM4004</c> (error, thrown): a <c>${name}</c> variable is not defined.
+    ///         </description></item>
+    ///         <item><description><c>SBM4005</c> (error, thrown): a relationship reference matches nothing, or
+    ///         <c>subject</c> is used in a document without a subject.</description></item>
+    ///         <item><description><c>SBM4006</c> (error, thrown): a duplicate component id, or a component that collides
+    ///         with an element of the document.</description></item>
+    ///         <item><description><c>SBM4007</c> (warning): an override matched no component.</description></item>
+    ///         <item><description><c>SBM4008</c> (warning): a <c>files</c> pattern matched no file.</description></item>
+    ///         <item><description><c>SBM4009</c> (error, thrown): an invalid value (the message names the key).
+    ///         </description></item>
+    ///     </list>
+    ///     <para>
+    ///         5xxx, packaging. The library raises SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010; the others come
+    ///         from the MSBuild extension and the tool:
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM5001</c> (error): the pack produced no <c>.nupkg</c> package (MSBuild extension).
+    ///         </description></item>
+    ///         <item><description><c>SBM5002</c> (warning): Microsoft.Sbom.Targets is also active in the project
+    ///         (MSBuild extension).</description></item>
+    ///         <item><description><c>SBM5003</c> (warning): the expected name or version differs from the nuspec; the
+    ///         nuspec wins.</description></item>
+    ///         <item><description><c>SBM5004</c> (error): the dotnet host that runs the SbomMark tool was not found
+    ///         (MSBuild extension).</description></item>
+    ///         <item><description><c>SBM5005</c> (error): the SbomMark tool failed (MSBuild extension).
+    ///         </description></item>
+    ///         <item><description><c>SBM5006</c> (warning): foreign <c>_manifest/</c> entries of the package were kept
+    ///         by <c>Embed</c>.</description></item>
+    ///         <item><description><c>SBM5007</c> (error, thrown): the package is signed; embed the SBOMs before
+    ///         signing.</description></item>
+    ///         <item><description><c>SBM5009</c> (error, thrown): the package is in use by another process; retry.
+    ///         </description></item>
+    ///         <item><description><c>SBM5010</c> (info): a stale temporary file of an earlier run was removed.
+    ///         </description></item>
+    ///         <item><description><c>SBM5011</c> (warning): a dead SBOMPackage* property is set; Microsoft.Sbom.Targets
+    ///         ignores it (MSBuild extension).</description></item>
+    ///         <item><description><c>SBM5012</c> (warning): no SBOM was written for the installer: an administrative
+    ///         image needs Windows, and no payload folder was given (MSBuild extension).</description></item>
+    ///         <item><description><c>SBM5013</c> (error): the installer SBOM has no subject version, or the installed
+    ///         SBOMs have no payload folder (MSBuild extension).</description></item>
+    ///     </list>
+    ///     <para>
+    ///         6xxx, <see cref="NupkgSbom.Verify(string)"/> (all errors, returned):
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM6001</c> (error): the package has no embedded SBOM. Embed one, or verify
+    ///         against a document you supply. <c>Extract</c> throws it.</description></item>
+    ///         <item><description><c>SBM6002</c> (error): the hash of a file does not match the SBOM; the package was
+    ///         changed after the SBOM was made.</description></item>
+    ///         <item><description><c>SBM6003</c> (error): the package contains files that the SBOM does not list.
+    ///         </description></item>
+    ///         <item><description><c>SBM6004</c> (error): the SBOM lists files that the package does not contain.
+    ///         </description></item>
+    ///         <item><description><c>SBM6005</c> (error): the embedded CycloneDX and SPDX SBOMs disagree.
+    ///         </description></item>
+    ///     </list>
+    ///     <para>
+    ///         70xx, NTIA 2021 minimum elements (<c>ntia-2021</c>; all warnings, returned by <c>Check</c> and by
+    ///         generation):
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM7001</c> (warning): components have no supplier. Set
+    ///         <see cref="SbomGenerationOptions.Supplier"/> or a decoration <c>supplier</c>.</description></item>
+    ///         <item><description><c>SBM7002</c> (warning): components have no name. Fix the source SBOM.
+    ///         </description></item>
+    ///         <item><description><c>SBM7003</c> (warning): components have no version. Give added components a
+    ///         <c>version</c>.</description></item>
+    ///         <item><description><c>SBM7004</c> (warning): components have no unique identifier. Give added components
+    ///         a <c>purl</c> or <c>cpe</c>.</description></item>
+    ///         <item><description><c>SBM7005</c> (warning): components are not included by any dependency
+    ///         relationship. Add a <c>depends-on</c> relationship from the subject.</description></item>
+    ///         <item><description><c>SBM7006</c> (warning): the SBOM names no author. Set
+    ///         <see cref="SbomGenerationOptions.Author"/>.</description></item>
+    ///         <item><description><c>SBM7007</c> (warning): the SBOM has no timestamp. Set
+    ///         <see cref="SbomGenerationOptions.Timestamp"/>.</description></item>
+    ///         <item><description><c>SBM7008</c> (warning): components have no dependencies and no statement of whether
+    ///         that is complete ("known unknowns"). Add <c>dependencies-complete: true</c> (or <c>false</c>) to the
+    ///         component in a decoration.</description></item>
+    ///     </list>
+    ///     <para>
+    ///         71xx, CISA 2025 draft additions (<c>cisa-2025</c>; all warnings):
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM7101</c> (warning): components have no hash. Give added components
+    ///         <c>hashes</c>; for the package itself, <c>NupkgSbom.Extract</c> writes sidecar SBOMs that carry the hash
+    ///         of the final package.</description></item>
+    ///         <item><description><c>SBM7102</c> (warning): components have no license. Set <c>license</c> in a
+    ///         decoration.</description></item>
+    ///         <item><description><c>SBM7103</c> (warning): the SBOM names no generation tool. SBOMs that SbomMark
+    ///         generates name it; one loaded from another tool may not.</description></item>
+    ///         <item><description><c>SBM7104</c> (warning): the SBOM records no generation context (the lifecycle
+    ///         phase). SBOMs that SbomMark generates record it.</description></item>
+    ///     </list>
+    ///     <para>
+    ///         72xx, BSI TR-03183-2 v2.1.0 (<c>bsi-tr-03183-2</c>, CycloneDX only; all warnings; the default profile of
+    ///         generation):
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM7201</c> (warning): the SBOM creator has neither an email address nor a URL. Set
+    ///         <see cref="SbomGenerationOptions.AuthorEmail"/> or <see cref="SbomGenerationOptions.AuthorUrl"/>.
+    ///         </description></item>
+    ///         <item><description><c>SBM7202</c> (warning): the SBOM has no timestamp. Set
+    ///         <see cref="SbomGenerationOptions.Timestamp"/>.</description></item>
+    ///         <item><description><c>SBM7203</c> (warning): components have no creator with an email address or a URL.
+    ///         Set <see cref="SbomGenerationOptions.ManufacturerUrl"/> for the subject, or a decoration
+    ///         <c>manufacturer</c> with <c>url</c> or <c>email</c>.</description></item>
+    ///         <item><description><c>SBM7204</c> (warning): components have no name or no version.</description></item>
+    ///         <item><description><c>SBM7205</c> (warning): components have no file name. Set <c>filename</c> in a
+    ///         decoration.</description></item>
+    ///         <item><description><c>SBM7206</c> (warning): components do not state whether their dependencies or their
+    ///         contents are complete. Set <c>dependencies-complete</c>.</description></item>
+    ///         <item><description><c>SBM7207</c> (warning): components have no distribution (concluded) license. Set
+    ///         <c>concluded-license</c>, or <see cref="SbomGenerationOptions.ConcludeFromDeclared"/>.</description></item>
+    ///         <item><description><c>SBM7208</c> (warning): components have no SHA-512 hash of the deployable form. Set
+    ///         <c>hashes.sha512</c>, or use <c>NupkgSbom.Extract</c> for the package.</description></item>
+    ///         <item><description><c>SBM7209</c> (warning): components lack the executable, archive or structured
+    ///         property that the guideline requires. No decoration key sets it; leave the BSI profile out of
+    ///         <see cref="SbomGenerationOptions.ConformanceProfiles"/> when it does not apply.</description></item>
+    ///         <item><description><c>SBM7210</c> (warning): the SBOM format or version is not accepted. The guideline
+    ///         requires CycloneDX 1.6 or later, so an SPDX 2.x document always gets this; write CycloneDX.
+    ///         </description></item>
+    ///         <item><description><c>SBM7211</c> (warning): the SBOM contains vulnerability data, which the guideline
+    ///         excludes.</description></item>
+    ///         <item><description><c>SBM7212</c> (warning): components point to a source repository that is not recorded
+    ///         as the source URI. Set <c>source</c> in a decoration.</description></item>
+    ///         <item><description><c>SBM7213</c> (warning): components have a deployable form without a distribution
+    ///         URI. Set <c>download</c> in a decoration.</description></item>
+    ///         <item><description><c>SBM7214</c> (warning): components have no original (declared) license expression.
+    ///         Set <c>license</c>.</description></item>
+    ///         <item><description><c>SBM7215</c> (warning): components have no other unique identifier (package URL or
+    ///         CPE). Set <c>purl</c> or <c>cpe</c>.</description></item>
+    ///         <item><description><c>SBM7216</c> (warning): the SBOM has no SBOM URI (serial number). <c>Save</c> writes
+    ///         one, so it appears for a loaded document that lacks one.</description></item>
+    ///     </list>
+    ///     <para>
+    ///         73xx, license policy (<see cref="SbomCheckOptions.LicensePolicyPath"/>):
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM7301</c> (error, returned): components use a denied license. Replace the
+    ///         component, or add an <c>exceptions</c> entry with a reason.</description></item>
+    ///         <item><description><c>SBM7302</c> (error, returned): components use a license that the allow list does not
+    ///         permit.</description></item>
+    ///         <item><description><c>SBM7303</c> (error, returned): components have no license assertion, which the
+    ///         policy forbids (<c>noassertion: error</c>). Set the license in a decoration.</description></item>
+    ///         <item><description><c>SBM7304</c> (warning): components have no license assertion (the default of
+    ///         <c>noassertion</c>).</description></item>
+    ///         <item><description><c>SBM7305</c> (error, thrown): the license policy file is missing or invalid.
+    ///         </description></item>
+    ///         <item><description><c>SBM7306</c> (error, thrown): the conformance profile name is not known (the message
+    ///         lists the known names).</description></item>
+    ///     </list>
+    ///     <para>
+    ///         9xxx:
+    ///     </para>
+    ///     <list type="bullet">
+    ///         <item><description><c>SBM9001</c> (error, thrown): an internal error occurred. The inner exception has
+    ///         the cause; please report it.</description></item>
+    ///     </list>
+    /// </remarks>
     public string Code { get; }
 
     /// <summary>

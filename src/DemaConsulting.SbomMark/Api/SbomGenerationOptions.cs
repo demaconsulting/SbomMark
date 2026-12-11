@@ -47,7 +47,8 @@ namespace DemaConsulting.SbomMark;
 ///     <para>
 ///         A package that you did not build. SbomMark describes the package and a restore graph; it never downloads.
 ///         For a nupkg that you only have as a file, restore a throwaway project that references that package for
-///         the target framework you want to describe (a project file with one <c>PackageReference</c>), bind its
+///         the target framework you want to describe (a project file with one <c>PackageReference</c>, and no other
+///         reference: every extra package or project reference of the probe becomes a dependency of the subject), bind its
 ///         <c>obj/project.assets.json</c> with that target framework, and make sure the packages folder that the
 ///         restore filled is read (the default global packages folder is, otherwise add it to
 ///         <see cref="PackageFolders"/>). The package itself is read from <see cref="PackagePath"/>;

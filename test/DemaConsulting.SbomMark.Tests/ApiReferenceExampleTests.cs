@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using DemaConsulting.SbomMark.Tests.Generation;
 
 namespace DemaConsulting.SbomMark.Tests;
@@ -79,6 +81,37 @@ public class ApiReferenceExampleTests
         Assert.Equal("Fixture.Lib", document.Subject?.Name);
         Assert.Equal(document.Components.Count, lines.Count);
         Assert.NotNull(problems);
+    }
+
+    /// <summary>
+    ///     Proves that the diagnostic catalog of the API reference (the documentation of
+    ///     <c>SbomDiagnostic.Code</c>) lists every code of the diagnostic catalog, once, with its fixed severity, so
+    ///     that the hand-written reference cannot drift from the code.
+    /// </summary>
+    [Fact]
+    public void ApiReferenceCatalog_EveryDiagnosticCode_IsDocumentedOnceWithItsSeverity()
+    {
+        // Arrange: the XML documentation of the code property, as ApiMark reads it
+        var xmlPath = Path.ChangeExtension(typeof(SbomDiagnostic).Assembly.Location, ".xml");
+        Assert.True(File.Exists(xmlPath), $"The documentation file {xmlPath} is next to the assembly");
+        var member = XDocument.Load(xmlPath).Descendants("member")
+            .Single(m => (string?)m.Attribute("name") == "P:DemaConsulting.SbomMark.SbomDiagnostic.Code");
+        var text = Regex.Replace(member.Value, @"\s+", " ");
+
+        // Act: the codes with their documented severities
+        var documented = Regex.Matches(text, @"SBM(\d{4}) \((error|warning|info)[,)]")
+            .Cast<Match>()
+            .GroupBy(m => "SBM" + m.Groups[1].Value)
+            .ToDictionary(g => g.Key, g => g.Select(m => m.Groups[2].Value).ToList());
+
+        // Assert: every catalog code is documented once with its severity, and nothing else is
+        var expected = DiagnosticCatalog.Codes.ToList();
+        Assert.Equal(expected, documented.Keys.Order(StringComparer.Ordinal).ToList());
+        foreach (var code in expected)
+        {
+            var severity = Assert.Single(documented[code]);
+            Assert.Equal(DiagnosticCatalog.SeverityOf(code).ToString().ToLowerInvariant(), severity);
+        }
     }
 
     /// <summary>

@@ -55,7 +55,7 @@ namespace DemaConsulting.SbomMark;
 ///     <para>
 ///         Where documents come from. A document cannot be constructed or edited directly: there is no public
 ///         constructor and the view is read-only. You get one from <see cref="Load(string)"/> (any CycloneDX 1.4 to
-///         1.6 or SPDX 2.2 or 2.3 JSON file), from <see cref="SbomGenerationResult.Document"/> after
+///         1.7 or SPDX 2.2 or 2.3 JSON file), from <see cref="SbomGenerationResult.Document"/> after
 ///         <see cref="SbomGenerator.Generate"/>, or from <see cref="NupkgSbom.ReadEmbedded"/>. The only supported ways
 ///         to change one are <see cref="Apply"/> with an <see cref="SbomDecoration"/> and passing the decoration to
 ///         the generator in <see cref="SbomGenerationOptions.Decoration"/>. To create an SBOM for something that no
@@ -200,7 +200,7 @@ public sealed class SbomDocument
     /// <summary>
     ///     Loads an SBOM from a file, detecting the format from the content.
     /// </summary>
-    /// <param name="path">The path of a CycloneDX 1.4 to 1.6 or SPDX 2.2 or 2.3 JSON file.</param>
+    /// <param name="path">The path of a CycloneDX 1.4 to 1.7 or SPDX 2.2 or 2.3 JSON file (1.7 is read, and written as 1.6).</param>
     /// <returns>The loaded document; <see cref="LoadDiagnostics"/> lists what the load repaired.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
     /// <exception cref="SbomException">

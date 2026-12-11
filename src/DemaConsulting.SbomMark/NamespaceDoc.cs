@@ -33,7 +33,7 @@ namespace DemaConsulting.SbomMark;
 ///         <see cref="SbomAssetsBinding"/>, the package folders, optional timestamp and identity settings, an optional
 ///         <see cref="SbomDecoration"/>) and returns an <see cref="SbomGenerationResult"/> that holds the
 ///         <see cref="SbomDocument"/> and the diagnostics of the run. <see cref="SbomDocument.Load(string)"/> reads an
-///         existing CycloneDX 1.4 to 1.6 or SPDX 2.2 or 2.3 JSON file, detecting the format from the content.
+///         existing CycloneDX 1.4 to 1.7 or SPDX 2.2 or 2.3 JSON file, detecting the format from the content.
 ///     </para>
 ///     <para>
 ///         A document is viewed through <see cref="SbomDocument.Subject"/>, <see cref="SbomDocument.Components"/> and
