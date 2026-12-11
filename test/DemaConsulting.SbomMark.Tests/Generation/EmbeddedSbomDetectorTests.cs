@@ -224,6 +224,30 @@ public class EmbeddedSbomDetectorTests
     }
 
     /// <summary>
+    ///     Proves, through the public API, that the SBOM of a dependency is merged into both formats of the generated
+    ///     SBOM: the bundled component is in both, the build-only component of the dependency is in neither.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_EmbeddedSbom_MergedIntoBothFormats()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, VendorSbom(), SbomFormat.Spdx);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+        var (cdx, _) = TestSupport.SaveJson(ModelOf(result), SbomFormat.CycloneDx);
+        var (spdx, _) = TestSupport.SaveJson(ModelOf(result), SbomFormat.Spdx);
+
+        // Assert
+        Assert.Contains(TestSupport.AllCdxComponents(cdx), c => TestSupport.Text(c, "name") == "Native.Zlib");
+        Assert.DoesNotContain(TestSupport.AllCdxComponents(cdx), c => TestSupport.Text(c, "name") == "Build.Tool");
+        Assert.Equal("Native.Zlib", TestSupport.Text(TestSupport.SpdxPackage(spdx, "Native.Zlib"), "name"));
+        Assert.DoesNotContain(TestSupport.Array(spdx, "packages"), p => TestSupport.Text(p, "name") == "Build.Tool");
+    }
+
+    /// <summary>
     ///     Proves the identity of the root of a Microsoft SPDX 2.2 manifest: the tool writes the root before the version of
     ///     the build is final, so the placeholder versions and a version that the SBOM contradicts with a listing of the
     ///     package itself are accepted, and a root with another name is not.
