@@ -16,15 +16,19 @@ contract: `IDetector.cs` (the interface that the standard detectors and the plug
 #### Data Model
 
 **DetectorSelection**: `static class`, stateless and thread-safe. `StandardNames` holds the names of the standard
-detectors in order of precedence (today `project-assets`).
+detectors in order of precedence: `project-assets`, then `embedded-sbom`.
 
 **IDetector**: `internal interface` with `string Name` and `void Detect(DetectionState state)`. A detector reads one
-kind of evidence and records the result in the state.
+kind of evidence and records the result in the state. **IPostClassificationDetector** is an `IDetector` that the engine
+runs after the dependencies are classified and their components and relationships exist (the embedded SBOMs, decision
+D32): it merges into `DetectionState.Model` through `NodeComponents` (the components of the recorded graph nodes) and
+`AddEdge`, which the engine sets for it; the other detectors run before the classification.
 
 **DetectionState**: `sealed class`, one per run, not thread-safe: the options, the `DiagnosticList`, the
 `FileAccessReport`, the restore graph (`SortedDictionary<string, DependencyNode>`), the names of the own assemblies, the
-identity of the subject (id, version and package URL), the first assets file that was read and the list of the
-detections of the plugins in the order in which the detectors ran.
+identity of the subject (id, version and package URL), the first assets file that was read, the list of the
+detections of the plugins in the order in which the detectors ran and, for the detectors that run after the
+classification, the model, the components of the nodes and the operation that adds an edge once.
 
 **PluginDetector**: `sealed class` over one `ISbomDetector`.
 
@@ -59,7 +63,7 @@ is a detector failure of the run, not an internal error.
 #### Dependencies
 
 - **DiagnosticList** (Api) — receives SBM3024, SBM3025 and SBM3026.
-- **AssetsDetector** — the standard detector that the selection creates.
+- **AssetsDetector** and **EmbeddedSbomDetector** — the standard detectors that the selection creates.
 - **SbomGenerationOptions**, **ISbomDetector**, **SbomDetectionContext** and **SbomDetection** (Api) — the inputs and
   the plugin contract.
 

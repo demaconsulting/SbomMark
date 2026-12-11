@@ -677,6 +677,21 @@ sections:
         tests:
           - SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
           - SbomMarkCore_Generate_DetectorProvenance_WrittenInBothFormats
+      - id: SbomMarkCore-System-EmbeddedSboms
+        title: >-
+          The library shall merge the SBOM that a dependency package carries in its _manifest/ folder into the generated
+          SBOM: the runtime components that only that SBOM describes, with their declared licenses and without the
+          build-only components and the concluded licenses, while the evidence of the build wins on every field that it
+          already has, and shall record where each merged component came from.
+        tags: [system]
+        justification: |
+          A dependency bundles components that NuGet cannot see (native binaries, vendored code). Linking to its SBOM
+          would leave that knowledge outside the document, and documents travel alone, so the SBOM is merged, with rules
+          that keep the build evidence authoritative (decision D32).
+        children:
+          - SbomMarkCore-Generation-EmbeddedSboms
+        tests:
+          - SbomMarkCore_Generate_EmbeddedSbom_MergedIntoBothFormats
       - id: SbomMarkCore-System-ExtractSidecars
         title: >-
           The library shall write the embedded SBOMs of a final (possibly signed) package as standalone files, adding

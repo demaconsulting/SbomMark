@@ -15,7 +15,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- With no names the standard detector and every plugin are selected, the standard detector first.
+- With no names the standard detectors (`project-assets`, `embedded-sbom`) and every plugin are selected, the standard
+  detectors first; `embedded-sbom` runs after the classification.
 - With names only the named detectors are selected, ignoring letter case, empty names and repeats.
 - A name that no detector has gives SBM3024 and names the standard detectors.
 - A plugin name that is empty, has a space or comma, starts with a punctuation mark, is the name of a standard detector
@@ -25,8 +26,9 @@ N/A - standard test environment.
 
 #### Test Scenarios
 
-**DetectorSelection_Select_NoNames_StandardThenAllPlugins**: No names select `project-assets`, then both plugins in
-order, with no diagnostic. This scenario is tested by `DetectorSelection_Select_NoNames_StandardThenAllPlugins`.
+**DetectorSelection_Select_NoNames_StandardThenAllPlugins**: No names select `project-assets` and `embedded-sbom`, then
+both plugins in order, with no diagnostic. This scenario is tested by
+`DetectorSelection_Select_NoNames_StandardThenAllPlugins`.
 
 **DetectorSelection_Select_NamedPlugin_RunsOnlyTheNamedDetectors**: The names `BETA` and a blank select only `beta`; the
 restore graph is not selected. This scenario is tested by
@@ -48,3 +50,7 @@ letter or digit, and rejects empty, null, leading punctuation, spaces and commas
 **GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported**: The adapter gives the plugin its context once, a
 failing plugin is SBM3026 and a warning is SBM3025. These scenarios are tested by the two tests of the same names (see
 *Generation Verification*).
+
+**DetectorSelection_Select_EmbeddedSbomNamed_RunsAfterTheClassification**: The name `EMBEDDED-SBOM` selects only the
+embedded SBOM detector, which is a detector that runs after the classification, with no diagnostic. This scenario is
+tested by `DetectorSelection_Select_EmbeddedSbomNamed_RunsAfterTheClassification`.

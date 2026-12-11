@@ -1,10 +1,11 @@
 package SbomMarkCore_DetectorSelection {
     private import SoftwareItemMetadata::*;
     private import SbomMarkCore_AssetsDetector::*;
+    private import SbomMarkCore_EmbeddedSbomDetector::*;
     private import SbomMarkCore_SbomDiagnostic::*;
 
     part def DetectorSelection {
-        doc /* Chooses the detectors of a run from the detector names and the plugins of the options (the standard detector first, then the plugins), and holds the internal detector contract: the IDetector interface, the DetectionState that the detectors share and the PluginDetector adapter that runs a public ISbomDetector plugin. */
+        doc /* Chooses the detectors of a run from the detector names and the plugins of the options (the standard detectors first, then the plugins), and holds the internal detector contract: the IDetector interface and the IPostClassificationDetector interface of the detectors that merge after the classification, the DetectionState that the detectors share and the PluginDetector adapter that runs a public ISbomDetector plugin. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/DetectorSelection.cs", "src/DemaConsulting.SbomMark/Generation/IDetector.cs", "src/DemaConsulting.SbomMark/Generation/DetectionState.cs", "src/DemaConsulting.SbomMark/Generation/PluginDetector.cs");
@@ -15,8 +16,9 @@ package SbomMarkCore_DetectorSelection {
         }
     }
 
-    // Creates the standard detector
+    // Creates the standard detectors
     dependency DetectorSelection to AssetsDetector;
+    dependency DetectorSelection to EmbeddedSbomDetector;
 
     // Reports an unknown or invalid detector (SBM3024), a warning of a plugin (SBM3025) and a failing plugin (SBM3026)
     dependency DetectorSelection to SbomDiagnostic;

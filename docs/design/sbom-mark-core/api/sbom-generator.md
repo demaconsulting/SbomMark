@@ -52,7 +52,8 @@ the nuspec inside the package [D10], so there is no name or version member.
   (decision D28): a bundled project reference with one of these ids keeps its real `pkg:nuget` identity, and any other
   bundled project is a first-party component without a NuGet purl.
 - `Detectors`: `IReadOnlyList<string>` — the names of the detectors that find the dependencies (decision D31); empty
-  runs the standard detector and every plugin, a list runs exactly the named detectors, and an unknown name is SBM3024.
+  runs the standard detectors (`project-assets` and `embedded-sbom`) and every plugin, a list runs exactly the named
+  detectors, and an unknown name is SBM3024.
   `DetectorPlugins`: `IReadOnlyList<ISbomDetector>` — the plugins that a library user adds. They apply to packages only;
   a folder ignores them with SBM3028. The tool (`--detector`) and the MSBuild extension (`SbomMarkDetectors`) set
   `Detectors` and never load a plugin, because decision D31 leaves the loading of third-party detectors open and this

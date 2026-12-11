@@ -909,7 +909,8 @@ after final signing.
 
 ### D32. Merge referenced SBOMs; do not link them
 
-- **Status**: **Approved (owner)** (2026-12-10). Design only. Item 1 of D31 implements it.
+- **Status**: **Approved (owner)** (2026-12-10). Implemented by PR 13, as item 1 of D31 (see the *PR 13 implementation
+  note* in the consequences).
 - **Problem**: A dependency package can carry its own SBOM (`_manifest/`), and that SBOM knows what NuGet cannot: the
   components that the dependency bundles (native binaries, embedded or vendored code, repackaged tools). A BOM-Link or
   an SPDX `externalDocumentRef` to it would leave that knowledge outside the generated document. External references
@@ -985,6 +986,65 @@ after final signing.
     reference rules of D28.
   - Property names (`sbommark:detector`, `sbommark:sourceSbom`, `sbommark:conflict`) and the diagnostic codes are fixed
     with the implementation (D13).
+- **PR 13 implementation note** (the owner accepted rules a to c on 2026-12-10; the rest is fixed with the code):
+  - **Detector and selection**: the standard detector is `embedded-sbom` (D31, item 3.1). It is on by default, because
+    D31 item 4 runs the standard detectors whose evidence exists by default: a package without an SBOM in `_manifest/`
+    gives the bytes of a run that names only `project-assets`. Naming detectors restricts the set (`--detector`,
+    `SbomMarkDetectors`); it reads the packages that `project-assets` finds, so naming it alone warns with SBM3025. It
+    runs after the dependencies are classified, so the SBOM of a package that does not flow to a consumer (build-only,
+    development-only) is never read, and a package merges at most once.
+  - **Which SBOM** (one per package, in this order of preference): SbomMark's CycloneDX 1.6
+    (`_manifest/cyclonedx_1.6/manifest.cdx.json`), SbomMark's SPDX 2.3 (`_manifest/spdx_2.3/manifest.spdx.json`), the
+    SPDX 2.2 of Microsoft.Sbom.Targets (`_manifest/spdx_2.2/manifest.spdx.json`). The first two are what `NupkgEmbedder`
+    writes and carry the scope, the declared license and the hashes; CycloneDX comes first because it is the richer of
+    the two. A document that is not usable is reported and the next is tried. The detection is by path and the format is
+    checked against it; the size limit is 16 MiB.
+  - **Rule a (licenses)**: the declared license is copied (with the text of a `LicenseRef`, unless the model has another
+    text under the id); the concluded license is never copied (D23).
+  - **Rule b (build-only)**: a component is merged only when the root of the SBOM reaches it through contains edges and
+    runtime depends-on edges. An edge that the SBOM marks build or development is not followed: CycloneDX scope
+    `excluded`, and the SPDX types `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` and
+    `TEST_TOOL_OF` (what the readers of D29 already map onto the build and development scopes). The SPDX 2.2 of
+    Microsoft.Sbom.Targets marks nothing (every package is `DEPENDS_ON`, build tools such as `Microsoft.Sbom.Targets`
+    and `Microsoft.NET.ILLink.Tasks` included), so for that document a NuGet package that the root depends on directly
+    and that the nuspec of the dependency does not declare is build-only: a private asset does not flow to a consumer
+    (D6). What only such a package reaches is left out with it. The nuspec comes from the trusted package folder; when
+    it is missing nothing is left out by this rule. A bundled package that the SBOM lists and the nuspec does not
+    declare is left out too: the SBOM does not say it is bundled. The left-out components are counted in one information
+    diagnostic (SBM3031).
+  - **Rule c (precedence)**: the data that the model already has wins (D20): the dependency itself and everything the
+    restore graph found, but also a component of an earlier merged SBOM. A gap is filled (an absent or empty value, a
+    declared license that is `NOASSERTION`, a hash algorithm that is missing); a different concrete value for the
+    description, copyright, home page, source repository, supplier, declared license or a hash is kept as is, reported
+    as the information SBM3027 and recorded in `sbommark:conflict`. A component that nothing else describes takes the
+    data of the SBOM (declared licenses, suppliers, hashes, the completeness claim, unknown when absent), except for the
+    concluded license. The completeness, the concluded license and the properties of an existing component are not
+    touched.
+  - **Root matching and checks** (a mismatch is the warning SBM3030 and the next document is tried): exactly one
+    described component, the root, which must be the dependency: by the NuGet package URL when it has one (id and
+    normalized version), else by name and normalized version. The SPDX 2.2 of Microsoft.Sbom.Targets needs more: its
+    root has a swid package URL, which is no identity, and the tool writes it before the version of the build is final
+    (the real manifest of DemaConsulting.TestResults 1.5.0 has the root version `0.0.0`, the packages of coverlet
+    `1.0.0`). For that document a root whose name is the package id is accepted when its version is `0.0.0` or `1.0.0`
+    (the MSBuild defaults) or when the SBOM lists the package itself, by its NuGet package URL and the version of the
+    package, among the dependencies of the root (the tool does this). A SHA-512 on the root must equal the hash of the
+    restored package; every file of the SBOM whose hash (SHA-512, else SHA-256, else SHA-1) differs from the file of the
+    package folder is a mismatch, while a file that the folder does not have is none (NuGet does not extract the OPC
+    parts and the SBOM lists them). The nuspec that NuGet extracts is byte-identical to the one that the manifest
+    hashes.
+  - **Identity**: components are unified by canonical package URL; a component without a valid one by
+    `component:{name}@{version}`. The package that a Microsoft manifest lists among its own dependencies is the
+    dependency, not a second component. Files are not merged; the properties and the extension data of the source are
+    not copied.
+  - **Provenance** (every component that the SBOM contributed to, including the dependency): `sbommark:detector` gains
+    `embedded-sbom` (sorted, comma-separated); `sbommark:sourceSbom` holds one entry per source SBOM, sorted and
+    separated by `; `: the package URL of the dependency without qualifiers, then the format and the creation time in
+    parentheses (`pkg:nuget/Vendor.Lib@2.0.0 (CycloneDX 1.6, 2026-01-02T03:04:05Z)`); `sbommark:conflict` holds the
+    entries `fact=value` with the value of the SBOM, sorted and separated by `; `. Like every `sbommark:` property they
+    are a CycloneDX property and an SPDX `name=value` line.
+  - **Codes**: SBM3029 (warning: the SBOM is not valid, not of the format its path says, or too large), SBM3030
+    (warning: it does not describe the package), SBM3031 (information: build-only components left out, counted); a
+    component without a name is skipped with SBM3025 and a conflict is SBM3027.
 
 ## Review Disposition
 

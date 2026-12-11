@@ -1,0 +1,83 @@
+### EmbeddedSbomDetector
+
+![Generation Structure](GenerationView.svg)
+
+#### Purpose
+
+`EmbeddedSbomDetector` is the standard detector `embedded-sbom` (decisions D31 and D32). Its single responsibility is to
+find, read and check the SBOM that a dependency package carries in its `_manifest/` folder, and to hand the usable one
+to `EmbeddedSbomMerger`. It does not decide how components are merged.
+
+The unit is in `EmbeddedSbomDetector.cs`. It holds the internal `EmbeddedSbomKind` enumeration and the `EmbeddedSbom`
+record that carry a checked SBOM to the merger.
+
+#### Data Model
+
+`EmbeddedSbomDetector` is a `sealed class` that implements `IPostClassificationDetector` (see *DetectorSelection
+Design*); it is stateless. `EmbeddedSbom` holds the model that the reader of the format built (with the keys of the
+source document), the kind, the path, the key of the root, the format text (`CycloneDX 1.6`) and the creation time.
+
+The locations are fixed, in the order of preference:
+
+| Path in the package | Kind | Format family | Written by |
+| :--------------------------------------------- | :------------------- | :-------------- | :------------------------- |
+| `_manifest/cyclonedx_1.6/manifest.cdx.json` | `SbomMarkCycloneDx` | CycloneDX | SbomMark (`NupkgEmbedder`) |
+| `_manifest/spdx_2.3/manifest.spdx.json` | `SbomMarkSpdx` | SPDX | SbomMark (`NupkgEmbedder`) |
+| `_manifest/spdx_2.2/manifest.spdx.json` | `MicrosoftSpdx` | SPDX | Microsoft.Sbom.Targets |
+
+One SBOM per package is used: the first location whose document is valid and describes the package. SbomMark's two
+documents describe the same package, so one is enough; CycloneDX comes first because it is the richer of the two, and
+the SPDX 2.2 of Microsoft.Sbom.Targets comes last because it has no scope marks and no concluded license.
+
+#### Key Methods
+
+**Detect**: Reads and merges the SBOMs of the dependencies.
+
+- *Parameters*: `DetectionState state`, whose `Model`, `NodeComponents` and `AddEdge` the engine has set.
+- *Postconditions*: each usable SBOM is merged beneath its dependency; the diagnostics hold what was not usable.
+
+For each node of the restore graph, in key order, that is a package (not a project), is recorded, has package metadata
+(its folder is a trusted package folder, so an untrusted folder, SBM3021, has none) and flows to a consumer (runtime
+scope), the detector finds the SBOM and calls `EmbeddedSbomMerger.Merge`. A package that is build-only or
+development-only is not read: its parts do not flow to a consumer (decision D6), so a broken SBOM there is not even
+reported. The count that the merger returns is reported as SBM3031.
+
+**Find, Load and Check**: Read and verify one document.
+
+1. The file is read through `ConfinedFiles.ReadFile` (confined to the trusted package cache folder, decision D12) with a
+   limit of 16 MiB; no external reference is ever resolved. A missing file is not an error.
+2. A document that is larger than the limit, is not JSON, is not an SBOM, has a format or version that no reader
+   accepts, or fails in its reader is SBM3029. So is a document whose format family is not the one that its path says.
+3. **Root**: the document must describe exactly one component (CycloneDX `metadata.component`, the target of the SPDX
+   DESCRIBES relationship), else SBM3030. The root must be the dependency (`RootMatches`): by the NuGet package URL when
+   it has one (id compared ignoring letter case, version compared normalized), else by name and normalized version.
+4. **Microsoft roots**: the root of Microsoft.Sbom.Targets has a swid package URL, which is no identity, and the tool
+   writes it before the version of the build is final. For the `MicrosoftSpdx` kind a root whose name is the package id
+   is also accepted when its version is `0.0.0` or `1.0.0` (the MSBuild defaults), or when the document lists the
+   package itself, by a NuGet package URL with its version, among the dependencies of the root (the tool does that).
+5. **Hashes**: a SHA-512 on the root must equal the hash of the restored package (the package hash cannot be inside the
+   package's own SBOM, decision D19, so this applies to a decorated document or a sidecar placed there). Every file
+   entry whose hash is recorded (SHA-512, else SHA-256, else SHA-1) is compared with the file of the package folder,
+   read through the confined read; a file that the folder does not have is not a mismatch, because NuGet does not
+   extract every part that the document lists.
+6. A failed check is SBM3030, naming the package, the path and the reason, and the next location is tried.
+
+#### Error Handling
+
+SBM3029 (the document cannot be used) and SBM3030 (it does not describe the package) are warnings: the generation falls
+back to the data of the other detectors, as if the dependency carried no SBOM, and the next location is tried first. The
+detector throws only when it is called without the state of a run (a defect). Reader exceptions of any kind (except the
+exhaustion of the process) are caught, because the document is data of a package.
+
+#### Dependencies
+
+- **ConfinedFiles** and **PackageFolderTrust** (through the node metadata) — the confined reads of the trusted folders.
+- **FormatDetector** and **FormatRegistry** (Formats) — detect the format and read the document into the model.
+- **EmbeddedSbomMerger** — the merge.
+- **DependencyNode** (see *DependencyClassifier Design*), **NuGetVersion**, **PackageUrl**, **ContentHashes** — the
+  node, the version normalization, the package URL and the file hashes.
+- **DiagnosticList** (Api) — receives SBM3029, SBM3030 and SBM3031.
+
+#### Callers
+
+- **DetectorSelection** — creates it as a standard detector; **GenerationEngine** runs it after the classification.

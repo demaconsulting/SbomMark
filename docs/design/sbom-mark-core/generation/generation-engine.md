@@ -56,8 +56,11 @@ The steps, in order:
    unknown name is SBM3024), and the engine runs them in order. The standard detector `AssetsDetector` does the restore
    graph below; each plugin is run by `PluginDetector`. The engine keeps the shared state in a `DetectionState`: the
    graph, the names of the own assemblies, the package identity and the detections of the plugins. After the
-   relationships are built, `DetectorCombiner.Combine` adds the components and edges of the plugins (see *Detectors* in
-   *Generation Design*). With the restore graph detector not selected, no assets file is required (the SBM3001 and
+   relationships are built, the detectors that run after the classification (`EmbeddedSbomDetector`, decision D32) merge
+   the SBOMs of the dependencies into the model through the state (`Model`, `NodeComponents`, `AddEdge`), and then
+   `DetectorCombiner.Combine` adds the components and edges of the plugins (see *Detectors* in *Generation Design*).
+   Naming `embedded-sbom` without `project-assets` is the warning SBM3025: it reads the packages that the restore graph
+   finds. With the restore graph detector not selected, no assets file is required (the SBM3001 and
    SBM3002 checks of step 2 apply only when it runs) and the graph is empty, so every nuspec dependency is an unmatched
    dependency (step 5). **Restore graph** (`AssetsDetector`): for each binding, `AssetsFile.Read` and, for each target
    framework, `FindTarget`; a missing target gives SBM3002. Each entry of the target except the subject itself becomes
@@ -133,8 +136,9 @@ source [D7].
 
 - **PayloadReader**, **PackageMetadataResolver**, **LicenseResolver**, **DependencyClassifier** and **ContentSniffer**
   (through the payload) — the pipeline steps.
-- **DetectorSelection**, **AssetsDetector** and **DetectorCombiner** — the choice of the detectors, the restore graph
-  detector (which uses **AssetsFile**) and the combination of plugin results (see *Detectors* in *Generation Design*).
+- **DetectorSelection**, **AssetsDetector**, **EmbeddedSbomDetector** and **DetectorCombiner** — the choice of the
+  detectors, the restore graph detector (which uses **AssetsFile**), the merge of the embedded SBOMs and the combination
+  of plugin results (see *Detectors* in *Generation Design*).
 - **SbomModel**, **PackageUrl** and **ContentHashes** — the model, the purls and the hashes (see *Model Design*).
 - **SbomDiagnostic** — `DiagnosticList` and the catalog.
 - **SbomMarkLibrary** — the version of the tool entry.

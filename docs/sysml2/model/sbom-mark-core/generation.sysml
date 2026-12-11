@@ -13,10 +13,12 @@ package SbomMarkCore_GenerationSubsystem {
     public import SbomMarkCore_DetectorSelection::*;
     public import SbomMarkCore_AssetsDetector::*;
     public import SbomMarkCore_DetectorCombiner::*;
+    public import SbomMarkCore_EmbeddedSbomDetector::*;
+    public import SbomMarkCore_EmbeddedSbomMerger::*;
     private import SoftwareItemMetadata::*;
 
     part def GenerationSubsystem {
-        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, or the files and deps files of a folder, and produces the neutral model with licenses, suppliers, classification and BSI fields. Units: PayloadReader, ContentSniffer, AssetsFile, PackageMetadataResolver, ConfinedFiles, PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine, FolderEngine, DepsFile, DetectorSelection, AssetsDetector, DetectorCombiner. */
+        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, or the files and deps files of a folder, and produces the neutral model with licenses, suppliers, classification and BSI fields. Units: PayloadReader, ContentSniffer, AssetsFile, PackageMetadataResolver, ConfinedFiles, PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine, FolderEngine, DepsFile, DetectorSelection, AssetsDetector, DetectorCombiner, EmbeddedSbomDetector, EmbeddedSbomMerger. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationScenarios.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackageFixture.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderFixture.cs");
@@ -39,5 +41,7 @@ package SbomMarkCore_GenerationSubsystem {
         part detectorSelection : DetectorSelection;
         part assetsDetector : AssetsDetector;
         part detectorCombiner : DetectorCombiner;
+        part embeddedSbomDetector : EmbeddedSbomDetector;
+        part embeddedSbomMerger : EmbeddedSbomMerger;
     }
 }

@@ -345,6 +345,13 @@ The generation codes (3xxx):
   component [D31].
 - **SBM3028** (warning) *(PR 12)*: detectors apply to packages, so the detector selection was ignored for a folder
   [D31].
+- **SBM3029** (warning) *(PR 13)*: an SBOM in the `_manifest/` folder of a dependency package is not valid JSON or not a
+  supported SBOM, is not of the format that its path says, or is larger than the limit, and was not merged [D32].
+- **SBM3030** (warning) *(PR 13)*: an SBOM of a dependency package does not describe that package (no root, several
+  roots, another root, a package hash or a file hash that differs) and was not merged [D32].
+- **SBM3031** (info) *(PR 13)*: the build-only components of the SBOMs that dependency packages carry were left out,
+  counted [D32]. SBM3027 also reports a value of such an SBOM that differs from the one that the SBOM keeps, and SBM3025
+  a component of it that was skipped.
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 
