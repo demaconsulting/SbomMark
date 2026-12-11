@@ -124,8 +124,8 @@ arrive with generation (PR 5) and the MSBuild integration (PR 6), not with the l
 
 - Verifying a package payload against its embedded SBOM, and extracting sidecar SBOMs that carry the package hash.
 - Folder generation from the `*.deps.json` files of a publish folder (`generate --folder`). Generation from a restored
-  project (`--project`) and the optional BOM-Link and `externalDocumentRef` cross-links of decision D28 are deferred:
-  projects are covered by the MSBuild pack hook, and a link needs the list of sibling SBOMs, which the pilots show.
+  project (`--project`) is deferred: projects are covered by the MSBuild pack hook. The optional BOM-Link and
+  `externalDocumentRef` cross-links of decision D28 are replaced by merging referenced SBOMs (decision D32, PR 13).
 - Alpha gate: the CI validators and the post-embedding package-consumption tests are green on Windows and Linux. The
   repository is ready for `0.1.0-alpha.1`; the first publish of the new package ids to nuget.org needs the owner, so the
   PR neither tags nor releases.
@@ -186,6 +186,43 @@ One pilot SBOM is also imported into Dependency-Track, and the result recorded.
 
 ---
 
+## Phase 8: Detectors (post-alpha)
+
+Dependency detection becomes an extension point, and the standard detectors arrive one capability at a time (decision
+D31); referenced SBOMs are merged, not linked (decision D32). These PRs follow the alpha (PR 9) and run in parallel
+with the pilots and the beta unless the owner moves them. The order below is the owner's.
+
+### PR 12: Detector extension point
+
+- The detector interface and the combination rules (identity by purl, conflicts, `sbommark:detector` provenance), the
+  selection (MSBuild property, CLI option and API option) and the public plugin interface.
+- The `project.assets.json` logic (restore graph and referenced projects, D28) becomes the first standard detector,
+  with unchanged output.
+
+### PR 13: Embedded SBOMs
+
+- The detector for the SBOMs in `_manifest/` of dependency packages (SbomMark's CycloneDX and SPDX, and the SPDX 2.2
+  of `Microsoft.Sbom.Targets`), with the merge of decision D32: root matching, duplicates, conflicts, provenance
+  (`sbommark:sourceSbom`), trust and fallback.
+
+### PR 14: `packages.config`
+
+- The detector for `packages.config` (vcxproj, IAR and any project type): a flat list, with the edges rebuilt from the
+  nuspec files in the `packages/` folder.
+
+### PR 15: vcxproj with `PackageReference`
+
+- The assets file exists; the PR adds the project discovery that finds the project and its assets file.
+
+### Later PRs: further ecosystems and your own SBOM
+
+- Further ecosystems as needed, one detector each: vcpkg and conan first for C and C++, then npm, pip, cargo and
+  others.
+- Bring your own SBOM: any CycloneDX or SPDX document from another tool (for example microsoft/component-detection or
+  CycloneDX Generator) merged as an evidence source by the rules of D32. SbomMark does not depend on those tools.
+
+---
+
 ## Later
 
 - The `decorate`, `merge` and `diff` commands.
@@ -199,6 +236,7 @@ One pilot SBOM is also imported into Dependency-Track, and the result recorded.
 ## Order and Gates
 
 - PRs 3 to 9 are sequential.
+- PRs 12 to 15 are sequential and start after the alpha; they do not gate the beta unless the owner decides so.
 - PR 10 can run in parallel with the pilots after PR 9.
 - PR 11 waits for the pilots and PR 10.
 - Owner sign-off on the design decisions (see the Design Decisions document) is needed before the contracts they fix
