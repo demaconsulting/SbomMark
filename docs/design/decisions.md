@@ -939,8 +939,9 @@ after final signing.
        components do not flow to a consumer of the dependency and are left out, counted in one information diagnostic.
      - Completeness comes from the referenced SBOM's own claim (D20); a missing claim is Unknown.
   5. **Provenance**: each merged component records the source SBOM: the property `sbommark:sourceSbom` (the purl of the
-     dependency whose SBOM it came from, plus the format and the creation time of the document), written as a
-     CycloneDX `properties` entry and as an SPDX comment line like `sbommark:licenseProvenance` (formats design). It
+     dependency whose SBOM it came from, plus the format and the creation time of the document), written like every
+     other component property: a CycloneDX `properties` entry, and in SPDX a `name=value` line of the package `comment`
+     (`sbommark:sourceSbom={value}`, formats design). It
      also records the detector `embedded-sbom` (D31). A component that exists in both the generator's evidence and the
      SBOM records both sources.
   6. **Trust**: SBOMs are merged only from packages in the trusted package folders (D12, SBM3021), read through the
