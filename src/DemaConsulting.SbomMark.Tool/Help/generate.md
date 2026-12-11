@@ -83,20 +83,18 @@ without `tfm=` is an error that the tool reports with its code.
 shows. The same inputs and the same time stamp give identical files.
 
 **Embedding.** `--embed` embeds the SBOMs into the package instead of writing files, as [[#embed]] shows, and
-`--embed-notices` adds the third-party notices. The package is replaced atomically under a lock, so a failure or Ctrl+C
-leaves it as it was; a signed package is refused, so embed before you sign. `--output` still writes byte copies of the
-embedded SBOMs. `--report-file` and `--notices-file` write the dependency report and the notices of the package, with
-`--report-group`, `--report-dependencies`, `--report-third-party-only`, `--report-build-dependencies`, `--depth` (the
-report) and `--notices-depth`.
+`--embed-notices` adds the third-party notices. The package is replaced atomically; a signed package is refused, so
+embed before you sign. `--output` still writes byte copies of the embedded SBOMs. `--report-file` and `--notices-file`
+write the dependency report and the notices of the package, with `--report-group`, `--report-dependencies`,
+`--report-third-party-only`, `--report-build-dependencies`, `--depth` (the report) and `--notices-depth`.
 
 **Folders.** `--folder <dir>` describes a folder of files instead of a package, such as the output of `dotnet publish`
 ([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named
-`<name>.<version>.cdx.json` and `.spdx.json`. Every file of the folder is hashed, and the components come from the
-`*.deps.json` files in it: packages with their package hash, project references as first-party components, and each file
-attributed to the component that contributes it. A deps file records no license or supplier, so add them with
-`--decoration`. Links in the folder are not followed. `--embed` and the options of a package (`--assets`,
-`--expected-name`, `--expected-version`, `--published-project`, `--package-folder`) do not apply to a folder, and
-`--nupkg` and `--folder` cannot be combined.
+`<name>.<version>.cdx.json` and `.spdx.json`. Every file is hashed, and the components come from the `*.deps.json` files
+in it: packages, project references as first-party components, and each file attributed to its component. A deps file
+records no license or supplier, so add them with `--decoration`. `--embed` and the options of a package (`--assets`,
+`--expected-name`, `--expected-version`, `--published-project`, `--package-folder`) do not apply to a folder,
+`--detector` is ignored with `SBM3028`, and `--nupkg` and `--folder` cannot be combined.
 
 **Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
 
@@ -112,7 +110,8 @@ leaves out build-time and development-only packages.
 `--conclude-from-declared` copies the declared license of a third-party
 package to its concluded license. `--assembly-name <name>` (repeatable)
 names an output assembly that is not the package id (no
-`SBM3016`). `--detector <name>` (repeatable) picks detectors (all by default).
+`SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets` (the restore graph) and
+`embedded-sbom` (the SBOMs of dependency packages); both run by default, and an unknown name is `SBM3024`.
 
 **Package folders.** Package files are read only from `--package-folder
 <folder>` (repeatable; MSBuild passes them), `NUGET_PACKAGES` and
@@ -121,10 +120,10 @@ skipped with `SBM3021`; `--trust-assets-package-folders` trusts it.
 
 **Decoration.** `--decoration <file>` applies a decoration file to the
 generated document, to add what the build cannot know, such as a bundled
-third-party binary, a corrected supplier, or a license conclusion.
+third-party binary or a license conclusion.
 `--variable <name>=<value>` (repeatable) gives the `${name}` variables of
 the file. [[#decoration]] shows a call. An invalid file is reported with
-its `SBM40xx` code, the file, and the line and column.
+its `SBM40xx` code.
 
 **Conformance.** `--conformance <profiles>|none` names the profiles that are
 evaluated on the generated SBOM, separated by `;` or `,` (default

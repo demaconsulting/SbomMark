@@ -82,12 +82,12 @@ complete catalog.
   SBM3016 (a shipped binary cannot be attributed to a component), SBM3017 (a component has no resolvable
   version), SBM3019 (a `*.deps.json` file of a folder cannot be read), SBM3020 (links in a folder were not followed),
   SBM3021 (a package folder that only the assets file names is not trusted and was skipped), SBM3022 (installer
-  evidence that is not the installed bytes), SBM3029 (an SBOM of a dependency is not valid or too large) and SBM3030 (an
-  SBOM of a dependency does not describe it).
+  evidence that is not the installed bytes), SBM3029 (an SBOM of a dependency is not valid or too large), SBM3030 (an
+  SBOM of a dependency does not describe it) and SBM3032 (the format reader warned while reading it).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left
-  out, counted) and SBM3018 (package folders read with reduced file-access
-  guarantees because their file system is not classified as local).
+  out, counted), SBM3033 (reader information, or data of such an SBOM that is not merged) and SBM3018 (package folders
+  read with reduced file-access guarantees because their file system is not classified as local).
 
 **Model consumption**: The subsystem produces the internal model described in *Model Design*.
 
@@ -463,6 +463,6 @@ The subsystem has sixteen units. Each has its own design document, which this se
 - **DetectorCombiner** (see *DetectorCombiner Design*): combines the detections of plugins into the model by the rules
   of decision D31. It reports SBM3025 and SBM3027.
 - **EmbeddedSbomDetector** (see *EmbeddedSbomDetector Design*): the standard detector `embedded-sbom`: finds, reads and
-  checks the SBOM of each dependency package. It reports SBM3029, SBM3030 and SBM3031.
+  checks the SBOM of each dependency package. It reports SBM3029 to SBM3033.
 - **EmbeddedSbomMerger** (see *EmbeddedSbomMerger Design*): merges a checked SBOM beneath its dependency by the rules of
   decision D32. It reports SBM3025 and SBM3027.

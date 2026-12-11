@@ -381,19 +381,4 @@ public class GenerateCommandTests
         Assert.Contains("error SBM3024:", log);
         Assert.False(Directory.Exists(output));
     }
-
-    /// <summary>
-    ///     Test that --detector is an argument error for a folder, which has no detectors.
-    /// </summary>
-    [Fact]
-    public void GenerateCommand_Run_DetectorWithFolder_ThrowsArgumentException()
-    {
-        // Arrange and act
-        using var folder = new TestFolder();
-        var exception = Assert.Throws<ArgumentException>(() => CommandRunner.Run(
-            GenerateCommand.Run, folder, out _, "generate", "--folder", folder.Path, "--subject-name", "App", "--subject-version", "1.0.0", "--detector", "project-assets"));
-
-        // Assert
-        Assert.Equal("--detector applies only with --nupkg", exception.Message);
-    }
 }

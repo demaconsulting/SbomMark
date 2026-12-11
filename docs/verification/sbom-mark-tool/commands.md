@@ -25,6 +25,7 @@ collection.
 - Diagnostics are written with their severity and code, in the MSBuild canonical format when requested, and an
   error diagnostic gives exit code 1.
 - An unknown command is an error with exit code 1.
+- A detector selection with a folder is ignored with the warning SBM3028 and the SBOMs are written.
 
 - The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
   findings printed.
@@ -102,6 +103,10 @@ subject name and version; the exit code is 0, standard error is empty, and the o
 writes SBOMs whose dependencies record `sbommark:detector`, and `--detector vendor-list` exits with 1, prints SBM3024
 and creates no output folder. This scenario is tested by
 `CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails`.
+
+**CommandsSubsystem_Generate_FolderWithDetector_WritesBothSbomsAndWarnsSbm3028**: `generate --folder` with `--detector
+embedded-sbom` exits with 0, prints SBM3028 and writes `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`. This scenario
+is tested by `CommandsSubsystem_Generate_FolderWithDetector_WritesBothSbomsAndWarnsSbm3028`.
 
 **CommandsSubsystem_Generate_ReportAndNoticesFiles_Written**: `generate` with `--report-file`, `--notices-file` and
 `--notices-depth 2` exits with 0, prints nothing on standard error and writes a report that starts at level 1 and a

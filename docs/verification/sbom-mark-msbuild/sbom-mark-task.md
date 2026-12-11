@@ -81,6 +81,11 @@ maps to `--trust-assets-package-folders`; the package folders and the assembly n
 `--package-folder` (each folder once) and `--assembly-name`. This scenario is tested by
 `SbomMarkWriteSettings_BuildArguments_TrustAssetsPackageFolders_MapsToFlag`.
 
+**SbomMarkWriteSettings_BuildArguments_Detectors_SplitIntoRepeatedOption**: The detectors
+`project-assets; ;embedded-sbom;` become `--detector project-assets --detector embedded-sbom` (blanks ignored, order
+kept), and a blank value gives no option. This scenario is tested by
+`SbomMarkWriteSettings_BuildArguments_Detectors_SplitIntoRepeatedOption`.
+
 **SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions**: The conformance profiles, the
 decoration file and each variable map to `--conformance`, `--decoration` and `--variable`, and an empty variable entry
 is dropped. This scenario is tested by

@@ -94,7 +94,7 @@ internal static class DetectorSelection
             }
             else
             {
-                plugins.Add(new PluginDetector(plugin));
+                plugins.Add(new PluginDetector(plugin, name));
             }
         }
 

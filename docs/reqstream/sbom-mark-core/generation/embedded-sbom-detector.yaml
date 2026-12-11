@@ -50,8 +50,10 @@ sections:
               - id: SbomMarkCore-EmbeddedSbomDetector-RootMatching
                 title: >-
                   The EmbeddedSbomDetector class shall merge an SBOM only when it describes exactly one root that is the
-                  dependency (by the NuGet package URL, else by name and normalized version; for the SPDX 2.2 of
-                  Microsoft.Sbom.Targets also with a placeholder version or the package listed as its own dependency),
+                  dependency (by its NuGet package URL, where any other package URL is a mismatch, else, without a
+                  package URL, by name and normalized version; for the SPDX 2.2 of Microsoft.Sbom.Targets also, for a
+                  root without a package URL or with its swid URL, with a placeholder version or the package listed as
+                  its own dependency),
                   when a SHA-512 of the root equals the hash of the restored package, and when every file hash of the
                   SBOM agrees with the file of the package folder that exists; any other SBOM shall be the warning
                   SBM3030.
@@ -65,6 +67,7 @@ sections:
                   - EmbeddedSbomDetector_Hashes_MismatchWarnsSbm3030AndMatchOrMissingMerges
                   - EmbeddedSbomDetector_MicrosoftSpdx_RootIdentity_NameAndPlaceholderOrOwnListing
                   - EmbeddedSbomDetector_MicrosoftSpdx_RootWithNuGetPurl_MustMatchThePackage
+                  - EmbeddedSbomDetector_SbomMarkRoot_PurlIsTheIdentity
                   - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut
 
               - id: SbomMarkCore-EmbeddedSbomDetector-Fallback
@@ -79,6 +82,17 @@ sections:
                   - EmbeddedSbomDetector_BrokenSbom_WarnsSbm3029AndFallsBack
                   - EmbeddedSbomDetector_SpecVersionOfAnotherLocation_WarnsSbm3029
                   - EmbeddedSbomDetector_RootOfAnotherPackage_WarnsSbm3030AndFallsBack
+
+              - id: SbomMarkCore-EmbeddedSbomDetector-ReaderFindings
+                title: >-
+                  The EmbeddedSbomDetector class shall re-report what the format reader found in an SBOM that it uses,
+                  with the package and the document: its warnings as SBM3032, and its information and the kinds of data
+                  that the model has no place for as SBM3033.
+                justification: |
+                  The document is untrusted input (decision D32): an invalid license or a dropped reference must not
+                  disappear while the document is merged, and data that is not merged must be visible.
+                tests:
+                  - EmbeddedSbomDetector_ReaderFindings_ReportedWithThePackage
 
               - id: SbomMarkCore-EmbeddedSbomDetector-Selection
                 title: >-

@@ -719,9 +719,13 @@ report and the notices like any other component. The rules:
 - **Trust and fallback**: an SBOM is read only from a package in a trusted package folder, with a size limit of 16 MiB.
   A document that is malformed, not supported or too large is the warning `SBM3029`; one that does not describe the
   package (no or several roots, another package, a package hash or a file hash that differs from the restored package)
-  is the warning `SBM3030`. Generation then continues as if the dependency carried no SBOM. A root of a
-  `Microsoft.Sbom.Targets` manifest is the package when its name is the package id and its version is the unresolved
-  `0.0.0` or `1.0.0`, or when the manifest lists the package itself among its dependencies.
+  is the warning `SBM3030`; a root that has a package URL is identified by it, so a URL of another type than NuGet never
+  matches. The spec version must be the one that the path says (SPDX 2.3 in `spdx_2.3`, for example). For these
+  warnings generation continues as if the dependency carried no SBOM. A document that is used is still merged when its
+  format reader had something to report; the findings are only reported with the package: a warning as `SBM3032`,
+  information and the kinds of data that are not merged as `SBM3033`. A root
+  of a `Microsoft.Sbom.Targets` manifest is the package when its name is the package id and its version is the
+  unresolved `0.0.0` or `1.0.0`, or when the manifest lists the package itself among its dependencies.
 
 Library users can add their own detector by implementing `ISbomDetector` and passing it in
 `SbomGenerationOptions.DetectorPlugins`. The MSBuild extension and the tool never load plugins from assemblies; they

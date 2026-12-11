@@ -21,18 +21,21 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   12), `--package-folder <dir>` (repeatable), `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable),
   `--timestamp`, `--deterministic-timestamp`, `--namespace-base` (values passed to `SbomGenerationOptions` unchanged);
   with `--folder` the options `--subject-name` and `--subject-version` (both required) name the subject, and the options
-  that describe a package (`--assets`, `--expected-name`, `--expected-version`, `--published-project`, `--detector`,
-  `--embed` and `--embed-notices`) are rejected, as are the two subject options with `--nupkg`, because an option that
-  does not apply must not be ignored silently;
+  that describe a package (`--assets`, `--expected-name`, `--expected-version`, `--published-project`, `--embed` and
+  `--embed-notices`) are rejected, as are the two subject options with `--nupkg`, because an option that does not apply
+  must not be ignored silently;
 - with `--msi <file>` (PR 10), the same subject options are required and the package options are rejected, and
   `--fallback-folder <dir>` names the payload folder that stands in for the administrative image when none can be made;
   `--folder <dir>` with the flag `--msi-payload` describes the payload that is bound into an installer that is not built
   yet; `--fallback-folder` needs `--msi` and `--msi-payload` needs `--folder`;
 - `--detector <name>` (repeatable) becomes `SbomGenerationOptions.Detectors` (decision D31): the names of the detectors
-  that find the dependencies, ignoring letter case. Without it every standard detector runs, so the files are those of
-  a call without the option; a name that no standard detector has is the error SBM3024 that the generator throws, which
-  the command prints with its code, exits 1 and writes no file. The tool loads no third-party detector (the plugin
-  interface is for library users), so the only name today is `project-assets`;
+  that find the dependencies, ignoring letter case. The standard detectors are `project-assets` (the restore graph) and
+  `embedded-sbom` (the SBOMs of dependency packages, decision D32); without the option both run, so for a package whose
+  dependencies carry no SBOM the files are those of a call without the option. A name that no standard detector has is
+  the error SBM3024 that the generator throws, which the command prints with its code, exits 1 and writes no file. The
+  tool loads no third-party detector (the plugin interface is for library users). With `--folder` or `--msi` the option
+  is not rejected: detectors apply to packages, so the command passes the selection through and the generator ignores
+  it, continues and writes both SBOMs with the warning SBM3028 (decision D31);
 - `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the

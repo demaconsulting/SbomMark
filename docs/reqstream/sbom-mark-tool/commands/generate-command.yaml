@@ -181,16 +181,33 @@ sections:
 
               - id: SbomMarkTool-GenerateCommand-Detector
                 title: >-
-                  The GenerateCommand class shall pass each --detector value to the generator as a detector name, give
-                  the same files as the default for the standard detector, report an unknown name with its code and exit
-                  with code 1 without writing a file, and reject --detector with a folder or an installer.
+                  The GenerateCommand class shall pass each --detector value to the generator as a detector name and
+                  give the same files as the default for the standard detector.
                 justification: |
-                  The tool selects the standard detectors by name; a name it does not have must fail loudly, and an
-                  option that does not apply to the input must not be ignored (decision D31).
+                  The tool selects the standard detectors by name (decision D31).
                 tests:
                   - GenerateCommand_Run_DetectorStandard_SameFilesAsDefault
+
+              - id: SbomMarkTool-GenerateCommand-DetectorUnknown
+                title: >-
+                  The GenerateCommand class shall report a --detector name that no standard detector has with its code
+                  and exit with code 1 without writing a file.
+                justification: |
+                  The tool loads no other detector, and a name that it does not have must fail loudly instead of
+                  silently finding nothing (decision D31).
+                tests:
                   - GenerateCommand_Run_DetectorUnknown_ReportsSbm3024AndWritesNothing
-                  - GenerateCommand_Run_DetectorWithFolder_ThrowsArgumentException
+
+              - id: SbomMarkTool-GenerateCommand-DetectorFolder
+                title: >-
+                  The GenerateCommand class shall, with --detector and a folder or an installer, write the SBOMs and
+                  report that the selection was ignored with the warning SBM3028.
+                justification: |
+                  Detectors apply to packages; a folder takes its components from its deps files, and the approved rule
+                  is to ignore the selection and continue with a warning, not to fail (decision D31).
+                tests:
+                  - GenerateCommand_Run_FolderWithDetector_WritesSbomsAndWarnsSbm3028
+                  - GenerateCommand_Run_MsiWithDetector_WritesSbomsAndWarnsSbm3028
               - id: SbomMarkTool-GenerateCommand-Folder
                 title: >-
                   The GenerateCommand class shall, with --folder, --subject-name and --subject-version, write one SBOM

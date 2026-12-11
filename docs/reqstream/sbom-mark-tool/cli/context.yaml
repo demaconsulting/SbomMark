@@ -118,6 +118,7 @@ sections:
                   command and none for the other, so the parser must know the command before it reads an option.
                 tests:
                   - Context_Create_GenerateCommand_ParsesOptions
+                  - Context_Create_GenerateDetector_TakesAValue
                   - Context_Create_ReportCommand_ParsesInputAndFlags
                   - Context_Create_VerifyCommand_ParsesInputAndSbomOption
                   - Context_Create_ExtractCommand_ParsesInputAndOptions

@@ -320,17 +320,37 @@ sections:
       - id: SbomMarkMsbuild-System-Detectors
         title: >-
           SbomMarkMsbuild shall let the SbomMarkDetectors property choose the standard detectors that find the
-          dependencies of the package, shall fail the pack for a name that no standard detector has, and shall load no
-          other detector.
+          dependencies of the package.
         tags: [system]
         justification: |
-          The detector selection of the core library is available from the project file, and the extension loads no
-          third-party code into the build (decision D31). The default runs every standard detector, so a project
-          behaves as before.
+          The detector selection of the core library is available from the project file (decision D31). The default
+          runs every standard detector, so a project behaves as before.
         children:
           - SbomMarkMsbuild-SbomMarkTask-WriteSettings
         tests:
           - SbomMarkMsbuild_Pack_DetectorsStandard_ProvenanceWithDefaultAndNamed
+
+      - id: SbomMarkMsbuild-System-DetectorsUnknown
+        title: >-
+          SbomMarkMsbuild shall fail the pack for a SbomMarkDetectors name that no standard detector has.
+        tags: [system]
+        justification: |
+          A typo must not silently find nothing (decision D31).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-WriteSettings
+        tests:
+          - SbomMarkMsbuild_Pack_DetectorsUnknown_FailsWithDetectorCode
+
+      - id: SbomMarkMsbuild-System-DetectorsNoPlugins
+        title: >-
+          SbomMarkMsbuild shall load no detector other than the standard ones into the build.
+        tags: [system]
+        justification: |
+          Loading foreign code into a build is a trust decision of its own; plugins reach the generator through the API
+          only (decision D31).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-WriteSettings
+        tests:
           - SbomMarkMsbuild_Pack_DetectorsUnknown_FailsWithDetectorCode
       - id: SbomMarkMsbuild-System-FormatsAndSidecars
         title: >-

@@ -263,13 +263,25 @@ sections:
       - id: SbomMarkTool-System-GenerateDetectors
         title: >-
           The tool shall let the generate command choose the standard detectors that find the dependencies of a
-          package, and shall load no other detector.
+          package.
         tags: [system]
         justification: |
-          The detector selection of the core library is available from the command line; third-party detectors are
-          supplied through the API only, so the tool never loads code (decision D31).
+          The detector selection of the core library is available from the command line (decision D31).
         children:
           - SbomMarkTool-Commands-GenerateDetectors
+          - SbomMarkTool-Commands-GenerateDetectorsFolder
+        tests:
+          - SbomMarkTool_Generate_Detector_StandardWorksUnknownFails
+
+      - id: SbomMarkTool-System-GenerateNoThirdPartyDetectors
+        title: >-
+          The tool shall load no detector other than the standard ones and shall report an unknown detector name as an
+          error.
+        tags: [system]
+        justification: |
+          Third-party detectors are supplied through the API only, so the tool never loads code (decision D31).
+        children:
+          - SbomMarkTool-Commands-GenerateDetectorsUnknown
         tests:
           - SbomMarkTool_Generate_Detector_StandardWorksUnknownFails
       - id: SbomMarkTool-System-GenerateEmbed

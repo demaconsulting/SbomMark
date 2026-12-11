@@ -99,6 +99,34 @@ public class GenerateCommandMsiTests
     }
 
     /// <summary>
+    ///     Test that --detector with an installer is ignored and continues (decision D31), like a folder: the SBOMs are
+    ///     written from the fallback folder and the warning SBM3028 says that the selection was ignored.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_MsiWithDetector_WritesSbomsAndWarnsSbm3028()
+    {
+        // Arrange: a file that is not an installer, so that the fallback folder describes it on any operating system
+        using var folder = new TestFolder();
+        var publish = GenerateCommandFolderTests.PublishFolder(folder);
+        var msi = folder.Combine("Setup.msi");
+        File.WriteAllText(msi, "this is not a Windows Installer package");
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate", "--msi", msi, "--fallback-folder", publish, "--subject-name", "MyApp", "--subject-version", "1.2.3",
+            "--supplier", "Fixture Corp", "--timestamp", GenerationFixture.Timestamp, "--output", output, "--detector", "embedded-sbom");
+
+        // Assert: the selection is reported as ignored and both documents are written
+        Assert.Equal(0, exitCode);
+        Assert.Contains("warning SBM3028:", log);
+        Assert.True(File.Exists(Path.Join(output, "Setup.cdx.json")));
+        Assert.True(File.Exists(Path.Join(output, "Setup.spdx.json")));
+    }
+    /// <summary>
     ///     Test that an installer that cannot be extracted, without a fallback folder, is an error that writes nothing.
     /// </summary>
     [Fact]

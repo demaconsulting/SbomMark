@@ -74,6 +74,32 @@ public class GenerateCommandFolderTests
     }
 
     /// <summary>
+    ///     Test that --detector with a folder is ignored and continues (decision D31): both SBOMs are written with the
+    ///     packages of the deps file, and the warning SBM3028 says that the selection was ignored.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_FolderWithDetector_WritesSbomsAndWarnsSbm3028()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var publish = PublishFolder(folder);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            FolderArguments(publish, "--output", output, "--detector", "project-assets"));
+
+        // Assert: the documents are written and the selection is reported as ignored
+        Assert.Equal(0, exitCode);
+        Assert.Contains("warning SBM3028:", log);
+        var cyclonedx = SbomDocument.Load(Path.Join(output, "MyApp.1.2.3.cdx.json"));
+        Assert.True(File.Exists(Path.Join(output, "MyApp.1.2.3.spdx.json")));
+        Assert.Contains(cyclonedx.Components, c => c.Name == "Some.Package" && c.Version == "4.5.6");
+    }
+    /// <summary>
     ///     Test that the options of the other kind of input, a missing subject and both inputs are rejected.
     /// </summary>
     [Fact]

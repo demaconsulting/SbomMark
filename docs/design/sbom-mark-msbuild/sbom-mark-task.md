@@ -14,7 +14,8 @@ property, so that an empty property needs no special case:
 
 - `SettingsFile` (required) and the settings `Formats`, `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`,
   `ManufacturerUrl`, `SubjectKind`, `Timestamp`, `DeterministicTimestamp`, `NamespaceBase`, `RandomIdentity`,
-  `IncludeBuildDependencies`, `ConcludeFromDeclared`, `PublishedProjects`, `EmbedNotices` and `NoticesDepth`;
+  `IncludeBuildDependencies`, `ConcludeFromDeclared`, `PublishedProjects`, `Detectors`, `EmbedNotices` and
+  `NoticesDepth`;
 - the report settings `ReportDepth`, `ReportGrouping`, `ReportDependencies`, `ReportThirdPartyOnly` and
   `ReportIncludeBuildDependencies`;
 - the cross-check values `ExpectedName` and `ExpectedVersion`, and the dead properties `DeadPackageName`,
@@ -29,13 +30,16 @@ property, so that an empty property needs no special case:
 ### Key Methods
 
 **SbomMarkWriteSettings.Execute**: reports each dead `SBOMPackage*` property that is not blank as the warning SBM5011,
-which names the property that Microsoft.Sbom.Targets does read, and writes the settings file. The file has three
-comment lines (the version of the task assembly, which is the package version, and the effective `SOURCE_DATE_EPOCH`)
-and then one command-line argument per line in a fixed order, the response file format of the tool. The file is written,
-with its folder, only when it does not exist or its content differs, so its time stamp stays an input of the incremental
-build. A file that cannot be written is the error SBM5005. `Formats` maps to `--format` (`all` for both formats, the
-single format, or the text as written when it is not a known format, which the tool then reports); a supplier loses its
-`Organization:` or `Person:` prefix; `IncludeBuildDependencies=false` becomes `--build-dependencies exclude`.
+which names the property that Microsoft.Sbom.Targets does read, and writes the settings file. The file has three comment
+lines (the version of the task assembly, which is the package version, and the effective `SOURCE_DATE_EPOCH`) and then
+one command-line argument per line in a fixed order, the response file format of the tool. The file is written, with its
+folder, only when it does not exist or its content differs, so its time stamp stays an input of the incremental build. A
+file that cannot be written is the error SBM5005. `Formats` maps to `--format` (`all` for both formats, the single
+format, or the text as written when it is not a known format, which the tool then reports); a supplier loses its
+`Organization:` or `Person:` prefix; `IncludeBuildDependencies=false` becomes `--build-dependencies exclude`;
+`Detectors` (the property `SbomMarkDetectors`, a list separated by semicolons) becomes one `--detector` option per
+non-blank name, in order, and none when it is empty, so the standard detectors `project-assets` and `embedded-sbom` all
+run; a name that no standard detector has is not checked here: the tool fails the pack with SBM3024 (decision D31).
 
 **SbomMarkTask.Execute**: finds the `dotnet` host (the `DotNetHostPath` override, `DOTNET_HOST_PATH`, `DOTNET_ROOT`,
 then `PATH`); none is the error SBM5004. Otherwise it runs

@@ -352,6 +352,10 @@ The generation codes (3xxx):
 - **SBM3031** (info) *(PR 13)*: the build-only components of the SBOMs that dependency packages carry were left out,
   counted [D32]. SBM3027 also reports a value of such an SBOM that differs from the one that the SBOM keeps, and SBM3025
   a component of it that was skipped.
+- **SBM3032** (warning) *(PR 13 review)*: reading an SBOM that a dependency package carries reported a warning of the
+  format reader (for example an invalid license expression replaced by `NOASSERTION`, SBM1104) [D32].
+- **SBM3033** (info) *(PR 13 review)*: reading such an SBOM reported information, or data that the model has no place
+  for (counted by kind) was not merged [D32].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

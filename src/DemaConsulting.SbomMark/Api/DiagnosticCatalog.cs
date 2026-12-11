@@ -108,6 +108,8 @@ internal static class DiagnosticCatalog
             ["SBM3029"] = (SbomSeverity.Warning, "An SBOM that a dependency package carries is not valid or too large and was not merged"),
             ["SBM3030"] = (SbomSeverity.Warning, "An SBOM that a dependency package carries does not describe that package and was not merged"),
             ["SBM3031"] = (SbomSeverity.Info, "Build-only components of the SBOMs that dependency packages carry were left out"),
+            ["SBM3032"] = (SbomSeverity.Warning, "Reading an SBOM that a dependency package carries reported a problem with its data"),
+            ["SBM3033"] = (SbomSeverity.Info, "Reading an SBOM that a dependency package carries reported information, or data that the model has no place for was not merged"),
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
             ["SBM4002"] = (SbomSeverity.Error, "The decoration schema version is not supported"),

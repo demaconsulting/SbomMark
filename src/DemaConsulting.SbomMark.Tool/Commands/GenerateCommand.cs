@@ -193,9 +193,10 @@ internal static class GenerateCommand
             throw new ArgumentException("--nupkg, --folder and --msi cannot be combined");
         }
 
-        // The options of the other kind of input would be ignored silently, so they are errors
+        // The options of the other kind of input would be ignored silently, so they are errors; --detector is not one of
+        // them: with a folder or an installer the generator ignores it and warns with SBM3028 (decision D31)
         string[] subjectOnly = ["--subject-name", "--subject-version"];
-        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder", "--detector"];
+        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder"];
         var misplaced = (nupkg != null ? subjectOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);
         if (misplaced != null)
         {

@@ -54,3 +54,7 @@ failing plugin is SBM3026 and a warning is SBM3025. These scenarios are tested b
 **DetectorSelection_Select_EmbeddedSbomNamed_RunsAfterTheClassification**: The name `EMBEDDED-SBOM` selects only the
 embedded SBOM detector, which is a detector that runs after the classification, with no diagnostic. This scenario is
 tested by `DetectorSelection_Select_EmbeddedSbomNamed_RunsAfterTheClassification`.
+
+**DetectorSelection_Select_PluginNameReadOnce_ValidatedNameIsKept**: A plugin whose `Name` is valid on the first read
+and throws on every later read is selected under the validated name, which the detector keeps and returns again, with no
+diagnostic. This scenario is tested by `DetectorSelection_Select_PluginNameReadOnce_ValidatedNameIsKept`.

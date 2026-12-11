@@ -29,8 +29,8 @@ N/A - standard test environment.
 - An MSI is described through its administrative image, or, when none can be made and a fallback folder is given,
   through that folder with the label of fallback evidence; the payload that is bound into an installer is labeled as
   such; the options that do not fit are rejected.
-- `--detector` names the standard detector or fails with SBM3024 and no file, and is rejected for a folder or an
-  installer.
+- `--detector` names the standard detectors or fails with SBM3024 and no file, and with a folder it is ignored: the
+  SBOMs are written and the warning SBM3028 is printed (decision D31).
 - A real installer that the test writes with the Windows Installer API is described through its administrative image,
   and the SBOMs carry the hash of the installed bytes (Windows only).
 
@@ -173,6 +173,11 @@ writes the same two files as a call without the option. This scenario is tested 
 reported as `error SBM3024:`, the exit code is 1 and the output folder is not created. This scenario is tested by
 `GenerateCommand_Run_DetectorUnknown_ReportsSbm3024AndWritesNothing`.
 
-**GenerateCommand_Run_DetectorWithFolder_ThrowsArgumentException**: `--detector` with `--folder` is the argument error
-`--detector applies only with --nupkg`. This scenario is tested by
-`GenerateCommand_Run_DetectorWithFolder_ThrowsArgumentException`.
+**GenerateCommand_Run_FolderWithDetector_WritesSbomsAndWarnsSbm3028**: `--detector project-assets` with `--folder` exits
+with 0, prints `warning SBM3028:`, and writes both SBOMs with the packages of the deps file. This scenario is tested by
+`GenerateCommand_Run_FolderWithDetector_WritesSbomsAndWarnsSbm3028`.
+
+**GenerateCommand_Run_MsiWithDetector_WritesSbomsAndWarnsSbm3028**: `--detector embedded-sbom` with `--msi` (a file that
+is not an installer, with a fallback folder, so that the scenario runs on every operating system) exits with 0, prints
+`warning SBM3028:` and writes both SBOMs named after the installer. This scenario is tested by
+`GenerateCommand_Run_MsiWithDetector_WritesSbomsAndWarnsSbm3028`.

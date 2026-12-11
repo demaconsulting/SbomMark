@@ -36,10 +36,12 @@ sections:
                 title: >-
                   The PluginDetector class shall call a plugin with the options and the identity of the package, report
                   the warnings of the plugin as SBM3025, report an exception of the plugin as the error SBM3026, and
-                  hand the detection to the combiner.
+                  hand the detection to the combiner, under the name that the selection validated, which it reads from
+                  the plugin once.
                 justification: |
                   A plugin is foreign code: its failure must stop the generation with a coded error that names it, not
                   surface as an internal error, and its warnings must reach the caller (decision D31).
                 tests:
                   - GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance
                   - GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported
+                  - DetectorSelection_Select_PluginNameReadOnce_ValidatedNameIsKept

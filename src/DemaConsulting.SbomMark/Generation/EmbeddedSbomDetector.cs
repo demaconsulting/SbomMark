@@ -208,12 +208,13 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
 
         SbomModel model;
         DetectedFormat detected;
+        var readerDiagnostics = new DiagnosticList();
         try
         {
             detected = FormatDetector.Detect(content);
             var reader = FormatRegistry.FindReader(detected.Format) ??
                          throw new InvalidOperationException("No reader is registered for " + detected.Format + ".");
-            model = reader.Read(detected, new DiagnosticList());
+            model = reader.Read(detected, readerDiagnostics);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -237,9 +238,34 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
             return null;
         }
 
+        ReportReading(state, label, readerDiagnostics, model);
         var format = (detected.Format.Family == FormatFamily.CycloneDx ? "CycloneDX " : "SPDX ") + detected.Format.Version;
         var created = model.Timestamp?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         return new EmbeddedSbom(model, location.Kind, location.Path, rootKey, format, created);
+    }
+
+    /// <summary>
+    ///     Reports what the reader found in an SBOM that is used: its warnings (SBM3032) and information and the kinds
+    ///     of data that the model has no place for and that are therefore not merged (SBM3033), so that nothing the
+    ///     reader found is lost without a trace.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="label">The package and path of the SBOM.</param>
+    /// <param name="readerDiagnostics">The diagnostics of the reader.</param>
+    /// <param name="model">The model of the SBOM.</param>
+    private static void ReportReading(DetectionState state, string label, DiagnosticList readerDiagnostics, SbomModel model)
+    {
+        foreach (var finding in readerDiagnostics.ToList())
+        {
+            state.Diagnostics.Add(finding.Severity == SbomSeverity.Warning || finding.Severity == SbomSeverity.Error ? "SBM3032" : "SBM3033", label + ": " + finding.Code + " " + finding.Message);
+        }
+
+        if (model.UnmappedCounts.Count > 0)
+        {
+            state.Diagnostics.Add(
+                "SBM3033",
+                label + ": " + string.Join(", ", model.UnmappedCounts.Select(c => c.Key + " (" + c.Value.ToString(CultureInfo.InvariantCulture) + ")")) + " not merged");
+        }
     }
 
     /// <summary>
@@ -285,19 +311,27 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     }
 
     /// <summary>
-    ///     Checks whether the root of an SBOM is the package: by the NuGet package URL when it has one, else by the
-    ///     name and the normalized version.
+    ///     Checks whether the root of an SBOM is the package. A root that has a package URL is identified by it: a NuGet
+    ///     package URL must name the package (id and normalized version), and any other package URL is a different
+    ///     identity (the swid URL of Microsoft.Sbom.Targets is handled by its own rule). Only a root without a package
+    ///     URL is matched by name and normalized version.
     /// </summary>
     /// <param name="root">The root component.</param>
     /// <param name="node">The package node, whose version is normalized.</param>
     /// <returns>True when the root is the package.</returns>
     internal static bool RootMatches(Component root, DependencyNode node)
     {
-        // A NuGet package URL is authoritative; any other one (the swid URL of Microsoft.Sbom.Targets) is not an identity
         string? name = root.Name;
         var version = root.Version;
-        if (PackageUrl.TryParse(root.Purl, out var purl) && string.Equals(purl!.Type, "nuget", StringComparison.Ordinal))
+        if (!string.IsNullOrWhiteSpace(root.Purl))
         {
+            // Any package URL is the identity of the root: a NuGet one is compared, another one (or one that is not valid)
+            // names something else than the NuGet package
+            if (!PackageUrl.TryParse(root.Purl, out var purl) || !string.Equals(purl!.Type, "nuget", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
             name = purl.Name;
             version = purl.Version;
         }
@@ -323,9 +357,11 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     {
         var root = model.Components[rootKey];
 
-        // A NuGet package URL on the root is an identity and has been compared already; the rule is for roots without one
+        // The rule is for a root without a package URL or with the swid URL that the tool writes; any other package URL
+        // is an identity that has been compared already (and did not match)
         if (!string.Equals(root.Name, node.Id, StringComparison.OrdinalIgnoreCase) ||
-            (PackageUrl.TryParse(root.Purl, out var rootPurl) && string.Equals(rootPurl!.Type, "nuget", StringComparison.Ordinal)))
+            (!string.IsNullOrWhiteSpace(root.Purl) &&
+             !(PackageUrl.TryParse(root.Purl, out var rootPurl) && string.Equals(rootPurl!.Type, "swid", StringComparison.Ordinal))))
         {
             return false;
         }
@@ -344,6 +380,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
                                             string.Equals(purl.Name, node.Id, StringComparison.OrdinalIgnoreCase) &&
                                             string.Equals(NuGetVersion.Normalize(purl.Version), node.Version, StringComparison.OrdinalIgnoreCase));
     }
+
     /// <summary>
     ///     Finds the first file of the SBOM, in path order, whose recorded hash differs from the file of the package
     ///     folder; a file that the folder does not have is not a mismatch (NuGet does not extract every part).
