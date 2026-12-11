@@ -51,8 +51,8 @@ sections:
                   model alone, let an earlier merged SBOM win against a later one, and take the data of the SBOM, with
                   its completeness claim, only for a component that nothing else describes.
                 justification: |
-                  The evidence of this build wins on the fields it already has; the referenced SBOM is authoritative only
-                  for the components nothing else describes (decisions D20 and D32, owner rule c).
+                  The evidence of this build wins on the fields it already has; the referenced SBOM is authoritative
+                  only for the components nothing else describes (decisions D20 and D32, owner rule c).
                 tests:
                   - EmbeddedSbomMerger_Merge_KnownComponent_KeepsDataFillsGapsAndRecordsConflicts
                   - EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst

@@ -283,9 +283,9 @@ sections:
               sbommark:sourceSbom and sbommark:conflict, and with a warning and the data of the other detectors when the
               SBOM is malformed or does not match.
             justification: |
-              A dependency knows what NuGet cannot: the components that it bundles (decision D32). Merging them makes the
-              generated SBOM self-contained, and the rules keep the evidence of the build authoritative and the SBOM a
-              claim.
+              A dependency knows what NuGet cannot: the components that it bundles (decision D32). Merging them makes
+              the generated SBOM self-contained, and the rules keep the evidence of the build authoritative and the
+              SBOM a claim.
             children:
               - SbomMarkCore-EmbeddedSbomDetector-Sources
               - SbomMarkCore-EmbeddedSbomDetector-Trust

@@ -40,8 +40,8 @@ sections:
                   trusted package folders gave, through the confined reads, with a size limit of 16 MiB and without
                   resolving any external reference.
                 justification: |
-                  An embedded SBOM is untrusted data inside a package (decisions D12 and D32): it must not be read from a
-                  folder that only the assets file names, must not escape the package folder, and must not exhaust
+                  An embedded SBOM is untrusted data inside a package (decisions D12 and D32): it must not be read from
+                  a folder that only the assets file names, must not escape the package folder, and must not exhaust
                   memory.
                 tests:
                   - EmbeddedSbomDetector_UntrustedPackageFolder_SbomNotRead
@@ -58,8 +58,8 @@ sections:
                 justification: |
                   The SBOM is a claim; the restored package is the evidence (decisions D20 and D32). Microsoft's tool
                   writes a swid package URL and a root version that is a placeholder before the version of the build is
-                  final, which the real manifests of DemaConsulting.TestResults and coverlet show, so that format needs a
-                  looser root rule than a NuGet package URL.
+                  final, which the real manifests of DemaConsulting.TestResults and coverlet show, so that format needs
+                  a looser root rule than a NuGet package URL.
                 tests:
                   - EmbeddedSbomDetector_RootOfAnotherPackage_WarnsSbm3030AndFallsBack
                   - EmbeddedSbomDetector_Hashes_MismatchWarnsSbm3030AndMatchOrMissingMerges

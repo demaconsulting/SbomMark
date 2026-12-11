@@ -198,8 +198,8 @@ public class EmbeddedSbomDetectorTests
             "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license><projectUrl>https://github.com/demaconsulting/TestResults</projectUrl>",
             new Dictionary<string, byte[]>
             {
-                ["demaconsulting.testresults.nuspec"] = FixtureFile("demaconsulting-testresults-1.5.0.nuspec"),
-                ["_manifest/spdx_2.2/manifest.spdx.json"] = FixtureFile("microsoft-demaconsulting-testresults-1.5.0.spdx.json"),
+                ["DemaConsulting.TestResults".ToLowerInvariant() + ".nuspec"] = FixtureFile("microsoft-real-package-1.5.0.nuspec"),
+                ["_manifest/spdx_2.2/manifest.spdx.json"] = FixtureFile("microsoft-real-manifest-1.5.0.spdx.json"),
             });
         var assets = fixture.Assets("Consumer.App")
             .Package("DemaConsulting.TestResults", "1.5.0", ["lib/net10.0/DemaConsulting.TestResults.dll"], direct: true)
