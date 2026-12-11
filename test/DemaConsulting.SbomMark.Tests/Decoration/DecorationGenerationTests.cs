@@ -48,7 +48,7 @@ public class DecorationGenerationTests
         new()
         {
             PackagePath = package,
-            PackageFolders = [Path.Combine(Path.GetDirectoryName(Path.GetFullPath(assets))!, "packages")],
+            PackageFolders = [Path.Join(Path.GetDirectoryName(Path.GetFullPath(assets))!, "packages")],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = Timestamp,
             IncludeBuildDependencies = includeBuild,

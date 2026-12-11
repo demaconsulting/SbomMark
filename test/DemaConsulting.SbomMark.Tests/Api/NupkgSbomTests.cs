@@ -80,7 +80,7 @@ public class NupkgSbomTests
     {
         // Arrange: a package that embeds its SBOMs, and an output folder that does not exist
         using var fixture = new VerifyFixture();
-        var output = Path.Combine(fixture.Folder, "sidecars");
+        var output = Path.Join(fixture.Folder, "sidecars");
 
         // Act: extract both formats
         NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx, SbomFormat.Spdx]);

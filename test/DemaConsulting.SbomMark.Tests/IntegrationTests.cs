@@ -338,9 +338,9 @@ public class IntegrationTests
         }
 
         var (bytes, diagnostics) = Save(document, format);
-        var folder = Path.Combine(source, "Fixtures", "Golden", "Corpus");
-        File.WriteAllBytes(Path.Combine(folder, name + ".json"), bytes);
-        File.WriteAllText(Path.Combine(folder, name + ".diagnostics.txt"), DescribeDiagnostics(document.LoadDiagnostics, diagnostics));
+        var folder = Path.Join(source, "Fixtures", "Golden", "Corpus");
+        File.WriteAllBytes(Path.Join(folder, name + ".json"), bytes);
+        File.WriteAllText(Path.Join(folder, name + ".diagnostics.txt"), DescribeDiagnostics(document.LoadDiagnostics, diagnostics));
         return true;
     }
 
@@ -554,7 +554,7 @@ public class IntegrationTests
     {
         // Arrange: the full package document and a temporary file
         var document = Document(CorpusModels.FullPackage());
-        var path = Path.Combine(Path.GetTempPath(), $"sbommark-{Guid.NewGuid():N}.json");
+        var path = Path.Join(Path.GetTempPath(), $"sbommark-{Guid.NewGuid():N}.json");
         try
         {
             // Act: save it to the file and load it back
@@ -1052,7 +1052,7 @@ public class IntegrationTests
             c.ConcludedLicense = LicenseValue.Parse("GPL-3.0-only");
         }, true, true);
         var document = Load(Save(Document(model), SbomFormat.CycloneDx).Bytes);
-        var policy = Path.Combine(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
+        var policy = Path.Join(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
         File.WriteAllText(policy, "schema: sbommark-license-policy/1\ndeny: [GPL-3.0-only, AGPL-3.0-only]\n");
         try
         {

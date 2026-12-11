@@ -44,7 +44,7 @@ internal sealed class CheckFixtures : IDisposable
     /// </summary>
     public CheckFixtures()
     {
-        Directory = Path.Combine(Path.GetTempPath(), "sbommark-check-" + Guid.NewGuid().ToString("N"));
+        Directory = Path.Join(Path.GetTempPath(), "sbommark-check-" + Guid.NewGuid().ToString("N"));
         System.IO.Directory.CreateDirectory(Directory);
     }
 
@@ -61,7 +61,7 @@ internal sealed class CheckFixtures : IDisposable
     /// <returns>The full path.</returns>
     public string Write(string name, string content)
     {
-        var path = Path.Combine(Directory, name);
+        var path = Path.Join(Directory, name);
         File.WriteAllText(path, content, new UTF8Encoding(false));
         return path;
     }
@@ -98,7 +98,7 @@ internal sealed class CheckFixtures : IDisposable
     /// <returns>The full path.</returns>
     public string WritePackage(string name = "good.1.0.0.nupkg")
     {
-        var path = Path.Combine(Directory, name);
+        var path = Path.Join(Directory, name);
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
         using var writer = new StreamWriter(archive.CreateEntry("_manifest/cyclonedx_1.6/manifest.cdx.json").Open(), new UTF8Encoding(false));
         writer.Write(GoodCycloneDx("MIT"));
@@ -112,7 +112,7 @@ internal sealed class CheckFixtures : IDisposable
     /// <returns>The full path.</returns>
     public string WriteSpdxOnlyPackage(string name = "package-with-spdx.1.0.0.nupkg")
     {
-        var path = Path.Combine(Directory, name);
+        var path = Path.Join(Directory, name);
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
         using var writer = new StreamWriter(archive.CreateEntry("_manifest/spdx_2.2/manifest.spdx.json").Open(), new UTF8Encoding(false));
         writer.Write("{ \"spdxVersion\": \"SPDX-2.3\" }");

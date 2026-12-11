@@ -297,14 +297,14 @@ public sealed class SbomMarkTask : ToolTask
         var root = GetEnvironmentVariable("DOTNET_ROOT");
         if (!string.IsNullOrEmpty(root))
         {
-            candidates.Add(Path.Combine(root, ToolName));
+            candidates.Add(Path.Join(root, ToolName));
         }
 
         candidates.AddRange(
             (GetEnvironmentVariable("PATH") ?? string.Empty)
             .Split(Path.PathSeparator)
             .Where(directory => directory.Length > 0)
-            .Select(directory => Path.Combine(directory.Trim('"'), ToolName)));
+            .Select(directory => Path.Join(directory.Trim('"'), ToolName)));
         return candidates.FirstOrDefault(path => !string.IsNullOrEmpty(path) && File.Exists(path));
     }
 

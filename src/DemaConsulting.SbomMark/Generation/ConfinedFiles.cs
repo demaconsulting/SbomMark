@@ -35,7 +35,7 @@ internal readonly record struct PackageFolder(string Root, string Relative)
     /// <summary>
     ///     Gets the full path of the package folder.
     /// </summary>
-    public string FullPath => System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetFullPath(Root), Relative));
+    public string FullPath => System.IO.Path.GetFullPath(System.IO.Path.Join(System.IO.Path.GetFullPath(Root), Relative));
 
     /// <summary>
     ///     Gets a folder that is its own root, for a package folder that has no cache folder above it.
@@ -87,7 +87,7 @@ internal static class ConfinedFiles
                scope.TryGetInfo(relative, out var info, out _) &&
                info.Kind == EntryKind.Folder;
 #else
-        return Directory.Exists(System.IO.Path.Combine(root, relative));
+        return Directory.Exists(System.IO.Path.Join(root, relative));
 #endif
     }
 
@@ -121,7 +121,7 @@ internal static class ConfinedFiles
             return read(file.Stream);
         }
 #else
-        var path = System.IO.Path.Combine(System.IO.Path.GetFullPath(folder.Root), relative);
+        var path = System.IO.Path.Join(System.IO.Path.GetFullPath(folder.Root), relative);
         if (!File.Exists(path))
         {
             return null;

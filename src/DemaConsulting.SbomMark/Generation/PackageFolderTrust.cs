@@ -132,7 +132,7 @@ internal static class PackageFolderTrust
     /// <returns>The <c>.nuget/packages</c> folder of the user profile, or null when there is no profile folder.</returns>
     private static string? DefaultGlobalFolder() =>
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { Length: > 0 } profile
-            ? Path.Combine(profile, ".nuget", "packages")
+            ? Path.Join(profile, ".nuget", "packages")
             : null;
 
     /// <summary>

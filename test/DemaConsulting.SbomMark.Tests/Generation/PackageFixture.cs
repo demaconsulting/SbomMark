@@ -45,8 +45,8 @@ internal sealed class PackageFixture : IDisposable
     /// </summary>
     public PackageFixture()
     {
-        Root = Path.Combine(Path.GetTempPath(), "sbommark-" + Guid.NewGuid().ToString("N"));
-        Packages = Path.Combine(Root, "packages");
+        Root = Path.Join(Path.GetTempPath(), "sbommark-" + Guid.NewGuid().ToString("N"));
+        Packages = Path.Join(Root, "packages");
         Directory.CreateDirectory(Packages);
     }
 
@@ -117,15 +117,15 @@ internal sealed class PackageFixture : IDisposable
         IDictionary<string, byte[]>? files = null,
         string source = NuGetOrg)
     {
-        var directory = Path.Combine(Packages, id.ToLowerInvariant(), version.ToLowerInvariant());
+        var directory = Path.Join(Packages, id.ToLowerInvariant(), version.ToLowerInvariant());
         Directory.CreateDirectory(directory);
-        File.WriteAllText(Path.Combine(directory, id.ToLowerInvariant() + ".nuspec"), Nuspec(id, version, metadata));
+        File.WriteAllText(Path.Join(directory, id.ToLowerInvariant() + ".nuspec"), Nuspec(id, version, metadata));
         File.WriteAllText(
-            Path.Combine(directory, ".nupkg.metadata"),
+            Path.Join(directory, ".nupkg.metadata"),
             JsonSerializer.Serialize(new Dictionary<string, object> { ["version"] = 2, ["contentHash"] = "x", ["source"] = source }));
         foreach (var pair in files ?? new Dictionary<string, byte[]>())
         {
-            var path = Path.Combine(directory, pair.Key.Replace('/', Path.DirectorySeparatorChar));
+            var path = Path.Join(directory, pair.Key.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path, pair.Value);
         }
@@ -141,7 +141,7 @@ internal sealed class PackageFixture : IDisposable
     /// <returns>The path of the package.</returns>
     public string WriteNupkg(string fileName, string nuspec, IDictionary<string, byte[]> payload, string nuspecName)
     {
-        var path = Path.Combine(Root, fileName);
+        var path = Path.Join(Root, fileName);
         using (var file = File.Create(path))
         using (var archive = new ZipArchive(file, ZipArchiveMode.Create))
         {
@@ -166,7 +166,7 @@ internal sealed class PackageFixture : IDisposable
     /// <returns>The path of the package.</returns>
     public string WriteRawZip(string fileName, IDictionary<string, byte[]> entries)
     {
-        var path = Path.Combine(Root, fileName);
+        var path = Path.Join(Root, fileName);
         using var file = File.Create(path);
         using var archive = new ZipArchive(file, ZipArchiveMode.Create);
         foreach (var pair in entries)
@@ -354,7 +354,7 @@ internal sealed class PackageFixture : IDisposable
                     ["frameworks"] = projectFrameworks,
                 },
             };
-            var path = Path.Combine(_fixture.Root, fileName);
+            var path = Path.Join(_fixture.Root, fileName);
             File.WriteAllText(path, JsonSerializer.Serialize(root));
             return path;
         }

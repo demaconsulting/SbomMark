@@ -255,7 +255,7 @@ public class LicensePolicyTests
     public void LicensePolicy_Load_FileAndMissingFile_ReadsOrThrows()
     {
         // Arrange: a policy file with a list of allowed licenses and an exception
-        var path = Path.Combine(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
+        var path = Path.Join(Path.GetTempPath(), $"policy-{Guid.NewGuid():N}.yaml");
         File.WriteAllText(path, PermissivePolicy + "exceptions:\n  - match: x\n    reason: y\n");
         try
         {

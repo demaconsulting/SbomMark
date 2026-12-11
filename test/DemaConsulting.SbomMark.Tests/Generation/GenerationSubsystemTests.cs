@@ -85,7 +85,7 @@ public class GenerationSubsystemTests
         var (package, _) = DeclaredDependencies(fixture);
 
         // Act
-        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(Options(package, Path.Combine(fixture.Root, "missing.json"))));
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(Options(package, Path.Join(fixture.Root, "missing.json"))));
 
         // Assert
         Assert.Equal("SBM3001", exception.Diagnostics[0].Code);

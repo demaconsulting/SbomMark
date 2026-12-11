@@ -38,7 +38,7 @@ public class DepsFileTests
         using var fixture = new FolderFixture();
 
         // Act
-        var deps = DepsFile.Read(Path.Combine(fixture.Folder, "MyApp.deps.json"));
+        var deps = DepsFile.Read(Path.Join(fixture.Folder, "MyApp.deps.json"));
 
         // Assert: comments and trailing commas are tolerated, and the application name comes from the file name
         Assert.NotNull(deps);
@@ -63,7 +63,7 @@ public class DepsFileTests
     public void DepsFile_Read_NoRuntimeTarget_UsesLastTarget()
     {
         using var fixture = new FolderFixture();
-        var path = Path.Combine(fixture.Folder, "Other.deps.json");
+        var path = Path.Join(fixture.Folder, "Other.deps.json");
         File.WriteAllText(
             path,
             """
@@ -92,16 +92,16 @@ public class DepsFileTests
     public void DepsFile_Read_Malformed_ReturnsNullOrEmpty()
     {
         using var fixture = new FolderFixture();
-        var text = Path.Combine(fixture.Folder, "text.deps.json");
-        var array = Path.Combine(fixture.Folder, "array.deps.json");
-        var empty = Path.Combine(fixture.Folder, "empty.deps.json");
+        var text = Path.Join(fixture.Folder, "text.deps.json");
+        var array = Path.Join(fixture.Folder, "array.deps.json");
+        var empty = Path.Join(fixture.Folder, "empty.deps.json");
         File.WriteAllText(text, "this is not json");
         File.WriteAllText(array, "[1, 2]");
         File.WriteAllText(empty, "{}");
 
         Assert.Null(DepsFile.Read(text));
         Assert.Null(DepsFile.Read(array));
-        Assert.Null(DepsFile.Read(Path.Combine(fixture.Folder, "missing.deps.json")));
+        Assert.Null(DepsFile.Read(Path.Join(fixture.Folder, "missing.deps.json")));
         Assert.Empty(DepsFile.Read(empty)!.Entries);
     }
 }

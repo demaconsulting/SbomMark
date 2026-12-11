@@ -346,7 +346,7 @@ internal sealed class FolderEngine
         var read = false;
         foreach (var (path, _, _) in _files.Where(f => f.Path.EndsWith(".deps.json", StringComparison.OrdinalIgnoreCase)))
         {
-            var deps = DepsFile.Read(Path.Combine(root.FullName, path.Replace('/', Path.DirectorySeparatorChar)));
+            var deps = DepsFile.Read(Path.Join(root.FullName, path.Replace('/', Path.DirectorySeparatorChar)));
             if (deps == null)
             {
                 _diagnostics.Add("SBM3019", path);

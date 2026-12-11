@@ -38,7 +38,7 @@ public class DependencyClassifierTests
         // Arrange: the payload DLL is byte-identical to a file outside the package cache that the assets file names
         // through a traversal, and the package folder itself holds no such file
         using var fixture = new PackageFixture();
-        File.WriteAllBytes(Path.Combine(fixture.Root, "outside.dll"), PackageFixture.Binary("outside"));
+        File.WriteAllBytes(Path.Join(fixture.Root, "outside.dll"), PackageFixture.Binary("outside"));
         fixture.AddCachedPackage("Evil.Pkg", "1.0.0", "<authors>Evil</authors><license type=\"expression\">MIT</license>");
         var assets = fixture.Assets("Fixture.Evil")
             .Package("Evil.Pkg", "1.0.0", ["../../../outside.dll"], direct: true, suppress: true)

@@ -57,7 +57,7 @@ public class SbomDocumentTests
     public void SbomDocument_Load_MissingFile_ThrowsSbm1001()
     {
         // Arrange: a path that does not exist
-        var path = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.json");
+        var path = Path.Join(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.json");
 
         // Act: load the document
         var exception = Assert.Throws<SbomException>(() => SbomDocument.Load(path));
@@ -125,7 +125,7 @@ public class SbomDocumentTests
     {
         // Arrange: a document and a temporary path
         var document = Document(CorpusModels.Minimal("1.0.0"));
-        var path = Path.Combine(Path.GetTempPath(), $"sbommark-{Guid.NewGuid():N}.cdx.json");
+        var path = Path.Join(Path.GetTempPath(), $"sbommark-{Guid.NewGuid():N}.cdx.json");
         try
         {
             // Act: save it to the path
@@ -284,7 +284,7 @@ public class SbomDocumentTests
     {
         // Arrange: a loaded hand-made CycloneDX 1.4 document, and a policy that allows MIT only
         var document = SbomDocument.Load(Fixture("Foreign", "hand-made-14.cdx.json"));
-        var policy = Path.Combine(Path.GetTempPath(), $"check-{Guid.NewGuid():N}.yaml");
+        var policy = Path.Join(Path.GetTempPath(), $"check-{Guid.NewGuid():N}.yaml");
         File.WriteAllText(policy, "schema: sbommark-license-policy/1\nallow: [MIT]\nnoassertion: error\n");
         try
         {
@@ -348,7 +348,7 @@ public class SbomDocumentTests
         var profile = Assert.Throws<SbomException>(() => document.Check(new SbomCheckOptions { Profiles = ["nope"] }));
         Assert.Equal("SBM7306", Assert.Single(profile.Diagnostics).Code);
         var missing = Assert.Throws<SbomException>(() =>
-            document.Check(new SbomCheckOptions { LicensePolicyPath = Path.Combine(Path.GetTempPath(), "missing-policy.yaml") }));
+            document.Check(new SbomCheckOptions { LicensePolicyPath = Path.Join(Path.GetTempPath(), "missing-policy.yaml") }));
         Assert.Equal("SBM7305", Assert.Single(missing.Diagnostics).Code);
     }
 }

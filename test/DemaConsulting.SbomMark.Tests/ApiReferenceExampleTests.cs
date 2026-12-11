@@ -63,7 +63,7 @@ public class ApiReferenceExampleTests
         var findings = NupkgSbom.Verify(package);
 
         // Act: load an SBOM (the format is detected from the content), check it and list its components
-        var sbomPath = Path.Combine(fixture.Root, "bom.cdx.json");
+        var sbomPath = Path.Join(fixture.Root, "bom.cdx.json");
         result.Document.Save(sbomPath, SbomFormat.CycloneDx);
         var document = SbomDocument.Load(sbomPath);
         var problems = document.Check(new SbomCheckOptions { Profiles = ["ntia-2021"] });
@@ -173,9 +173,9 @@ public class ApiReferenceExampleTests
     {
         // Arrange: a folder with the file that the decoration selects, and the documented decoration
         using var fixture = new PackageFixture();
-        var folder = Path.Combine(fixture.Root, "publish");
-        Directory.CreateDirectory(Path.Combine(folder, "tools", "pandoc"));
-        File.WriteAllText(Path.Combine(folder, "tools", "pandoc", "pandoc.exe"), "binary");
+        var folder = Path.Join(fixture.Root, "publish");
+        Directory.CreateDirectory(Path.Join(folder, "tools", "pandoc"));
+        File.WriteAllText(Path.Join(folder, "tools", "pandoc", "pandoc.exe"), "binary");
         var decoration = SbomDecoration.Parse(DocumentedDecoration, "extras.decoration.yaml", null);
 
         // Act: generate the folder SBOM with the decoration, as the SbomDocument documentation shows
@@ -291,7 +291,7 @@ public class ApiReferenceExampleTests
         using var fixture = new PackageFixture();
         var (package, assets) = GenerationScenarios.DeclaredDependencies(fixture);
         var document = SbomGenerator.Generate(GenerationScenarios.Options(package, assets)).Document;
-        var policy = Path.Combine(fixture.Root, "license-policy.yaml");
+        var policy = Path.Join(fixture.Root, "license-policy.yaml");
         File.WriteAllText(
             policy,
             "schema: sbommark-license-policy/1\nallow: [MIT, BSD-3-Clause]\ndeny: [GPL-3.0-only, AGPL-3.0-only]\n"

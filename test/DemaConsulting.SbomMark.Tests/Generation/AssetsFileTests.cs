@@ -118,13 +118,13 @@ public class AssetsFileTests
     {
         // Arrange
         using var fixture = new PackageFixture();
-        var malformed = Path.Combine(fixture.Root, "bad.json");
+        var malformed = Path.Join(fixture.Root, "bad.json");
         File.WriteAllText(malformed, "{ not json");
-        var unsupported = Path.Combine(fixture.Root, "v2.json");
+        var unsupported = Path.Join(fixture.Root, "v2.json");
         File.WriteAllText(unsupported, "{\"version\": 2, \"targets\": {}}");
 
         // Act / Assert
-        foreach (var path in new[] { Path.Combine(fixture.Root, "none.json"), malformed, unsupported })
+        foreach (var path in new[] { Path.Join(fixture.Root, "none.json"), malformed, unsupported })
         {
             var diagnostics = new DiagnosticList();
             Assert.Null(AssetsFile.Read(path, diagnostics));
@@ -155,7 +155,7 @@ public class AssetsFileTests
         // Act / Assert: every malformed shape gives SBM3001 and nothing is thrown
         foreach (var text in malformed)
         {
-            var path = Path.Combine(fixture.Root, "shape.json");
+            var path = Path.Join(fixture.Root, "shape.json");
             File.WriteAllText(path, text);
             var diagnostics = new DiagnosticList();
             Assert.Null(AssetsFile.Read(path, diagnostics));
@@ -163,7 +163,7 @@ public class AssetsFileTests
         }
 
         // A numeric, an object and a null file entry are ignored; a library that is not an object is skipped
-        var tolerant = Path.Combine(fixture.Root, "tolerant.json");
+        var tolerant = Path.Join(fixture.Root, "tolerant.json");
         File.WriteAllText(
             tolerant,
             "{\"version\": 3, \"targets\": {\"net10.0\": {\"A/1.0.0\": {\"type\": \"package\"}, \"B/1.0.0\": 7}}," +

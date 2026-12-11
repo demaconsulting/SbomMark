@@ -193,7 +193,7 @@ public class DecorationFileReaderTests
     public void SbomDecoration_Load_MissingFile_ThrowsSbm4001()
     {
         // Act: load a path that does not exist
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".yaml");
+        var path = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".yaml");
         var exception = Assert.Throws<SbomException>(() => SbomDecoration.Load(path));
 
         // Assert: SBM4001 at the path
@@ -208,7 +208,7 @@ public class DecorationFileReaderTests
     public void SbomDecoration_Load_File_ReportsSchemaVersion()
     {
         // Arrange: a file with a variable default and a caller override
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".yaml");
+        var path = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".yaml");
         File.WriteAllText(path, Header + "variables: { v: \"1\" }\ncomponents:\n  - id: a\n    name: A\n    version: ${v}\n");
         try
         {

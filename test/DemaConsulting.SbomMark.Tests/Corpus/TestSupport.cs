@@ -55,7 +55,7 @@ internal static class TestSupport
     /// <param name="parts">The path parts below the Fixtures folder.</param>
     /// <returns>The full path.</returns>
     public static string Fixture(params string[] parts) =>
-        Path.Combine([AppContext.BaseDirectory, "Fixtures", .. parts]);
+        Path.Join([AppContext.BaseDirectory, "Fixtures", .. parts]);
 
     /// <summary>
     ///     Wraps a corpus model in a document, as generation will from PR 5.
@@ -211,9 +211,9 @@ internal static class TestSupport
             return;
         }
 
-        var folder = Path.Combine(root, TargetFramework);
+        var folder = Path.Join(root, TargetFramework);
         Directory.CreateDirectory(folder);
-        document.Save(Path.Combine(folder, caseName + ".cdx.json"), SbomFormat.CycloneDx);
-        document.Save(Path.Combine(folder, caseName + ".spdx.json"), SbomFormat.Spdx);
+        document.Save(Path.Join(folder, caseName + ".cdx.json"), SbomFormat.CycloneDx);
+        document.Save(Path.Join(folder, caseName + ".spdx.json"), SbomFormat.Spdx);
     }
 }

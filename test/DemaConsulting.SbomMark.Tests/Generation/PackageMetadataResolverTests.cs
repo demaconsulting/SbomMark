@@ -62,8 +62,8 @@ public class PackageMetadataResolverTests
         // Arrange
         using var fixture = new PackageFixture();
         fixture.AddCachedPackage("Some.Pkg", "1.0.0", string.Empty);
-        File.WriteAllText(Path.Combine(fixture.Packages, "secret.txt"), "secret");
-        var directory = Path.Combine(fixture.Packages, "some.pkg", "1.0.0");
+        File.WriteAllText(Path.Join(fixture.Packages, "secret.txt"), "secret");
+        var directory = Path.Join(fixture.Packages, "some.pkg", "1.0.0");
 
         // Act / Assert
         Assert.Null(PackageMetadataResolver.ReadFileText(PackageFolder.Of(directory), "../../secret.txt"));
@@ -78,9 +78,9 @@ public class PackageMetadataResolverTests
     {
         // Arrange: a folder with a nuspec next to the package cache, and one inside it
         using var fixture = new PackageFixture();
-        var outside = Path.Combine(fixture.Root, "outside", "1.0.0");
+        var outside = Path.Join(fixture.Root, "outside", "1.0.0");
         Directory.CreateDirectory(outside);
-        File.WriteAllText(Path.Combine(outside, "outside.nuspec"), PackageFixture.Nuspec("Outside", "1.0.0", "<authors>Evil</authors>"));
+        File.WriteAllText(Path.Join(outside, "outside.nuspec"), PackageFixture.Nuspec("Outside", "1.0.0", "<authors>Evil</authors>"));
         fixture.AddCachedPackage("Inside", "1.0.0", "<authors>Good</authors>");
         AssetsLibrary Library(string path) => new("Inside", "1.0.0", false, null, path, []);
 

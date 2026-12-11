@@ -37,7 +37,7 @@ public class ApiSubsystemTests
     public void ApiSubsystem_Load_MisnamedCycloneDxFile_Detected()
     {
         // Arrange: a CycloneDX document saved under an SPDX file name
-        var path = Path.Combine(Path.GetTempPath(), $"misnamed-{Guid.NewGuid():N}.spdx.json");
+        var path = Path.Join(Path.GetTempPath(), $"misnamed-{Guid.NewGuid():N}.spdx.json");
         File.Copy(Fixture("Foreign", "hand-made-15.cdx.json"), path);
         try
         {
@@ -173,7 +173,7 @@ public class ApiSubsystemTests
     {
         // Arrange
         using var fixture = new VerifyFixture();
-        var output = Path.Combine(fixture.Folder, "sidecars");
+        var output = Path.Join(fixture.Folder, "sidecars");
 
         // Act
         NupkgSbom.Extract(fixture.Package, output, [SbomFormat.CycloneDx]);
