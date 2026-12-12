@@ -148,12 +148,17 @@
       <_SbomMarkDecorationVariables>$(SbomMarkDecorationVariables)</_SbomMarkDecorationVariables>
     </PropertyGroup>
 
-    <!-- The assets files that the tool is told to read are written into the settings file as comment lines, so that
-         the file changes when the selection changes; each is also an input whether or not it exists (a missing input
-         regenerates, so deleting an assets file cannot leave an SBOM of the old restore graph behind) -->
+    <!-- What the tool is told to read and where it writes is written into the settings file as comment lines, so that
+         the file changes when the selection changes: each assets file with every binding (target frameworks, runtime
+         identifier), the packages with their runtime identifiers and the folders and files of the outputs. Each assets
+         file is also an input whether or not it exists (a missing input regenerates, so deleting an assets file cannot
+         leave an SBOM of the old restore graph behind). The separators inside a fact are commas, because a transform
+         that produces a semicolon would split the fact into two. -->
     <ItemGroup>
-      <_SbomMarkSelection Include="$([MSBuild]::Escape('assets=$(ProjectAssetsFile);exists=$([System.IO.File]::Exists($(ProjectAssetsFile)))'))" Condition="'$(ProjectAssetsFile)' != ''" />
-      <_SbomMarkSelection Include="@(SbomMarkAssetsFile->'extra-assets=%(FullPath)')" />
+      <_SbomMarkSelection Include="$([MSBuild]::Escape('assets=$(ProjectAssetsFile);exists=$([System.IO.File]::Exists($(ProjectAssetsFile)));tfm=$(_SbomMarkTargetFrameworks)'))" Condition="'$(ProjectAssetsFile)' != ''" />
+      <_SbomMarkSelection Include="@(SbomMarkAssetsFile->'extra-assets=%(FullPath),tfm=%(TargetFramework),rid=%(RuntimeIdentifier)')" />
+      <_SbomMarkSelection Include="@(_SbomMarkPackage->'package=%(FullPath),rid=%(RuntimeIdentifier),report=%(ReportFile),notices=%(NoticesFile)')" />
+      <_SbomMarkSelection Include="$([MSBuild]::Escape('sidecar-directory=$(_SbomMarkSidecarDirectory)'))" />
     </ItemGroup>
 
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkSettingsFile)"
@@ -334,11 +339,14 @@
     </PropertyGroup>
 
     <!-- What the tool is told is written into the settings file as comment lines, so that the file (an input of both
-         MSI targets) changes whenever the subject, the payload or the assets selection changes -->
+         MSI targets) changes whenever the subject, the payload (its folder and each file in it, so a deleted or added
+         file changes the lines) or the assets selection changes -->
     <ItemGroup>
+      <_SbomMarkMsiPayloadOnly Include="$(_SbomMarkMsiPayload)\**" Condition="'$(_SbomMarkMsiPayload)' != ''" />
       <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('subject-name=$(_SbomMarkMsiName)'))" />
       <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('subject-version=$(_SbomMarkMsiVersion)'))" />
       <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('payload=$(_SbomMarkMsiPayload)'))" />
+      <_SbomMarkMsiSelection Include="@(_SbomMarkMsiPayloadOnly->'file=%(RecursiveDir)%(Filename)%(Extension)')" />
       <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('install-sboms=$(SbomMarkMsiInstallSboms)'))" />
       <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('assets=$(_SbomMarkMsiAssetsFile);exists=$([System.IO.File]::Exists($(_SbomMarkMsiAssetsFile)));tfm=$(SbomMarkMsiAssetsTargetFramework);rid=$(SbomMarkMsiAssetsRuntimeIdentifier)'))" Condition="'$(_SbomMarkMsiAssetsFile)' != ''" />
     </ItemGroup>
@@ -516,7 +524,7 @@
       <_SbomMarkPcSelection Include="$([MSBuild]::Escape('report-file=$(SbomMarkReportFile)'))" />
       <_SbomMarkPcSelection Include="$([MSBuild]::Escape('notices-file=$(SbomMarkNoticesFile)'))" />
       <_SbomMarkPcSelection Include="@(_SbomMarkPcConfigItem->'packages-config=%(FullPath)')" />
-      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('assets=$(_SbomMarkPcAssetsFile);tfm=$(SbomMarkAssetsTargetFramework)'))" Condition="'$(_SbomMarkPcAssetsFile)' != ''" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('assets=$(_SbomMarkPcAssetsFile);exists=$([System.IO.File]::Exists($(_SbomMarkPcAssetsFile)));tfm=$(SbomMarkAssetsTargetFramework)'))" Condition="'$(_SbomMarkPcAssetsFile)' != ''" />
       <_SbomMarkPcSelection Include="@(_SbomMarkPcPayloadFile->'file=%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
 

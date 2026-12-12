@@ -194,6 +194,7 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_SourceDateEpochChanged_Regenerates
           - SbomMarkMsbuild_Pack_NamedAssetsFileDeleted_Regenerates
+          - SbomMarkMsbuild_Pack_NamedAssetsBindingChanged_Regenerates
 
       - id: SbomMarkMsbuild-System-Deterministic
         title: >-
@@ -418,6 +419,7 @@ sections:
           - windows@SbomMarkMsbuild_BuildWixProject_ExternalCabinet_SidecarListsOnlyInstalledFiles
           - windows@SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing
           - windows@SbomMarkMsbuild_BuildWixProject_SubjectChanged_Regenerates
+          - windows@SbomMarkMsbuild_BuildWixProject_PayloadFileDeleted_Regenerates
 
       - id: SbomMarkMsbuild-System-DecorationFiles
         title: >-

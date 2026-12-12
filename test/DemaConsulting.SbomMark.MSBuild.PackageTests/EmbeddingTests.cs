@@ -311,6 +311,32 @@ public class EmbeddingTests
     }
 
     /// <summary>
+    ///     Proves that the bindings of a named assets file select the SBOMs: changing its target framework or runtime
+    ///     identifier regenerates them although no file changed.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_NamedAssetsBindingChanged_Regenerates()
+    {
+        // Arrange: a pack that reads a copy of the assets file with a target framework
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        workspace.Pack("SampleLib.csproj", FixedTimestamp).Succeeded();
+        Directory.CreateDirectory(workspace.PathOf("extra"));
+        File.Copy(workspace.PathOf("obj/project.assets.json"), workspace.PathOf("extra/other.assets.json"));
+        var props = workspace.PathOf("Directory.Build.props");
+        File.WriteAllText(props, "<Project><ItemGroup><SbomMarkAssetsFile Include=\"extra/other.assets.json\" TargetFramework=\"net10.0\" /></ItemGroup></Project>");
+        workspace.Pack("SampleLib.csproj", FixedTimestamp).Succeeded();
+        var unchanged = workspace.Pack("SampleLib.csproj", FixedTimestamp, "-v:n").Succeeded();
+        Assert.Contains("Skipping target \"SbomMarkGenerate\"", unchanged.Output, StringComparison.Ordinal);
+
+        // Act: only the binding changes (the tool may reject the runtime identifier, which is not the point)
+        File.WriteAllText(props, "<Project><ItemGroup><SbomMarkAssetsFile Include=\"extra/other.assets.json\" TargetFramework=\"net10.0\" RuntimeIdentifier=\"linux-x64\" /></ItemGroup></Project>");
+        var changed = workspace.Pack("SampleLib.csproj", FixedTimestamp, "-v:n");
+
+        // Assert
+        Assert.DoesNotContain("Skipping target \"SbomMarkGenerate\"", changed.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the package adds no dependency to the packages of the projects that reference it.
     /// </summary>
     [Fact]

@@ -258,6 +258,38 @@ public class MsiTests
     }
 
     /// <summary>
+    ///     Proves that the files of the payload folder that the SBOMs describe select the SBOMs: deleting one regenerates
+    ///     the sidecars of an installer that is otherwise unchanged (the payload folder here is a copy that the installer
+    ///     does not harvest, so that the installer itself stays the same).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildWixProject_PayloadFileDeleted_Regenerates()
+    {
+        // Arrange
+        SkipUnlessWindows();
+        using var workspace = PackageTestHarness.Prepare("Wix");
+        var copy = workspace.PathOf("described");
+        foreach (var file in Directory.GetFiles(workspace.PathOf("Payload"), "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Join(copy, Path.GetRelativePath(workspace.PathOf("Payload"), file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        var payload = "-p:SbomMarkMsiPayloadDirectory=" + copy;
+        Build(workspace, FixedTimestamp, payload).Succeeded();
+        var unchanged = Build(workspace, FixedTimestamp, payload, "-v:n").Succeeded();
+        Assert.Contains("Skipping target \"SbomMarkGenerateMsi\"", unchanged.Output, StringComparison.Ordinal);
+
+        // Act: a file of the described payload disappears
+        File.Delete(Path.Join(copy, "readme.txt"));
+        var deleted = Build(workspace, FixedTimestamp, payload, "-v:n").Succeeded();
+
+        // Assert
+        Assert.DoesNotContain("Skipping target \"SbomMarkGenerateMsi\"", deleted.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Reads a property of a CycloneDX component.
     /// </summary>
     /// <param name="component">The component.</param>
