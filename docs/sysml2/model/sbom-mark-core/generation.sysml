@@ -12,16 +12,17 @@ package SbomMarkCore_GenerationSubsystem {
     public import SbomMarkCore_DepsFile::*;
     public import SbomMarkCore_DetectorSelection::*;
     public import SbomMarkCore_AssetsDetector::*;
+    public import SbomMarkCore_NuspecDetector::*;
     public import SbomMarkCore_DetectorCombiner::*;
     public import SbomMarkCore_EmbeddedSbomDetector::*;
     public import SbomMarkCore_EmbeddedSbomMerger::*;
     private import SoftwareItemMetadata::*;
 
     part def GenerationSubsystem {
-        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, or the files and deps files of a folder, and produces the neutral model with licenses, suppliers, classification and BSI fields. Units: PayloadReader, ContentSniffer, AssetsFile, PackageMetadataResolver, ConfinedFiles, PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine, FolderEngine, DepsFile, DetectorSelection, AssetsDetector, DetectorCombiner, EmbeddedSbomDetector, EmbeddedSbomMerger. */
+        doc /* The SBOM generator: reads the package payload, the restore graph and the package metadata offline, or the files and deps files of a folder, and produces the neutral model with licenses, suppliers, classification and BSI fields. Units: PayloadReader, ContentSniffer, AssetsFile, PackageMetadataResolver, ConfinedFiles, PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine, FolderEngine, DepsFile, DetectorSelection, AssetsDetector, NuspecDetector, DetectorCombiner, EmbeddedSbomDetector, EmbeddedSbomMerger. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationScenarios.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackageFixture.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderFixture.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationScenarios.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackageFixture.cs", "test/DemaConsulting.SbomMark.Tests/Generation/NativePackageTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderFixture.cs");
             designFiles = ("docs/design/sbom-mark-core/generation.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation.yaml");
@@ -40,6 +41,7 @@ package SbomMarkCore_GenerationSubsystem {
         part depsFile : DepsFile;
         part detectorSelection : DetectorSelection;
         part assetsDetector : AssetsDetector;
+        part nuspecDetector : NuspecDetector;
         part detectorCombiner : DetectorCombiner;
         part embeddedSbomDetector : EmbeddedSbomDetector;
         part embeddedSbomMerger : EmbeddedSbomMerger;

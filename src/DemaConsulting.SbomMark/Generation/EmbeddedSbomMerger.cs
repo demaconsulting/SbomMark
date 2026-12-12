@@ -343,8 +343,9 @@ internal static class EmbeddedSbomMerger
         existing.NoticeText ??= source.NoticeText;
         existing.FileName ??= source.FileName;
 
-        var supplier = Fill(existing.Supplier?.Name, source.Supplier?.Name, "supplier", label, context, conflicts);
-        if (existing.Supplier == null && supplier != null)
+        // A supplier is named differently by every author, so a different one is no conflict (decision D40): only a gap
+        // is filled
+        if (existing.Supplier == null && GenerationEngine.Clean(source.Supplier?.Name) != null)
         {
             existing.Supplier = Clone(source.Supplier);
         }

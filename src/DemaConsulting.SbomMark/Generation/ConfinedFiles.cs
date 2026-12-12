@@ -168,6 +168,218 @@ internal static class ConfinedFiles
     }
 
     /// <summary>
+    ///     Lists the names of the folders directly inside a folder of a root, in ordinal order.
+    /// </summary>
+    /// <param name="root">The root folder.</param>
+    /// <param name="relativePath">The untrusted path of the folder, relative to the root.</param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
+    /// <returns>The folder names; empty when the folder is missing, outside the root or refused.</returns>
+    public static IReadOnlyList<string> ListDirectories(string root, string relativePath, FileAccessReport? report = null)
+    {
+        var relative = Relative(root, relativePath);
+        if (relative == null)
+        {
+            return [];
+        }
+
+#if NET10_0_OR_GREATER
+        using var scope = OpenScope(root, report);
+        if (scope == null || !scope.TryList(relative, out var listing, out _))
+        {
+            return [];
+        }
+
+        return listing
+            .Where(entry => entry.Kind == EntryKind.Folder)
+            .Select(entry => entry.Name)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+#else
+        var directory = System.IO.Path.Join(System.IO.Path.GetFullPath(root), relative);
+        return !Directory.Exists(directory)
+            ? []
+            : Directory.EnumerateDirectories(directory)
+                .Select(System.IO.Path.GetFileName)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList();
+#endif
+    }
+
+    /// <summary>
+    ///     Finds the files below a folder of a package folder, recursively, whose names a predicate accepts.
+    /// </summary>
+    /// <param name="folder">The package folder below its trusted package cache folder.</param>
+    /// <param name="relativeDirectory">The path of the folder to search, relative to the package folder.</param>
+    /// <param name="accept">Accepts a file name.</param>
+    /// <param name="maxDepth">The deepest level of sub-folders that is searched (0 is the folder itself).</param>
+    /// <param name="maxFiles">The largest number of files that is returned.</param>
+    /// <param name="maxVisited">The largest number of entries (files and folders) that the walk looks at.</param>
+    /// <param name="truncated">
+    ///     Receives true when a limit cut the search short: more folder levels, more matching files or more entries than
+    ///     the limits allow.
+    /// </param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
+    /// <returns>
+    ///     The package-relative paths with <c>/</c> separators, in ordinal order; empty when the folder is missing,
+    ///     outside the package folder or refused.
+    /// </returns>
+    /// <remarks>
+    ///     The walk itself is bounded: it stops as soon as <paramref name="maxFiles"/> matches are found, the depth is
+    ///     exceeded or <paramref name="maxVisited"/> entries were looked at, so a hostile package cannot force a full
+    ///     scan. On <c>net10.0</c> and <c>net11.0</c> a link is listed as a file, and reading it is decided by
+    ///     <see cref="ReadFile{T}"/>; a link to a folder is not followed. On <c>netstandard2.0</c> every link (a
+    ///     reparse point: a symbolic link or a junction) is skipped, file or folder, because only the lexical check
+    ///     applies there and a followed link could leave the package folder.
+    /// </remarks>
+    public static IReadOnlyList<string> FindFiles(
+        PackageFolder folder,
+        string relativeDirectory,
+        Func<string, bool> accept,
+        int maxDepth,
+        int maxFiles,
+        int maxVisited,
+        out bool truncated,
+        FileAccessReport? report = null)
+    {
+        truncated = false;
+        var start = Relative(folder, relativeDirectory);
+        if (start == null)
+        {
+            return [];
+        }
+
+        var prefix = relativeDirectory.Replace('\\', '/').Trim('/');
+#if NET10_0_OR_GREATER
+        using var scope = OpenScope(folder.Root, report);
+        if (scope == null)
+        {
+            return [];
+        }
+
+        return Walk(
+            (location, limit) => scope.TryList(location, out var listing, out _)
+                ? listing
+                    .Where(entry => entry.Kind is EntryKind.Folder or EntryKind.File or EntryKind.Link)
+                    .Take(limit)
+                    .Select(entry => (entry.Name, entry.Kind == EntryKind.Folder))
+                    .ToList()
+                : [],
+            start,
+            prefix,
+            accept,
+            maxDepth,
+            maxFiles,
+            maxVisited,
+            out truncated);
+#else
+        var directory = System.IO.Path.Join(System.IO.Path.GetFullPath(folder.Root), start);
+        if (!Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+        {
+            return [];
+        }
+
+        return Walk(
+            (location, limit) =>
+            {
+                try
+                {
+                    return new DirectoryInfo(location)
+                        .EnumerateFileSystemInfos()
+                        .Take(limit)
+                        .Where(info => (info.Attributes & FileAttributes.ReparsePoint) == 0)
+                        .Select(info => (info.Name, info is DirectoryInfo))
+                        .ToList();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return [];
+                }
+            },
+            directory,
+            prefix,
+            accept,
+            maxDepth,
+            maxFiles,
+            maxVisited,
+            out truncated);
+#endif
+    }
+
+    /// <summary>
+    ///     Walks a folder tree depth first in ordinal order within the limits of <see cref="FindFiles"/>.
+    /// </summary>
+    /// <param name="list">Lists the entries (name, is folder) of a location, at most the given number of them.</param>
+    /// <param name="start">The location to start at.</param>
+    /// <param name="prefix">The package-relative path of the start.</param>
+    /// <param name="accept">Accepts a file name.</param>
+    /// <param name="maxDepth">The deepest level of sub-folders.</param>
+    /// <param name="maxFiles">The largest number of files.</param>
+    /// <param name="maxVisited">The largest number of entries that are looked at.</param>
+    /// <param name="truncated">Receives true when a limit cut the walk short.</param>
+    /// <returns>The package-relative paths of the matches in ordinal order.</returns>
+    private static List<string> Walk(
+        Func<string, int, IReadOnlyList<(string Name, bool IsFolder)>> list,
+        string start,
+        string prefix,
+        Func<string, bool> accept,
+        int maxDepth,
+        int maxFiles,
+        int maxVisited,
+        out bool truncated)
+    {
+        var found = new List<string>();
+        var visited = 0;
+        var cut = false;
+        var deeper = false;
+        void Descend(string location, string packageRelative, int depth)
+        {
+            // One entry more than the budget shows that the folder is larger than the walk may look at
+            var entries = list(location, maxVisited - visited + 1);
+            foreach (var (name, isFolder) in entries.OrderBy(entry => entry.Name, StringComparer.Ordinal))
+            {
+                if (cut)
+                {
+                    return;
+                }
+
+                if (++visited > maxVisited)
+                {
+                    cut = true;
+                    return;
+                }
+
+                if (isFolder)
+                {
+                    if (depth < maxDepth)
+                    {
+                        Descend(System.IO.Path.Join(location, name), packageRelative + "/" + name, depth + 1);
+                    }
+                    else
+                    {
+                        // A folder below the depth limit is not searched, but its siblings are
+                        deeper = true;
+                    }
+                }
+                else if (accept(name))
+                {
+                    if (found.Count >= maxFiles)
+                    {
+                        cut = true;
+                        return;
+                    }
+
+                    found.Add(packageRelative + "/" + name);
+                }
+            }
+        }
+
+        Descend(start, prefix, 0);
+        truncated = cut || deeper;
+        found.Sort(StringComparer.Ordinal);
+        return found;
+    }
+
+    /// <summary>
     ///     Applies the lexical check against the package folder and gives the normalized path relative to the cache
     ///     folder that the scope is rooted at.
     /// </summary>

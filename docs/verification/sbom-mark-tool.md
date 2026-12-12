@@ -192,6 +192,10 @@ This scenario is tested by `SbomMarkTool_Generate_Folder_WritesBothFormats`.
 which writes the SBOM with the detector provenance, and with `--detector vendor-list`, which exits with 1 and prints
 SBM3024. This scenario is tested by `SbomMarkTool_Generate_Detector_StandardWorksUnknownFails`.
 
+**SbomMarkTool_Generate_NoAssetsFile_DependenciesFromNuspec**: The tool process is run on the fixture package with its
+package folder and without `--assets`; it exits with 0 and the CycloneDX file lists the dependency that the nuspec
+declares. This scenario is tested by `SbomMarkTool_Generate_NoAssetsFile_DependenciesFromNuspec`.
+
 **SbomMarkTool_Generate_ReportAndNoticesFiles_WritesDocuments**: The `generate` command is run with `--report-file` and
 `--notices-file`; both files exist and name the dependency. This scenario is tested by
 `SbomMarkTool_Generate_ReportAndNoticesFiles_WritesDocuments`.

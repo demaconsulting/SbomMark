@@ -169,6 +169,15 @@ operating system the test is skipped. This scenario is tested by
 writes the same two files as a call without the option. This scenario is tested by
 `GenerateCommand_Run_DetectorStandard_SameFilesAsDefault`.
 
+**GenerateCommand_Run_NoAssetsFile_DependenciesFromNuspec**: The fixture package is generated without `--assets`: the
+exit code is 0, the log holds `SBM3034` and no `SBM3001`, and the CycloneDX file lists the dependency that the nuspec
+declares with the provenance `nuspec`. This scenario is tested by
+`GenerateCommand_Run_NoAssetsFile_DependenciesFromNuspec`.
+
+**GenerateCommand_Run_RestoreGraphNamedWithoutAssets_ReportsSbm3001**: `--detector project-assets` without `--assets` is
+reported as `error SBM3001:`, the exit code is 1 and the output folder is not created. This scenario is tested by
+`GenerateCommand_Run_RestoreGraphNamedWithoutAssets_ReportsSbm3001`.
+
 **GenerateCommand_Run_DetectorUnknown_ReportsSbm3024AndWritesNothing**: A detector name that the tool does not have is
 reported as `error SBM3024:`, the exit code is 1 and the output folder is not created. This scenario is tested by
 `GenerateCommand_Run_DetectorUnknown_ReportsSbm3024AndWritesNothing`.

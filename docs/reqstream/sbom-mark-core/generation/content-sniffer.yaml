@@ -20,3 +20,15 @@ sections:
                   does not tell them (decision D22).
                 tests:
                   - ContentSniffer_Sniff_MagicNumbers_ClassifyByContent
+
+              - id: SbomMarkCore-ContentSniffer-StaticLibrary
+                title: >-
+                  The ContentSniffer class shall recognize an !<arch> archive named .lib or .a as a static library: a
+                  file that is neither an executable image nor an archive that can be unpacked, and shall not take
+                  another ar archive for a library.
+                justification: |
+                  Static libraries are what native packages ship (decision D39). They are code that a linker takes into
+                  an image, so they are not unknown payload, but they are no executable images that must be attributed
+                  like an assembly, and a Debian package is an ar archive too.
+                tests:
+                  - ContentSniffer_Sniff_StaticLibraryMagic_IsStaticLibraryNotBinaryImage

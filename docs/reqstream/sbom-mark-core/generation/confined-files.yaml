@@ -31,3 +31,21 @@ sections:
                   - ConfinedFiles_ListFiles_FolderWithFilesAndFolder_ListsFilesInOrdinalOrder
                   - ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports
                   - SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation
+
+              - id: SbomMarkCore-ConfinedFiles-Listing
+                title: >-
+                  The ConfinedFiles class shall list the folders directly inside a folder of a root, and find the files
+                  below a folder of a package folder recursively by a predicate, within a depth and a count limit, in
+                  ordinal order and as package-relative paths, stop the walk itself at the limits (the matches, the
+                  depth and a budget of visited entries) and report that a limit cut it short, skip every link below the
+                  searched folder on netstandard2.0, and give nothing for a path that leaves the root or the package
+                  folder.
+                justification: |
+                  The nuspec detector looks for the version folders of a package and the embedded SBOM detector looks
+                  for SBOM files below _manifest/ (decisions D34 and D40); both paths come from untrusted data, so they
+                  need the same confinement as the reads.
+                tests:
+                  - ConfinedFiles_ListDirectories_VersionFolders_ListedInOrdinalOrder
+                  - ConfinedFiles_FindFiles_RecursiveWithLimits_FindsMatchingFilesInOrder
+                  - ConfinedFiles_FindFiles_HostileTree_StopsAtTheBudget
+                  - ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed

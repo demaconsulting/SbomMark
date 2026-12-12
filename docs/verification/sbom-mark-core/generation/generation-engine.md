@@ -86,3 +86,14 @@ tested by `GenerationSubsystem_BundledProjectWithCustomAssemblyName_Attributed`.
 
 **GenerationSubsystem_CreationInfo_AuthorUrlAndContext**: The creation information is as designed. This scenario is
 tested by `GenerationSubsystem_CreationInfo_AuthorUrlAndContext`.
+
+**NativePackage_PlatformWindows_NuspecDependencyWithEmbeddedSbomAndStaticLibraries**,
+**NativePackage_PlatformArm_StaticArchivesAndLinkerScriptsAreSubjectFiles**,
+**NativePackage_PlatformWindows_BothFormatsAreWritten**,
+**NativePackage_HeadersOnly_EmptyGroupIsUnknownUntilDecorationAsserts**,
+**NativePackage_ExplicitDetectors_RestoreGraphWithoutAssetsFails**, **NativePackage_WithAssetsFile_DefaultSetUnchanged**
+and **NativePackage_StaticLibraryOutsideLib_ReportedUnlessNamedLikeTheProject**: A package without an assets file is
+described from its nuspec with unknown completeness of its dependencies and the information that says so; the restore
+graph named without an assets file is SBM3001; a run with an assets file reports nothing new; a static library under
+`lib/` is a file of the subject, and one elsewhere that nothing names is SBM3016. These scenarios are tested by the
+tests of the same names (see *NuspecDetector Verification* for the fixtures).

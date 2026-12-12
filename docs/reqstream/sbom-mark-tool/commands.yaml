@@ -74,6 +74,17 @@ sections:
             tests:
               - CommandsSubsystem_Generate_Detector_StandardWritesProvenanceUnknownFails
 
+          - id: SbomMarkTool-Commands-GenerateNoAssetsFile
+            title: >-
+              The Commands subsystem shall let the generate command describe a package without an assets file from the
+              dependencies that its nuspec declares.
+            justification: |
+              A package that is packed by hand has no assets file (decisions D33 and D34).
+            children:
+              - SbomMarkTool-GenerateCommand-NoAssetsFile
+            tests:
+              - CommandsSubsystem_Generate_NoAssetsFile_WritesSbomFromNuspec
+
           - id: SbomMarkTool-Commands-GenerateDetectorsUnknown
             title: >-
               The Commands subsystem shall report a detector name that no standard detector has as an error, and shall

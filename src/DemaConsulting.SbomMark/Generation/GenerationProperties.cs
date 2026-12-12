@@ -55,6 +55,9 @@ internal static class GenerationProperties
     /// <summary>The name of the standard detector of the SBOMs that dependency packages carry (decision D32).</summary>
     public const string EmbeddedSbomDetector = "embedded-sbom";
 
+    /// <summary>The name of the standard detector of the dependencies that the nuspec of the package declares (decision D34).</summary>
+    public const string NuspecDetector = "nuspec";
+
     /// <summary>
     ///     The SBOMs that a merged component came from (decision D32): one entry per source, sorted and separated by
     ///     <c>; </c>, each the package URL of the dependency that carried the SBOM, then the format and the creation

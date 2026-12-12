@@ -22,3 +22,8 @@ N/A - standard test environment.
 `#!` file as an executable that is not a binary, a zip as an archive that is not structured, a `.nupkg` zip as an
 archive that is structured, a `CAFEBABE` file named `.class` as not executable, and a Markdown file as not executable
 with the kind documentation. This scenario is tested by `ContentSniffer_Sniff_MagicNumbers_ClassifyByContent`.
+
+**ContentSniffer_Sniff_StaticLibraryMagic_IsStaticLibraryNotBinaryImage**: An `!<arch>` file named `.lib` and one named
+`.A` are static libraries that are binary file types and neither executable nor archive, so `IsBinary` is false; the
+same bytes under `.deb`, and a `.lib` that has only the start of the magic number, are not. This scenario is tested by
+`ContentSniffer_Sniff_StaticLibraryMagic_IsStaticLibraryNotBinaryImage`.

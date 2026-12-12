@@ -624,7 +624,7 @@ public class EmbeddedSbomDetectorTests
 
         // The detector alone has no packages to read: it says so
         Assert.DoesNotContain(ModelOf(embeddedAlone).Components.Values, c => c.Name == "Native.Zlib");
-        Assert.Contains("name both detectors", Assert.Single(embeddedAlone.Diagnostics, d => d.Code == "SBM3025").Message, StringComparison.Ordinal);
+        Assert.Contains("name one of them too", Assert.Single(embeddedAlone.Diagnostics, d => d.Code == "SBM3025").Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -692,5 +692,126 @@ public class EmbeddedSbomDetectorTests
         Assert.Equal(DemaConsulting.SbomMark.Packaging.NupkgEmbedder.CycloneDxPath, EmbeddedSbomDetector.Locations[0].Path);
         Assert.Equal(DemaConsulting.SbomMark.Packaging.NupkgEmbedder.SpdxPath, EmbeddedSbomDetector.Locations[1].Path);
         Assert.Equal("_manifest/spdx_2.2/manifest.spdx.json", EmbeddedSbomDetector.Locations[2].Path);
+    }
+
+    /// <summary>
+    ///     Proves decision D40: an SBOM that sits at another path below <c>_manifest/</c> is found by the globs
+    ///     <c>_manifest/**/*.cdx.json</c> and <c>_manifest/**/*.spdx.json</c> when no standard location holds one, in
+    ///     either format.
+    /// </summary>
+    /// <param name="relativePath">The path of the SBOM in the package.</param>
+    /// <param name="format">The format of the document.</param>
+    [Theory]
+    [InlineData("_manifest/vendor/bom.cdx.json", SbomFormat.CycloneDx)]
+    [InlineData("_manifest/a/b/c/other.spdx.json", SbomFormat.Spdx)]
+    [InlineData("_manifest/UPPER.CDX.JSON", SbomFormat.CycloneDx)]
+    public void EmbeddedSbomDetector_Discovery_OtherPathsBelowManifest_AreFound(string relativePath, SbomFormat format)
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, relativePath, TestSupport.Save(VendorSbom(), format).Bytes);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert
+        Assert.Contains(ModelOf(result).Components.Values, c => c.Name == "Native.Zlib");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030");
+    }
+
+    /// <summary>
+    ///     Proves that the standard locations are preferred to the files that the globs find, whatever their path order,
+    ///     and that a file of another path is not read when a standard one is usable.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Discovery_StandardLocationPreferredToOtherFiles()
+    {
+        // Arrange: a standard SPDX 2.3 and, in an earlier path, a CycloneDX document that is not even valid
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, VendorSbom(), SbomFormat.Spdx);
+        Place(vendorFolder, "_manifest/aaa/first.cdx.json", Encoding.UTF8.GetBytes("not json"));
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert: the standard document was used and the other file was never read
+        Assert.Equal(
+            VendorPurl + " (SPDX 2.3, 2026-01-02T03:04:05Z)",
+            Find(ModelOf(result), "Native.Zlib").Properties["sbommark:sourceSbom"]);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030");
+    }
+
+    /// <summary>
+    ///     Proves that a package with more SBOM files than the discovery reads is searched only up to the limits, a usable
+    ///     document in the first files is still merged, and the cut is reported.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Discovery_TooManyFiles_SearchCutOffAndReported()
+    {
+        // Arrange: a usable SBOM that sorts first, and 40 files that are no SBOMs
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, "_manifest/a/usable.cdx.json", TestSupport.Save(VendorSbom(), SbomFormat.CycloneDx).Bytes);
+        for (var i = 0; i < 40; i++)
+        {
+            Place(vendorFolder, "_manifest/z/f" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture) + ".cdx.json", Encoding.UTF8.GetBytes("not json"));
+        }
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert
+        Assert.Contains(ModelOf(result).Components.Values, c => c.Name == "Native.Zlib");
+        Assert.Contains("cut off", result.Diagnostics.Single(d => d.Code == "SBM3029").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the other files follow in path order and that a file that is not usable is reported and the next one
+    ///     is tried: an unusable standard document, an unusable file of an earlier path, then a usable one.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Discovery_UnusableDocumentsAreReportedAndNextIsTried()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, "_manifest/spdx_2.3/manifest.spdx.json", Encoding.UTF8.GetBytes("{}"));
+        Place(vendorFolder, "_manifest/aaa/first.cdx.json", Encoding.UTF8.GetBytes("not json"));
+        Place(vendorFolder, "_manifest/bbb/second.spdx.json", TestSupport.Save(VendorSbom(), SbomFormat.Spdx).Bytes);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert
+        Assert.Contains(ModelOf(result).Components.Values, c => c.Name == "Native.Zlib");
+        var warnings = result.Diagnostics.Where(d => d.Code == "SBM3029").ToList();
+        Assert.Single(warnings);
+        Assert.Contains("2 occurrence", warnings[0].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a document whose format is not the one that its extension says is not used, and that an SPDX 2.2
+    ///     document that was found by the globs is treated like the one of Microsoft.Sbom.Targets (its build tools are
+    ///     left out by the root's dependencies that the nuspec does not declare).
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Discovery_ContentDecidesTheKind()
+    {
+        // Arrange: a CycloneDX document under an SPDX name, and the Microsoft manifest under a name of its own
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, "_manifest/a/wrong.spdx.json", TestSupport.Save(VendorSbom(), SbomFormat.CycloneDx).Bytes);
+        Place(vendorFolder, "_manifest/b/vendor.spdx.json", FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"));
+
+        // Act
+        var result = Generate(fixture, package, assets);
+        var model = ModelOf(result);
+
+        // Assert
+        Assert.Single(result.Diagnostics, d => d.Code == "SBM3029");
+        Assert.Contains(model.Components.Values, c => c.Name == "zlib");
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "Microsoft.Sbom.Targets");
     }
 }

@@ -70,3 +70,22 @@ names.
 cache that is not classified as local resolves the package, attributes its payload file, reports no SBM3003 or SBM3016
 and exactly one SBM3018. This scenario is tested by
 `SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation`.
+
+**ConfinedFiles_ListDirectories_VersionFolders_ListedInOrdinalOrder**: The version folders of a package are listed in
+ordinal order, a file next to them is not, and a missing folder, a path that leaves the root and a rooted path give
+nothing. This scenario is tested by `ConfinedFiles_ListDirectories_VersionFolders_ListedInOrdinalOrder`.
+
+**ConfinedFiles_FindFiles_RecursiveWithLimits_FindsMatchingFilesInOrder**: The files that a predicate accepts are found
+at every depth below the folder, as package-relative paths in ordinal order; a lower depth limit leaves out the deeper
+file, a count limit cuts the list, a cut is reported as truncated (and an exact fit is not), and a missing folder or a
+path that leaves the package folder gives nothing. This scenario is tested by
+`ConfinedFiles_FindFiles_RecursiveWithLimits_FindsMatchingFilesInOrder`.
+
+**ConfinedFiles_FindFiles_HostileTree_StopsAtTheBudget**: A folder with 300 files and a chain of 20 folders is not
+scanned beyond the visit budget or the depth limit, and the cut is reported. This scenario is tested by
+`ConfinedFiles_FindFiles_HostileTree_StopsAtTheBudget`.
+
+**ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed**: A junction (a symbolic link where junctions do not exist)
+below the searched folder that points outside the package folder is not followed, on every target including `net481`;
+the test is skipped where a link cannot be created, and fails in continuous integration. This scenario is tested by
+`ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed`.

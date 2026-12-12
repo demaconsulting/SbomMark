@@ -34,13 +34,13 @@ internal static class DetectorSelection
     ///     Gets the standard detectors in their order of precedence. Standard detectors need no loading.
     /// </summary>
     /// <returns>New instances of the standard detectors.</returns>
-    public static IReadOnlyList<IDetector> StandardDetectors() => [new AssetsDetector(), new EmbeddedSbomDetector()];
+    public static IReadOnlyList<IDetector> StandardDetectors() => [new AssetsDetector(), new NuspecDetector(), new EmbeddedSbomDetector()];
 
     /// <summary>
     ///     Gets the names of the standard detectors, in their order of precedence.
     /// </summary>
     public static IReadOnlyList<string> StandardNames { get; } =
-        [GenerationProperties.ProjectAssetsDetector, GenerationProperties.EmbeddedSbomDetector];
+        [GenerationProperties.ProjectAssetsDetector, GenerationProperties.NuspecDetector, GenerationProperties.EmbeddedSbomDetector];
 
     /// <summary>
     ///     Gets whether a detector name is valid: it starts with a letter or digit and holds only letters, digits,
@@ -105,7 +105,19 @@ internal static class DetectorSelection
             .ToList();
         if (requested.Count == 0)
         {
-            return [.. standard, .. plugins];
+            // The standard detectors whose evidence exists (decision D34): the restore graph needs an assets file, and
+            // the nuspec detector is the fallback when there is none
+            var hasAssets = options.Assets.Count > 0;
+            if (!hasAssets)
+            {
+                diagnostics.Add("SBM3034", GenerationProperties.ProjectAssetsDetector + ": no assets file was supplied");
+            }
+
+            return
+            [
+                .. standard.Where(d => d is AssetsDetector ? hasAssets : d is not NuspecDetector || !hasAssets),
+                .. plugins,
+            ];
         }
 
         foreach (var name in requested.Where(r => !known.Contains(r)))

@@ -59,6 +59,7 @@ This document covers the verification design for the following software items:
     - **DepsFile** — the reader of a `*.deps.json` file
     - **DetectorSelection** — the choice of the detectors that run, with the plugin adapter
     - **AssetsDetector** — the standard detector of the restore graph
+    - **NuspecDetector** — the standard detector of the dependencies that the nuspec declares
     - **DetectorCombiner** — the combination of the results of plugin detectors
     - **EmbeddedSbomDetector** — the standard detector of the SBOMs that dependency packages carry
     - **EmbeddedSbomMerger** — the merge of such an SBOM beneath its dependency

@@ -110,8 +110,9 @@ leaves out build-time and development-only packages.
 `--conclude-from-declared` copies the declared license of a third-party
 package to its concluded license. `--assembly-name <name>` (repeatable)
 names an output assembly that is not the package id (no
-`SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets` (the restore graph) and
-`embedded-sbom` (the SBOMs of dependency packages); both run by default, and an unknown name is `SBM3024`.
+`SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets`, `nuspec` and `embedded-sbom`
+(package SBOMs); those with evidence run by default, so `nuspec` replaces `project-assets` without
+`--assets`, and an unknown name is `SBM3024`.
 
 **Package folders.** Package files are read only from `--package-folder
 <folder>` (repeatable; MSBuild passes them), `NUGET_PACKAGES` and

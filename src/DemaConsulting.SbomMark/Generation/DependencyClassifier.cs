@@ -109,6 +109,12 @@ internal sealed class DependencyNode
     public bool Direct { get; set; }
 
     /// <summary>
+    ///     Gets or sets the completeness of the dependencies of the node that the evidence that found it supports, or
+    ///     null for complete (a restore graph lists every dependency of a package).
+    /// </summary>
+    public Completeness? DependencyCompleteness { get; set; }
+
+    /// <summary>
     ///     Gets or sets the metadata from the package folder, or null for a project or a missing package.
     /// </summary>
     public PackageMetadata? Metadata { get; set; }

@@ -29,6 +29,12 @@ namespace DemaConsulting.SbomMark.Tests.Generation;
 public class DetectorSelectionTests
 {
     /// <summary>
+    ///     An assets file binding: the evidence that makes the restore graph run by default.
+    /// </summary>
+    private static readonly IReadOnlyList<SbomAssetsBinding> Bound =
+        [new SbomAssetsBinding { Path = "project.assets.json", TargetFrameworks = ["net10.0"] }];
+
+    /// <summary>
     ///     Proves that no selection runs the standard detectors and every plugin, standard detectors first.
     /// </summary>
     [Fact]
@@ -36,13 +42,54 @@ public class DetectorSelectionTests
     {
         // Arrange
         var diagnostics = new DiagnosticList();
-        var options = new SbomGenerationOptions { DetectorPlugins = [new ScriptedDetector("alpha"), new ScriptedDetector("beta")] };
+        var options = new SbomGenerationOptions { Assets = Bound, DetectorPlugins = [new ScriptedDetector("alpha"), new ScriptedDetector("beta")] };
 
         // Act
         var selected = DetectorSelection.Select(options, diagnostics);
 
         // Assert
         Assert.Equal(["project-assets", "embedded-sbom", "alpha", "beta"], selected.Select(d => d.Name));
+        Assert.Empty(diagnostics.ToList());
+    }
+
+    /// <summary>
+    ///     Proves the default set of a run without an assets file (decision D34): the restore graph is skipped with the
+    ///     information SBM3034, the nuspec detector runs in its place, and the embedded SBOMs are read.
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_NoAssetsFile_NuspecReplacesRestoreGraphWithInformation()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+
+        // Act
+        var selected = DetectorSelection.Select(new SbomGenerationOptions(), diagnostics);
+
+        // Assert
+        Assert.Equal(["nuspec", "embedded-sbom"], selected.Select(d => d.Name));
+        var finding = Assert.Single(diagnostics.ToList());
+        Assert.Equal("SBM3034", finding.Code);
+        Assert.Equal(SbomSeverity.Info, finding.Severity);
+        Assert.Contains("project-assets", finding.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the nuspec detector does not run by default next to an assets file, but runs when it is named,
+    ///     and that naming the restore graph without an assets file is not an information (the engine fails it).
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_NuspecNamed_RunsAlsoNextToAssetsFile()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+
+        // Act
+        var named = DetectorSelection.Select(new SbomGenerationOptions { Assets = Bound, Detectors = ["nuspec", "project-assets"] }, diagnostics);
+        var explicitGraph = DetectorSelection.Select(new SbomGenerationOptions { Detectors = ["project-assets"] }, diagnostics);
+
+        // Assert
+        Assert.Equal(["project-assets", "nuspec"], named.Select(d => d.Name));
+        Assert.Equal(["project-assets"], explicitGraph.Select(d => d.Name));
         Assert.Empty(diagnostics.ToList());
     }
 
@@ -85,7 +132,7 @@ public class DetectorSelectionTests
         Assert.Equal("SBM3024", finding.Code);
         Assert.Equal(SbomSeverity.Error, finding.Severity);
         Assert.Contains("nope", finding.Message, StringComparison.Ordinal);
-        Assert.Contains("project-assets, embedded-sbom", finding.Message, StringComparison.Ordinal);
+        Assert.Contains("project-assets, nuspec, embedded-sbom", finding.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -105,7 +152,7 @@ public class DetectorSelectionTests
         var diagnostics = new DiagnosticList();
 
         // Act
-        var selected = DetectorSelection.Select(new SbomGenerationOptions { DetectorPlugins = [new ScriptedDetector(name)] }, diagnostics);
+        var selected = DetectorSelection.Select(new SbomGenerationOptions { Assets = Bound, DetectorPlugins = [new ScriptedDetector(name)] }, diagnostics);
 
         // Assert
         Assert.Equal(["project-assets", "embedded-sbom"], selected.Select(d => d.Name));
@@ -120,7 +167,7 @@ public class DetectorSelectionTests
     {
         // Arrange
         var diagnostics = new DiagnosticList();
-        var options = new SbomGenerationOptions { DetectorPlugins = [new ScriptedDetector("same"), new ScriptedDetector("SAME")] };
+        var options = new SbomGenerationOptions { Assets = Bound, DetectorPlugins = [new ScriptedDetector("same"), new ScriptedDetector("SAME")] };
 
         // Act
         var selected = DetectorSelection.Select(options, diagnostics);
@@ -174,7 +221,7 @@ public class DetectorSelectionTests
     {
         // Arrange
         var diagnostics = new DiagnosticList();
-        var options = new SbomGenerationOptions { DetectorPlugins = [new OneShotNameDetector()] };
+        var options = new SbomGenerationOptions { Assets = Bound, DetectorPlugins = [new OneShotNameDetector()] };
 
         // Act
         var selected = DetectorSelection.Select(options, diagnostics);

@@ -303,7 +303,8 @@ The conversion and writing codes (2xxx):
 
 The generation codes (3xxx):
 
-- **SBM3001** (error) *(PR 5)*: the assets file is missing or is not a supported version (3 or 4), or none is bound.
+- **SBM3001** (error) *(PR 5)*: the assets file is missing or is not a supported version (3 or 4), or none is bound
+  while the restore graph runs, that is, when it is named without an assets file [D34].
 - **SBM3002** (error) *(PR 5)*: an assets file is not bound to a target framework, or the bound target (TFM or RID) is
   not in the file [D20].
 - **SBM3003** (warning) *(PR 5)*: packages were not found in the local package folders; NOASSERTION metadata.
@@ -323,8 +324,8 @@ The generation codes (3xxx):
 - **SBM3014** (warning) *(PR 5)*: the assets graph does not match the packed nuspec: restore is stale or the nuspec is
   hand-written [D20].
 - **SBM3015** (warning) *(PR 5)*: license file texts were not found.
-- **SBM3016** (warning) *(PR 5)*: shipped binaries cannot be attributed to a component (they are recorded under the
-  subject) [D6].
+- **SBM3016** (warning) *(PR 5)*: shipped binaries, and static libraries outside the `lib/` folder of the package,
+  cannot be attributed to a component (they are recorded under the subject) [D6, D39].
 - **SBM3017** (warning) *(PR 5)*: components have no resolvable version and are not written with `0.0.0` [D28].
 - **SBM3018** (information): reduced file-access guarantees were used for package folders on a file system that is not
   classified as local (a network share, FUSE, the overlay file system of a container); one diagnostic per generation
@@ -356,6 +357,10 @@ The generation codes (3xxx):
   format reader (for example an invalid license expression replaced by `NOASSERTION`, SBM1104) [D32].
 - **SBM3033** (info) *(PR 13 review)*: reading such an SBOM reported information, or data that the model has no place
   for (counted by kind) was not merged [D32].
+- **SBM3034** (info) *(PR 14a)*: a standard detector was skipped because the evidence that it reads was not supplied;
+  the restore graph without an assets file, where the `nuspec` detector runs in its place [D34].
+- **SBM3035** (info) *(PR 14a)*: the dependencies of the package come from its nuspec alone, so the completeness of its
+  dependencies is unknown unless a decoration asserts it [D34].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

@@ -74,6 +74,26 @@ public class ConfinedFilesTests
         Assert.Empty(ConfinedFiles.ListFiles(PackageFolder.Of(Path.Join(fixture.Packages, "absent"))));
     }
 
+    /// <summary>
+    ///     Proves that the folders directly inside a folder of a root are listed in ordinal order, that files are not
+    ///     listed, and that a missing folder, a path that escapes the root and a rooted path give nothing.
+    /// </summary>
+    [Fact]
+    public void ConfinedFiles_ListDirectories_VersionFolders_ListedInOrdinalOrder()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Inside", "2.0.0", string.Empty);
+        fixture.AddCachedPackage("Inside", "1.0.0", string.Empty);
+        File.WriteAllText(Path.Join(fixture.Packages, "inside", "stray.txt"), "x");
+
+        // Act / Assert
+        Assert.Equal(["1.0.0", "2.0.0"], ConfinedFiles.ListDirectories(fixture.Packages, "inside"));
+        Assert.Empty(ConfinedFiles.ListDirectories(fixture.Packages, "absent"));
+        Assert.Empty(ConfinedFiles.ListDirectories(fixture.Packages, "../packages"));
+        Assert.Empty(ConfinedFiles.ListDirectories(fixture.Packages, Path.Join(fixture.Root, "packages")));
+    }
+
 #if NET10_0_OR_GREATER
     /// <summary>
     ///     Proves that a symbolic link whose target stays inside the package folder is followed, as before.

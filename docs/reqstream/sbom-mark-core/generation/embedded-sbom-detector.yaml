@@ -34,6 +34,24 @@ sections:
                   - EmbeddedSbomDetector_BuildOnlyDependency_SbomNotRead
                   - EmbeddedSbomDetector_Locations_SbomMarkPathsAreTheEmbeddedOnes
 
+              - id: SbomMarkCore-EmbeddedSbomDetector-Discovery
+                title: >-
+                  The EmbeddedSbomDetector class shall also find the SBOMs of a package with the globs
+                  _manifest/**/*.cdx.json and _manifest/**/*.spdx.json, try them only after the standard locations and
+                  in path order within a depth and a count limit, take the kind of such a document from its content,
+                  report one that is of another format than its extension says, and report a search that a limit cut
+                  short (SBM3029).
+                justification: |
+                  Other tools and hand-made workflows place their SBOMs at other paths below _manifest/ (decision
+                  D40); the standard locations stay preferred, so the result for a package that carries one does not
+                  change.
+                tests:
+                  - EmbeddedSbomDetector_Discovery_OtherPathsBelowManifest_AreFound
+                  - EmbeddedSbomDetector_Discovery_StandardLocationPreferredToOtherFiles
+                  - EmbeddedSbomDetector_Discovery_UnusableDocumentsAreReportedAndNextIsTried
+                  - EmbeddedSbomDetector_Discovery_ContentDecidesTheKind
+                  - EmbeddedSbomDetector_Discovery_TooManyFiles_SearchCutOffAndReported
+
               - id: SbomMarkCore-EmbeddedSbomDetector-Trust
                 title: >-
                   The EmbeddedSbomDetector class shall read an SBOM only from the package folder of a package that the
@@ -52,8 +70,8 @@ sections:
                   The EmbeddedSbomDetector class shall merge an SBOM only when it describes exactly one root that is the
                   dependency (by its NuGet package URL, where any other package URL is a mismatch, else, without a
                   package URL, by name and normalized version; for the SPDX 2.2 of Microsoft.Sbom.Targets also, for a
-                  root without a package URL or with its swid URL, with a placeholder version or the package listed as
-                  its own dependency),
+                  root without a package URL or with its swid URL, with a placeholder version, with the normalized
+                  version of the package or the package listed as its own dependency),
                   when a SHA-512 of the root equals the hash of the restored package, and when every file hash of the
                   SBOM agrees with the file of the package folder that exists; any other SBOM shall be the warning
                   SBM3030.
@@ -66,6 +84,7 @@ sections:
                   - EmbeddedSbomDetector_RootOfAnotherPackage_WarnsSbm3030AndFallsBack
                   - EmbeddedSbomDetector_Hashes_MismatchWarnsSbm3030AndMatchOrMissingMerges
                   - EmbeddedSbomDetector_MicrosoftSpdx_RootIdentity_NameAndPlaceholderOrOwnListing
+                  - NativePackage_SwidRoot_RealVersionIsAcceptedOtherVersionIsNot
                   - EmbeddedSbomDetector_MicrosoftSpdx_RootWithNuGetPurl_MustMatchThePackage
                   - EmbeddedSbomDetector_SbomMarkRoot_PurlIsTheIdentity
                   - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut
@@ -98,7 +117,8 @@ sections:
                 title: >-
                   The EmbeddedSbomDetector class shall run by default and change nothing for a dependency without an
                   embedded SBOM, shall not run when the detectors are named without it, and shall warn (SBM3025) when it
-                  is named without the restore-graph detector, whose packages it reads.
+                  is named without a detector that finds the dependencies (the restore graph or the nuspec detector),
+                  whose packages it reads.
                 justification: |
                   Decision D31 runs the standard detectors whose evidence exists by default, so a project whose
                   dependencies carry no SBOM keeps its output; naming detectors must be exact.

@@ -8,6 +8,7 @@ package SbomMarkCore_GenerationEngine {
     private import SbomMarkCore_DetectorSelection::*;
     private import SbomMarkCore_EmbeddedSbomDetector::*;
     private import SbomMarkCore_LicenseResolver::*;
+    private import SbomMarkCore_NuspecDetector::*;
     private import SbomMarkCore_PackageFolderTrust::*;
     private import SbomMarkCore_PackageMetadataResolver::*;
     private import SbomMarkCore_PackageUrl::*;
@@ -21,7 +22,7 @@ package SbomMarkCore_GenerationEngine {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/GenerationEngine.cs", "src/DemaConsulting.SbomMark/Generation/GenerationProperties.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationEngineTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationEngineTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/NativePackageTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/generation-engine.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/generation-engine.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/generation-engine.yaml");
@@ -32,6 +33,7 @@ package SbomMarkCore_GenerationEngine {
     dependency GenerationEngine to PayloadReader;
     dependency GenerationEngine to DetectorSelection;
     dependency GenerationEngine to AssetsDetector;
+    dependency GenerationEngine to NuspecDetector;
     dependency GenerationEngine to EmbeddedSbomDetector;
     dependency GenerationEngine to DetectorCombiner;
     dependency GenerationEngine to PackageMetadataResolver;

@@ -64,7 +64,9 @@ The framework is compared in its short form, so `.NETCoreApp,Version=v8.0` and `
 packaged project references directly for a framework (an empty list when the file has no information).
 
 **NormalizeFramework**: Converts a long target framework name to its short folder form (`netstandard2.0`, `net48`,
-`net8.0`, `netcoreapp3.1`), and lowercases a name that is already short.
+`net8.0`, `netcoreapp3.1`), and lowercases a name that is already short. The native framework has one name
+(decision D39): `native`, `native0.0` (a nuspec group) and `native,Version=v0.0` (an assets target) all become `native`,
+and a name that only starts with `native` (`natively`) is not changed.
 
 **NuGetVersion.TryParse, Normalize, CompareTo and Satisfies**: Parse a version (false for text that is not a version),
 render the normalized form (text that is not a version is returned trimmed), compare in NuGet's precedence order (a

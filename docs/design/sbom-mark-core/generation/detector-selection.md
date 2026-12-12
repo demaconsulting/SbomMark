@@ -16,7 +16,7 @@ contract: `IDetector.cs` (the interface that the standard detectors and the plug
 #### Data Model
 
 **DetectorSelection**: `static class`, stateless and thread-safe. `StandardNames` holds the names of the standard
-detectors in order of precedence: `project-assets`, then `embedded-sbom`.
+detectors in order of precedence: `project-assets`, `nuspec`, then `embedded-sbom`.
 
 **IDetector**: `internal interface` with `string Name` and `void Detect(DetectionState state)`. A detector reads one
 kind of evidence and records the result in the state. **IPostClassificationDetector** is an `IDetector` that the engine
@@ -26,9 +26,9 @@ D32): it merges into `DetectionState.Model` through `NodeComponents` (the compon
 
 **DetectionState**: `sealed class`, one per run, not thread-safe: the options, the `DiagnosticList`, the
 `FileAccessReport`, the restore graph (`SortedDictionary<string, DependencyNode>`), the names of the own assemblies, the
-identity of the subject (id, version and package URL), the first assets file that was read, the list of the
-detections of the plugins in the order in which the detectors ran and, for the detectors that run after the
-classification, the model, the components of the nodes and the operation that adds an edge once.
+identity of the subject (id, version and package URL), the first assets file that was read, the nuspec of the subject,
+the list of the detections of the plugins in the order in which the detectors ran and, for the detectors that run after
+the classification, the model, the components of the nodes and the operation that adds an edge once.
 
 **PluginDetector**: `sealed class` over one `ISbomDetector` and the name that the selection validated. The name of a
 plugin is read once, in `Select`: the adapter keeps that value and never calls the foreign getter again, so a getter
@@ -42,7 +42,9 @@ that throws or changes on the second access can neither change the provenance na
 - *Returns*: `IReadOnlyList<IDetector>` — the standard detectors that are selected, then the selected plugins in the
   order of `DetectorPlugins`.
 
-With no names (empty entries are ignored), the standard detectors and every plugin run. With names, only the named
+With no names (empty entries are ignored), the standard detectors whose evidence exists and every plugin run (decision
+D34): `project-assets` when an assets file is bound, `nuspec` when none is (and the information SBM3034 says that the
+restore graph was skipped), and `embedded-sbom`. With names, only the named
 detectors run; names are compared ignoring letter case and repeats count once. A name that no detector has gives SBM3024
 and names the standard detectors. A plugin is refused with SBM3024 when it is null, when its name is not valid (see
 `IsValidName`), or when its name is used twice or is the name of a standard detector; a plugin whose `Name` throws is
@@ -58,14 +60,15 @@ errors that were collected. A null result is an empty detection.
 
 #### Error Handling
 
-All findings are diagnostics: SBM3024 and SBM3026 are errors that the engine throws with the other input errors, and
-SBM3025 is a warning. Catching every exception of a plugin is deliberate: a plugin is foreign code, and what it throws
-is a detector failure of the run, not an internal error.
+All findings are diagnostics: SBM3024 and SBM3026 are errors that the engine throws with the other input errors, SBM3025
+is a warning and SBM3034 is information. Catching every exception of a plugin is deliberate: a plugin is foreign code,
+and what it throws is a detector failure of the run, not an internal error.
 
 #### Dependencies
 
-- **DiagnosticList** (Api) — receives SBM3024, SBM3025 and SBM3026.
-- **AssetsDetector** and **EmbeddedSbomDetector** — the standard detectors that the selection creates.
+- **DiagnosticList** (Api) — receives SBM3024, SBM3025, SBM3026 and SBM3034.
+- **AssetsDetector**, **NuspecDetector** and **EmbeddedSbomDetector** — the standard detectors that the selection
+  creates.
 - **SbomGenerationOptions**, **ISbomDetector**, **SbomDetectionContext** and **SbomDetection** (Api) — the inputs and
   the plugin contract.
 

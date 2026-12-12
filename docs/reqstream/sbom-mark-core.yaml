@@ -677,6 +677,20 @@ sections:
         tests:
           - SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
           - SbomMarkCore_Generate_DetectorProvenance_WrittenInBothFormats
+      - id: SbomMarkCore-System-NativePackages
+        title: >-
+          The library shall describe a package that was packed by hand and has no assets file from the dependencies
+          that its nuspec declares, with the SBOMs that those dependencies carry, and shall not claim more about the
+          dependencies than that evidence supports.
+        tags: [system]
+        justification: |
+          Native library and firmware packages have no restore, and their dependencies are declared in a nuspec; the
+          SBOM must still list them, with what they carry, and say what is not known (decisions D33, D34, D39 and
+          D40).
+        children:
+          - SbomMarkCore-Generation-NativePackages
+        tests:
+          - SbomMarkCore_Generate_NativePackageWithoutAssets_NuspecDependencyMerged
       - id: SbomMarkCore-System-EmbeddedSboms
         title: >-
           The library shall merge the SBOM that a dependency package carries in its _manifest/ folder into the generated

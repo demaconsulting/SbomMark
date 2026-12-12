@@ -147,11 +147,11 @@ Units (each with its own unit design document):
   `Uuid5` helper) and ModelOrdering.
 - **Formats**: FormatDetector, FormatRegistry, CycloneDxWriter, CycloneDxReader, SpdxWriter, SpdxReader, JsonOutput,
   CycloneDxJsonModel, SpdxJsonModel and FormatShared.
-- **Generation**: PayloadReader, ContentSniffer, AssetsFile (planned as AssetsFileReader; with its helper
-  NuGetVersion), PackageMetadataResolver (with its helper NuspecInfo), ConfinedFiles (with FileAccessReport),
-  PackageFolderTrust, LicenseResolver, DependencyClassifier, GenerationEngine (with GenerationProperties), FolderEngine,
-  DepsFile, DetectorSelection (with IDetector, DetectionState and PluginDetector), AssetsDetector, DetectorCombiner,
-  EmbeddedSbomDetector and EmbeddedSbomMerger.
+- **Generation**: PayloadReader, ContentSniffer, AssetsFile (planned as AssetsFileReader; with its helper NuGetVersion),
+  PackageMetadataResolver (with its helper NuspecInfo), ConfinedFiles (with FileAccessReport), PackageFolderTrust,
+  LicenseResolver, DependencyClassifier, GenerationEngine (with GenerationProperties), FolderEngine, DepsFile,
+  DetectorSelection (with IDetector, DetectionState and PluginDetector), AssetsDetector, NuspecDetector,
+  DetectorCombiner, EmbeddedSbomDetector and EmbeddedSbomMerger.
 - **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData and YamlNodes) and DecorationEngine
   (with DecorationGlob).
 - **Packaging**: NupkgEmbedder, NupkgVerifier and NupkgExtractor.

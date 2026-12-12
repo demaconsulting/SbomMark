@@ -120,11 +120,15 @@ internal sealed class GenerationEngine
     {
         var kind = ParseKind(_options.SubjectKind);
         var detectors = DetectorSelection.Select(_options, _diagnostics);
-        var timestamp = ValidateInputs(detectors.Any(d => d is AssetsDetector));
-        if (detectors.Any(d => d is EmbeddedSbomDetector) && !detectors.Any(d => d is AssetsDetector))
+        var restoreGraph = detectors.Any(d => d is AssetsDetector);
+        var timestamp = ValidateInputs(restoreGraph);
+
+        // The SBOMs of the packages are read for the packages that a detector of the dependencies found
+        if (detectors.Any(d => d is EmbeddedSbomDetector) && !detectors.Any(d => d is AssetsDetector or NuspecDetector))
         {
             _diagnostics.Add("SBM3025", GenerationProperties.EmbeddedSbomDetector + ": it reads the SBOMs of the packages that " +
-                                        GenerationProperties.ProjectAssetsDetector + " finds, so name both detectors");
+                                        GenerationProperties.ProjectAssetsDetector + " or " + GenerationProperties.NuspecDetector +
+                                        " finds, so name one of them too");
         }
 
         ThrowIfErrors();
@@ -141,7 +145,7 @@ internal sealed class GenerationEngine
         ThrowIfErrors();
         var assets = state.FirstAssets;
         var declaredIds = new HashSet<string>(nuspec.Dependencies.Select(d => d.Id), StringComparer.OrdinalIgnoreCase);
-        var unmatched = CrossCheckNuspec(nuspec);
+        var unmatched = CrossCheckNuspec(nuspec, restoreGraph);
         DependencyClassifier.Classify(
             _nodes,
             _payload,
@@ -155,7 +159,7 @@ internal sealed class GenerationEngine
             _access);
 
         // Subject, creation information, components and relationships
-        _subject = CreateSubject(nuspec, kind, assets);
+        _subject = CreateSubject(nuspec, kind, assets, restoreGraph);
         _model.Components[_subject.Key] = _subject;
         _model.DescribedKeys.Add(_subject.Key);
         CreateCreationInfo(nuspec, timestamp);
@@ -254,7 +258,10 @@ internal sealed class GenerationEngine
             _ownNames,
             nuspec.Id,
             NuGetVersion.Normalize(nuspec.Version),
-            SubjectPackageUrl(nuspec).ToString());
+            SubjectPackageUrl(nuspec).ToString())
+        {
+            Nuspec = nuspec,
+        };
         foreach (var detector in detectors)
         {
             detector.Detect(state);
@@ -433,11 +440,16 @@ internal sealed class GenerationEngine
     }
 
     /// <summary>
-    ///     Compares the nuspec dependencies with the restore graph (SBM3014).
+    ///     Compares the nuspec dependencies with the dependencies that the detectors found (SBM3014).
     /// </summary>
     /// <param name="nuspec">The nuspec of the package.</param>
+    /// <param name="restoreGraph">
+    ///     True when the restore graph ran: only then does a dependency that the graph does not satisfy mean a stale
+    ///     restore or a handwritten nuspec (SBM3014); without a graph the <c>nuspec</c> detector reports what it did not
+    ///     find (SBM3003).
+    /// </param>
     /// <returns>The nuspec dependencies that no direct dependency of the graph satisfies.</returns>
-    private List<NuspecDependency> CrossCheckNuspec(NuspecInfo nuspec)
+    private List<NuspecDependency> CrossCheckNuspec(NuspecInfo nuspec, bool restoreGraph)
     {
         var unmatched = new List<NuspecDependency>();
         foreach (var dependency in nuspec.Dependencies)
@@ -454,7 +466,10 @@ internal sealed class GenerationEngine
                     unmatched.Add(dependency);
                 }
 
-                _diagnostics.Add("SBM3014", dependency.Id);
+                if (restoreGraph)
+                {
+                    _diagnostics.Add("SBM3014", dependency.Id);
+                }
             }
         }
 
@@ -467,8 +482,9 @@ internal sealed class GenerationEngine
     /// <param name="nuspec">The nuspec of the package.</param>
     /// <param name="kind">The subject kind.</param>
     /// <param name="assets">The first assets file, for the project name.</param>
+    /// <param name="restoreGraph">True when the restore graph ran; without it the dependencies of the subject are unknown.</param>
     /// <returns>The subject.</returns>
-    private Component CreateSubject(NuspecInfo nuspec, ComponentKind kind, AssetsFile? assets)
+    private Component CreateSubject(NuspecInfo nuspec, ComponentKind kind, AssetsFile? assets, bool restoreGraph)
     {
         var version = NuGetVersion.Normalize(nuspec.Version);
         var purl = SubjectPackageUrl(nuspec);
@@ -495,7 +511,7 @@ internal sealed class GenerationEngine
             Homepage = nuspec.ProjectUrl,
             SourceRepository = nuspec.RepositoryUrl,
             FileName = Path.GetFileName(_options.PackagePath!),
-            DependencyCompleteness = Completeness.Complete,
+            DependencyCompleteness = restoreGraph ? Completeness.Complete : Completeness.Unknown,
             ContentCompleteness = Completeness.Complete,
         };
         if (supplierName != null)
@@ -563,7 +579,7 @@ internal sealed class GenerationEngine
     private Component CreateComponent(DependencyNode node)
     {
         var component = node.IsProject ? CreateProjectComponent(node) : CreatePackageComponent(node);
-        component.DependencyCompleteness = Completeness.Complete;
+        component.DependencyCompleteness = node.DependencyCompleteness ?? Completeness.Complete;
         if (node.Frameworks.Count > 0)
         {
             component.Properties[GenerationProperties.TargetFrameworks] = string.Join(",", node.Frameworks);
@@ -885,15 +901,24 @@ internal sealed class GenerationEngine
 
     /// <summary>
     ///     Maps every binary of the payload to a component (decision D6): the dependency that contains it, or the
-    ///     subject when it is an assembly of the packaged project; any other binary is reported (SBM3016).
+    ///     subject when it is an assembly of the packaged project; any other binary is reported (SBM3016). A static
+    ///     library (decision D39) belongs to the subject like any payload file when it lies in the <c>lib/</c> folder of
+    ///     the package, where the packaged project keeps what it builds; one elsewhere is reported like a binary unless
+    ///     it is named like an assembly of the project.
     /// </summary>
     private void AttributeBinaries()
     {
         var claimed = new HashSet<string>(
             _nodes.Values.Where(n => n.Included).SelectMany(n => n.Files),
             StringComparer.OrdinalIgnoreCase);
-        foreach (var path in _payload.Entries.Where(e => e.Content.IsBinary && !claimed.Contains(e.Path)).Select(e => e.Path))
+        foreach (var entry in _payload.Entries.Where(e => (e.Content.IsBinary || e.Content.StaticLibrary) && !claimed.Contains(e.Path)))
         {
+            var path = entry.Path;
+            if (entry.Content.StaticLibrary && path.StartsWith("lib/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             var stem = Path.GetFileNameWithoutExtension(path);
             if (stem.EndsWith(".resources", StringComparison.OrdinalIgnoreCase))
             {

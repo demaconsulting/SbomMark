@@ -39,7 +39,8 @@ For each detection, in order, each component is handled as follows:
 3. **Existing component** (from the restore graph or from an earlier detector): the data that the model has wins. A gap
    (a version, supplier, description, home page or declared license that is missing) is filled from the detector. A
    value that is present in both and differs is reported as the information SBM3027, naming both values (the version
-   too: the key collapses equivalent NuGet spellings, so another spelling is a differing value); nothing is overwritten.
+   too: the key collapses equivalent NuGet spellings, so another spelling is a differing value; a supplier is never a
+   conflict fact, decision D40); nothing is overwritten.
    The detector is added to `sbommark:detector`, whose value is the sorted names separated by commas.
 
 After the components of every detection are in the model (so that an edge can name a component that a later detector

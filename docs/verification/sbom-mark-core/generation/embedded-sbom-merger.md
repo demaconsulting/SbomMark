@@ -48,6 +48,10 @@ for the document of Microsoft.Sbom.Targets. These scenarios are tested by the te
 **EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst**: Rule c, for the restore graph and for two SBOMs. These
 scenarios are tested by the tests of the same names.
 
+**EmbeddedSbomMerger_Merge_DifferentSupplier_IsNoConflictAndGapIsFilled**: A supplier that differs from the one of the
+model is neither reported nor recorded (decision D40), and a missing supplier is filled. This scenario is tested by the
+test of the same name.
+
 **EmbeddedSbomMerger_Merge_Identity_UnifiesByCanonicalPurlAndNameVersion** and
 **EmbeddedSbomMerger_IdentityOf_Components_FollowTheRule**: Two spellings of a package URL, a component without a
 package URL and an invalid one. These scenarios are tested by the tests of the same names.

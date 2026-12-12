@@ -109,6 +109,24 @@ tests of the same names.
 default, the explicit restore graph and the embedded detector alone; the property names and values in CycloneDX and the
 comment lines in SPDX; the bytes of two runs. These scenarios are tested by the tests of the same names.
 
+**EmbeddedSbomDetector_Discovery_OtherPathsBelowManifest_AreFound**,
+**EmbeddedSbomDetector_Discovery_StandardLocationPreferredToOtherFiles**,
+**EmbeddedSbomDetector_Discovery_UnusableDocumentsAreReportedAndNextIsTried** and
+**EmbeddedSbomDetector_Discovery_ContentDecidesTheKind**: An SBOM at another path below `_manifest/` is found in either
+format, also with an upper-case extension; a standard location is preferred and a file before it in path order is not
+even read; an unusable standard document and an unusable file are reported (one SBM3029 for the two) and the next file
+is used; a document of another format than its extension says is SBM3029, and an SPDX 2.2 document under a name of its
+own is read like the one of Microsoft.Sbom.Targets. These scenarios are tested by the tests of the same names.
+
+**EmbeddedSbomDetector_Discovery_TooManyFiles_SearchCutOffAndReported**: A package with 40 other files below
+`_manifest/` is searched only up to the limits, a usable document among the first files is still merged, and one SBM3029
+says that the search was cut off. This scenario is tested by the test of the same name.
+
+**NativePackage_SwidRoot_RealVersionIsAcceptedOtherVersionIsNot**: The SPDX 2.2 document of a package whose root has a
+swid package URL is merged when the version of the root is the real version of the package (also in another letter case)
+or a placeholder, and is SBM3030 when it is another version (decision D39). This scenario is tested by the test of the
+same name.
+
 **SbomMarkCore_Generate_EmbeddedSbom_MergedIntoBothFormats**: The system view: the SPDX SBOM of the vendor is merged and
 the bundled component is in both written formats and the build tool in neither. This scenario is tested by the test of
 the same name.
