@@ -83,6 +83,7 @@ sections:
                 tests:
                   - NupkgVerifier_ReadEmbedded_Package_ReturnsCycloneDx
                   - NupkgVerifier_ReadEmbedded_ForeignManifestOnly_ReturnsThatSbom
+                  - NupkgVerifier_ReadEmbedded_ForeignGlobs_FindsCycloneDxInSubfolder
 
               - id: SbomMarkCore-NupkgVerifier-NoSbom
                 title: >-

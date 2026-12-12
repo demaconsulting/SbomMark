@@ -120,6 +120,26 @@ public class CheckCommandTests
     }
 
     /// <summary>
+    ///     Proves that a package whose only CycloneDX SBOM is a foreign file below a vendor folder, next to a foreign
+    ///     SPDX file that sorts first, is still found by the globs of the embedded SBOMs and checked.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_ForeignCycloneDxInSubfolder_FoundByGlob()
+    {
+        // Arrange
+        using var fixtures = new CheckFixtures();
+        var package = fixtures.WriteForeignSbomPackage();
+
+        // Act
+        var (exitCode, output, error) = Run("check", package, "--profile", "ntia-2021");
+
+        // Assert: the CycloneDX file was loaded and checked, not reported as missing
+        Assert.Equal(0, exitCode);
+        Assert.Contains("No findings.", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM6001", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that <c>--fail-on error</c> lets warnings pass, and that an error finding still fails.
     /// </summary>
     [Fact]

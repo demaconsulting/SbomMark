@@ -81,6 +81,7 @@ sections:
                   - CheckCommand_Run_FailOnError_WarningsPassErrorsFail
                   - CheckCommand_Run_DeficientSbom_PrintsFindingsWithClausesAndExitsOne
                   - CheckCommand_Run_EmbeddedSbomWithoutSubjectHash_NoSbm7208ForPackageOnly
+                  - CheckCommand_Run_ForeignCycloneDxInSubfolder_FoundByGlob
 
               - id: SbomMarkTool-CheckCommand-InvalidInput
                 title: >-

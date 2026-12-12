@@ -140,6 +140,26 @@ internal sealed class CheckFixtures : IDisposable
     }
 
     /// <summary>
+    ///     Writes a package that embeds only foreign SBOMs, below a vendor folder: an SPDX file that sorts first and
+    ///     the conformant CycloneDX sample.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The full path.</returns>
+    public string WriteForeignSbomPackage(string name = "foreign.1.0.0.nupkg")
+    {
+        var path = Path.Join(Directory, name);
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        using (var spdx = new StreamWriter(archive.CreateEntry("_manifest/a-vendor/first.spdx.json").Open(), new UTF8Encoding(false)))
+        {
+            spdx.Write("{ \"spdxVersion\": \"SPDX-2.3\" }");
+        }
+
+        using var cdx = new StreamWriter(archive.CreateEntry("_manifest/vendor/deep/bom.cdx.json").Open(), new UTF8Encoding(false));
+        cdx.Write(GoodCycloneDx("MIT"));
+        return path;
+    }
+
+    /// <summary>
     ///     Writes a package that embeds only an SPDX SBOM.
     /// </summary>
     /// <param name="name">The file name.</param>
