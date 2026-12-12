@@ -68,6 +68,11 @@ internal sealed record AssetsTargetEntry(
 internal sealed class AssetsFile
 {
     /// <summary>
+    ///     The largest assets file that is read, in bytes (the file of a very large solution is some tens of MiB).
+    /// </summary>
+    internal const long MaxBytes = 128L * 1024 * 1024;
+
+    /// <summary>
     ///     The targets, by raw key (<c>net10.0</c> or <c>net10.0/win-x64</c>).
     /// </summary>
     private readonly Dictionary<string, List<AssetsTargetEntry>> _targets = new(StringComparer.OrdinalIgnoreCase);
@@ -107,18 +112,47 @@ internal sealed class AssetsFile
     /// </summary>
     /// <param name="path">The path of the file.</param>
     /// <param name="diagnostics">The diagnostics that receive SBM3001.</param>
-    /// <returns>The parsed file, or null when it is missing, not JSON or of an unsupported version.</returns>
-    public static AssetsFile? Read(string path, DiagnosticList diagnostics)
+    /// <param name="maxBytes">The largest accepted file size, in bytes.</param>
+    /// <returns>
+    ///     The parsed file, or null when it is missing, cannot be read, is larger than <paramref name="maxBytes"/>, is
+    ///     not JSON or is of an unsupported version.
+    /// </returns>
+    /// <remarks>
+    ///     The path is chosen by the caller, so the read is bounded: the opened stream is read for at most one byte
+    ///     more than the limit (a size that was looked at before opening could change), and an input or output failure
+    ///     is reported as SBM3001 and never escapes.
+    /// </remarks>
+    public static AssetsFile? Read(string path, DiagnosticList diagnostics, long maxBytes = MaxBytes)
     {
-        if (!File.Exists(path))
+        byte[]? bytes;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            bytes = BoundedReader.ReadBytes(stream, maxBytes);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
             diagnostics.Add("SBM3001", path + " (not found)");
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            diagnostics.Add("SBM3001", path + " (cannot be read: " + ex.Message + ")");
+            return null;
+        }
+
+        if (bytes == null)
+        {
+            var limit = maxBytes >= 1024 * 1024
+                ? (maxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB"
+                : maxBytes.ToString(CultureInfo.InvariantCulture) + " bytes";
+            diagnostics.Add("SBM3001", path + " (larger than " + limit + ")");
             return null;
         }
 
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+            using var document = JsonDocument.Parse(bytes);
             var root = document.RootElement;
             var version = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var versionElement) &&
                           versionElement.ValueKind == JsonValueKind.Number && versionElement.TryGetInt32(out var number)

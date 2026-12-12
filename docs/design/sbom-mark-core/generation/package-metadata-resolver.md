@@ -64,7 +64,10 @@ and any path that is not strictly inside the folder after normalization.
 directly in the package folder), trimmed, or null when there is none, it is empty or it is refused [D25].
 
 **NuspecInfo.Parse**: Parses a nuspec namespace-agnostically (nuspec files exist in several schema versions) with DTD
-processing prohibited and no external resolver.
+processing prohibited and no external resolver. The nuspec of a package cache is untrusted data, so at most 4 MiB
+(`NuspecInfo.MaxBytes`) are read from the stream, one byte more than the limit, and a larger nuspec is an
+`XmlException` like a malformed one (decision D46). The `.nupkg.metadata` is bounded the same way (a larger file has
+no source), and so are the license and notice texts (see *PayloadReader Design*).
 
 #### Error Handling
 

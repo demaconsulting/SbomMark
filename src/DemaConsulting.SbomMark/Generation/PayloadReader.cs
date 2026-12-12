@@ -136,13 +136,24 @@ internal static class PayloadReader
     }
 
     /// <summary>
+    ///     The largest text file (license or notice) that is read, in bytes.
+    /// </summary>
+    internal const long MaxTextBytes = 4L * 1024 * 1024;
+
+    /// <summary>
     ///     Reads a text stream as UTF-8 (a byte order mark is honored) and normalizes the line endings to LF.
     /// </summary>
     /// <param name="stream">The stream.</param>
-    /// <returns>The text with LF line endings.</returns>
-    internal static string ReadText(Stream stream)
+    /// <returns>The text with LF line endings, or null when the stream holds more than <see cref="MaxTextBytes"/> bytes.</returns>
+    internal static string? ReadText(Stream stream)
     {
-        using var reader = new StreamReader(stream, new UTF8Encoding(false), true);
+        var bytes = BoundedReader.ReadBytes(stream, MaxTextBytes);
+        if (bytes == null)
+        {
+            return null;
+        }
+
+        using var reader = new StreamReader(new MemoryStream(bytes, false), new UTF8Encoding(false), true);
         return reader.ReadToEnd().Replace("\r\n", "\n").Replace('\r', '\n');
     }
 

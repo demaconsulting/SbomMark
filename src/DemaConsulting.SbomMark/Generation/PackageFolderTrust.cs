@@ -32,7 +32,11 @@ namespace DemaConsulting.SbomMark.Generation;
 ///         caller passes (MSBuild gives <c>NuGetPackageFolders</c>, which holds the global packages folder and the
 ///         configured fallback folders), the <c>NUGET_PACKAGES</c> environment variable, and the default global packages
 ///         folder of the user (<c>~/.nuget/packages</c>). A folder of the assets file is used only when it is the same
-///         folder as a trusted one, unless the caller opts in to trust the assets file (SBM3021 otherwise).
+///         folder of the user (<c>~/.nuget/packages</c>). A folder of the assets file is used only when it is the same
+///         folder as a trusted one (compared by its physical identity: a link, a junction, a short name or an alias
+///         such as <c>/var</c> and <c>/private/var</c> is the same folder as its target; <c>netstandard2.0</c> cannot
+///         resolve links and compares the full path with the long spelling), unless the caller opts in to trust the
+///         assets file (SBM3021 otherwise).
 ///     </para>
 ///     <para>
 ///         Stateless and thread-safe.
@@ -137,10 +141,10 @@ internal static class PackageFolderTrust
             : null;
 
     /// <summary>
-    ///     Normalizes a folder to a full path without a trailing separator.
+    ///     Normalizes a folder to its canonical full path without a trailing separator (see <see cref="PathIdentity"/>).
     /// </summary>
     /// <param name="folder">The folder, or null.</param>
-    /// <returns>The full path, or null when the folder is empty or not a valid path.</returns>
+    /// <returns>The canonical full path, or null when the folder is empty or not a valid path.</returns>
     private static string? Normalize(string? folder)
     {
         if (folder is null || folder.Trim().Length == 0)
@@ -152,7 +156,12 @@ internal static class PackageFolderTrust
         {
             var full = Path.GetFullPath(folder.Trim());
             var root = Path.GetPathRoot(full) ?? string.Empty;
-            return full.Length > root.Length ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : full;
+            var lexical = full.Length > root.Length ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : full;
+
+            // The physical identity, so that an alias of a folder (a link, a junction, a short name, /var and
+            // /private/var) is the same folder as the folder itself; a path whose identity cannot be established is
+            // compared as text, which can refuse a folder but never trusts another one
+            return PathIdentity.Canonicalize(lexical) ?? lexical;
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {

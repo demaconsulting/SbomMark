@@ -47,7 +47,9 @@ original attribution texts are written again while the notice text is still thei
 download location or home page that the model lacks, and `licenseInfoFromFiles` is written only for a package whose
 files are analyzed), the document gets its members and the creators that are no tool or
 actor, a relationship keeps its source type while `SpdxRelationshipTypes.Describes` says that the type still maps onto
-the kind and scope of the edge, and the residual relationships are written with the SPDXIDs of the model; one whose
+the kind and scope of the edge and, for a runtime dependency, it is not a link type and the target has no linkage (the
+`sbommark:linkage` of the target is the single source of the link type, decision D46), and the residual relationships
+are written with the SPDXIDs of the model; one whose
 element is gone is dropped (SBM2016). The SPDX 2.2 members that SPDX 2.3 still has are kept as they are.
 
 ##### Document and creation information
@@ -160,7 +162,11 @@ Each item names the model data and the SPDX 2.3 relationship that is written:
 - Contains, to a file: `{container} CONTAINS {file}`, only from a package with `filesAnalyzed: true` and for a written
   file.
 - Depends-on `Runtime` (or no scope): `{A} DEPENDS_ON {B}`; `{A} STATIC_LINK {B}` or `{A} DYNAMIC_LINK {B}` when the
-  component B has the property `sbommark:linkage` with the value `static` or `dynamic` (decisions D36 and D39).
+  component B has the property `sbommark:linkage` with the value `static` or `dynamic` (decisions D36 and D39). The
+  property as it is when the document is written decides, so a decoration (applied after a load, the last one wins)
+  always outranks a link type that the loaded document carried: `linkage: none` writes `DEPENDS_ON` where `STATIC_LINK`
+  was loaded, and `linkage: static` writes `STATIC_LINK` where `DYNAMIC_LINK` or `RUNTIME_DEPENDENCY_OF` was loaded
+  (decision D46). A loaded type of another kind is kept while the target has no linkage.
 - Depends-on `Development`: `{B} DEV_DEPENDENCY_OF {A}` [D6].
 - Depends-on `Build`: `{B} BUILD_TOOL_OF {A}` [D6].
 - Dependency completeness `Complete` and no depends-on: `{A} DEPENDS_ON NONE` (known-empty) [D20].

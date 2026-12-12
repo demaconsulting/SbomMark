@@ -47,6 +47,11 @@ internal sealed record NuspecDependencyGroup(string? TargetFramework, IReadOnlyL
 internal sealed class NuspecInfo
 {
     /// <summary>
+    ///     The largest nuspec that is parsed, in bytes.
+    /// </summary>
+    internal const long MaxBytes = 4L * 1024 * 1024;
+
+    /// <summary>
     ///     Gets the package id, or an empty string when the nuspec has none.
     /// </summary>
     public string Id { get; private set; } = string.Empty;
@@ -117,11 +122,14 @@ internal sealed class NuspecInfo
     /// </summary>
     /// <param name="content">The readable stream of the nuspec.</param>
     /// <returns>The parsed metadata.</returns>
-    /// <exception cref="XmlException">Thrown when the content is not well-formed XML.</exception>
+    /// <exception cref="XmlException">Thrown when the content is not well-formed XML or is larger than <see cref="MaxBytes"/>.</exception>
     public static NuspecInfo Parse(Stream content)
     {
+        // The nuspec of a package cache is untrusted data: read at most one byte more than the limit
+        var bytes = BoundedReader.ReadBytes(content, MaxBytes) ??
+                    throw new XmlException("the nuspec is larger than " + (MaxBytes / (1024 * 1024)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " MiB");
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
-        using var reader = XmlReader.Create(content, settings);
+        using var reader = XmlReader.Create(new MemoryStream(bytes, false), settings);
         var document = XDocument.Load(reader);
         var metadata = document.Root?.Elements().FirstOrDefault(e => e.Name.LocalName == "metadata");
         var info = new NuspecInfo();

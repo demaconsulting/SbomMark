@@ -9,7 +9,11 @@ to make sure that a path from the assets file or from package metadata can never
 file outside the package folder (decision D12).
 
 The unit is in `ConfinedFiles.cs`, which also holds the record struct `PackageFolder`. The helper `FileAccessReport` (in
-`FileAccessReport.cs`) collects the folders that were read with reduced guarantees for the SBM3018 diagnostic. The paths
+`FileAccessReport.cs`) collects the folders that were read with reduced guarantees for the SBM3018 diagnostic. The
+helpers `PathIdentity` (in `PathIdentity.cs`: the physical identity of a folder path and the link test of every target,
+see *PackageFolderTrust Design*) and `BoundedReader` (in `BoundedReader.cs`: reads a stream for at most a limit plus one
+byte, so that no file that the unit or its callers read can force an unbounded allocation, decision D46) belong to this
+unit. The paths
 that reach the unit are the package path of the assets file, the nuspec, the license file, the notice file and
 `.nupkg.metadata` (`PackageMetadataResolver` reads through it, and so does `DependencyClassifier`, to hash the package
 files that attribute payload files).
@@ -48,15 +52,14 @@ checked lexically first), in ordinal order, as an empty list when the folder is 
 The nuspec detector uses it to find the version folders of a package (decision D34).
 
 **FindFiles**: Finds the files below a folder of a package folder (`.` or an empty path is the package folder itself),
-recursively, whose name a predicate accepts, down to
-a maximum depth and at most a maximum count, as package-relative paths with `/` separators in ordinal order. The walk
-itself is bounded (one walk for both targets): it stops as soon as the maximum count of matches is found or a visit
-budget of entries is used up (the entries of a folder are read only up to the budget), and a folder below the depth
-limit is not entered; `truncated` tells the caller that a limit cut the search short, and the embedded SBOM detector
-reports it as SBM3029. On `net10.0` and `net11.0` the scope is opened once and a link to a folder is not followed; on
-`netstandard2.0` only the lexical check applies, so every reparse point (a symbolic link or a junction, file or folder)
-is skipped and the search starts only at a folder that is none. The embedded SBOM detector uses it for the globs of
-decision D40.
+recursively, whose name a predicate accepts, down to a maximum depth and at most a maximum count, as package-relative
+paths with `/` separators in ordinal order. The walk itself is bounded (one walk for both targets): it stops as soon as
+the maximum count of matches is found or a visit budget of entries is used up (the entries of a folder are read only up
+to the budget), and a folder below the depth limit is not entered; `truncated` tells the caller that a limit cut the
+search short, and the embedded SBOM detector reports it as SBM3029. On `net10.0` and `net11.0` the scope is opened once
+and a link to a folder is not followed; on `netstandard2.0` the lexical check applies and every reparse point (a
+symbolic link or a junction, file or folder) is skipped, and the search starts only at a folder that is none and is not
+below one. The embedded SBOM detector uses it for the globs of decision D40.
 
 #### Confined Reads
 
@@ -68,7 +71,12 @@ decision D40.
   folder with a link between two reads. A link is followed only when its final target lies under the cache folder; a
   hard-linked file, a mount crossing and a path outside the root are refused, and the decision is made on the opened
   file and not on the path text, so a link swapped in after the check cannot redirect the read.
-- **`netstandard2.0`**: only the pre-check applies; the target has no FileScope.
+- **`netstandard2.0`**: the target has no FileScope, so the pre-check is joined by a refusal of every link (a reparse
+  point: a symbolic link or a junction, file or folder) on the way (decision D46): `ReadFile` returns null for a file
+  or a folder below the root that is a link, the listings skip a link and give nothing for a folder that is, or lies
+  below, one, and `DirectoryExists` is false for such a folder. The check and the open are close together; the threat
+  addressed is a malicious path, not an attacker who races the build, and a link that stays inside the folder is refused
+  here although `net10.0` and `net11.0` follow it.
 
 A refusal for a link, an escape or a hard link is reported like a missing file, so the existing diagnostics apply: the
 engine reports SBM3003 for a package folder that is refused, the classifier leaves a payload file unattributed
@@ -98,6 +106,7 @@ current asynchronous flow, so that a test can force the refusal by classificatio
 - **PackageMetadataResolver** — `ConfinedPath`, the lexical check.
 - **FileScope** (OTS, `net10.0` and `net11.0` only) — the confined scope (see *FileScope Design*).
 - **.NET BCL** — `Directory`, `File` and `Path`.
+- **PathIdentity** and **BoundedReader** — the link test and the bounded read.
 
 #### Callers
 

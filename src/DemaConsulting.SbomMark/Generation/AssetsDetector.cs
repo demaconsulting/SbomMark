@@ -140,10 +140,25 @@ internal sealed class AssetsDetector : IDetector
                 };
                 if (!entry.IsProject)
                 {
-                    node.Metadata = PackageMetadataResolver.Resolve(packageFolders, library, state.Access);
-                    if (node.Metadata == null)
+                    if (!IsSafeEntry(library))
                     {
-                        state.Diagnostics.Add("SBM3003", entry.Name);
+                        // The id, version and path come from the assets file, which is untrusted: a name that is not a
+                        // package id and version, or a path that is not exactly the folder of that package, could make
+                        // the run read and attribute another package folder
+                        state.Diagnostics.Add("SBM3003", entry.Name + " (the id, version or path in the assets file is not valid)");
+                    }
+                    else
+                    {
+                        node.Metadata = PackageMetadataResolver.Resolve(packageFolders, library, state.Access);
+                        if (node.Metadata == null)
+                        {
+                            state.Diagnostics.Add("SBM3003", entry.Name);
+                        }
+                        else if (!NuspecMatches(node.Metadata.Nuspec, library))
+                        {
+                            state.Diagnostics.Add("SBM3003", entry.Name + " (the nuspec of the package folder names another package or version)");
+                            node.Metadata = null;
+                        }
                     }
                 }
 
@@ -186,6 +201,49 @@ internal sealed class AssetsDetector : IDetector
                 : directPackages.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || (noDirectInfo && isRoot);
         }
     }
+
+    /// <summary>
+    ///     Checks the id, the version and the path of a package library of the untrusted assets file.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <returns>
+    ///     True when the name is a package id, the version is a package version and the path, when there is one, is
+    ///     exactly <c>id/version</c> (without regard to case), so it cannot name another folder: it is not rooted, has
+    ///     no <c>..</c> segment, no separator other than the one, and no invalid character.
+    /// </returns>
+    internal static bool IsSafeEntry(AssetsLibrary library)
+    {
+        if (!PackagesConfigFile.IsPackageId(library.Name) ||
+            !NuGetVersion.TryParse(library.Version, out _) ||
+            !library.Version.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '+'))
+        {
+            return false;
+        }
+
+        if (library.Path == null)
+        {
+            return true;
+        }
+
+        var parts = library.Path.Split('/');
+        return parts.Length == 2 &&
+               string.Equals(parts[0], library.Name, StringComparison.OrdinalIgnoreCase) &&
+               parts[1].All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '+') &&
+               NuGetVersion.TryParse(parts[1], out _) &&
+               string.Equals(NuGetVersion.Normalize(parts[1]), NuGetVersion.Normalize(library.Version), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Checks that the nuspec of a resolved package folder, when it names an id or a version, names the package.
+    /// </summary>
+    /// <param name="nuspec">The nuspec, or null.</param>
+    /// <param name="library">The library of the assets file.</param>
+    /// <returns>False when the nuspec names another package or another version.</returns>
+    private static bool NuspecMatches(NuspecInfo? nuspec, AssetsLibrary library) =>
+        nuspec == null ||
+        ((nuspec.Id.Length == 0 || string.Equals(nuspec.Id, library.Name, StringComparison.OrdinalIgnoreCase)) &&
+         (nuspec.Version.Length == 0 || !NuGetVersion.TryParse(nuspec.Version, out _) ||
+          string.Equals(NuGetVersion.Normalize(nuspec.Version), NuGetVersion.Normalize(library.Version), StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     ///     Gets the key of a graph node.

@@ -745,9 +745,14 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/confined-files.md"
       - "src/DemaConsulting.SbomMark/Generation/ConfinedFiles.cs"
       - "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs"
+      - "src/DemaConsulting.SbomMark/Generation/PathIdentity.cs"
+      - "src/DemaConsulting.SbomMark/Generation/BoundedReader.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesWalkTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesSubfolderTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PathIdentityTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/UntrustedPackageDataTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/LinkSupport.cs"
 
   - id: SbomMarkCore-Generation-PackageFolderTrust
     title: Review that SbomMarkCore Generation PackageFolderTrust Implementation is Correct
@@ -761,6 +766,7 @@ reviews:
       - "docs/design/sbom-mark-core/generation/package-folder-trust.md"
       - "docs/verification/sbom-mark-core/generation/package-folder-trust.md"
       - "src/DemaConsulting.SbomMark/Generation/PackageFolderTrust.cs"
+      - "src/DemaConsulting.SbomMark/Generation/PathIdentity.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackageFolderTrustTests.cs"
 
   - id: SbomMarkCore-Generation-LicenseResolver
@@ -874,6 +880,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/AssetsDetector.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/FolderAssetsTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/UntrustedPackageDataTests.cs"
 
   - id: SbomMarkCore-Generation-DetectorCombiner
     title: Review that SbomMarkCore Generation DetectorCombiner Implementation is Correct
@@ -919,6 +926,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/PackagesConfigDetector.cs"
       - "src/DemaConsulting.SbomMark/Generation/PackagesConfigFile.cs"
       - "src/DemaConsulting.SbomMark/Generation/PackagesFolderLocator.cs"
+      - "src/DemaConsulting.SbomMark/Generation/PathIdentity.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigFileTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesFolderLocatorTests.cs"

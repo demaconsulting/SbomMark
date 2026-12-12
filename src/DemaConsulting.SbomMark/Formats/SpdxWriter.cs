@@ -591,16 +591,23 @@ internal static class SpdxWriter
             }
 
             // The type of a loaded relationship is kept while it still describes the edge (decision D21); otherwise
-            // development and build dependencies are written from the dependency's side (decision D6)
+            // development and build dependencies are written from the dependency's side (decision D6). The linkage
+            // property of the target is the single source of the type of a runtime dependency (decision D36): a
+            // decoration is applied after the load and changes only that property, so a loaded STATIC_LINK or
+            // DYNAMIC_LINK type is never restored over it, and a link type that the property no longer states is
+            // written as a plain dependency
+            var linkage = LinkageOf(model, r);
+            var linkType = SpdxRelationshipTypes.DefaultType(r.Kind, r.Scope, linkage);
             string type;
             bool reversed;
-            if (restore && r.SourceType != null && SpdxRelationshipTypes.Describes(r.SourceType, r.Kind, r.Scope, out reversed))
+            if (restore && r.SourceType != null && !SpdxRelationshipTypes.IsLink(r.SourceType) &&
+                !SpdxRelationshipTypes.IsLink(linkType) && SpdxRelationshipTypes.Describes(r.SourceType, r.Kind, r.Scope, out reversed))
             {
                 type = r.SourceType;
             }
             else
             {
-                type = SpdxRelationshipTypes.DefaultType(r.Kind, r.Scope, LinkageOf(model, r));
+                type = linkType;
                 reversed = r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Development or DependencyScope.Build;
             }
 

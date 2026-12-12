@@ -425,7 +425,9 @@ internal static class DecorationEngine
 
     /// <summary>
     ///     Sets or removes the linkage of a component with the basis <c>declared</c> (decision D36): a person states how
-    ///     the component is linked, which outranks every inference; <c>none</c> removes the linkage and its basis.
+    ///     the component is linked, which outranks every inference; <c>none</c> removes the linkage and its basis. The
+    ///     property is the single source of the SPDX link type of the edges that point at the component: a link type
+    ///     that was loaded with an edge is not restored over it (see the SPDX writer).
     /// </summary>
     /// <param name="component">The component.</param>
     /// <param name="linkage">The linkage, <c>none</c> to remove it, or null to leave the component as it is.</param>

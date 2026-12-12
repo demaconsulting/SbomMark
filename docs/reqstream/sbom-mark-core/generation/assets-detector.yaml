@@ -44,3 +44,18 @@ sections:
                   - FolderAssets_Generate_BindingWithoutFramework_NeedsOneTarget
                   - FolderAssets_Generate_NativeProjectWithPackageReference_ListsNativePackages
                   - FolderAssets_Generate_MissingAssetsFile_ErrorSbm3001
+
+              - id: SbomMarkCore-AssetsDetector-Entries
+                title: >-
+                  The AssetsDetector class shall resolve the package metadata of a library of an assets file only when
+                  its name is a package id, its version a package version and its path, when it has one, exactly the
+                  id and the version, and when the nuspec of the resolved folder names that package and version, and
+                  shall otherwise keep the dependency without package metadata and report SBM3003.
+                justification: |
+                  The ids, versions and paths of an assets file are untrusted data: a crafted path inside the package
+                  cache could make the run attribute the nuspec, files, hash and license of another package to a
+                  component of the graph (decision D46).
+                tests:
+                  - AssetsDetector_IsSafeEntry_AcceptsOnlyTheFolderOfThePackage
+                  - SbomGenerator_Generate_AssetsPathNamesDecoyFolder_NotAttributed
+                  - SbomGenerator_Generate_NuspecNamesAnotherPackage_NotAttributed

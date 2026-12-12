@@ -265,6 +265,13 @@ internal static class SpdxRelationshipTypes
     };
 
     /// <summary>
+    ///     Checks whether a relationship type states a linkage.
+    /// </summary>
+    /// <param name="type">The SPDX type.</param>
+    /// <returns>True for <c>STATIC_LINK</c> and <c>DYNAMIC_LINK</c>.</returns>
+    public static bool IsLink(string? type) => LinkageOf(type) != null;
+
+    /// <summary>
     ///     Maps a relationship type onto a kind and scope.
     /// </summary>
     /// <param name="type">The SPDX type.</param>

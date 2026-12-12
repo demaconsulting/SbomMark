@@ -49,7 +49,9 @@ unresolved dependency makes it Unknown.
 `{id}`, accepted only when its nuspec has the listed version (SBM3037 otherwise), each matched exactly and then without
 regard to case.
 
-**PackagesConfigFile.Read**: Reads a file of at most 4 MiB with DTD processing prohibited and no resolver. A missing,
+**PackagesConfigFile.Read**: Reads a file of at most 4 MiB with DTD processing prohibited and no resolver. The limit is
+enforced on the bytes of the opened stream (one byte more is read), not on a size that was looked at before the open
+(decision D46). A missing,
 too large or malformed file, an entry without a valid id or version, and an id that repeats with another version (the
 first wins) are SBM3036. A file that was not read, or that had a skipped entry, is not evidence: the detector sets
 `DetectionState.ListEvidenceComplete` to false, and the engines then leave the dependencies of the subject Unknown
@@ -57,9 +59,13 @@ first wins) are SBM3036. A file that was not read, or that had a skipped entry, 
 
 **PackagesFolderLocator.Locate**: The folder that the caller names, which is trusted because it is named (SBM3036 when
 it does not exist), else the first existing of: the `repositoryPath` of the nearest `nuget.config` (read only up to the
-repository boundary), the `packages` folder of the nearest folder with a solution, the `packages` folder beside the
+repository boundary, at most 1 MiB, bounded on the opened stream), the `packages` folder of the nearest folder with a
+solution, the `packages` folder beside the
 file, and the one beside its folder. A candidate outside the repository (the nearest ancestor with `.git`, else the
-nearest with a solution, else the parent of the folder of the file) is refused with SBM3021. The folder that is used is
+nearest with a solution, else the parent of the folder of the file) is refused with SBM3021. The containment is decided
+by physical identity (`PathIdentity.IsContained`, decision D46), not by the text of the path: a candidate whose path is
+inside the repository but that is, or lies below, a link or junction that leads out of it is refused, and on
+`netstandard2.0`, which cannot resolve a link, a link anywhere below the boundary is refused. The folder that is used is
 reported (SBM3040).
 
 #### Error Handling

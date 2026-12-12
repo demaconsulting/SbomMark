@@ -52,5 +52,15 @@ assets file whose only target is `native,Version=v0.0` (bound by `native`, by th
 are runtime dependencies with `static` and `embedded-source` linkage, a development dependency is build-time and can be
 left out. This scenario is tested by the test of the same name, in the three forms.
 
+**AssetsDetector_IsSafeEntry_AcceptsOnlyTheFolderOfThePackage**,
+**SbomGenerator_Generate_AssetsPathNamesDecoyFolder_NotAttributed** and
+**SbomGenerator_Generate_NuspecNamesAnotherPackage_NotAttributed**: A library is accepted only when its name is a
+package id, its version a package version and its path, when it has one, exactly `id/version` (any case, normalized
+version); a path of another folder, a parent segment, a rooted path, a drive, a backslash, a trailing separator and an
+id that is a separator are refused. A path that names a decoy folder of the package cache gives no metadata for the
+library (SBM3003) and the description and supplier of the decoy are not used; a folder whose nuspec names another
+package gives no metadata either. These scenarios are tested by the tests of the same names (class
+`UntrustedPackageDataTests`).
+
 **FolderAssets_Generate_MissingAssetsFile_ErrorSbm3001**: A file that does not exist is an error. This scenario is
 tested by the test of the same name.

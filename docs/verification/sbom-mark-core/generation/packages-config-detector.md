@@ -91,8 +91,10 @@ the SBM3016 report of a binary that nothing attributes. This scenario is tested 
 
 **PackagesConfigFile_Read_Attributes_ReadInFileOrder**,
 **PackagesConfigFile_Read_BadAndRepeatedEntries_ReportedAndSkipped**, **PackagesConfigFile_Read_UnusableFile_Refused**,
-**PackagesConfigFile_Read_FileOverTheLimit_Refused** and **PackagesConfigFile_IsPackageId_OnlyNuGetCharacters**: The
-reader. These scenarios are tested by the tests of the same names.
+**PackagesConfigFile_Read_FileOverTheLimit_Refused**, **PackagesConfigFile_Read_AboveLimitOrMissing_ReportsSbm3036**
+and **PackagesConfigFile_IsPackageId_OnlyNuGetCharacters**: The
+reader, with the size limit enforced on the bytes of the opened stream (decision D46). These scenarios are tested by the
+tests of the same names.
 
 **PackagesFolderLocator_Locate_NamedFolder_WinsAndMissingIsReported**, **PackagesFolderLocator_Locate_DiscoveryOrder**,
 **PackagesFolderLocator_Locate_NuGetConfig_NearestWinsMacrosAndOutsideIgnored**,
@@ -100,6 +102,13 @@ reader. These scenarios are tested by the tests of the same names.
 **PackagesFolderLocator_Boundary_GitThenSolution**: The discovery order, the nearest `nuget.config`, a macro that is not
 expanded, a candidate outside the repository (SBM3021) and the repository boundary. These scenarios are tested by the
 tests of the same names.
+
+**PackagesFolderLocator_Locate_PackagesFolderIsLinkOutOfRepository_RefusedWithSbm3021** and
+**PackagesFolderLocator_Locate_RepositoryPathThroughLinkOut_Refused**: A `packages` folder that is a link out of the
+repository, and a `repositoryPath` that goes through a link out of it, are refused with SBM3021 although their paths are
+inside the repository; the search goes on to the next candidate (decision D46). These scenarios are tested by the tests
+of the same names (class `PathIdentityTests`; the junction needs no privilege on Windows, the symbolic link on Linux and
+macOS needs none either).
 
 **NuspecInfo_Parse_DependencyGroups_KeptInFileOrder**: The groups of a nuspec in file order, an empty group, and the
 dependencies outside a group as one group. This scenario is tested by the test of the same name (in

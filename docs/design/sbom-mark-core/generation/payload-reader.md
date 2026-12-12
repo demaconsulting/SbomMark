@@ -51,8 +51,9 @@ read. A payload of at most one entry (the nuspec alone) is reported as SBM3008.
 **ReadText**: Reads a text stream.
 
 - *Parameters*: `Stream stream` — the readable stream.
-- *Returns*: `string` — the text, decoded as UTF-8 (a byte order mark is honored), with `\r\n` and `\r` replaced by
-  `\n`.
+- *Returns*: `string?` — the text, decoded as UTF-8 (a byte order mark is honored), with `\r\n` and `\r` replaced by
+  `\n`; null when the stream holds more than 4 MiB (`MaxTextBytes`), which `BoundedReader` detects by reading one byte
+  more than the limit from the stream (decision D46). A refused text is a missing file to the callers.
 
 The same normalization serves the license and notice files that `PackageMetadataResolver` reads, so the texts of the
 SBOM do not depend on the platform of the build.

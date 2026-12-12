@@ -32,6 +32,20 @@ sections:
                 tests:
                   - AssetsFile_Read_MissingMalformedOrUnsupported_ReportsSbm3001
                   - AssetsFile_Read_WrongJsonKinds_ReportsSbm3001AndIgnoresNonStringFiles
+                  - AssetsFile_Read_OversizeUnreadableOrFolder_ReportsSbm3001
+
+              - id: SbomMarkCore-AssetsFile-Bounded
+                title: >-
+                  The AssetsFile class shall read an assets file through the opened stream for at most a size limit
+                  plus one byte, and shall report the coded error SBM3001, and not throw, for a file that is above the
+                  limit or that cannot be read (access denied, a sharing violation, a folder in place of the file).
+                justification: |
+                  The path of the assets file is chosen by the caller of a folder, an installer or a package (decision
+                  D45), so a large file must not exhaust memory and an input or output failure must not escape as an
+                  internal error (decision D46).
+                tests:
+                  - AssetsFile_Read_OversizeUnreadableOrFolder_ReportsSbm3001
+                  - BoundedReader_ReadBytes_LimitIsEnforcedOnDeliveredBytes
 
               - id: SbomMarkCore-AssetsFile-NuGetVersions
                 title: >-

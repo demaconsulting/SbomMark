@@ -128,6 +128,72 @@ public class SpdxLinkTypeTests
     }
 
     /// <summary>
+    ///     Proves that the linkage of the component is the single source of the written type of a runtime dependency
+    ///     after a load, a decoration and a save: <c>linkage: none</c> turns a loaded STATIC_LINK into DEPENDS_ON, a
+    ///     decoration that says <c>static</c> turns a loaded DYNAMIC_LINK into STATIC_LINK, a decoration that adds
+    ///     a linkage turns a loaded RUNTIME_DEPENDENCY_OF into a link, and an edge that the decoration leaves alone
+    ///     keeps its loaded type.
+    /// </summary>
+    [Fact]
+    public void SpdxLinkType_LoadDecorateSave_DecorationLinkageWinsOverLoadedLinkType()
+    {
+        // Arrange: a loaded static link, a loaded dynamic link, a loaded runtime dependency in the other direction and
+        // a loaded link that the decoration does not touch
+        var json = SpdxDocument(
+            SpdxPackage("App") + "," + SpdxPackage("Lib") + "," + SpdxPackage("Shared") + "," + SpdxPackage("Reverse") + "," + SpdxPackage("Kept"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "App") + "," +
+            SpdxRelationship("App", "STATIC_LINK", "Lib") + "," +
+            SpdxRelationship("App", "DYNAMIC_LINK", "Shared") + "," +
+            SpdxRelationship("Reverse", "RUNTIME_DEPENDENCY_OF", "App") + "," +
+            SpdxRelationship("App", "DYNAMIC_LINK", "Kept"));
+        var (model, _) = ReadSpdx(json);
+
+        // Act
+        var warnings = Decoration.DecorationEngineTests.Apply(model, """
+            overrides:
+              - { match: { name: Lib }, linkage: none }
+              - { match: { name: Shared }, linkage: static }
+              - { match: { name: Reverse }, linkage: dynamic }
+            """);
+        var written = WriteSpdx(model).Root;
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Empty(SpdxRelationships(written, null, "STATIC_LINK", "SPDXRef-Lib"));
+        Assert.Single(SpdxRelationships(written, "SPDXRef-App", "DEPENDS_ON", "SPDXRef-Lib"));
+        Assert.Single(SpdxRelationships(written, "SPDXRef-App", "STATIC_LINK", "SPDXRef-Shared"));
+        Assert.Empty(SpdxRelationships(written, null, "DYNAMIC_LINK", "SPDXRef-Shared"));
+        Assert.Single(SpdxRelationships(written, "SPDXRef-App", "DYNAMIC_LINK", "SPDXRef-Reverse"));
+        Assert.Empty(SpdxRelationships(written, null, "RUNTIME_DEPENDENCY_OF", null));
+        Assert.Single(SpdxRelationships(written, "SPDXRef-App", "DYNAMIC_LINK", "SPDXRef-Kept"));
+    }
+
+    /// <summary>
+    ///     Proves that a loaded link type that the linkage of the component no longer states is not written even when
+    ///     the model is changed without a decoration, and that a loaded type of another kind is still restored.
+    /// </summary>
+    [Fact]
+    public void SpdxLinkType_Write_StaleLoadedLinkTypeIsNotRestored_OtherTypesAre()
+    {
+        // Arrange
+        var json = SpdxDocument(
+            SpdxPackage("App") + "," + SpdxPackage("Lib") + "," + SpdxPackage("Dep"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "App") + "," +
+            SpdxRelationship("App", "STATIC_LINK", "Lib") + "," +
+            SpdxRelationship("Dep", "RUNTIME_DEPENDENCY_OF", "App"));
+        var (model, _) = ReadSpdx(json);
+        model.Components["SPDXRef-Lib"].Properties.Remove("sbommark:linkage");
+
+        // Act
+        var written = WriteSpdx(model).Root;
+
+        // Assert
+        Assert.Single(SpdxRelationships(written, "SPDXRef-App", "DEPENDS_ON", "SPDXRef-Lib"));
+        Assert.Empty(SpdxRelationships(written, null, "STATIC_LINK", null));
+        Assert.Single(SpdxRelationships(written, "SPDXRef-Dep", "RUNTIME_DEPENDENCY_OF", "SPDXRef-App"));
+    }
+
+    /// <summary>
     ///     Adds a package component with a linkage to a model.
     /// </summary>
     /// <param name="model">The model.</param>
