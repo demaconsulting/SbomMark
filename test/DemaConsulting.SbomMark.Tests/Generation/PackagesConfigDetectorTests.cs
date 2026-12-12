@@ -880,9 +880,12 @@ public class PackagesConfigDetectorTests
     /// </summary>
     /// <param name="dependencies">The element, as XML text.</param>
     /// <returns>The parsed nuspec.</returns>
-    private static NuspecInfo Nuspec(string dependencies) =>
-        NuspecInfo.Parse(new MemoryStream(PackageFixture.Text(
-            "<package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\"><metadata><id>X</id><version>1.0.0</version>" + dependencies + "</metadata></package>")));
+    private static NuspecInfo Nuspec(string dependencies)
+    {
+        using var stream = new MemoryStream(PackageFixture.Text(
+            "<package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\"><metadata><id>X</id><version>1.0.0</version>" + dependencies + "</metadata></package>"));
+        return NuspecInfo.Parse(stream);
+    }
 
     /// <summary>
     ///     Gets the ids of a selection and checks whether the groups were combined.

@@ -68,7 +68,8 @@ public class ConfinedFilesSubfolderTests
                   "</dependencies></metadata></package>";
 
         // Act
-        var nuspec = NuspecInfo.Parse(new MemoryStream(PackageFixture.Text(xml)));
+        using var stream = new MemoryStream(PackageFixture.Text(xml));
+        var nuspec = NuspecInfo.Parse(stream);
 
         // Assert
         Assert.Equal(["native0.0", null, "net48", null], nuspec.DependencyGroups.Select(g => g.TargetFramework));
