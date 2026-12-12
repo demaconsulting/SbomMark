@@ -20,7 +20,6 @@
 
 
 using System.Globalization;
-using System.IO.Compression;
 using System.Text;
 using DemaConsulting.SbomMark.Reporting;
 using DemaConsulting.SbomMark.Tool.Cli;
@@ -56,11 +55,6 @@ internal static class CheckCommand
     ///     The profile that is checked when neither a profile nor a policy is named.
     /// </summary>
     internal const string DefaultProfile = "bsi-tr-03183-2";
-
-    /// <summary>
-    ///     The folder of a package that holds the embedded SBOMs.
-    /// </summary>
-    private const string ManifestFolder = "_manifest/";
 
     /// <summary>
     ///     The characters that separate several profile names in one <c>--profile</c> value.
@@ -210,20 +204,11 @@ internal static class CheckCommand
         }
 
         // Package checks apply to the embedded CycloneDX SBOM, which is the one that BSI TR-03183-2 applies to; a
-        // package without one is reported as missing input instead of silently checking another document
-        using var archive = ZipFile.OpenRead(input);
-        var entry = archive.Entries
-            .Where(e => e.FullName.StartsWith(ManifestFolder, StringComparison.OrdinalIgnoreCase) &&
-                        e.FullName.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(e => e.FullName, StringComparer.Ordinal)
-            .FirstOrDefault();
-        if (entry == null)
-        {
-            return null;
-        }
-
-        using var stream = entry.Open();
-        return SbomDocument.Load(stream);
+        // package without one is reported as missing input instead of silently checking another document. The library
+        // marks the document as the one that the package embeds, so its subject is not asked for the hash of the
+        // package that holds it (the sidecar of "extract" carries it)
+        var embedded = NupkgSbom.ReadEmbedded(input);
+        return embedded is { Format: SbomFormat.CycloneDx } ? embedded : null;
     }
 
     /// <summary>

@@ -57,9 +57,10 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         unique identifier (SBM7215) for every component, except that a first-party project that this build compiled
 ///         has no package identity (decision D28), which only a generated model can claim, and the SBOM URI (SBM7216) for every loaded document, because a
 ///         generated document always gets one (decision D8); (3) files are payload of their container, carry what the
-///         writer inherits, and are not examined; (4) the subject of a generated document is exempt from SBM7208 and
-///         SBM7213, because its hash and address cannot exist before the package does (decision D19:
-///         <c>extract</c> adds them); (5) the logical components of the guideline (3.2.2, which need only the creator,
+///         writer inherits, and are not examined; (4) the subject of a generated document, and the subject of an
+///         SBOM that a package embeds and that was read from that package, is exempt from SBM7208 and
+///         SBM7213, because its hash and address cannot exist before the package does, and a file cannot hold its
+///         own hash (decision D19: <c>extract</c> adds them to the sidecar files; decision D48); (5) the logical components of the guideline (3.2.2, which need only the creator,
 ///         name, version, dependencies, licenses and identifiers) are not told apart from other components, so every
 ///         component is expected to carry the data of a deployable one. Stateless and thread-safe.
 ///     </para>
@@ -251,7 +252,7 @@ internal static class BsiProfile
     /// <param name="component">The component.</param>
     /// <returns>True for the subject of a generated model.</returns>
     private static bool IsExemptSubject(SbomModel model, Component component) =>
-        model.Origin == ModelOrigin.Generated && ReferenceEquals(component, model.Subject);
+        RuleText.IsSubjectWithoutOwnHash(model, component);
 
     /// <summary>
     ///     Checks whether a component contains other elements.

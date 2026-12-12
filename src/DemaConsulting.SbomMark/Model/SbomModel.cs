@@ -43,6 +43,12 @@ internal sealed class SbomModel
     public ModelOrigin Origin { get; set; } = ModelOrigin.Generated;
 
     /// <summary>
+    ///     Gets or sets whether a loaded model is the SBOM that a package embeds, read from that package (decision
+    ///     D48): the subject cannot carry the hash of the package that holds the document.
+    /// </summary>
+    public bool EmbeddedInPackage { get; set; }
+
+    /// <summary>
     ///     Gets or sets the source format of a loaded model, or null for a generated model.
     /// </summary>
     public FormatId? SourceFormat { get; set; }

@@ -70,7 +70,8 @@ The steps:
    hexadecimal of the right length, web addresses must be absolute, `files` globs must be relative with `/`
    separators, component ids must match `[a-z0-9-]+` and not be `subject`, a `LicenseRef-` license needs its
    `license-text` (and a `license-text` needs exactly one `LicenseRef-`), an override needs a `match` (a purl, or a
-   name with an optional exact version) and something to set, and a relationship needs `from`, `type` and `to`
+   name with an optional exact version) and something to set (its `files`, a list of relative globs like those of a
+   component, count), and a relationship needs `from`, `type` and `to`
    (`scope` applies to `depends-on` only and defaults to `runtime`). Invalid values are SBM4009, a duplicated component
    id is SBM4006, and a relationship end that is neither `subject`, a `purl:` reference nor the id of a component of
    the file is SBM4005. Validation continues after an error, so one run reports all problems.

@@ -126,8 +126,10 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
         }
 
         // The packages in node order, so that the result does not depend on the order of the assets file; a package
-        // that no consumer receives, or that this build compiled, is not read
-        foreach (var node in state.Nodes.Values.Where(n => n.Included && !n.IsProject && n.Metadata != null && n.Scope == DependencyScope.Runtime))
+        // that no consumer receives, or that this build compiled, is not read, and neither is a development dependency
+        // (a tool of the build: its parts never flow to a consumer, whatever its files resemble; decision D48)
+        foreach (var node in state.Nodes.Values.Where(n => n.Included && !n.IsProject && n.Metadata != null && n.Scope == DependencyScope.Runtime &&
+                                                          !n.DevelopmentDependency && n.Metadata.Nuspec?.DevelopmentDependency != true))
         {
             if (!components.TryGetValue(node.Key, out var dependency))
             {

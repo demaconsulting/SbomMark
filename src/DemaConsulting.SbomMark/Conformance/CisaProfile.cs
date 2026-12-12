@@ -47,8 +47,8 @@ internal static class CisaProfile
         ConformanceRule.ForComponents(
             "SBM7101",
             "CISA 2025 draft, Minimum Elements: Component Hash",
-            (_, component) => component.Hashes.Count == 0 &&
-                              (component.Distribution == null || component.Distribution.Hashes.Count == 0)),
+            (model, component) => !RuleText.IsSubjectWithoutOwnHash(model, component) && component.Hashes.Count == 0 &&
+                                  (component.Distribution == null || component.Distribution.Hashes.Count == 0)),
         ConformanceRule.ForComponents(
             "SBM7102",
             "CISA 2025 draft, Minimum Elements: License",

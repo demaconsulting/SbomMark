@@ -66,6 +66,24 @@ public class AssetsFileTests
     }
 
     /// <summary>
+    ///     Proves that the lowest version of a range is its inclusive lower bound, and nothing for a range without one.
+    /// </summary>
+    /// <param name="range">The range.</param>
+    /// <param name="expected">The lowest version, or null.</param>
+    [Theory]
+    [InlineData("1.0.0-pilot.1", "1.0.0-pilot.1")]
+    [InlineData("[1.0.0-pilot.1, )", "1.0.0-pilot.1")]
+    [InlineData("[1.0.0, 2.0.0)", "1.0.0")]
+    [InlineData("[1.0.0]", "1.0.0")]
+    [InlineData("(1.0.0, )", null)]
+    [InlineData("(, 2.0.0]", null)]
+    [InlineData("1.*", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void NuGetVersion_MinimumOf_InclusiveLowerBound(string? range, string? expected) =>
+        Assert.Equal(expected, NuGetVersion.MinimumOf(range));
+
+    /// <summary>
     ///     Proves that a stable version is greater than its pre-release and that numeric labels compare numerically.
     /// </summary>
     [Fact]

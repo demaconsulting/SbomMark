@@ -240,7 +240,8 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3015</c> (warning): license file texts were not found.</description></item>
     ///         <item><description><c>SBM3016</c> (warning): shipped binaries, and static libraries outside the
     ///         <c>lib/</c> folder of the package, cannot be attributed to a component. Name the output assemblies in
-    ///         <see cref="SbomGenerationOptions.AssemblyNames"/> or add the component with a decoration.
+    ///         <see cref="SbomGenerationOptions.AssemblyNames"/> or add the component with a decoration; a
+    ///         <c>files</c> glob of a decoration component or override that matches the binary attributes it.
     ///         </description></item>
     ///         <item><description><c>SBM3017</c> (warning): components have no resolvable version.</description></item>
     ///         <item><description><c>SBM3018</c> (info): reduced file-access guarantees were used for package folders
@@ -453,7 +454,9 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM7207</c> (warning): components have no distribution (concluded) license. Set
     ///         <c>concluded-license</c>, or <see cref="SbomGenerationOptions.ConcludeFromDeclared"/>.</description></item>
     ///         <item><description><c>SBM7208</c> (warning): components have no SHA-512 hash of the deployable form. Set
-    ///         <c>hashes.sha512</c>, or use <c>NupkgSbom.Extract</c> for the package.</description></item>
+    ///         <c>hashes.sha512</c>, or use <c>NupkgSbom.Extract</c> for the package. The subject of a generated
+    ///         document and of an SBOM that is read from the package that embeds it is exempt, because the package
+    ///         cannot hold its own hash.</description></item>
     ///         <item><description><c>SBM7209</c> (warning): components lack the executable, archive or structured
     ///         property that the guideline requires. No decoration key sets it; leave the BSI profile out of
     ///         <see cref="SbomGenerationOptions.ConformanceProfiles"/> when it does not apply.</description></item>

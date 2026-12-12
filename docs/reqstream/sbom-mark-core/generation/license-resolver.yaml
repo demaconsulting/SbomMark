@@ -20,6 +20,7 @@ sections:
                   author wrote (decisions D5 and D23).
                 tests:
                   - LicenseResolver_Resolve_Rules_DeclaredConcludedAndUnresolved
+                  - LicenseResolver_Resolve_DotNetFoundationUrls_ConcludedMit
 
               - id: SbomMarkCore-LicenseResolver-LicenseRefIdentity
                 title: >-

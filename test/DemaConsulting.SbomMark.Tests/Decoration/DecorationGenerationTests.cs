@@ -93,6 +93,54 @@ public class DecorationGenerationTests
     }
 
     /// <summary>
+    ///     Proves that a binary that a decoration attributes with a <c>files</c> glob of a component or of an override
+    ///     is not reported as unattributed (SBM3016), while a binary that no decoration names still is.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_FilesAttributedByDecoration_NoSbm3016()
+    {
+        // Arrange: three stray binaries; the decoration names two of them (a component and an override of the tool)
+        using var fixture = new PackageFixture();
+        var (_, assets) = ToolBundlingProjectReferences(fixture);
+        var package = fixture.WriteNupkg(
+            "stray.1.0.0.nupkg",
+            PackageFixture.Nuspec("DemaConsulting.Fixture.Tool", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["tools/net10.0/any/DemaConsulting.Fixture.Tool.dll"] = PackageFixture.Binary("tool"),
+                ["win-x64/helper.exe"] = PackageFixture.Binary("helper"),
+                ["tools/net10.0/any/Wrapper.dll"] = PackageFixture.Binary("wrapper"),
+                ["tools/net10.0/any/Mystery.dll"] = PackageFixture.Binary("mystery"),
+            },
+            "DemaConsulting.Fixture.Tool.nuspec");
+
+        // Act
+        var without = SbomGenerator.Generate(OptionsWith(package, assets, null, includeBuild: true));
+        var with = SbomGenerator.Generate(OptionsWith(package, assets, """
+            components:
+              - id: helper
+                name: Helper
+                version: "1.0"
+                files: [ "win-x64/*.exe" ]
+            overrides:
+              - match: { name: Mono.Cecil }
+                files: [ "tools/net10.0/any/Wrapper.dll" ]
+            """, includeBuild: true));
+
+        // Assert: three binaries without the decoration; only the unnamed one with it, and the files moved
+        var before = Assert.Single(without.Diagnostics, d => d.Code == "SBM3016");
+        Assert.Contains("helper.exe", before.Message, StringComparison.Ordinal);
+        Assert.Contains("Wrapper.dll", before.Message, StringComparison.Ordinal);
+        var after = Assert.Single(with.Diagnostics, d => d.Code == "SBM3016");
+        Assert.Contains("Mystery.dll", after.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("helper.exe", after.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wrapper.dll", after.Message, StringComparison.Ordinal);
+        var model = ModelOf(with);
+        Assert.True(ContainsFile(model, Find(model, "Helper"), "win-x64/helper.exe"));
+        Assert.True(ContainsFile(model, Find(model, "Mono.Cecil"), "tools/net10.0/any/Wrapper.dll"));
+    }
+
+    /// <summary>
     ///     Proves that a decoration that cannot be applied fails the generation with its error code.
     /// </summary>
     [Fact]

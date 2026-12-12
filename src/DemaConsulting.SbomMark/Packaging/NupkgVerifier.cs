@@ -199,7 +199,11 @@ internal static class NupkgVerifier
         try
         {
             using var stream = new MemoryStream(content);
-            return SbomDocument.Load(stream);
+            var document = SbomDocument.Load(stream);
+
+            // The subject of an SBOM that the package holds cannot carry the hash of that package (decision D48)
+            document.Model.EmbeddedInPackage = true;
+            return document;
         }
         catch (SbomException ex)
         {

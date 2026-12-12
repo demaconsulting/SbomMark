@@ -28,6 +28,7 @@ sections:
                   - BsiProfile_Rule_DeficientSample_CitesClause
                   - BsiProfile_RoundTrip_ConformantCycloneDx_PassesAllProfiles
                   - BsiProfile_SubjectWithoutHash_GeneratedExemptLoadedFlagged
+                  - BsiProfile_SubjectWithoutHash_EmbeddedDocumentExempt
                   - BsiProfile_Container_UnknownContentCompleteness_ReportsSbm7206
                   - BsiProfile_SourceUri_OnlyWhenHomePageIsSourceHost_Reported
                   - BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack

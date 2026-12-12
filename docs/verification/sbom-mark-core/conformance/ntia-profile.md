@@ -36,3 +36,7 @@ one with unknown completeness and a listed dependency, produce no finding. This 
 **NtiaProfile_Relationship_ContainedComponent_CountsAsIncluded**: A component that the subject contains and that nothing
 depends on produces no finding. This scenario is tested by
 `NtiaProfile_Relationship_ContainedComponent_CountsAsIncluded`.
+
+**NtiaProfile_BuildOnlyComponent_NoSupplierOrCompletenessRequired**: An analyzer without a supplier and with unknown
+dependencies that only a build-scope relationship reaches produces no finding, and the same component as a runtime
+dependency gives SBM7001 and SBM7008 (decision D48). This scenario is tested by the test of the same name.

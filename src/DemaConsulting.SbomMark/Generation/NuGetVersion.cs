@@ -323,6 +323,34 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
     }
 
     /// <summary>
+    ///     Gets the lowest version that a NuGet version range allows, which is the version that a package of the same
+    ///     release declares for its sibling (<c>1.0.0</c> or <c>[1.0.0, )</c>).
+    /// </summary>
+    /// <param name="range">The range text.</param>
+    /// <returns>The lower bound when the range has an inclusive one, else null (no bound, an exclusive bound or a floating range).</returns>
+    public static string? MinimumOf(string? range)
+    {
+        var text = range?.Trim();
+        if (text is null || text.Length == 0 || text.Contains('*'))
+        {
+            return null;
+        }
+
+        if (text[0] is not ('[' or '('))
+        {
+            return TryParse(text, out _) ? text : null;
+        }
+
+        if (text[0] != '[' || text[text.Length - 1] is not (']' or ')'))
+        {
+            return null;
+        }
+
+        var lower = text.Substring(1, text.Length - 2).Split(',')[0].Trim();
+        return TryParse(lower, out _) ? lower : null;
+    }
+
+    /// <summary>
     ///     Compares two release labels: numeric labels numerically and before alphanumeric ones, then ignoring case.
     /// </summary>
     /// <param name="left">The first label.</param>

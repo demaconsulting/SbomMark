@@ -56,6 +56,8 @@ Phase 2 applies the operations in order:
 2. **Files**: for each component with `files`, the subject gets a *contains* relationship to it, and each file whose
    path matches a glob (case-sensitive; `*` and `?` stay within a folder, `**` crosses folders) loses its *contains*
    edge from the subject and gains one from the component. A glob that matches no file is SBM4008 (aggregated).
+   An override with `files` moves the files that its globs match to the first component that it matches, from
+   whatever contained them (decision D48), after it sets its values.
 3. **Overrides**: an override matches by purl (the identity key) or by name glob with an optional exact version, and
    sets the supplier (or `unknown`, which clears it), manufacturer, declared license, concluded license (provenance
    `decoration`) and completeness of every component it matches. A `scope` reclassifies the depends-on edges that

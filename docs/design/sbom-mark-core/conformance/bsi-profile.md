@@ -47,7 +47,9 @@ classification values are `bsi:component:*` properties.
 
 The interpretations, flagged for the owner's review, are listed in *Conformance Design*: unknown completeness is
 flagged (SBM7206); the "if it exists" fields (5.2.3 and 5.2.4) are taken as existing as described there (SBM7212 to
-SBM7216); files are not examined; the subject of a generated document is exempt from SBM7208 and SBM7213; and logical
+SBM7216); files are not examined; the subject of a generated document, and the subject of an SBOM that was read from
+the package that embeds it, is exempt from SBM7208 and SBM7213 (decision D48: the package cannot hold its own hash, and
+`extract` writes the sidecars that carry it); and logical
 components are not told apart.
 
 SBM7211 sums the counts of the unmapped categories `vulnerabilities` and `vulnerability compositions` of the model: the

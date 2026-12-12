@@ -119,6 +119,83 @@ public class DecorationEngineTests
     }
 
     /// <summary>
+    ///     Proves that an override with <c>files</c> moves the matched payload files to the first component that it
+    ///     matches, from whatever contained them, and warns SBM4008 for a glob that matches no file.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_OverrideFiles_MovesFilesToMatchedComponent()
+    {
+        // Arrange: a bundle that an input SBOM described, whose binary the subject holds
+        var model = Package();
+        var wrapper = CorpusModels.AddPackage(model, "Contoso.Wrapper", "1.4.0", "Contoso");
+        CorpusModels.Depend(model, model.Subject!.Key, wrapper.Key, DependencyScope.Runtime);
+
+        // Act: attribute the binary, and a glob that matches nothing
+        var warnings = Apply(model, """
+            overrides:
+              - match: { name: Contoso.Wrapper }
+                files: [ "win-x64/*.exe", "missing/*.dll" ]
+            """);
+
+        // Assert: the component holds the binary alone, the readme stays, and the empty glob warns
+        Assert.Contains(new Relationship(wrapper.Key, RelationshipKind.Contains, null, "file:win-x64/tool.exe"), model.Relationships);
+        Assert.DoesNotContain(new Relationship(model.Subject.Key, RelationshipKind.Contains, null, "file:win-x64/tool.exe"), model.Relationships);
+        Assert.Contains(new Relationship(model.Subject.Key, RelationshipKind.Contains, null, "file:readme.md"), model.Relationships);
+        var warning = Assert.Single(warnings);
+        Assert.Equal("SBM4008", warning.Code);
+        Assert.Contains("missing/*.dll", warning.Message, StringComparison.Ordinal);
+        Assert.Empty(model.Validate());
+    }
+
+    /// <summary>
+    ///     Proves that a file that a component of another component holds moves to the override target: a file has one
+    ///     container.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_OverrideFilesFromOtherComponent_FileHasOneContainer()
+    {
+        // Arrange: another component holds the binary
+        var model = Package();
+        var holder = CorpusModels.AddPackage(model, "Holder.Package", "1.0.0", "Holder");
+        var target = CorpusModels.AddPackage(model, "Target.Package", "1.0.0", "Target");
+        model.Relationships.RemoveAll(r => r.To == "file:win-x64/tool.exe");
+        model.Relationships.Add(new Relationship(holder.Key, RelationshipKind.Contains, null, "file:win-x64/tool.exe"));
+
+        // Act
+        Apply(model, "overrides:\n  - match: { name: Target.Package }\n    files: [ 'win-x64/tool.exe' ]\n");
+
+        // Assert
+        Assert.Single(model.Relationships, r => r.Kind == RelationshipKind.Contains && r.To == "file:win-x64/tool.exe");
+        Assert.Contains(new Relationship(target.Key, RelationshipKind.Contains, null, "file:win-x64/tool.exe"), model.Relationships);
+    }
+
+    /// <summary>
+    ///     Proves that a decoration says which files it attributes, so generation does not report them (SBM3016).
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_AttributesFile_ComponentAndOverrideGlobs()
+    {
+        // Arrange
+        var data = DecorationFileReader.Read(
+            Header + """
+            components:
+              - id: tool
+                name: Tool
+                files: [ "win-x64/*.exe" ]
+            overrides:
+              - match: { name: Wrapper }
+                files: [ "tools/**/Wrapper.dll" ]
+            """,
+            "test.yaml",
+            null);
+
+        // Act / Assert
+        Assert.True(DecorationEngine.AttributesFile(data, "win-x64/pandoc.exe"));
+        Assert.True(DecorationEngine.AttributesFile(data, "tools/net10.0/any/Wrapper.dll"));
+        Assert.False(DecorationEngine.AttributesFile(data, "linux-x64/pandoc"));
+    }
+
+    /// <summary>
     ///     Proves that supplier and manufacturer overrides set, replace and clear the party, and that overrides match
     ///     by purl and by name glob with an exact version.
     /// </summary>

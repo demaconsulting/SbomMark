@@ -21,7 +21,10 @@ diagnostics. It is not thread-safe.
 
 **UrlTable**: the curated table of license URLs by normalized URL (scheme, `www.`, a trailing slash, `.html` and `.txt`
 removed): opensource.org for MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC and MPL-2.0, apache.org for Apache-2.0,
-creativecommons.org for CC0-1.0 and unlicense.org for Unlicense.
+creativecommons.org for CC0-1.0 and unlicense.org for Unlicense, and the `LICENSE` files of the .NET Foundation
+repositories `dotnet/standard` and `dotnet/runtime` for MIT (the package NETStandard.Library, which declares a license
+URL and nothing else; the shared Microsoft license link of the older packages is not mapped, because it is not an open
+source license).
 
 #### Key Methods
 

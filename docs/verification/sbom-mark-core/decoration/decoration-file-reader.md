@@ -121,3 +121,7 @@ repeated name, a missing file and a file larger than 1 MiB are SBM4010 with the 
 
 **VariableFileReader_FileAtTheLimit_ReadAndOneByteMoreRefused**: A variable file of exactly 1 MiB is read and one byte
 more is SBM4010; the limit is on the bytes that are read. This scenario is tested by the test of the same name.
+
+**DecorationFileReader_Read_OverrideFiles_AcceptedAndValidated**: An override with a files list is read with its globs,
+counts as something to set, and an absolute glob is SBM4009. This scenario is tested by the test of the same name
+(decision D48).

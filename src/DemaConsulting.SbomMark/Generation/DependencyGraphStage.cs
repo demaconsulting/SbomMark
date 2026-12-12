@@ -242,9 +242,12 @@ internal sealed class DependencyGraphStage(
     {
         var nuspec = node.Metadata?.Nuspec;
         var purlText = "pkg:nuget/" + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
-        if (node.Metadata is { IsNuGetOrg: false, Source: { } source })
+        // The feed is a qualifier only when it is a web address that is not nuget.org: a local folder, a file URI or a
+        // UNC share would write a path of the build machine into a shipped SBOM, and credentials of a feed never belong
+        // in it (decision D48)
+        if (node.Metadata is { IsNuGetOrg: false, Source: { } source } && PublicFeedUrl(source) is { } feed)
         {
-            purlText += "?repository_url=" + Uri.EscapeDataString(source);
+            purlText += "?repository_url=" + Uri.EscapeDataString(feed);
         }
 
         var purl = PackageUrl.Parse(purlText);
@@ -392,7 +395,8 @@ internal sealed class DependencyGraphStage(
     /// <summary>
     ///     Gets the version of a published or packable project (decision D28): the version that an entry of
     ///     <see cref="SbomGenerationOptions.PublishedProjects"/> names, else the version of the restore data unless it is
-    ///     the <c>0.0.0</c> that an unset project version has, else, for a project that is published in the same
+    ///     the <c>0.0.0</c> that an unset project version has, else the version that the nuspec of the package declares
+    ///     for the project (a packable sibling, decision D48), else, for a project that is published in the same
     ///     release, the version of the subject, because the projects of a release are built with one version and
     ///     a restore that ran before that version was set recorded the default.
     /// </summary>
@@ -406,8 +410,21 @@ internal sealed class DependencyGraphStage(
             return named;
         }
 
-        return ResolvedProjectVersion(node.Version) ?? (listed ? _subject.Version : null);
+        return ResolvedProjectVersion(node.Version) ?? NuspecVersionOf(node.Id) ?? (listed ? _subject.Version : null);
     }
+
+    /// <summary>
+    ///     Gets the version that the nuspec of the package declares for a dependency (a packable sibling project): the
+    ///     lower bound of its range. The package of the release is packed with the release version, while the restore
+    ///     that ran before it recorded the <c>0.0.0</c> of an unset project version.
+    /// </summary>
+    /// <param name="id">The package id of the dependency.</param>
+    /// <returns>The version, or null when the nuspec declares none for the id or its range has no inclusive lower bound.</returns>
+    private string? NuspecVersionOf(string id) =>
+        _payload.Nuspec?.Dependencies
+            .Where(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase))
+            .Select(d => NuGetVersion.MinimumOf(d.Range))
+            .FirstOrDefault(v => v != null && ResolvedProjectVersion(v) != null);
 
     /// <summary>
     ///     Splits the entries of <see cref="SbomGenerationOptions.PublishedProjects"/> into ids and optional versions.
@@ -640,11 +657,40 @@ internal sealed class DependencyGraphStage(
                 stem = stem.Substring(0, stem.Length - ".resources".Length);
             }
 
-            if (!ownNames.Contains(stem))
+            if (!ownNames.Contains(stem) && !AttributedByDecoration(path))
             {
                 diagnostics.Add("SBM3016", path);
             }
         }
+    }
+
+    /// <summary>
+    ///     Checks whether a decoration attributes a payload file with a <c>files</c> glob of a component or of an
+    ///     override (applied after generation), so the binary is not unattributed (decision D48).
+    /// </summary>
+    /// <param name="path">The payload path.</param>
+    /// <returns>True when a glob of a decoration matches the path.</returns>
+    private bool AttributedByDecoration(string path) =>
+        options.AllDecorations.Any(d => DecorationEngine.AttributesFile(d.Data, path));
+
+    /// <summary>
+    ///     Gets the feed address that may appear in a package URL.
+    /// </summary>
+    /// <param name="source">The source of the package, from the metadata of the package folder.</param>
+    /// <returns>
+    ///     The address without credentials, query and fragment when it is an <c>http</c> or <c>https</c> address;
+    ///     null for anything else (a folder path, a file URI, a share).
+    /// </returns>
+    internal static string? PublicFeedUrl(string source)
+    {
+        if (!Uri.TryCreate(source.Trim(), UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+            uri.Host.Length == 0)
+        {
+            return null;
+        }
+
+        return new UriBuilder(uri) { UserName = string.Empty, Password = string.Empty, Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
     }
 
     /// <summary>

@@ -715,7 +715,10 @@ carries itself (`SBM3023`).
 # Checking an SBOM
 
 `sbommark check <sbom|nupkg>` checks an SBOM against conformance profiles and a license policy. The input is an SBOM
-file (CycloneDX 1.4 to 1.7, SPDX 2.2 or 2.3), or a `.nupkg` package, whose embedded CycloneDX SBOM is checked.
+file (CycloneDX 1.4 to 1.7, SPDX 2.2 or 2.3), or a `.nupkg` package, whose embedded CycloneDX SBOM is checked. The
+subject of an embedded SBOM is not asked for the SHA-512 of its own package (SBM7208, and SBM7101 of the CISA profile):
+a package cannot contain its own hash, and `sbommark extract` writes the sidecar files that carry it. A sidecar file or
+any other SBOM file whose subject has no hash is still reported.
 
 ```bash
 sbommark check MyLibrary.1.0.0.nupkg --profile bsi-tr-03183-2 --profile ntia-2021 \
@@ -1116,11 +1119,16 @@ overrides:
     supplier: { organization: Microsoft Corporation }
   - match: { purl: "pkg:nuget/Some.SourceGenerator@1.0.0" }
     scope: runtime                        # a build-only package that actually ships
+  - match: { name: Contoso.Wrapper }      # a component that an input SBOM described, whose files the SBOM did not
+    files: [ "tools/**/Contoso.Wrapper.dll" ]
 ```
 
 Components are added with their files (matched case-sensitively; `*` stays within a folder, `**` crosses folders),
 overrides change the components they match by purl or by name glob (and optional exact version), and relationships
-join the subject, the components of the file and, by `purl:`, the components of the document. Applying the same
+join the subject, the components of the file and, by `purl:`, the components of the document. The `files` of an
+override move the payload files that match to the first component that the override matches, from whatever contained
+them, so a component that arrived from another SBOM can own the files that it ships. A shipped binary that a `files`
+glob of a component or an override matches is not reported as unattributed (`SBM3016`). Applying the same
 decoration twice gives the same result as once, and a decoration that cannot be applied (a component that collides
 with an existing one, SBM4006; a reference that matches nothing, SBM4005) changes nothing.
 

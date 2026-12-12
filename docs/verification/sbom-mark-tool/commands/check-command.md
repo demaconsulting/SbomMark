@@ -71,3 +71,7 @@ blank profile value, a policy with a wrong schema, a missing file, `--fail-on in
 1 and the reason (`check requires one input`, SBM7306 for both profiles, SBM7305, SBM1001,
 `--fail-on must be error or warning` and `was not found`). This
 scenario is tested by `CheckCommand_Run_InvalidInputOrOptions_ExitsOneWithMessage`.
+
+**CheckCommand_Run_EmbeddedSbomWithoutSubjectHash_NoSbm7208ForPackageOnly**: The same SBOM, whose subject has no hash,
+is checked as the embedded SBOM of a package, which has no findings, and as a file, which names the subject for SBM7208.
+This scenario is tested by the test of the same name (decision D48).

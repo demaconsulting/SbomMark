@@ -197,6 +197,32 @@ public class BsiProfileTests
     }
 
     /// <summary>
+    ///     Proves that the subject of an SBOM that a package embeds is exempt from the hash rules, because the package
+    ///     cannot hold its own hash, while a loaded document that is not marked as embedded is still flagged; the
+    ///     CISA hash rule has the same exemption for a generated or an embedded subject.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_SubjectWithoutHash_EmbeddedDocumentExempt()
+    {
+        // Arrange: the same loaded document, once marked as read from the package that embeds it
+        var bytes = Save(Document(ConformanceFixtures.ConformantModel(subjectHash: false)), SbomFormat.CycloneDx).Bytes;
+        var plain = Load(bytes);
+        var embedded = Load(bytes);
+        embedded.Model.EmbeddedInPackage = true;
+        var options = new SbomCheckOptions { Profiles = [ConformanceFixtures.Bsi] };
+
+        // Act
+        var plainFindings = plain.Check(options);
+        var embeddedFindings = embedded.Check(options);
+        var cisa = ConformanceFixtures.Check(ConformanceFixtures.ConformantModel(subjectHash: false), ConformanceFixtures.Cisa);
+
+        // Assert: only the document that the package embeds is exempt; a dependency without a hash is still flagged
+        Assert.Equal("SBM7208", Assert.Single(plainFindings).Code);
+        Assert.Empty(embeddedFindings);
+        Assert.Empty(cisa);
+    }
+
+    /// <summary>
     ///     Proves that a component that is unknown-complete only in its content (a container) is reported by SBM7206.
     /// </summary>
     [Fact]

@@ -38,3 +38,38 @@ sections:
                   A dependency that is not installed is a visible gap, not a dropped package (decision D35).
                 tests:
                   - PackagesConfigDetector_UninstalledDependency_UnmatchedComponentWithUnknownCompleteness
+
+              - id: SbomMarkCore-DependencyGraphStage-SiblingVersion
+                title: >-
+                  The DependencyGraphStage class shall give a project reference of the packaged project whose restore
+                  recorded the unset version 0.0.0 the version that the nuspec declares for it (the lower bound of its
+                  range) when no published-project entry names a version, and the generation engine shall not report
+                  that reference as a mismatch with the nuspec (SBM3014).
+                justification: |
+                  The restore of a CI build runs before the release version is known, while the pack uses it, so the
+                  sibling projects of one release must not lose their version (decision D48).
+                tests:
+                  - PayloadOwnership_SiblingProjectWithUnsetRestoreVersion_TakesVersionOfNuspecDependency
+                  - PayloadOwnership_SiblingProjectWithRealVersionOutsideRange_StillWarns
+                  - NuGetVersion_MinimumOf_InclusiveLowerBound
+
+              - id: SbomMarkCore-DependencyGraphStage-FeedQualifier
+                title: >-
+                  The DependencyGraphStage class shall add the feed of a restored package to its package URL as
+                  repository_url only when the feed is an http or https address that is not nuget.org, without
+                  credentials, query and fragment, and never for a folder, a file URI or a share.
+                justification: |
+                  A path of the build machine or a credential must not be written into a SBOM that ships (decision D48).
+                tests:
+                  - PayloadOwnership_FeedOfPackage_OnlyWebFeedIsRepositoryUrl
+
+              - id: SbomMarkCore-DependencyGraphStage-DecoratedBinaries
+                title: >-
+                  The DependencyGraphStage class shall not report a shipped binary as unattributed (SBM3016) when a
+                  files glob of a decoration component or of a decoration override matches its path.
+                justification: |
+                  A decoration is the documented way to attribute a bundled binary, so the warning must not remain
+                  after it did (decision D48).
+                tests:
+                  - DecorationGeneration_Generate_FilesAttributedByDecoration_NoSbm3016
+                  - DecorationEngine_AttributesFile_ComponentAndOverrideGlobs

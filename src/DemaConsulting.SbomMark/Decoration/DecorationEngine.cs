@@ -173,6 +173,20 @@ internal static class DecorationEngine
     }
 
     /// <summary>
+    ///     Checks whether a decoration attributes a payload file: a <c>files</c> glob of one of its components or
+    ///     overrides matches the path.
+    /// </summary>
+    /// <param name="data">The decoration.</param>
+    /// <param name="path">The payload path.</param>
+    /// <returns>True when a glob matches.</returns>
+    public static bool AttributesFile(DecorationData data, string path)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return data.Components.SelectMany(c => c.Files).Concat(data.Overrides.SelectMany(o => o.Files))
+            .Any(glob => DecorationGlob.ToRegex(glob).IsMatch(path));
+    }
+
+    /// <summary>
     ///     Computes the model key of a decoration component: the identity key of its purl, or <c>component:</c> with
     ///     the name and version (decision D27).
     /// </summary>
@@ -496,23 +510,33 @@ internal static class DecorationEngine
 
         foreach (var glob in component.Files)
         {
-            var pattern = DecorationGlob.ToRegex(glob);
-            var matches = model.Files.Values.Where(f => pattern.IsMatch(f.Path)).Select(f => f.Key).ToList();
-            if (matches.Count == 0)
-            {
-                diagnostics.Add("SBM4008", $"{component.Id}: {glob}");
-                continue;
-            }
+            MoveFiles(model, key, glob, component.Id, diagnostics);
+        }
+    }
 
-            foreach (var file in matches)
-            {
-                if (subject != null)
-                {
-                    model.Relationships.RemoveAll(r => r.Kind == RelationshipKind.Contains && r.From == subject && r.To == file);
-                }
+    /// <summary>
+    ///     Moves the files that match a glob to a component: whatever contained them (the subject or another
+    ///     component) no longer does.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="key">The key of the component that receives the files.</param>
+    /// <param name="glob">The glob.</param>
+    /// <param name="label">The text that names the source of the glob in SBM4008.</param>
+    /// <param name="diagnostics">The diagnostics.</param>
+    private static void MoveFiles(SbomModel model, string key, string glob, string label, DiagnosticList diagnostics)
+    {
+        var pattern = DecorationGlob.ToRegex(glob);
+        var matches = model.Files.Values.Where(f => pattern.IsMatch(f.Path)).Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
+        if (matches.Count == 0)
+        {
+            diagnostics.Add("SBM4008", $"{label}: {glob}");
+            return;
+        }
 
-                AddRelationship(model, new Relationship(key, RelationshipKind.Contains, null, file));
-            }
+        model.Relationships.RemoveAll(r => r.Kind == RelationshipKind.Contains && r.From != key && matches.Contains(r.To));
+        foreach (var file in matches.OrderBy(f => f, StringComparer.Ordinal))
+        {
+            AddRelationship(model, new Relationship(key, RelationshipKind.Contains, null, file));
         }
     }
 
@@ -547,6 +571,12 @@ internal static class DecorationEngine
             {
                 Reclassify(model, target.Key, scope);
             }
+        }
+
+        // The files go to the first component that matches, the one that a name pattern names first
+        foreach (var glob in decorationOverride.Files)
+        {
+            MoveFiles(model, targets[0].Key, glob, decorationOverride.Describe(), diagnostics);
         }
     }
 

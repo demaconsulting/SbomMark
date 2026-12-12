@@ -35,3 +35,17 @@ and of an installer, with their files, edges and linkage. This scenario is teste
 
 **PackagesConfigDetector_UninstalledDependency_UnmatchedComponentWithUnknownCompleteness**: The component without a
 version of a dependency that is not installed. This scenario is tested by the test of the same name.
+
+**PayloadOwnership_SiblingProjectWithUnsetRestoreVersion_TakesVersionOfNuspecDependency** and
+**PayloadOwnership_SiblingProjectWithRealVersionOutsideRange_StillWarns**: A sibling project whose restore recorded
+`0.0.0` has the version that the nuspec declares for it, a purl, and no SBM3014, SBM3017 or SBM7204; a restore that
+recorded a real version outside the range is still SBM3014. These scenarios are tested by the tests of the same names
+(decision D48).
+
+**PayloadOwnership_FeedOfPackage_OnlyWebFeedIsRepositoryUrl**: Packages from a folder, a file URI, a share, nuget.org
+and a web feed with credentials: only the web feed is a `repository_url`, without credentials, query and fragment. This
+scenario is tested by the test of the same name.
+
+**DecorationGeneration_Generate_FilesAttributedByDecoration_NoSbm3016**: A binary that the `files` glob of a component
+or of an override matches is not reported, while a binary that no decoration names still is. This scenario is tested by
+the test of the same name.

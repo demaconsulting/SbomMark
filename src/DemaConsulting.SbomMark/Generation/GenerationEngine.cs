@@ -428,6 +428,7 @@ internal sealed class GenerationEngine
         {
             var present = _nodes.Values.Where(n => n.Direct && string.Equals(n.Id, dependency.Id, StringComparison.OrdinalIgnoreCase)).ToList();
             var satisfied = present.Any(n => !NuGetVersion.TryParse(n.Version, out var version) ||
+                                             (n.IsProject && version.ToNormalizedString() == "0.0.0") ||
                                              NuGetVersion.Satisfies(dependency.Range, version));
             if (!satisfied)
             {

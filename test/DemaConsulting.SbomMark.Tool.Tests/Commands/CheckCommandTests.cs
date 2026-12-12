@@ -96,6 +96,30 @@ public class CheckCommandTests
     }
 
     /// <summary>
+    ///     Proves that checking the SBOM that a package embeds does not ask for the hash of that package (a package
+    ///     cannot hold its own hash), while the same document as a file is flagged until <c>extract</c> adds the hash.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_EmbeddedSbomWithoutSubjectHash_NoSbm7208ForPackageOnly()
+    {
+        // Arrange: the same SBOM, embedded in a package and as a file
+        using var fixtures = new CheckFixtures();
+        var package = fixtures.WritePackageWithoutSubjectHash();
+        var file = fixtures.WriteWithoutSubjectHash();
+
+        // Act
+        var embedded = Run("check", package);
+        var standalone = Run("check", file);
+
+        // Assert: the package is clean, and the file names the subject for SBM7208
+        Assert.Equal(0, embedded.ExitCode);
+        Assert.Contains("No findings.", embedded.Output, StringComparison.Ordinal);
+        Assert.Equal(1, standalone.ExitCode);
+        Assert.Contains("SBM7208", standalone.Output, StringComparison.Ordinal);
+        Assert.Contains("Demo.Good", standalone.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that <c>--fail-on error</c> lets warnings pass, and that an error finding still fails.
     /// </summary>
     [Fact]
