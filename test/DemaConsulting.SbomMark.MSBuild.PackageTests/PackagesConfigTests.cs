@@ -221,6 +221,32 @@ public class PackagesConfigTests
     }
 
     /// <summary>
+    ///     Proves that the check for a sidecar folder inside the payload never touches a file of the user: files that
+    ///     carry the name that an earlier version of the check used for its marker survive, and no marker is left behind.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildNonSdkProject_FileNamedLikeOldMarker_LeftAlone()
+    {
+        // Arrange: files of the user in the work folder and in a named sidecar folder
+        using var workspace = PrepareStub();
+        Directory.CreateDirectory(workspace.PathOf(SidecarFolder));
+        Directory.CreateDirectory(workspace.PathOf("sboms"));
+        var inWork = workspace.PathOf(SidecarFolder + "sbommark-work-folder.marker");
+        var inSidecar = workspace.PathOf("sboms/sbommark-work-folder.marker");
+        File.WriteAllText(inWork, "mine");
+        File.WriteAllText(inSidecar, "mine too");
+
+        // Act
+        Build(workspace, FixedTimestamp, "-p:SbomMarkSidecarDirectory=sboms").Succeeded();
+
+        // Assert: the files are as they were, and no other marker is left
+        Assert.Equal("mine", File.ReadAllText(inWork));
+        Assert.Equal("mine too", File.ReadAllText(inSidecar));
+        Assert.DoesNotContain(Directory.GetFiles(workspace.PathOf(SidecarFolder), "*.marker"), file => Path.GetFileName(file) != "sbommark-work-folder.marker");
+        Assert.DoesNotContain(Directory.GetFiles(workspace.PathOf("sboms"), "*.marker"), file => Path.GetFileName(file) != "sbommark-work-folder.marker");
+    }
+
+    /// <summary>
     ///     Proves that every input that selects what is described regenerates the SBOMs when it changes: a deleted payload
     ///     file, another payload folder, a named packages folder and a <c>packages.config</c> path that names an older
     ///     file, none of which touches a file that the target compares by time stamp.

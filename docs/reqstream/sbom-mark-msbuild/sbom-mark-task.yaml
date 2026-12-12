@@ -25,22 +25,45 @@ sections:
               - SbomMarkTask_Quote_Argument_QuotedWhenNeeded
               - SbomMarkTask_GenerateCommandLine_PathsWithBlanks_Quoted
 
-          - id: SbomMarkMsbuild-SbomMarkTask-ToolInputs
+          - id: SbomMarkMsbuild-SbomMarkTask-ToolInstallerInputs
             title: >-
               The SbomMarkTask class shall run the tool for an installer with the MSI or its payload folder and the
-              subject, for the output folder of a project with its packages.config files and packages folder, pass the
-              assets file of the project of an installer or an output folder with its target framework and runtime
-              identifier, and reject a call that names not exactly one input.
+              subject.
             justification: |
-              The tool describes one artifact per run, the installer and project output modes of the tool take other
-              inputs than the package mode, and the restore graph of the project that was published or built is
-              evidence for each of them (decision D45).
+              The tool describes one artifact per run, and the installer mode of the tool takes the MSI or the folder
+              that stands in for its administrative image instead of a package.
             tests:
               - SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand
               - SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand
-              - SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand
-              - SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005
 
+          - id: SbomMarkMsbuild-SbomMarkTask-ToolFolderInputs
+            title: >-
+              The SbomMarkTask class shall run the tool for the output folder of a project with its packages.config
+              files and packages folder.
+            justification: |
+              A project that has no Pack is described by the folder that its build wrote, and the packages that its
+              packages.config lists are the evidence of the third-party components in it.
+            tests:
+              - SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand
+
+          - id: SbomMarkMsbuild-SbomMarkTask-ToolAssetsInputs
+            title: >-
+              The SbomMarkTask class shall pass the assets file of the project of an installer or an output folder to
+              the tool with its target framework and runtime identifier.
+            justification: |
+              The restore graph of the project that was published or built is evidence for the installer and the
+              output folder (decision D45).
+            tests:
+              - SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand
+              - SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand
+
+          - id: SbomMarkMsbuild-SbomMarkTask-ToolInputValidation
+            title: >-
+              The SbomMarkTask class shall reject a call that names not exactly one input.
+            justification: |
+              The tool describes one artifact per run, so a call without an input or with several cannot be run.
+            tests:
+              - SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005
           - id: SbomMarkMsbuild-SbomMarkTask-ToolLog
             title: >-
               The SbomMarkTask class shall log the coded output of the tool as MSBuild warnings and errors.

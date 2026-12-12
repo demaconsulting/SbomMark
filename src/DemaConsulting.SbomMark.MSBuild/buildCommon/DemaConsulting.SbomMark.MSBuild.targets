@@ -148,7 +148,21 @@
       <_SbomMarkDecorationVariables>$(SbomMarkDecorationVariables)</_SbomMarkDecorationVariables>
     </PropertyGroup>
 
+    <!-- What the tool is told to read and where it writes is written into the settings file as comment lines, so that
+         the file changes when the selection changes: each assets file with every binding (target frameworks, runtime
+         identifier), the packages with their runtime identifiers and the folders and files of the outputs. Each assets
+         file is also an input whether or not it exists (a missing input regenerates, so deleting an assets file cannot
+         leave an SBOM of the old restore graph behind). The separators inside a fact are commas, because a transform
+         that produces a semicolon would split the fact into two. -->
+    <ItemGroup>
+      <_SbomMarkSelection Include="$([MSBuild]::Escape('assets=$(ProjectAssetsFile);exists=$([System.IO.File]::Exists($(ProjectAssetsFile)));tfm=$(_SbomMarkTargetFrameworks)'))" Condition="'$(ProjectAssetsFile)' != ''" />
+      <_SbomMarkSelection Include="@(SbomMarkAssetsFile->'extra-assets=%(FullPath),tfm=%(TargetFramework),rid=%(RuntimeIdentifier)')" />
+      <_SbomMarkSelection Include="@(_SbomMarkPackage->'package=%(FullPath),rid=%(RuntimeIdentifier),report=%(ReportFile),notices=%(NoticesFile)')" />
+      <_SbomMarkSelection Include="$([MSBuild]::Escape('sidecar-directory=$(_SbomMarkSidecarDirectory)'))" />
+    </ItemGroup>
+
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkSettingsFile)"
+                           Selection="@(_SbomMarkSelection)"
                            Formats="$(SbomMarkFormats)"
                            Supplier="$(SbomMarkSupplier)"
                            Author="$(SbomMarkAuthor)"
@@ -188,7 +202,7 @@
 
     <ItemGroup>
       <_SbomMarkInput Include="@(_SbomMarkPackage)" />
-      <_SbomMarkInput Include="$(ProjectAssetsFile)" Condition="Exists('$(ProjectAssetsFile)')" />
+      <_SbomMarkInput Include="$(ProjectAssetsFile)" Condition="'$(ProjectAssetsFile)' != ''" />
       <_SbomMarkInput Include="@(SbomMarkAssetsFile)" />
       <_SbomMarkInput Include="@(_SbomMarkDecorationFileItem)" />
       <_SbomMarkInput Include="@(_SbomMarkVariableFileItem)" />
@@ -324,8 +338,17 @@
       <_SbomMarkMsiVariableFile>@(_SbomMarkMsiVariableFileItem->'%(FullPath)', ';')</_SbomMarkMsiVariableFile>
     </PropertyGroup>
 
+    <!-- What the tool is told is written into the settings file as comment lines, so that the file (an input of both
+         MSI targets) changes whenever the subject, the payload (its folder and each file in it, so a deleted or added
+         file changes the lines) or the assets selection changes -->
     <ItemGroup>
-      <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('assets=$(_SbomMarkMsiAssetsFile);tfm=$(SbomMarkMsiAssetsTargetFramework);rid=$(SbomMarkMsiAssetsRuntimeIdentifier)'))" Condition="'$(_SbomMarkMsiAssetsFile)' != ''" />
+      <_SbomMarkMsiPayloadOnly Include="$(_SbomMarkMsiPayload)\**" Condition="'$(_SbomMarkMsiPayload)' != ''" />
+      <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('subject-name=$(_SbomMarkMsiName)'))" />
+      <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('subject-version=$(_SbomMarkMsiVersion)'))" />
+      <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('payload=$(_SbomMarkMsiPayload)'))" />
+      <_SbomMarkMsiSelection Include="@(_SbomMarkMsiPayloadOnly->'file=%(RecursiveDir)%(Filename)%(Extension)')" />
+      <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('install-sboms=$(SbomMarkMsiInstallSboms)'))" />
+      <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('assets=$(_SbomMarkMsiAssetsFile);exists=$([System.IO.File]::Exists($(_SbomMarkMsiAssetsFile)));tfm=$(SbomMarkMsiAssetsTargetFramework);rid=$(SbomMarkMsiAssetsRuntimeIdentifier)'))" Condition="'$(_SbomMarkMsiAssetsFile)' != ''" />
     </ItemGroup>
 
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkMsiSettingsFile)"
@@ -463,9 +486,11 @@
     <!-- The comparison of the paths above is textual, so it cannot see that two spellings name one folder (a symbolic
          link such as /var and /private/var of macOS, a junction, a short Windows name). The file system can: a marker
          file is written into the work folder and into the sidecar folder, and when a search of the payload finds one,
-         the folder is inside the payload. The markers are deleted again, so that the folder of the SBOMs holds only SBOMs. -->
+         the folder is inside the payload. The markers have a name that no user file has (a new GUID each time, so a
+         file of the user is never overwritten or deleted), and are deleted again, so that the folder of the SBOMs holds
+         only SBOMs. -->
     <PropertyGroup>
-      <_SbomMarkPcMarkerName>sbommark-work-folder.marker</_SbomMarkPcMarkerName>
+      <_SbomMarkPcMarkerName>sbommark-work-folder-$([System.Guid]::NewGuid().ToString('N')).marker</_SbomMarkPcMarkerName>
     </PropertyGroup>
     <WriteLinesToFile File="$(_SbomMarkPcWorkDir)$(_SbomMarkPcMarkerName)" Lines="SbomMark work folder of $(MSBuildProjectName)" Overwrite="true" />
     <WriteLinesToFile File="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcMarkerName)" Lines="SbomMark sidecar folder of $(MSBuildProjectName)" Overwrite="true" />
@@ -499,7 +524,7 @@
       <_SbomMarkPcSelection Include="$([MSBuild]::Escape('report-file=$(SbomMarkReportFile)'))" />
       <_SbomMarkPcSelection Include="$([MSBuild]::Escape('notices-file=$(SbomMarkNoticesFile)'))" />
       <_SbomMarkPcSelection Include="@(_SbomMarkPcConfigItem->'packages-config=%(FullPath)')" />
-      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('assets=$(_SbomMarkPcAssetsFile);tfm=$(SbomMarkAssetsTargetFramework)'))" Condition="'$(_SbomMarkPcAssetsFile)' != ''" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('assets=$(_SbomMarkPcAssetsFile);exists=$([System.IO.File]::Exists($(_SbomMarkPcAssetsFile)));tfm=$(SbomMarkAssetsTargetFramework)'))" Condition="'$(_SbomMarkPcAssetsFile)' != ''" />
       <_SbomMarkPcSelection Include="@(_SbomMarkPcPayloadFile->'file=%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
 

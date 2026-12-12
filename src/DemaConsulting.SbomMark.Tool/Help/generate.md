@@ -108,7 +108,7 @@ release. `--build-dependencies include|exclude` (default `include`) records or l
 development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
 concluded license. `--assembly-name <name>` (repeatable) names an output assembly that is not the package id (no
 `SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets`, `packages-config`, `nuspec`
-and `embedded-sbom`; those with evidence run by default, so `nuspec` replaces `project-assets` without `--assets`, and
+and `embedded-sbom`; those with evidence run by default, so `nuspec` replaces `project-assets` without `--assets`;
 an unknown name is `SBM3024`.
 
 **Package folders.** Package files are read only from `--package-folder
@@ -118,8 +118,8 @@ skipped with `SBM3021`; `--trust-assets-package-folders` trusts it.
 
 **Decoration.** `--decoration <file>` (repeatable, applied in order) adds what the build cannot know, such as a bundled
 binary or a license conclusion. `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give its
-`${name}` variables; [[#decoration]] shows a call. `--input-sbom <file>[;role=<role>]`
-merges the SBOM of another tool; the topic `input-sbom` has the details.
+`${name}` variables; [[#decoration]] shows a call. `--input-sbom <file>[;role=<role>][;scope=<scope>]`
+merges another tool's SBOM (topic `input-sbom`).
 
 **Conformance.** `--conformance <profiles>|none` names the profiles that are
 evaluated on the generated SBOM, separated by `;` or `,` (default

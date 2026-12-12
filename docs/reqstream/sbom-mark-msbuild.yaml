@@ -166,6 +166,7 @@ sections:
           - SbomMarkMsbuild-SbomMarkTask-ToolLog
           - SbomMarkMsbuild-SbomMarkTask-ToolHost
           - SbomMarkMsbuild-SbomMarkTask-ToolFailure
+          - SbomMarkMsbuild-SbomMarkTask-ToolInputValidation
           - SbomMarkMsbuild-SbomMarkTask-SettingsWriteFailure
         tests:
           - SbomMarkMsbuild_Pack_UnresolvedLicense_WarningSbm3004InLog
@@ -192,6 +193,8 @@ sections:
           A changed timestamp source or setting must never leave a stale SBOM.
         tests:
           - SbomMarkMsbuild_Pack_SourceDateEpochChanged_Regenerates
+          - SbomMarkMsbuild_Pack_NamedAssetsFileDeleted_Regenerates
+          - SbomMarkMsbuild_Pack_NamedAssetsBindingChanged_Regenerates
 
       - id: SbomMarkMsbuild-System-Deterministic
         title: >-
@@ -409,12 +412,14 @@ sections:
           written from that image and compared with it by the tests.
         children:
           - SbomMarkMsbuild-SbomMarkTask-RunTool
-          - SbomMarkMsbuild-SbomMarkTask-ToolInputs
+          - SbomMarkMsbuild-SbomMarkTask-ToolInstallerInputs
         tests:
           - windows@SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall
           - windows@SbomMarkMsbuild_BuildWixProject_InstallSboms_InstallerCarriesPayloadSboms
           - windows@SbomMarkMsbuild_BuildWixProject_ExternalCabinet_SidecarListsOnlyInstalledFiles
           - windows@SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing
+          - windows@SbomMarkMsbuild_BuildWixProject_SubjectChanged_Regenerates
+          - windows@SbomMarkMsbuild_BuildWixProject_PayloadFileDeleted_Regenerates
 
       - id: SbomMarkMsbuild-System-DecorationFiles
         title: >-
@@ -455,11 +460,12 @@ sections:
           stub that imports the extension as a packages.config install does; the behavior of Visual Studio itself is
           verified in a pilot.
         children:
-          - SbomMarkMsbuild-SbomMarkTask-ToolInputs
+          - SbomMarkMsbuild-SbomMarkTask-ToolFolderInputs
         tests:
           - SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_WritesSbomsAfterBuild
           - SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_UsesPackageEvidence
           - SbomMarkMsbuild_BuildNonSdkProject_SidecarsNeverInsidePayload
+          - SbomMarkMsbuild_BuildNonSdkProject_FileNamedLikeOldMarker_LeftAlone
           - SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayload_ErrorSbm5014
           - SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayloadThroughLink_ErrorSbm5014
 
@@ -512,7 +518,7 @@ sections:
           by a stub that sets ProjectAssetsFile and NuGetPackageFolders as a restore does; the behavior of Visual Studio
           itself is verified in a pilot.
         children:
-          - SbomMarkMsbuild-SbomMarkTask-ToolInputs
+          - SbomMarkMsbuild-SbomMarkTask-ToolAssetsInputs
         tests:
           - SbomMarkMsbuild_BuildNonSdkProject_PackageReference_ListsRestoreGraph
           - SbomMarkMsbuild_BuildNonSdkProject_PackageReference_OptOutOrPackagesConfig_NoAssets
@@ -528,7 +534,7 @@ sections:
           application gets its full dependency tree from the assets file of the project that was published
           (decision D45). The assets file of a harvested project cannot be found reliably, so the project names it.
         children:
-          - SbomMarkMsbuild-SbomMarkTask-ToolInputs
+          - SbomMarkMsbuild-SbomMarkTask-ToolAssetsInputs
         tests:
           - windows@SbomMarkMsbuild_BuildWixProject_AssetsFile_AddsRestoreGraph
 
