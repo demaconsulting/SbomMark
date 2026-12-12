@@ -72,7 +72,8 @@ internal sealed class DependencyGraphStage(
     private PayloadContent _payload = new();
 
     /// <summary>
-    ///     The projects that are published in the same release, by id, with the version that an entry named or null.
+    ///     The projects that are published in the same release, by id, each with the version that its entry names, or
+    ///     null when the entry names none.
     /// </summary>
     private Dictionary<string, string?> _published = new(StringComparer.OrdinalIgnoreCase);
 
@@ -94,7 +95,7 @@ internal sealed class DependencyGraphStage(
     public void Classify(PayloadContent payload, ISet<string> declaredIds)
     {
         _payload = payload;
-        _published = ParsePublishedProjects(options.PublishedProjects);
+        _published = ParsePublishedProjects(options.PublishedProjects, diagnostics);
         DependencyClassifier.Classify(
             nodes,
             payload,
@@ -412,8 +413,9 @@ internal sealed class DependencyGraphStage(
     ///     Splits the entries of <see cref="SbomGenerationOptions.PublishedProjects"/> into ids and optional versions.
     /// </summary>
     /// <param name="entries">The entries, each <c>id</c> or <c>id=version</c>.</param>
+    /// <param name="diagnostics">Receives SBM3044 for an entry with no id or with a version that is not a package version.</param>
     /// <returns>The version by id, null when the entry names none.</returns>
-    internal static Dictionary<string, string?> ParsePublishedProjects(IEnumerable<string> entries)
+    internal static Dictionary<string, string?> ParsePublishedProjects(IEnumerable<string> entries, DiagnosticList diagnostics)
     {
         var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in entries.Select(e => e.Trim()).Where(e => e.Length > 0))
@@ -421,10 +423,13 @@ internal sealed class DependencyGraphStage(
             var split = entry.IndexOf('=');
             var id = (split < 0 ? entry : entry.Substring(0, split)).Trim();
             var version = split < 0 ? null : entry.Substring(split + 1).Trim();
-            if (id.Length > 0)
+            if (id.Length == 0 || (version != null && !NuGetVersion.TryParse(version, out _)))
             {
-                result[id] = string.IsNullOrEmpty(version) || !NuGetVersion.TryParse(version, out _) ? null : version;
+                diagnostics.Add("SBM3044", entry);
+                continue;
             }
+
+            result[id] = version;
         }
 
         return result;

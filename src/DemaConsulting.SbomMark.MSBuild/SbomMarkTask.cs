@@ -240,9 +240,11 @@ public sealed class SbomMarkTask : ToolTask
         AddAssets(arguments, AssetsFile, TargetFrameworks, RuntimeIdentifier);
         foreach (var item in ExtraAssets)
         {
+            // The full path, so that the tool (which runs in the working folder of the build process, not of the project)
+            // finds a file that the project named relative to itself
             AddAssets(
                 arguments,
-                item.ItemSpec,
+                item.GetMetadata("FullPath") is { Length: > 0 } fullPath ? fullPath : item.ItemSpec,
                 item.GetMetadata("TargetFramework"),
                 item.GetMetadata("RuntimeIdentifier"),
                 string.Equals(item.GetMetadata("Bundled"), "true", StringComparison.OrdinalIgnoreCase));

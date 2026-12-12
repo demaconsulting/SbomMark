@@ -101,7 +101,8 @@ complete catalog.
   out, counted), SBM3033 (reader information, or data of such an SBOM that is not merged), SBM3018 (package folders
   read with reduced file-access guarantees because their file system is not classified as local), SBM3038 (the
   groups of a nuspec were combined), SBM3039 (linkage was inferred), SBM3040 (the packages folder that was read) and
-  SBM3042 (an input SBOM was merged) and SBM3043 (a single-file bundle without an assets file).
+  SBM3042 (an input SBOM was merged), SBM3043 (a single-file bundle without an assets file) and SBM3044 (an invalid
+  entry of the published projects, an error).
 
 **Model consumption**: The subsystem produces the internal model described in *Model Design*.
 

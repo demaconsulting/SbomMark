@@ -591,6 +591,37 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves that an entry of the published projects with a version that is not a package version, or with no id,
+    ///     is the error SBM3044 and is not guessed at.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    [Theory]
+    [InlineData("Fixture.Core=not-a-version")]
+    [InlineData("Fixture.Core=")]
+    [InlineData("=1.0.0")]
+    public void SbomMarkCore_Generate_PublishedProjectEntryInvalid_ThrowsSbm3044(string entry)
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            PublishedProjects = [entry],
+        }));
+
+        // Assert: one error that names the entry
+        var diagnostic = Assert.Single(exception.Diagnostics, d => d.Code == "SBM3044");
+        Assert.Equal(SbomSeverity.Error, diagnostic.Severity);
+        Assert.Contains(entry, diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the restore data of a bundled project makes the project, its own assemblies, its project
     ///     references and its packages components of the package that bundles them (a task package that ships a tool
     ///     under <c>tools/</c>), with purls, licenses and the files that each one ships.

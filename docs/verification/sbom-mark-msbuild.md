@@ -254,6 +254,11 @@ has no SBM3016. This scenario is tested by
 on Microsoft.Extensions.Logging.Abstractions, and the library on Newtonsoft.Json. This scenario is tested by
 `SbomMarkMsbuild_Pack_BundledToolWithEvidence_RelationshipsFollowTheRestoreGraph`.
 
+**SbomMarkMsbuild_Pack_BundledToolFromOtherWorkingDirectory_FindsRelativeAssetsFile**: With the process started in the
+parent folder of the project and the project path relative to it, the relative `Include` of the bundled assets item is
+found (the task passes full paths), the tool is a component and the output has no SBM3001. This scenario is tested by
+`SbomMarkMsbuild_Pack_BundledToolFromOtherWorkingDirectory_FindsRelativeAssetsFile`.
+
 **SbomMarkMsbuild_Pack_BundledToolWithoutEvidence_ReportsUnattributedBinaries**: Without the bundled assets file the
 pack reports SBM3016 and the SBOM has no Newtonsoft.Json component, which is what the evidence is for. This scenario is
 tested by `SbomMarkMsbuild_Pack_BundledToolWithoutEvidence_ReportsUnattributedBinaries`.

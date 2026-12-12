@@ -371,6 +371,11 @@ tested by `SbomMarkCore_Generate_PublishedProjectWithUnsetRestoreVersion_TakesVe
 `PublishedProjects` gives the project that version. This scenario is tested by
 `SbomMarkCore_Generate_PublishedProjectEntryWithVersion_UsesThatVersion`.
 
+**SbomMarkCore_Generate_PublishedProjectEntryInvalid_ThrowsSbm3044**: An entry with a version that is not a package
+version (`Fixture.Core=not-a-version`), with an empty version or with no id throws `SbomException` with the error
+SBM3044 that names the entry, and the release version is not substituted. This scenario is tested by
+`SbomMarkCore_Generate_PublishedProjectEntryInvalid_ThrowsSbm3044`.
+
 **SbomMarkCore_Generate_BundledAssetsBinding_AttributesTheBundledToolAndItsGraph**: A package that bundles a tool and
 an internal library under `tools/` with the restore data of the tool bound as `Bundled`: the tool and the library are
 published siblings with the version of the package, the package of the library has its purl and license, the subject

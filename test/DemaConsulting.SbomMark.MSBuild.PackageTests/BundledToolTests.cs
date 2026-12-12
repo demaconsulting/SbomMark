@@ -112,6 +112,33 @@ public class BundledToolTests
     }
 
     /// <summary>
+    ///     Proves that a relative <c>Include</c> of the bundled assets item is resolved against the project and not
+    ///     against the folder that the build runs in: the pack is started from the parent of the project, with the
+    ///     project path relative to it.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_BundledToolFromOtherWorkingDirectory_FindsRelativeAssetsFile()
+    {
+        // Arrange: restore as usual, then pack with the working folder of the process set to the workspace root
+        using var workspace = PackageTestHarness.Prepare("BundledTool");
+        workspace.Dotnet(workspace.PathOf("Sample.BundlingTask"), new Dictionary<string, string?>(), ["restore", "Sample.BundlingTask.csproj"]).Succeeded();
+
+        // Act
+        var result = workspace.Dotnet(
+            workspace.Root,
+            new Dictionary<string, string?>(),
+            [
+                "pack", Path.Join("Sample.BundlingTask", "Sample.BundlingTask.csproj"), "--configuration", "Release", "--no-restore",
+                "--output", workspace.PackageFolder, "-p:Version=2.0.0", FixedTimestamp
+            ]).Succeeded();
+
+        // Assert: the bundled tool is a component, so the assets file was found
+        Assert.DoesNotContain("SBM3001", result.Output, StringComparison.Ordinal);
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("Sample.BundlingTask.*.nupkg"));
+        Assert.Equal("pkg:nuget/Sample.BundledTool@2.0.0", SbomJson.Text(SbomJson.Find(cyclonedx, "Sample.BundledTool")!.Value, "purl"));
+    }
+
+    /// <summary>
     ///     Proves that the tasks run in a task host process when the project asks for it (the setting that SbomMark's
     ///     own build uses so that MSBuild never keeps its task assembly locked, decision D47): the pack succeeds, the
     ///     task items with their metadata reach the task, and the SBOMs are the same as in process.

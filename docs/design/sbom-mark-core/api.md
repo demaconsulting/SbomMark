@@ -394,6 +394,8 @@ The generation codes (3xxx):
   a .NET single-file host and a non-zero offset of the bundle header) and no assets file was named. The bundle keeps its
   deps file inside the executable, so no dependency manifest is read; the message names the executables, and the remedy
   is the `project.assets.json` of the project [D45].
+- **SBM3044** (error): an entry of `PublishedProjects` has no id or names a version that is not a package version
+  (`id=version`) [D47].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

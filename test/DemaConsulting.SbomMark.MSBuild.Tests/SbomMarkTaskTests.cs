@@ -61,7 +61,7 @@ public class SbomMarkTaskTests
             [
                 "generate", "--nupkg", "pkg/Lib.1.0.0.nupkg", "--embed", "--msbuild-diagnostics",
                 "--assets", "obj/project.assets.json;tfm=net9.0,net10.0;rid=win-x64",
-                "--assets", "extra/project.assets.json;tfm=net8.0;rid=linux-x64",
+                "--assets", Path.GetFullPath("extra/project.assets.json") + ";tfm=net8.0;rid=linux-x64",
                 "--output", "sidecars",
                 "--report-file", "docs/dependencies.md",
                 "--notices-file", "docs/notices.md",
@@ -93,8 +93,8 @@ public class SbomMarkTaskTests
         Assert.Equal(
             [
                 "generate", "--nupkg", "Lib.nupkg", "--embed", "--msbuild-diagnostics",
-                "--assets", "tool/project.assets.json;tfm=net10.0;bundled",
-                "--assets", "other/project.assets.json;tfm=net10.0",
+                "--assets", Path.GetFullPath("tool/project.assets.json") + ";tfm=net10.0;bundled",
+                "--assets", Path.GetFullPath("other/project.assets.json") + ";tfm=net10.0",
                 "@s.rsp"
             ],
             arguments);

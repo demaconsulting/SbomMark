@@ -202,15 +202,39 @@ internal sealed class AssetsDetector : IDetector
             // restore data does or when nothing else depends on it; the graph of a bundled project hangs beneath that
             // project instead, which the packaged project contains
             var isRoot = !referenced.Contains(entry.Name);
-            node.Direct |= bundledProject == null && (entry.IsProject
-                ? directProjects.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || isRoot
-                : directPackages.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || (noDirectInfo && isRoot));
+            node.Direct |= bundledProject == null && IsDirectForSubject(entry, directPackages, directProjects, isRoot, noDirectInfo);
         }
 
         if (bundledProject != null && !string.Equals(bundledProject, subjectId, StringComparison.OrdinalIgnoreCase))
         {
             AddBundledProject(state, file, framework, bundledProject, usable, directPackages, directProjects);
         }
+    }
+
+    /// <summary>
+    ///     Checks whether the packaged project references an entry of the restore graph directly: a project when its
+    ///     restore data names it or nothing else depends on it, a package when its framework lists it or, without any
+    ///     direct information, when nothing else depends on it.
+    /// </summary>
+    /// <param name="entry">The entry of the target.</param>
+    /// <param name="directPackages">The packages that the framework lists.</param>
+    /// <param name="directProjects">The projects that the restore data names.</param>
+    /// <param name="isRoot">True when no other entry depends on the entry.</param>
+    /// <param name="noDirectInfo">True when the file has no direct packages and no direct projects.</param>
+    /// <returns>True when the entry is a direct dependency of the packaged project.</returns>
+    private static bool IsDirectForSubject(
+        AssetsTargetEntry entry,
+        IReadOnlyList<string> directPackages,
+        IReadOnlyList<string> directProjects,
+        bool isRoot,
+        bool noDirectInfo)
+    {
+        if (entry.IsProject)
+        {
+            return directProjects.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || isRoot;
+        }
+
+        return directPackages.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || (noDirectInfo && isRoot);
     }
 
     /// <summary>

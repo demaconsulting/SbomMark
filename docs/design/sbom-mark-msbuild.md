@@ -70,7 +70,8 @@ a multi-targeting project is handled once, in the outer build where pack runs. `
   `TaskFactory="TaskHostFactory"`, so the tasks run in a process that ends with the build and a reused MSBuild node
   never holds the task assembly. The default is `false`: a consumer loads the assembly from the NuGet cache.
 - **Bundled projects**: a package that ships the output of another project passes the restore data of that project as
-  an `@(SbomMarkAssetsFile)` item with `Bundled="true"` (decision D47). The MSBuild package of this repository does
+  an `@(SbomMarkAssetsFile)` item with `Bundled="true"` (decision D47); the task passes the full path of every file
+  item, so a relative `Include` is resolved against the project. The MSBuild package of this repository does
   this for the tool, whose restore data is `..\DemaConsulting.SbomMark.Tool\obj\project.assets.json` bound to `net10.0`,
   and lists the tool and the core library in `SbomMarkPublishedProjects`. The tool package lists the core library.
 - **Signing order**: embed before any signing. A package that already has a signature is refused (SBM5007), so a build

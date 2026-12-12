@@ -320,6 +320,9 @@ public sealed class SbomDiagnostic
     ///         its <c>*.deps.json</c> inside the executable, so the folder has no dependency manifest that is read; the
     ///         message names the executables, and the remedy is the <c>project.assets.json</c> of the project
     ///         (<see cref="SbomGenerationOptions.Assets"/>).</description></item>
+    ///         <item><description><c>SBM3044</c> (error, thrown): an entry of
+    ///         <see cref="SbomGenerationOptions.PublishedProjects"/> has no id or names a version that is not a package
+    ///         version (<c>id=version</c>); nothing is guessed.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

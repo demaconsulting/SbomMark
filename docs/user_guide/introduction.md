@@ -1314,6 +1314,8 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
   `SbomGenerator.Generate`, and the information that says what a merged input SBOM added.
 - **SBM3043** (information): a folder or an installer holds a single-file bundle and no assets file was named, so its
   dependencies are not listed; see *Single-File Publish* above.
+- **SBM3044** (error): an entry of the published projects (`--published-project`, `SbomMarkPublishedProjects`) has no id
+  or names a version that is not a package version, for example `My.Lib=latest`.
 - **SBM9001** (error): an internal error.
 
 **Unmapped data is restored in the same format**: data of a loaded SBOM that has no place in SbomMark's model (for

@@ -1572,7 +1572,10 @@ after final signing.
      tool project (`TargetFramework=net10.0`) and of the MSBuild project. `Build` of the tool needs only `Build` of the
      core library, so no pack waits for another pack. With `dotnet pack --no-build` (the CI build and `build.ps1`) the
      outputs of the earlier build are used, and an error names a missing one. A solution `dotnet pack` of a clean tree
-     works too, with MSBuild deduplicating the nested builds.
+     works too, with MSBuild deduplicating the nested builds. A clean checkout that packs one project has no assets file
+     for the tool and the task projects: the hook restores them first (only when an assets file is missing, with a
+     restore session of its own) and builds them with one more global property, so that the build evaluates them after
+     the restore.
   3. **Task host.** `SbomMarkTaskHost=true` loads `SbomMarkWriteSettings` and `SbomMarkTask` with
      `TaskFactory="TaskHostFactory"`, in a process that ends with the build. A reused MSBuild node keeps a task assembly
      loaded and so locks the file, and the self-hosted build rebuilds that assembly between two builds (MSB3026 on the

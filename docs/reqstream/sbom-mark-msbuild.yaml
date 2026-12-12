@@ -339,6 +339,7 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_BundledToolWithEvidence_ToolLibraryAndPackagesAreComponents
           - SbomMarkMsbuild_Pack_BundledToolWithEvidence_RelationshipsFollowTheRestoreGraph
+          - SbomMarkMsbuild_Pack_BundledToolFromOtherWorkingDirectory_FindsRelativeAssetsFile
           - SbomMarkMsbuild_Pack_BundledToolWithoutEvidence_ReportsUnattributedBinaries
 
       - id: SbomMarkMsbuild-System-TaskHost

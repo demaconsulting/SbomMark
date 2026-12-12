@@ -19,13 +19,30 @@
 
   <Import Project="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\buildCommon\DemaConsulting.SbomMark.MSBuild.targets" />
 
-  <!-- Builds the tool (net10.0) and the task assembly before the hook reads them -->
+  <!-- Builds the tool (net10.0) and the task assembly before the hook reads them. A tree that was never restored (a clean
+       checkout that packs one project) has no assets file for them: they are restored first, in a call of their own with
+       a restore session, and then built with one more global property, so that the build evaluates the projects again
+       after the restore instead of reusing an evaluation that saw no assets file. The property is added only after a
+       restore, so a restored tree keeps one instance of each project, which a solution build shares. -->
   <Target Name="_SbomMarkSelfHostBuild" BeforeTargets="_SbomMarkPrepare" Condition="'$(NoBuild)' != 'true'">
-    <MSBuild Projects="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj"
+    <PropertyGroup>
+      <_SbomMarkSelfHostToolProject>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj</_SbomMarkSelfHostToolProject>
+      <_SbomMarkSelfHostTaskProject>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\DemaConsulting.SbomMark.MSBuild.csproj</_SbomMarkSelfHostTaskProject>
+      <_SbomMarkSelfHostRestore Condition="!Exists('$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.Tool\obj\project.assets.json') or !Exists('$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\obj\project.assets.json')">true</_SbomMarkSelfHostRestore>
+      <_SbomMarkSelfHostFresh Condition="'$(_SbomMarkSelfHostRestore)' == 'true'">;_SbomMarkSelfHostRestored=true</_SbomMarkSelfHostFresh>
+      <_SbomMarkSelfHostFreshTask Condition="'$(_SbomMarkSelfHostRestore)' == 'true'">_SbomMarkSelfHostRestored=true</_SbomMarkSelfHostFreshTask>
+      <_SbomMarkSelfHostSession>$([System.Guid]::NewGuid())</_SbomMarkSelfHostSession>
+    </PropertyGroup>
+    <MSBuild Projects="$(_SbomMarkSelfHostTaskProject);$(_SbomMarkSelfHostToolProject)"
+             Targets="Restore"
+             Properties="MSBuildRestoreSessionId=$(_SbomMarkSelfHostSession)"
+             Condition="'$(_SbomMarkSelfHostRestore)' == 'true'" />
+    <MSBuild Projects="$(_SbomMarkSelfHostToolProject)"
              Targets="Build"
-             Properties="TargetFramework=net10.0" />
-    <MSBuild Projects="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\DemaConsulting.SbomMark.MSBuild.csproj"
-             Targets="Build" />
+             Properties="TargetFramework=net10.0$(_SbomMarkSelfHostFresh)" />
+    <MSBuild Projects="$(_SbomMarkSelfHostTaskProject)"
+             Targets="Build"
+             Properties="$(_SbomMarkSelfHostFreshTask)" />
   </Target>
 
   <Target Name="_SbomMarkSelfHostCheck" BeforeTargets="_SbomMarkPrepare" DependsOnTargets="_SbomMarkSelfHostBuild">
