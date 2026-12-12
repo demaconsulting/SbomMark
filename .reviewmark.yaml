@@ -741,6 +741,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/ConfinedFiles.cs"
       - "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesWalkTests.cs"
 
   - id: SbomMarkCore-Generation-PackageFolderTrust
     title: Review that SbomMarkCore Generation PackageFolderTrust Implementation is Correct

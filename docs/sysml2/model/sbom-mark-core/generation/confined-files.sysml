@@ -8,7 +8,7 @@ package SbomMarkCore_ConfinedFiles {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/ConfinedFiles.cs", "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesWalkTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/confined-files.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/confined-files.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/confined-files.yaml");

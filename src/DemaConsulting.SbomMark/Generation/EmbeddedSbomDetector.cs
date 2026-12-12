@@ -98,6 +98,11 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     internal const int MaxDiscoveredFiles = 32;
 
     /// <summary>
+    ///     The largest number of entries (files and folders) that the search for other SBOMs looks at.
+    /// </summary>
+    internal const int MaxDiscoveryVisited = 2048;
+
+    /// <summary>
     ///     The standard SBOM locations in the order of preference: the path in the package, the kind, and the format
     ///     family and version that the document must have. The first two are the paths that SbomMark embeds, the third is
     ///     the path of Microsoft.Sbom.Targets.
@@ -203,7 +208,18 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
                     name.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase),
             MaxDiscoveryDepth,
             MaxDiscoveredFiles,
+            MaxDiscoveryVisited,
+            out var truncated,
             state.Access);
+        if (truncated)
+        {
+            state.Diagnostics.Add(
+                "SBM3029",
+                node.Id + " " + node.Version + " _manifest (the search for SBOM files was cut off at " +
+                MaxDiscoveredFiles.ToString(CultureInfo.InvariantCulture) + " files, " +
+                MaxDiscoveryDepth.ToString(CultureInfo.InvariantCulture) + " folder levels or " +
+                MaxDiscoveryVisited.ToString(CultureInfo.InvariantCulture) + " entries)");
+        }
         foreach (var path in found.Where(p => !standard.Contains(p)))
         {
             yield return path.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase)

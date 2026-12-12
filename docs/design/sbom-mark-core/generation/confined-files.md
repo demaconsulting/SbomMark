@@ -48,9 +48,14 @@ checked lexically first), in ordinal order, as an empty list when the folder is 
 The nuspec detector uses it to find the version folders of a package (decision D34).
 
 **FindFiles**: Finds the files below a folder of a package folder, recursively, whose name a predicate accepts, down to
-a maximum depth and at most a maximum count, as package-relative paths with `/` separators in ordinal order. The scope
-is opened once and a link to a folder is not followed; on `netstandard2.0` only the lexical check applies. The embedded
-SBOM detector uses it for the globs of decision D40.
+a maximum depth and at most a maximum count, as package-relative paths with `/` separators in ordinal order. The walk
+itself is bounded (one walk for both targets): it stops as soon as the maximum count of matches is found or a visit
+budget of entries is used up (the entries of a folder are read only up to the budget), and a folder below the depth
+limit is not entered; `truncated` tells the caller that a limit cut the search short, and the embedded SBOM detector
+reports it as SBM3029. On `net10.0` and `net11.0` the scope is opened once and a link to a folder is not followed; on
+`netstandard2.0` only the lexical check applies, so every reparse point (a symbolic link or a junction, file or folder)
+is skipped and the search starts only at a folder that is none. The embedded SBOM detector uses it for the globs of
+decision D40.
 
 #### Confined Reads
 

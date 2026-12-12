@@ -137,11 +137,12 @@ internal sealed class NuspecDetector : IDetector
         NuGetVersion? bestVersion = null;
         foreach (var folder in folders)
         {
-            foreach (var directory in ConfinedFiles.ListDirectories(folder, id.ToLowerInvariant(), access))
+            foreach (var (directory, version) in ConfinedFiles.ListDirectories(folder, id.ToLowerInvariant(), access)
+                         .Select(name => (Directory: name, Version: NuGetVersion.TryParse(name, out var parsed) ? parsed : null))
+                         .Where(candidate => candidate.Version != null && NuGetVersion.Satisfies(range, candidate.Version))
+                         .Select(candidate => (candidate.Directory, Version: candidate.Version!)))
             {
-                if (NuGetVersion.TryParse(directory, out var version) &&
-                    NuGetVersion.Satisfies(range, version) &&
-                    (bestVersion == null || version.CompareTo(bestVersion) < 0))
+                if (bestVersion == null || version.CompareTo(bestVersion) < 0)
                 {
                     best = (folder, directory);
                     bestVersion = version;

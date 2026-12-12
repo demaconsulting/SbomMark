@@ -94,43 +94,6 @@ public class ConfinedFilesTests
         Assert.Empty(ConfinedFiles.ListDirectories(fixture.Packages, Path.Join(fixture.Root, "packages")));
     }
 
-    /// <summary>
-    ///     Proves that the files below a folder are found recursively by a predicate, in ordinal order, as package-relative
-    ///     paths with forward slashes, limited by depth and by count.
-    /// </summary>
-    [Fact]
-    public void ConfinedFiles_FindFiles_RecursiveWithLimits_FindsMatchingFilesInOrder()
-    {
-        // Arrange
-        using var fixture = new PackageFixture();
-        fixture.AddCachedPackage(
-            "Inside",
-            "1.0.0",
-            string.Empty,
-            new Dictionary<string, byte[]>
-            {
-                ["_manifest/b/two.spdx.json"] = PackageFixture.Text("{}"),
-                ["_manifest/a/one.spdx.json"] = PackageFixture.Text("{}"),
-                ["_manifest/a/deep/er/three.spdx.json"] = PackageFixture.Text("{}"),
-                ["_manifest/a/note.txt"] = PackageFixture.Text("x"),
-                ["other/four.spdx.json"] = PackageFixture.Text("{}"),
-            });
-        var folder = PackageFolder.Of(Path.Join(fixture.Packages, "inside", "1.0.0"));
-        static bool Accept(string name) => name.EndsWith(".spdx.json", StringComparison.Ordinal);
-
-        // Act
-        var all = ConfinedFiles.FindFiles(folder, "_manifest", Accept, 4, 10);
-        var shallow = ConfinedFiles.FindFiles(folder, "_manifest", Accept, 1, 10);
-        var counted = ConfinedFiles.FindFiles(folder, "_manifest", Accept, 4, 2);
-
-        // Assert
-        Assert.Equal(["_manifest/a/deep/er/three.spdx.json", "_manifest/a/one.spdx.json", "_manifest/b/two.spdx.json"], all);
-        Assert.Equal(["_manifest/a/one.spdx.json", "_manifest/b/two.spdx.json"], shallow);
-        Assert.Equal(2, counted.Count);
-        Assert.Empty(ConfinedFiles.FindFiles(folder, "absent", Accept, 4, 10));
-        Assert.Empty(ConfinedFiles.FindFiles(folder, "../x", Accept, 4, 10));
-    }
-
 #if NET10_0_OR_GREATER
     /// <summary>
     ///     Proves that a symbolic link whose target stays inside the package folder is followed, as before.

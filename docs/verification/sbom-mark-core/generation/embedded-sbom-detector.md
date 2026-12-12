@@ -118,6 +118,10 @@ even read; an unusable standard document and an unusable file are reported (one 
 is used; a document of another format than its extension says is SBM3029, and an SPDX 2.2 document under a name of its
 own is read like the one of Microsoft.Sbom.Targets. These scenarios are tested by the tests of the same names.
 
+**EmbeddedSbomDetector_Discovery_TooManyFiles_SearchCutOffAndReported**: A package with 40 other files below
+`_manifest/` is searched only up to the limits, a usable document among the first files is still merged, and one SBM3029
+says that the search was cut off. This scenario is tested by the test of the same name.
+
 **NativePackage_SwidRoot_RealVersionIsAcceptedOtherVersionIsNot**: The SPDX 2.2 document of a package whose root has a
 swid package URL is merged when the version of the root is the real version of the package (also in another letter case)
 or a placeholder, and is SBM3030 when it is another version (decision D39). This scenario is tested by the test of the

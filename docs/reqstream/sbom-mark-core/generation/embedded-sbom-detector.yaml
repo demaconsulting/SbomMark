@@ -39,7 +39,8 @@ sections:
                   The EmbeddedSbomDetector class shall also find the SBOMs of a package with the globs
                   _manifest/**/*.cdx.json and _manifest/**/*.spdx.json, try them only after the standard locations and
                   in path order within a depth and a count limit, take the kind of such a document from its content,
-                  and report one that is of another format than its extension says.
+                  report one that is of another format than its extension says, and report a search that a limit cut
+                  short (SBM3029).
                 justification: |
                   Other tools and hand-made workflows place their SBOMs at other paths below _manifest/ (decision
                   D40); the standard locations stay preferred, so the result for a package that carries one does not
@@ -49,6 +50,7 @@ sections:
                   - EmbeddedSbomDetector_Discovery_StandardLocationPreferredToOtherFiles
                   - EmbeddedSbomDetector_Discovery_UnusableDocumentsAreReportedAndNextIsTried
                   - EmbeddedSbomDetector_Discovery_ContentDecidesTheKind
+                  - EmbeddedSbomDetector_Discovery_TooManyFiles_SearchCutOffAndReported
 
               - id: SbomMarkCore-EmbeddedSbomDetector-Trust
                 title: >-

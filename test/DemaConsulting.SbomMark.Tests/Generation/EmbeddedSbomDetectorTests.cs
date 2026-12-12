@@ -744,6 +744,30 @@ public class EmbeddedSbomDetectorTests
     }
 
     /// <summary>
+    ///     Proves that a package with more SBOM files than the discovery reads is searched only up to the limits, a usable
+    ///     document in the first files is still merged, and the cut is reported.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Discovery_TooManyFiles_SearchCutOffAndReported()
+    {
+        // Arrange: a usable SBOM that sorts first, and 40 files that are no SBOMs
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, "_manifest/a/usable.cdx.json", TestSupport.Save(VendorSbom(), SbomFormat.CycloneDx).Bytes);
+        for (var i = 0; i < 40; i++)
+        {
+            Place(vendorFolder, "_manifest/z/f" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture) + ".cdx.json", Encoding.UTF8.GetBytes("not json"));
+        }
+
+        // Act
+        var result = Generate(fixture, package, assets);
+
+        // Assert
+        Assert.Contains(ModelOf(result).Components.Values, c => c.Name == "Native.Zlib");
+        Assert.Contains("cut off", result.Diagnostics.Single(d => d.Code == "SBM3029").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the other files follow in path order and that a file that is not usable is reported and the next one
     ///     is tried: an unusable standard document, an unusable file of an earlier path, then a usable one.
     /// </summary>

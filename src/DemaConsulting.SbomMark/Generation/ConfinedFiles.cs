@@ -213,14 +213,23 @@ internal static class ConfinedFiles
     /// <param name="accept">Accepts a file name.</param>
     /// <param name="maxDepth">The deepest level of sub-folders that is searched (0 is the folder itself).</param>
     /// <param name="maxFiles">The largest number of files that is returned.</param>
+    /// <param name="maxVisited">The largest number of entries (files and folders) that the walk looks at.</param>
+    /// <param name="truncated">
+    ///     Receives true when a limit cut the search short: more folder levels, more matching files or more entries than
+    ///     the limits allow.
+    /// </param>
     /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
     /// <returns>
     ///     The package-relative paths with <c>/</c> separators, in ordinal order; empty when the folder is missing,
     ///     outside the package folder or refused.
     /// </returns>
     /// <remarks>
-    ///     Like <see cref="ListFiles"/>, a link is listed as a file and reading it is decided by
-    ///     <see cref="ReadFile{T}"/>; a link to a folder is not followed.
+    ///     The walk itself is bounded: it stops as soon as <paramref name="maxFiles"/> matches are found, the depth is
+    ///     exceeded or <paramref name="maxVisited"/> entries were looked at, so a hostile package cannot force a full
+    ///     scan. On <c>net10.0</c> and <c>net11.0</c> a link is listed as a file, and reading it is decided by
+    ///     <see cref="ReadFile{T}"/>; a link to a folder is not followed. On <c>netstandard2.0</c> every link (a
+    ///     reparse point: a symbolic link or a junction) is skipped, file or folder, because only the lexical check
+    ///     applies there and a followed link could leave the package folder.
     /// </remarks>
     public static IReadOnlyList<string> FindFiles(
         PackageFolder folder,
@@ -228,8 +237,11 @@ internal static class ConfinedFiles
         Func<string, bool> accept,
         int maxDepth,
         int maxFiles,
+        int maxVisited,
+        out bool truncated,
         FileAccessReport? report = null)
     {
+        truncated = false;
         var start = Relative(folder, relativeDirectory);
         if (start == null)
         {
@@ -237,7 +249,6 @@ internal static class ConfinedFiles
         }
 
         var prefix = relativeDirectory.Replace('\\', '/').Trim('/');
-        var found = new List<string>();
 #if NET10_0_OR_GREATER
         using var scope = OpenScope(folder.Root, report);
         if (scope == null)
@@ -245,45 +256,127 @@ internal static class ConfinedFiles
             return [];
         }
 
-        void Walk(string rootRelative, string packageRelative, int depth)
+        return Walk(
+            (location, limit) => scope.TryList(location, out var listing, out _)
+                ? listing
+                    .Where(entry => entry.Kind is EntryKind.Folder or EntryKind.File or EntryKind.Link)
+                    .Take(limit)
+                    .Select(entry => (entry.Name, entry.Kind == EntryKind.Folder))
+                    .ToList()
+                : [],
+            start,
+            prefix,
+            accept,
+            maxDepth,
+            maxFiles,
+            maxVisited,
+            out truncated);
+#else
+        var directory = System.IO.Path.Join(System.IO.Path.GetFullPath(folder.Root), start);
+        if (!Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
         {
-            if (!scope.TryList(rootRelative, out var listing, out _))
-            {
-                return;
-            }
+            return [];
+        }
 
-            foreach (var entry in listing.OrderBy(e => e.Name, StringComparer.Ordinal))
+        return Walk(
+            (location, limit) =>
             {
-                if (entry.Kind == EntryKind.Folder)
+                try
+                {
+                    return new DirectoryInfo(location)
+                        .EnumerateFileSystemInfos()
+                        .Take(limit)
+                        .Where(info => (info.Attributes & FileAttributes.ReparsePoint) == 0)
+                        .Select(info => (info.Name, info is DirectoryInfo))
+                        .ToList();
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return [];
+                }
+            },
+            directory,
+            prefix,
+            accept,
+            maxDepth,
+            maxFiles,
+            maxVisited,
+            out truncated);
+#endif
+    }
+
+    /// <summary>
+    ///     Walks a folder tree depth first in ordinal order within the limits of <see cref="FindFiles"/>.
+    /// </summary>
+    /// <param name="list">Lists the entries (name, is folder) of a location, at most the given number of them.</param>
+    /// <param name="start">The location to start at.</param>
+    /// <param name="prefix">The package-relative path of the start.</param>
+    /// <param name="accept">Accepts a file name.</param>
+    /// <param name="maxDepth">The deepest level of sub-folders.</param>
+    /// <param name="maxFiles">The largest number of files.</param>
+    /// <param name="maxVisited">The largest number of entries that are looked at.</param>
+    /// <param name="truncated">Receives true when a limit cut the walk short.</param>
+    /// <returns>The package-relative paths of the matches in ordinal order.</returns>
+    private static List<string> Walk(
+        Func<string, int, IReadOnlyList<(string Name, bool IsFolder)>> list,
+        string start,
+        string prefix,
+        Func<string, bool> accept,
+        int maxDepth,
+        int maxFiles,
+        int maxVisited,
+        out bool truncated)
+    {
+        var found = new List<string>();
+        var visited = 0;
+        var cut = false;
+        var deeper = false;
+        void Descend(string location, string packageRelative, int depth)
+        {
+            // One entry more than the budget shows that the folder is larger than the walk may look at
+            var entries = list(location, maxVisited - visited + 1);
+            foreach (var (name, isFolder) in entries.OrderBy(entry => entry.Name, StringComparer.Ordinal))
+            {
+                if (cut)
+                {
+                    return;
+                }
+
+                if (++visited > maxVisited)
+                {
+                    cut = true;
+                    return;
+                }
+
+                if (isFolder)
                 {
                     if (depth < maxDepth)
                     {
-                        Walk(System.IO.Path.Join(rootRelative, entry.Name), packageRelative + "/" + entry.Name, depth + 1);
+                        Descend(System.IO.Path.Join(location, name), packageRelative + "/" + name, depth + 1);
+                    }
+                    else
+                    {
+                        // A folder below the depth limit is not searched, but its siblings are
+                        deeper = true;
                     }
                 }
-                else if ((entry.Kind is EntryKind.File or EntryKind.Link) && accept(entry.Name))
+                else if (accept(name))
                 {
-                    found.Add(packageRelative + "/" + entry.Name);
+                    if (found.Count >= maxFiles)
+                    {
+                        cut = true;
+                        return;
+                    }
+
+                    found.Add(packageRelative + "/" + name);
                 }
             }
         }
 
-        Walk(start, prefix, 0);
-#else
-        var directory = System.IO.Path.Join(System.IO.Path.GetFullPath(folder.Root), start);
-        if (Directory.Exists(directory))
-        {
-            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
-            {
-                var below = System.IO.Path.GetRelativePath(directory, file).Replace('\\', '/');
-                if (below.Count(c => c == '/') <= maxDepth && accept(System.IO.Path.GetFileName(file)))
-                {
-                    found.Add(prefix + "/" + below);
-                }
-            }
-        }
-#endif
-        return found.OrderBy(path => path, StringComparer.Ordinal).Take(maxFiles).ToList();
+        Descend(start, prefix, 0);
+        truncated = cut || deeper;
+        found.Sort(StringComparer.Ordinal);
+        return found;
     }
 
     /// <summary>

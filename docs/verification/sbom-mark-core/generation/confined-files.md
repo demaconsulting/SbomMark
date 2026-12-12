@@ -77,5 +77,15 @@ nothing. This scenario is tested by `ConfinedFiles_ListDirectories_VersionFolder
 
 **ConfinedFiles_FindFiles_RecursiveWithLimits_FindsMatchingFilesInOrder**: The files that a predicate accepts are found
 at every depth below the folder, as package-relative paths in ordinal order; a lower depth limit leaves out the deeper
-file, a count limit cuts the list, and a missing folder or a path that leaves the package folder gives nothing. This
-scenario is tested by `ConfinedFiles_FindFiles_RecursiveWithLimits_FindsMatchingFilesInOrder`.
+file, a count limit cuts the list, a cut is reported as truncated (and an exact fit is not), and a missing folder or a
+path that leaves the package folder gives nothing. This scenario is tested by
+`ConfinedFiles_FindFiles_RecursiveWithLimits_FindsMatchingFilesInOrder`.
+
+**ConfinedFiles_FindFiles_HostileTree_StopsAtTheBudget**: A folder with 300 files and a chain of 20 folders is not
+scanned beyond the visit budget or the depth limit, and the cut is reported. This scenario is tested by
+`ConfinedFiles_FindFiles_HostileTree_StopsAtTheBudget`.
+
+**ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed**: A junction (a symbolic link where junctions do not exist)
+below the searched folder that points outside the package folder is not followed, on every target including `net481`;
+the test is skipped where a link cannot be created, and fails in continuous integration. This scenario is tested by
+`ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed`.

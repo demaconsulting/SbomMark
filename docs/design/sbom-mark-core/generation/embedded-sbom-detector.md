@@ -32,7 +32,8 @@ the SPDX 2.2 of Microsoft.Sbom.Targets comes last because it has no scope marks 
 **Discovery** (decision D40): the SBOMs are looked for with the globs `_manifest/**/*.cdx.json` and
 `_manifest/**/*.spdx.json`. The standard locations above are tried first, in that order; only when none of them gives a
 usable SBOM does the detector list the other files that the globs find (`ConfinedFiles.FindFiles`, at most four levels
-below `_manifest/` and 32 files, in path order) and try them in that order, so the list is built lazily and a package
+below `_manifest/`, 32 files and 2048 entries looked at, in path order; a search that a limit cuts short is the warning
+SBM3029) and try them in that order, so the list is built lazily and a package
 that carries a standard SBOM costs no listing. The family of such a file comes from its extension (a document of another
 family is SBM3029); its version is the one of the document, and the kind comes from it: SPDX 2.2 is read like the
 document of Microsoft.Sbom.Targets (`MicrosoftSpdx`), any other supported document like the documents of SbomMark.
