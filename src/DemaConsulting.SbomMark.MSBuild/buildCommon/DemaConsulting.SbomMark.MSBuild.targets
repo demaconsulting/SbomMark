@@ -190,7 +190,7 @@
          applies TreatWarningsAsErrors to the compiler only, so the warning is logged as an error here when the project
          asks for it (WarningsNotAsErrors and NoWarn exempt a code), as the task does for the warnings of the tool -->
     <PropertyGroup>
-      <_SbomMarkKeepWarning>;$(WarningsNotAsErrors.Replace(',', ';').Replace(' ', ''));$(NoWarn.Replace(',', ';').Replace(' ', ''));</_SbomMarkKeepWarning>
+      <_SbomMarkKeepWarning>;$([System.Text.RegularExpressions.Regex]::Replace('$(WarningsNotAsErrors);$(NoWarn)', '[\s,;]+', ';').ToUpperInvariant());</_SbomMarkKeepWarning>
       <_SbomMarkPromote5002>$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))</_SbomMarkPromote5002>
       <_SbomMarkPromote5002 Condition="$(_SbomMarkKeepWarning.Contains(';SBM5002;'))">false</_SbomMarkPromote5002>
     </PropertyGroup>
@@ -400,7 +400,7 @@
            Text="SbomMarkMsiInstallSboms is true but '$(MSBuildProjectName)' names no payload folder: set SbomMarkMsiPayloadDirectory to the folder that the installer harvests its files from."
            Condition="'$(SbomMarkMsiInstallSboms)' == 'true' and '$(_SbomMarkMsiPayload)' == ''" />
     <PropertyGroup>
-      <_SbomMarkKeepWarning>;$(WarningsNotAsErrors.Replace(',', ';').Replace(' ', ''));$(NoWarn.Replace(',', ';').Replace(' ', ''));</_SbomMarkKeepWarning>
+      <_SbomMarkKeepWarning>;$([System.Text.RegularExpressions.Regex]::Replace('$(WarningsNotAsErrors);$(NoWarn)', '[\s,;]+', ';').ToUpperInvariant());</_SbomMarkKeepWarning>
       <_SbomMarkPromote5012>$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))</_SbomMarkPromote5012>
       <_SbomMarkPromote5012 Condition="$(_SbomMarkKeepWarning.Contains(';SBM5012;'))">false</_SbomMarkPromote5012>
     </PropertyGroup>

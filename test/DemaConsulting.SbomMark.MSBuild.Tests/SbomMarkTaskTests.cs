@@ -419,17 +419,23 @@ public class SbomMarkTaskTests
     }
 
     /// <summary>
-    ///     Proves that a code in <c>WarningsNotAsErrors</c> or in <c>NoWarn</c> stays a warning although
-    ///     <c>TreatWarningsAsErrors</c> is set (MSBuild turns the second into a message), and that a line that is not an
-    ///     SBM warning is never changed.
+    ///     Proves that a code in <c>WarningsNotAsErrors</c> or in <c>NoWarn</c> (in any letter case, separated by
+    ///     semicolons, commas or white space) stays a warning although <c>TreatWarningsAsErrors</c> is set (MSBuild turns
+    ///     the second into a message), and that a conformance finding (<c>SBM7xxx</c>) is never promoted by it.
     /// </summary>
     [Theory]
     [InlineData("SBM3004", null, "SBM3004", true)]
     [InlineData("sbm3004", null, "SBM3004", true)]
+    [InlineData("SBM5002", " sbm5002 ", null, true)]
+    [InlineData("SBM5002", "1701,  sbm5002\t;\r\n1702", null, true)]
+    [InlineData("SBM5002", null, "x;sbm5002", true)]
     [InlineData("SBM3004", "SBM3004;SBM7207", null, true)]
     [InlineData("SBM3004", "1701,SBM3004", null, true)]
     [InlineData("SBM3004", "SBM3017", "SBM7207", false)]
     [InlineData("SBM3004", null, null, false)]
+    [InlineData("SBM7207", null, null, true)]
+    [InlineData("sbm7208", null, null, true)]
+    [InlineData("SBM7101", "SBM3004", "SBM5002", true)]
     public void SbomMarkTask_IsPromotedToError_WarningControlLists_ExemptCodes(
         string code,
         string? noWarn,
@@ -449,7 +455,8 @@ public class SbomMarkTaskTests
     ///     errors and plain messages pass through unchanged.
     /// </summary>
     [Theory]
-    [InlineData("SbomMark : warning SBM7207: Components have no license: 3 affected", "SbomMark : error SBM7207: Components have no license: 3 affected")]
+    [InlineData("SbomMark : warning SBM3004: Licenses could not be resolved: 2 occurrence(s)", "SbomMark : error SBM3004: Licenses could not be resolved: 2 occurrence(s)")]
+    [InlineData("SbomMark : warning SBM7207: Components have no license: 3 affected", "SbomMark : warning SBM7207: Components have no license: 3 affected")]
     [InlineData("C:\\p\\Lib.nupkg(1,2): warning SBM3014: stale", "C:\\p\\Lib.nupkg(1,2): error SBM3014: stale")]
     [InlineData("SbomMark : warning CS1234: not ours", "SbomMark : warning CS1234: not ours")]
     [InlineData("SbomMark : error SBM3001: assets missing", "SbomMark : error SBM3001: assets missing")]

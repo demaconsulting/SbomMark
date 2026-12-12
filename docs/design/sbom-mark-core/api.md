@@ -426,8 +426,8 @@ extension, which logs them with the same codes (the catalog holds all of them, s
 - **SBM5007** (error): signed package; embed before signing.
 - **SBM5009** (error): package in use (lock not acquired) [D19].
 - **SBM5010** (info): stale temporary file removed.
-- **SBM5011** (warning): a dead `SBOMPackage*` property is set; neither SbomMark nor Microsoft.Sbom.Targets reads it
-  [D10].
+- **SBM5011** (warning): a dead `SBOMPackage*` property is set; it does not set the identity, or Microsoft.Sbom.Targets
+  does not read it [D10].
 - **SBM5012** (warning) *(PR 10)*: no SBOM was written for an installer: an administrative image needs Windows and no
   payload folder was given.
 - **SBM5013** (error) *(PR 10, widened in PR 14d)*: an installer or the output of a project has no subject version,

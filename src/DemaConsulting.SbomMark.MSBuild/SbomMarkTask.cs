@@ -43,6 +43,11 @@ public sealed class SbomMarkTask : ToolTask
     private const string ToolErrorPrefix = "Error:";
 
     /// <summary>
+    ///     The prefix of the codes of conformance findings, which <c>TreatWarningsAsErrors</c> does not promote.
+    /// </summary>
+    private const string ConformanceCodePrefix = "SBM7";
+
+    /// <summary>
     ///     A warning line of the tool in the MSBuild canonical format, split around the word <c>warning</c>.
     /// </summary>
     private static readonly Regex ToolWarningLine = new(
@@ -164,7 +169,8 @@ public sealed class SbomMarkTask : ToolTask
     /// <summary>
     ///     Gets or sets the <c>TreatWarningsAsErrors</c> property of the project. MSBuild applies only
     ///     <c>WarningsAsErrors</c>, <c>MSBuildWarningsAsErrors</c> and <c>NoWarn</c> to the warnings of a task, so the
-    ///     task makes the warnings that the tool prints errors itself when this is <see langword="true"/>.
+    ///     task makes the generation and packaging warnings that the tool prints (<c>SBM1xxx</c> to <c>SBM6xxx</c>) errors
+    ///     itself when this is <see langword="true"/>; conformance findings (<c>SBM7xxx</c>) are not promoted.
     /// </summary>
     public bool TreatWarningsAsErrors { get; set; }
 
@@ -335,9 +341,13 @@ public sealed class SbomMarkTask : ToolTask
     }
 
     /// <summary>
-    ///     Decides whether a warning code is logged as an error: when <c>TreatWarningsAsErrors</c> is set and the code is
-    ///     neither in <c>WarningsNotAsErrors</c> nor in <c>NoWarn</c>. The other properties (<c>WarningsAsErrors</c>,
-    ///     <c>MSBuildTreatWarningsAsErrors</c>, <c>-warnaserror</c>) are applied by MSBuild itself.
+    ///     Decides whether a warning code is logged as an error: when <c>TreatWarningsAsErrors</c> is set, the code is a
+    ///     generation or packaging code (<c>SBM1xxx</c> to <c>SBM6xxx</c>: a real problem with the SBOM), and it is
+    ///     neither in <c>WarningsNotAsErrors</c> nor in <c>NoWarn</c>. A conformance finding (<c>SBM7xxx</c>) is a
+    ///     judgment of the SBOM against a profile, which the profile setting and <c>sbommark check --fail-on</c> gate, so
+    ///     <c>TreatWarningsAsErrors</c> never promotes it. The other properties (<c>WarningsAsErrors</c>,
+    ///     <c>MSBuildTreatWarningsAsErrors</c>, <c>-warnaserror</c>) are applied by MSBuild itself, also to
+    ///     conformance findings.
     /// </summary>
     /// <param name="code">The diagnostic code, such as <c>SBM3004</c>.</param>
     /// <param name="treatWarningsAsErrors">The value of <c>TreatWarningsAsErrors</c>.</param>
@@ -345,7 +355,10 @@ public sealed class SbomMarkTask : ToolTask
     /// <param name="noWarn">The value of <c>NoWarn</c>, or null.</param>
     /// <returns><see langword="true"/> when the warning must be logged as an error.</returns>
     internal static bool IsPromotedToError(string code, bool treatWarningsAsErrors, string? warningsNotAsErrors, string? noWarn) =>
-        treatWarningsAsErrors && !InList(warningsNotAsErrors, code) && !InList(noWarn, code);
+        treatWarningsAsErrors &&
+        !code.StartsWith(ConformanceCodePrefix, StringComparison.OrdinalIgnoreCase) &&
+        !InList(warningsNotAsErrors, code) &&
+        !InList(noWarn, code);
 
     /// <summary>
     ///     Turns a warning line of the tool into the same line as an error when the project asks for it.
@@ -361,13 +374,14 @@ public sealed class SbomMarkTask : ToolTask
     }
 
     /// <summary>
-    ///     Tells whether a list of codes, separated by semicolons, commas or blanks, holds a code.
+    ///     Tells whether a list of codes, separated by semicolons, commas or white space, holds a code, in any letter
+    ///     case.
     /// </summary>
     /// <param name="list">The list, or null.</param>
     /// <param name="code">The code.</param>
     /// <returns><see langword="true"/> when the code is in the list.</returns>
     private static bool InList(string? list, string code) =>
-        (list ?? string.Empty).Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries)
+        (list ?? string.Empty).Split([';', ',', ' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Any(entry => string.Equals(entry, code, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>

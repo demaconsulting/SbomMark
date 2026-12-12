@@ -853,9 +853,9 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   *Vendored Code, Toolchains and Variables*)
 
 Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components; the
-build still succeeds, unless the project turns warnings into errors with `TreatWarningsAsErrors`, `WarningsAsErrors` or
-`-warnaserror` (see the chapter *Migrating to SbomMark*; `WarningsNotAsErrors` and `NoWarn` exempt codes). A profile
-name that is not known fails the pack
+build still succeeds, unless the project promotes a code with `WarningsAsErrors` or `-warnaserror`; the property
+`TreatWarningsAsErrors` does not promote conformance findings, and `sbommark check --fail-on` is the gate of a pipeline
+(see the chapter *Migrating to SbomMark*). A profile name that is not known fails the pack
 (SBM7306). The decoration files, the variable files and the input SBOMs are inputs of the incremental build, so changing
 one or a variable regenerates the SBOMs, and an invalid file fails the pack with its `SBM30xx` or `SBM40xx` code.
 
@@ -1019,8 +1019,10 @@ embedded one. A project with a NuGet lock file (`packages.lock.json`) that resto
 `NU1403` for the later one; delete the cached package or the lock entry, or restore only the final package.
 
 Every diagnostic reaches the build log as a warning or an error with its code, such as `SBM3004`, so `NoWarn`,
-`WarningsAsErrors` and `-warnaserror:SBM3004` work, and so does `TreatWarningsAsErrors`: with it the SbomMark warnings
-are errors, except the codes in `WarningsNotAsErrors` or `NoWarn`.
+`WarningsAsErrors` and `-warnaserror:SBM3004` work, and so does `TreatWarningsAsErrors` for the generation and packaging
+warnings (`SBM1xxx` to `SBM6xxx`): with it they are errors, except the codes in `WarningsNotAsErrors` or `NoWarn`. The
+conformance findings (`SBM7xxx`) are not promoted by `TreatWarningsAsErrors`; name a code in `WarningsAsErrors` to gate
+it, or gate the package with `sbommark check --fail-on`.
 
 # Migrating to SbomMark
 
@@ -1190,20 +1192,25 @@ handful of warnings on the first pack of a project that used to build silently. 
 about the migration, and the expected ones are `SBM7207` (a third-party component has no concluded license; set
 `SbomMarkConcludeFromDeclared` to `true` to copy the declared license), `SBM7208` (the subject and the sibling projects
 have no SHA-512 of their deployable form, which `extract` adds), `SBM7213` (a package from a local or pre-release feed
-has no distribution URI) and `SBM3004` (a license that could not be resolved). A package with embedded SBOMs always
-shows `SBM7208` and `SBM7101` for its subject in `check`, so `extract` the SBOMs before a check that must be clean.
-`SBM2008` ("mixed dependency scopes were collapsed") means that one component is both shipped and build-only in the
-graph and the SBOM keeps one scope for it; look at that component in the SBOM and check that it is, or is not,
-shipped, because a package of that name that only the build uses can hide behind it. To work through
-the findings one by one, keep the profile and gate nothing; to leave them for later, set `SbomMarkConformance` to `none`
-in the project, or silence single codes with `NoWarn`. A warning is only logged when the SBOMs are generated, so a pack
+has no distribution URI) and `SBM3004` (a license that could not be resolved, which is a generation warning). A package
+with embedded SBOMs always shows `SBM7208` and `SBM7101` for its subject in `check`, so `extract` the SBOMs before a
+check that must be clean. `SBM2008` ("mixed dependency scopes were collapsed") means that one component is both shipped
+and build-only in the graph and the SBOM keeps one scope for it; look at that component in the SBOM and check that it
+is, or is not, shipped, because a package of that name that only the build uses can hide behind it. To work through the
+findings one by one, keep the profile and gate nothing; to leave them for later, set `SbomMarkConformance` to `none` in
+the project, or silence single codes with `NoWarn`. A warning is only logged when the SBOMs are generated, so a pack
 that is up to date is silent.
 
-`TreatWarningsAsErrors` set to `true` makes the SbomMark warnings errors, as it does for compiler warnings, and so do
-`WarningsAsErrors` for single codes and `-warnaserror:SBM3004` on the command line; `WarningsNotAsErrors` and `NoWarn`
-name the codes that stay warnings or are not reported. A repository that sets `TreatWarningsAsErrors` for its
-compiler therefore fails the first pack on the conformance warnings until it either fixes their cause, exempts the codes
-or sets `SbomMarkConformance` to `none`.
+`TreatWarningsAsErrors` set to `true` makes the generation and packaging warnings of SbomMark errors, as it does for
+compiler warnings: the problems with the SBOM itself, such as an unresolved license (`SBM3004`), a stale restore or a
+property that has no effect (`SBM5011`). It does **not** promote the conformance findings (`SBM7xxx`), so a repository
+that sets `TreatWarningsAsErrors` for its compiler, as the fleet repositories do, keeps packing with the default
+profile. A conformance finding is gated by the profile that you choose (`SbomMarkConformance`) and, in the pipeline, by
+`sbommark check --fail-on` (by default only findings of the severity error fail). `WarningsAsErrors` for single codes
+and `-warnaserror:SBM7207` on the command line still promote a conformance finding that you decide to gate;
+`WarningsNotAsErrors` and `NoWarn` name the codes that stay warnings or are not reported, in any letter case. If a
+generation warning is a known gap in a build that you cannot fix, list its code in `WarningsNotAsErrors`: the warning
+stays in the log.
 
 **Differences to expect.** The first SBOM of a project often differs from the old one in ways that are corrections: a
 package version that was `0.0.0` is the real one, a shipped binary that was not listed is attributed, and a dependency

@@ -153,6 +153,16 @@ warnings; with `TreatWarningsAsErrors=true` the pack fails with `error SBM3004` 
 in `WarningsNotAsErrors` stay warnings and the codes in `NoWarn` are not reported. This scenario is tested by
 `SbomMarkMsbuild_Pack_TreatWarningsAsErrors_AppliesToSbomMarkWarnings`.
 
+**SbomMarkMsbuild_Pack_TreatWarningsAsErrorsConformance_NotPromoted**: With `TreatWarningsAsErrors` and the generation
+warnings of the sample exempted, the default profile reports `SBM7xxx` findings as warnings and the pack succeeds;
+`WarningsAsErrors` naming one of them fails the pack with that code as an error. This scenario is tested by
+`SbomMarkMsbuild_Pack_TreatWarningsAsErrorsConformance_NotPromoted`.
+
+**SbomMarkMsbuild_Pack_TreatWarningsAsErrorsSbm5002_NoWarnAnyCaseExempts**: A project that still references
+Microsoft.Sbom.Targets gets the warning SBM5002; with `TreatWarningsAsErrors` it is an error, and a `NoWarn` that names
+the code in lower case, with white space and other codes around it, keeps it from being reported. This scenario is
+tested by `SbomMarkMsbuild_Pack_TreatWarningsAsErrorsSbm5002_NoWarnAnyCaseExempts`.
+
 **SbomMarkMsbuild_Pack_NoPackageProduced_ErrorSbm5001**: A build file deletes the package after NuGet wrote it; the pack
 fails with `error SBM5001`. This scenario is tested by `SbomMarkMsbuild_Pack_NoPackageProduced_ErrorSbm5001`.
 
@@ -161,8 +171,9 @@ no SBM5003 or SBM5011 and the supplier property wins over the authors, without i
 `SbomMarkMsbuild_Pack_SbomGenerationNames_Honored`.
 
 **SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011**: The three dead properties each give one SBM5011 warning that
-says that neither SbomMark nor Microsoft.Sbom.Targets reads the property and names the live property, and the supplier
-is still honored. This scenario is tested by `SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011`.
+names the live property and says what holds for that property (the name and the version do not set the identity; the
+supplier is still the fallback of `SbomMarkSupplier`), and the supplier is still honored. This scenario is tested by
+`SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011`.
 
 **SbomMarkMsbuild_Pack_LegacyVersionDiffers_WarnsNuspecWins**: A legacy version of 9.9.9 gives SBM5003 and the SBOM has
 the nuspec version 1.0.0. This scenario is tested by `SbomMarkMsbuild_Pack_LegacyVersionDiffers_WarnsNuspecWins`.

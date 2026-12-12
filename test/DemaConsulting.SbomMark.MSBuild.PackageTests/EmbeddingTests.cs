@@ -218,6 +218,76 @@ public class EmbeddingTests
     }
 
     /// <summary>
+    ///     Proves that <c>TreatWarningsAsErrors</c> does not promote the conformance findings (<c>SBM7xxx</c>), which the
+    ///     profile setting and <c>sbommark check --fail-on</c> gate, while <c>WarningsAsErrors</c> still promotes a code
+    ///     of them.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_TreatWarningsAsErrorsConformance_NotPromoted()
+    {
+        // Arrange: the generation warnings of the sample are exempt, so only conformance findings are left
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        const string timestamp = "-p:SbomMarkTimestamp=2026-02-03T04:05:06Z";
+        var exempt = $"-p:WarningsNotAsErrors={string.Join("%3B", "SBM3004", "SBM3010")}";
+
+        // Act
+        var strict = workspace.Pack("SampleLib.csproj", "-p:TreatWarningsAsErrors=true", exempt, "-p:SbomMarkSupplier=Contoso Ltd.", timestamp).Succeeded();
+
+        // Assert: the default profile reports findings, and the pack still succeeds
+        var finding = System.Text.RegularExpressions.Regex.Match(strict.Output, @"warning (SBM7\d{3}):");
+        Assert.True(finding.Success, strict.Output);
+        Assert.DoesNotContain("error SBM7", strict.Output, StringComparison.Ordinal);
+
+        // Act: the usual setting for one code still promotes it
+        var promoted = workspace.Pack("SampleLib.csproj", "-p:TreatWarningsAsErrors=true", exempt, $"-p:WarningsAsErrors={finding.Groups[1].Value}", "-p:SbomMarkSupplier=Contoso Two Ltd.", timestamp);
+
+        // Assert
+        Assert.NotEqual(0, promoted.ExitCode);
+        Assert.Contains($"error {finding.Groups[1].Value}", promoted.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the warning SBM5002, which the targets log themselves, is an error under
+    ///     <c>TreatWarningsAsErrors</c> and is exempted by a <c>NoWarn</c> that names the code in another letter case,
+    ///     with white space and other codes around it.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_TreatWarningsAsErrorsSbm5002_NoWarnAnyCaseExempts()
+    {
+        // Arrange: a project that still references Microsoft.Sbom.Targets; the reference is an item that a target adds
+        // after the restore, so that the package need not be restored
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        File.WriteAllText(
+            workspace.PathOf("Directory.Build.targets"),
+            """
+            <Project>
+              <Target Name="ReferenceSbomTargets" BeforeTargets="_SbomMarkPrepare">
+                <PropertyGroup>
+                  <GenerateSBOM>true</GenerateSBOM>
+                </PropertyGroup>
+                <ItemGroup>
+                  <PackageReference Include="Microsoft.Sbom.Targets" Version="1.0.0" />
+                </ItemGroup>
+              </Target>
+            </Project>
+            """);
+        const string timestamp = "-p:SbomMarkTimestamp=2026-02-03T04:05:06Z";
+        var exempt = $"-p:WarningsNotAsErrors={string.Join("%3B", "SBM3004", "SBM3010")}";
+
+        // Act
+        var plain = workspace.Pack("SampleLib.csproj", "-p:SbomMarkSupplier=Plain Corp", timestamp);
+        var strict = workspace.Pack("SampleLib.csproj", "-p:TreatWarningsAsErrors=true", exempt, "-p:SbomMarkSupplier=Strict Corp", timestamp);
+        var lowerCode = string.Concat("SBM", "5002").ToLowerInvariant();
+        var silenced = workspace.Pack("SampleLib.csproj", "-p:TreatWarningsAsErrors=true", exempt, $"-p:NoWarn=1701%3B  {lowerCode} %2C1702", "-p:SbomMarkSupplier=Silent Corp", timestamp);
+
+        // Assert
+        Assert.Contains("warning SBM5002", plain.Succeeded().Output, StringComparison.Ordinal);
+        Assert.NotEqual(0, strict.ExitCode);
+        Assert.Contains("error SBM5002", strict.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM5002", silenced.Succeeded().Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a NuGet that names the output of a <c>NuspecFile</c> project after the project, not after the
     ///     nuspec, does not make SbomMark report SBM5001: the package that the nuspec names is the produced one.
     /// </summary>

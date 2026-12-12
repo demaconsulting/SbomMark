@@ -457,9 +457,10 @@ public class SbomMarkWriteSettingsTests
             Assert.Contains("SbomGenerationPackageName", engine.Warnings[0].Message, StringComparison.Ordinal);
             Assert.Contains("SbomGenerationPackageSupplier", engine.Warnings[1].Message, StringComparison.Ordinal);
 
-            // The text holds whether or not Microsoft.Sbom.Targets is still referenced
+            // The text holds whether or not Microsoft.Sbom.Targets is still referenced, and is right for each property
             Assert.DoesNotContain("ignores", engine.Warnings[0].Message, StringComparison.Ordinal);
-            Assert.Contains("not read by SbomMark or by Microsoft.Sbom.Targets", engine.Warnings[0].Message, StringComparison.Ordinal);
+            Assert.Contains("takes the identity from the nuspec", engine.Warnings[0].Message, StringComparison.Ordinal);
+            Assert.Contains("still uses it as the supplier when SbomMarkSupplier is not set", engine.Warnings[1].Message, StringComparison.Ordinal);
         }
         finally
         {

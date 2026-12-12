@@ -515,8 +515,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         {
             var live = name.Replace("SBOMPackage", "SbomGenerationPackage");
 
-            // Neither SbomMark nor Microsoft.Sbom.Targets reads the name, so the text holds with or without the latter
-            const string text = "The property {0} is not read by SbomMark or by Microsoft.Sbom.Targets; the name that they read is {1}. Remove {0}.";
+            // Each text is true with or without Microsoft.Sbom.Targets: the name and the version of the template are
+            // read by neither (SbomMark takes them from the nuspec and only compares them), the supplier is not read by
+            // Microsoft.Sbom.Targets but still is the fallback of SbomMarkSupplier
+            var text = name == "SBOMPackageSupplier"
+                ? "The property {0} is not read by Microsoft.Sbom.Targets, which reads {1}; SbomMark still uses it as the supplier when SbomMarkSupplier is not set. Set SbomMarkSupplier, or remove {0} when the authors of the nuspec are the supplier."
+                : "The property {0} does not set the package identity: Microsoft.Sbom.Targets reads {1}, and SbomMark takes the identity from the nuspec and only compares it. Remove {0}.";
             if (SbomMarkTask.IsPromotedToError("SBM5011", TreatWarningsAsErrors, WarningsNotAsErrors, NoWarn))
             {
                 Log.LogError(null, "SBM5011", null, null, 0, 0, 0, 0, text, name, live);

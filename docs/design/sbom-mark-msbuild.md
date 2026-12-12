@@ -260,8 +260,9 @@ the nuspec of the consumer.
 - *Contract*: The tool prints diagnostics in the MSBuild canonical format with their SBM codes, which `ToolTask`
   logs as warnings and errors; the other messages of the tool are logged as messages. MSBuild applies
   `WarningsAsErrors`, `NoWarn` and `-warnaserror` to these by their codes; `TreatWarningsAsErrors`, which MSBuild
-  applies to the compiler only, is applied by the tasks and the targets themselves (`WarningsNotAsErrors` and `NoWarn`
-  exempt a code).
+  applies to the compiler only, is applied by the tasks and the targets themselves to the generation and packaging
+  codes (`WarningsNotAsErrors` and `NoWarn` exempt a code), and never to the conformance findings `SBM7xxx` (decision
+  D49).
 - *Constraints*: Human-readable text.
 
 ### Properties
@@ -275,8 +276,8 @@ the nuspec of the consumer.
   that Microsoft.Sbom.Targets actually reads, while the template's `SBOMPackageName` and `SBOMPackageVersion` are
   dead and are the fallback of the cross-check. A project that still sets a dead name, including
   `SBOMPackageSupplier`, gets the warning SBM5011, because those names caused the `1.0.0` and `0.0.0` root versions
-  in fleet SBOMs; the text says that neither SbomMark nor Microsoft.Sbom.Targets reads the name, so it holds after the
-  migration too.
+  in fleet SBOMs; the texts say what holds for each property, with or without Microsoft.Sbom.Targets (the supplier is
+  still the fallback of `SbomMarkSupplier`).
 - `SbomMarkSupplier`: defaults to `SbomGenerationPackageSupplier`, then `SBOMPackageSupplier`, then the nuspec
   `authors`; an `Organization:` or `Person:` prefix is removed.
 - `SbomMarkAuthor`, `SbomMarkAuthorUrl`, `SbomMarkAuthorEmail`: the BSI SBOM creator. Defaults: the supplier; the
@@ -330,8 +331,9 @@ the nuspec of the consumer.
 
 - `SbomMarkConformance`: `bsi-tr-03183-2`; the conformance profiles that are evaluated on the generated SBOM, separated
   by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` (decision D22). Each failed rule is one MSBuild
-  warning with its `SBM7xxx` code, which does not fail the build unless the project treats warnings as errors
-  (`TreatWarningsAsErrors`, `WarningsAsErrors`, `-warnaserror`). An unknown profile name fails the pack with SBM7306.
+  warning with its `SBM7xxx` code, which does not fail the build unless the project promotes the code with
+  `WarningsAsErrors` or `-warnaserror` (`TreatWarningsAsErrors` does not promote conformance findings, decision D49;
+  `sbommark check --fail-on` is the gate of a pipeline). An unknown profile name fails the pack with SBM7306.
 - `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6), or a list of files
   separated by semicolons that are applied in order, so that a shared toolchain file and a product file combine
   (decision D37). Every file is an input of the incremental build, and an invalid file, or a component id that two files
