@@ -23,8 +23,10 @@ using DemaConsulting.SbomMark.Model;
 namespace DemaConsulting.SbomMark.Generation;
 
 /// <summary>
-///     Builds the neutral model of a folder of files, such as a publish folder: every file is hashed and the components
-///     come from the <c>*.deps.json</c> files of the folder.
+///     Builds the neutral model of a folder of files, such as a publish folder or the image of an installer: every file is
+///     hashed, the components come from the <c>*.deps.json</c> files of the folder and from the detectors (the packages
+///     that a named <c>packages.config</c> lists), and the shared <see cref="DependencyGraphStage"/> turns them into the
+///     model.
 /// </summary>
 /// <remarks>
 ///     One instance serves one run and is not thread-safe. The engine never uses the network and reads only the folder
@@ -49,9 +51,19 @@ internal sealed class FolderEngine
     private readonly SbomModel _model = new();
 
     /// <summary>
-    ///     The relationships already added, to keep each edge once.
+    ///     The graph by node key, which the detectors fill.
     /// </summary>
-    private readonly HashSet<string> _edges = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, DependencyNode> _nodes = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The package folders that the run read with reduced file-access guarantees (SBM3018).
+    /// </summary>
+    private readonly FileAccessReport _access = new();
+
+    /// <summary>
+    ///     The stage that turns the graph and the files into the components and relationships of the model.
+    /// </summary>
+    private readonly DependencyGraphStage _stage;
 
     /// <summary>
     ///     The names of the assemblies of the folder's own projects, without regard to case.
@@ -80,6 +92,7 @@ internal sealed class FolderEngine
     private FolderEngine(SbomGenerationOptions options)
     {
         _options = options;
+        _stage = new DependencyGraphStage(options, _diagnostics, _model, _nodes, _access, new LicenseResolver(_model, _diagnostics), _ownNames);
     }
 
     /// <summary>
@@ -141,14 +154,38 @@ internal sealed class FolderEngine
 
         CreateCreationInfo(timestamp);
         var read = AddDependencies(root);
-        _subject.DependencyCompleteness = read ? Completeness.Complete : Completeness.Unknown;
-        AddFiles();
-        AttributeBinaries();
+
+        // The detectors that name packages (decision D33): the packages that a named packages.config lists, and the
+        // evidence of the plugins; the detectors that merge into the model run after the classification
+        var detectors = DetectorSelection.Select(_options, _diagnostics, folder: true);
+        var state = new DetectionState(_options, _diagnostics, _access, _nodes, _ownNames, name!, version!, _subject.Purl!);
+        foreach (var detector in detectors.Where(d => d is not IPostClassificationDetector))
+        {
+            detector.Detect(state);
+            state.Ran.Add(detector.Name);
+        }
+
+        ThrowIfErrors();
+        var payload = new PayloadContent();
+        payload.Entries.AddRange(_files.Select(f => new PayloadEntry(f.Path, f.Hashes, f.Content)));
+        _stage.Classify(payload, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        // The dependencies are complete when a source of them was read (the deps files, or the packages that a list
+        // names), a list that was named was read whole, and every package could be read; a package that the options
+        // leave out of the output still counts
+        var listRan = state.Ran.Contains(GenerationProperties.PackagesConfigDetector);
+        var listRead = state.ListEvidenceComplete == true;
+        var unknown = _nodes.Values.Any(n => n.Role != ProjectRole.Unlisted && n.DependencyCompleteness == Completeness.Unknown);
+        _subject.DependencyCompleteness = (read || listRead) && (!listRan || listRead) && !unknown ? Completeness.Complete : Completeness.Unknown;
+        _stage.Build(_subject, [], _owners, false);
+        _stage.RunPostClassificationDetectors(detectors.OfType<IPostClassificationDetector>(), state);
+        _stage.CombinePlugins(state);
         _model.ArtifactType = _options.InstallerEvidence == SbomInstallerEvidence.None ? ArtifactType.Folder : ArtifactType.Msi;
         _model.NamespaceBase = GenerationEngine.Clean(_options.NamespaceBase);
         _model.RandomIdentity = _options.RandomIdentity;
         _model.Timestamp = timestamp;
-        ReportUnresolvedVersions();
+        _stage.ReportUnresolvedVersions();
+        _access.Report(_diagnostics);
     }
 
     /// <summary>
@@ -398,7 +435,7 @@ internal sealed class FolderEngine
             var from = components[entry.Library.Name];
             foreach (var dependency in entry.Dependencies.Where(components.ContainsKey))
             {
-                AddEdge(from.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, components[dependency].Key);
+                _stage.AddEdge(from.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, components[dependency].Key);
             }
         }
 
@@ -410,7 +447,7 @@ internal sealed class FolderEngine
                 .ToList();
         foreach (var component in directNames.Where(components.ContainsKey).Select(n => components[n]))
         {
-            AddEdge(
+            _stage.AddEdge(
                 _subject.Key,
                 component.Purl == null ? RelationshipKind.Contains : RelationshipKind.DependsOn,
                 component.Purl == null ? null : DependencyScope.Runtime,
@@ -503,71 +540,6 @@ internal sealed class FolderEngine
 
         _model.Components[key] = component;
         return component;
-    }
-
-    /// <summary>
-    ///     Adds the files and their contains relationships: each belongs to the component that contributes it, else to
-    ///     the subject.
-    /// </summary>
-    private void AddFiles()
-    {
-        foreach (var (path, hashes, content) in _files)
-        {
-            var file = new FileEntry { Key = "file:" + path, Path = path };
-            file.Hashes.AddMissing(hashes);
-            file.Classification.Executable = content.Executable;
-            file.Classification.Archive = content.Archive;
-            file.Classification.Structured = content.Structured;
-            _model.Files[file.Key] = file;
-            AddEdge((_owners.TryGetValue(path, out var owner) ? owner : _subject).Key, RelationshipKind.Contains, null, file.Key);
-        }
-    }
-
-    /// <summary>
-    ///     Reports every binary that no component contains and that is not an assembly of the folder's own projects
-    ///     (decision D6).
-    /// </summary>
-    private void AttributeBinaries()
-    {
-        foreach (var path in _files.Where(f => f.Content.IsBinary && !_owners.ContainsKey(f.Path)).Select(f => f.Path))
-        {
-            var stem = Path.GetFileNameWithoutExtension(path);
-            if (stem.EndsWith(".resources", StringComparison.OrdinalIgnoreCase))
-            {
-                stem = stem.Substring(0, stem.Length - ".resources".Length);
-            }
-
-            if (!_ownNames.Contains(stem))
-            {
-                _diagnostics.Add("SBM3016", path);
-            }
-        }
-    }
-
-    /// <summary>
-    ///     Reports the components that have no resolvable version (SBM3017).
-    /// </summary>
-    private void ReportUnresolvedVersions()
-    {
-        foreach (var component in _model.Components.Values.Where(c => c.Version == null))
-        {
-            _diagnostics.Add("SBM3017", component.Name);
-        }
-    }
-
-    /// <summary>
-    ///     Adds a relationship once.
-    /// </summary>
-    /// <param name="from">The source key.</param>
-    /// <param name="kind">The relationship kind.</param>
-    /// <param name="scope">The dependency scope, or null for contains.</param>
-    /// <param name="to">The target key.</param>
-    private void AddEdge(string from, RelationshipKind kind, DependencyScope? scope, string to)
-    {
-        if (from != to && _edges.Add(from + "|" + kind + "|" + to))
-        {
-            _model.Relationships.Add(new Relationship(from, kind, scope, to));
-        }
     }
 
     /// <summary>

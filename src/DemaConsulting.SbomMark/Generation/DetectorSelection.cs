@@ -34,13 +34,19 @@ internal static class DetectorSelection
     ///     Gets the standard detectors in their order of precedence. Standard detectors need no loading.
     /// </summary>
     /// <returns>New instances of the standard detectors.</returns>
-    public static IReadOnlyList<IDetector> StandardDetectors() => [new AssetsDetector(), new NuspecDetector(), new EmbeddedSbomDetector()];
+    public static IReadOnlyList<IDetector> StandardDetectors() =>
+        [new AssetsDetector(), new PackagesConfigDetector(), new NuspecDetector(), new EmbeddedSbomDetector()];
 
     /// <summary>
     ///     Gets the names of the standard detectors, in their order of precedence.
     /// </summary>
     public static IReadOnlyList<string> StandardNames { get; } =
-        [GenerationProperties.ProjectAssetsDetector, GenerationProperties.NuspecDetector, GenerationProperties.EmbeddedSbomDetector];
+    [
+        GenerationProperties.ProjectAssetsDetector,
+        GenerationProperties.PackagesConfigDetector,
+        GenerationProperties.NuspecDetector,
+        GenerationProperties.EmbeddedSbomDetector,
+    ];
 
     /// <summary>
     ///     Gets whether a detector name is valid: it starts with a letter or digit and holds only letters, digits,
@@ -57,9 +63,10 @@ internal static class DetectorSelection
     ///     Selects the detectors that run.
     /// </summary>
     /// <param name="options">The options of the run.</param>
-    /// <param name="diagnostics">Receives SBM3024 for a name that cannot be used.</param>
+    /// <param name="diagnostics">Receives SBM3024 for a name that cannot be used, SBM3028 for a named detector that cannot apply and SBM3034 for a skipped detector.</param>
+    /// <param name="folder">True when the subject is a folder or an installer image, which no package detector applies to.</param>
     /// <returns>The detectors in the order in which they run: the standard detectors, then the plugins.</returns>
-    public static IReadOnlyList<IDetector> Select(SbomGenerationOptions options, DiagnosticList diagnostics)
+    public static IReadOnlyList<IDetector> Select(SbomGenerationOptions options, DiagnosticList diagnostics, bool folder = false)
     {
         var standard = StandardDetectors();
         var plugins = new List<IDetector>();
@@ -105,17 +112,27 @@ internal static class DetectorSelection
             .ToList();
         if (requested.Count == 0)
         {
-            // The standard detectors whose evidence exists (decision D34): the restore graph needs an assets file, and
-            // the nuspec detector is the fallback when there is none
-            var hasAssets = options.Assets.Count > 0;
-            if (!hasAssets)
+            // The standard detectors whose evidence exists (decision D34): the restore graph needs an assets file, the
+            // packages.config detector a file that is named, and the nuspec detector is the fallback of a package that
+            // has no assets file. A folder has neither a restore graph nor a nuspec, and reads embedded SBOMs only for
+            // the packages that a list names.
+            var hasAssets = !folder && options.Assets.Count > 0;
+            var hasPackagesConfig = options.PackagesConfigs.Count > 0;
+            if (!folder && !hasAssets)
             {
                 diagnostics.Add("SBM3034", GenerationProperties.ProjectAssetsDetector + ": no assets file was supplied");
             }
 
             return
             [
-                .. standard.Where(d => d is AssetsDetector ? hasAssets : d is not NuspecDetector || !hasAssets),
+                .. standard.Where(d => d switch
+                {
+                    AssetsDetector => hasAssets,
+                    PackagesConfigDetector => hasPackagesConfig,
+                    NuspecDetector => !folder && !hasAssets,
+                    EmbeddedSbomDetector => !folder || hasPackagesConfig,
+                    _ => true,
+                }),
                 .. plugins,
             ];
         }
@@ -126,6 +143,34 @@ internal static class DetectorSelection
         }
 
         var selected = new HashSet<string>(requested, StringComparer.OrdinalIgnoreCase);
-        return [.. standard.Where(d => selected.Contains(d.Name)), .. plugins.Where(d => selected.Contains(d.Name))];
+        var chosen = standard.Where(d => selected.Contains(d.Name)).ToList();
+
+        // A detector that is named but cannot apply is ignored, and the run says so (the restore graph of a package is
+        // not one of them: without an assets file it is the error SBM3001)
+        foreach (var detector in chosen.ToList())
+        {
+            var reason = detector switch
+            {
+                AssetsDetector when folder => "it reads the restore graph of a package",
+                NuspecDetector when folder => "it reads the nuspec of a package",
+                PackagesConfigDetector when options.PackagesConfigs.Count == 0 => "no packages.config file was named",
+                _ => null,
+            };
+            if (reason != null)
+            {
+                diagnostics.Add("SBM3028", detector.Name + ": " + reason);
+                chosen.Remove(detector);
+            }
+        }
+
+        // The SBOMs that packages carry are read for the packages that another detector finds; a folder has only the
+        // packages that a list names
+        if (folder && chosen.Find(d => d is EmbeddedSbomDetector) is { } embedded && !chosen.Exists(d => d is PackagesConfigDetector))
+        {
+            diagnostics.Add("SBM3028", embedded.Name + ": it reads the SBOMs of the packages that " + GenerationProperties.PackagesConfigDetector + " finds");
+            chosen.Remove(embedded);
+        }
+
+        return [.. chosen, .. plugins.Where(d => selected.Contains(d.Name))];
     }
 }

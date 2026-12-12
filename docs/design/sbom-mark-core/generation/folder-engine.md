@@ -4,19 +4,23 @@
 
 #### Purpose
 
-`FolderEngine` builds the neutral model of a folder of files, such as the output of `dotnet publish` or the payload of
-an installer, for which no package file exists. Its single responsibility is the folder as an input: it hashes the
-files, reads the `*.deps.json` files of the folder for the components, and attributes each file to the component that
-contributes it. Everything after the model, such as the decoration, the conformance warnings and the writers, is shared
-with package generation through `SbomGenerator`, which chooses the engine by `SbomGenerationOptions.PayloadDirectory`.
+`FolderEngine` builds the neutral model of a folder of files, such as the output of `dotnet publish`, the output folder
+of a native build or the payload of an installer, for which no package file exists. Its single responsibility is the
+folder as an input: it hashes the files, reads the `*.deps.json` files of the folder for the components, runs the
+detectors that apply to a folder (the packages that a named `packages.config` lists, decisions D33 and D41), and
+attributes each file to the component that contributes it. The classification, the components, the relationships and the
+attribution are the shared *DependencyGraphStage*. Everything after the model, such as the decoration, the conformance
+warnings and the writers, is shared with package generation through `SbomGenerator`, which chooses the engine by
+`SbomGenerationOptions.PayloadDirectory`.
 
 The unit is in `FolderEngine.cs`; the reader of the deps files is *DepsFile*.
 
 #### Data Model
 
 **FolderEngine**: `sealed class`, one instance per run, not thread-safe. It holds the options, the diagnostics, the
-model under construction, the files (path, hashes, content class), the owner component of each claimed file, and the
-names of the folder's own assemblies.
+model under construction, the graph that the detectors fill, the shared `DependencyGraphStage`, the files (path,
+hashes, content class), the owner component of each file that a deps file claims, and the names of the folder's own
+assemblies.
 
 The subject is a component of the kind that the options give (an application by default) with the purl
 `pkg:generic/{name}@{version}` and the artifact type `Folder` of decision D8, so the identity of a folder SBOM never
@@ -55,13 +59,19 @@ The steps are:
    application itself, and the libraries of type `reference`, are not components.
 5. Add the dependencies: the subject depends on the libraries that the application entry lists (or, without an
    application entry, on those that no other library lists) and contains the first-party projects; each library depends
-   on the libraries that it lists. The subject's dependencies are complete when a deps file was read, and unknown
-   otherwise.
-6. Add every file as contained by the component that contributes it (the paths that the deps file gives, relative to the
-   folder of the deps file), else by the subject.
-7. Report each binary that no component contains and that is not an assembly of the folder's own projects (the subject,
+   on the libraries that it lists.
+6. Select and run the detectors (decision D41; see *DetectorSelection Design*): the default set of a folder is
+   `packages-config` when a file is named, the embedded SBOM detector with it, and every plugin; a named detector that
+   cannot apply is SBM3028. The packages that a list names become nodes of the graph and unify with the components of a
+   deps file by canonical package URL.
+7. Classify the nodes against the files and let the stage build: the components of the nodes, each file as contained
+   by the node or deps component that contributes it (the paths that the deps file gives, relative to the folder of the
+   deps file) else by the subject, the relationships, and the merge of the embedded SBOMs of the packages that a list
+   names. The subject's dependencies are complete when a source of them was read (a deps file, or a list) and every
+   package of the list could be read, and unknown otherwise.
+8. Report each binary that no component contains and that is not an assembly of the folder's own projects (the subject,
    the application of a deps file, its project libraries and the assembly names that the caller passes, a custom
-   `AssemblyName`) as SBM3016, the rule of decision D6.
+   `AssemblyName`) as SBM3016, the rule of decision D6. A static library in a folder is an ordinary file (decision D41).
 
 #### Error Handling
 
@@ -81,6 +91,9 @@ The steps are:
 #### Dependencies
 
 - **DepsFile**: reads the `*.deps.json` files (see *DepsFile Design*).
+- **DependencyGraphStage**, **DetectorSelection** and the standard detectors **PackagesConfigDetector** and
+  **EmbeddedSbomDetector**: the shared stage and the detectors that apply to a folder (see *DependencyGraphStage Design*
+  and *DetectorSelection Design*).
 - **ContentSniffer** and **ContentHashes**: classify each file from its first bytes and compute its SHA-1, SHA-256 and
   SHA-512 hashes (see *ContentSniffer Design* and *ContentHashes Design*).
 - **NuGetVersion**, **PackageUrl** and **PackageMetadataResolver**: normalize versions, build the purls and find the
@@ -99,12 +112,13 @@ The steps are:
 #### Design Decisions
 
 - A deps file is untrusted data like an assets file, so the engine uses it only as data: it reads no package folder (see
-  *PackageFolderTrust Design* and *ConfinedFiles Design*, which do not apply here) and no path that the file
-  names, only the files that it enumerated itself, links excluded. The names that it takes from the file reach the
-  Markdown documents through the escaping of `MarkdownText` (see *MarkdownText Design*).
+  *PackageFolderTrust Design* and *ConfinedFiles Design*, which do not apply to the deps file) and no path that the file
+  names, only the files that it enumerated itself, links excluded. The packages that a named `packages.config` lists
+  are read from their folder through the confined reads (see *PackagesConfigDetector Design*). The names that the engine
+  takes from either reach the Markdown documents through the escaping of `MarkdownText` (see *MarkdownText Design*).
 - A deps file records no license, supplier or description, and the engine does not look into the global package folder:
   the result would depend on the machine. The components keep NOASSERTION, which the conformance warnings show, and a
-  decoration supplies the rest.
+  decoration supplies the rest. The packages of a list are different: their folder is named, so their metadata is read.
 - A component's files are matched by their path in the folder and not by hash: a deps file has the hash of the package,
   not of the files, and a published folder is flat.
 - A subject name and version are required, because a folder has neither a nuspec nor a version of its own.

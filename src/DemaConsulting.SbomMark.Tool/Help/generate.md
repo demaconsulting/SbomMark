@@ -93,8 +93,8 @@ write the dependency report and the notices of the package, with `--report-group
 `<name>.<version>.cdx.json` and `.spdx.json`. Every file is hashed, and the components come from the `*.deps.json` files
 in it: packages, project references as first-party components, and each file attributed to its component. A deps file
 records no license or supplier, so add them with `--decoration`. `--embed` and the options of a package (`--assets`,
-`--expected-name`, `--expected-version`, `--published-project`, `--package-folder`) do not apply to a folder,
-`--detector` is ignored with `SBM3028`, and `--nupkg` and `--folder` cannot be combined.
+`--expected-name`, `--expected-version`, `--published-project`, `--package-folder`) do not apply to a folder, and
+`--nupkg` and `--folder` cannot be combined.
 
 **Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
 
@@ -103,16 +103,13 @@ or other), `--supplier`, `--author`, `--author-url`, `--author-email`,
 and `--manufacturer-url` describe the package. Without them the tool
 takes the values from the nuspec of the package.
 
-**Dependencies.** `--published-project <id>` (repeatable) names projects
-that are published as packages in the same release.
-`--build-dependencies include|exclude` (default `include`) records or
-leaves out build-time and development-only packages.
-`--conclude-from-declared` copies the declared license of a third-party
-package to its concluded license. `--assembly-name <name>` (repeatable)
-names an output assembly that is not the package id (no
-`SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets`, `nuspec` and `embedded-sbom`
-(package SBOMs); those with evidence run by default, so `nuspec` replaces `project-assets` without
-`--assets`, and an unknown name is `SBM3024`.
+**Dependencies.** `--published-project <id>` (repeatable) names projects that are published as packages in the same
+release. `--build-dependencies include|exclude` (default `include`) records or leaves out build-time and
+development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
+concluded license. `--assembly-name <name>` (repeatable) names an output assembly that is not the package id (no
+`SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets`, `packages-config`, `nuspec`
+and `embedded-sbom`; those with evidence run by default, so `nuspec` replaces `project-assets` without `--assets`, and
+an unknown name is `SBM3024`.
 
 **Package folders.** Package files are read only from `--package-folder
 <folder>` (repeatable; MSBuild passes them), `NUGET_PACKAGES` and

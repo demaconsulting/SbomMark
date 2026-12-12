@@ -135,6 +135,47 @@ internal sealed class DependencyNode
     public bool Embedded { get; set; }
 
     /// <summary>
+    ///     Gets or sets whether the evidence that found the node says that it ships: an entry of a package list that is
+    ///     not a development dependency flows like a package that the nuspec declares (decision D35).
+    /// </summary>
+    public bool ShipsByDeclaration { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the package is marked as a development dependency by the evidence that found it (the
+    ///     package list or the nuspec of the package); only payload evidence or a dependent that ships overrides it.
+    /// </summary>
+    public bool DevelopmentDependency { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the version range of a dependency that no package folder holds (the node has no version and
+    ///     no package folder), or null for a node that is a package or a project of the graph.
+    /// </summary>
+    public string? UnresolvedRange { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the node stands for a dependency that no package folder holds: a component without a
+    ///     version, with its range.
+    /// </summary>
+    public bool Unresolved { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the linkage of the package (decision D36): <c>static</c>, <c>dynamic</c> or
+    ///     <c>embedded-source</c>, or null when nothing says how it is used.
+    /// </summary>
+    public string? Linkage { get; set; }
+
+    /// <summary>
+    ///     Gets or sets how the <see cref="Linkage"/> is known (<c>payload</c> or <c>package-content</c>), or null when
+    ///     the build declares it (a package that compiles content files).
+    /// </summary>
+    public string? LinkageBasis { get; set; }
+
+    /// <summary>
+    ///     Gets the package-relative paths of the package files that match a payload file by hash.
+    /// </summary>
+    public List<string> MatchedFiles { get; } = [];
+
+    /// <summary>
     ///     Gets the payload files that belong to the node.
     /// </summary>
     public List<string> Files { get; } = [];
@@ -186,6 +227,7 @@ internal static class DependencyClassifier
         ClaimPayloadFiles(nodes, payload, access);
 
         var excluded = new List<string>();
+        var inferred = new List<string>();
         foreach (var node in nodes.Values)
         {
             if (node.IsProject)
@@ -199,10 +241,12 @@ internal static class DependencyClassifier
             if (declared.Contains(node.Key) || node.Files.Count > 0 || node.Embedded)
             {
                 node.Scope = DependencyScope.Runtime;
+                InferLinkage(node, inferred);
             }
             else
             {
-                node.Scope = IsBuildTool(node) ? DependencyScope.Build : DependencyScope.Development;
+                // A package that its own evidence marks as a development dependency is development, whatever it holds
+                node.Scope = node.DevelopmentDependency || !IsBuildTool(node) ? DependencyScope.Development : DependencyScope.Build;
 
                 // A package that a decoration names stays in the SBOM, so that the decoration can reclassify it
                 node.Included = includeBuildDependencies || keepBuildOnly?.Invoke(node) == true;
@@ -217,7 +261,122 @@ internal static class DependencyClassifier
         {
             diagnostics.Add("SBM3013", id);
         }
+
+        // One summary of the linkage that no build or person declared (decision D36)
+        foreach (var id in inferred.OrderBy(i => i, StringComparer.OrdinalIgnoreCase))
+        {
+            diagnostics.Add("SBM3039", null, 1, id);
+        }
     }
+
+    /// <summary>
+    ///     Sets how a package that ships is used (decision D36): a package that compiles content files is embedded
+    ///     source, which the build declares; otherwise the payload and then the content of the package decide.
+    /// </summary>
+    /// <param name="node">The package node, which ships and whose payload files have been claimed.</param>
+    /// <param name="inferred">Receives the id of a package whose linkage was inferred.</param>
+    /// <remarks>
+    ///     A shared library of a native folder (<c>lib/native</c>, <c>native</c>, <c>build/native</c> or
+    ///     <c>runtimes/{rid}/native</c>) that matches a payload file is <c>dynamic</c> with the basis <c>payload</c>. Without
+    ///     a payload match, a static library (<c>.lib</c> or <c>.a</c>) below <c>lib/native</c> is <c>static</c> and a
+    ///     package that holds headers and nothing that is compiled is <c>embedded-source</c>, both with the basis
+    ///     <c>package-content</c>. A managed assembly that is copied to the payload gets no linkage: it is loaded by the
+    ///     runtime, which is what a dependency is.
+    /// </remarks>
+    private static void InferLinkage(DependencyNode node, List<string> inferred)
+    {
+        if (node.IsProject)
+        {
+            return;
+        }
+
+        if (node.Embedded)
+        {
+            node.Linkage = GenerationProperties.EmbeddedSource;
+            return;
+        }
+
+        if (node.Files.Count > 0)
+        {
+            if (node.MatchedFiles.Any(f => IsSharedLibrary(f) && IsNativeFolder(f)))
+            {
+                node.Linkage = GenerationProperties.DynamicLinkage;
+                node.LinkageBasis = GenerationProperties.BasisPayload;
+                inferred.Add(node.Id);
+            }
+
+            return;
+        }
+
+        if (node.Library.Files.Any(f => IsStaticLibrary(f) && f.StartsWith("lib/native/", StringComparison.OrdinalIgnoreCase)))
+        {
+            node.Linkage = GenerationProperties.StaticLinkage;
+        }
+        else if (node.Library.Files.Any(IsHeader) && !node.Library.Files.Any(IsCompiled))
+        {
+            node.Embedded = true;
+            node.Linkage = GenerationProperties.EmbeddedSource;
+        }
+        else
+        {
+            return;
+        }
+
+        node.LinkageBasis = GenerationProperties.BasisPackageContent;
+        inferred.Add(node.Id);
+    }
+
+    /// <summary>
+    ///     Checks whether a package file is a static library.
+    /// </summary>
+    /// <param name="path">The package-relative path.</param>
+    /// <returns>True for <c>.lib</c> and <c>.a</c>.</returns>
+    private static bool IsStaticLibrary(string path) => HasExtension(path, ".lib", ".a");
+
+    /// <summary>
+    ///     Checks whether a package file is a shared library.
+    /// </summary>
+    /// <param name="path">The package-relative path.</param>
+    /// <returns>True for <c>.dll</c>, <c>.so</c> and <c>.dylib</c>.</returns>
+    private static bool IsSharedLibrary(string path) => HasExtension(path, ".dll", ".so", ".dylib");
+
+    /// <summary>
+    ///     Checks whether a package file is a C or C++ header.
+    /// </summary>
+    /// <param name="path">The package-relative path.</param>
+    /// <returns>True for the usual header extensions.</returns>
+    private static bool IsHeader(string path) => HasExtension(path, ".h", ".hpp", ".hh", ".hxx", ".inl", ".ipp");
+
+    /// <summary>
+    ///     Checks whether a package file is compiled code: a library, an object or an executable.
+    /// </summary>
+    /// <param name="path">The package-relative path.</param>
+    /// <returns>True when the file is compiled code.</returns>
+    private static bool IsCompiled(string path) => HasExtension(path, ".lib", ".a", ".dll", ".so", ".dylib", ".exe", ".obj", ".o");
+
+    /// <summary>
+    ///     Checks whether a package file lies in a folder of native code.
+    /// </summary>
+    /// <param name="path">The package-relative path with <c>/</c> or <c>\</c> separators.</param>
+    /// <returns>True below <c>lib/native</c>, <c>native</c>, <c>build/native</c> or <c>runtimes/{rid}/native</c>.</returns>
+    private static bool IsNativeFolder(string path)
+    {
+        var text = path.Replace('\\', '/');
+        return text.StartsWith("lib/native/", StringComparison.OrdinalIgnoreCase) ||
+               text.StartsWith("native/", StringComparison.OrdinalIgnoreCase) ||
+               text.StartsWith("build/native/", StringComparison.OrdinalIgnoreCase) ||
+               (text.StartsWith("runtimes/", StringComparison.OrdinalIgnoreCase) &&
+                text.IndexOf("/native/", StringComparison.OrdinalIgnoreCase) > 0);
+    }
+
+    /// <summary>
+    ///     Checks the extension of a path.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <param name="extensions">The extensions with their dot.</param>
+    /// <returns>True when the path ends with one of them, without regard to case.</returns>
+    private static bool HasExtension(string path, params string[] extensions) =>
+        extensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     ///     Decides what a project reference becomes (decision D28).
@@ -250,7 +409,9 @@ internal static class DependencyClassifier
     private static HashSet<string> DeclaredReach(SortedDictionary<string, DependencyNode> nodes, ISet<string> declaredIds)
     {
         var reach = new HashSet<string>(StringComparer.Ordinal);
-        var queue = new Queue<string>(nodes.Values.Where(n => n.Direct && declaredIds.Contains(n.Id)).Select(n => n.Key));
+        var queue = new Queue<string>(nodes.Values
+            .Where(n => n.Direct && (n.ShipsByDeclaration || declaredIds.Contains(n.Id)))
+            .Select(n => n.Key));
         while (queue.Count > 0)
         {
             var key = queue.Dequeue();
@@ -315,6 +476,7 @@ internal static class DependencyClassifier
                                                             claimed.Add(e.Path)))
                 {
                     node.Files.Add(entry.Path);
+                    node.MatchedFiles.Add(file);
                 }
             }
         }

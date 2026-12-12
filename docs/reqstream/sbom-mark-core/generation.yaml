@@ -218,18 +218,20 @@ sections:
           - id: SbomMarkCore-Generation-FolderSbom
             title: >-
               The Generation subsystem shall describe a folder of files: hash and classify every file, take the
-              packages, runtime packs and project references from the `*.deps.json` files as
-              components with their package hash and dependency graph, attribute each file to the component that
-              contributes it and the rest to the subject, report binaries that no component contains, and identify the
-              document by the folder identity of decision D8.
+              packages, runtime packs and project references from the `*.deps.json` files as components with their
+              package hash and dependency graph, run the detectors that apply to a folder, attribute each file to the
+              component that contributes it and the rest to the subject, report binaries that no component contains, and
+              identify the document by the folder identity of decision D8.
             justification: |
               A publish folder or an installer payload has no package file, so its SBOM must come from the files and the
-              deps files that the .NET publish writes. The rules follow decisions D6, D8 and D28 (see the Design
-              Decisions document).
+              deps files that the .NET publish writes, and from the packages list of a native build. The rules follow
+              decisions D6, D8, D28 and D41 (see the Design Decisions document).
             children:
               - SbomMarkCore-FolderEngine-Generate
               - SbomMarkCore-FolderEngine-Inputs
               - SbomMarkCore-FolderEngine-Installer
+              - SbomMarkCore-FolderEngine-Detectors
+              - SbomMarkCore-DependencyGraphStage-SharedStage
               - SbomMarkCore-DepsFile-Read
             tests:
               - GenerationSubsystem_Folder_BothFormatsRoundTrip
@@ -238,9 +240,11 @@ sections:
           - id: SbomMarkCore-Generation-DetectorSelection
             title: >-
               The Generation subsystem shall find the dependencies of a package with the detectors that the options
-              select: the standard detectors whose evidence exists (the restore graph with an assets file, the nuspec
-              detector without one, and the embedded SBOMs) and every plugin by default, only the named detectors when
-              names are given, with an unknown name reported as an error, and for a project that has an assets file the
+              select: the standard detectors whose evidence exists (the restore graph with an assets file, the
+              packages-config detector with a named packages.config, the nuspec detector without an assets file, and the
+              embedded SBOMs) and every plugin by default, only the named detectors when
+              names are given, with an unknown name reported as an error and a name that cannot apply ignored with a
+              warning, and for a project that has an assets file the
               same output as before except for the provenance property of its components.
             justification: |
               Detection is an extension point (decision D31): naming detectors must be able to restrict the set, a typo
@@ -249,6 +253,8 @@ sections:
             children:
               - SbomMarkCore-DetectorSelection-Select
               - SbomMarkCore-DetectorSelection-DefaultSet
+              - SbomMarkCore-DetectorSelection-PackagesConfig
+              - SbomMarkCore-DetectorSelection-NotApplicable
               - SbomMarkCore-DetectorSelection-Plugins
               - SbomMarkCore-AssetsDetector-RestoreGraph
             tests:
@@ -280,6 +286,49 @@ sections:
               - NativePackage_PlatformArm_StaticArchivesAndLinkerScriptsAreSubjectFiles
               - NativePackage_FirmwareApp_VendoredComponentsMergedAndBuildToolsExcluded
               - NativePackage_HeadersOnly_EmptyGroupIsUnknownUntilDecorationAsserts
+
+          - id: SbomMarkCore-Generation-PackagesConfig
+            title: >-
+              The Generation subsystem shall describe a package, a folder or an installer from the packages that a named
+              packages.config file lists (a firmware application that is shipped as a content package, with the
+              libraries of its project): every listed entry as a direct dependency, the edges from the nuspec files of
+              the installed packages including the installed packages that the file does not list, a dependency that is
+              not installed as a visible gap with unknown completeness, the SBOMs that the packages carry merged beneath
+              them, and a development dependency as development.
+            justification: |
+              The dependencies of such a package are not in its nuspec; they are in the project that built it
+              (decisions D33 and D35).
+            children:
+              - SbomMarkCore-PackagesConfigDetector-Parse
+              - SbomMarkCore-PackagesConfigDetector-PackagesFolder
+              - SbomMarkCore-PackagesConfigDetector-Packages
+              - SbomMarkCore-PackagesConfigDetector-Edges
+              - SbomMarkCore-PackagesConfigDetector-EmbeddedSbom
+              - SbomMarkCore-PackagesConfigDetector-Evidence
+              - SbomMarkCore-DependencyGraphStage-Unresolved
+              - SbomMarkCore-DependencyClassifier-PackageLists
+              - SbomMarkCore-GenerationEngine-PackagesConfig
+            tests:
+              - PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom
+              - PackagesConfigDetector_VersionedLayout_SameGraphAsVersionless
+              - PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages
+
+          - id: SbomMarkCore-Generation-Linkage
+            title: >-
+              The Generation subsystem shall record how a package that ships is linked: static, dynamic or embedded
+              source, with the basis payload or package-content, inferred from the content of the package and from the
+              payload and counted in one information, written as STATIC_LINK and DYNAMIC_LINK in SPDX and as
+              dependsOn and a property in CycloneDX, and read back from SPDX.
+            justification: |
+              Static linking is the normal case for native packages and the old SBOMs carry it (decisions D36, D39 and
+              D42); the basis lets a consumer tell proven from assumed.
+            children:
+              - SbomMarkCore-DependencyClassifier-Linkage
+              - SbomMarkCore-SpdxWriter-LinkTypes
+              - SbomMarkCore-SpdxReader-LinkTypes
+            tests:
+              - PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom
+              - Linkage_RestoreGraph_InferredFromPackageContent
 
           - id: SbomMarkCore-Generation-DetectorCombination
             title: >-

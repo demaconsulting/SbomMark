@@ -28,18 +28,24 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   `--fallback-folder <dir>` names the payload folder that stands in for the administrative image when none can be made;
   `--folder <dir>` with the flag `--msi-payload` describes the payload that is bound into an installer that is not built
   yet; `--fallback-folder` needs `--msi` and `--msi-payload` needs `--folder`;
+- `--packages-config <file>` (repeatable) and `--packages-dir <dir>` become `SbomGenerationOptions.PackagesConfigs` and
+  `PackagesDirectory` (decisions D33 and D35). They are evidence and apply to every input, `--nupkg`, `--folder` and
+  `--msi`, so a firmware package that has no dependencies in its nuspec gets them from the `packages.config` of its
+  project; `--packages-dir` without `--packages-config` is an `ArgumentException`;
 - `--detector <name>` (repeatable) becomes `SbomGenerationOptions.Detectors` (decision D31): the names of the detectors
   that find the dependencies, ignoring letter case. The standard detectors are `project-assets` (the restore graph),
-  `nuspec` (the dependencies that the nuspec declares, decision D34) and `embedded-sbom` (the SBOMs of dependency
+  `packages-config` (the packages that `--packages-config` lists, decision D35), `nuspec` (the dependencies that the
+  nuspec declares, decision D34) and `embedded-sbom` (the SBOMs of dependency
   packages, decision D32); without the option the detectors whose evidence exists run (the restore graph with
-  `--assets`, else `nuspec`, and `embedded-sbom`), so for a package whose dependencies carry no SBOM the files are those
+  `--assets`, `packages-config` with `--packages-config`, else for a package `nuspec`, and `embedded-sbom`), so for a
+  package whose dependencies carry no SBOM the files are those
   of a call without the option. `--assets` is not required: without it the dependencies come from the nuspec of the
   package (a package that was packed by hand, decision D34; the one-liner after `nuget pack` is in the user guide), and
   naming `project-assets` without it is the error SBM3001. A name that no standard detector has is the error SBM3024
   that the generator throws, which the command prints with its code, exits 1 and writes no file. The tool loads no
   third-party detector (the plugin interface is for library users). With `--folder` or `--msi` the option is not
-  rejected: detectors apply to packages, so the command passes the selection through and the generator ignores it,
-  continues and writes both SBOMs with the warning SBM3028 (decision D31);
+  rejected: the command passes the selection through and the generator ignores a detector that cannot apply to it,
+  continues and writes both SBOMs with the warning SBM3028 (decisions D31 and D41);
 - `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the

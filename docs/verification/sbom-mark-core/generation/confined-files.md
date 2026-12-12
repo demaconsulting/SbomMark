@@ -85,7 +85,15 @@ path that leaves the package folder gives nothing. This scenario is tested by
 scanned beyond the visit budget or the depth limit, and the cut is reported. This scenario is tested by
 `ConfinedFiles_FindFiles_HostileTree_StopsAtTheBudget`.
 
+**ConfinedFiles_FindFiles_WholePackageFolder_RootFilesAndLimits**: `.` and an empty path search the package folder
+itself; the files at the root are found without a leading separator, and the count limit applies to them. This scenario
+is tested by `ConfinedFiles_FindFiles_WholePackageFolder_RootFilesAndLimits`.
+
 **ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed**: A junction (a symbolic link where junctions do not exist)
 below the searched folder that points outside the package folder is not followed, on every target including `net481`;
 the test is skipped where a link cannot be created, and fails in continuous integration. This scenario is tested by
 `ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed`.
+
+**ConfinedFiles_ListSubfolders_DirectFoldersOnly_OrdinalOrder**: The folders directly inside a folder of packages are
+listed in ordinal order, without files and without deeper folders, and a missing folder lists nothing. This scenario is
+tested by the test of the same name (in `ConfinedFilesSubfolderTests`).

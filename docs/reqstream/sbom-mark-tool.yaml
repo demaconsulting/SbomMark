@@ -286,6 +286,18 @@ sections:
         tests:
           - SbomMarkTool_Generate_NoAssetsFile_DependenciesFromNuspec
 
+      - id: SbomMarkTool-System-GeneratePackagesConfig
+        title: >-
+          The tool shall let the generate command describe a firmware package from the packages.config of its project,
+          with the way the libraries are linked.
+        tags: [system]
+        justification: |
+          The firmware package is packed by hand and the command line is its only contract (decisions D33, D35 and D36).
+        children:
+          - SbomMarkTool-Commands-GeneratePackagesConfig
+        tests:
+          - SbomMarkTool_Generate_PackagesConfig_ListedPackagesWithLinkage
+
       - id: SbomMarkTool-System-GenerateNoThirdPartyDetectors
         title: >-
           The tool shall load no detector other than the standard ones and shall report an unknown detector name as an

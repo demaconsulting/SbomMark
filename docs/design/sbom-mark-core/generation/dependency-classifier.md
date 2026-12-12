@@ -24,7 +24,11 @@ and completed here: `Key` (lowercase id and normalized version), `Id`, `Version`
 (the target frameworks of the bindings that use it), `Children` (the keys of the nodes that it depends on), `Direct`
 (the packaged project references it directly), `Metadata` (the package folder data, or null), and the results `Role`,
 `Scope` (`DependencyScope`: runtime, build or development), `Embedded` (compiled in as source), `Files` (the payload
-files that belong to it) and `Included` (recorded in the SBOM).
+files that belong to it), `MatchedFiles` (the package files that matched them), `Included` (recorded in the SBOM), and
+the members that the detectors of package lists use (decision D35): `ShipsByDeclaration` (a direct entry that is not a
+development dependency flows like a nuspec dependency), `DevelopmentDependency`, `Unresolved` with `UnresolvedRange` (a
+dependency that no package folder holds: a component without a version) and the results `Linkage` and `LinkageBasis`
+(decision D36).
 
 The nodes are mutable while the run builds them and are never shared between runs. The classifier is stateless and
 thread-safe.
@@ -35,23 +39,30 @@ thread-safe.
 
 - *Parameters*: `SortedDictionary<string, DependencyNode> nodes`; `PayloadContent payload`; `ISet<string> declaredIds` —
   the package ids that the nuspec declares; `ISet<string> publishedProjects` — the package ids published in the same
-  release; `bool includeBuildDependencies`; `DiagnosticList diagnostics` — receives SBM3013.
+  release; `bool includeBuildDependencies`; `DiagnosticList diagnostics` — receives SBM3013 and SBM3039.
 - *Returns*: `void`; the nodes carry the result.
 - *Preconditions*: The nodes hold the graph of all bindings.
 - *Postconditions*: Every node has a scope, a role (projects), its payload files and its inclusion.
 
 The evidence order for a package is:
 
-1. **Declared**: a package that the nuspec declares as a dependency, and everything reachable from it in the graph,
-   flows to consumers and is Runtime.
+1. **Declared**: a package that the nuspec declares as a dependency, or that a package list marks as shipping
+   (`ShipsByDeclaration`), and everything reachable from it in the graph, flows to consumers and is Runtime.
 2. **Bundled**: a payload file that is byte-identical (SHA-256, after a prefilter on the file name) to a file of the
    package folder belongs to the package; the package is Runtime and the payload file moves under the package, so the
    package *contains* the file.
 3. **Embedded source**: a package with content files that have the build action `Compile` is Runtime and is marked as
    embedded source (property `sbommark:linkage=embedded-source`).
-4. **Build-only**: every other package is build-only. It has the Build scope when it brings `build/`,
-   `buildTransitive/`, `analyzers/` or `tools/` assets and the Development scope otherwise. It is recorded only when
+4. **Build-only**: every other package is build-only. It has the Development scope when its own evidence marks it as a
+   development dependency, the Build scope when it brings `build/`, `buildTransitive/`, `analyzers/` or `tools/` assets
+   and the Development scope otherwise. It is recorded only when
    `includeBuildDependencies` is true; otherwise it is left out and its id is named in one SBM3013 diagnostic.
+
+A package that ships also gets its **linkage** (decision D36; see decision D42 for the exact rules): `dynamic` with the
+basis `payload` when a shared library of a native folder matches a payload file; without a payload match `static` for a
+static library (`.lib` or `.a`) below `lib/native`, and `embedded-source` for headers and nothing compiled, both with
+the basis `package-content`. A managed assembly in the payload gets no linkage. One information (SBM3039) counts the
+packages whose linkage was inferred.
 
 For a project reference, a payload file with the file name of one of its assemblies (from the `compile` and `runtime`
 entries of the assets target) that is a binary belongs to the project. The role is `Packable` when its id is in the
@@ -63,8 +74,9 @@ Each payload file is claimed by at most one node, in the order of the node keys.
 
 #### Error Handling
 
-- The unit only reports SBM3013 (information, one per left-out package id, sorted). It throws nothing for bad evidence:
-  a package whose folder is missing has no files to match and is classified by the other rules.
+- The unit only reports SBM3013 (information, one per left-out package id, sorted) and SBM3039 (information, the
+  packages whose linkage was inferred). It throws nothing for bad evidence: a package whose folder is missing has no
+  files to match and is classified by the other rules.
 - An unreadable file of a package folder propagates as an I/O exception, which `SbomGenerator.Generate` wraps as
   SBM9001.
 

@@ -97,3 +97,11 @@ described from its nuspec with unknown completeness of its dependencies and the 
 graph named without an assets file is SBM3001; a run with an assets file reports nothing new; a static library under
 `lib/` is a file of the subject, and one elsewhere that nothing names is SBM3016. These scenarios are tested by the
 tests of the same names (see *NuspecDetector Verification* for the fixtures).
+
+**PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom**,
+**PackagesConfigDetector_VersionlessFolderWithOtherVersion_MismatchReported** and
+**PackagesConfigDetector_UninstalledDependency_UnmatchedComponentWithUnknownCompleteness**: A package that is described
+from a `packages.config` has complete dependencies when every package could be read, without the information that its
+dependencies come from the nuspec alone, and unknown dependencies, in the subject and in the package that needs it, when
+a folder holds another version or a dependency is not installed. These scenarios are tested by the tests of the same
+names (see *PackagesConfigDetector Verification*).

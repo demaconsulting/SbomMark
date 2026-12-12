@@ -85,6 +85,18 @@ sections:
             tests:
               - CommandsSubsystem_Generate_NoAssetsFile_WritesSbomFromNuspec
 
+          - id: SbomMarkTool-Commands-GeneratePackagesConfig
+            title: >-
+              The Commands subsystem shall let the generate command describe a package, a folder or an installer payload
+              from the packages that a named packages.config lists.
+            justification: |
+              A firmware package packed by hand has its dependencies in the packages.config of its project (decisions
+              D33 and D35).
+            children:
+              - SbomMarkTool-GenerateCommand-PackagesConfig
+            tests:
+              - CommandsSubsystem_Generate_PackagesConfig_WritesSbomOfListedPackages
+
           - id: SbomMarkTool-Commands-GenerateDetectorsUnknown
             title: >-
               The Commands subsystem shall report a detector name that no standard detector has as an error, and shall

@@ -59,3 +59,17 @@ assigned to it, so that every DLL maps to a component. This scenario is tested b
 escapes the package folder through a traversal is not opened, so a payload file with the same bytes as a file outside
 the folder is not attributed to the package, it is reported as unattributed (SBM3016), and the package stays build-only.
 This scenario is tested by `DependencyClassifier_Classify_FileNameEscapesPackageFolder_NotAttributed`.
+
+**Linkage_RestoreGraph_InferredFromPackageContent** and **Linkage_OrdinaryPackage_NoLinkageAndNoInformation**: A package
+with a static library below `lib/native` is `static`, one with headers only is `embedded-source` (both with the basis
+`package-content`), a managed package that is copied to the payload and one with documentation only get no linkage,
+SBM3039 counts the two, and both formats write the link; the fixture package of an ordinary build raises no SBM3039 and
+has no linkage property. These scenarios are tested by the tests of the same names.
+
+**PackagesConfigDetector_SharedLibraryInPayload_DynamicWithPayloadBasis**: A shared library of a native folder that is
+identical to a payload file makes its package `dynamic` with the basis `payload`, although it also holds an import
+library. This scenario is tested by the test of the same name.
+
+**PackagesConfigDetector_DevelopmentDependency_DevelopmentScope**: A package that its entry marks as a development
+dependency, and one whose nuspec does, are development (not build) although they hold `tools/` and `analyzers/` files,
+and are left out with SBM3013 when build dependencies are off. This scenario is tested by the test of the same name.

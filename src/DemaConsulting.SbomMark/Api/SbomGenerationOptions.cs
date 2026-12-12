@@ -62,7 +62,8 @@ namespace DemaConsulting.SbomMark;
 ///     <para>
 ///         Folder workflow. Set <see cref="PayloadDirectory"/>, <see cref="SubjectName"/> and
 ///         <see cref="SubjectVersion"/>; no assets file or package folders are needed. The components come from the
-///         <c>*.deps.json</c> files in the folder.
+///         <c>*.deps.json</c> files in the folder, and from the <see cref="PackagesConfigs"/> files when some are named
+///         (an installer is described the same way).
 ///     </para>
 ///     <para>
 ///         Reproducible output. A generated SBOM is a function of its inputs and its timestamp. Set
@@ -183,6 +184,27 @@ public sealed class SbomGenerationOptions
     public bool TrustAssetsPackageFolders { get; init; }
 
     /// <summary>
+    ///     Gets the <c>packages.config</c> files that list the packages of the subject (decision D35); the default is
+    ///     none. A file that is named is the evidence for the <c>packages-config</c> detector, for a package, a folder and
+    ///     an installer alike (decision D33); a file is never discovered. Every entry that a file lists is a direct
+    ///     dependency, unless some entry has <c>userInstalled="true"</c>, and the dependencies of the packages are read
+    ///     from their nuspec files in the folder of the restored packages (see <see cref="PackagesDirectory"/>).
+    ///     A file that is missing or malformed is the warning SBM3036.
+    /// </summary>
+    public IReadOnlyList<string> PackagesConfigs { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the folder that holds the packages that <see cref="PackagesConfigs"/> lists (the folder that
+    ///     <c>nuget install -o</c> or a <c>packages.config</c> restore fills), or null to find it: the
+    ///     <c>repositoryPath</c> of the <c>nuget.config</c> above the file, the <c>packages</c> folder next to the
+    ///     solution above the file, next to the file, or next to its folder. A folder that is named is trusted because it is
+    ///     named; one that is found is trusted only when it lies inside the repository of the file (the folder of its
+    ///     solution or <c>.git</c> folder), else it is refused with the warning SBM3021. The folder is read through the
+    ///     confined reads and is never written.
+    /// </summary>
+    public string? PackagesDirectory { get; init; }
+
+    /// <summary>
     ///     Gets the names of the output assemblies of the packaged project, without the file extension (the
     ///     <c>AssemblyName</c> of the build, which can differ from the package id and the project name). A shipped
     ///     binary with one of these names is the project's own and is not reported as unattributed (SBM3016). The
@@ -200,17 +222,18 @@ public sealed class SbomGenerationOptions
     /// <summary>
     ///     Gets the names of the detectors that find the dependencies of a package, or an empty list for the default.
     ///     The standard detectors are <c>project-assets</c> (the restore graph of the bound assets files, with the
-    ///     project references of the packaged project), <c>nuspec</c> (the dependencies that the nuspec of the package
+    ///     project references of the packaged project), <c>packages-config</c> (the packages that the
+    ///     <see cref="PackagesConfigs"/> files list, with the dependencies that their nuspec files declare; for a package,
+    ///     a folder or an installer), <c>nuspec</c> (the dependencies that the nuspec of the package
     ///     declares, at the lowest version that the package folders hold) and <c>embedded-sbom</c> (the SBOMs that
     ///     dependency packages carry in <c>_manifest/</c>, merged beneath the dependencies; it needs
-    ///     <c>project-assets</c> or <c>nuspec</c> for the packages to read); the names of <see cref="DetectorPlugins"/> are accepted too. Names are compared ignoring letter case.
+    ///     <c>project-assets</c>, <c>packages-config</c> or <c>nuspec</c> for the packages to read); the names of <see cref="DetectorPlugins"/> are accepted too. Names are compared ignoring letter case.
     ///     The default (an empty list) runs the standard detectors whose evidence exists and every detector of
-    ///     <see cref="DetectorPlugins"/>: the restore graph when an assets file is bound, else the <c>nuspec</c>
-    ///     detector, and for a dependency that carries an SBOM, its merge. A list names exactly the detectors that run: leave <c>project-assets</c> out and the restore graph is
+    ///     <see cref="DetectorPlugins"/>: the restore graph when an assets file is bound, the <c>packages-config</c>
+    ///     detector when a file is named, else for a package the <c>nuspec</c> detector, and for a dependency that carries an SBOM, its merge. A list names exactly the detectors that run: leave <c>project-assets</c> out and the restore graph is
     ///     not read (no assets file is then required); leave <c>embedded-sbom</c> out and no SBOM of a dependency is
-    ///     merged. A name that no detector has is the error SBM3024. Detectors apply to a
-    ///     package, not to a folder (<see cref="PayloadDirectory"/>): a folder SBOM ignores them with the warning
-    ///     SBM3028.
+    ///     merged. A name that no detector has is the error SBM3024. A named detector that cannot apply (a package
+    ///     detector for a folder, or <c>packages-config</c> without a file) is ignored with the warning SBM3028.
     /// </summary>
     public IReadOnlyList<string> Detectors { get; init; } = [];
 

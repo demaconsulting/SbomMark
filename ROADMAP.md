@@ -232,6 +232,14 @@ with the pilots and the beta unless the owner moves them. The order below is the
   generation that honors the detector selection (SBM3028 narrows).
 - The linkage vocabulary `static` and `dynamic` with its basis and the inference from package content (decision D36),
   and the reading of `STATIC_LINK` and `DYNAMIC_LINK`.
+- Delivered: `--packages-config` (repeatable) and `--packages-dir` (`SbomGenerationOptions.PackagesConfigs` and
+  `PackagesDirectory`) for `--nupkg`, `--folder` and `--msi`; the shared `DependencyGraphStage` (a refactor first,
+  proved by the unchanged tests and golden documents), the detectors for folders and installers (decision D41); the
+  properties `sbommark:linkage` (`static`, `dynamic`, `embedded-source`) and `sbommark:linkageBasis`, written as
+  `STATIC_LINK` and `DYNAMIC_LINK` in SPDX and read back; the codes SBM3036 to SBM3040; and the rules that D35 and D36
+  leave open (decision D42), among them the extraction of `_manifest/` by a restore. The inference is `static` for
+  `.lib` and `.a` below `lib/native`, `dynamic` for a native shared library that equals a payload file, and
+  `embedded-source` for headers only; the `declared` basis and the decoration key arrive with PR 14c.
 
 ### PR 14c: Vendored code and toolchains are declared once, not typed
 

@@ -15,8 +15,11 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- With no names the standard detectors (`project-assets`, `embedded-sbom`) and every plugin are selected, the standard
+- With no names the standard detectors whose evidence exists (`project-assets`, `packages-config`, `nuspec`,
+  `embedded-sbom`; see the unit tests for each combination) and every plugin are selected, the standard
   detectors first; `embedded-sbom` runs after the classification.
+- A named detector that cannot apply (a package detector for a folder, `packages-config` without a file) is ignored with
+  SBM3028.
 - With names only the named detectors are selected, ignoring letter case, empty names and repeats.
 - A name that no detector has gives SBM3024 and names the standard detectors.
 - A plugin name that is empty, has a space or comma, starts with a punctuation mark, is the name of a standard detector
@@ -64,3 +67,11 @@ diagnostic. This scenario is tested by `DetectorSelection_Select_PluginNameReadO
 detector and the embedded SBOM detector with the information SBM3034; named, the nuspec detector also runs next to an
 assets file, and the restore graph named without one is selected (the engine fails it with SBM3001) with no information.
 These scenarios are tested by the tests of the same names.
+
+**DetectorSelection_Select_PackagesConfigNamed_RunsForPackageAndFolder**: With a named `packages.config` the default set
+of a package is `packages-config`, `nuspec` and `embedded-sbom`, that of a folder is `packages-config` and
+`embedded-sbom`, and a folder without a file selects nothing. This scenario is tested by the test of the same name.
+
+**DetectorSelection_Select_NamedDetectorThatCannotApply_IgnoredWithSbm3028**: The package detectors named for a folder
+and `packages-config` named without a file are ignored with one SBM3028 and are not selected; `project-assets` named for
+a package without an assets file stays selected. This scenario is tested by the test of the same name.

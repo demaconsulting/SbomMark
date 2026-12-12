@@ -190,3 +190,14 @@ with 0, prints `warning SBM3028:`, and writes both SBOMs with the packages of th
 is not an installer, with a fallback folder, so that the scenario runs on every operating system) exits with 0, prints
 `warning SBM3028:` and writes both SBOMs named after the installer. This scenario is tested by
 `GenerateCommand_Run_MsiWithDetector_WritesSbomsAndWarnsSbm3028`.
+
+**GenerateCommand_Run_NupkgWithPackagesConfig_WritesSbomsOfListedPackages**: `--nupkg` with `--packages-config` and no
+`--assets` exits with 0; the SBOMs list the package of the file at its version and the headers package that its nuspec
+depends on (found in the `packages` folder beside the file, laid out as `nuget install -x` leaves it), SPDX writes
+`STATIC_LINK` and CycloneDX the property `sbommark:linkage`. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_FolderWithPackagesConfig_WritesSbomsOfListedPackages** and
+**GenerateCommand_Run_PackagesDirWithoutConfig_Rejected**: `--folder`, also with `--msi-payload`, takes
+`--packages-config` and `--packages-dir`, the log names the packages folder that was read (SBM3040) and the SBOMs list
+the packages of the file and of the deps file; `--packages-dir` without `--packages-config` is an `ArgumentException`.
+These scenarios are tested by the tests of the same names.

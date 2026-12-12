@@ -744,6 +744,11 @@ internal static class SpdxReader
             {
                 KeepRelationship(relationship);
             }
+            else if (SpdxRelationshipTypes.LinkageOf(type) is { } linkage && _model.Components.TryGetValue(target, out var linked))
+            {
+                // A link is a runtime dependency that states how it is linked (decision D39)
+                linked.Properties.TryAdd(Generation.GenerationProperties.Linkage, linkage);
+            }
         }
 
         /// <summary>

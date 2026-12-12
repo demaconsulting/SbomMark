@@ -55,7 +55,8 @@ category. A save in the family of the source restores the data of the extension 
 categories in `UnrestoredCategories`; a save in the other family restores nothing and reports every category.
 
 **SpdxRelationshipTypes.Map**, **DefaultType** and **Describes**: `Map` turns a relationship type into a kind, a scope
-and a direction (`false` for a type that the model cannot represent); `DefaultType` gives the type that the writer
+and a direction (`false` for a type that the model cannot represent; `STATIC_LINK` and `DYNAMIC_LINK` are runtime
+dependencies, and `LinkageOf` gives their linkage); `DefaultType` gives the type that the writer
 derives from a kind and a scope; `Describes` is true when a source type still describes an edge, that is, when it maps
 onto the same kind and scope. Several SPDX types map onto one kind and scope, so the reader keeps the source type of an
 edge whose type differs from the derived one (`Relationship.SourceType`), and a same-family save writes it again [D21].

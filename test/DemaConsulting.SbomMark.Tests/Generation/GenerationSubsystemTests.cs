@@ -1079,11 +1079,39 @@ public class GenerationSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that a folder SBOM ignores the detector selection with the warning SBM3028 and that the plugin is
-    ///     not called.
+    ///     Proves that a package detector that is named for a folder SBOM is ignored with the warning SBM3028 and nothing
+    ///     else (decision D33).
     /// </summary>
     [Fact]
     public void GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var folder = Path.Join(fixture.Root, "publish");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Join(folder, "app.txt"), "x");
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = folder,
+            SubjectName = "App",
+            SubjectVersion = "1.0.0",
+            Supplier = "Me",
+            Timestamp = Timestamp,
+            Detectors = ["project-assets", "nuspec"],
+        });
+
+        // Assert
+        Assert.Equal(SbomSeverity.Warning, Assert.Single(result.Diagnostics, d => d.Code == "SBM3028").Severity);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3001" or "SBM3025");
+    }
+
+    /// <summary>
+    ///     Proves that a folder SBOM runs the plugin detectors (decision D33) without a warning.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Detectors_Folder_PluginRuns()
     {
         // Arrange
         using var fixture = new PackageFixture();
@@ -1104,7 +1132,7 @@ public class GenerationSubsystemTests
         });
 
         // Assert
-        Assert.Equal(SbomSeverity.Warning, Assert.Single(result.Diagnostics, d => d.Code == "SBM3028").Severity);
-        Assert.Empty(plugin.Contexts);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3028");
+        Assert.Equal("App", Assert.Single(plugin.Contexts).SubjectName);
     }
 }

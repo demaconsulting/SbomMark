@@ -132,7 +132,7 @@ public class DetectorSelectionTests
         Assert.Equal("SBM3024", finding.Code);
         Assert.Equal(SbomSeverity.Error, finding.Severity);
         Assert.Contains("nope", finding.Message, StringComparison.Ordinal);
-        Assert.Contains("project-assets, nuspec, embedded-sbom", finding.Message, StringComparison.Ordinal);
+        Assert.Contains("project-assets, packages-config, nuspec, embedded-sbom", finding.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -247,5 +247,53 @@ public class DetectorSelectionTests
     public void DetectorSelection_IsValidName_Names_FollowTheRule(string? name, bool expected)
     {
         Assert.Equal(expected, DetectorSelection.IsValidName(name));
+    }
+
+    /// <summary>
+    ///     Proves that the <c>packages-config</c> detector runs by default exactly when a file is named, before the
+    ///     nuspec detector, for a package and for a folder (decision D35), and that a folder reads embedded SBOMs only
+    ///     for the packages that a list names.
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_PackagesConfigNamed_RunsForPackageAndFolder()
+    {
+        // Arrange
+        var named = new SbomGenerationOptions { PackagesConfigs = ["packages.config"] };
+
+        // Act
+        var package = DetectorSelection.Select(named, new DiagnosticList());
+        var folder = DetectorSelection.Select(named, new DiagnosticList(), folder: true);
+        var plainFolder = DetectorSelection.Select(new SbomGenerationOptions(), new DiagnosticList(), folder: true);
+
+        // Assert
+        Assert.Equal(["packages-config", "nuspec", "embedded-sbom"], package.Select(d => d.Name));
+        Assert.Equal(["packages-config", "embedded-sbom"], folder.Select(d => d.Name));
+        Assert.Empty(plainFolder);
+    }
+
+    /// <summary>
+    ///     Proves that a named detector that cannot apply is ignored with the warning SBM3028 and nothing else: the
+    ///     package detectors for a folder, and <c>packages-config</c> without a file; the restore graph of a package
+    ///     without an assets file stays the error of the engine.
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_NamedDetectorThatCannotApply_IgnoredWithSbm3028()
+    {
+        // Arrange
+        var folderDiagnostics = new DiagnosticList();
+        var packageDiagnostics = new DiagnosticList();
+
+        // Act
+        var folder = DetectorSelection.Select(
+            new SbomGenerationOptions { Detectors = ["project-assets", "nuspec", "packages-config"] },
+            folderDiagnostics,
+            folder: true);
+        var package = DetectorSelection.Select(new SbomGenerationOptions { Detectors = ["project-assets", "packages-config"] }, packageDiagnostics);
+
+        // Assert
+        Assert.Empty(folder);
+        Assert.Contains("3 occurrence", Assert.Single(folderDiagnostics.ToList()).Message, StringComparison.Ordinal);
+        Assert.Equal(["project-assets"], package.Select(d => d.Name));
+        Assert.Equal("SBM3028", Assert.Single(packageDiagnostics.ToList()).Code);
     }
 }

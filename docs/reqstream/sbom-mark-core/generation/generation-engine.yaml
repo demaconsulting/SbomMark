@@ -47,6 +47,22 @@ sections:
                   - NativePackage_WithAssetsFile_DefaultSetUnchanged
                   - NativePackage_StaticLibraryOutsideLib_ReportedUnlessNamedLikeTheProject
                   - NativePackage_PlatformArm_StaticArchivesAndLinkerScriptsAreSubjectFiles
+
+              - id: SbomMarkCore-GenerationEngine-PackagesConfig
+                title: >-
+                  The GenerationEngine class shall describe a package from the packages that a named packages.config
+                  lists, with the dependencies of the subject complete when the list was read and every package of it
+                  could be read and no declared dependency is unmatched, and unknown otherwise, without the information
+                  that the dependencies come from the nuspec alone, and shall run the packages-config detector before
+                  the nuspec detector so that a package that both name is found once.
+                justification: |
+                  A firmware package has no dependencies in its nuspec; the list is the evidence, and what the list
+                  could not resolve must stay visible (decisions D33 and D35).
+                tests:
+                  - PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom
+                  - PackagesConfigDetector_VersionlessFolderWithOtherVersion_MismatchReported
+                  - PackagesConfigDetector_UninstalledDependency_UnmatchedComponentWithUnknownCompleteness
+
               - id: SbomMarkCore-GenerationEngine-Timestamp
                 title: >-
                   The GenerationEngine class shall take the timestamp from the caller timestamp, then

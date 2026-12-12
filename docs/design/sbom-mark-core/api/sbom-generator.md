@@ -42,7 +42,12 @@ the nuspec inside the package [D10], so there is no name or version member.
   the design sketch is not added.
 - `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`, `ManufacturerUrl`: `string?` — the supplier of the subject and the
   BSI SBOM creator and subject creator values; each defaults from the nuspec as the Generation design describes.
-- `Assets`: `IReadOnlyList<SbomAssetsBinding>` — at least one is required for a package.
+- `Assets`: `IReadOnlyList<SbomAssetsBinding>` — the restore evidence of a package; without one the restore graph is
+  skipped and the nuspec or a packages list gives the dependencies (decision D34).
+- `PackagesConfigs` and `PackagesDirectory`: `IReadOnlyList<string>` and `string?` — the `packages.config` files that
+  list the packages of the subject and the folder that holds them (decisions D33 and D35); for a package, a folder and
+  an installer alike. A file is the evidence for the `packages-config` detector and is never discovered; a folder that
+  is not named is found inside the repository of the file.
 - `PackageFolders` and `TrustAssetsPackageFolders`: the package folders of the NuGet configuration of the build, which
   are the only folders read for package files, and the opt-in that trusts the folders that the assets file names (see
   *PackageFolderTrust Design*).
@@ -52,12 +57,12 @@ the nuspec inside the package [D10], so there is no name or version member.
   (decision D28): a bundled project reference with one of these ids keeps its real `pkg:nuget` identity, and any other
   bundled project is a first-party component without a NuGet purl.
 - `Detectors`: `IReadOnlyList<string>` — the names of the detectors that find the dependencies (decision D31); empty
-  runs the standard detectors (`project-assets` and `embedded-sbom`) and every plugin, a list runs exactly the named
-  detectors, and an unknown name is SBM3024.
-  `DetectorPlugins`: `IReadOnlyList<ISbomDetector>` — the plugins that a library user adds. They apply to packages only;
-  a folder ignores them with SBM3028. The tool (`--detector`) and the MSBuild extension (`SbomMarkDetectors`) set
-  `Detectors` and never load a plugin, because decision D31 leaves the loading of third-party detectors open and this
-  step adds no assembly loading.
+  runs the standard detectors whose evidence exists (`project-assets`, `packages-config`, `nuspec` and `embedded-sbom`)
+  and every plugin, a list runs exactly the named detectors, an unknown name is SBM3024, and a named detector that
+  cannot apply is ignored with SBM3028. `DetectorPlugins`: `IReadOnlyList<ISbomDetector>` — the plugins that a library
+  user adds. They apply to a package, a folder and an installer. The tool (`--detector`) and the MSBuild extension
+  (`SbomMarkDetectors`) set `Detectors` and never load a plugin, because decision D31 leaves the loading of third-party
+  detectors open and this step adds no assembly loading.
 - `IncludeBuildDependencies`: `bool`, default true [D6].
 - `ConcludeFromDeclared`: `bool`, default false [D23].
 - `Timestamp`: `string?` — an ISO 8601 date or time, or epoch seconds; `DeterministicTimestamp`: `string?` — the value
@@ -116,8 +121,8 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
 - *Postconditions*: The document is in canonical order and has no source format; identical options and an identical
   timestamp give a byte-identical document when it is saved.
 
-The method calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder (a folder with a detector
-selection or plugins gets the warning SBM3028), applies the decoration with
+The method calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the
+decoration with
 `DecorationEngine.Apply` when `Decoration` is set (step 11 of the pipeline, before the model is canonicalized), wraps
 the model in an `SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on the document with
 `RuleEngine.EvaluateForGeneration`; the decoration warnings and the conformance warnings are added to the diagnostics.

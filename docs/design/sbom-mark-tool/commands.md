@@ -37,7 +37,8 @@ holds only the Markdown. A command prints no banner.
 - *Synopsis*: `sbommark generate (--nupkg <file> | --folder <dir> --subject-name <name> --subject-version <version>)`,
   with the options `--assets <file>[;tfm=<tfm>][;rid=<rid>]` (repeatable), `--kind`, `--supplier`, `--author`,
   `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>` (repeatable), `--detector <name>`
-  (repeatable), `--package-folder <dir>` (repeatable), `--trust-assets-package-folders`, `--assembly-name <name>`
+  (repeatable), `--package-folder <dir>` (repeatable), `--packages-config <file>` (repeatable), `--packages-dir <dir>`,
+  `--trust-assets-package-folders`, `--assembly-name <name>`
   (repeatable), `--decoration <file>` with `--variable k=v` (repeatable), `--format cyclonedx|spdx|all`,
   `--output <dir>`, `--embed`, `--timestamp`, `--deterministic-timestamp`, `--namespace-base`, `--random-identity`,
   `--build-dependencies include|exclude` (default `include`, decision D6), `--conclude-from-declared`,
@@ -48,10 +49,11 @@ holds only the Markdown. A command prints no banner.
   `--notices-file` and the options `--report-group`, `--report-dependencies`, `--report-third-party-only`,
   `--report-build-dependencies` and `--notices-depth` in PR 6 (implemented; the global `--depth` is the report depth,
   and `--expected-name` and `--expected-version` carry the legacy identity that is cross-checked, SBM5003),
-  `--decoration` and `--variable` in PR 7 (implemented), `--folder` with `--subject-name` and `--subject-version` in
-  PR 9 (implemented; the options of a package, `--assets`, `--expected-name`, `--expected-version`,
-  `--published-project`, `--embed` and `--embed-notices`, are rejected with a folder, and the two subject options with a
-  package), `--project` later. Until a stage is implemented its options are rejected as unsupported arguments.
+  `--decoration` and `--variable` in PR 7 (implemented), `--folder` with `--subject-name` and `--subject-version` in PR
+  9 (implemented; the options of a package, `--assets`, `--expected-name`, `--expected-version`, `--published-project`,
+  `--embed` and `--embed-notices`, are rejected with a folder, and the two subject options with a package;
+  `--packages-config` and `--packages-dir` apply to every input in PR 14b), `--project` later. Until a stage is
+  implemented its options are rejected as unsupported arguments.
 - *Output*: `{output}/{package file name without .nupkg}.cdx.json` and `.spdx.json` (for a folder,
   `{subject name}.{subject version}.cdx.json` and `.spdx.json`); the default `--output` is the
   current folder, and with `--embed` there are no sidecar files unless `--output` is given (they are byte copies of the

@@ -83,6 +83,44 @@ public class ConfinedFilesWalkTests
     }
 
     /// <summary>
+    ///     Proves that <c>.</c> (and an empty path) searches the package folder itself: the files at its root and below
+    ///     are found as package-relative paths without a leading separator, the limits apply to the root files too, and
+    ///     the folder is still confined.
+    /// </summary>
+    [Fact]
+    public void ConfinedFiles_FindFiles_WholePackageFolder_RootFilesAndLimits()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage(
+            "Inside",
+            "1.0.0",
+            string.Empty,
+            new Dictionary<string, byte[]>
+            {
+                ["a.txt"] = PackageFixture.Text("a"),
+                ["b.txt"] = PackageFixture.Text("b"),
+                ["sub/c.txt"] = PackageFixture.Text("c"),
+            });
+        var folder = PackageFolder.Of(Path.Join(fixture.Packages, "inside", "1.0.0"));
+
+        // Act
+        var all = ConfinedFiles.FindFiles(folder, ".", _ => true, 4, 100, 1000, out var allCut);
+        var empty = ConfinedFiles.FindFiles(folder, string.Empty, name => name == "a.txt", 4, 100, 1000, out _);
+        var counted = ConfinedFiles.FindFiles(folder, ".", _ => true, 4, 2, 1000, out var countedCut);
+
+        // Assert: the nuspec and the metadata at the root are files of the folder too
+        Assert.Contains("a.txt", all);
+        Assert.Contains("b.txt", all);
+        Assert.Contains("sub/c.txt", all);
+        Assert.DoesNotContain(all, p => p.StartsWith('/'));
+        Assert.False(allCut);
+        Assert.Equal(["a.txt"], empty);
+        Assert.Equal(2, counted.Count);
+        Assert.True(countedCut);
+    }
+
+    /// <summary>
     ///     Proves that the walk itself is bounded: a folder with far more entries than the visit budget is not scanned, the
     ///     result is cut and reported, and so is a deep chain of folders.
     /// </summary>

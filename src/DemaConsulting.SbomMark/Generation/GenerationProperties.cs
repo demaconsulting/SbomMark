@@ -34,6 +34,24 @@ internal static class GenerationProperties
     /// <summary>The value of <see cref="Linkage"/> for source that is compiled into the payload.</summary>
     public const string EmbeddedSource = "embedded-source";
 
+    /// <summary>The value of <see cref="Linkage"/> for a static library that is linked into the binary (decision D36).</summary>
+    public const string StaticLinkage = "static";
+
+    /// <summary>The value of <see cref="Linkage"/> for a shared library that sits next to the binary (decision D36).</summary>
+    public const string DynamicLinkage = "dynamic";
+
+    /// <summary>How the <see cref="Linkage"/> of a component is known (decision D36).</summary>
+    public const string LinkageBasis = "sbommark:linkageBasis";
+
+    /// <summary>The value of <see cref="LinkageBasis"/> when a file of the package matches a payload file by hash.</summary>
+    public const string BasisPayload = "payload";
+
+    /// <summary>The value of <see cref="LinkageBasis"/> when a decoration states the linkage.</summary>
+    public const string BasisDeclared = "declared";
+
+    /// <summary>The value of <see cref="LinkageBasis"/> when the linkage is inferred from what the package holds.</summary>
+    public const string BasisPackageContent = "package-content";
+
     /// <summary>The provenance of a first-party component (decision D28).</summary>
     public const string Provenance = "sbommark:provenance";
 
@@ -57,6 +75,9 @@ internal static class GenerationProperties
 
     /// <summary>The name of the standard detector of the dependencies that the nuspec of the package declares (decision D34).</summary>
     public const string NuspecDetector = "nuspec";
+
+    /// <summary>The name of the standard detector of the <c>packages.config</c> files that the caller names (decision D35).</summary>
+    public const string PackagesConfigDetector = "packages-config";
 
     /// <summary>
     ///     The SBOMs that a merged component came from (decision D32): one entry per source, sorted and separated by

@@ -665,6 +665,37 @@ public class IntegrationTests
         Assert.Contains("pkg:nuget/Fixture.Dep@1.2.3", File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")), StringComparison.Ordinal);
     }
     /// <summary>
+    ///     Test that the generate command describes a firmware package from a packages.config: the dependencies come from
+    ///     the packages that the file lists, the static libraries make them static, and SPDX writes STATIC_LINK.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_PackagesConfig_ListedPackagesWithLinkage()
+    {
+        // Arrange: a firmware package, a packages.config and the packages beside it
+        using var folder = new TestFolder();
+        var (config, _) = GenerateCommandPackagesConfigTests.WriteProject(folder);
+        var package = GenerateCommandPackagesConfigTests.WritePackage(folder);
+        var output = folder.Combine("sbom");
+
+        // Act
+        var exitCode = Runner.Run(
+            out var text,
+            "dotnet",
+            _dllPath,
+            "generate",
+            "--nupkg", package,
+            "--packages-config", config,
+            "--supplier", "Contoso Ltd.",
+            "--output", output,
+            "--timestamp", GenerationFixture.Timestamp);
+
+        // Assert
+        Assert.True(exitCode == 0, text);
+        Assert.Contains("pkg:nuget/Contoso.Platform.arm@1.1.0", File.ReadAllText(Path.Join(output, "contoso.firmware.1.0.0.cdx.json")), StringComparison.Ordinal);
+        Assert.Contains("\"STATIC_LINK\"", File.ReadAllText(Path.Join(output, "contoso.firmware.1.0.0.spdx.json")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that the report command writes Markdown with its title at the heading depth that --depth gives.
     /// </summary>
     [Fact]

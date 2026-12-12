@@ -16,7 +16,7 @@ package SbomMarkCore_SpdxWriter {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs", "test/DemaConsulting.SbomMark.Tests/Formats/SpdxLinkTypeTests.cs");
             designFiles = ("docs/design/sbom-mark-core/formats/spdx-writer.md");
             verificationFiles = ("docs/verification/sbom-mark-core/formats/spdx-writer.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/formats/spdx-writer.yaml");

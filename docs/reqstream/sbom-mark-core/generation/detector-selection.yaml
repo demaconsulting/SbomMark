@@ -60,3 +60,28 @@ sections:
                   - GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance
                   - GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported
                   - DetectorSelection_Select_PluginNameReadOnce_ValidatedNameIsKept
+
+              - id: SbomMarkCore-DetectorSelection-PackagesConfig
+                title: >-
+                  The DetectorSelection class shall run the packages-config detector by default exactly when a
+                  packages.config file is named, before the nuspec detector, for a package and for a folder, and for a
+                  folder or an installer run the embedded SBOM detector only together with it.
+                justification: |
+                  A flat file that nobody named is never read, and a folder has no other detector that finds packages
+                  (decisions D33, D35 and D41).
+                tests:
+                  - DetectorSelection_Select_PackagesConfigNamed_RunsForPackageAndFolder
+
+              - id: SbomMarkCore-DetectorSelection-NotApplicable
+                title: >-
+                  The DetectorSelection class shall ignore a named standard detector that cannot apply, the package
+                  detectors for a folder and packages-config without a file and the embedded SBOM detector for a folder
+                  without packages-config, with the warning SBM3028, and leave the error SBM3001 for a restore graph of
+                  a package that has no assets file to the engine.
+                justification: |
+                  Naming a detector that has no evidence is a mistake that must be visible without stopping the run
+                  (decision D41).
+                tests:
+                  - DetectorSelection_Select_NamedDetectorThatCannotApply_IgnoredWithSbm3028
+                  - GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028
+                  - PackagesConfigDetector_NoFileNamed_DoesNotRunAndNamedIsIgnored

@@ -344,8 +344,8 @@ The generation codes (3xxx):
 - **SBM3026** (error) *(PR 12)*: a detector plugin threw an exception [D31].
 - **SBM3027** (info) *(PR 12)*: a detector reported a value that differs from the one that the SBOM keeps for the same
   component [D31].
-- **SBM3028** (warning) *(PR 12)*: detectors apply to packages, so the detector selection was ignored for a folder
-  [D31].
+- **SBM3028** (warning) *(PR 12, narrowed in PR 14b)*: a detector that the selection names cannot apply (a package
+  detector for a folder, `packages-config` without a file) and was ignored [D31, D41].
 - **SBM3029** (warning) *(PR 13)*: an SBOM in the `_manifest/` folder of a dependency package is not valid JSON or not a
   supported SBOM, is not of the format that its path says, or is larger than the limit, and was not merged [D32].
 - **SBM3030** (warning) *(PR 13)*: an SBOM of a dependency package does not describe that package (no root, several
@@ -361,6 +361,18 @@ The generation codes (3xxx):
   the restore graph without an assets file, where the `nuspec` detector runs in its place [D34].
 - **SBM3035** (info) *(PR 14a)*: the dependencies of the package come from its nuspec alone, so the completeness of its
   dependencies is unknown unless a decoration asserts it [D34].
+- **SBM3036** (warning) *(PR 14b)*: a `packages.config` file or the folder of its packages could not be used completely:
+  a missing, too large or malformed file, an entry without a valid id or version or that repeats an id with another
+  version, a named folder that does not exist, or a package whose list of files was cut off [D35].
+- **SBM3037** (warning) *(PR 14b)*: the folder of a package of a `packages.config` file (`nuget install -x` leaves one
+  without the version in its name) holds another version than the file lists, so it was not used [D35].
+- **SBM3038** (info) *(PR 14b)*: no dependency group of a nuspec matches the target framework of its `packages.config`
+  entry and the nuspec has no dependencies outside a group, so the groups were combined and the package is Unknown
+  [D35].
+- **SBM3039** (info) *(PR 14b)*: the linkage of packages was inferred from their content or payload and not declared;
+  each component names the basis in `sbommark:linkageBasis` [D36, D42].
+- **SBM3040** (info) *(PR 14b)*: the folder of the packages of a `packages.config` file that was read, and how it was
+  found [D35].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

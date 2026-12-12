@@ -51,6 +51,8 @@ includes:
   - docs/reqstream/sbom-mark-core/generation/embedded-sbom-detector.yaml
   - docs/reqstream/sbom-mark-core/generation/embedded-sbom-merger.yaml
   - docs/reqstream/sbom-mark-core/generation/nuspec-detector.yaml
+  - docs/reqstream/sbom-mark-core/generation/packages-config-detector.yaml
+  - docs/reqstream/sbom-mark-core/generation/dependency-graph-stage.yaml
   - docs/reqstream/sbom-mark-core/generation/folder-engine.yaml
   - docs/reqstream/sbom-mark-core/generation/deps-file.yaml
   - docs/reqstream/sbom-mark-core/reporting.yaml

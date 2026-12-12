@@ -223,5 +223,14 @@ absent) and records the nuspec dependency with unknown completeness. This scenar
 throws makes SBM3026 naming it, and a warning of a plugin is the warning SBM3025. This scenario is tested by
 `GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported`.
 
-**GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028**: A folder SBOM with a plugin warns SBM3028 and does not call
-the plugin. This scenario is tested by `GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028`.
+**GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028** and **GenerationSubsystem_Detectors_Folder_PluginRuns**: A
+folder SBOM that names a package detector warns SBM3028 and nothing else, and a plugin runs for a folder SBOM and is
+given its subject. These scenarios are tested by the tests of the same names.
+
+**PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom**,
+**PackagesConfigDetector_VersionedLayout_SameGraphAsVersionless** and
+**SbomMarkCore_Generate_FirmwarePackageWithPackagesConfig_FullSbomInBothFormats**: The firmware package of story B (a
+content-only package with flash images and scripts, a `packages.config` with four native entries and no `userInstalled`,
+platform packages with static libraries and a `native0.0` group on their headers packages, one platform SBOM with a
+vendored tree) gets a full SBOM in both layouts of the packages folder, with the same graph; SPDX writes `STATIC_LINK`.
+These scenarios are tested by the tests of the same names (see *PackagesConfigDetector Verification*).

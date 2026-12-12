@@ -48,6 +48,7 @@ sections:
               - SbomMarkCore-SpdxWriter-Document
               - SbomMarkCore-SpdxWriter-Packages
               - SbomMarkCore-SpdxWriter-Relationships
+              - SbomMarkCore-SpdxWriter-LinkTypes
               - SbomMarkCore-SpdxJsonModel-Write
             tests:
               - FormatsSubsystem_WriteSpdx_Describes_NoDocumentDescribes
@@ -106,6 +107,7 @@ sections:
             children:
               - SbomMarkCore-SpdxReader-Read
               - SbomMarkCore-SpdxReader-Relationships
+              - SbomMarkCore-SpdxReader-LinkTypes
               - SbomMarkCore-SpdxReader-Unmapped
               - SbomMarkCore-SpdxReader-Values
               - SbomMarkCore-SpdxJsonModel-Read

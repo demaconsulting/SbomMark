@@ -48,4 +48,5 @@ sections:
                   - ConfinedFiles_ListDirectories_VersionFolders_ListedInOrdinalOrder
                   - ConfinedFiles_FindFiles_RecursiveWithLimits_FindsMatchingFilesInOrder
                   - ConfinedFiles_FindFiles_HostileTree_StopsAtTheBudget
+                  - ConfinedFiles_FindFiles_WholePackageFolder_RootFilesAndLimits
                   - ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed

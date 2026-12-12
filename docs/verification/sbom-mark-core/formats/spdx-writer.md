@@ -119,3 +119,10 @@ by `SpdxWriter_Write_EveryHashAlgorithm_SpecificationSpelling`.
 location of `NONE` that depends on a package of another document is read and written in the same family; the
 relationship to the other document, the comment lines and `NONE` are written again, and no SBM2001 or SBM2006 warning
 is returned. This scenario is tested by `SpdxWriter_Write_RestoredData_RelationshipsCommentsAndNone`.
+
+**SpdxLinkType_Write_LinkageDecidesTheRelationshipType** and
+**SpdxLinkType_WriteCycloneDx_DependsOnAndLinkageProperties**: A model whose runtime dependencies point at components
+with the linkage `static`, `dynamic`, `embedded-source` and none, and a build dependency on a component with the linkage
+`static`, is written; the first two are `STATIC_LINK` and `DYNAMIC_LINK` and the others `DEPENDS_ON`, the build
+dependency is `BUILD_TOOL_OF` from the tool's side, and CycloneDX keeps `dependsOn` and writes `sbommark:linkage` and
+`sbommark:linkageBasis`. These scenarios are tested by the tests of the same names (the class `SpdxLinkTypeTests`).

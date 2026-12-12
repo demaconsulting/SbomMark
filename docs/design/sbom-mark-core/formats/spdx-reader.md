@@ -135,6 +135,9 @@ Each item names the SPDX relationship and the model data that it gives:
   union).
 - `A CONTAINS B`, `B CONTAINED_BY A`, `hasFiles` of A: *contains* A to B.
 - `A DEPENDS_ON B`: *depends-on* A to B, `Runtime`.
+- `A STATIC_LINK B`, `A DYNAMIC_LINK B`: *depends-on* A to B, `Runtime`, and the component B gets the property
+  `sbommark:linkage` with the value `static` or `dynamic` unless it has one (decisions D36 and D39); they are no longer
+  counted as relationship types.
 - `B DEPENDENCY_OF A`, `B RUNTIME_DEPENDENCY_OF A`, `B BUILD_DEPENDENCY_OF A`: *depends-on* A to B, `Runtime` (a Maven
   compile scope ships, SPDX clause 11).
 - `B DEV_DEPENDENCY_OF A`, `B TEST_DEPENDENCY_OF A`, `B DEV_TOOL_OF A`, `B TEST_TOOL_OF A`: *depends-on* A to B,

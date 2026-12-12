@@ -16,7 +16,7 @@ package SbomMarkCore_SpdxReader {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Formats/SpdxReader.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Formats/SpdxReaderTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Formats/SpdxReaderTests.cs", "test/DemaConsulting.SbomMark.Tests/Formats/SpdxLinkTypeTests.cs");
             designFiles = ("docs/design/sbom-mark-core/formats/spdx-reader.md");
             verificationFiles = ("docs/verification/sbom-mark-core/formats/spdx-reader.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/formats/spdx-reader.yaml");

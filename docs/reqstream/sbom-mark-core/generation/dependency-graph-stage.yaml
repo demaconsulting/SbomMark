@@ -1,0 +1,40 @@
+---
+# Software Unit Requirements for the DependencyGraphStage Unit
+#
+# The DependencyGraphStage class is the half of generation that the package engine and the folder engine share
+# (decisions D33 and D41): the classification of the graph, the components, the files, the relationships and the
+# attribution of binaries. It was extracted from the package engine without a change of behavior, which the unchanged
+# tests and golden documents of both engines prove.
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: DependencyGraphStage Unit Requirements
+            requirements:
+              - id: SbomMarkCore-DependencyGraphStage-SharedStage
+                title: >-
+                  The DependencyGraphStage class shall turn the classified graph and the payload view of a package, a
+                  folder or an installer into the same kinds of components, files and relationships, give each payload
+                  file to the node or owner that claims it and else to the subject, report each binary that nothing
+                  attributes, and leave the output of a package and of a folder that name no new evidence unchanged.
+                justification: |
+                  The evidence is independent of the subject (decision D33), so the classification and the model must be
+                  built once, and the refactor that made it shared must not change any existing document (decision
+                  D41).
+                tests:
+                  - SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
+                  - GenerationSubsystem_Folder_BothFormatsRoundTrip
+                  - FolderEngine_Generate_UnclaimedBinary_WarnsSbm3016
+                  - PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages
+
+              - id: SbomMarkCore-DependencyGraphStage-Unresolved
+                title: >-
+                  The DependencyGraphStage class shall record a dependency that no package folder holds as a component
+                  without a version that carries the range of its dependent as sbommark:versionRange, and shall not
+                  report it as a component without a version (SBM3017).
+                justification: |
+                  A dependency that is not installed is a visible gap, not a dropped package (decision D35).
+                tests:
+                  - PackagesConfigDetector_UninstalledDependency_UnmatchedComponentWithUnknownCompleteness

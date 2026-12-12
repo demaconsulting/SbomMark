@@ -1,0 +1,596 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.SbomMark.Decoration;
+using DemaConsulting.SbomMark.Model;
+
+namespace DemaConsulting.SbomMark.Generation;
+
+/// <summary>
+///     The stage that both engines share (decision D33): it turns the graph that the detectors built and the payload
+///     view of the subject (the entries of a package, a folder or an installer image) into the components,
+///     relationships and files of the model, after one classification (decision D6).
+/// </summary>
+/// <remarks>
+///     <para>
+///         The package engine and the folder engine each read their own subject and run their own detectors; this stage
+///         holds everything that does not depend on the kind of the subject: the classification of the graph nodes, the
+///         components of packages, projects and unmatched dependencies, the payload files with their owners, the
+///         relationships, the attribution of binaries (SBM3016), the merge of the detectors that run after the
+///         classification and the combination of the plugin detections.
+///     </para>
+///     <para>
+///         One instance serves one run and is not thread-safe. It never uses the network.
+///     </para>
+/// </remarks>
+/// <param name="options">The options of the run.</param>
+/// <param name="diagnostics">The diagnostics of the run.</param>
+/// <param name="model">The model that the run builds.</param>
+/// <param name="nodes">The graph by node key, which the detectors filled.</param>
+/// <param name="access">The package folders that the run read with reduced file-access guarantees.</param>
+/// <param name="licenses">The license resolver of the run.</param>
+/// <param name="ownNames">The names of the subject's own assemblies, without regard to case.</param>
+internal sealed class DependencyGraphStage(
+    SbomGenerationOptions options,
+    DiagnosticList diagnostics,
+    SbomModel model,
+    SortedDictionary<string, DependencyNode> nodes,
+    FileAccessReport access,
+    LicenseResolver licenses,
+    HashSet<string> ownNames)
+{
+    /// <summary>
+    ///     The components by node key.
+    /// </summary>
+    private readonly Dictionary<string, Component> _components = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The relationships already added, to keep each edge once.
+    /// </summary>
+    private readonly HashSet<string> _edges = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The payload of the subject.
+    /// </summary>
+    private PayloadContent _payload = new();
+
+    /// <summary>
+    ///     The subject component.
+    /// </summary>
+    private Component _subject = new();
+
+    /// <summary>
+    ///     Gets the components of the recorded graph nodes by node key; filled by <see cref="Build"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, Component> Components => _components;
+
+    /// <summary>
+    ///     Classifies the graph nodes against the payload (decision D6).
+    /// </summary>
+    /// <param name="payload">The payload view of the subject.</param>
+    /// <param name="declaredIds">The package ids that the subject declares as dependencies.</param>
+    public void Classify(PayloadContent payload, ISet<string> declaredIds)
+    {
+        _payload = payload;
+        DependencyClassifier.Classify(
+            nodes,
+            payload,
+            declaredIds,
+            new HashSet<string>(options.PublishedProjects, StringComparer.OrdinalIgnoreCase),
+            options.IncludeBuildDependencies,
+            diagnostics,
+            options.Decoration == null
+                ? null
+                : node => DecorationEngine.Names(options.Decoration.Data, node.Id, node.Version),
+            access);
+    }
+
+    /// <summary>
+    ///     Creates the components of the classified graph, the files of the payload and the relationships, and
+    ///     attributes the binaries of the payload.
+    /// </summary>
+    /// <param name="subject">The subject component, which is already in the model.</param>
+    /// <param name="unmatched">The declared dependencies that no node satisfies; each becomes a component without a version.</param>
+    /// <param name="fileOwners">
+    ///     The components that own payload files by other evidence than the graph (the <c>*.deps.json</c> files of a
+    ///     folder), by payload path, or null; a file that a graph node claims belongs to that node.
+    /// </param>
+    /// <param name="reportStaticLibraries">
+    ///     True to report a static library outside the <c>lib/</c> folder like a binary (a package); a folder keeps its
+    ///     static libraries as plain files, because they are ordinary products of a build.
+    /// </param>
+    public void Build(
+        Component subject,
+        IReadOnlyList<NuspecDependency> unmatched,
+        IReadOnlyDictionary<string, Component>? fileOwners,
+        bool reportStaticLibraries)
+    {
+        _subject = subject;
+        foreach (var node in nodes.Values.Where(n => n.Included))
+        {
+            _components[node.Key] = CreateComponent(node);
+        }
+
+        var unmatchedComponents = unmatched.Select(CreateUnmatchedComponent).ToList();
+        AddRelationships(unmatchedComponents, fileOwners);
+        AttributeBinaries(fileOwners, reportStaticLibraries);
+    }
+
+    /// <summary>
+    ///     Runs the detectors that merge into the model, once the dependencies are classified and their components and
+    ///     relationships exist (decision D32).
+    /// </summary>
+    /// <param name="detectors">The detectors that run after the classification.</param>
+    /// <param name="state">The state of the run.</param>
+    public void RunPostClassificationDetectors(IEnumerable<IPostClassificationDetector> detectors, DetectionState state)
+    {
+        state.Model = model;
+        state.NodeComponents = _components;
+        state.AddEdge = AddEdge;
+        foreach (var detector in detectors)
+        {
+            detector.Detect(state);
+        }
+    }
+
+    /// <summary>
+    ///     Joins the components of the plugin detectors to the model; the components of the standard detectors win
+    ///     (decision D31).
+    /// </summary>
+    /// <param name="state">The state of the run, which holds the detections.</param>
+    public void CombinePlugins(DetectionState state) =>
+        DetectorCombiner.Combine(
+            model,
+            _subject,
+            state.Detections,
+            diagnostics,
+            (from, to) => AddEdge(from, RelationshipKind.DependsOn, DependencyScope.Runtime, to));
+
+    /// <summary>
+    ///     Adds a relationship once.
+    /// </summary>
+    /// <param name="from">The source key.</param>
+    /// <param name="kind">The relationship kind.</param>
+    /// <param name="scope">The dependency scope, or null for contains.</param>
+    /// <param name="to">The target key.</param>
+    public void AddEdge(string from, RelationshipKind kind, DependencyScope? scope, string to)
+    {
+        if (from != to && _edges.Add(from + "|" + kind + "|" + to))
+        {
+            model.Relationships.Add(new Relationship(from, kind, scope, to));
+        }
+    }
+
+    /// <summary>
+    ///     Reports the components that have no resolvable version (SBM3017).
+    /// </summary>
+    public void ReportUnresolvedVersions()
+    {
+        foreach (var component in model.Components.Values.Where(c => c.Version == null &&
+                                                                      !c.Properties.ContainsKey(GenerationProperties.VersionRange)))
+        {
+            diagnostics.Add("SBM3017", component.Name);
+        }
+    }
+
+    /// <summary>
+    ///     Creates the component of a graph node.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The component.</returns>
+    private Component CreateComponent(DependencyNode node)
+    {
+        Component component;
+        if (node.IsProject)
+        {
+            component = CreateProjectComponent(node);
+        }
+        else if (node.Unresolved)
+        {
+            component = CreateUnresolvedComponent(node);
+        }
+        else
+        {
+            component = CreatePackageComponent(node);
+        }
+        component.DependencyCompleteness = node.DependencyCompleteness ?? Completeness.Complete;
+        if (node.Frameworks.Count > 0)
+        {
+            component.Properties[GenerationProperties.TargetFrameworks] = string.Join(",", node.Frameworks);
+        }
+
+        // The provenance (decision D31): every detector that found the node
+        if (node.Detectors.Count > 0)
+        {
+            component.Properties[GenerationProperties.Detector] = string.Join(",", node.Detectors);
+        }
+
+        model.Components[component.Key] = component;
+        return component;
+    }
+
+    /// <summary>
+    ///     Creates the component of a restored package from its package folder.
+    /// </summary>
+    /// <param name="node">The package node.</param>
+    /// <returns>The component.</returns>
+    private Component CreatePackageComponent(DependencyNode node)
+    {
+        var nuspec = node.Metadata?.Nuspec;
+        var purlText = "pkg:nuget/" + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
+        if (node.Metadata is { IsNuGetOrg: false, Source: { } source })
+        {
+            purlText += "?repository_url=" + Uri.EscapeDataString(source);
+        }
+
+        var purl = PackageUrl.Parse(purlText);
+        var component = new Component
+        {
+            Key = purl.Key,
+            Name = node.Id,
+            Version = node.Version,
+            Purl = purl.ToString(),
+            FileName = PackageMetadataResolver.PackageFileName(node.Id, node.Version),
+            Description = nuspec?.Description,
+            Copyright = nuspec?.Copyright,
+            Homepage = nuspec?.ProjectUrl,
+            SourceRepository = nuspec?.RepositoryUrl,
+        };
+        component.Classification.Executable = false;
+        component.Classification.Archive = true;
+        component.Classification.Structured = true;
+
+        // The supplier is inferred from the authors (decision D11)
+        if (nuspec?.Authors is { } authors)
+        {
+            component.Supplier = new Party { Name = authors, Source = ValueSource.Inferred };
+            component.Manufacturer = new Party
+            {
+                Name = authors,
+                Url = nuspec.ProjectUrl ?? nuspec.RepositoryUrl,
+                Source = ValueSource.Inferred,
+            };
+        }
+
+        // The SHA-512 of the package file is the deployable hash (BSI)
+        if (GenerationEngine.HexOfBase64(node.Library.Sha512) is { } sha512)
+        {
+            component.Hashes.TryAdd(HashAlgorithmId.Sha512, sha512);
+            if (node.Metadata is { IsNuGetOrg: true })
+            {
+                component.Distribution = new DistributionRef { Url = PackageMetadataResolver.DistributionUrl(node.Id, node.Version) };
+                component.Distribution.Hashes.TryAdd(HashAlgorithmId.Sha512, sha512);
+            }
+        }
+
+        if (node.Metadata != null)
+        {
+            var directory = node.Metadata.Folder;
+            var license = licenses.Resolve(
+                nuspec,
+                node.Id,
+                path => PackageMetadataResolver.ReadFileText(directory, path, access),
+                options.ConcludeFromDeclared);
+            component.DeclaredLicense = license.Declared;
+            component.ConcludedLicense = license.Concluded;
+            component.ConcludedProvenance = license.Provenance;
+
+            // The notices of the code that the package redistributes (decision D25)
+            if (node.Files.Count > 0 || node.Embedded || node.Linkage != null)
+            {
+                component.NoticeText = PackageMetadataResolver.ReadNoticeText(directory, access);
+            }
+        }
+
+        if (node.Linkage != null)
+        {
+            component.Properties[GenerationProperties.Linkage] = node.Linkage;
+            if (node.LinkageBasis != null)
+            {
+                component.Properties[GenerationProperties.LinkageBasis] = node.LinkageBasis;
+            }
+        }
+
+        return component;
+    }
+
+    /// <summary>
+    ///     Creates the component of a dependency that no package folder holds: no version, the range that the
+    ///     dependent declared, and unknown completeness.
+    /// </summary>
+    /// <param name="node">The unresolved node.</param>
+    /// <returns>The component.</returns>
+    private static Component CreateUnresolvedComponent(DependencyNode node)
+    {
+        var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(node.Id));
+        var component = new Component
+        {
+            Key = purl.Key,
+            Name = node.Id,
+            Purl = purl.ToString(),
+        };
+        if (node.UnresolvedRange is { } range && range.Trim().Length > 0)
+        {
+            component.Properties[GenerationProperties.VersionRange] = range;
+        }
+
+        return component;
+    }
+
+    /// <summary>
+    ///     Creates the component of a project reference (decision D28).
+    /// </summary>
+    /// <param name="node">The project node.</param>
+    /// <returns>The first-party component.</returns>
+    private Component CreateProjectComponent(DependencyNode node)
+    {
+        var internalProject = node.Role == ProjectRole.BundledInternal;
+        var version = internalProject ? _subject.Version : ResolvedProjectVersion(node.Version);
+        var component = new Component
+        {
+            Name = node.Id,
+            Version = version,
+            Supplier = Clone(_subject.Supplier),
+            Manufacturer = Clone(_subject.Manufacturer),
+            SourceRepository = _subject.SourceRepository,
+            Homepage = _subject.Homepage,
+            DeclaredLicense = _subject.DeclaredLicense,
+            ConcludedLicense = _subject.ConcludedLicense,
+            ConcludedProvenance = _subject.ConcludedProvenance,
+        };
+        component.Properties[GenerationProperties.Provenance] = GenerationProperties.BuiltFromSource;
+        if (internalProject)
+        {
+            // An internal project has no package identity, so it gets no NuGet purl
+            component.Key = "component:" + node.Id + "@" + version;
+        }
+        else
+        {
+            var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(node.Id) +
+                                        (version == null ? string.Empty : "@" + Uri.EscapeDataString(NuGetVersion.Normalize(version))));
+            component.Key = purl.Key;
+            component.Purl = purl.ToString();
+            component.Version = version == null ? null : NuGetVersion.Normalize(version);
+        }
+
+        return component;
+    }
+
+    /// <summary>
+    ///     Gets the version of a published or packable project, which is unresolved when it is the 0.0.0 that an
+    ///     unset project version has (decision D28).
+    /// </summary>
+    /// <param name="text">The version text of the assets file.</param>
+    /// <returns>The version, or null when it cannot be resolved.</returns>
+    private static string? ResolvedProjectVersion(string text) =>
+        NuGetVersion.TryParse(text, out var parsed) && parsed.ToNormalizedString() != "0.0.0" ? text : null;
+
+    /// <summary>
+    ///     Creates the component of a nuspec dependency that the restore graph does not satisfy.
+    /// </summary>
+    /// <param name="dependency">The dependency.</param>
+    /// <returns>The component, with unknown completeness and its version range.</returns>
+    private Component CreateUnmatchedComponent(NuspecDependency dependency)
+    {
+        var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(dependency.Id));
+        var component = new Component
+        {
+            Key = purl.Key,
+            Name = dependency.Id,
+            Purl = purl.ToString(),
+            DependencyCompleteness = Completeness.Unknown,
+        };
+        if (dependency.Range is { } range && range.Trim().Length > 0)
+        {
+            component.Properties[GenerationProperties.VersionRange] = range;
+        }
+
+        model.Components[component.Key] = component;
+        return component;
+    }
+
+    /// <summary>
+    ///     Adds the payload files and the contains and depends-on relationships.
+    /// </summary>
+    /// <param name="unmatched">The components of the unmatched declared dependencies.</param>
+    /// <param name="fileOwners">The owners of payload files that other evidence than the graph gave, or null.</param>
+    private void AddRelationships(List<Component> unmatched, IReadOnlyDictionary<string, Component>? fileOwners)
+    {
+        // Payload files: each belongs to the dependency that contains it, else to the subject
+        var owner = new Dictionary<string, Component>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in fileOwners ?? new Dictionary<string, Component>())
+        {
+            owner[pair.Key] = pair.Value;
+        }
+
+        foreach (var node in nodes.Values.Where(n => n.Included))
+        {
+            foreach (var path in node.Files)
+            {
+                owner[path] = _components[node.Key];
+            }
+        }
+
+        foreach (var entry in _payload.Entries)
+        {
+            var file = new FileEntry { Key = "file:" + entry.Path, Path = entry.Path };
+            file.Hashes.AddMissing(entry.Hashes);
+            file.Classification.Executable = entry.Content.Executable;
+            file.Classification.Archive = entry.Content.Archive;
+            file.Classification.Structured = entry.Content.Structured;
+            model.Files[file.Key] = file;
+            var container = owner.TryGetValue(entry.Path, out var found) ? found : _subject;
+            AddEdge(container.Key, RelationshipKind.Contains, null, file.Key);
+        }
+
+        // The subject's direct dependencies, looking through projects that are not listed
+        var direct = new List<DependencyNode>();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in nodes.Values.Where(n => n.Direct))
+        {
+            CollectDirect(node, direct, visited);
+        }
+
+        foreach (var node in direct)
+        {
+            LinkFromSubject(node);
+        }
+
+        foreach (var node in nodes.Values.Where(n => n.Included && n.IsProject && n.Role != ProjectRole.Packable))
+        {
+            AddEdge(_subject.Key, RelationshipKind.Contains, null, _components[node.Key].Key);
+        }
+
+        foreach (var component in unmatched)
+        {
+            AddEdge(_subject.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, component.Key);
+        }
+
+        // Dependencies between the recorded components
+        foreach (var node in nodes.Values.Where(n => n.Included))
+        {
+            foreach (var child in ExpandChildren(node))
+            {
+                AddEdge(_components[node.Key].Key, RelationshipKind.DependsOn, child.Scope, _components[child.Key].Key);
+            }
+        }
+
+        // A recorded component that nothing reaches (its only parents were left out) hangs off the subject
+        var reached = new HashSet<string>(model.Relationships.Select(r => r.To), StringComparer.Ordinal);
+        foreach (var node in nodes.Values.Where(n => n.Included && !reached.Contains(_components[n.Key].Key)))
+        {
+            LinkFromSubject(node);
+        }
+    }
+
+    /// <summary>
+    ///     Adds a node to the direct dependencies, or its children when it is a project that is not listed.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <param name="direct">The direct dependencies.</param>
+    /// <param name="visited">The keys already visited.</param>
+    private void CollectDirect(DependencyNode node, List<DependencyNode> direct, HashSet<string> visited)
+    {
+        if (!visited.Add(node.Key))
+        {
+            return;
+        }
+
+        if (node.Included)
+        {
+            direct.Add(node);
+            return;
+        }
+
+        foreach (var child in node.Children.Select(k => nodes[k]))
+        {
+            CollectDirect(child, direct, visited);
+        }
+    }
+
+    /// <summary>
+    ///     Gets the recorded dependencies of a node, looking through projects and excluded packages that are not
+    ///     listed.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The recorded children.</returns>
+    private IEnumerable<DependencyNode> ExpandChildren(DependencyNode node)
+    {
+        var result = new List<DependencyNode>();
+        var visited = new HashSet<string>(StringComparer.Ordinal) { node.Key };
+        foreach (var child in node.Children.Select(k => nodes[k]))
+        {
+            if (child.Included)
+            {
+                result.Add(child);
+            }
+            else if (child.IsProject)
+            {
+                CollectDirect(child, result, visited);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Links a node from the subject: a bundled project is contained, anything else is a dependency with the
+    ///     scope that the evidence gave it.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    private void LinkFromSubject(DependencyNode node)
+    {
+        var component = _components[node.Key];
+        if (node.IsProject && node.Role != ProjectRole.Packable)
+        {
+            AddEdge(_subject.Key, RelationshipKind.Contains, null, component.Key);
+        }
+        else
+        {
+            AddEdge(_subject.Key, RelationshipKind.DependsOn, node.Scope, component.Key);
+        }
+    }
+
+    /// <summary>
+    ///     Maps every binary of the payload to a component (decision D6): the dependency that contains it, or the
+    ///     subject when it is an assembly of the packaged project; any other binary is reported (SBM3016). A static
+    ///     library (decision D39) belongs to the subject like any payload file when it lies in the <c>lib/</c> folder of
+    ///     a package, where the packaged project keeps what it builds; one elsewhere is reported like a binary unless
+    ///     it is named like an assembly of the project.
+    /// </summary>
+    /// <param name="fileOwners">The owners of payload files that other evidence than the graph gave, or null.</param>
+    /// <param name="reportStaticLibraries">True to report a static library outside the <c>lib/</c> folder.</param>
+    private void AttributeBinaries(IReadOnlyDictionary<string, Component>? fileOwners, bool reportStaticLibraries)
+    {
+        var claimed = new HashSet<string>(
+            nodes.Values.Where(n => n.Included).SelectMany(n => n.Files),
+            StringComparer.OrdinalIgnoreCase);
+        claimed.UnionWith(fileOwners?.Keys ?? []);
+        foreach (var entry in _payload.Entries.Where(e =>
+                     (e.Content.IsBinary || (reportStaticLibraries && e.Content.StaticLibrary)) && !claimed.Contains(e.Path)))
+        {
+            var path = entry.Path;
+            if (entry.Content.StaticLibrary && path.StartsWith("lib/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var stem = Path.GetFileNameWithoutExtension(path);
+            if (stem.EndsWith(".resources", StringComparison.OrdinalIgnoreCase))
+            {
+                stem = stem.Substring(0, stem.Length - ".resources".Length);
+            }
+
+            if (!ownNames.Contains(stem))
+            {
+                diagnostics.Add("SBM3016", path);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Copies a party.
+    /// </summary>
+    /// <param name="party">The party, or null.</param>
+    /// <returns>The copy, or null.</returns>
+    private static Party? Clone(Party? party) => party == null
+        ? null
+        : new Party { Kind = party.Kind, Name = party.Name, Email = party.Email, Url = party.Url, Source = party.Source };
+}

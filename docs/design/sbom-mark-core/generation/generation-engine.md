@@ -4,27 +4,29 @@
 
 #### Purpose
 
-`GenerationEngine` runs the generation pipeline for one package: it validates the inputs, reads the payload and the
-restore graph, resolves package metadata and licenses, classifies the dependencies, and builds the neutral model with
-the subject, the creation information, the components and the relationships (see the pipeline in *Generation Design*).
+`GenerationEngine` runs the generation pipeline for one package: it validates the inputs, reads the payload, runs the
+detectors, resolves package metadata and licenses, and builds the neutral model with the subject and the creation
+information; the classification, the components and the relationships are the shared *DependencyGraphStage* (decisions
+D33 and D41; see the pipeline in *Generation Design*).
 Its single responsibility is to turn the inputs of one run into a complete model and the diagnostics of the run.
 
 The unit is in `GenerationEngine.cs`, which is accompanied by `GenerationProperties.cs`. `GenerationProperties` is a
 static class of constants, documented here: the names and values of the `sbommark:*` properties that generation
 records on components. They are the `sbommark:targetFrameworks` property (the target frameworks of the bindings that
-use the component, comma-separated), the `sbommark:linkage` property with the value `embedded-source`, the
+use the component, comma-separated), the `sbommark:linkage` property with the values `embedded-source`, `static` and
+`dynamic` and the `sbommark:linkageBasis` property with the values `payload`, `declared` and `package-content`
+(decision D36), the
 `sbommark:provenance` property with the value `built-from-source` (first-party components built in this build) and the
 `sbommark:versionRange` property (the nuspec range of an unmatched dependency) and the `sbommark:detector` property (the
-detectors that produced the component, sorted and comma-separated, decision D31) with the name `project-assets` of the
-standard detector.
+detectors that produced the component, sorted and comma-separated, decision D31) with the names of the standard
+detectors (`project-assets`, `packages-config`, `nuspec` and `embedded-sbom`).
 
 #### Data Model
 
 **GenerationEngine**: `sealed class`, one instance per run, not thread-safe. Its state is the options of the run
 (`SbomGenerationOptions`), the `DiagnosticList`, the `SbomModel` under construction, the restore graph
-(`SortedDictionary<string, DependencyNode>`), the components by node key, the relationships already added (so that each
-edge appears once), the names of the project's own assemblies, the `LicenseResolver`, the `PayloadContent` and the
-subject component.
+(`SortedDictionary<string, DependencyNode>`), the `DependencyGraphStage`, the names of the project's own assemblies, the
+`LicenseResolver` and the `PayloadContent`.
 
 **Run**: the only entry point (a static method) returning
 `(SbomModel Model, IReadOnlyList<SbomDiagnostic> Diagnostics)`.
@@ -54,24 +56,26 @@ The steps, in order:
    SBM3007.
 4. **Detectors** (decision D31): `DetectorSelection.Select` chose the detectors before the inputs were validated (an
    unknown name is SBM3024), and the engine runs them in order. The standard detector `AssetsDetector` does the restore
-   graph below and the standard detector `NuspecDetector` takes the declared dependencies of the nuspec when there is no
-   assets file (decision D34); each plugin is run by `PluginDetector`. The engine keeps the shared state in a
-   `DetectionState`: the graph, the names of the own assemblies, the package identity and the detections of the plugins.
+   graph below, `PackagesConfigDetector` the packages that the named `packages.config` files list (decision D35) and
+   `NuspecDetector` takes the declared dependencies of the nuspec when there is no assets file (decision D34); each
+   plugin is run by `PluginDetector`. The engine keeps the shared state in a `DetectionState`: the graph, the names of
+   the own assemblies, the package identity, the names of the detectors that ran and the detections of the plugins.
    After the relationships are built, the detectors that run after the classification (`EmbeddedSbomDetector`, decision
    D32) merge the SBOMs of the dependencies into the model through the state (`Model`, `NodeComponents`, `AddEdge`), and
    then `DetectorCombiner.Combine` adds the components and edges of the plugins (see *Detectors* in *Generation
-   Design*). Naming `embedded-sbom` without `project-assets` or `nuspec` is the warning SBM3025: it reads the packages
-   that those detectors find. With the restore graph detector not selected, no assets file is required (the SBM3001 and
-   SBM3002 checks of step 2 apply only when it runs) and the restore graph is empty: the `nuspec` detector supplies the
-   declared dependencies that a trusted package folder holds (SBM3003 for one that none holds, SBM3035 for the run), and
-   a declared dependency that nothing supplies is an unmatched dependency (step 5). **Restore graph**
-   (`AssetsDetector`): for each binding, `AssetsFile.Read` and, for each target framework, `FindTarget`; a missing
-   target gives SBM3002. Each entry of the target except the subject itself becomes or updates a node: its key is the
-   lowercase id and the normalized version, its frameworks and assembly names accumulate, its children are the
-   dependencies that the same target holds, and its package folder metadata is resolved (SBM3003 when missing). The
-   graph is the union over the bindings. A node is *direct* when the packaged project references it: a package that the
-   framework lists as a dependency, or, when the file has no direct information, a package that nothing else depends on;
-   a project that the restore data names, or that nothing else depends on.
+   Design*). Naming `embedded-sbom` without `project-assets`, `packages-config` or `nuspec` is the warning SBM3025: it
+   reads the packages that those detectors find. With the restore graph detector not selected, no assets file is
+   required (the SBM3001 and SBM3002 checks of step 2 apply only when it runs) and the restore graph is empty: the
+   `nuspec` detector supplies the declared dependencies that a trusted package folder holds (SBM3003 for one that none
+   holds, SBM3035 for the run unless a package list is the evidence), and a declared dependency that nothing supplies is
+   an unmatched dependency (step 5). **Restore graph** (`AssetsDetector`): for each binding, `AssetsFile.Read` and, for
+   each target framework, `FindTarget`; a missing target gives SBM3002. Each entry of the target except the subject
+   itself becomes or updates a node: its key is the lowercase id and the normalized version, its frameworks and assembly
+   names accumulate, its children are the dependencies that the same target holds, and its package folder metadata is
+   resolved (SBM3003 when missing). The graph is the union over the bindings. A node is *direct* when the packaged
+   project references it: a package that the framework lists as a dependency, or, when the file has no direct
+   information, a package that nothing else depends on; a project that the restore data names, or that nothing else
+   depends on.
 5. **Nuspec cross-check**: each nuspec dependency must match a direct node with that id and a version inside the range
    (`NuGetVersion.Satisfies`). A mismatch is reported as SBM3014 when the restore graph ran (without it there is no
    graph to disagree with; the `nuspec` detector reported what it did not find). When no direct node has that id at all,
@@ -84,14 +88,15 @@ The steps, in order:
    one equal to the package id or the assets project name, gives SBM3006. The manufacturer has the supplier name and the
    `ManufacturerUrl` option, else the project URL, else the repository URL. The file name is that of the package, the
    classification is archive and structured (not executable), and the content completeness is complete; the dependency
-   completeness is complete when the restore graph ran and unknown when it did not (decision D34), and a node that the
+   completeness is complete when the restore graph ran, or when a package list ran, every package of it could be read
+   and no declared dependency is unmatched, and unknown otherwise (decisions D34 and D35), and a node that the
    `nuspec` detector found has unknown dependency completeness too. The license comes from `LicenseResolver`; a declared
    license is also the concluded license with the provenance `first-party`, and a missing one gives SBM3010.
 8. **Creation information**: the organization is the `Author` option, else the supplier, with the URL from `AuthorUrl`,
    else the project URL, else the repository URL, and the email; the tool is SbomMark with the library version and
    the vendor DEMA Consulting; the lifecycle is build; the context is "Generated during dotnet pack from the produced
    package {file name}".
-9. **Components**: one component per included node.
+9. **Components**: the stage creates one component per included node (see *DependencyGraphStage Design*).
    - A *package* gets its purl (with a `repository_url` qualifier when it did not come from nuget.org), its file name,
      the archive and structured flags, its authors as an inferred supplier and manufacturer, the SHA-512 of the package
      file from the assets (base64 converted to hexadecimal) as hash and, for nuget.org, as distribution hash with the
@@ -102,9 +107,10 @@ The steps, in order:
      or packable project has the purl `pkg:nuget/{id}@{version}` with the version it was built with; the assets
      version `0.0.0` means an unresolved version, which is written without a version in the purl and reported as
      SBM3017. Its supplier, manufacturer, source repository, homepage and licenses are those of the subject.
-   - Every recorded component has the target frameworks property, the `sbommark:detector` property and complete
-     dependency completeness; the components
-     for unmatched dependencies have unknown completeness.
+   - Every recorded component has the target frameworks property, the `sbommark:detector` property and the dependency
+     completeness of its node (complete unless a detector found it with less evidence); a package that ships also has
+     the `sbommark:linkage` and `sbommark:linkageBasis` properties when its linkage is known (decision D36); the
+     components for unmatched dependencies have unknown completeness.
 10. **Relationships**: every payload file is a file element *contained* by the component that owns it (the dependency
     to which the classifier assigned it) or else by the subject. The subject *depends on* each direct node with the
     scope of the evidence (a project that is not listed is looked through to its own dependencies) and *contains* each
@@ -143,7 +149,10 @@ source [D7].
 
 - **PayloadReader**, **PackageMetadataResolver**, **LicenseResolver**, **DependencyClassifier** and **ContentSniffer**
   (through the payload) — the pipeline steps.
-- **DetectorSelection**, **AssetsDetector**, **NuspecDetector**, **EmbeddedSbomDetector** and **DetectorCombiner** — the
+- **DependencyGraphStage** — the classification, components, relationships and attribution that the folder engine
+  shares.
+- **DetectorSelection**, **AssetsDetector**, **PackagesConfigDetector**, **NuspecDetector**, **EmbeddedSbomDetector**
+  and **DetectorCombiner** — the
   choice of the detectors, the restore graph detector (which uses **AssetsFile**), the merge of the embedded SBOMs and
   the combination of plugin results (see *Detectors* in *Generation Design*).
 - **SbomModel**, **PackageUrl** and **ContentHashes** — the model, the purls and the hashes (see *Model Design*).
