@@ -347,6 +347,24 @@ public class DecorationFileReaderTests
     }
 
     /// <summary>
+    ///     Proves that an override accepts <c>files</c>, counts it as a value to set, and rejects an absolute glob.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_OverrideFiles_AcceptedAndValidated()
+    {
+        // Act
+        var data = Read(Header + "overrides:\n  - match: { name: Wrapper }\n    files: [ 'tools/**/Wrapper.dll', 'docs/*' ]\n");
+        var invalid = Fail(Header + "overrides:\n  - match: { name: Wrapper }\n    files: [ /abs ]\n");
+        var onlyMatch = Fail(Header + "overrides:\n  - match: { name: Wrapper }\n");
+
+        // Assert
+        Assert.Equal(["tools/**/Wrapper.dll", "docs/*"], Assert.Single(data.Overrides).Files);
+        Assert.All(invalid, d => Assert.Equal("SBM4009", d.Code));
+        Assert.NotEmpty(invalid);
+        Assert.NotEmpty(onlyMatch);
+    }
+
+    /// <summary>
     ///     Proves the CPE 2.3 formatted string rules per attribute: logical values, quoted punctuation (including a
     ///     value that ends in an escaped backslash), and unquoted special characters only at the ends of a value.
     /// </summary>

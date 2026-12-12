@@ -140,5 +140,7 @@ sections:
               - SbomMarkCore-DecorationFileReader-VariableFile
               - SbomMarkCore-DecorationEngine-MultipleDecorations
               - SbomMarkCore-DecorationEngine-Linkage
+              - SbomMarkCore-DecorationEngine-OverrideFiles
+              - SbomMarkCore-DecorationFileReader-OverrideFiles
             tests:
               - DecorationSubsystem_Generate_SharedToolchainAndProductFiles_Combined

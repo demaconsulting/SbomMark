@@ -109,7 +109,11 @@
         "concluded-license": { "$ref": "#/definitions/text" },
         "dependencies-complete": { "type": "boolean" },
         "linkage": { "$ref": "#/definitions/linkage" },
-        "scope": { "$ref": "#/definitions/scope" }
+        "scope": { "$ref": "#/definitions/scope" },
+        "files": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "pattern": "^[^\\\\/][^\\\\]*$" }
+        }
       }
     },
     "relationship": {

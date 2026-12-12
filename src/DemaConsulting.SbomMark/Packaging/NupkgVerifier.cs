@@ -134,8 +134,8 @@ internal static class NupkgVerifier
     /// </summary>
     /// <param name="fullPath">The full path of an existing package.</param>
     /// <returns>
-    ///     The owned CycloneDX and SPDX SBOMs, in that order; when the package has neither, the other JSON files of the
-    ///     manifest folder in ordinal order.
+    ///     The owned CycloneDX and SPDX SBOMs, in that order; when the package has neither, the files that the globs
+    ///     <c>_manifest/**/*.cdx.json</c> and <c>_manifest/**/*.spdx.json</c> find, CycloneDX first, in ordinal order.
     /// </returns>
     /// <exception cref="SbomException">Thrown with SBM3007 when the package is not a zip archive, or with SBM1002 to SBM1004 when an SBOM is invalid.</exception>
     internal static IReadOnlyList<EmbeddedSbom> ReadAll(string fullPath)
@@ -146,7 +146,8 @@ internal static class NupkgVerifier
             using var archive = ZipFile.OpenRead(fullPath);
             foreach (var entry in archive.Entries.Where(e =>
                          e.FullName.StartsWith(ManifestFolder, StringComparison.OrdinalIgnoreCase) &&
-                         e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
+                         (e.FullName.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase) ||
+                          e.FullName.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase))))
             {
                 using var stream = entry.Open();
                 using var buffer = new MemoryStream();
@@ -165,7 +166,10 @@ internal static class NupkgVerifier
             .ToList();
         var chosen = owned.Count > 0
             ? owned
-            : contents.OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
+            : contents
+                .OrderBy(c => c.Name.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(c => c.Name, StringComparer.Ordinal)
+                .ToList();
         return [.. chosen.Select(c => new EmbeddedSbom(c.Name, LoadEntry(c.Name, c.Content)))];
     }
 
@@ -199,7 +203,11 @@ internal static class NupkgVerifier
         try
         {
             using var stream = new MemoryStream(content);
-            return SbomDocument.Load(stream);
+            var document = SbomDocument.Load(stream);
+
+            // The subject of an SBOM that the package holds cannot carry the hash of that package (decision D48)
+            document.Model.EmbeddedInPackage = true;
+            return document;
         }
         catch (SbomException ex)
         {

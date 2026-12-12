@@ -55,6 +55,8 @@ sections:
             children:
               - SbomMarkCore-AssetsFile-NuGetVersions
               - SbomMarkCore-GenerationEngine-Components
+              - SbomMarkCore-DependencyGraphStage-SiblingVersion
+              - SbomMarkCore-DependencyGraphStage-FeedQualifier
             tests:
               - GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned
 
@@ -176,6 +178,8 @@ sections:
               0.6.1 finding (decision D6).
             children:
               - SbomMarkCore-DependencyClassifier-Evidence
+              - SbomMarkCore-DependencyClassifier-Ownership
+              - SbomMarkCore-DependencyGraphStage-DecoratedBinaries
               - SbomMarkCore-GenerationEngine-Components
             tests:
               - GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent

@@ -53,12 +53,13 @@ internal static class DecorationEngine
     /// <param name="model">The model; changed in place.</param>
     /// <param name="data">The validated decoration.</param>
     /// <param name="sourceName">The name of the decoration source, for diagnostics.</param>
+    /// <param name="attributedPaths">Receives the payload paths that a <c>files</c> glob of a component or an override attributed, or null.</param>
     /// <returns>The warnings: SBM4007 for unmatched overrides and SBM4008 for unmatched globs.</returns>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4005 for a reference that resolves to nothing, SBM4006 for a collision and SBM4009 for an
     ///     override license that has no text; the model is unchanged then.
     /// </exception>
-    public static IReadOnlyList<SbomDiagnostic> Apply(SbomModel model, DecorationData data, string sourceName)
+    public static IReadOnlyList<SbomDiagnostic> Apply(SbomModel model, DecorationData data, string sourceName, ISet<string>? attributedPaths = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(data);
@@ -83,12 +84,12 @@ internal static class DecorationEngine
 
         foreach (var component in data.Components)
         {
-            ApplyFiles(model, component, keys[component.Id], diagnostics);
+            ApplyFiles(model, component, keys[component.Id], diagnostics, attributedPaths);
         }
 
         foreach (var decorationOverride in data.Overrides)
         {
-            ApplyOverride(model, decorationOverride, diagnostics);
+            ApplyOverride(model, decorationOverride, diagnostics, attributedPaths);
         }
 
         foreach (var relationship in data.Relationships)
@@ -104,12 +105,16 @@ internal static class DecorationEngine
     /// </summary>
     /// <param name="model">The model; changed in place.</param>
     /// <param name="decorations">The validated decorations with their source names, in the order of application.</param>
+    /// <param name="attributedPaths">Receives the payload paths that a <c>files</c> glob of a component or an override attributed, or null.</param>
     /// <returns>The warnings of every decoration.</returns>
     /// <exception cref="SbomException">
     ///     Thrown with SBM4006 when two decorations declare the same local id, and otherwise as for
-    ///     <see cref="Apply(SbomModel, DecorationData, string)"/>.
+    ///     <see cref="Apply(SbomModel, DecorationData, string, ISet{string})"/>.
     /// </exception>
-    public static IReadOnlyList<SbomDiagnostic> ApplyAll(SbomModel model, IReadOnlyList<(DecorationData Data, string SourceName)> decorations)
+    public static IReadOnlyList<SbomDiagnostic> ApplyAll(
+        SbomModel model,
+        IReadOnlyList<(DecorationData Data, string SourceName)> decorations,
+        ISet<string>? attributedPaths = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(decorations);
@@ -143,7 +148,7 @@ internal static class DecorationEngine
         var diagnostics = new List<SbomDiagnostic>();
         foreach (var (data, sourceName) in decorations)
         {
-            diagnostics.AddRange(Apply(model, data, sourceName));
+            diagnostics.AddRange(Apply(model, data, sourceName, attributedPaths));
         }
 
         return diagnostics;
@@ -481,7 +486,13 @@ internal static class DecorationEngine
     /// <param name="component">The decoration component.</param>
     /// <param name="key">The component key.</param>
     /// <param name="diagnostics">The diagnostics.</param>
-    private static void ApplyFiles(SbomModel model, DecoratedComponent component, string key, DiagnosticList diagnostics)
+    /// <param name="attributedPaths">Receives the paths of the files that moved, or null.</param>
+    private static void ApplyFiles(
+        SbomModel model,
+        DecoratedComponent component,
+        string key,
+        DiagnosticList diagnostics,
+        ISet<string>? attributedPaths)
     {
         if (component.Files.Count == 0)
         {
@@ -496,23 +507,41 @@ internal static class DecorationEngine
 
         foreach (var glob in component.Files)
         {
-            var pattern = DecorationGlob.ToRegex(glob);
-            var matches = model.Files.Values.Where(f => pattern.IsMatch(f.Path)).Select(f => f.Key).ToList();
-            if (matches.Count == 0)
-            {
-                diagnostics.Add("SBM4008", $"{component.Id}: {glob}");
-                continue;
-            }
+            MoveFiles(model, key, glob, component.Id, diagnostics, attributedPaths);
+        }
+    }
 
-            foreach (var file in matches)
-            {
-                if (subject != null)
-                {
-                    model.Relationships.RemoveAll(r => r.Kind == RelationshipKind.Contains && r.From == subject && r.To == file);
-                }
+    /// <summary>
+    ///     Moves the files that match a glob to a component: whatever contained them (the subject or another
+    ///     component) no longer does.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="key">The key of the component that receives the files.</param>
+    /// <param name="glob">The glob.</param>
+    /// <param name="label">The text that names the source of the glob in SBM4008.</param>
+    /// <param name="diagnostics">The diagnostics.</param>
+    /// <param name="attributedPaths">Receives the paths of the files that moved, or null.</param>
+    private static void MoveFiles(
+        SbomModel model,
+        string key,
+        string glob,
+        string label,
+        DiagnosticList diagnostics,
+        ISet<string>? attributedPaths)
+    {
+        var pattern = DecorationGlob.ToRegex(glob);
+        var matches = model.Files.Values.Where(f => pattern.IsMatch(f.Path)).Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
+        if (matches.Count == 0)
+        {
+            diagnostics.Add("SBM4008", $"{label}: {glob}");
+            return;
+        }
 
-                AddRelationship(model, new Relationship(key, RelationshipKind.Contains, null, file));
-            }
+        model.Relationships.RemoveAll(r => r.Kind == RelationshipKind.Contains && r.From != key && matches.Contains(r.To));
+        foreach (var file in matches.OrderBy(f => f, StringComparer.Ordinal))
+        {
+            AddRelationship(model, new Relationship(key, RelationshipKind.Contains, null, file));
+            attributedPaths?.Add(model.Files[file].Path);
         }
     }
 
@@ -522,7 +551,12 @@ internal static class DecorationEngine
     /// <param name="model">The model.</param>
     /// <param name="decorationOverride">The override.</param>
     /// <param name="diagnostics">The diagnostics.</param>
-    private static void ApplyOverride(SbomModel model, DecorationOverride decorationOverride, DiagnosticList diagnostics)
+    /// <param name="attributedPaths">Receives the paths of the files that the override moved, or null.</param>
+    private static void ApplyOverride(
+        SbomModel model,
+        DecorationOverride decorationOverride,
+        DiagnosticList diagnostics,
+        ISet<string>? attributedPaths)
     {
         var targets = model.Components.Values.Where(c => Matches(decorationOverride, c)).ToList();
         if (targets.Count == 0)
@@ -547,6 +581,12 @@ internal static class DecorationEngine
             {
                 Reclassify(model, target.Key, scope);
             }
+        }
+
+        // The files go to the first component that matches, the one that a name pattern names first
+        foreach (var glob in decorationOverride.Files)
+        {
+            MoveFiles(model, targets[0].Key, glob, decorationOverride.Describe(), diagnostics, attributedPaths);
         }
     }
 

@@ -297,4 +297,28 @@ public class NupkgVerifierTests
         Assert.Equal(SbomFormat.Spdx, document!.Format);
         Assert.Empty(NupkgSbom.Verify(fixture.Package));
     }
+
+    /// <summary>
+    ///     Proves that the globs of the embedded SBOMs find a foreign CycloneDX file in a sub-folder, prefer it to a
+    ///     foreign SPDX file that sorts first, and ignore other JSON files.
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_ReadEmbedded_ForeignGlobs_FindsCycloneDxInSubfolder()
+    {
+        // Arrange: a foreign SPDX file that sorts first, a foreign CycloneDX file two levels down, and a JSON file
+        using var fixture = new EmbedFixture();
+        using var spdx = new MemoryStream();
+        using var cdx = new MemoryStream();
+        fixture.Document.Save(spdx, SbomFormat.Spdx);
+        fixture.Document.Save(cdx, SbomFormat.CycloneDx);
+        EmbedFixture.AddEntry(fixture.Package, "_manifest/a-vendor/first.spdx.json", Encoding.UTF8.GetString(spdx.ToArray()));
+        EmbedFixture.AddEntry(fixture.Package, "_manifest/vendor/deep/bom.cdx.json", Encoding.UTF8.GetString(cdx.ToArray()));
+        EmbedFixture.AddEntry(fixture.Package, "_manifest/a-notes.json", "{ not an sbom");
+
+        // Act
+        var document = NupkgSbom.ReadEmbedded(fixture.Package);
+
+        // Assert
+        Assert.Equal(SbomFormat.CycloneDx, document!.Format);
+    }
 }

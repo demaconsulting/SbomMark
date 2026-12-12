@@ -14,7 +14,8 @@ draft.
 `Rules` is the list of four `ConformanceRule` objects, in code order. Each rule cites its clause as
 `CISA 2025 draft, Minimum Elements: {element}`:
 
-- SBM7101 component hash: the component has no hash and its distribution reference has none.
+- SBM7101 component hash: the component has no hash and its distribution reference has none; the subject of a generated
+  document or of an SBOM that a package embeds is exempt (decision D48).
 - SBM7102 license: the component has neither a declared nor a concluded license expression (`NOASSERTION` and `NONE`
   are not a license).
 - SBM7103 tool name: the creation information names no tool with a name.

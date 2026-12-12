@@ -73,3 +73,24 @@ sections:
                   - Linkage_OrdinaryPackage_NoLinkageAndNoInformation
                   - PackagesConfigDetector_SharedLibraryInPayload_DynamicWithPayloadBasis
                   - PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom
+
+              - id: SbomMarkCore-DependencyClassifier-Ownership
+                title: >-
+                  The DependencyClassifier class shall give a payload file that is byte-identical to files of several
+                  packages to one of them, never to a package that is a development dependency, and among the others to
+                  the package whose file has the path of the payload file (the file of one runtime identifier belongs to
+                  the package of that identifier), then to a package that the nuspec declares, then to the package
+                  nearest to the packaged project in the dependency graph, then by the key; shall give a file that is
+                  not a binary to a package only when the paths are the same or the package owns a binary in the same
+                  folder; shall keep a development dependency out of the shipped scope and its SBOM unmerged; and shall
+                  give a project that a package bundles its own assemblies.
+                justification: |
+                  Two packages of one vendor, or a build extension that bundles a tool, ship byte-identical files;
+                  attributing one to the wrong package made a build tool shipped and pulled its whole embedded tree
+                  into the SBOM (decision D48).
+                tests:
+                  - PayloadOwnership_BuildExtensionWithIdenticalAssembly_RuntimePackageOwnsIt
+                  - PayloadOwnership_BuildExtensionWithEmbeddedSbom_NotMerged
+                  - PayloadOwnership_IdenticalDocuments_StayWithSubjectUnlessThePathMatches
+                  - PayloadOwnership_RuntimeIdentifierPackagesWithIdenticalBytes_EachOwnsItsOwnPath
+                  - PayloadOwnership_BundledProjectWithItsOwnAssemblies_OwnsThem

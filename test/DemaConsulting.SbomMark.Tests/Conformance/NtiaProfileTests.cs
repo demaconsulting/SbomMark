@@ -76,6 +76,60 @@ public class NtiaProfileTests
     }
 
     /// <summary>
+    ///     Proves that a component that only build or development relationships reach is exempt from the supplier and
+    ///     known-unknowns rules, and that the same component as a runtime dependency is not.
+    /// </summary>
+    [Fact]
+    public void NtiaProfile_BuildOnlyComponent_NoSupplierOrCompletenessRequired()
+    {
+        // Arrange: an analyzer from the SBOM of another tool, with no supplier and unknown dependencies, as a build tool
+        // and as a runtime dependency
+        static void Anonymous(Component c)
+        {
+            c.Supplier = null;
+            c.DependencyCompleteness = Completeness.Unknown;
+        }
+
+        var buildOnly = ConformanceFixtures.ConformantModel();
+        var analyzer = ConformanceFixtures.AddDependency(buildOnly, "Analyzer.One", Anonymous, false, true);
+        CorpusModels.Depend(buildOnly, buildOnly.Subject!.Key, analyzer.Key, DependencyScope.Build);
+        var shipped = ConformanceFixtures.ConformantModel();
+        var runtime = ConformanceFixtures.AddDependency(shipped, "Analyzer.One", Anonymous, false, true);
+        CorpusModels.Depend(shipped, shipped.Subject!.Key, runtime.Key, DependencyScope.Runtime);
+
+        // Act
+        var buildFindings = ConformanceFixtures.Check(buildOnly, ConformanceFixtures.Ntia);
+        var runtimeFindings = ConformanceFixtures.Check(shipped, ConformanceFixtures.Ntia);
+
+        // Assert: nothing for the build tool, both rules for the shipped component
+        Assert.Empty(buildFindings);
+        Assert.Equal(["SBM7001", "SBM7008"], runtimeFindings.Select(f => f.Code).ToList());
+    }
+
+    /// <summary>
+    ///     Proves that the subject is never build-only: another component depends on it with the scope build and it has
+    ///     no supplier, and it is still reported by the supplier rule.
+    /// </summary>
+    [Fact]
+    public void NtiaProfile_SubjectWithBuildEdgeToIt_NotBuildOnly()
+    {
+        // Arrange: the subject has no supplier and unknown dependencies, and a component depends on it with a build scope
+        var model = ConformanceFixtures.ConformantModel();
+        var subject = model.Subject!;
+        subject.Supplier = null;
+        subject.DependencyCompleteness = Completeness.Unknown;
+        var tool = ConformanceFixtures.AddDependency(model, "Tool.One", _ => { }, true, true);
+        CorpusModels.Depend(model, tool.Key, subject.Key, DependencyScope.Build);
+        model.Relationships.RemoveAll(r => r.From == subject.Key && r.To == tool.Key);
+
+        // Act
+        var codes = ConformanceFixtures.Check(model, ConformanceFixtures.Ntia).Select(f => f.Code).ToList();
+
+        // Assert
+        Assert.Contains("SBM7001", codes);
+    }
+
+    /// <summary>
     ///     Proves that a component that the subject contains, and that nothing depends on, counts as included.
     /// </summary>
     [Fact]

@@ -101,3 +101,14 @@ sections:
                   - VariableFileReader_MissingOrTooLarge_IsSbm4010
                   - VariableFileReader_FileAtTheLimit_ReadAndOneByteMoreRefused
                   - VariableFileReader_Variables_SubstituteIntoDecoration
+
+              - id: SbomMarkCore-DecorationFileReader-OverrideFiles
+                title: >-
+                  The DecorationFileReader class shall accept a files list in an override, with the rules of the files
+                  list of a component (relative globs with / separators), count it as a value that the override sets,
+                  and report an invalid entry as SBM4009.
+                justification: |
+                  The schema of the decoration file gains the key, and the reader and the schema must agree
+                  (decision D48).
+                tests:
+                  - DecorationFileReader_Read_OverrideFiles_AcceptedAndValidated

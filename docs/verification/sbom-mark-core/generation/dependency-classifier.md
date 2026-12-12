@@ -73,3 +73,21 @@ library. This scenario is tested by the test of the same name.
 **PackagesConfigDetector_DevelopmentDependency_DevelopmentScope**: A package that its entry marks as a development
 dependency, and one whose nuspec does, are development (not build) although they hold `tools/` and `analyzers/` files,
 and are left out with SBM3013 when build dependencies are off. This scenario is tested by the test of the same name.
+
+**PayloadOwnership_BuildExtensionWithIdenticalAssembly_RuntimePackageOwnsIt**,
+**PayloadOwnership_BuildExtensionWithEmbeddedSbom_NotMerged** and
+**PayloadOwnership_IdenticalDocuments_StayWithSubjectUnlessThePathMatches**: A tool package restores a build extension
+(a development dependency that sorts first, carries an SBOM and ships an assembly and an icon that are byte-identical to
+files of the payload) and the runtime package of the assembly. The runtime package owns the assembly and is shipped, the
+extension owns nothing, is not shipped and its SBOM is not merged (a control with the development marking removed does
+merge it), the icon stays with the subject, and a document is a package's only when the path is the same. These
+scenarios are tested by the tests of the same names (decision D48).
+
+**PayloadOwnership_RuntimeIdentifierPackagesWithIdenticalBytes_EachOwnsItsOwnPath**: Two runtime-identifier packages
+ship the same native library bytes below their own identifier; each owns the file below its identifier, whatever their
+names sort like, and both are shipped with the linkage dynamic. This scenario is tested by the test of the same name.
+
+**PayloadOwnership_BundledProjectWithItsOwnAssemblies_OwnsThem**: A task package that bundles its tool through an assets
+file bound as bundled has the tool as a component that owns the assembly, the apphost, the manifest and the other
+files that carry its name, with the identity of the published package, next to its libraries and packages, and nothing
+is unattributed. This scenario is tested by the test of the same name.

@@ -94,14 +94,14 @@ internal sealed class GenerationEngine
     ///     Generates the model of a package.
     /// </summary>
     /// <param name="options">The generation options.</param>
-    /// <returns>The model and the warnings and information of the run.</returns>
+    /// <returns>The model, the warnings and information of the run, and the payload binaries that nothing attributed (SBM3016, reported after the decoration).</returns>
     /// <exception cref="ArgumentException">Thrown when the subject kind is not known.</exception>
     /// <exception cref="SbomException">Thrown with the error diagnostics when an input is missing or invalid.</exception>
-    public static (SbomModel Model, IReadOnlyList<SbomDiagnostic> Diagnostics) Run(SbomGenerationOptions options)
+    public static (SbomModel Model, IReadOnlyList<SbomDiagnostic> Diagnostics, IReadOnlyList<string> Unattributed) Run(SbomGenerationOptions options)
     {
         var engine = new GenerationEngine(options);
         engine.Execute();
-        return (engine._model, engine._diagnostics.ToList());
+        return (engine._model, engine._diagnostics.ToList(), engine._stage.UnattributedBinaries);
     }
 
     /// <summary>
@@ -428,6 +428,7 @@ internal sealed class GenerationEngine
         {
             var present = _nodes.Values.Where(n => n.Direct && string.Equals(n.Id, dependency.Id, StringComparison.OrdinalIgnoreCase)).ToList();
             var satisfied = present.Any(n => !NuGetVersion.TryParse(n.Version, out var version) ||
+                                             (n.IsProject && version.ToNormalizedString() == "0.0.0") ||
                                              NuGetVersion.Satisfies(dependency.Range, version));
             if (!satisfied)
             {

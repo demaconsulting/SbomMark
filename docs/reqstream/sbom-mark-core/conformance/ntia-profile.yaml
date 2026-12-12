@@ -24,3 +24,5 @@ sections:
                   - NtiaProfile_Rules_AllEight_HaveFixtures
                   - NtiaProfile_KnownUnknowns_IncompleteOrListedDependencies_Pass
                   - NtiaProfile_Relationship_ContainedComponent_CountsAsIncluded
+                  - NtiaProfile_BuildOnlyComponent_NoSupplierOrCompletenessRequired
+                  - NtiaProfile_SubjectWithBuildEdgeToIt_NotBuildOnly

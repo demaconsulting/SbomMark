@@ -109,14 +109,14 @@ internal sealed class FolderEngine
     ///     Generates the model of a folder.
     /// </summary>
     /// <param name="options">The generation options, with <see cref="SbomGenerationOptions.PayloadDirectory"/> set.</param>
-    /// <returns>The model and the warnings of the run.</returns>
+    /// <returns>The model, the warnings of the run, and the payload binaries that nothing attributed (SBM3016, reported after the decoration).</returns>
     /// <exception cref="ArgumentException">Thrown when the subject kind or the installer evidence is not known.</exception>
     /// <exception cref="SbomException">Thrown with the error diagnostics when an input is missing or invalid.</exception>
-    public static (SbomModel Model, IReadOnlyList<SbomDiagnostic> Diagnostics) Run(SbomGenerationOptions options)
+    public static (SbomModel Model, IReadOnlyList<SbomDiagnostic> Diagnostics, IReadOnlyList<string> Unattributed) Run(SbomGenerationOptions options)
     {
         var engine = new FolderEngine(options);
         engine.Execute();
-        return (engine._model, engine._diagnostics.ToList());
+        return (engine._model, engine._diagnostics.ToList(), engine._stage.UnattributedBinaries);
     }
 
     /// <summary>

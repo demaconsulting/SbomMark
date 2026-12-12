@@ -50,7 +50,15 @@ The evidence order for a package is:
    (`ShipsByDeclaration`), and everything reachable from it in the graph, flows to consumers and is Runtime.
 2. **Bundled**: a payload file that is byte-identical (SHA-256, after a prefilter on the file name) to a file of the
    package folder belongs to the package; the package is Runtime and the payload file moves under the package, so the
-   package *contains* the file.
+   package *contains* the file. When several packages hold an identical file the owner is chosen by decision D48: a
+   package that is a development dependency (its nuspec says so) never owns a file; then the package whose file has
+   the path of the payload file (the end of the payload path, at a folder boundary), so the file below
+   `runtimes/osx-x64/native` is the one of the package of that identifier; then a package that the nuspec declares; then
+   the package nearest to the packaged project in the graph; then the node key. A file that is not a binary is the
+   package's only when the paths agree or the package owns a binary in the same payload folder (the documentation or
+   symbol file of an assembly), so an icon or a license that two packages share stays with the subject. A development
+   dependency that owns no file is classified by the later rules (build or development), and the detector of the
+   embedded SBOMs does not read its SBOM.
 3. **Embedded source**: a package with content files that have the build action `Compile` is Runtime and is marked as
    embedded source (property `sbommark:linkage=embedded-source`).
 4. **Build-only**: every other package is build-only. It has the Development scope when its own evidence marks it as a

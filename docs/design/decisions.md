@@ -125,6 +125,11 @@ after final signing.
   (`SbomAssetsBinding.Bundled`) attributes everything that a package ships under `tools/`; a published sibling takes the
   version of the release (`id=version` to name another); the MSBuild tasks can run in a task host process
   (`SbomMarkTaskHost`), which the self-hosted build uses so that MSBuild never locks the task assembly.
+- **D48** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12): Ownership of byte-identical payload files (a
+  development dependency never owns one; the path of the package file and the graph decide among the others), no SBOM
+  of a development dependency is merged, the version of a sibling project comes from the nuspec, a feed never reaches a
+  package URL unless it is a web address, `files` in decoration overrides and no SBM3016 for decorated binaries, the
+  embedded SBOM exemption of the hash rules, and the NTIA rules for build-only components.
 
 ## Decisions
 
@@ -1628,6 +1633,79 @@ after final signing.
   licenses of third-party packages, no SHA-512 for the bundled siblings, which exist only after the sibling is packed)
   remain visible in every pack. The bundled projects of an assets file must be restored (`obj` exists) when the package
   is packed; a missing assets file is SBM3001.
+
+### D48. Ownership of identical files, development dependencies, and the fixes of the pre-beta pilots
+
+- **Status**: **Accepted (orchestrator, owner-delegated)** (2026-12-12). It refines D6, D22, D28 and D47 and amends
+  D32 (which packages are read).
+- **Problem**: Six pilots (a tool, an MSBuild package, a library family and a repackaged binary tool) found that the
+  evidence "a payload file is byte-identical to a file of the package" has more than one answer. A build extension that
+  is a `DevelopmentDependency` and bundles another tool ships a copy of an assembly (and the icon) that the packaged
+  project ships too; the first package in name order owned the file, so the development dependency became `required`,
+  its embedded SBOM was merged and its whole tree became shipped components. Two runtime-identifier packages that ship
+  the same native bytes had the same effect (the file of `osx-x64` belonged to the `osx-arm64` package). The same pilots
+  showed a sibling project without a version, a local feed path in a package URL, an unattributed-binary warning for
+  binaries that a decoration attributes, a conformance rule that an embedded SBOM can never satisfy, and the rules of
+  the NTIA profile for tools of the build.
+- **Decision**:
+  1. **Ownership of identical files.** A payload file that is byte-identical to files of several packages belongs to one
+     of them by these rules, in order: (a) a package that is a development dependency (its nuspec says
+     `developmentDependency`, or the evidence that found it does) never owns a payload file; (b) the package whose file
+     has the path of the payload file, compared at the end of the payload path at a folder boundary (the file below
+     `runtimes/osx-x64/native` is the one of the package that has exactly that path); (c) a package that the nuspec
+     declares; (d) the package nearest to the packaged project in the dependency graph; (e) the node key, so that the
+     result never depends on the order of the input. A project's assemblies are claimed first, by name. A file that is
+     not a binary (an icon, a license, a readme) is a package's only when the paths agree, or when the package owns a
+     binary in the same payload folder (the documentation or symbol file next to an assembly): a document that two
+     packages share stays with the subject. A development dependency that owns no file is classified by the later rules
+     (build or development), so its scope is never `required`.
+  2. **No SBOM of a development dependency is merged** (amends D32). The detector of embedded SBOMs skips a package that
+     is a development dependency even when it is shipped by declaration. The classification order of D6 (declared,
+     bundled, compiled in, build-only) stays; only the owner of an identical file changed.
+  3. **A bundled project owns its own assemblies** (D47). Verified with the shape of a documentation task package that
+     bundles its tool (`Contoso.Docs.Tool`, with the apphost, the manifest and two first-party libraries), also with the
+     published-project entries that the pilot tried: the pilot had run with a build that predates D47.
+  4. **A sibling project takes the version of the nuspec.** A project reference that the nuspec declares as a dependency
+     and whose restore recorded the unset `0.0.0` has the lower bound of the range that the nuspec declares for it,
+     unless an entry of the published projects names a version (the order is: entry, restore, nuspec, version of the
+     subject for a published project). The comparison with the nuspec (SBM3014) excuses the unset version, and only
+     that.
+  5. **The feed of a package.** `repository_url` is a qualifier of the package URL only when the source of the package
+     is an `https` address that is not nuget.org (a nuget.org host is the default source whatever the scheme, and a
+     plain `http` address is not recorded), and then without credentials, query and fragment. A folder, a file URI and a
+     share give no qualifier.
+  6. **SBM3016 and decorations.** A binary that a `files` glob of a decoration component or override moved to a
+     component is attributed by the decoration and not reported; an override that matches no component moves nothing
+     (SBM4007), so its binary is still reported. The engines hand the unattributed binaries to the generator, which
+     reports SBM3016 after the decoration. An override gains the key `files` (relative globs with `/`): the
+     matched payload files move to the first component that the override matches, from whatever contained them, which
+     also holds for the `files` of a component. The schema, the reader, the engine, the guide and the design are
+     updated.
+  7. **Conformance.** The subject of an SBOM that was read from the package that embeds it is exempt from SBM7208 and
+     SBM7213 (BSI) and SBM7101 (CISA), as the subject of a generated document is: a package cannot contain its own hash,
+     and `extract` writes the sidecars that carry it, which are checked in full. The exemption is a mark that only the
+     reader of a package sets (`NupkgSbom.ReadEmbedded`, `verify`, `extract`, and `check` of a `.nupkg`); an SBOM file
+     is never exempt. The NTIA rules SBM7001 (supplier) and SBM7008 (known unknowns) do not apply to a build-only
+     component, one that only depends-on relationships with the scope build or development reach and nothing contains:
+     the minimum elements describe the software that is delivered, and the maker of a build tool that another SBOM lists
+     is not known (the supplier is not invented from the authors, which would be a guess).
+  8. **Build tools of the subject are edges with a scope, not runtime edges.** The graph of D6 keeps them as depends-on
+     relationships with the scope build or development (CycloneDX `scope: excluded` with the property
+     `sbommark:dependencyScope`, SPDX `BUILD_TOOL_OF` or `DEV_DEPENDENCY_OF`). That is the intent of D6 and is
+     unchanged: a reader that ignores the scope sees the edges, and the documentation says so. The license table gains
+     the license files of the .NET Foundation repositories `dotnet/standard` and `dotnet/runtime` (MIT), which resolves
+     the `NETStandard.Library` license; the shared Microsoft license link of older packages is not an open source
+     license and stays unresolved.
+- **Alternatives considered**: Excluding every package that sorts after the owner (rejected: the order of names carries
+  no evidence); taking the supplier of a build-only component from its nuspec authors (rejected for components that come
+  from another SBOM, which have no nuspec, and an inferred value there would be a guess); dropping the edges of the
+  development dependencies from the CycloneDX dependency list (rejected: the reader rebuilds the scope from the edges,
+  so the information would be lost); an option on `SbomCheckOptions` for the embedded exemption (rejected: the caller of
+  a public API would have to know, and the tool and the library would differ).
+- **Consequences**: The owner of an identical file can differ from the former first-in-name-order result for packages
+  that were not development dependencies: the package whose path matches now wins. A shipped file is owned by exactly
+  one package. The embedded exemption changes the default `check` of a package from a warning that nobody could fix to a
+  clean result, and `verify` and the sidecars are unchanged.
 
 ## Review Disposition
 

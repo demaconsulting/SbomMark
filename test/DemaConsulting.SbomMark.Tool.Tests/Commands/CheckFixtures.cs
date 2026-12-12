@@ -106,6 +106,60 @@ internal sealed class CheckFixtures : IDisposable
     }
 
     /// <summary>
+    ///     Writes a package that embeds the conformant sample without the hash of its subject, as every embedded SBOM
+    ///     is (the package cannot hold its own hash).
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The full path.</returns>
+    public string WritePackageWithoutSubjectHash(string name = "no-hash.1.0.0.nupkg")
+    {
+        var path = Path.Join(Directory, name);
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        using var writer = new StreamWriter(archive.CreateEntry("_manifest/cyclonedx_1.6/manifest.cdx.json").Open(), new UTF8Encoding(false));
+        writer.Write(WithoutSubjectHash());
+        return path;
+    }
+
+    /// <summary>
+    ///     Writes the conformant CycloneDX sample without the hash of its subject, as a standalone file.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The full path.</returns>
+    public string WriteWithoutSubjectHash(string name = "no-hash.cdx.json") => Write(name, WithoutSubjectHash());
+
+    /// <summary>
+    ///     Builds the conformant sample without the hash and the hashed distribution reference of the subject.
+    /// </summary>
+    /// <returns>The JSON text.</returns>
+    private static string WithoutSubjectHash()
+    {
+        var lines = GoodCycloneDx("MIT").Split('\n').ToList();
+        lines.RemoveAt(lines.FindIndex(l => l.Contains("\"hashes\"", StringComparison.Ordinal) && !l.Contains("distribution", StringComparison.Ordinal)));
+        lines.RemoveAt(lines.FindIndex(l => l.Contains("\"type\": \"distribution\"", StringComparison.Ordinal)));
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    ///     Writes a package that embeds only foreign SBOMs, below a vendor folder: an SPDX file that sorts first and
+    ///     the conformant CycloneDX sample.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The full path.</returns>
+    public string WriteForeignSbomPackage(string name = "foreign.1.0.0.nupkg")
+    {
+        var path = Path.Join(Directory, name);
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        using (var spdx = new StreamWriter(archive.CreateEntry("_manifest/a-vendor/first.spdx.json").Open(), new UTF8Encoding(false)))
+        {
+            spdx.Write("{ \"spdxVersion\": \"SPDX-2.3\" }");
+        }
+
+        using var cdx = new StreamWriter(archive.CreateEntry("_manifest/vendor/deep/bom.cdx.json").Open(), new UTF8Encoding(false));
+        cdx.Write(GoodCycloneDx("MIT"));
+        return path;
+    }
+
+    /// <summary>
     ///     Writes a package that embeds only an SPDX SBOM.
     /// </summary>
     /// <param name="name">The file name.</param>

@@ -102,3 +102,15 @@ sections:
                   - DecorationMultiAndLinkage_LinkageOverride_DeclaredReplacesAndNoneRemoves
                   - DecorationMultiAndLinkage_AddedComponentLinkage_RecordedAndValidated
                   - SpdxLinkType_LoadDecorateSave_DecorationLinkageWinsOverLoadedLinkType
+
+              - id: SbomMarkCore-DecorationEngine-OverrideFiles
+                title: >-
+                  The DecorationEngine class shall move the payload files that the files globs of an override match to
+                  the first component that the override matches, from whatever contained them, and warn SBM4008 for a
+                  glob that matches no file.
+                justification: |
+                  A component that arrives from an input SBOM cannot be described again as a decoration component, but
+                  its files must be attributable to it (decision D48).
+                tests:
+                  - DecorationEngine_Apply_OverrideFiles_MovesFilesToMatchedComponent
+                  - DecorationEngine_Apply_OverrideFilesFromOtherComponent_FileHasOneContainer

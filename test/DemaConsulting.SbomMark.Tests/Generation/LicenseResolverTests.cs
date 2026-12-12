@@ -63,6 +63,34 @@ public class LicenseResolverTests
     }
 
     /// <summary>
+    ///     Proves that the license URLs of the .NET Foundation repositories that point at the MIT license file are
+    ///     concluded as MIT with the provenance of the URL table, whatever the case and the file extension, while the
+    ///     shared Microsoft license link of old packages is not guessed at.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_Resolve_DotNetFoundationUrls_ConcludedMit()
+    {
+        // Arrange
+        var resolver = new LicenseResolver(new SbomModel(), new DiagnosticList());
+        NuspecInfo Nuspec(string url)
+        {
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(PackageFixture.Nuspec("X", "1.0.0", $"<licenseUrl>{url}</licenseUrl>")));
+            return NuspecInfo.Parse(stream);
+        }
+
+        // Act
+        var standard = resolver.Resolve(Nuspec("https://github.com/dotnet/standard/blob/master/LICENSE.TXT"), "NETStandard.Library", _ => null, false);
+        var runtime = resolver.Resolve(Nuspec("http://github.com/dotnet/runtime/blob/main/LICENSE.TXT"), "Microsoft.NETCore.Platforms", _ => null, false);
+        var shared = resolver.Resolve(Nuspec("http://go.microsoft.com/fwlink/?LinkId=329770"), "Microsoft.NETCore.Platforms", _ => null, false);
+
+        // Assert
+        Assert.Equal("MIT", standard.Concluded.ToString());
+        Assert.Equal(LicenseProvenance.UrlTable, standard.Provenance);
+        Assert.Equal("MIT", runtime.Concluded.ToString());
+        Assert.Equal(LicenseValue.NoAssertion, shared.Concluded);
+    }
+
+    /// <summary>
     ///     Proves that the license reference id depends on the text: another text gives another id.
     /// </summary>
     [Fact]

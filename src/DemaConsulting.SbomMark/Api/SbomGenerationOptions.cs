@@ -226,7 +226,9 @@ public sealed class SbomGenerationOptions
     ///     is a first-party component without a NuGet purl. An entry is an id, or <c>id=version</c> to name the version
     ///     that the project is built with: a project that is published in the same release is built with the version of
     ///     the package unless an entry says otherwise, because the version that a restore wrote into an assets file is
-    ///     the default <c>0.0.0</c> of a build that was given its version later.
+    ///     the default <c>0.0.0</c> of a build that was given its version later. A project that the nuspec declares as
+    ///     a dependency (a sibling that is packed in the same release) needs no entry: it has the version that the
+    ///     nuspec declares for it.
     /// </summary>
     public IReadOnlyList<string> PublishedProjects { get; init; } = [];
 

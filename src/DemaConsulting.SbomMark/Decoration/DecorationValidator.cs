@@ -74,7 +74,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     ///     The keys of an override entry.
     /// </summary>
     private static readonly string[] OverrideKeys =
-        ["match", "supplier", "manufacturer", "license", "concluded-license", "dependencies-complete", "scope", "linkage"];
+        ["match", "supplier", "manufacturer", "license", "concluded-license", "dependencies-complete", "scope", "linkage", "files"];
 
     /// <summary>
     ///     The keys of a relationship entry.
@@ -317,7 +317,16 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// <param name="node">The files node, or null.</param>
     /// <param name="component">The component being filled.</param>
     /// <param name="where">The location, for messages.</param>
-    private void ReadFiles(YamlNode? node, DecoratedComponent component, string where)
+    private void ReadFiles(YamlNode? node, DecoratedComponent component, string where) =>
+        ReadFiles(node, component.Files, where);
+
+    /// <summary>
+    ///     Reads the file globs of a component or an override into a list.
+    /// </summary>
+    /// <param name="node">The files node, or null.</param>
+    /// <param name="files">The list that receives the globs.</param>
+    /// <param name="where">The location, for messages.</param>
+    private void ReadFiles(YamlNode? node, List<string> files, string where)
     {
         foreach (var item in Items(node, where))
         {
@@ -331,7 +340,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             }
             else
             {
-                component.Files.Add(scalar.Value);
+                files.Add(scalar.Value);
             }
         }
     }
@@ -362,6 +371,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             Linkage = ReadLinkage(map, where),
         };
         ReadMatch(map, result, where);
+        ReadFiles(map.Find("files"), result.Files, where + ".files");
         if (map.Entries.All(e => e.Key.Value == "match"))
         {
             errors.Add("SBM4009", node, $"{where} changes nothing: give at least one value to set");

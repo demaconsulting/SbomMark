@@ -192,7 +192,8 @@ internal sealed class DependencyNode
 /// </summary>
 /// <remarks>
 ///     The evidence order is: a package that the nuspec declares flows to consumers (runtime); a package with a file
-///     that is byte-identical to a payload file is bundled (runtime, and the payload file moves to it); a package
+///     that is byte-identical to a payload file is bundled (runtime, and the payload file moves to it, unless the
+///     package is a development dependency, which owns no file; decision D48); a package
 ///     with content files that are compiled in is embedded source (runtime); every other package is build-only
 ///     (build scope when it brings build or analyzer assets, otherwise development scope). Project references are
 ///     classified by decision D28. Stateless and thread-safe.
@@ -224,7 +225,7 @@ internal static class DependencyClassifier
         FileAccessReport? access = null)
     {
         var declared = DeclaredReach(nodes, declaredIds);
-        ClaimPayloadFiles(nodes, payload, access);
+        ClaimPayloadFiles(nodes, payload, declared, access);
 
         var excluded = new List<string>();
         var inferred = new List<string>();
@@ -435,8 +436,13 @@ internal static class DependencyClassifier
     /// </summary>
     /// <param name="nodes">The nodes.</param>
     /// <param name="payload">The payload.</param>
+    /// <param name="declared">The keys of the nodes that the nuspec reaches.</param>
     /// <param name="access">The report of the run that records a folder read with reduced guarantees, or null.</param>
-    private static void ClaimPayloadFiles(SortedDictionary<string, DependencyNode> nodes, PayloadContent payload, FileAccessReport? access)
+    private static void ClaimPayloadFiles(
+        SortedDictionary<string, DependencyNode> nodes,
+        PayloadContent payload,
+        HashSet<string> declared,
+        FileAccessReport? access)
     {
         var byLeaf = payload.Entries
             .GroupBy(e => LeafOf(e.Path), StringComparer.OrdinalIgnoreCase)
@@ -448,48 +454,190 @@ internal static class DependencyClassifier
         }
         var claimed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var node in nodes.Values)
+        // A project's assemblies are payload binaries with the same file name, and the files that describe them sit
+        // next to them: the dependency manifest, the runtime configuration and the documentation file
+        foreach (var node in nodes.Values.Where(n => n.IsProject))
         {
-            if (node.IsProject)
+            foreach (var name in node.AssemblyNames.Where(byLeaf.ContainsKey))
             {
-                // A project's assemblies are payload binaries with the same file name, and the files that describe them
-                // sit next to them: the dependency manifest, the runtime configuration and the documentation file
-                foreach (var name in node.AssemblyNames.Where(byLeaf.ContainsKey))
+                foreach (var path in byLeaf[name].Where(e => e.Content.IsBinary && claimed.Add(e.Path)).Select(e => e.Path).ToList())
                 {
-                    foreach (var path in byLeaf[name].Where(e => e.Content.IsBinary && claimed.Add(e.Path)).Select(e => e.Path).ToList())
-                    {
-                        node.Files.Add(path);
-                        node.Files.AddRange(SiblingDescriptions(path)
-                            .Where(byPath.ContainsKey)
-                            .Select(sibling => byPath[sibling].Path)
-                            .Where(sibling => claimed.Add(sibling)));
-                    }
+                    node.Files.Add(path);
+                    node.Files.AddRange(SiblingDescriptions(path)
+                        .Where(byPath.ContainsKey)
+                        .Select(sibling => byPath[sibling].Path)
+                        .Where(sibling => claimed.Add(sibling)));
                 }
-
-                continue;
             }
+        }
 
-            if (node.Metadata == null)
-            {
-                continue;
-            }
-
+        // A package file that is byte-identical to a payload file is a candidate for owning it (decision D48)
+        var candidates = new Dictionary<string, List<(DependencyNode Node, string File)>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in nodes.Values.Where(n => !n.IsProject && n.Metadata != null))
+        {
             foreach (var file in node.Library.Files)
             {
-                if (!byLeaf.TryGetValue(LeafOf(file), out var candidates))
+                if (!byLeaf.TryGetValue(LeafOf(file), out var sameName))
                 {
                     continue;
                 }
 
-                var hash = Sha256OfFile(node.Metadata.Folder, file, access);
-                foreach (var entry in candidates.Where(e => hash != null && hash == e.Hashes[HashAlgorithmId.Sha256] &&
-                                                            !IsRootDocument(e) && claimed.Add(e.Path)))
+                var hash = Sha256OfFile(node.Metadata!.Folder, file, access);
+                foreach (var path in sameName.Where(e => hash != null && hash == e.Hashes[HashAlgorithmId.Sha256] &&
+                                                         !IsRootDocument(e) && !claimed.Contains(e.Path)).Select(e => e.Path))
                 {
-                    node.Files.Add(entry.Path);
-                    node.MatchedFiles.Add(file);
+                    if (!candidates.TryGetValue(path, out var list))
+                    {
+                        candidates[path] = list = [];
+                    }
+
+                    list.Add((node, file));
                 }
             }
         }
+
+        if (candidates.Count == 0)
+        {
+            return;
+        }
+
+        var distance = DistanceFromSubject(nodes);
+        var folderOwners = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+
+        // Binaries first: they have the evidence of the path and of the graph; a file beside an owned binary follows
+        // its owner, and any other file is the owner's only when the path of the package says so
+        foreach (var binaryPass in new[] { true, false })
+        {
+            foreach (var entry in payload.Entries.Where(e => candidates.ContainsKey(e.Path) &&
+                                                            (e.Content.IsBinary || e.Content.StaticLibrary) == binaryPass))
+            {
+                var owners = binaryPass ? null : folderOwners.GetValueOrDefault(FolderOf(entry.Path)) ?? [];
+                if (ChooseOwner(entry, candidates[entry.Path], owners, declared, distance) is not { } chosen)
+                {
+                    continue;
+                }
+
+                claimed.Add(entry.Path);
+                chosen.Node.Files.Add(entry.Path);
+                chosen.Node.MatchedFiles.Add(chosen.File);
+                if (binaryPass)
+                {
+                    var folder = FolderOf(entry.Path);
+                    if (!folderOwners.TryGetValue(folder, out var set))
+                    {
+                        folderOwners[folder] = set = new HashSet<string>(StringComparer.Ordinal);
+                    }
+
+                    set.Add(chosen.Node.Key);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Chooses the package that owns a payload file among the packages that hold a byte-identical file (decision
+    ///     D48): a package that is a development dependency never owns a file; a file that is not a binary belongs
+    ///     to a package only when the path of the package file is the path of the payload file or the package owns a
+    ///     binary in the same payload folder (a documentation file or a symbol file beside its assembly); among the
+    ///     rest the package whose path is the path of the payload file wins (the file of one runtime identifier
+    ///     belongs to the package of that identifier), then a package that the nuspec declares, then the package
+    ///     nearest to the subject in the dependency graph, then the node key.
+    /// </summary>
+    /// <param name="entry">The payload file.</param>
+    /// <param name="candidates">The packages with a byte-identical file, each with the package-relative path.</param>
+    /// <param name="siblingOwners">The keys of the packages that own a binary in the folder of the file, or null for a binary.</param>
+    /// <param name="declared">The keys of the nodes that the nuspec reaches.</param>
+    /// <param name="distance">The distance of each node from the subject.</param>
+    /// <returns>The owner and its matching package file, or null when no package owns the file.</returns>
+    private static (DependencyNode Node, string File)? ChooseOwner(
+        PayloadEntry entry,
+        List<(DependencyNode Node, string File)> candidates,
+        HashSet<string>? siblingOwners,
+        HashSet<string> declared,
+        Dictionary<string, int> distance)
+    {
+        var viable = candidates.Where(c => !IsDevelopmentOnly(c.Node)).ToList();
+        if (siblingOwners != null)
+        {
+            viable = viable.Where(c => siblingOwners.Contains(c.Node.Key) || PathMatches(entry.Path, c.File)).ToList();
+        }
+
+        if (viable.Any(c => PathMatches(entry.Path, c.File)))
+        {
+            viable = viable.Where(c => PathMatches(entry.Path, c.File)).ToList();
+        }
+
+        return viable.Count == 0
+            ? null
+            : viable
+                .OrderBy(c => declared.Contains(c.Node.Key) ? 0 : 1)
+                .ThenBy(c => distance.GetValueOrDefault(c.Node.Key, int.MaxValue))
+                .ThenBy(c => c.Node.Key, StringComparer.Ordinal)
+                .ThenBy(c => PathMatches(entry.Path, c.File) ? 0 : 1)
+                .ThenBy(c => c.File, StringComparer.Ordinal)
+                .First();
+    }
+
+    /// <summary>
+    ///     Checks whether a package is a development dependency: its own nuspec (or the evidence that found it) marks it
+    ///     as one, so what it carries is a tool of the build and none of it is shipped by the packaged project.
+    /// </summary>
+    /// <param name="node">The package node.</param>
+    /// <returns>True for a development dependency.</returns>
+    private static bool IsDevelopmentOnly(DependencyNode node) =>
+        node.DevelopmentDependency || node.Metadata?.Nuspec?.DevelopmentDependency == true;
+
+    /// <summary>
+    ///     Checks whether a payload path ends with the path of a package file, at a folder boundary and without regard
+    ///     to case, so <c>tools/net10.0/runtimes/osx-x64/native/a.dylib</c> is the file
+    ///     <c>runtimes/osx-x64/native/a.dylib</c> of a package.
+    /// </summary>
+    /// <param name="payloadPath">The payload path.</param>
+    /// <param name="packagePath">The package-relative path.</param>
+    /// <returns>True when the payload path is, or ends with a separator and, the package path.</returns>
+    private static bool PathMatches(string payloadPath, string packagePath)
+    {
+        var payloadText = payloadPath.Replace('\\', '/');
+        var packageText = packagePath.Replace('\\', '/').TrimStart('/');
+        return packageText.Length > 0 &&
+               payloadText.EndsWith(packageText, StringComparison.OrdinalIgnoreCase) &&
+               (payloadText.Length == packageText.Length || payloadText[payloadText.Length - packageText.Length - 1] == '/');
+    }
+
+    /// <summary>
+    ///     Gets the folder of a payload path, without the file name.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The folder, empty at the root.</returns>
+    private static string FolderOf(string path) => path.Substring(0, path.Length - LeafOf(path).Length);
+
+    /// <summary>
+    ///     Computes how far every node is from the packaged project in the dependency graph: the direct dependencies
+    ///     are at distance 0.
+    /// </summary>
+    /// <param name="nodes">The nodes.</param>
+    /// <returns>The distance by node key; a node that no direct dependency reaches has none.</returns>
+    private static Dictionary<string, int> DistanceFromSubject(SortedDictionary<string, DependencyNode> nodes)
+    {
+        var result = new Dictionary<string, int>(StringComparer.Ordinal);
+        var queue = new Queue<string>();
+        foreach (var key in nodes.Values.Where(n => n.Direct).Select(n => n.Key))
+        {
+            result[key] = 0;
+            queue.Enqueue(key);
+        }
+
+        while (queue.Count > 0)
+        {
+            var key = queue.Dequeue();
+            foreach (var child in nodes[key].Children.Where(c => nodes.ContainsKey(c) && !result.ContainsKey(c)))
+            {
+                result[child] = result[key] + 1;
+                queue.Enqueue(child);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>

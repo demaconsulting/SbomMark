@@ -242,6 +242,12 @@ internal sealed class DecorationOverride
     public string? Linkage { get; set; }
 
     /// <summary>
+    ///     Gets the payload path globs of the files that the first matched component contains (the files move to it from
+    ///     whatever contained them).
+    /// </summary>
+    public List<string> Files { get; } = [];
+
+    /// <summary>
     ///     Describes the match, for messages.
     /// </summary>
     /// <returns>The text.</returns>

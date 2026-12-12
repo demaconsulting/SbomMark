@@ -86,3 +86,13 @@ scenarios are tested by the tests of the same names.
 written again; the linkage that the decoration leaves decides the link type of the edge, so `none` removes a loaded
 `STATIC_LINK` and `static` replaces a loaded `DYNAMIC_LINK` (decision D46). This scenario is tested by the test of the
 same name (in `SpdxLinkTypeTests`).
+
+**DecorationEngine_Apply_OverrideFiles_MovesFilesToMatchedComponent** and
+**DecorationEngine_Apply_OverrideFilesFromOtherComponent_FileHasOneContainer**: An override with `files` moves the
+matching payload files from the subject, or from another component, to the component that it matches, so a file has one
+container, and a glob that matches nothing is SBM4008. These scenarios are tested by the tests of the same names
+(decision D48).
+
+**DecorationEngine_Apply_AttributedPaths_OnlyFilesThatMoved**: The engine reports the paths of the files that a
+component or an override moved, and none for an override that matches no component (SBM4007). This scenario is tested by
+the test of the same name.

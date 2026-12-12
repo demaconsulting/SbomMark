@@ -34,3 +34,7 @@ The concluded licenses (the curated URL table and the opt-in copy) and the licen
 generator by `GenerationSubsystem_OpensourceOrgUrl_ConcludedNotDeclared`,
 `GenerationSubsystem_ConcludedLicense_OnlyWithBasis`, `GenerationSubsystem_LicenseFile_TextFromPackageFolder` and
 `GenerationSubsystem_LicenseFileMissing_WarnsSbm3015` (see *Generation Verification*).
+
+**LicenseResolver_Resolve_DotNetFoundationUrls_ConcludedMit**: The license URLs of the `dotnet/standard` and
+`dotnet/runtime` repositories are concluded as MIT with the provenance of the table, and the shared Microsoft license
+link is not resolved. This scenario is tested by the test of the same name (decision D48).

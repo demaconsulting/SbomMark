@@ -86,3 +86,7 @@ scenario is tested by `BsiProfile_LoadedDocument_EarlierPropertySpellingAndExten
 component has a `source-distribution` reference with its repository address. After the `vcs` reference is removed, the
 loaded document still has the source repository, so a source hosting home page raises no SBM7212. This scenario is
 tested by `BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack`.
+
+**BsiProfile_SubjectWithoutHash_EmbeddedDocumentExempt**: A loaded document whose subject has no SHA-512 gets SBM7208,
+and the same document marked as the SBOM that a package embeds gets nothing, as does the generated subject under the
+CISA profile (SBM7101). This scenario is tested by the test of the same name (decision D48).

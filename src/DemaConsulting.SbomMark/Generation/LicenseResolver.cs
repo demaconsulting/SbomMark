@@ -64,6 +64,11 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         ["opensource.org/licenses/mpl-2.0"] = "MPL-2.0",
         ["creativecommons.org/publicdomain/zero/1.0"] = "CC0-1.0",
         ["unlicense.org"] = "Unlicense",
+
+        // The license URLs of the .NET Foundation repositories whose license file is the MIT license (the package
+        // NETStandard.Library declares no other license than this URL)
+        ["github.com/dotnet/standard/blob/master/license"] = "MIT",
+        ["github.com/dotnet/runtime/blob/main/license"] = "MIT",
     };
 
     /// <summary>
