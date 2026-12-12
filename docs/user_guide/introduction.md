@@ -999,8 +999,8 @@ SBOM of your first build. A project that has both files gets the packages of `pa
 
 ## Migrating from Microsoft.Sbom.Targets
 
-Replace the `PackageReference` of `Microsoft.Sbom.Targets` by the one above; the chapter
-[Migrating to SbomMark](#migrating-to-sbommark) lists what to remove, what each property becomes and what changes in the
+Replace the `PackageReference` of `Microsoft.Sbom.Targets` by the one above; the chapter *Migrating to SbomMark* lists
+what to remove, what each property becomes and what changes in the
 package.
 
 ## Build Order, Signing and Local Feeds
@@ -1023,19 +1023,21 @@ SbomMark replaces the tools that most .NET projects use today to make an SBOM: t
 the `sbom-tool` command), and the SpdxTool workflows that enhance its output. This chapter takes you from either
 starting point, or from nothing, to SBOMs that SbomMark writes and checks.
 
-| You have today | Read |
+| You have today | Read the section |
 | ------------------------------------------------ | ------------------------------------------------------ |
-| `Microsoft.Sbom.Targets` in a project file | [From Microsoft.Sbom.Targets](#from-microsoftsbomtargets) |
-| `sbom-tool` and an SpdxTool workflow | [From SpdxTool Workflows](#from-spdxtool-workflows) |
-| No SBOM yet | [Starting a New Project](#starting-a-new-project) |
+| `Microsoft.Sbom.Targets` in a project file | *From Microsoft.Sbom.Targets* |
+| `sbom-tool` and an SpdxTool workflow | *From SpdxTool Workflows* |
+| No SBOM yet | *Starting a New Project* |
 
-All three end the same way: the package carries a CycloneDX 1.6 and an SPDX 2.3 SBOM, `sbommark verify` proves that they
-describe its files, and `sbommark check` evaluates them against the conformance profiles that you need.
+All three end the same way: the package carries a CycloneDX 1.6 and an SPDX 2.3 SBOM (two formats of the same model),
+`sbommark verify` checks that they describe its files, and `sbommark check` evaluates them against the conformance
+profiles that you need. `verify` and `extract` apply to a package; the SBOMs that `generate --folder` or `--msi` write
+are standalone files, and `check` and `report` work on those as well.
 
 ## From Microsoft.Sbom.Targets
 
-**1. Swap the package reference.** Remove `Microsoft.Sbom.Targets` and add the SbomMark extension (see
-[MSBuild Extension](#msbuild-extension)):
+**1. Swap the package reference.** Remove `Microsoft.Sbom.Targets` and add the SbomMark extension (see the chapter
+*MSBuild Extension*):
 
 ```xml
 <ItemGroup>
@@ -1064,7 +1066,7 @@ That is a way to compare the two results, not a state to ship in.
 - Any other `SbomGeneration*` property: not read; remove it.
 
 The properties that SbomMark adds (formats, supplier, author, decoration, conformance, report and notices) are listed
-under [Properties](#properties).
+in the section *Properties* of the chapter *MSBuild Extension*.
 
 **3. Replace staging targets by bundled assets.** `Microsoft.Sbom.Targets` scans the folder that
 `SbomGenerationBuildComponentPath` names, which holds the restore graph of the packed project only. A project that ships
@@ -1090,14 +1092,15 @@ graphs directly, so the staging target goes and the item list becomes one item p
 A `Bundled` project becomes a component of the package, with the packages and projects that it references beneath it
 and the files that it ships attributed to them. List the projects that are also published as packages in
 `SbomMarkPublishedProjects`, so that they keep their package identity and the version of the package. The project of
-the assets file must have been restored before the pack; see [MSBuild Extension](#msbuild-extension). A shipped binary
+the assets file must have been restored before the pack; see the chapter *MSBuild Extension*. A shipped binary
 that no component accounts for is reported as `SBM3016`, which replaces the completeness test that a staging target
 needed.
 
 **4. Know what changes in the package.**
 
 - **SBOM files**: `_manifest/spdx_2.2/manifest.spdx.json` becomes `_manifest/cyclonedx_1.6/manifest.cdx.json` and
-  `_manifest/spdx_2.3/manifest.spdx.json`; both files are byte-identical for the same inputs and time stamp.
+  `_manifest/spdx_2.3/manifest.spdx.json`. They are two formats of the same model, not copies of each other; each is
+  deterministic, so the same inputs and time stamp give the same bytes again in the same format.
 - **Identity**: the name and the version came from properties; SbomMark takes the id and the version from the nuspec,
   always.
 - **Dependencies**: component detection read one folder; SbomMark reads the restore graph, the nuspec files and the
@@ -1106,8 +1109,8 @@ needed.
   `BUILD_TOOL_OF` in SPDX, and can leave build-time packages out.
 
 A consumer that reads the SPDX 2.2 file by its path must read `_manifest/spdx_2.3/manifest.spdx.json` or the CycloneDX
-file instead. SbomMark itself still reads the SPDX 2.2 SBOM that a dependency carries (see
-[Embedded SBOMs of Dependencies](#embedded-sboms-of-dependencies)), so a package that has not migrated yet loses
+file instead. SbomMark itself still reads the SPDX 2.2 SBOM that a dependency carries (see the section *Embedded SBOMs
+of Dependencies*), so a package that has not migrated yet loses
 nothing in yours.
 
 **5. Verify and change the pipeline.** Pack as before; SbomMark embeds after `Pack` and before the signature (a signed
@@ -1125,8 +1128,8 @@ sbommark extract artifacts/Contoso.Platform.1.2.3.nupkg --output release
 `verify` fails with `SBM6002` to `SBM6005` when the package and its SBOMs disagree, which is the check that a bundled
 project was not forgotten. Conformance findings are warnings during the pack (`SbomMarkConformance`), and `check` turns
 them into a gate with `--fail-on`. A step that ran `sbom-tool generate` or read `_manifest/spdx_2.2` can go. Delete a
-cached copy of an earlier package if a lock file reports `NU1403` (see
-[Build Order, Signing and Local Feeds](#build-order-signing-and-local-feeds)).
+cached copy of an earlier package if a lock file reports `NU1403` (see the section *Build Order, Signing and Local
+Feeds*).
 
 **Differences to expect.** The first SBOM of a project often differs from the old one in ways that are corrections: a
 package version that was `0.0.0` is the real one, a shipped binary that was not listed is attributed, and a dependency
@@ -1162,8 +1165,7 @@ runs no tool.
    `--namespace-base` replace the `-ps` and `-nsb` of `sbom-tool`, and the package URL is `pkg:nuget/{id}@{version}`.
    There is no root element to rename.
 2. **Tool versions.** `versionmark --capture` records the versions that `.versionmark.yaml` names, and `--variable-file`
-   hands them to the `${name}` places of a decoration file (see
-   [Declaring the Toolchain Once](#declaring-the-toolchain-once)).
+   hands them to the `${name}` places of a decoration file (see the section *Declaring the Toolchain Once*).
 3. **Build tools.** The decoration file declares the tool as a component, with a `depends-on` relationship of scope
    `build` from the subject; SPDX writes `BUILD_TOOL_OF`. In an MSBuild build `SbomMarkRecordBuildTools` records MSBuild
    and the toolset of a Visual C++ build from the build itself.
@@ -1171,7 +1173,7 @@ runs no tool.
    the output also holds) and records the basis; SPDX writes `STATIC_LINK` or `DYNAMIC_LINK`. State it yourself with
    `linkage:` in a decoration file, or with an input SBOM of the role `static-link` or `dynamic-link`.
 5. **Vendored code.** The SBOM that sits next to the vendored code is merged with its tree and licenses, and the package
-   contains it (see [Vendored Code](#vendored-code)); the `CONTAINED_BY` step is the role `contained`.
+   contains it (see the section *Vendored Code*); the `CONTAINED_BY` step is the role `contained`.
 6. **SBOMs of dependencies.** The detector is on by default. It reads the SBOM in the `_manifest/` folder of each
    dependency, SPDX 2.2 included, and merges it beneath the dependency, so no workflow has to find the package in the
    NuGet cache.
@@ -1298,15 +1300,15 @@ by default adds rules that the SpdxTool never checked.
 
 A new project needs three steps, and nothing else:
 
-1. Add the extension to each packable project, as a `PackageReference` with `PrivateAssets="all"` (see
-   [MSBuild Extension](#msbuild-extension)). A project that is not packed by MSBuild uses
-   `sbommark generate` on the package or the folder (see [Generate SBOMs](#generate-sboms)).
+1. Add the extension to each packable project, as a `PackageReference` with `PrivateAssets="all"` (see the chapter
+   *MSBuild Extension*). A project that is not packed by MSBuild uses `sbommark generate` on the package, a folder or
+   an installer (see the section *Generate SBOMs*).
 2. Set the facts that the build cannot know: `SbomMarkSupplier` and, for a product that bundles other projects,
    `SbomMarkAssetsFile` items and `SbomMarkPublishedProjects`. Put vendored code, bundled third-party binaries and
-   build tools in a decoration file (see [Decoration](#decoration) and
-   [Vendored Code, Toolchains and Variables](#vendored-code-toolchains-and-variables)).
+   build tools in a decoration file (see the sections *Decoration* and *Vendored Code, Toolchains and Variables*).
 3. Gate the pipeline: `dotnet pack`, then `sbommark verify` and `sbommark check` on the package, then sign, then
-   `sbommark extract` for the release files.
+   `sbommark extract` for the release files. A folder or an installer has no embedded SBOM: `check` the SBOM files that
+   `generate` wrote.
 
 Read the first dependency report (`SbomMarkReportFile`) and the first conformance findings before you ship: each finding
 names what the SBOM lacks, and SbomMark never invents it.
