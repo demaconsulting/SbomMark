@@ -307,6 +307,13 @@ public sealed class SbomDiagnostic
     ///         component says the basis in <c>sbommark:linkageBasis</c>.</description></item>
     ///         <item><description><c>SBM3040</c> (info): the folder of the packages of a <c>packages.config</c> file that
     ///         the run read, and how it was found.</description></item>
+    ///         <item><description><c>SBM3041</c> (error, thrown): an input SBOM that the caller named cannot be used: the
+    ///         role or scope is not valid, the file is missing, larger than 16 MiB or not a supported SBOM, it describes no
+    ///         component or several, or its root is the subject under a role other than <c>subject</c>. A named file is
+    ///         evidence, so it never falls back silently.</description></item>
+    ///         <item><description><c>SBM3042</c> (info): an input SBOM was merged; the message names the file, its root,
+    ///         its role, the number of components that it added and the number of build-only components that it left
+    ///         out.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):
@@ -328,6 +335,9 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM4008</c> (warning): a <c>files</c> pattern matched no file.</description></item>
     ///         <item><description><c>SBM4009</c> (error, thrown): an invalid value (the message names the key).
     ///         </description></item>
+    ///         <item><description><c>SBM4010</c> (error, thrown): a variable file (<see cref="SbomDecoration.LoadVariables"/>)
+    ///         is missing, too large, not valid JSON or not of one of its two shapes, or has an invalid name or a value that
+    ///         is not a string.</description></item>
     ///     </list>
     ///     <para>
     ///         5xxx, packaging. The library raises SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010; the others come

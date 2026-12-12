@@ -227,7 +227,8 @@ public sealed class SbomGenerationOptions
     ///     a folder or an installer), <c>nuspec</c> (the dependencies that the nuspec of the package
     ///     declares, at the lowest version that the package folders hold) and <c>embedded-sbom</c> (the SBOMs that
     ///     dependency packages carry in <c>_manifest/</c>, merged beneath the dependencies; it needs
-    ///     <c>project-assets</c>, <c>packages-config</c> or <c>nuspec</c> for the packages to read); the names of <see cref="DetectorPlugins"/> are accepted too. Names are compared ignoring letter case.
+    ///     <c>project-assets</c>, <c>packages-config</c> or <c>nuspec</c> for the packages to read) and <c>input-sbom</c>
+    ///     (the SBOMs of <see cref="InputSboms"/>, which run whenever some are named); the names of <see cref="DetectorPlugins"/> are accepted too. Names are compared ignoring letter case.
     ///     The default (an empty list) runs the standard detectors whose evidence exists and every detector of
     ///     <see cref="DetectorPlugins"/>: the restore graph when an assets file is bound, the <c>packages-config</c>
     ///     detector when a file is named, else for a package the <c>nuspec</c> detector, and for a dependency that carries an SBOM, its merge. A list names exactly the detectors that run: leave <c>project-assets</c> out and the restore graph is
@@ -289,6 +290,35 @@ public sealed class SbomGenerationOptions
     ///     D6).
     /// </summary>
     public SbomDecoration? Decoration { get; init; }
+
+    /// <summary>
+    ///     Gets more decorations that are applied, in this order, after <see cref="Decoration"/>; the default is none. A
+    ///     shared decoration (the build tools of a toolchain, for example) and the decoration of a product can be
+    ///     combined this way. The local <c>id</c> of an added component must be unique across all the decorations
+    ///     (SBM4006 otherwise); a relationship refers to a component of another decoration by its <c>purl:</c>, because
+    ///     an <c>id</c> is local to its file. An override of a later decoration sees the components that an earlier one
+    ///     added.
+    /// </summary>
+    public IReadOnlyList<SbomDecoration> Decorations { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the SBOMs of other tools that are named as evidence, each with the role of its root (decision D38): the
+    ///     vendored code that a library contains, the SBOM of the subject that another generator wrote, or a dependency
+    ///     or tool of the subject; the default is none. They are read by the <c>input-sbom</c> detector for a package, a
+    ///     folder and an installer alike, and merged by the rules of embedded SBOMs. A file that is named but cannot be
+    ///     used is the error SBM3041. See <see cref="SbomInputSbom"/> for the roles.
+    /// </summary>
+    public IReadOnlyList<SbomInputSbom> InputSboms { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the decorations of the run in the order in which they are applied: <see cref="Decoration"/> first, then
+    ///     <see cref="Decorations"/>.
+    /// </summary>
+    internal IReadOnlyList<SbomDecoration> AllDecorations =>
+    [
+        .. Decoration == null ? [] : new[] { Decoration },
+        .. (Decorations ?? []).Where(d => d != null),
+    ];
 
     /// <summary>
     ///     Gets the names of the conformance profiles that are evaluated on the generated SBOM, whose failed rules are

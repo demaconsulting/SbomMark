@@ -6,7 +6,7 @@ package SbomMarkCore_EmbeddedSbomMerger {
     private import SbomMarkCore_SbomModel::*;
 
     part def EmbeddedSbomMerger {
-        doc /* Merges the components and relationships of an SBOM that a dependency carries into the model of the run, beneath the dependency (decision D32): runtime components only, declared licenses and never concluded ones, the evidence of the build wins and a difference is reported, components are unified by canonical package URL, and each contributed component records the detector and the source SBOM. */
+        doc /* Merges the components and relationships of an SBOM that a dependency carries into the model of the run, beneath the dependency (decision D32): runtime components only, declared licenses and never concluded ones, the evidence of the build wins and a difference is reported, components are unified by canonical package URL, and each contributed component records the detector and the source SBOM. The same merge, with its settings, serves the SBOMs that the caller names (decision D43). */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/EmbeddedSbomMerger.cs");

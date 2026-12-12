@@ -91,6 +91,15 @@ decoration file and each variable map to `--conformance`, `--decoration` and `--
 is dropped. This scenario is tested by
 `SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions`.
 
+**SbomMarkWriteSettings_BuildArguments_SeveralDecorationAndVariableFiles_RepeatedInOrder**: A list of two decoration
+files and a list of variable files with an empty entry become one `--decoration` and one `--variable-file` per file, in
+order, before the `--variable` options. This scenario is tested by
+`SbomMarkWriteSettings_BuildArguments_SeveralDecorationAndVariableFiles_RepeatedInOrder`.
+
+**SbomMarkWriteSettings_BuildArguments_InputSbomItems_MapToInputSbomOption**: Each `SbomMarkInputSbom` item becomes
+`--input-sbom` with its full path and the `;role=` and `;scope=` parts that its metadata sets. This scenario is tested
+by `SbomMarkWriteSettings_BuildArguments_InputSbomItems_MapToInputSbomOption`.
+
 **SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments**: Without settings there are no arguments. This scenario
 is tested by `SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments`.
 

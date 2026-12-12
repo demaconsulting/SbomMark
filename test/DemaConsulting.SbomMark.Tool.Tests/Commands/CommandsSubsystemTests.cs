@@ -554,4 +554,31 @@ public class CommandsSubsystemTests
         Assert.Equal(1, option.ExitCode);
         Assert.Contains("Unsupported argument '--nupkg'", option.Error, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test that generate with --input-sbom, two --decoration files and --variable-file describes a folder with the
+    ///     vendored code and the toolchain whose versions come from the capture, and prints no error.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_InputSbomAndSharedToolchain_WritesMergedSboms()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var publish = GenerateCommandFolderTests.PublishFolder(folder);
+        var (sbom, toolchain, capture) = GenerateCommandInputSbomTests.WriteFiles(folder);
+        var output = folder.Combine("sbom");
+
+        // Act
+        var exitCode = InProcessTool.Run(
+            out var stdout,
+            out var stderr,
+            GenerateCommandFolderTests.FolderArguments(publish, "--output", output, "--input-sbom", sbom, "--decoration", toolchain, "--variable-file", capture));
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("error", stdout + stderr, StringComparison.Ordinal);
+        var components = SbomDocument.Load(Path.Join(output, "MyApp.1.2.3.spdx.json")).Components;
+        Assert.Contains(components, c => c.Name == "Vendored RTOS");
+        Assert.Contains(components, c => c.Name == "Example ARM Compiler" && c.Version == "9.60.2");
+    }
 }

@@ -75,6 +75,9 @@ namespace DemaConsulting.SbomMark;
 ///         <c>sha512</c> (128). Hashes can only be given here, not in an override.</description></item>
 ///         <item><description><c>dependencies-complete</c>: <c>true</c> when the component's own dependencies are all
 ///         listed, <c>false</c> when they are not.</description></item>
+///         <item><description><c>linkage</c>: how the component is linked into the subject: <c>static</c>,
+///         <c>dynamic</c> or <c>embedded-source</c>, recorded with the basis <c>declared</c> (decision D36), or
+///         <c>none</c>, which records no linkage.</description></item>
 ///         <item><description><c>files</c>: a list of globs that select payload files of the document by their
 ///         relative path with <c>/</c> separators (<c>*</c> and <c>?</c> stay inside a folder, <c>**</c> crosses
 ///         folders, matching is case-sensitive). The selected files move from the subject to this component; a glob
@@ -99,6 +102,10 @@ namespace DemaConsulting.SbomMark;
 ///         license and records the provenance <c>decoration</c>. A <c>LicenseRef-</c> identifier needs a text that the
 ///         document or a component of this file already supplies (SBM4009 otherwise).</description></item>
 ///         <item><description><c>dependencies-complete</c>: <c>true</c> or <c>false</c>.</description></item>
+///         <item><description><c>linkage</c>: <c>static</c>, <c>dynamic</c> or <c>embedded-source</c> sets how the
+///         component is linked, with the basis <c>declared</c>, and wins over what generation inferred; <c>none</c>
+///         removes the linkage that was inferred (a static library that the project does not link, for
+///         example).</description></item>
 ///         <item><description><c>scope</c>: <c>runtime</c>, <c>development</c> or <c>build</c>; reclassifies every
 ///         dependency edge that points at the component, or adds an edge from the subject when there is
 ///         none.</description></item>
@@ -252,6 +259,31 @@ public sealed class SbomDecoration
         }
 
         return Parse(File.ReadAllText(path), path, variables);
+    }
+
+    /// <summary>
+    ///     Reads the values of decoration variables from a JSON file: a flat object of names to strings, or a VersionMark
+    ///     capture.
+    /// </summary>
+    /// <remarks>
+    ///     A capture is the file that <c>versionmark --capture</c> writes, <c>{"JobId": "...", "Versions": {"iar":
+    ///     "9.60.2", "nuget": "7.3.1"}}</c>: the members of <c>Versions</c> are the variables, so that a version is
+    ///     captured from the build and never typed. Any other object is a flat map of names to strings. A name has letters,
+    ///     digits, <c>.</c>, <c>_</c> and <c>-</c>; every value is a string. Pass the result to
+    ///     <see cref="Load(string, IReadOnlyDictionary{string, string})"/>; merge several files by hand (a later file
+    ///     wins) and let a value that the caller gives explicitly win over all of them.
+    /// </remarks>
+    /// <param name="path">The path of the JSON file.</param>
+    /// <returns>The variables by name.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM4010 when the file is missing, larger than 1 MiB, not valid JSON, not one of the two shapes, or
+    ///     has an invalid name or a value that is not a string.
+    /// </exception>
+    public static IReadOnlyDictionary<string, string> LoadVariables(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return VariableFileReader.Read(path);
     }
 
     /// <summary>

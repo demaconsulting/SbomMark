@@ -325,7 +325,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     /// <param name="label">The package and path of the SBOM.</param>
     /// <param name="readerDiagnostics">The diagnostics of the reader.</param>
     /// <param name="model">The model of the SBOM.</param>
-    private static void ReportReading(DetectionState state, string label, DiagnosticList readerDiagnostics, SbomModel model)
+    internal static void ReportReading(DetectionState state, string label, DiagnosticList readerDiagnostics, SbomModel model)
     {
         foreach (var finding in readerDiagnostics.ToList())
         {

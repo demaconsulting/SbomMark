@@ -294,3 +294,10 @@ heading by default, a `MIT` group with `SbomMarkReportGrouping=license` and supp
 **SbomMarkMsbuild_Pack_ReportThirdPartyOnly_LeavesFirstPartyOut**: The first-party library is a row of the default
 report and not of the report with `SbomMarkReportThirdPartyOnly=true`, while a third-party package stays. This scenario
 is tested by `SbomMarkMsbuild_Pack_ReportThirdPartyOnly_LeavesFirstPartyOut`.
+
+**SbomMarkMsbuild_Pack_SeveralDecorationFilesAndVariableFile_Combined**: `SbomMarkDecorationFile` lists two files and
+`SbomMarkVariableFile` a VersionMark capture; the embedded SBOM holds the component of each file with the versions of
+the capture. This scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_InputSbomItem_MergesVendoredCode**: A `SbomMarkInputSbom` item with the role `contained` merges
+the vendored component into the embedded SBOM. This scenario is tested by the test of the same name.

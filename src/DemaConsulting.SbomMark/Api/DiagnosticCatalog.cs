@@ -108,8 +108,8 @@ internal static class DiagnosticCatalog
             ["SBM3029"] = (SbomSeverity.Warning, "An SBOM that a dependency package carries is not valid or too large and was not merged"),
             ["SBM3030"] = (SbomSeverity.Warning, "An SBOM that a dependency package carries does not describe that package and was not merged"),
             ["SBM3031"] = (SbomSeverity.Info, "Build-only components of the SBOMs that dependency packages carry were left out"),
-            ["SBM3032"] = (SbomSeverity.Warning, "Reading an SBOM that a dependency package carries reported a problem with its data"),
-            ["SBM3033"] = (SbomSeverity.Info, "Reading an SBOM that a dependency package carries reported information, or data that the model has no place for was not merged"),
+            ["SBM3032"] = (SbomSeverity.Warning, "Reading an SBOM that a dependency package carries, or an input SBOM, reported a problem with its data"),
+            ["SBM3033"] = (SbomSeverity.Info, "Reading an SBOM that a dependency package carries, or an input SBOM, reported information, or data that the model has no place for was not merged"),
             ["SBM3034"] = (SbomSeverity.Info, "A standard detector was skipped because the evidence that it reads was not supplied"),
             ["SBM3035"] = (SbomSeverity.Info, "The dependencies of the package come from its nuspec alone, so their completeness is unknown"),
             ["SBM3036"] = (SbomSeverity.Warning, "A packages.config file or the folder of its packages could not be used completely"),
@@ -117,6 +117,8 @@ internal static class DiagnosticCatalog
             ["SBM3038"] = (SbomSeverity.Info, "No dependency group of a nuspec matches the target framework of its packages.config entry; the groups were combined"),
             ["SBM3039"] = (SbomSeverity.Info, "How packages are linked was inferred from their content or payload, not declared"),
             ["SBM3040"] = (SbomSeverity.Info, "The folder of the packages of a packages.config file that was read"),
+            ["SBM3041"] = (SbomSeverity.Error, "An input SBOM or its role is not valid, or the file could not be read"),
+            ["SBM3042"] = (SbomSeverity.Info, "An input SBOM was merged: its root, its role and the components that it added"),
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
             ["SBM4002"] = (SbomSeverity.Error, "The decoration schema version is not supported"),
@@ -127,6 +129,7 @@ internal static class DiagnosticCatalog
             ["SBM4007"] = (SbomSeverity.Warning, "A decoration override matched no component"),
             ["SBM4008"] = (SbomSeverity.Warning, "A decoration file pattern matched no file"),
             ["SBM4009"] = (SbomSeverity.Error, "A decoration value is invalid"),
+            ["SBM4010"] = (SbomSeverity.Error, "A variable file is missing or not valid"),
             // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy (73xx).
             // Every rule finding is a warning; the license policy findings that a policy forbids are errors.
             ["SBM7001"] = (SbomSeverity.Warning, "Components have no supplier"),

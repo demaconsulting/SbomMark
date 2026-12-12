@@ -155,6 +155,9 @@ internal sealed class GenerationEngine
 
         // The components of the plugins join the model; the components of the standard detectors win (decision D31)
         _stage.CombinePlugins(state);
+
+        // An input SBOM that cannot be used is an error, not a fallback: the caller named it as evidence
+        ThrowIfErrors();
         _model.ArtifactType = ArtifactType.Nupkg;
         _model.NamespaceBase = Clean(_options.NamespaceBase);
         _model.RandomIdentity = _options.RandomIdentity;

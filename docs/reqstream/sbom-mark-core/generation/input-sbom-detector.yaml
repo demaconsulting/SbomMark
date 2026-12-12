@@ -1,0 +1,78 @@
+---
+# Software Unit Requirements for the InputSbomDetector Unit
+#
+# The InputSbomDetector class is the standard detector input-sbom (decisions D38 and D43): it reads the SBOMs that the
+# caller names, each with the role of its root, and merges them into the model of the run, for a package, a folder and
+# an installer. The tests use synthetic SBOMs with invented names (a vendor bundle with an RTOS and a TCP/IP stack and a
+# flasher that is a build tool of the bundle).
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: InputSbomDetector Unit Requirements
+            requirements:
+              - id: SbomMarkCore-InputSbomDetector-Roles
+                title: >-
+                  The InputSbomDetector unit shall merge a named SBOM according to the role of its root: contained
+                  (the default) as a component that the subject contains with its tree, subject onto the subject, and
+                  depends-on and build-tool as a dependency of the subject with the scope of the role (build by
+                  default for a build tool) that the scope of the entry overrides, the dependency edges inside a
+                  dependency role taking that scope, ignoring the letter case of role and scope.
+                justification: |
+                  The merge needs to know what the root of the document is, because the document does not say it
+                  (decisions D38 and D43).
+                tests:
+                  - InputSbomDetector_ContainedRole_AddsRootAndTreeBeneathSubject
+                  - InputSbomDetector_SubjectRole_AddsTreeUnderSubject
+                  - InputSbomDetector_DependencyRoles_AddDependencyWithScope
+                  - InputSbomDetector_ParseRole_AppliesDefaultsAndIgnoresCase
+
+              - id: SbomMarkCore-InputSbomDetector-Linkage
+                title: >-
+                  The InputSbomDetector unit shall record a root with the role static-link or dynamic-link as a runtime
+                  dependency of the subject with the linkage static or dynamic and the basis declared, written as
+                  STATIC_LINK or DYNAMIC_LINK in SPDX.
+                justification: |
+                  A person who names a library as linked knows the build, and a declared basis stays visible
+                  (decisions D36 and D43).
+                tests:
+                  - InputSbomDetector_LinkRoles_RecordDeclaredLinkage
+
+              - id: SbomMarkCore-InputSbomDetector-Merge
+                title: >-
+                  The InputSbomDetector unit shall merge a named SBOM by the rules of embedded SBOMs without the root
+                  check: unify components by package URL, keep the data that the run already has and report a
+                  different value, copy declared licenses and never concluded ones, leave out build-only components
+                  and count them, record the detector input-sbom and the file name as the source, and report what was
+                  merged (SBM3042).
+                justification: |
+                  A named SBOM is a claim that must not override what the build proved (decisions D20, D32 and D43).
+                tests:
+                  - InputSbomDetector_ContainedRole_AddsRootAndTreeBeneathSubject
+                  - InputSbomDetector_ContainedRole_BothFormatsWriteTheTreeDeterministically
+                  - InputSbomDetector_KnownRoot_KeepsEvidenceAndRecordsConflict
+
+              - id: SbomMarkCore-InputSbomDetector-Trust
+                title: >-
+                  The InputSbomDetector unit shall read only a file that is named, with a size limit of 16 MiB and
+                  without following any reference of the document, and shall report as SBM3041, all together, a file
+                  that is missing, too large or not a supported SBOM, an SBOM that describes no component or several,
+                  a root that is the subject under another role than subject, and a role or scope that is not allowed.
+                justification: |
+                  A named file is evidence: a release must not silently lack the code that the caller declared
+                  (decisions D12 and D43).
+                tests:
+                  - InputSbomDetector_UnusableEntries_AreErrorsAndAllReported
+                  - InputSbomDetector_InvalidRoleOrScope_IsSbm3041
+                  - InputSbomDetector_RootIsSubject_NeedsSubjectRole
+                  - InputSbomDetector_FileAtTheLimit_MergedAndOneByteMoreRefused
+
+              - id: SbomMarkCore-InputSbomDetector-AllSubjects
+                title: >-
+                  The InputSbomDetector unit shall merge the SBOMs that are named for a package and for a folder alike.
+                justification: |
+                  The evidence is independent of the kind of the subject (decision D33).
+                tests:
+                  - InputSbomDetector_Folder_MergesTheSbom

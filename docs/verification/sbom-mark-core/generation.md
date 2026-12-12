@@ -234,3 +234,8 @@ content-only package with flash images and scripts, a `packages.config` with fou
 platform packages with static libraries and a `native0.0` group on their headers packages, one platform SBOM with a
 vendored tree) gets a full SBOM in both layouts of the packages folder, with the same graph; SPDX writes `STATIC_LINK`.
 These scenarios are tested by the tests of the same names (see *PackagesConfigDetector Verification*).
+
+**GenerationSubsystem_Generate_InputSbom_VendoredCodeInPackageAndFolder**: The SBOM of a vendor bundle that is named
+with the default role is merged for a package and for a folder: the root is contained in the subject with its RTOS and
+TCP/IP stack, each component records the file as its source, and the flasher that is a build tool of the bundle is left
+out. This scenario is tested by the test of the same name (see *InputSbomDetector Verification*).

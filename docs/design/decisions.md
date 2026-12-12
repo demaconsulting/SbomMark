@@ -1185,6 +1185,9 @@ after final signing.
 - **PR 14b implementation note**: the property, the basis, the inference and the SPDX link types are implemented; the
   decoration key `linkage` (and so the basis `declared`) arrives with PR 14c. The inference is `DependencyClassifier`
   and the information is SBM3039. D42 states exactly what is inferred.
+- **PR 14c implementation note**: the decoration key `linkage` (`static`, `dynamic`, `embedded-source`, `none`) on
+  components and overrides, and the link roles of D38, record the basis `declared`; D43 says that a declaration outranks
+  every inference.
 
 ### D37. Build tools are declared, never probed
 
@@ -1201,6 +1204,10 @@ after final signing.
   tools from the SBOM generator, needs a hand-kept catalog and breaks reproducibility offline. Taking the tools from
   the SBOMs of dependencies: rejected by D32.
 - **Consequences**: Shared toolchain files are samples in the user guide, copied by the repositories.
+- **PR 14c implementation note**: `--decoration`, `--variable-file` and the MSBuild properties `SbomMarkDecorationFile`
+  and `SbomMarkVariableFile` (lists) are implemented; the library reads a variable file with
+  `SbomDecoration.LoadVariables` and applies several decorations with `SbomGenerationOptions.Decorations`. D43 states
+  the rules that this decision leaves open.
 
 ### D38. Bring your own SBOM with a role
 
@@ -1219,6 +1226,10 @@ after final signing.
   has an SBOM and drifts.
 - **Consequences**: A wrong role gives a wrong edge, so the diagnostics name the file and the root and the user guide
   shows an example per role.
+- **PR 14c implementation note**: the detector `input-sbom`, all six roles (`contained`, `subject`, `depends-on`,
+  `static-link`, `dynamic-link`, `build-tool`), the scope, `SbomGenerationOptions.InputSboms` with `SbomInputSbom`, the
+  CLI option `--input-sbom` and the MSBuild item `SbomMarkInputSbom` (metadata `Role` and `Scope`) are implemented.
+  D43 states the rules that this decision leaves open.
 
 ### D39. Small fixes that unblock native packages
 
@@ -1311,6 +1322,59 @@ after final signing.
      says that it ships; an id that is listed with two versions keeps the first (SBM3036).
 - **Consequences**: Each rule is covered by a test and is cheap to change; a wrong inference is visible in the basis
   and in SBM3039.
+
+### D43. What PR 14c decides: roles, scopes, declared linkage and shared decoration
+
+- **Status**: **Accepted (orchestrator, owner-delegated)** (2026-12-11). Implemented by PR 14c.
+- **Problem**: D37 and D38 fix the vocabulary of input SBOMs, repeatable decoration and variable files, and leave the
+  rules of their corners open.
+- **Decision**:
+  1. **Roles and scopes.** The roles are `contained` (default), `subject`, `depends-on`, `static-link`, `dynamic-link`
+     and `build-tool`; role and scope ignore letter case. The scope (`runtime`, `development`, `build`) applies to the
+     dependency roles only: `depends-on` takes any scope (default `runtime`), `build-tool` takes `build` (default) or
+     `development`, the link roles take `runtime`. The roles `contained` and `subject` are not dependencies and take no
+     scope. A value that is not allowed is SBM3041.
+  2. **Where the root goes.** `contained`: the subject contains the root (a component with the identity of its package
+     URL, else `component:{name}@{version}`), which brings its tree; `subject`: the root is the subject, so its
+     components and edges are added under it, and its hashes and distribution are not copied into the subject; the
+     dependency roles: a dependency edge from the subject with the scope of the role. The link roles also set
+     `sbommark:linkage` (`static`, `dynamic`) and `sbommark:linkageBasis` `declared`. A root that is the subject under
+     another role is SBM3041 (the user means `subject`).
+  3. **Inside a dependency role** the dependency edges between the merged components take the scope of the role, so the
+     parts of a build tool do not look like shipped code; contains edges stay.
+  4. **A named SBOM is evidence, not a fallback.** An embedded SBOM that cannot be used falls back to the other
+     detectors with a warning (D32), because the package did not promise it. An input SBOM that is missing, larger than
+     16 MiB, not a supported SBOM, without exactly one root or with an invalid role is the error SBM3041 and generation
+     stops, because a release must not silently lack the code that the caller declared. All entries are checked before
+     the error is reported. SBM3042 (information) says what each merge added.
+  5. **Merge.** The rules are those of D32 (unification by package URL, own evidence wins and gaps are filled, declared
+     licenses come in and concluded ones do not, build-only parts stay out, `sbommark:conflict` and SBM3027 for a
+     different concrete value); the source that is recorded is the file name, without its folder, with the format and
+     the creation time. The detector runs after `embedded-sbom`. It is a standard detector: it runs when SBOMs are
+     named, a `Detectors` list that leaves it out gives SBM3028 for the SBOMs that it does not read, and naming it
+     without an SBOM is SBM3028.
+  6. **A declaration outranks every inference.** A decoration `linkage` and a link role replace what generation
+     inferred, also a linkage with the basis `payload` (D36 lists the payload above a declaration; the decision here is
+     that a person who states the linkage knows the build, and the basis `declared` stays visible). `none` removes the
+     linkage and its basis. The decoration runs after generation, so it sees the components of input SBOMs.
+  7. **Several decorations.** The files apply in order; `SbomGenerationOptions.Decoration` first, then `Decorations`. A
+     component `id` is one namespace across the files (SBM4006 names both files, also for a file that is named twice);
+     a relationship refers to a component of another file by its `purl:`, because an `id` is local to its file; an
+     override of a later file sees the components that an earlier file added. Every file gets the same variables.
+  8. **Variable files.** A flat JSON object of names to strings, or a VersionMark capture
+     (`{"JobId": "...", "Versions": {...}}`: the members of `Versions` are the variables and `JobId` is ignored; an
+     object with a member `Versions` that is a string is flat). Names have letters, digits, `.`, `_` and `-`; every
+     value is a string; a file larger than 1 MiB, invalid JSON, a repeated name or another shape is SBM4010. Several
+     files merge with the later one winning, and `--variable` wins over every file. A variable option without
+     `--decoration` is an error. The tool never runs a tool to find a version.
+  9. **API.** `SbomInputSbom` (`Path`, `Role`, `Scope` as strings, like the other options),
+     `SbomGenerationOptions.InputSboms` and `Decorations`, and `SbomDecoration.LoadVariables`.
+- **Alternatives considered**: Warning and fallback for an unusable input SBOM, as for embedded ones (rejected, see 4);
+  roles as an enumeration in the API (rejected: the options are data, like the subject kind); a variable file that
+  accepts numbers and booleans (rejected: decoration scalars are strings, D3); a scope on every role (rejected: a scope
+  on a part that the subject contains has no edge to carry it).
+- **Consequences**: A wrong role gives a wrong edge, as D38 says; the messages name the file and the root. The shared
+  toolchain files live in the repositories and the user guide shows samples.
 
 ## Review Disposition
 

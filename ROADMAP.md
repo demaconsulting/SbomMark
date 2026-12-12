@@ -243,10 +243,14 @@ with the pilots and the beta unless the owner moves them. The order below is the
 
 ### PR 14c: Vendored code and toolchains are declared once, not typed
 
-- `--input-sbom` with the roles `contained`, `subject` and `depends-on`, and the MSBuild item `SbomMarkInputSbom`
-  (decision D38).
-- A repeatable `--decoration` and `--variable-file`, and the decoration key `linkage` (decision D37); shared
-  decoration samples in the user guide.
+- `--input-sbom` with the roles `contained`, `subject`, `depends-on`, `static-link`, `dynamic-link` and `build-tool`,
+  and the MSBuild item `SbomMarkInputSbom` (decisions D38 and D43).
+- A repeatable `--decoration` and `--variable-file` (a flat JSON object or a VersionMark capture), and the decoration
+  key `linkage` with the basis `declared` (decisions D36, D37 and D43); shared toolchain decoration samples and the
+  examples for vendored code and a repackaged tool in the user guide.
+- Delivered: the detector `input-sbom`, `SbomGenerationOptions.InputSboms` (`SbomInputSbom`) and `Decorations`,
+  `SbomDecoration.LoadVariables`, the MSBuild properties `SbomMarkDecorationFile` (a list), `SbomMarkVariableFile` and
+  the item `SbomMarkInputSbom`, and the codes SBM3041, SBM3042 and SBM4010.
 
 ### PR 14d: A vcxproj build produces its SBOM
 

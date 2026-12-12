@@ -332,7 +332,7 @@ internal static class DecorationFileReader
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>True when valid.</returns>
-    private static bool IsVariableName(string name) =>
+    internal static bool IsVariableName(string name) =>
         name.Length > 0 && name.All(c => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '.' or '_' or '-');
 
     /// <summary>

@@ -11,15 +11,17 @@ file, line and column. The public entry points `SbomDecoration.Load` and `SbomDe
 to it and wrap the result in an `SbomDecoration`.
 
 The unit is the static class `DecorationFileReader` (reading and variable substitution) with two helpers in the same
-folder: `DecorationValidator` (schema v1 validation) and the tree node types in `YamlNodes.cs`. It is stateless and
+folder: `DecorationValidator` (schema v1 validation) and the tree node types in `YamlNodes.cs`; `VariableFileReader`
+(the JSON file of variables, decisions D37 and D43) is a further helper. It is stateless and
 thread-safe, and it is the only code of the library, with the later license policy reader of the Conformance
 subsystem, that references YamlDotNet.
 
 #### Data Model
 
-**DecorationData**: the result — the schema version (1) and the lists of `DecoratedComponent`, `DecorationOverride`
-and `DecorationRelationship` entries, all in file order with variables substituted and values validated (licenses
-parsed, purls canonical, hashes valid hexadecimal, kinds and scopes resolved).
+**DecorationData**: the result — the schema version (1) and the lists of `DecoratedComponent`, `DecorationOverride` and
+`DecorationRelationship` entries, all in file order with variables substituted and values validated (licenses parsed,
+purls canonical, hashes valid hexadecimal, kinds and scopes resolved, and the key `linkage` checked: `static`,
+`dynamic`, `embedded-source` or `none`, on a component or an override, else SBM4009).
 
 **YamlNode**: the reader's own tree — `YamlScalarNode` (text and whether it was plain), `YamlMappingNode` (unique-key
 entries in file order) and `YamlSequenceNode` — each with its line and column.
@@ -28,6 +30,17 @@ entries in file order) and `YamlSequenceNode` — each with its line and column.
 one `SbomException`.
 
 #### Key Methods
+
+**VariableFileReader.Read**: Reads the variables of a JSON file for `SbomDecoration.LoadVariables`.
+
+- *Parameters*: `string path`.
+- *Returns*: the variables by name, in ordinal order.
+- *Postconditions*: A flat object of names to strings is read as it is; an object with a member `Versions` whose value
+  is an object (the capture that `versionmark --capture` writes, `{"JobId": "...", "Versions": {...}}`) contributes the
+  members of `Versions`, and every other member (the `JobId`) is ignored. Every name has letters, digits, `.`, `_` and
+  `-` and every value is a string; anything else, a repeated name, a file that is missing or larger than 1 MiB and
+  invalid JSON are SBM4010 with the file and the reason. Nothing is resolved from the network and no value is
+  interpreted.
 
 **Read**: Reads and validates decoration text.
 

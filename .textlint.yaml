@@ -50,7 +50,9 @@ words:
   - contoso
   - cyclonedx
   - defaultv
+  - armcc
   - folderless
+  - rtos
   - srec
   - versionless
   - dogfood

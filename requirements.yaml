@@ -50,6 +50,7 @@ includes:
   - docs/reqstream/sbom-mark-core/generation/detector-combiner.yaml
   - docs/reqstream/sbom-mark-core/generation/embedded-sbom-detector.yaml
   - docs/reqstream/sbom-mark-core/generation/embedded-sbom-merger.yaml
+  - docs/reqstream/sbom-mark-core/generation/input-sbom-detector.yaml
   - docs/reqstream/sbom-mark-core/generation/nuspec-detector.yaml
   - docs/reqstream/sbom-mark-core/generation/packages-config-detector.yaml
   - docs/reqstream/sbom-mark-core/generation/dependency-graph-stage.yaml

@@ -85,3 +85,14 @@ sections:
                   - DetectorSelection_Select_NamedDetectorThatCannotApply_IgnoredWithSbm3028
                   - GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028
                   - PackagesConfigDetector_NoFileNamed_DoesNotRunAndNamedIsIgnored
+
+              - id: SbomMarkCore-DetectorSelection-InputSbom
+                title: >-
+                  The DetectorSelection class shall run the input-sbom detector by default exactly when input SBOMs are
+                  named, ignore it with SBM3028 when it is named without an input SBOM, and warn with SBM3028 when a
+                  list of detectors leaves it out while input SBOMs are named.
+                justification: |
+                  A file that the caller named must not vanish silently, and a detector without evidence is a
+                  mistake that must be visible (decisions D41 and D43).
+                tests:
+                  - InputSbomDetector_Selection_RunsByDefaultAndWarnsWhenListedInconsistently

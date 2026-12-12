@@ -32,7 +32,11 @@ colliding with it.
 - *Preconditions*: `model` and `data` are not null.
 - *Postconditions*: On return the model holds the decoration. On an `SbomException` it is unchanged.
 
-Phase 1 plans and checks without touching the model:
+**ApplyAll**: Applies several decorations in order (decision D43): a local component id that two decorations declare is
+SBM4006 (naming both sources, also for a file that is named twice) and nothing is applied; otherwise each decoration is
+applied with `Apply`, so a later one sees what an earlier one added, and the warnings are the union.
+
+Phase 1 of `Apply` plans and checks without touching the model:
 
 - SBM4006 for a component whose key or purl is that of an existing component or file (unless the existing component
   carries the marker of the same local id), and for two components of the file with the same identity.
@@ -56,7 +60,9 @@ Phase 2 applies the operations in order:
    sets the supplier (or `unknown`, which clears it), manufacturer, declared license, concluded license (provenance
    `decoration`) and completeness of every component it matches. A `scope` reclassifies the depends-on edges that
    point at the component, so a build-only source generator becomes shipped; a component that nothing depends on gets
-   an edge from the subject. An override that matches nothing is SBM4007 (aggregated).
+   an edge from the subject. A `linkage` sets `sbommark:linkage` with the basis `declared` and replaces what generation
+   inferred, and `none` removes the linkage and its basis (decision D43); a component that a decoration adds can state
+   its linkage the same way. An override that matches nothing is SBM4007 (aggregated).
 4. **Relationships**: `subject`, a component id or a purl reference resolve to model keys; an edge is added unless the
    same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge.
 

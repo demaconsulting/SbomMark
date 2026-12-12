@@ -175,6 +175,11 @@ internal sealed class DecoratedComponent
     public bool? DependenciesComplete { get; set; }
 
     /// <summary>
+    ///     Gets or sets the declared linkage (<c>static</c>, <c>dynamic</c>, <c>embedded-source</c> or <c>none</c>), or null.
+    /// </summary>
+    public string? Linkage { get; set; }
+
+    /// <summary>
     ///     Gets the payload path globs of the files that the component contains.
     /// </summary>
     public List<string> Files { get; } = [];
@@ -229,6 +234,12 @@ internal sealed class DecorationOverride
     ///     Gets or sets the new dependency scope (reclassification), or null.
     /// </summary>
     public DependencyScope? Scope { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the declared linkage (<c>static</c>, <c>dynamic</c>, <c>embedded-source</c> or <c>none</c>, which
+    ///     removes a linkage), or null.
+    /// </summary>
+    public string? Linkage { get; set; }
 
     /// <summary>
     ///     Describes the match, for messages.

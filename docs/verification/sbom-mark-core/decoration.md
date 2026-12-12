@@ -116,3 +116,8 @@ stays out and is the only package named in SBM3013, and no SBM4007 is reported. 
 out, a relationship to the source-link package by `purl:` keeps it, while a supplier override by the name pattern
 `Sonar*` keeps nothing and gives SBM4007. This scenario is tested by
 `DecorationGeneration_BuildDependenciesOff_RelationshipKeepsPackageNamePatternDoesNot`.
+
+**DecorationSubsystem_Generate_SharedToolchainAndProductFiles_Combined**: A shared toolchain file (a compiler whose
+version is a variable, with a declared static linkage) and a product file (the supplier of the compiler, no linkage for
+it, a declared dynamic linkage for a package) are applied in one generation of a folder; the version comes from a
+VersionMark capture that `SbomDecoration.LoadVariables` read. This scenario is tested by the test of the same name.

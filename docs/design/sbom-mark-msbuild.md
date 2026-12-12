@@ -231,8 +231,19 @@ the nuspec of the consumer.
   separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` (decision D22). Each failed rule is
   one MSBuild warning with its `SBM7xxx` code, which does not fail the build unless the project treats warnings as
   errors. An unknown profile name fails the pack with SBM7306.
-- `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6). It is an input of
-  the incremental build, and an invalid file fails the pack with its `SBM40xx` code.
+- `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6), or a list of files
+  separated by semicolons that are applied in order, so that a shared toolchain file and a product file combine
+  (decision D37). Every file is an input of the incremental build, and an invalid file, or a component id that two files
+  declare (SBM4006), fails the pack with its `SBM40xx` code.
+- `SbomMarkVariableFile`: none; a JSON file, or a list separated by semicolons, relative to the project folder, that
+  gives the `${name}` variables: a flat object of names to strings or a VersionMark capture (its `Versions` map), so
+  that the versions of the tools come from the build. A later file wins, and the `SbomMarkDecorationVariables` and the
+  items win over the files (decision D37). A file is an input of the incremental build.
+- `@(SbomMarkInputSbom)`: none; items that name SBOMs of other tools to merge as evidence (decisions D38 and D43).
+  `Include` is the file, relative to the project folder; the `Role` metadata is the role of its root (`contained` by
+  default, `subject`, `depends-on`, `static-link`, `dynamic-link` or `build-tool`) and the `Scope` metadata the
+  dependency scope of a dependency role. A file is an input of the incremental build, and one that cannot be used fails
+  the pack with SBM3041.
 - `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
   by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
   metadata the value), which is the form for a value that contains a semicolon.

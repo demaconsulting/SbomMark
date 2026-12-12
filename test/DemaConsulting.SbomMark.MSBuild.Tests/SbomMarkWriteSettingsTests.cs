@@ -55,6 +55,65 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that several decoration files and several variable files map to repeated options in their order, and
+    ///     that the variable files come before the single variables (decision D37).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_SeveralDecorationAndVariableFiles_RepeatedInOrder()
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings
+        {
+            DecorationFile = "C:\\repo\\build-tools\\arm.yaml;C:\\repo\\product.yaml",
+            VariableFile = "C:\\repo\\versions.json;;C:\\repo\\more.json",
+            DecorationVariables = "channel=stable"
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert
+        Assert.Equal(
+            [
+                "--decoration", "C:\\repo\\build-tools\\arm.yaml",
+                "--decoration", "C:\\repo\\product.yaml",
+                "--variable-file", "C:\\repo\\versions.json",
+                "--variable-file", "C:\\repo\\more.json",
+                "--variable", "channel=stable"
+            ],
+            arguments);
+    }
+
+    /// <summary>
+    ///     Proves that the <c>SbomMarkInputSbom</c> items map to <c>--input-sbom</c> with the full path and the role and
+    ///     scope metadata that are set (decision D38).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_InputSbomItems_MapToInputSbomOption()
+    {
+        // Arrange: one item with a role and a scope, one with a role only, one with neither
+        var full = new Microsoft.Build.Utilities.TaskItem("tool.spdx.json");
+        full.SetMetadata("Role", "build-tool");
+        full.SetMetadata("Scope", "development");
+        var roleOnly = new Microsoft.Build.Utilities.TaskItem("vendor.spdx.json");
+        roleOnly.SetMetadata("Role", "contained");
+        var plain = new Microsoft.Build.Utilities.TaskItem("other.cdx.json");
+        var task = new SbomMarkWriteSettings { InputSboms = [full, roleOnly, plain] };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert
+        Assert.Equal(
+            [
+                "--input-sbom", Path.GetFullPath("tool.spdx.json") + ";role=build-tool;scope=development",
+                "--input-sbom", Path.GetFullPath("vendor.spdx.json") + ";role=contained",
+                "--input-sbom", Path.GetFullPath("other.cdx.json")
+            ],
+            arguments);
+    }
+
+    /// <summary>
     ///     Proves that a decoration variable item whose value contains semicolons is passed whole as one variable.
     /// </summary>
     [Fact]

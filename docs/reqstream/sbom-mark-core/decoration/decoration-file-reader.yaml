@@ -72,3 +72,32 @@ sections:
                   - DecorationFileReader_Read_InvalidYaml_Sbm4001WithPosition
                   - SbomDecoration_Load_MissingFile_ThrowsSbm4001
                   - SbomDecoration_Parse_NullArguments_Throw
+
+              - id: SbomMarkCore-DecorationFileReader-LinkageKey
+                title: >-
+                  The DecorationFileReader class shall accept the key linkage on a component and on an override with
+                  the values static, dynamic, embedded-source and none, and reject another value with SBM4009.
+                justification: |
+                  The linkage that a person declares must be one of the values that the SBOM can express
+                  (decision D36).
+                tests:
+                  - DecorationMultiAndLinkage_AddedComponentLinkage_RecordedAndValidated
+
+              - id: SbomMarkCore-DecorationFileReader-VariableFile
+                title: >-
+                  The DecorationFileReader class shall read the variables of a decoration from a JSON file that is a
+                  flat object of names to strings or a VersionMark capture (the members of its Versions object), accept
+                  the variable names of a decoration, and report a file that is missing, larger than 1 MiB, not valid
+                  JSON or of another shape, a name that is not valid, a repeated name and a value that is not a string
+                  as SBM4010.
+                justification: |
+                  The versions of the tools of a build come from a capture and are never typed
+                  (decisions D37 and D43).
+                tests:
+                  - VariableFileReader_FlatObject_ReadsStrings
+                  - VariableFileReader_VersionMarkCapture_ReadsVersionsMap
+                  - VariableFileReader_VersionsAsString_IsAFlatVariable
+                  - VariableFileReader_Invalid_IsSbm4010
+                  - VariableFileReader_MissingOrTooLarge_IsSbm4010
+                  - VariableFileReader_FileAtTheLimit_ReadAndOneByteMoreRefused
+                  - VariableFileReader_Variables_SubstituteIntoDecoration

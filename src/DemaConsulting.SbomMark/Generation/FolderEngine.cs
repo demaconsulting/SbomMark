@@ -180,6 +180,9 @@ internal sealed class FolderEngine
         _stage.Build(_subject, [], _owners, false);
         _stage.RunPostClassificationDetectors(detectors.OfType<IPostClassificationDetector>(), state);
         _stage.CombinePlugins(state);
+
+        // An input SBOM that cannot be used is an error, not a fallback: the caller named it as evidence
+        ThrowIfErrors();
         _model.ArtifactType = _options.InstallerEvidence == SbomInstallerEvidence.None ? ArtifactType.Folder : ArtifactType.Msi;
         _model.NamespaceBase = GenerationEngine.Clean(_options.NamespaceBase);
         _model.RandomIdentity = _options.RandomIdentity;

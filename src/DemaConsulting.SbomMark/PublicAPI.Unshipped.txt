@@ -216,3 +216,16 @@ DemaConsulting.SbomMark.SbomGenerationOptions.PackagesConfigs.get -> System.Coll
 DemaConsulting.SbomMark.SbomGenerationOptions.PackagesConfigs.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.PackagesDirectory.get -> string?
 DemaConsulting.SbomMark.SbomGenerationOptions.PackagesDirectory.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.Decorations.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDecoration!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.Decorations.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.InputSboms.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomInputSbom!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.InputSboms.init -> void
+DemaConsulting.SbomMark.SbomInputSbom
+DemaConsulting.SbomMark.SbomInputSbom.Path.get -> string!
+DemaConsulting.SbomMark.SbomInputSbom.Path.init -> void
+DemaConsulting.SbomMark.SbomInputSbom.Role.get -> string?
+DemaConsulting.SbomMark.SbomInputSbom.Role.init -> void
+DemaConsulting.SbomMark.SbomInputSbom.SbomInputSbom() -> void
+DemaConsulting.SbomMark.SbomInputSbom.Scope.get -> string?
+DemaConsulting.SbomMark.SbomInputSbom.Scope.init -> void
+static DemaConsulting.SbomMark.SbomDecoration.LoadVariables(string! path) -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!

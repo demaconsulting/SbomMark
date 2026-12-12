@@ -14,6 +14,10 @@ The subsystem holds two units, `DecorationFileReader` and `DecorationEngine`, wh
 with a strict v1 profile, identified by `schema: sbommark-decoration/1`. `Decoration` is one of the two subsystems that
 reference YamlDotNet (the other is *Conformance*, for the license policy file).
 
+**Implementation state (PR 14c)**: several decorations in one run, the variable file and the decoration key `linkage`
+(`static`, `dynamic`, `embedded-source` and `none` on components and overrides, with the basis `declared`; `none`
+removes an inferred linkage) are implemented (decisions D36, D37 and D43).
+
 **Implementation state (PR 7)**: the reader, the engine, `SbomDecoration`, `SbomDocument.Apply`,
 `SbomGenerationOptions.Decoration` and `sbommark generate --decoration` are implemented. The MSBuild decoration
 properties are added with the MSBuild integration (PR 6). Overrides and relationships reach the components that the
@@ -32,6 +36,17 @@ decoration can reclassify it.
   the file's own `variables` section. The result is an `SbomDecoration` with a `SchemaVersion` property.
 - *Constraints*: Reports SBM4001 to SBM4006 and SBM4009 with the file, line and column, all findings of one file in one
   `SbomException`. The schema version must be 1 (SBM4002).
+
+**SbomDecoration.LoadVariables**: Reads the values of the variables from a JSON file (decisions D37 and D43).
+
+- *Type*: In-process .NET static method of the public API (PR 14c).
+- *Role*: Provider.
+- *Contract*: Reads a flat JSON object of names to strings, or a VersionMark capture (`{"JobId": "...", "Versions":
+  {...}}`, whose `Versions` members are the variables), and returns the variables by name for
+  `Load(path, variables)`. Names have letters, digits, `.`, `_` and `-`; every value is a string.
+- *Constraints*: A file that is missing, larger than 1 MiB, not valid JSON or not of one of the two shapes, a name that
+  is not valid, a value that is not a string and a repeated name are SBM4010. The unit is `VariableFileReader`, a helper
+  of `DecorationFileReader` (see *DecorationFileReader Design*).
 
 **SbomDocument.Apply**: Applies a decoration to a document.
 
@@ -53,6 +68,16 @@ decoration can reclassify it.
   `IncludeBuildDependencies` is off (see *Semantics*).
 - *Constraints*: None beyond those of `Apply`; an error of the decoration fails the generation.
 
+**SbomGenerationOptions.Decorations**: Applies several decorations during generation (decisions D37 and D43).
+
+- *Type*: Public .NET options property (PR 14c).
+- *Role*: Provider.
+- *Contract*: `Decoration` is applied first, then each entry of `Decorations` in order, by `DecorationEngine.ApplyAll`.
+  The tool repeats `--decoration`, the MSBuild extension takes a list in `SbomMarkDecorationFile`, so that a shared file
+  of a toolchain and the file of a product combine. A component `id` is one namespace across the files: a duplicate is
+  SBM4006 and names both files. A relationship refers to a component of another file by its `purl:`; an override of a
+  later file sees the components that an earlier file added.
+
 **Decoration diagnostics**: The codes that the subsystem reports. The Api subsystem's Diagnostic Catalog holds the
 complete catalog.
 
@@ -66,6 +91,7 @@ complete catalog.
 - SBM4007: override that matches nothing (warning).
 - SBM4008: glob that matches nothing (warning).
 - SBM4009: invalid value, including an invalid purl (error).
+- SBM4010: a variable file is missing, too large, not valid JSON or not of one of its two shapes (error).
 
 ### Design
 

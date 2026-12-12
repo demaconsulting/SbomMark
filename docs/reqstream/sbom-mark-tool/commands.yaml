@@ -308,3 +308,15 @@ sections:
               - SbomMarkTool-ExtractCommand-Arguments
             tests:
               - CommandsSubsystem_Extract_SignedPackage_WritesSidecars
+
+          - id: SbomMarkTool-Commands-InputSbomAndToolchain
+            title: >-
+              The Commands subsystem shall let the generate command merge the SBOM of vendored code and apply shared
+              decoration files with the versions of a capture.
+            justification: |
+              Vendored code and the toolchain of a product line are declared once (decisions D37 and D38).
+            children:
+              - SbomMarkTool-GenerateCommand-InputSbom
+              - SbomMarkTool-GenerateCommand-SharedToolchain
+            tests:
+              - CommandsSubsystem_Generate_InputSbomAndSharedToolchain_WritesMergedSboms

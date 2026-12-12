@@ -96,9 +96,9 @@ internal sealed class DependencyGraphStage(
             new HashSet<string>(options.PublishedProjects, StringComparer.OrdinalIgnoreCase),
             options.IncludeBuildDependencies,
             diagnostics,
-            options.Decoration == null
+            options.AllDecorations.Count == 0
                 ? null
-                : node => DecorationEngine.Names(options.Decoration.Data, node.Id, node.Version),
+                : node => options.AllDecorations.Any(d => DecorationEngine.Names(d.Data, node.Id, node.Version)),
             access);
     }
 

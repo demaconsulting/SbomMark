@@ -303,3 +303,29 @@ sections:
                   - GenerateCommand_Run_MsiOptionMisuse_Rejected
                   - GenerateCommand_Run_MsiUnreadableWithoutFallback_Fails
                   - GenerateCommand_Run_MsiMissing_Fails
+
+              - id: SbomMarkTool-GenerateCommand-InputSbom
+                title: >-
+                  The GenerateCommand class shall pass each --input-sbom value (a file with optional role and scope
+                  parts) to the generator for a package, a folder and an installer, reject a value without a path, with
+                  another part or with a part twice, and report an error of the generator (SBM3041) with its code,
+                  exit code 1 and no file.
+                justification: |
+                  The command line is the only contract of a hand-packed package for its vendored code
+                  (decisions D38 and D43).
+                tests:
+                  - GenerateCommand_Run_InputSbomRoles_ReachTheGenerator
+                  - GenerateCommand_Run_InputOptionMisuse_Rejected
+
+              - id: SbomMarkTool-GenerateCommand-SharedToolchain
+                title: >-
+                  The GenerateCommand class shall apply several --decoration files in order with the variables of the
+                  --variable-file files, a later file winning and --variable winning over all, and report an invalid
+                  decoration or variable file, or a component id that two files declare, with its code, exit code 1 and
+                  no file.
+                justification: |
+                  A shared toolchain file and a product file combine, and the versions come from a capture
+                  (decisions D37 and D43).
+                tests:
+                  - GenerateCommand_Run_InputSbomAndSharedToolchain_WritesMergedSboms
+                  - GenerateCommand_Run_InvalidVariableFileAndDuplicateId_ReportCodes
