@@ -119,9 +119,9 @@ internal static class RuleText
         party != null && (!IsBlank(party.Email) || !IsBlank(party.Url));
 
     /// <summary>
-    ///     Checks whether a component is a tool of the build rather than a part of the delivered software: it is the
-    ///     target of depends-on relationships, all of them with the scope build or development, and nothing contains it
-    ///     (decision D48).
+    ///     Checks whether a component is a tool of the build rather than a part of the delivered software: it is not the
+    ///     subject, it is the target of depends-on relationships, all of them with the scope build or development, and
+    ///     nothing contains it (decision D48).
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="component">The component.</param>
@@ -129,7 +129,8 @@ internal static class RuleText
     public static bool IsBuildOnly(SbomModel model, Component component)
     {
         var incoming = model.Relationships.Where(r => r.To == component.Key && r.From != component.Key).ToList();
-        return incoming.Count > 0 &&
+        return !ReferenceEquals(component, model.Subject) &&
+               incoming.Count > 0 &&
                incoming.All(r => r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Build or DependencyScope.Development);
     }
 

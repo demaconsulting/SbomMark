@@ -40,3 +40,6 @@ depends on produces no finding. This scenario is tested by
 **NtiaProfile_BuildOnlyComponent_NoSupplierOrCompletenessRequired**: An analyzer without a supplier and with unknown
 dependencies that only a build-scope relationship reaches produces no finding, and the same component as a runtime
 dependency gives SBM7001 and SBM7008 (decision D48). This scenario is tested by the test of the same name.
+
+**NtiaProfile_SubjectWithBuildEdgeToIt_NotBuildOnly**: The subject is never build-only, even when a component depends on
+it with the scope build: without a supplier it still gets SBM7001. This scenario is tested by the test of the same name.

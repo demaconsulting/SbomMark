@@ -47,5 +47,7 @@ and a web feed with credentials: only the web feed is a `repository_url`, withou
 scenario is tested by the test of the same name.
 
 **DecorationGeneration_Generate_FilesAttributedByDecoration_NoSbm3016**: A binary that the `files` glob of a component
-or of an override matches is not reported, while a binary that no decoration names still is. This scenario is tested by
-the test of the same name.
+or of an override moves to a component is not reported, while a binary that no decoration names, or that only an
+override that matches no component names, still is. These scenarios are tested by
+`DecorationGeneration_Generate_FilesAttributedByDecoration_NoSbm3016` and
+`DecorationGeneration_Generate_OverrideMatchingNothing_StillSbm3016`.

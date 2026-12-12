@@ -37,14 +37,14 @@ the subject declares and the decoration names that keep a build-only package in 
 - The version of a project reference is the one that a published-project entry names, else the one of the restore data
   unless it is the unset `0.0.0`, else the lower bound of the range that the nuspec declares for it (a sibling project
   of the same release), else, for a published project, the version of the subject (decision D48). The feed of a package
-  is a `repository_url` qualifier of its package URL only when it is an `http` or `https` address that is not nuget.org,
-  without credentials, query and fragment.
+  is a `repository_url` qualifier of its package URL only when it is an `https` address that is not nuget.org (any
+  nuget.org host is the default source), without credentials, query and fragment.
 - The subject depends on its direct nodes (looking through projects that are not listed) and contains the bundled
   projects; every node depends on its recorded children with the scope that the classifier gave the child; a recorded
   component that nothing reaches hangs off the subject.
-- Every binary that no node or owner claims and that is not an assembly of the project is reported (SBM3016), unless a
-  `files` glob of a decoration component or override matches its path, which attributes it after the generation
-  (decision D48). A static
+- Every binary that no node or owner claims and that is not an assembly of the project is handed to the caller as
+  unattributed (`UnattributedBinaries`), which reports it as SBM3016 after the decoration unless a `files` glob of a
+  decoration component or override moved it to a component (decision D48). A static
   library (decision D39) belongs to the subject when it lies in the `lib/` folder of a package; a folder does not report
   static libraries at all.
 

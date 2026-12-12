@@ -387,6 +387,8 @@ public class PayloadOwnershipTests
             ["Feed.Share"] = @"\\build-server\share\feed",
             ["Feed.Web"] = "https://user:secret@feed.example.org/nuget/v3/index.json?token=abc#frag",
             ["Feed.Default"] = PackageFixture.NuGetOrg,
+            ["Feed.NuGetHttp"] = "http://api.nuget.org/v3/index.json",
+            ["Feed.PlainHttp"] = "http://feed.example.org/nuget/v3/index.json",
         };
         var builder = fixture.Assets("Contoso.Lib");
         foreach (var pair in sources)
@@ -410,6 +412,8 @@ public class PayloadOwnershipTests
         Assert.Equal("pkg:nuget/Feed.FileUri@1.0.0", Find(model, "Feed.FileUri").Purl);
         Assert.Equal("pkg:nuget/Feed.Share@1.0.0", Find(model, "Feed.Share").Purl);
         Assert.Equal("pkg:nuget/Feed.Default@1.0.0", Find(model, "Feed.Default").Purl);
+        Assert.Equal("pkg:nuget/Feed.NuGetHttp@1.0.0", Find(model, "Feed.NuGetHttp").Purl);
+        Assert.Equal("pkg:nuget/Feed.PlainHttp@1.0.0", Find(model, "Feed.PlainHttp").Purl);
         var web = Find(model, "Feed.Web").Purl!;
         Assert.Contains("repository_url=https", web, StringComparison.Ordinal);
         Assert.Contains("feed.example.org", web, StringComparison.Ordinal);

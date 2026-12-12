@@ -108,16 +108,27 @@ public static class SbomGenerator
         try
         {
             var folder = !string.IsNullOrWhiteSpace(options.PayloadDirectory);
-            var (model, diagnostics) = folder
+            var (model, diagnostics, unattributed) = folder
                 ? FolderEngine.Run(options)
                 : GenerationEngine.Run(options);
             var decorations = options.AllDecorations;
+            var attributed = new HashSet<string>(StringComparer.Ordinal);
             if (decorations.Count > 0)
             {
                 // Step 11 of the pipeline: decorate before the document canonicalizes the model
-                var warnings = DecorationEngine.ApplyAll(model, [.. decorations.Select(d => (d.Data, d.SourceName))]);
+                var warnings = DecorationEngine.ApplyAll(model, [.. decorations.Select(d => (d.Data, d.SourceName))], attributed);
                 diagnostics = [.. diagnostics, .. warnings];
             }
+
+            // The binaries that no component accounts for, except those that a decoration moved to a component
+            // (decision D48), in the place of the engine's diagnostics that their code gives them
+            var stray = new DiagnosticList();
+            foreach (var path in unattributed.Where(p => !attributed.Contains(p)))
+            {
+                stray.Add("SBM3016", path);
+            }
+
+            diagnostics = [.. diagnostics.Where(d => !IsAfter(d, "SBM3016")), .. stray.ToList(), .. diagnostics.Where(d => IsAfter(d, "SBM3016"))];
 
             var document = new SbomDocument(model, []);
 
@@ -130,4 +141,12 @@ public static class SbomGenerator
             throw DiagnosticCatalog.Exception("SBM9001", ex.Message, null, ex);
         }
     }
+
+    /// <summary>
+    ///     Checks whether a diagnostic sorts after a code.
+    /// </summary>
+    /// <param name="diagnostic">The diagnostic.</param>
+    /// <param name="code">The code.</param>
+    /// <returns>True when the code of the diagnostic is greater in ordinal order.</returns>
+    private static bool IsAfter(SbomDiagnostic diagnostic, string code) => string.CompareOrdinal(diagnostic.Code, code) > 0;
 }

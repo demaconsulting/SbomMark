@@ -170,29 +170,43 @@ public class DecorationEngineTests
     }
 
     /// <summary>
-    ///     Proves that a decoration says which files it attributes, so generation does not report them (SBM3016).
+    ///     Proves that the engine reports the paths of the files that a component or an override attributed, and none
+    ///     for an override that matches no component, so generation reports only the binaries that stay unattributed
+    ///     (SBM3016).
     /// </summary>
     [Fact]
-    public void DecorationEngine_AttributesFile_ComponentAndOverrideGlobs()
+    public void DecorationEngine_Apply_AttributedPaths_OnlyFilesThatMoved()
     {
-        // Arrange
-        var data = DecorationFileReader.Read(
-            Header + """
-            components:
-              - id: tool
-                name: Tool
-                files: [ "win-x64/*.exe" ]
-            overrides:
-              - match: { name: Wrapper }
-                files: [ "tools/**/Wrapper.dll" ]
-            """,
-            "test.yaml",
-            null);
+        // Arrange: a component whose glob matches, an override of a component that exists, and one that matches none
+        var model = Package();
+        CorpusModels.AddFile(model, model.Subject!.Key, "tools/Wrapper.dll", "wrapper", FileKind.Binary, true);
+        CorpusModels.AddFile(model, model.Subject.Key, "tools/Other.dll", "other", FileKind.Binary, true);
+        CorpusModels.AddPackage(model, "Contoso.Wrapper", "1.0.0", "Contoso");
+        var attributed = new HashSet<string>(StringComparer.Ordinal);
 
-        // Act / Assert
-        Assert.True(DecorationEngine.AttributesFile(data, "win-x64/pandoc.exe"));
-        Assert.True(DecorationEngine.AttributesFile(data, "tools/net10.0/any/Wrapper.dll"));
-        Assert.False(DecorationEngine.AttributesFile(data, "linux-x64/pandoc"));
+        // Act
+        var warnings = DecorationEngine.Apply(
+            model,
+            DecorationFileReader.Read(
+                Header + """
+                components:
+                  - id: tool
+                    name: Tool
+                    files: [ "win-x64/*.exe" ]
+                overrides:
+                  - match: { name: Contoso.Wrapper }
+                    files: [ "tools/Wrapper.dll" ]
+                  - match: { name: Absent.Package }
+                    files: [ "tools/Other.dll" ]
+                """,
+                "test.yaml",
+                null),
+            "test.yaml",
+            attributed);
+
+        // Assert: the unmatched override reports SBM4007 and attributes nothing
+        Assert.Equal(["tools/Wrapper.dll", "win-x64/tool.exe"], attributed.OrderBy(p => p, StringComparer.Ordinal));
+        Assert.Equal("SBM4007", Assert.Single(warnings).Code);
     }
 
     /// <summary>

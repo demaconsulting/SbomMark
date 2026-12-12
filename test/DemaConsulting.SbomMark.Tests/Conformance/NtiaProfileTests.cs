@@ -107,6 +107,29 @@ public class NtiaProfileTests
     }
 
     /// <summary>
+    ///     Proves that the subject is never build-only: another component depends on it with the scope build and it has
+    ///     no supplier, and it is still reported by the supplier rule.
+    /// </summary>
+    [Fact]
+    public void NtiaProfile_SubjectWithBuildEdgeToIt_NotBuildOnly()
+    {
+        // Arrange: the subject has no supplier and unknown dependencies, and a component depends on it with a build scope
+        var model = ConformanceFixtures.ConformantModel();
+        var subject = model.Subject!;
+        subject.Supplier = null;
+        subject.DependencyCompleteness = Completeness.Unknown;
+        var tool = ConformanceFixtures.AddDependency(model, "Tool.One", _ => { }, true, true);
+        CorpusModels.Depend(model, tool.Key, subject.Key, DependencyScope.Build);
+        model.Relationships.RemoveAll(r => r.From == subject.Key && r.To == tool.Key);
+
+        // Act
+        var codes = ConformanceFixtures.Check(model, ConformanceFixtures.Ntia).Select(f => f.Code).ToList();
+
+        // Assert
+        Assert.Contains("SBM7001", codes);
+    }
+
+    /// <summary>
     ///     Proves that a component that the subject contains, and that nothing depends on, counts as included.
     /// </summary>
     [Fact]

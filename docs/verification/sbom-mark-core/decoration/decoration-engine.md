@@ -93,5 +93,6 @@ matching payload files from the subject, or from another component, to the compo
 container, and a glob that matches nothing is SBM4008. These scenarios are tested by the tests of the same names
 (decision D48).
 
-**DecorationEngine_AttributesFile_ComponentAndOverrideGlobs**: The globs of the components and of the overrides decide
-whether a decoration attributes a payload path. This scenario is tested by the test of the same name.
+**DecorationEngine_Apply_AttributedPaths_OnlyFilesThatMoved**: The engine reports the paths of the files that a
+component or an override moved, and none for an override that matches no component (SBM4007). This scenario is tested by
+the test of the same name.

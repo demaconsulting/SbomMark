@@ -56,7 +56,7 @@ sections:
               - id: SbomMarkCore-DependencyGraphStage-FeedQualifier
                 title: >-
                   The DependencyGraphStage class shall add the feed of a restored package to its package URL as
-                  repository_url only when the feed is an http or https address that is not nuget.org, without
+                  repository_url only when the feed is an https address that is not nuget.org, without
                   credentials, query and fragment, and never for a folder, a file URI or a share.
                 justification: |
                   A path of the build machine or a credential must not be written into a SBOM that ships (decision D48).
@@ -72,4 +72,5 @@ sections:
                   after it did (decision D48).
                 tests:
                   - DecorationGeneration_Generate_FilesAttributedByDecoration_NoSbm3016
-                  - DecorationEngine_AttributesFile_ComponentAndOverrideGlobs
+                  - DecorationEngine_Apply_AttributedPaths_OnlyFilesThatMoved
+                  - DecorationGeneration_Generate_OverrideMatchingNothing_StillSbm3016

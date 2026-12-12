@@ -1671,10 +1671,13 @@ after final signing.
      subject for a published project). The comparison with the nuspec (SBM3014) excuses the unset version, and only
      that.
   5. **The feed of a package.** `repository_url` is a qualifier of the package URL only when the source of the package
-     is an `http` or `https` address that is not nuget.org, and then without credentials, query and fragment. A folder,
-     a file URI and a share give no qualifier.
-  6. **SBM3016 and decorations.** A binary that a `files` glob of a decoration component or override matches is
-     attributed by the decoration and not reported. An override gains the key `files` (relative globs with `/`): the
+     is an `https` address that is not nuget.org (a nuget.org host is the default source whatever the scheme, and a
+     plain `http` address is not recorded), and then without credentials, query and fragment. A folder, a file URI and a
+     share give no qualifier.
+  6. **SBM3016 and decorations.** A binary that a `files` glob of a decoration component or override moved to a
+     component is attributed by the decoration and not reported; an override that matches no component moves nothing
+     (SBM4007), so its binary is still reported. The engines hand the unattributed binaries to the generator, which
+     reports SBM3016 after the decoration. An override gains the key `files` (relative globs with `/`): the
      matched payload files move to the first component that the override matches, from whatever contained them, which
      also holds for the `files` of a component. The schema, the reader, the engine, the guide and the design are
      updated.

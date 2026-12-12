@@ -141,6 +141,38 @@ public class DecorationGenerationTests
     }
 
     /// <summary>
+    ///     Proves that an override whose match finds no component attributes nothing, so its files glob does not hide
+    ///     the binary from SBM3016, and the unmatched override is reported (SBM4007).
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_OverrideMatchingNothing_StillSbm3016()
+    {
+        // Arrange: a stray binary that only an unmatched override names
+        using var fixture = new PackageFixture();
+        var (_, assets) = ToolBundlingProjectReferences(fixture);
+        var package = fixture.WriteNupkg(
+            "stray.1.0.0.nupkg",
+            PackageFixture.Nuspec("DemaConsulting.Fixture.Tool", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["tools/net10.0/any/DemaConsulting.Fixture.Tool.dll"] = PackageFixture.Binary("tool"),
+                ["tools/net10.0/any/Wrapper.dll"] = PackageFixture.Binary("wrapper"),
+            },
+            "DemaConsulting.Fixture.Tool.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(OptionsWith(package, assets, """
+            overrides:
+              - match: { name: Absent.Package }
+                files: [ "tools/net10.0/any/Wrapper.dll" ]
+            """, includeBuild: true));
+
+        // Assert
+        Assert.Contains("Wrapper.dll", Assert.Single(result.Diagnostics, d => d.Code == "SBM3016").Message, StringComparison.Ordinal);
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM4007");
+    }
+
+    /// <summary>
     ///     Proves that a decoration that cannot be applied fails the generation with its error code.
     /// </summary>
     [Fact]

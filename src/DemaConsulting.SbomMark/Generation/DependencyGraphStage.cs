@@ -62,6 +62,12 @@ internal sealed class DependencyGraphStage(
     private readonly Dictionary<string, Component> _components = new(StringComparer.Ordinal);
 
     /// <summary>
+    ///     The payload binaries that nothing attributed (SBM3016), in payload order; the caller reports them after the
+    ///     decoration, which can still attribute some (decision D48).
+    /// </summary>
+    private readonly List<string> _unattributed = [];
+
+    /// <summary>
     ///     The relationships already added, to keep each edge once.
     /// </summary>
     private readonly HashSet<string> _edges = new(StringComparer.Ordinal);
@@ -86,6 +92,12 @@ internal sealed class DependencyGraphStage(
     ///     Gets the components of the recorded graph nodes by node key; filled by <see cref="Build"/>.
     /// </summary>
     public IReadOnlyDictionary<string, Component> Components => _components;
+
+    /// <summary>
+    ///     Gets the payload binaries that no component accounts for, which the caller reports as SBM3016 once the
+    ///     decoration has been applied; filled by <see cref="Build"/>.
+    /// </summary>
+    public IReadOnlyList<string> UnattributedBinaries => _unattributed;
 
     /// <summary>
     ///     Classifies the graph nodes against the payload (decision D6).
@@ -657,35 +669,29 @@ internal sealed class DependencyGraphStage(
                 stem = stem.Substring(0, stem.Length - ".resources".Length);
             }
 
-            if (!ownNames.Contains(stem) && !AttributedByDecoration(path))
+            if (!ownNames.Contains(stem))
             {
-                diagnostics.Add("SBM3016", path);
+                _unattributed.Add(path);
             }
         }
     }
-
-    /// <summary>
-    ///     Checks whether a decoration attributes a payload file with a <c>files</c> glob of a component or of an
-    ///     override (applied after generation), so the binary is not unattributed (decision D48).
-    /// </summary>
-    /// <param name="path">The payload path.</param>
-    /// <returns>True when a glob of a decoration matches the path.</returns>
-    private bool AttributedByDecoration(string path) =>
-        options.AllDecorations.Any(d => DecorationEngine.AttributesFile(d.Data, path));
 
     /// <summary>
     ///     Gets the feed address that may appear in a package URL.
     /// </summary>
     /// <param name="source">The source of the package, from the metadata of the package folder.</param>
     /// <returns>
-    ///     The address without credentials, query and fragment when it is an <c>http</c> or <c>https</c> address;
-    ///     null for anything else (a folder path, a file URI, a share).
+    ///     The address without credentials, query and fragment when it is an <c>https</c> address that is not
+    ///     nuget.org (a nuget.org host is the default source, whatever the scheme); null for anything else (a plain
+    ///     <c>http</c> address, a folder path, a file URI, a share).
     /// </returns>
     internal static string? PublicFeedUrl(string source)
     {
         if (!Uri.TryCreate(source.Trim(), UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
-            uri.Host.Length == 0)
+            uri.Scheme != Uri.UriSchemeHttps ||
+            uri.Host.Length == 0 ||
+            string.Equals(uri.Host, "nuget.org", StringComparison.OrdinalIgnoreCase) ||
+            uri.Host.EndsWith(".nuget.org", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
