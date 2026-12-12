@@ -143,6 +143,15 @@
     <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
+  <!-- The documentation file of the task assembly is of no use to the consumers of a build-extension package: NuGet adds
+       it to the build output of the package, so it is taken out again before the package files are gathered. The task
+       assembly is the only file of tasks/netstandard2.0/. -->
+  <Target Name="_DropTaskDocumentation" AfterTargets="DocumentationProjectOutputGroup">
+    <ItemGroup>
+      <DocumentationProjectOutputGroupOutput Remove="@(DocumentationProjectOutputGroupOutput)" />
+    </ItemGroup>
+  </Target>
+
   <!-- Publish the tool (framework-dependent, net10.0) and pack its output into tools/net10.0/. The folder is emptied
        first, so a file of an earlier publish cannot linger in the package. The symbols stay out of the package: they go
        to the symbol package (PackSymbols). -->

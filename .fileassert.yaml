@@ -173,6 +173,10 @@ tests:
             - pattern: "tasks/netstandard2.0/*.dll"
               min: 1
               max: 1
+            # The task assembly is the only file of tasks/ (no documentation file, no symbols)
+            - pattern: "tasks/**"
+              min: 1
+              max: 1
             - pattern: "**/*.pdb"
               max: 0
             - pattern: "tools/net10.0/DemaConsulting.SbomMark.Tool.dll"
@@ -295,8 +299,19 @@ tests:
             - pattern: "lib/net11.0/DemaConsulting.SbomMark.pdb"
               min: 1
               max: 1
-            - pattern: "**/*.dll"
-              max: 0
+            # Only the nuspec, the OPC parts and the expected symbols: nothing else is in the symbol package
+            - pattern: "_rels/.rels"
+              min: 1
+              max: 1
+            - pattern: "*Content_Types*.xml"
+              min: 1
+              max: 1
+            - pattern: "package/**"
+              min: 1
+              max: 1
+            - pattern: "**"
+              min: 7
+              max: 7
       - pattern: "src/DemaConsulting.SbomMark.MSBuild/bin/Release/*.snupkg"
         count: 1
         zip:
@@ -318,8 +333,19 @@ tests:
             - pattern: "**/*.pdb"
               min: 3
               max: 3
-            - pattern: "**/*.dll"
-              max: 0
+            # Only the nuspec, the OPC parts and the expected symbols: nothing else is in the symbol package
+            - pattern: "_rels/.rels"
+              min: 1
+              max: 1
+            - pattern: "*Content_Types*.xml"
+              min: 1
+              max: 1
+            - pattern: "package/**"
+              min: 1
+              max: 1
+            - pattern: "**"
+              min: 7
+              max: 7
       - pattern: "src/DemaConsulting.SbomMark.Tool/bin/Release/*.snupkg"
         count: 1
         zip:
@@ -336,8 +362,19 @@ tests:
             - pattern: "tools/net11.0/any/DemaConsulting.SbomMark.pdb"
               min: 1
               max: 1
-            - pattern: "**/*.dll"
-              max: 0
+            # Only the nuspec, the OPC parts and the expected symbols: nothing else is in the symbol package
+            - pattern: "_rels/.rels"
+              min: 1
+              max: 1
+            - pattern: "*Content_Types*.xml"
+              min: 1
+              max: 1
+            - pattern: "package/**"
+              min: 1
+              max: 1
+            - pattern: "**"
+              min: 8
+              max: 8
 
   # --- SBOM VALIDATORS ---
   # Evidence of 'build.ps1 -Validators': each log lists every exported corpus document and ends with its summary.

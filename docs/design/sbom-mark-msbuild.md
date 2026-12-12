@@ -197,7 +197,7 @@ The package is a development dependency with this layout:
   once, guarded by a property, whichever folder reaches the project first.
 - `buildCommon/`: the shared `.props` (the default of `SbomMarkEnabled`) and `.targets` (the other defaults, the
   `UsingTask` elements and the targets).
-- `tasks/netstandard2.0/`: `DemaConsulting.SbomMark.MSBuild.dll`, the task assembly, and its documentation file.
+- `tasks/netstandard2.0/`: `DemaConsulting.SbomMark.MSBuild.dll`, the task assembly and its only file.
 - `tools/net10.0/`: a framework-dependent publish of the tool (without symbols, which are in the symbol package), with
   the core library and its dependencies.
 - `THIRD-PARTY-NOTICES.md`: the hand-written third-party notices, until SbomMark generates the notices of its own
