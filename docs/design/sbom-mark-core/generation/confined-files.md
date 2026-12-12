@@ -47,7 +47,8 @@ the folder cannot be listed. A link counts as a file in a listing, and reading i
 checked lexically first), in ordinal order, as an empty list when the folder is missing, outside the root or refused.
 The nuspec detector uses it to find the version folders of a package (decision D34).
 
-**FindFiles**: Finds the files below a folder of a package folder, recursively, whose name a predicate accepts, down to
+**FindFiles**: Finds the files below a folder of a package folder (`.` or an empty path is the package folder itself),
+recursively, whose name a predicate accepts, down to
 a maximum depth and at most a maximum count, as package-relative paths with `/` separators in ordinal order. The walk
 itself is bounded (one walk for both targets): it stops as soon as the maximum count of matches is found or a visit
 budget of entries is used up (the entries of a folder are read only up to the budget), and a folder below the depth

@@ -165,13 +165,15 @@ internal sealed class GenerationEngine
 
     /// <summary>
     ///     Checks whether the packages list is the evidence of the dependencies of the subject and every recorded
-    ///     package could be read: the <c>packages-config</c> detector ran and no recorded node has unknown completeness.
+    ///     package could be read: the <c>packages-config</c> detector read its files without a skipped entry and no
+    ///     recorded node has unknown completeness. A node that the options leave out of the output is still a package
+    ///     whose dependencies are not known, so it counts.
     /// </summary>
     /// <param name="state">The state of the run.</param>
     /// <returns>True when the dependencies of the subject are complete.</returns>
     private bool GraphIsComplete(DetectionState state) =>
-        state.Ran.Contains(GenerationProperties.PackagesConfigDetector) &&
-        !_nodes.Values.Any(n => n.Included && n.DependencyCompleteness == Completeness.Unknown);
+        state.ListEvidenceComplete == true &&
+        !_nodes.Values.Any(n => n.Role != ProjectRole.Unlisted && n.DependencyCompleteness == Completeness.Unknown);
 
     /// <summary>
     ///     Compares the expected identity of the caller with the identity of the nuspec.

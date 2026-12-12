@@ -75,7 +75,9 @@ sections:
                   completeness); walk each dependency into the packages folder, also for a package that is installed but
                   not listed, at the lowest version that the range allows; report a listed version outside the range
                   (SBM3014); and record a dependency that no folder holds as a component without a version, with its
-                  range and unknown completeness, and make its dependent unknown (SBM3003).
+                  range and unknown completeness, and make its dependent unknown (SBM3003). It shall read the
+                  dependencies of a package that another detector already recorded, and of every target framework that
+                  the entries of a package list, each dependency once.
                 justification: |
                   The file is flat and a restore also installs the dependencies of the listed packages; an edge that no
                   group has is never invented (decision D35).
@@ -85,6 +87,8 @@ sections:
                   - PackagesConfigDetector_UnlistedInstalledDependency_WalkedFromNuspec
                   - PackagesConfigDetector_UninstalledDependency_UnmatchedComponentWithUnknownCompleteness
                   - PackagesConfigDetector_ListedVersionOutsideRange_ReportedAndEdgeKept
+                  - PackagesConfigDetector_NodeOfTheRestoreGraph_DependenciesStillRead
+                  - PackagesConfigDetector_SameVersionForSeveralFrameworks_GroupsOfEachFrameworkRead
                   - NuspecInfo_Parse_DependencyGroups_KeptInFileOrder
                   - ConfinedFiles_ListSubfolders_DirectFoldersOnly_OrdinalOrder
 
@@ -104,7 +108,10 @@ sections:
                 title: >-
                   The PackagesConfigDetector unit shall run only when a packages.config file is named, for a package, a
                   folder and an installer alike, and shall record a development dependency as development unless a
-                  payload file shows that it ships.
+                  payload file shows that it ships. A file that cannot be read, or that has a skipped entry, shall not
+                  be evidence: the dependencies of the subject stay unknown, also when the options leave a package out
+                  of the output. The list of the files of a package shall be bounded at every level, and a listing that
+                  a limit cuts short shall make the package unknown (SBM3036).
                 justification: |
                   A flat file that nobody named is not silently read, and the evidence is independent of the subject
                   (decisions D33 and D35).
@@ -113,3 +120,7 @@ sections:
                   - PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages
                   - PackagesConfigDetector_DevelopmentDependency_DevelopmentScope
                   - PackagesConfigDetector_SharedLibraryInPayload_DynamicWithPayloadBasis
+                  - PackagesConfigDetector_ListWithoutEvidence_SubjectCompletenessUnknown
+                  - PackagesConfigDetector_ExcludedUnresolvedEntry_SubjectCompletenessStaysUnknown
+                  - PackagesConfigDetector_ListingCutOffInSubfolder_UnknownCompletenessAndReported
+                  - PackagesConfigDetector_ListingCutOffAtRoot_LimitAppliesToEveryLevel

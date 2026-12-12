@@ -49,7 +49,9 @@ folder that the restore filled, also for packages that are installed but not lis
 **Packages folder.** `--packages-dir <folder>` names it. Otherwise the tool looks at the `repositoryPath` of the nearest
 `nuget.config`, the `packages` folder of the solution, and the folders beside the file, inside the repository only
 (`SBM3040` says which one it used). A package is in `<id>.<version>` or in `<id>` (what `nuget install -x` leaves).
-A package that is missing is `SBM3003` and is recorded without a version.
+A package that is missing is `SBM3003`: it stays a component with the listed version (normalized), without package
+content or dependencies, and its completeness is unknown. A dependency that no folder holds is a component without a
+version, with its range.
 
 **Linkage.** Packages with static libraries below `lib/native` are recorded as statically linked, packages with only
 headers as embedded source, and a native shared library that equals a file of the output as dynamic. SPDX writes

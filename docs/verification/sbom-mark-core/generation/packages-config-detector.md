@@ -60,6 +60,21 @@ of its dependent. These scenarios are tested by the tests of the same names.
 **PackagesConfigDetector_DevelopmentDependency_DevelopmentScope**: The direct entries and the development scope. These
 scenarios are tested by the tests of the same names.
 
+**PackagesConfigDetector_NodeOfTheRestoreGraph_DependenciesStillRead** and
+**PackagesConfigDetector_SameVersionForSeveralFrameworks_GroupsOfEachFrameworkRead**: The dependencies of a package that
+the restore graph already made are read from the packages folder, and an id and version that is listed for two
+frameworks has the edges of both groups, each once. These scenarios are tested by the tests of the same names.
+
+**PackagesConfigDetector_ListWithoutEvidence_SubjectCompletenessUnknown** and
+**PackagesConfigDetector_ExcludedUnresolvedEntry_SubjectCompletenessStaysUnknown**: A missing, malformed or unusable
+file leaves the dependencies of a package and of a folder unknown, and a listed package that the options leave out of
+the output and whose folder is missing still does. These scenarios are tested by the tests of the same names.
+
+**PackagesConfigDetector_ListingCutOffInSubfolder_UnknownCompletenessAndReported** and
+**PackagesConfigDetector_ListingCutOffAtRoot_LimitAppliesToEveryLevel**: A limit on the files of a package applies to
+the root and to the sub-folders; a cut-off listing is SBM3036 and the package is unknown, one within the limit is not.
+These scenarios are tested by the tests of the same names.
+
 **PackagesConfigDetector_SelectDependencies_ExactThenUngroupedThenUnion** and
 **PackagesConfigDetector_NoMatchingGroup_CombinedWithSbm3038AndUnknownCompleteness**: The exact group (with the native
 names as one), the dependencies outside any group, the union with SBM3038 and unknown completeness, and the empty

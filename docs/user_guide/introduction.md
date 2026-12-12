@@ -432,7 +432,9 @@ outside is refused with `SBM3021`.
 framework of its entry (`native`, `native0.0` and `native,Version=v0.0` are one name), else the dependencies outside any
 group, else all groups together (`SBM3038`, and the package has unknown completeness). The walk goes into the packages
 folder, also for a package that was installed as a dependency and is not listed. A dependency that is not installed is
-the warning `SBM3003`; the SBOM lists it without a version, with its range, and with unknown completeness. The SBOMs
+the warning `SBM3003`; the SBOM lists it without a version, with its range, and with unknown completeness. A listed
+package whose folder is missing is also `SBM3003`: it stays a component with its listed version and unknown
+completeness. The SBOMs
 that the packages carry (a restore extracts `_manifest/` with every other file) are merged beneath them as for any
 dependency, so a platform package brings its vendored code. A package that its entry or its nuspec marks as a
 development dependency is development, not shipped, unless a file of the output proves that it ships.

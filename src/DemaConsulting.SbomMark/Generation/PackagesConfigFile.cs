@@ -61,6 +61,12 @@ internal sealed class PackagesConfigFile
     public IReadOnlyList<PackagesConfigEntry> Entries { get; private init; } = [];
 
     /// <summary>
+    ///     Gets the number of entries that were skipped because they could not be used; a list with skipped entries is
+    ///     not a complete statement of the packages of the project.
+    /// </summary>
+    public int SkippedEntries { get; private init; }
+
+    /// <summary>
     ///     Reads a <c>packages.config</c> file.
     /// </summary>
     /// <param name="path">The path of the file.</param>
@@ -95,6 +101,7 @@ internal sealed class PackagesConfigFile
         }
 
         var entries = new List<PackagesConfigEntry>();
+        var skipped = 0;
         var byId = new Dictionary<string, PackagesConfigEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var element in (document.Root?.Elements() ?? []).Where(e => e.Name.LocalName == "package"))
         {
@@ -103,12 +110,14 @@ internal sealed class PackagesConfigFile
             if (id is not { Length: > 0 } || !IsPackageId(id))
             {
                 diagnostics.Add("SBM3036", path + " (an entry has no valid id: '" + id + "')");
+                skipped++;
                 continue;
             }
 
             if (versionText is not { Length: > 0 } || !NuGetVersion.TryParse(versionText, out _))
             {
                 diagnostics.Add("SBM3036", path + " (" + id + " has no valid version: '" + versionText + "')");
+                skipped++;
                 continue;
             }
 
@@ -123,6 +132,7 @@ internal sealed class PackagesConfigFile
                 !string.Equals(NuGetVersion.Normalize(first.Version), NuGetVersion.Normalize(versionText), StringComparison.OrdinalIgnoreCase))
             {
                 diagnostics.Add("SBM3036", path + " (" + id + " is listed with " + first.Version + " and " + versionText + "; the first is used)");
+                skipped++;
                 continue;
             }
 
@@ -130,7 +140,7 @@ internal sealed class PackagesConfigFile
             entries.Add(entry);
         }
 
-        return new PackagesConfigFile { Entries = entries };
+        return new PackagesConfigFile { Entries = entries, SkippedEntries = skipped };
     }
 
     /// <summary>

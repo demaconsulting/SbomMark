@@ -606,6 +606,247 @@ public class PackagesConfigDetectorTests
     }
 
     /// <summary>
+    ///     Proves that a named <c>packages.config</c> that is missing, malformed or without a usable entry is not
+    ///     evidence: the detector ran, but the dependencies of the subject stay unknown, for a package and for a folder
+    ///     subject alike.
+    /// </summary>
+    /// <param name="kind">What is wrong with the file: <c>missing</c>, <c>malformed</c> or <c>unusable</c>.</param>
+    /// <param name="folderSubject">True for a folder as the subject.</param>
+    [Theory]
+    [InlineData("missing", false)]
+    [InlineData("malformed", false)]
+    [InlineData("unusable", false)]
+    [InlineData("missing", true)]
+    [InlineData("malformed", true)]
+    [InlineData("unusable", true)]
+    public void PackagesConfigDetector_ListWithoutEvidence_SubjectCompletenessUnknown(string kind, bool folderSubject)
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var folder = ProjectFolder(fixture);
+        var config = Path.Join(folder, "packages.config");
+        if (kind == "malformed")
+        {
+            File.WriteAllText(config, "<packages><package id=");
+        }
+        else if (kind == "unusable")
+        {
+            WritePackagesConfig(folder, Entry(PlatformId, "not-a-version"));
+        }
+
+        var output = Path.Join(folder, "Release", "Exe");
+        Directory.CreateDirectory(output);
+        File.WriteAllText(Path.Join(output, "firmware.hex"), ":00000001FF\n");
+        var options = folderSubject
+            ? new SbomGenerationOptions
+            {
+                PayloadDirectory = output,
+                SubjectName = "Contoso.Firmware",
+                SubjectVersion = "1.4.0",
+                Supplier = "Contoso Ltd.",
+                PackagesConfigs = [config],
+                Timestamp = Timestamp,
+            }
+            : Options(FirmwarePackage(fixture), config);
+
+        // Act
+        var result = SbomGenerator.Generate(options);
+
+        // Assert
+        Assert.Equal(Completeness.Unknown, SubjectOf(ModelOf(result)).DependencyCompleteness);
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3036");
+    }
+
+    /// <summary>
+    ///     Proves that a listed package that is left out of the output (a development dependency when build
+    ///     dependencies are excluded) still counts when its package folder is missing: leaving a package out is not
+    ///     knowing it.
+    /// </summary>
+    [Fact]
+    public void PackagesConfigDetector_ExcludedUnresolvedEntry_SubjectCompletenessStaysUnknown()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var package = FirmwarePackage(fixture);
+        InstallPackages(fixture);
+        var config = WritePackagesConfig(
+            ProjectFolder(fixture),
+            Entry(PlatformId),
+            Entry(PlatformHeadersId),
+            Entry("Contoso.Generator", "3.0.0", "native", "developmentDependency=\"true\""));
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackagesConfigs = [config],
+            Timestamp = Timestamp,
+            Supplier = "Contoso Ltd.",
+            IncludeBuildDependencies = false,
+        });
+        var model = ModelOf(result);
+
+        // Assert
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "Contoso.Generator");
+        Assert.Equal(Completeness.Unknown, SubjectOf(model).DependencyCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that the dependencies of a package are read from its nuspec when the restore graph of an assets file
+    ///     made the node and the <c>packages.config</c> lists it too: the edges of both detectors are in the graph.
+    /// </summary>
+    [Fact]
+    public void PackagesConfigDetector_NodeOfTheRestoreGraph_DependenciesStillRead()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var package = FirmwarePackage(fixture);
+        var range = "[" + FirmwareScenarios.Version + ", )";
+        fixture.AddCachedPackage(
+            PlatformId,
+            FirmwareScenarios.Version,
+            "<authors>Contoso Ltd.</authors><license type=\"expression\">MIT</license>" + Dependencies("native0.0", new Dictionary<string, string> { [PlatformHeadersId] = range }),
+            new Dictionary<string, byte[]> { ["lib/native/lib/Contoso.Platform.a"] = NativePackageScenarios.StaticLibrary("p") });
+        var assets = fixture.Assets(AppId)
+            .Package(PlatformId, FirmwareScenarios.Version, ["lib/native/lib/Contoso.Platform.a"], direct: true)
+            .Write();
+        var packages = PackagesFolder(fixture);
+        Install(
+            packages,
+            PlatformId,
+            PlatformId,
+            FirmwareScenarios.Version,
+            Dependencies("native0.0", new Dictionary<string, string> { [PlatformHeadersId] = range }),
+            new Dictionary<string, byte[]> { ["lib/native/lib/Contoso.Platform.a"] = NativePackageScenarios.StaticLibrary("p") });
+        Install(packages, PlatformHeadersId, PlatformHeadersId, FirmwareScenarios.Version, string.Empty, new Dictionary<string, byte[]> { ["include/a.h"] = PackageFixture.Text("#pragma once") });
+        var config = WritePackagesConfig(ProjectFolder(fixture), Entry(PlatformId));
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            PackagesConfigs = [config],
+            Timestamp = Timestamp,
+        }));
+
+        // Assert: the node of the restore graph has the edge that only the nuspec of the packages folder gives
+        var platform = Find(model, PlatformId);
+        Assert.Contains("project-assets", platform.Properties["sbommark:detector"], StringComparison.Ordinal);
+        Assert.Contains("packages-config", platform.Properties["sbommark:detector"], StringComparison.Ordinal);
+        Assert.Contains(model.Relationships, r => r.From == platform.Key && r.Kind == RelationshipKind.DependsOn && r.To == Find(model, PlatformHeadersId).Key);
+    }
+
+    /// <summary>
+    ///     Proves that a package that is listed for several target frameworks has the dependencies of the group of each
+    ///     framework: two entries of the same id and version, one for <c>native</c> and one for <c>net48</c>, give the
+    ///     edges of both groups, each once.
+    /// </summary>
+    [Fact]
+    public void PackagesConfigDetector_SameVersionForSeveralFrameworks_GroupsOfEachFrameworkRead()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var package = FirmwarePackage(fixture);
+        var packages = PackagesFolder(fixture);
+        Install(
+            packages,
+            PlatformId,
+            PlatformId,
+            FirmwareScenarios.Version,
+            "<dependencies><group targetFramework=\"native0.0\"><dependency id=\"Contoso.Native.Part\" version=\"1.0.0\" /></group>" +
+            "<group targetFramework=\"net48\"><dependency id=\"Contoso.Managed.Part\" version=\"1.0.0\" /></group></dependencies>");
+        Install(packages, "Contoso.Native.Part", "Contoso.Native.Part", "1.0.0", string.Empty, new Dictionary<string, byte[]> { ["include/n.h"] = PackageFixture.Text("#pragma once") });
+        Install(packages, "Contoso.Managed.Part", "Contoso.Managed.Part", "1.0.0", string.Empty, new Dictionary<string, byte[]> { ["lib/net48/m.dll"] = PackageFixture.Binary("m") });
+        var config = WritePackagesConfig(ProjectFolder(fixture), Entry(PlatformId, framework: "native"), Entry(PlatformId, framework: "net48"));
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, config));
+        var model = ModelOf(result);
+
+        // Assert
+        var platform = Find(model, PlatformId);
+        Assert.Single(model.Relationships, r => r.From == platform.Key && r.To == Find(model, "Contoso.Native.Part").Key);
+        Assert.Single(model.Relationships, r => r.From == platform.Key && r.To == Find(model, "Contoso.Managed.Part").Key);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3038");
+        Assert.Equal(Completeness.Complete, platform.DependencyCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that a listing of the files of a package that a limit cuts short is reported (SBM3036) and makes the
+    ///     completeness of that package unknown, for a file in a sub-folder.
+    /// </summary>
+    [Fact]
+    public void PackagesConfigDetector_ListingCutOffInSubfolder_UnknownCompletenessAndReported()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var files = Enumerable.Range(0, 6).ToDictionary(i => "lib/native/lib/f" + i + ".a", i => NativePackageScenarios.StaticLibrary("f" + i));
+
+        // Act
+        var (node, diagnostics) = DetectWithLimit(fixture, files, 3);
+
+        // Assert
+        Assert.Equal(Completeness.Unknown, node.DependencyCompleteness);
+        Assert.True(node.Library.Files.Count <= 3);
+        Assert.Contains(diagnostics.ToList(), d => d.Code == "SBM3036" && d.Message.Contains("cut off", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the limit on the number of files applies to the files at the root of a package too, not only to the
+    ///     files of its sub-folders, and that a package within the limit is complete.
+    /// </summary>
+    [Fact]
+    public void PackagesConfigDetector_ListingCutOffAtRoot_LimitAppliesToEveryLevel()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var files = Enumerable.Range(0, 6).ToDictionary(i => "f" + i + ".txt", i => PackageFixture.Text("f" + i));
+
+        // Act
+        var (cut, cutDiagnostics) = DetectWithLimit(fixture, files, 3);
+        using var other = new PackageFixture();
+        var (whole, wholeDiagnostics) = DetectWithLimit(other, files, 100);
+
+        // Assert
+        Assert.True(cut.Library.Files.Count <= 3);
+        Assert.Equal(Completeness.Unknown, cut.DependencyCompleteness);
+        Assert.Contains(cutDiagnostics.ToList(), d => d.Code == "SBM3036");
+        Assert.Equal(6, whole.Library.Files.Count);
+        Assert.DoesNotContain(whole.Library.Files, f => f.EndsWith(".nuspec", StringComparison.Ordinal) || f.EndsWith(".nupkg", StringComparison.Ordinal));
+        Assert.NotEqual(Completeness.Unknown, whole.DependencyCompleteness);
+        Assert.DoesNotContain(wholeDiagnostics.ToList(), d => d.Code == "SBM3036");
+    }
+
+    /// <summary>
+    ///     Installs the platform package with the files and runs the detector on a <c>packages.config</c> that lists it,
+    ///     with a limit on the number of files of a package.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <param name="files">The files of the package.</param>
+    /// <param name="maxFiles">The limit.</param>
+    /// <returns>The node of the package and the diagnostics.</returns>
+    private static (DependencyNode Node, DiagnosticList Diagnostics) DetectWithLimit(PackageFixture fixture, IDictionary<string, byte[]> files, int maxFiles)
+    {
+        Install(PackagesFolder(fixture), PlatformId, PlatformId, FirmwareScenarios.Version, string.Empty, files);
+        var config = WritePackagesConfig(ProjectFolder(fixture), Entry(PlatformId));
+        var diagnostics = new DiagnosticList();
+        var nodes = new SortedDictionary<string, DependencyNode>(StringComparer.Ordinal);
+        var state = new DetectionState(
+            new SbomGenerationOptions { PackagesConfigs = [config] },
+            diagnostics,
+            new FileAccessReport(),
+            nodes,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            AppId,
+            "1.4.0",
+            "pkg:nuget/" + AppId + "@1.4.0");
+        new PackagesConfigDetector(maxFiles).Detect(state);
+        return (nodes.Values.Single(), diagnostics);
+    }
+
+    /// <summary>
     ///     Writes and runs the firmware scenario in a layout.
     /// </summary>
     /// <param name="fixture">The fixture.</param>

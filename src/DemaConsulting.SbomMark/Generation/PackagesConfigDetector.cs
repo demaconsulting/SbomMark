@@ -52,7 +52,11 @@ namespace DemaConsulting.SbomMark.Generation;
 ///         package is capped. Stateless.
 ///     </para>
 /// </remarks>
-internal sealed class PackagesConfigDetector : IDetector
+/// <param name="maxFiles">
+///     The largest number of files that is listed for one package, at every level of the package folder; tests lower
+///     it, the detector of the engines uses <see cref="MaxFiles"/>.
+/// </param>
+internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetector.MaxFiles) : IDetector
 {
     /// <summary>
     ///     The largest number of files that is listed for one package.
@@ -75,14 +79,20 @@ internal sealed class PackagesConfigDetector : IDetector
     /// <inheritdoc />
     public void Detect(DetectionState state)
     {
-        var run = new Run(state, Name);
+        var run = new Run(state, Name, maxFiles);
+        var allRead = true;
+        var anyRead = false;
         foreach (var path in state.Options.PackagesConfigs.Select(GenerationEngine.Clean).OfType<string>()
                      .Distinct(PackageFolderTrust.PathComparer))
         {
-            run.AddFile(path);
+            // The list is evidence only when every named file was read and no entry of it had to be skipped
+            var read = run.AddFile(path);
+            anyRead |= read;
+            allRead &= read;
         }
 
         run.Walk();
+        state.ListEvidenceComplete = anyRead && allRead && !run.EntriesSkipped;
     }
 
     /// <summary>
@@ -142,8 +152,14 @@ internal sealed class PackagesConfigDetector : IDetector
     /// </summary>
     /// <param name="state">The state of the generation run.</param>
     /// <param name="detector">The name of the detector.</param>
-    private sealed class Run(DetectionState state, string detector)
+    /// <param name="maxFiles">The largest number of files that is listed for one package.</param>
+    private sealed class Run(DetectionState state, string detector, int maxFiles)
     {
+        /// <summary>
+        ///     Gets whether an entry of a file that was read had to be skipped.
+        /// </summary>
+        public bool EntriesSkipped { get; private set; }
+
         /// <summary>
         ///     The nodes by package id (listed first, then walked), without regard to case.
         /// </summary>
@@ -152,7 +168,12 @@ internal sealed class PackagesConfigDetector : IDetector
         /// <summary>
         ///     The folder of the packages and the framework that each node that the detector read belongs to, by node key.
         /// </summary>
-        private readonly Dictionary<string, (string? Folder, string? Framework)> _origin = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (string? Folder, List<string?> Frameworks)> _origin = new(StringComparer.Ordinal);
+
+        /// <summary>
+        ///     The keys of the nodes that were put in the queue, so that each is read once.
+        /// </summary>
+        private readonly HashSet<string> _queued = new(StringComparer.Ordinal);
 
         /// <summary>
         ///     The nodes that the detector created and whose dependencies are still to be read, in order.
@@ -178,13 +199,16 @@ internal sealed class PackagesConfigDetector : IDetector
         ///     Reads one file and records its entries as nodes.
         /// </summary>
         /// <param name="path">The path of the <c>packages.config</c> file.</param>
-        public void AddFile(string path)
+        /// <returns>True when the file was read.</returns>
+        public bool AddFile(string path)
         {
             var file = PackagesConfigFile.Read(path, state.Diagnostics);
             if (file == null)
             {
-                return;
+                return false;
             }
+
+            EntriesSkipped |= file.SkippedEntries > 0;
 
             var folder = PackagesFolderLocator.Locate(path, state.Options.PackagesDirectory, state.Diagnostics);
             if (folder == null && file.Entries.Count > 0 && GenerationEngine.Clean(state.Options.PackagesDirectory) == null)
@@ -198,6 +222,8 @@ internal sealed class PackagesConfigDetector : IDetector
             {
                 AddEntry(entry, folder, !anyInstalled || entry.UserInstalled);
             }
+
+            return true;
         }
 
         /// <summary>
@@ -227,11 +253,28 @@ internal sealed class PackagesConfigDetector : IDetector
                 var node = Create(entry.Id, entry.Version, version, folder == null ? null : FindFolder(folder, entry.Id, entry.Version, version), listed: true);
                 state.Nodes[key] = node;
                 _created.Add(key);
-                _origin[key] = (folder, entry.TargetFramework);
-                _queue.Enqueue(node);
             }
 
             var existing = state.Nodes[key];
+
+            // The dependencies of the package are read whichever detector made the node, and for every framework that
+            // an entry lists it for
+            if (!_origin.TryGetValue(key, out var origin))
+            {
+                origin = (folder, []);
+                _origin[key] = origin;
+            }
+
+            if (!origin.Frameworks.Contains(entry.TargetFramework))
+            {
+                origin.Frameworks.Add(entry.TargetFramework);
+            }
+
+            if (_queued.Add(key))
+            {
+                _queue.Enqueue(existing);
+            }
+
             existing.Detectors.Add(detector);
             existing.Direct |= direct;
             if (_created.Contains(key))
@@ -285,8 +328,14 @@ internal sealed class PackagesConfigDetector : IDetector
             }
 
             node.Metadata = found;
-            var files = ListFiles(found.Folder, id);
+            var files = ListFiles(found.Folder, id, out var truncated);
             node.Library = new AssetsLibrary(id, versionText, false, HashOfRetainedPackage(found.Folder), found.Folder.Relative.Replace('\\', '/'), files);
+            if (truncated)
+            {
+                // A cut-off listing is not the whole payload, so what the package shows is not the whole truth
+                node.DependencyCompleteness = Completeness.Unknown;
+            }
+
             return node;
         }
 
@@ -333,14 +382,29 @@ internal sealed class PackagesConfigDetector : IDetector
         /// <param name="node">The node.</param>
         private void ReadDependencies(DependencyNode node)
         {
-            var (folder, framework) = _origin[node.Key];
+            var (folder, frameworks) = _origin[node.Key];
             if (node.Metadata?.Nuspec is not { } nuspec)
             {
-                node.DependencyCompleteness = Completeness.Unknown;
+                // A node that another detector made keeps what that detector said about its dependencies
+                if (_created.Contains(node.Key))
+                {
+                    node.DependencyCompleteness = Completeness.Unknown;
+                }
+
                 return;
             }
 
-            var (dependencies, combined) = SelectDependencies(nuspec, framework);
+            // The dependencies of every framework that an entry lists, each package id once (the first range wins)
+            var dependencies = new List<NuspecDependency>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var combined = false;
+            foreach (var framework in frameworks)
+            {
+                var (selected, together) = SelectDependencies(nuspec, framework);
+                combined |= together;
+                dependencies.AddRange(selected.Where(d => seen.Add(d.Id)));
+            }
+
             var complete = !combined;
             if (combined)
             {
@@ -358,7 +422,7 @@ internal sealed class PackagesConfigDetector : IDetector
                 }
                 else
                 {
-                    child = FindInstalled(folder, framework, dependency);
+                    child = FindInstalled(folder, frameworks, dependency);
                     if (child == null)
                     {
                         child = Unresolved(dependency);
@@ -380,10 +444,10 @@ internal sealed class PackagesConfigDetector : IDetector
         ///     lowest version that the range allows.
         /// </summary>
         /// <param name="folder">The folder of the packages of the dependent, or null.</param>
-        /// <param name="framework">The framework of the dependent's entry, which its dependencies inherit.</param>
+        /// <param name="frameworks">The frameworks of the dependent's entries, which its dependencies inherit.</param>
         /// <param name="dependency">The dependency.</param>
         /// <returns>The node, or null when no folder holds an applicable version.</returns>
-        private DependencyNode? FindInstalled(string? folder, string? framework, NuspecDependency dependency)
+        private DependencyNode? FindInstalled(string? folder, List<string?> frameworks, NuspecDependency dependency)
         {
             if (folder == null)
             {
@@ -430,7 +494,8 @@ internal sealed class PackagesConfigDetector : IDetector
                 node.DevelopmentDependency = node.Metadata?.Nuspec?.DevelopmentDependency == true;
                 state.Nodes[key] = node;
                 _created.Add(key);
-                _origin[key] = (folder, framework);
+                _origin[key] = (folder, [.. frameworks]);
+                _queued.Add(key);
                 _queue.Enqueue(node);
             }
 
@@ -510,23 +575,17 @@ internal sealed class PackagesConfigDetector : IDetector
         /// </summary>
         /// <param name="folder">The package folder.</param>
         /// <param name="id">The package id, for the report.</param>
+        /// <param name="truncated">Receives true when a limit cut the listing short.</param>
         /// <returns>The package-relative paths in ordinal order.</returns>
-        private List<string> ListFiles(PackageFolder folder, string id)
+        private List<string> ListFiles(PackageFolder folder, string id, out bool truncated)
         {
-            var files = new List<string>();
-            files.AddRange(ConfinedFiles.ListFiles(folder, state.Access).Where(IsContent));
-            var truncated = false;
-            foreach (var sub in ConfinedFiles.ListSubfolders(folder, state.Access)
-                         .Where(s => !string.Equals(s, "_rels", StringComparison.OrdinalIgnoreCase) &&
-                                     !string.Equals(s, "package", StringComparison.OrdinalIgnoreCase)))
-            {
-                files.AddRange(ConfinedFiles.FindFiles(folder, sub, _ => true, MaxDepth, Math.Max(MaxFiles - files.Count, 0), MaxVisited, out var cut, state.Access));
-                truncated |= cut;
-            }
-
+            // One bounded walk of the whole package folder, so the limits hold at every level, the root included
+            var files = ConfinedFiles.FindFiles(folder, ".", _ => true, MaxDepth, maxFiles, maxFiles * (MaxVisited / MaxFiles), out truncated, state.Access)
+                .Where(IsContent)
+                .ToList();
             if (truncated)
             {
-                state.Diagnostics.Add("SBM3036", id + " (the list of the files of the package was cut off at " + MaxFiles + " files or " + MaxDepth + " folder levels)");
+                state.Diagnostics.Add("SBM3036", id + " (the list of the files of the package was cut off at " + maxFiles + " files or " + MaxDepth + " folder levels)");
             }
 
             files.Sort(StringComparer.Ordinal);
@@ -534,17 +593,27 @@ internal sealed class PackagesConfigDetector : IDetector
         }
 
         /// <summary>
-        ///     Checks whether a file at the root of a package folder is content: not the nuspec, the retained package or
-        ///     a part of the package format.
+        ///     Checks whether a path of a package is content: not the nuspec, the retained package or a part of the
+        ///     package format.
         /// </summary>
-        /// <param name="name">The file name.</param>
+        /// <param name="path">The package-relative path.</param>
         /// <returns>True for content.</returns>
-        private static bool IsContent(string name) =>
-            !name.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase) &&
-            !name.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase) &&
-            !name.EndsWith(".nupkg.sha512", StringComparison.OrdinalIgnoreCase) &&
-            !name.EndsWith(".nupkg.metadata", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(name, "[Content_Types].xml", StringComparison.OrdinalIgnoreCase);
+        private static bool IsContent(string path)
+        {
+            if (path.StartsWith("_rels/", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("package/", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            // Only the files at the root can be the nuspec, the retained package or a part of the package format
+            return path.Contains('/') ||
+                   (!path.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase) &&
+                    !path.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase) &&
+                    !path.EndsWith(".nupkg.sha512", StringComparison.OrdinalIgnoreCase) &&
+                    !path.EndsWith(".nupkg.metadata", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(path, "[Content_Types].xml", StringComparison.OrdinalIgnoreCase));
+        }
 
         /// <summary>
         ///     Computes the SHA-512 of the package file that the restore keeps in the package folder.

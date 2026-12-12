@@ -171,10 +171,12 @@ internal sealed class FolderEngine
         _stage.Classify(payload, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         // The dependencies are complete when a source of them was read (the deps files, or the packages that a list
-        // names) and every package of the list could be read
-        var listed = state.Ran.Contains(GenerationProperties.PackagesConfigDetector);
-        var unknown = _nodes.Values.Any(n => n.Included && n.DependencyCompleteness == Completeness.Unknown);
-        _subject.DependencyCompleteness = (read || listed) && !unknown ? Completeness.Complete : Completeness.Unknown;
+        // names), a list that was named was read whole, and every package could be read; a package that the options
+        // leave out of the output still counts
+        var listRan = state.Ran.Contains(GenerationProperties.PackagesConfigDetector);
+        var listRead = state.ListEvidenceComplete == true;
+        var unknown = _nodes.Values.Any(n => n.Role != ProjectRole.Unlisted && n.DependencyCompleteness == Completeness.Unknown);
+        _subject.DependencyCompleteness = (read || listRead) && (!listRan || listRead) && !unknown ? Completeness.Complete : Completeness.Unknown;
         _stage.Build(_subject, [], _owners, false);
         _stage.RunPostClassificationDetectors(detectors.OfType<IPostClassificationDetector>(), state);
         _stage.CombinePlugins(state);

@@ -26,12 +26,17 @@ dependency, user installed). `PackagesFolderLocator` is a static class with `Loc
 
 For each file `PackagesConfigFile.Read` gives the entries and `PackagesFolderLocator.Locate` the packages folder; the
 entries are direct when the file has no `userInstalled="true"` entry, else when they have it. For each entry the folder
-of the package is found, and its nuspec, the files that it holds (at most 50 000, 32 levels deep) and the SHA-512 of the
-retained package make the node. A node ships by declaration when it is direct and not a development dependency; a
+of the package is found, and its nuspec, the files that it holds and the SHA-512 of the retained package make the node;
+the listing is one bounded walk of the package folder (at most 50 000 files and 32 levels deep, the files at the root
+included), and a listing that a limit cuts short is SBM3036 and makes the package Unknown. A listed package whose folder
+is missing is a node with the listed version, no content and unknown completeness (SBM3003). A node ships by
+declaration when it is direct and not a development dependency; a
 development dependency is an entry or a nuspec that says so. The first entry of a package sets the flags; later
 entries of the same package can only make it ship.
 
-The queue then reads the dependencies of each node from its nuspec (**SelectDependencies**): the groups whose framework
+The queue then reads the dependencies of each node from its nuspec, whichever detector made the node and for every
+target framework of its entries (the groups of the frameworks are united, each package id once). **SelectDependencies**
+takes, for one framework: the groups whose framework
 name equals that of the entry (with `native`, `native0.0` and `native,Version=v0.0` as one name), else the dependencies
 outside any group, else all groups (SBM3038); an entry without a framework takes the only group. For each dependency:
 a package that is listed (or was found already) is the child, with SBM3014 when its version is outside the range; else
@@ -46,7 +51,9 @@ regard to case.
 
 **PackagesConfigFile.Read**: Reads a file of at most 4 MiB with DTD processing prohibited and no resolver. A missing,
 too large or malformed file, an entry without a valid id or version, and an id that repeats with another version (the
-first wins) are SBM3036.
+first wins) are SBM3036. A file that was not read, or that had a skipped entry, is not evidence: the detector sets
+`DetectionState.ListEvidenceComplete` to false, and the engines then leave the dependencies of the subject Unknown
+(the engines count every recorded package, also one that the options leave out of the output).
 
 **PackagesFolderLocator.Locate**: The folder that the caller names, which is trusted because it is named (SBM3036 when
 it does not exist), else the first existing of: the `repositoryPath` of the nearest `nuget.config` (read only up to the

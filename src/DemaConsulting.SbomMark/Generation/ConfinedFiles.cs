@@ -245,7 +245,10 @@ internal static class ConfinedFiles
     ///     Finds the files below a folder of a package folder, recursively, whose names a predicate accepts.
     /// </summary>
     /// <param name="folder">The package folder below its trusted package cache folder.</param>
-    /// <param name="relativeDirectory">The path of the folder to search, relative to the package folder.</param>
+    /// <param name="relativeDirectory">
+    ///     The path of the folder to search, relative to the package folder; <c>.</c> or an empty text searches the
+    ///     package folder itself.
+    /// </param>
     /// <param name="accept">Accepts a file name.</param>
     /// <param name="maxDepth">The deepest level of sub-folders that is searched (0 is the folder itself).</param>
     /// <param name="maxFiles">The largest number of files that is returned.</param>
@@ -278,13 +281,14 @@ internal static class ConfinedFiles
         FileAccessReport? report = null)
     {
         truncated = false;
-        var start = Relative(folder, relativeDirectory);
+        var wholeFolder = relativeDirectory is "." or "";
+        var start = wholeFolder ? folder.Relative : Relative(folder, relativeDirectory);
         if (start == null)
         {
             return [];
         }
 
-        var prefix = relativeDirectory.Replace('\\', '/').Trim('/');
+        var prefix = wholeFolder ? string.Empty : relativeDirectory.Replace('\\', '/').Trim('/');
 #if NET10_0_OR_GREATER
         using var scope = OpenScope(folder.Root, report);
         if (scope == null)
@@ -388,7 +392,7 @@ internal static class ConfinedFiles
                 {
                     if (depth < maxDepth)
                     {
-                        Descend(System.IO.Path.Join(location, name), packageRelative + "/" + name, depth + 1);
+                        Descend(System.IO.Path.Join(location, name), packageRelative.Length == 0 ? name : packageRelative + "/" + name, depth + 1);
                     }
                     else
                     {
@@ -404,7 +408,7 @@ internal static class ConfinedFiles
                         return;
                     }
 
-                    found.Add(packageRelative + "/" + name);
+                    found.Add(packageRelative.Length == 0 ? name : packageRelative + "/" + name);
                 }
             }
         }
