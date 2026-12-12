@@ -111,10 +111,11 @@ public static class SbomGenerator
             var (model, diagnostics) = folder
                 ? FolderEngine.Run(options)
                 : GenerationEngine.Run(options);
-            if (options.Decoration is { } decoration)
+            var decorations = options.AllDecorations;
+            if (decorations.Count > 0)
             {
                 // Step 11 of the pipeline: decorate before the document canonicalizes the model
-                var warnings = DecorationEngine.Apply(model, decoration.Data, decoration.SourceName);
+                var warnings = DecorationEngine.ApplyAll(model, [.. decorations.Select(d => (d.Data, d.SourceName))]);
                 diagnostics = [.. diagnostics, .. warnings];
             }
 

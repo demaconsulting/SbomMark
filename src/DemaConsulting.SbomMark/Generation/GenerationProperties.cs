@@ -79,10 +79,13 @@ internal static class GenerationProperties
     /// <summary>The name of the standard detector of the <c>packages.config</c> files that the caller names (decision D35).</summary>
     public const string PackagesConfigDetector = "packages-config";
 
+    /// <summary>The name of the standard detector of the SBOMs that the caller names, with a role (decision D38).</summary>
+    public const string InputSbomDetector = "input-sbom";
+
     /// <summary>
-    ///     The SBOMs that a merged component came from (decision D32): one entry per source, sorted and separated by
-    ///     <c>; </c>, each the package URL of the dependency that carried the SBOM, then the format and the creation
-    ///     time of the document in parentheses.
+    ///     The SBOMs that a merged component came from (decisions D32 and D38): one entry per source, sorted and
+    ///     separated by <c>; </c>, each the package URL of the dependency that carried the SBOM (or the file name of an
+    ///     input SBOM), then the format and the creation time of the document in parentheses.
     /// </summary>
     public const string SourceSbom = "sbommark:sourceSbom";
 

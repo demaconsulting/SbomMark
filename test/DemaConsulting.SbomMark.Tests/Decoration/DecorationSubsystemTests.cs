@@ -487,4 +487,50 @@ public class DecorationSubsystemTests
 
         return false;
     }
+
+    /// <summary>
+    ///     Proves that the Decoration subsystem combines a shared toolchain file and a product file in one generation: the
+    ///     versions come from a variable file, the product file sees what the shared file added, and the declared linkage
+    ///     is recorded and removed.
+    /// </summary>
+    [Fact]
+    public void DecorationSubsystem_Generate_SharedToolchainAndProductFiles_Combined()
+    {
+        // Arrange
+        using var fixture = new Generation.FolderFixture();
+        var capture = Path.Join(fixture.Root, "versions.json");
+        File.WriteAllText(capture, "{ \"JobId\": \"build\", \"Versions\": { \"arm\": \"9.60.2\" } }");
+        var variables = SbomDecoration.LoadVariables(capture);
+        var shared = SbomDecoration.Parse(
+            Header + "components:\n  - id: arm\n    name: Example ARM Compiler\n    version: ${arm}\n    linkage: static\n" +
+            "relationships:\n  - { from: subject, type: depends-on, to: arm, scope: build }\n",
+            "shared.yaml",
+            variables);
+        var product = SbomDecoration.Parse(
+            Header + "overrides:\n  - { match: { name: Example ARM Compiler }, supplier: { organization: Example Tools AB }, linkage: none }\n" +
+            "  - { match: { name: Newtonsoft.Json }, linkage: dynamic }\n",
+            "product.yaml",
+            null);
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = fixture.Folder,
+            SubjectName = "MyApp",
+            SubjectVersion = "1.2.3",
+            Supplier = "Contoso Ltd.",
+            Timestamp = Generation.GenerationScenarios.Timestamp,
+            Decorations = [shared, product],
+        });
+        var model = result.Document.Model;
+
+        // Assert
+        var compiler = model.Components.Values.Single(c => c.Name == "Example ARM Compiler");
+        Assert.Equal("9.60.2", compiler.Version);
+        Assert.Equal("Example Tools AB", compiler.Supplier?.Name);
+        Assert.DoesNotContain("sbommark:linkage", compiler.Properties.Keys);
+        var json = model.Components.Values.Single(c => c.Name == "Newtonsoft.Json");
+        Assert.Equal("dynamic", json.Properties["sbommark:linkage"]);
+        Assert.Equal("declared", json.Properties["sbommark:linkageBasis"]);
+    }
 }

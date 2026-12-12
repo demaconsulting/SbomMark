@@ -35,7 +35,7 @@ internal static class DetectorSelection
     /// </summary>
     /// <returns>New instances of the standard detectors.</returns>
     public static IReadOnlyList<IDetector> StandardDetectors() =>
-        [new AssetsDetector(), new PackagesConfigDetector(), new NuspecDetector(), new EmbeddedSbomDetector()];
+        [new AssetsDetector(), new PackagesConfigDetector(), new NuspecDetector(), new EmbeddedSbomDetector(), new InputSbomDetector()];
 
     /// <summary>
     ///     Gets the names of the standard detectors, in their order of precedence.
@@ -46,6 +46,7 @@ internal static class DetectorSelection
         GenerationProperties.PackagesConfigDetector,
         GenerationProperties.NuspecDetector,
         GenerationProperties.EmbeddedSbomDetector,
+        GenerationProperties.InputSbomDetector,
     ];
 
     /// <summary>
@@ -118,6 +119,7 @@ internal static class DetectorSelection
             // the packages that a list names.
             var hasAssets = !folder && options.Assets.Count > 0;
             var hasPackagesConfig = options.PackagesConfigs.Count > 0;
+            var hasInputSboms = (options.InputSboms ?? []).Count > 0;
             if (!folder && !hasAssets)
             {
                 diagnostics.Add("SBM3034", GenerationProperties.ProjectAssetsDetector + ": no assets file was supplied");
@@ -131,6 +133,7 @@ internal static class DetectorSelection
                     PackagesConfigDetector => hasPackagesConfig,
                     NuspecDetector => !folder && !hasAssets,
                     EmbeddedSbomDetector => !folder || hasPackagesConfig,
+                    InputSbomDetector => hasInputSboms,
                     _ => true,
                 }),
                 .. plugins,
@@ -154,6 +157,7 @@ internal static class DetectorSelection
                 AssetsDetector when folder => "it reads the restore graph of a package",
                 NuspecDetector when folder => "it reads the nuspec of a package",
                 PackagesConfigDetector when options.PackagesConfigs.Count == 0 => "no packages.config file was named",
+                InputSbomDetector when (options.InputSboms ?? []).Count == 0 => "no input SBOM was named",
                 _ => null,
             };
             if (reason != null)
@@ -161,6 +165,13 @@ internal static class DetectorSelection
                 diagnostics.Add("SBM3028", detector.Name + ": " + reason);
                 chosen.Remove(detector);
             }
+        }
+
+        // An SBOM that the caller names is evidence that must not vanish silently: a list that leaves its detector out
+        // says so
+        if ((options.InputSboms ?? []).Count > 0 && !selected.Contains(GenerationProperties.InputSbomDetector))
+        {
+            diagnostics.Add("SBM3028", GenerationProperties.InputSbomDetector + ": input SBOMs are named but the detector is not selected, so they are not read");
         }
 
         // The SBOMs that packages carry are read for the packages that another detector finds; a folder has only the

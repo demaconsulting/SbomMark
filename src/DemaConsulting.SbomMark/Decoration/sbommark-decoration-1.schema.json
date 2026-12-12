@@ -33,6 +33,7 @@
     "supplier": { "oneOf": [{ "$ref": "#/definitions/party" }, { "enum": ["unknown"] }] },
     "purl": { "type": "string", "pattern": "^pkg:" },
     "scope": { "enum": ["runtime", "development", "build"] },
+    "linkage": { "enum": ["static", "dynamic", "embedded-source", "none"] },
     "component": {
       "type": "object",
       "additionalProperties": false,
@@ -70,6 +71,7 @@
         },
         "filename": { "$ref": "#/definitions/text" },
         "dependencies-complete": { "type": "boolean" },
+        "linkage": { "$ref": "#/definitions/linkage" },
         "files": {
           "type": "array",
           "items": { "type": "string", "minLength": 1, "pattern": "^[^\\\\/][^\\\\]*$" }
@@ -106,6 +108,7 @@
         "license": { "$ref": "#/definitions/text" },
         "concluded-license": { "$ref": "#/definitions/text" },
         "dependencies-complete": { "type": "boolean" },
+        "linkage": { "$ref": "#/definitions/linkage" },
         "scope": { "$ref": "#/definitions/scope" }
       }
     },

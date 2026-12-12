@@ -1135,4 +1135,50 @@ public class GenerationSubsystemTests
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3028");
         Assert.Equal("App", Assert.Single(plugin.Contexts).SubjectName);
     }
+
+    /// <summary>
+    ///     Proves that the Generation subsystem merges the SBOM that the caller names, for a package and for a folder:
+    ///     the root is contained in the subject with its tree, the detector and the file are recorded, and a build tool
+    ///     of the vendored bundle is left out.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Generate_InputSbom_VendoredCodeInPackageAndFolder()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var path = InputSbomScenarios.Write(fixture, InputSbomScenarios.VendorSdk());
+        NativePackageScenarios.AddHeadersPackage(fixture, withSbom: false);
+        var package = NativePackageScenarios.PlatformArm(fixture);
+        var folder = Path.Join(fixture.Root, "publish");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Join(folder, "app.txt"), "x");
+        var inputs = new[] { new SbomInputSbom { Path = path } };
+
+        // Act
+        var packageModel = ModelOf(SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Timestamp = Timestamp,
+            InputSboms = inputs,
+        }));
+        var folderModel = ModelOf(SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PayloadDirectory = folder,
+            SubjectName = "App",
+            SubjectVersion = "1.0.0",
+            Supplier = "Me",
+            Timestamp = Timestamp,
+            InputSboms = inputs,
+        }));
+
+        // Assert
+        foreach (var model in new[] { packageModel, folderModel })
+        {
+            var root = Find(model, "VendorSdk");
+            Assert.Contains(model.Relationships, r => r.From == SubjectOf(model).Key && r.Kind == RelationshipKind.Contains && r.To == root.Key);
+            Assert.Equal(InputSbomScenarios.VendorSource, Find(model, "Vendored RTOS").Properties["sbommark:sourceSbom"]);
+            Assert.DoesNotContain(model.Components.Values, c => c.Name == "Example Flasher");
+        }
+    }
 }

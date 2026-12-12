@@ -67,14 +67,14 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     [
         "id", "name", "version", "kind", "supplier", "manufacturer", "originator", "license", "concluded-license",
         "license-text", "copyright", "description", "homepage", "download", "source", "purl", "cpe", "hashes",
-        "filename", "dependencies-complete", "files",
+        "filename", "dependencies-complete", "linkage", "files",
     ];
 
     /// <summary>
     ///     The keys of an override entry.
     /// </summary>
     private static readonly string[] OverrideKeys =
-        ["match", "supplier", "manufacturer", "license", "concluded-license", "dependencies-complete", "scope"];
+        ["match", "supplier", "manufacturer", "license", "concluded-license", "dependencies-complete", "scope", "linkage"];
 
     /// <summary>
     ///     The keys of a relationship entry.
@@ -188,6 +188,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             Cpe = Cpe(map, where),
             FileName = String(map, "filename", where),
             DependenciesComplete = Bool(map, "dependencies-complete", where),
+            Linkage = ReadLinkage(map, where),
         };
         CheckId(map, component.Id, where);
         ReadHashes(map.Find("hashes"), component, where + ".hashes");
@@ -358,6 +359,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             ConcludedLicense = License(map, "concluded-license", where),
             DependenciesComplete = Bool(map, "dependencies-complete", where),
             Scope = ReadScope(map, where),
+            Linkage = ReadLinkage(map, where),
         };
         ReadMatch(map, result, where);
         if (map.Entries.All(e => e.Key.Value == "match"))
@@ -417,6 +419,24 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             "build" => DependencyScope.Build,
             _ => ScopeError(map, where, text),
         };
+    }
+
+    /// <summary>
+    ///     Reads the linkage of a component or an override (decision D36).
+    /// </summary>
+    /// <param name="map">The mapping that holds the linkage.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns><c>static</c>, <c>dynamic</c>, <c>embedded-source</c>, <c>none</c>, or null when the key is absent or invalid.</returns>
+    private string? ReadLinkage(YamlMappingNode map, string where)
+    {
+        var text = String(map, "linkage", where);
+        if (text is null or "static" or "dynamic" or "embedded-source" or "none")
+        {
+            return text;
+        }
+
+        errors.Add("SBM4009", map.Find("linkage")!, $"{where}.linkage '{text}' is not one of static, dynamic, embedded-source, none");
+        return null;
     }
 
     /// <summary>

@@ -100,6 +100,56 @@ internal static class DecorationEngine
     }
 
     /// <summary>
+    ///     Applies several decorations in order (decision D37).
+    /// </summary>
+    /// <param name="model">The model; changed in place.</param>
+    /// <param name="decorations">The validated decorations with their source names, in the order of application.</param>
+    /// <returns>The warnings of every decoration.</returns>
+    /// <exception cref="SbomException">
+    ///     Thrown with SBM4006 when two decorations declare the same local id, and otherwise as for
+    ///     <see cref="Apply(SbomModel, DecorationData, string)"/>.
+    /// </exception>
+    public static IReadOnlyList<SbomDiagnostic> ApplyAll(SbomModel model, IReadOnlyList<(DecorationData Data, string SourceName)> decorations)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(decorations);
+
+        // The local ids are one namespace across the files of a run: a duplicate is an error, as it is within a file
+        var errors = new List<SbomDiagnostic>();
+        var declaredBy = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var index = 0; index < decorations.Count; index++)
+        {
+            foreach (var id in decorations[index].Data.Components.Select(c => c.Id))
+            {
+                if (declaredBy.TryGetValue(id, out var first))
+                {
+                    errors.Add(DiagnosticCatalog.Create(
+                        "SBM4006",
+                        $"the component id '{id}' is declared by {decorations[first].SourceName} and by {decorations[index].SourceName}",
+                        decorations[index].SourceName));
+                }
+                else
+                {
+                    declaredBy[id] = index;
+                }
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new SbomException(errors, null);
+        }
+
+        var diagnostics = new List<SbomDiagnostic>();
+        foreach (var (data, sourceName) in decorations)
+        {
+            diagnostics.AddRange(Apply(model, data, sourceName));
+        }
+
+        return diagnostics;
+    }
+
+    /// <summary>
     ///     Checks whether a decoration explicitly names a NuGet package, so that generation keeps the package in the
     ///     SBOM even when it leaves out build-only packages (decision D6).
     /// </summary>
@@ -339,6 +389,7 @@ internal static class DecorationEngine
         }
 
         SetConcluded(component, source.ConcludedLicense);
+        SetLinkage(component, source.Linkage);
         component.Properties[IdProperty] = source.Id;
         model.Components[key] = component;
 
@@ -370,6 +421,30 @@ internal static class DecorationEngine
 
         component.ConcludedLicense = value;
         component.ConcludedProvenance = value.Kind == LicenseValueKind.NoAssertion ? null : LicenseProvenance.Decoration;
+    }
+
+    /// <summary>
+    ///     Sets or removes the linkage of a component with the basis <c>declared</c> (decision D36): a person states how
+    ///     the component is linked, which outranks every inference; <c>none</c> removes the linkage and its basis.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="linkage">The linkage, <c>none</c> to remove it, or null to leave the component as it is.</param>
+    private static void SetLinkage(Component component, string? linkage)
+    {
+        if (linkage == null)
+        {
+            return;
+        }
+
+        if (linkage == "none")
+        {
+            component.Properties.Remove(Generation.GenerationProperties.Linkage);
+            component.Properties.Remove(Generation.GenerationProperties.LinkageBasis);
+            return;
+        }
+
+        component.Properties[Generation.GenerationProperties.Linkage] = linkage;
+        component.Properties[Generation.GenerationProperties.LinkageBasis] = Generation.GenerationProperties.BasisDeclared;
     }
 
     /// <summary>
@@ -464,6 +539,7 @@ internal static class DecorationEngine
             target.Manufacturer = decorationOverride.Manufacturer != null ? ToParty(decorationOverride.Manufacturer) : target.Manufacturer;
             target.DeclaredLicense = decorationOverride.License ?? target.DeclaredLicense;
             SetConcluded(target, decorationOverride.ConcludedLicense);
+            SetLinkage(target, decorationOverride.Linkage);
             target.DependencyCompleteness = ToCompleteness(decorationOverride.DependenciesComplete) ?? target.DependencyCompleteness;
             if (decorationOverride.Scope is { } scope)
             {

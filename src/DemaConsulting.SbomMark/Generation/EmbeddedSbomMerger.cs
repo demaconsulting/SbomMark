@@ -91,20 +91,45 @@ internal static class EmbeddedSbomMerger
         ISet<string>? declaredIds,
         string sourcePurl,
         DiagnosticList diagnostics,
-        Action<string, RelationshipKind, DependencyScope?, string> addEdge)
+        Action<string, RelationshipKind, DependencyScope?, string> addEdge) =>
+        Merge(model, dependency, sbom, declaredIds, sourcePurl, diagnostics, addEdge, MergeSettings.Embedded);
+
+    /// <summary>
+    ///     Merges an SBOM beneath a component that is its root, with the settings of the caller (decisions D32 and D38).
+    /// </summary>
+    /// <param name="model">The model of the run.</param>
+    /// <param name="dependency">The component of the root of the SBOM: a dependency, a part of the subject, or the subject.</param>
+    /// <param name="sbom">The SBOM, which describes the root.</param>
+    /// <param name="declaredIds">The package ids that the nuspec of the dependency declares, or null when unknown.</param>
+    /// <param name="sourcePurl">The label of the source: the package URL of the dependency, or the file name of an input SBOM.</param>
+    /// <param name="diagnostics">Receives SBM3025 and SBM3027.</param>
+    /// <param name="addEdge">Adds a relationship to the model once (from, kind, scope, to).</param>
+    /// <param name="settings">What differs between an embedded SBOM and an input SBOM.</param>
+    /// <returns>The number of components of the SBOM that are build-only and were left out.</returns>
+    public static int Merge(
+        SbomModel model,
+        Component dependency,
+        EmbeddedSbom sbom,
+        ISet<string>? declaredIds,
+        string sourcePurl,
+        DiagnosticList diagnostics,
+        Action<string, RelationshipKind, DependencyScope?, string> addEdge,
+        MergeSettings settings)
     {
         var source = sourcePurl + " (" + sbom.Format + (sbom.Created == null ? string.Empty : ", " + sbom.Created) + ")";
         var referenced = sbom.Model;
         var keyOf = referenced.Components.Values.ToDictionary(c => c.Key, IdentityOf, StringComparer.Ordinal);
         keyOf[sbom.RootKey] = dependency.Key;
 
-        var outgoing = FollowedEdges(sbom, dependency, model.Subject?.Key, declaredIds, keyOf);
+        // The root of an SBOM of the subject is the subject: the edges of the subject are then followed
+        var subjectKey = settings.RootIsSubject ? null : model.Subject?.Key;
+        var outgoing = FollowedEdges(sbom, dependency, subjectKey, declaredIds, keyOf);
         var reached = Reach(sbom.RootKey, outgoing);
-        var context = new Context(model, dependency, referenced, sourcePurl, diagnostics);
+        var context = new Context(model, dependency, referenced, sourcePurl, diagnostics, settings);
 
         // The root is the dependency itself: the model's data wins and gaps are filled
-        Enhance(context, dependency, referenced.Components[sbom.RootKey]);
-        AddProvenance(dependency, source);
+        Enhance(context, dependency, referenced.Components[sbom.RootKey], settings.CopyRootHashes);
+        AddProvenance(dependency, source, settings.DetectorName);
 
         var map = new Dictionary<string, string>(StringComparer.Ordinal) { [sbom.RootKey] = dependency.Key };
         foreach (var key in reached.Where(k => k != sbom.RootKey).OrderBy(k => keyOf[k], StringComparer.Ordinal))
@@ -115,7 +140,7 @@ internal static class EmbeddedSbomMerger
             // The dependency listed again (Microsoft.Sbom.Targets lists the package among its own dependencies) is the
             // dependency, and the subject is the generated package: the SBOM cannot change either, and no edge reaches
             // the subject (see FollowedEdges)
-            if (identity == dependency.Key || identity == model.Subject?.Key)
+            if (identity == dependency.Key || identity == subjectKey)
             {
                 if (identity == dependency.Key)
                 {
@@ -127,14 +152,14 @@ internal static class EmbeddedSbomMerger
 
             if (model.Components.TryGetValue(identity, out var existing))
             {
-                Enhance(context, existing, component);
-                AddProvenance(existing, source);
+                Enhance(context, existing, component, true);
+                AddProvenance(existing, source, settings.DetectorName);
                 map[key] = identity;
             }
             else if (Create(context, component, identity) is { } created)
             {
                 model.Components[identity] = created;
-                AddProvenance(created, source);
+                AddProvenance(created, source, settings.DetectorName);
                 map[key] = identity;
             }
         }
@@ -148,13 +173,13 @@ internal static class EmbeddedSbomMerger
 
             foreach (var edge in edges.Where(e => map.TryGetValue(e.To, out var target) && target != fromKey))
             {
-                DependencyScope? scope = edge.Kind == RelationshipKind.Contains ? null : DependencyScope.Runtime;
+                DependencyScope? scope = edge.Kind == RelationshipKind.Contains ? null : settings.InnerScope;
                 addEdge(fromKey, edge.Kind, scope, map[edge.To]);
             }
         }
 
         // The build-only components: the ones that the root does not reach, without the dependency itself
-        return referenced.Components.Keys.Count(k => !reached.Contains(k) && keyOf[k] != dependency.Key && keyOf[k] != model.Subject?.Key);
+        return referenced.Components.Keys.Count(k => !reached.Contains(k) && keyOf[k] != dependency.Key && keyOf[k] != subjectKey);
     }
 
     /// <summary>
@@ -281,7 +306,7 @@ internal static class EmbeddedSbomMerger
         var name = GenerationEngine.Clean(source.Name) ?? purl?.Name;
         if (name == null)
         {
-            context.Diagnostics.Add("SBM3025", GenerationProperties.EmbeddedSbomDetector + ": a component of the SBOM of " +
+            context.Diagnostics.Add("SBM3025", context.Settings.DetectorName + ": a component of the SBOM of " +
                                                context.SourcePurl + " has no name and was skipped");
             return null;
         }
@@ -331,7 +356,8 @@ internal static class EmbeddedSbomMerger
     /// <param name="context">The merge in progress.</param>
     /// <param name="existing">The component of the model.</param>
     /// <param name="source">The referenced component.</param>
-    private static void Enhance(Context context, Component existing, Component source)
+    /// <param name="copyHashes">True to copy the hashes and the distribution of the source.</param>
+    private static void Enhance(Context context, Component existing, Component source, bool copyHashes)
     {
         var label = existing.Purl ?? existing.Key;
         var conflicts = new SortedSet<string>(StringComparer.Ordinal);
@@ -368,7 +394,7 @@ internal static class EmbeddedSbomMerger
             }
         }
 
-        foreach (var (algorithm, value) in source.Hashes)
+        foreach (var (algorithm, value) in copyHashes ? source.Hashes : new ContentHashes())
         {
             if (existing.Hashes[algorithm] is not { } kept)
             {
@@ -383,7 +409,7 @@ internal static class EmbeddedSbomMerger
         existing.Classification.Executable ??= source.Classification.Executable;
         existing.Classification.Archive ??= source.Classification.Archive;
         existing.Classification.Structured ??= source.Classification.Structured;
-        if (existing.Distribution == null && source.Distribution != null)
+        if (copyHashes && existing.Distribution == null && source.Distribution != null)
         {
             existing.Distribution = new DistributionRef { Url = source.Distribution.Url };
             existing.Distribution.Hashes.AddMissing(source.Distribution.Hashes);
@@ -437,8 +463,7 @@ internal static class EmbeddedSbomMerger
         conflicts.Add(fact + "=" + OneLine(offered));
         context.Diagnostics.Add(
             "SBM3027",
-            label + ": " + fact + " '" + kept + "' is kept, '" + offered + "' of the embedded SBOM of '" +
-            context.SourcePurl + "' differs");
+            label + ": " + fact + " '" + kept + "' is kept, '" + offered + "' of " + context.Settings.Describe(context.SourcePurl) + " differs");
     }
 
     /// <summary>
@@ -459,9 +484,10 @@ internal static class EmbeddedSbomMerger
     /// </summary>
     /// <param name="component">The component.</param>
     /// <param name="source">The source entry.</param>
-    private static void AddProvenance(Component component, string source)
+    /// <param name="detector">The name of the detector that merged the SBOM.</param>
+    private static void AddProvenance(Component component, string source, string detector)
     {
-        var names = new SortedSet<string>(StringComparer.Ordinal) { GenerationProperties.EmbeddedSbomDetector };
+        var names = new SortedSet<string>(StringComparer.Ordinal) { detector };
         if (component.Properties.TryGetValue(GenerationProperties.Detector, out var recorded))
         {
             names.UnionWith(recorded.Split(','));
@@ -514,7 +540,7 @@ internal static class EmbeddedSbomMerger
             {
                 context.Diagnostics.Add(
                     "SBM3027",
-                    label + ": the declared license '" + license + "' of the embedded SBOM is not copied, its license text is missing or differs from the one that the SBOM already has");
+                    label + ": the declared license '" + license + "' of the " + context.Settings.KindText + " is not copied, its license text is missing or differs from the one that the SBOM already has");
                 return null;
             }
 
@@ -555,10 +581,45 @@ internal static class EmbeddedSbomMerger
     /// <param name="Referenced">The model of the SBOM.</param>
     /// <param name="SourcePurl">The package URL of the dependency, without qualifiers.</param>
     /// <param name="Diagnostics">The diagnostics of the run.</param>
+    /// <param name="Settings">What differs between an embedded SBOM and an input SBOM.</param>
     private sealed record Context(
         SbomModel Model,
         Component Dependency,
         SbomModel Referenced,
         string SourcePurl,
-        DiagnosticList Diagnostics);
+        DiagnosticList Diagnostics,
+        MergeSettings Settings);
+}
+
+/// <summary>
+///     What differs between the merge of an SBOM that a dependency carries and the merge of an SBOM that the caller names
+///     (decisions D32 and D38).
+/// </summary>
+/// <param name="DetectorName">The detector that is recorded as the provenance.</param>
+/// <param name="KindText">The kind of the SBOM in the messages: <c>embedded SBOM</c> or <c>input SBOM</c>.</param>
+/// <param name="RootIsSubject">True when the root of the SBOM is the subject, so that the edges of the subject are followed.</param>
+/// <param name="CopyRootHashes">True to copy the hashes and the distribution of the root into the component of the root.</param>
+/// <param name="InnerScope">The scope of the dependency edges between the components that the SBOM brings.</param>
+internal sealed record MergeSettings(
+    string DetectorName,
+    string KindText,
+    bool RootIsSubject,
+    bool CopyRootHashes,
+    DependencyScope InnerScope)
+{
+    /// <summary>
+    ///     Gets the settings of an SBOM that a dependency package carries.
+    /// </summary>
+    public static MergeSettings Embedded { get; } =
+        new(GenerationProperties.EmbeddedSbomDetector, "embedded SBOM", false, true, DependencyScope.Runtime);
+
+    /// <summary>
+    ///     Describes the source of an SBOM in a message.
+    /// </summary>
+    /// <param name="source">The package URL of the dependency, or the file name of an input SBOM.</param>
+    /// <returns>The text, for example <c>the embedded SBOM of 'pkg:nuget/A@1'</c>.</returns>
+    public string Describe(string source) =>
+        DetectorName == GenerationProperties.EmbeddedSbomDetector
+            ? "the embedded SBOM of '" + source + "'"
+            : "the " + KindText + " '" + source + "'";
 }

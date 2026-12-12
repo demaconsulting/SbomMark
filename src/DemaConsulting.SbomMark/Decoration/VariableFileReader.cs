@@ -1,0 +1,170 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using System.Globalization;
+using System.Text.Json;
+
+namespace DemaConsulting.SbomMark.Decoration;
+
+/// <summary>
+///     Reads the variables of a decoration from a JSON file (decision D37): a flat object of names to strings, or a
+///     VersionMark capture.
+/// </summary>
+/// <remarks>
+///     <para>
+///         A capture is the file that <c>versionmark --capture</c> writes: an object with the string <c>JobId</c> and the
+///         object <c>Versions</c>, which maps a tool name to its version. When the top-level object has a member
+///         <c>Versions</c> whose value is an object, the members of that object are the variables; every other member
+///         (the <c>JobId</c>) is ignored. Any other top-level object is a flat map, and every member must be a string.
+///         The names follow the rule of the <c>variables</c> section of a decoration: letters, digits, <c>.</c>,
+///         <c>_</c> and <c>-</c>; a value must be a string. The file is read from a file of at most
+///         <see cref="MaxBytes"/> and never resolves anything. Stateless and thread-safe.
+///     </para>
+/// </remarks>
+internal static class VariableFileReader
+{
+    /// <summary>
+    ///     The largest file that is read, in bytes.
+    /// </summary>
+    internal const long MaxBytes = 1024 * 1024;
+
+    /// <summary>
+    ///     The name of the member of a VersionMark capture that holds the versions.
+    /// </summary>
+    private const string VersionsMember = "Versions";
+
+    /// <summary>
+    ///     Reads a variable file.
+    /// </summary>
+    /// <param name="path">The path of the file.</param>
+    /// <returns>The variables by name.</returns>
+    /// <exception cref="SbomException">Thrown with SBM4010 when the file is missing, too large, not valid JSON or not of one of the two shapes.</exception>
+    public static IReadOnlyDictionary<string, string> Read(string path)
+    {
+        string text;
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists)
+            {
+                throw DiagnosticCatalog.Exception("SBM4010", "the file was not found", path, null);
+            }
+
+            if (info.Length > MaxBytes)
+            {
+                throw DiagnosticCatalog.Exception(
+                    "SBM4010",
+                    "the file is larger than " + (MaxBytes / 1024).ToString(CultureInfo.InvariantCulture) + " KiB",
+                    path,
+                    null);
+            }
+
+            text = File.ReadAllText(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            throw DiagnosticCatalog.Exception("SBM4010", ex.Message, path, ex);
+        }
+
+        return Parse(text, path);
+    }
+
+    /// <summary>
+    ///     Parses the text of a variable file.
+    /// </summary>
+    /// <param name="text">The JSON text.</param>
+    /// <param name="source">The name of the source, for messages.</param>
+    /// <returns>The variables by name.</returns>
+    /// <exception cref="SbomException">Thrown with SBM4010 when the text is not valid or not of one of the two shapes.</exception>
+    internal static IReadOnlyDictionary<string, string> Parse(string text, string source)
+    {
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(text);
+        }
+        catch (JsonException ex)
+        {
+            throw DiagnosticCatalog.Exception("SBM4010", "not valid JSON: " + FirstLine(ex.Message), source, ex);
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw DiagnosticCatalog.Exception("SBM4010", "the top level must be an object", source, null);
+            }
+
+            var members = root;
+            var capture = false;
+            foreach (var member in root.EnumerateObject())
+            {
+                if (string.Equals(member.Name, VersionsMember, StringComparison.Ordinal) && member.Value.ValueKind == JsonValueKind.Object)
+                {
+                    members = member.Value;
+                    capture = true;
+                }
+            }
+
+            var result = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var member in members.EnumerateObject())
+            {
+                if (!DecorationFileReader.IsVariableName(member.Name))
+                {
+                    throw DiagnosticCatalog.Exception(
+                        "SBM4010",
+                        "'" + member.Name + "' is not a valid variable name (letters, digits, '.', '_' and '-')",
+                        source,
+                        null);
+                }
+
+                if (member.Value.ValueKind != JsonValueKind.String)
+                {
+                    throw DiagnosticCatalog.Exception(
+                        "SBM4010",
+                        "the value of '" + member.Name + "' must be a string" + (capture ? " (a version)" : string.Empty),
+                        source,
+                        null);
+                }
+
+                if (result.ContainsKey(member.Name))
+                {
+                    throw DiagnosticCatalog.Exception("SBM4010", "'" + member.Name + "' appears twice", source, null);
+                }
+
+                result[member.Name] = member.Value.GetString()!;
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>
+    ///     Gets the first line of a message.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <returns>The first line, trimmed.</returns>
+    private static string FirstLine(string message)
+    {
+        var end = message.IndexOfAny(['\r', '\n']);
+        return (end < 0 ? message : message[..end]).Trim();
+    }
+}
