@@ -318,7 +318,8 @@ The generation codes (3xxx):
 - **SBM3002** (error) *(PR 5)*: an assets file is not bound to a target framework, or the bound target (TFM or RID) is
   not in the file [D20].
 - **SBM3003** (warning) *(PR 5)*: packages were not found in the local package folders; NOASSERTION metadata.
-- **SBM3004** (warning) *(PR 5)*: licenses could not be resolved (unknown URL, or no license information).
+- **SBM3004** (warning) *(PR 5)*: licenses could not be resolved (unknown URL, or no license information), for a
+  component that ships [D50].
 - **SBM3005** (info) *(PR 5)*: licenses were mapped from known URLs (concluded, per [D5]).
 - **SBM3006** (warning) *(PR 5)*: the supplier is missing or repeats the assembly name or package id [D10].
 - **SBM3007** (error) *(PR 5)*: the payload source is missing (no package file, not a zip archive, or no nuspec with an
@@ -396,6 +397,8 @@ The generation codes (3xxx):
   is the `project.assets.json` of the project [D45].
 - **SBM3044** (error): an entry of `PublishedProjects` has no id or names a version that is not a package version
   (`id=version`) [D47].
+- **SBM3045** (info): the license of a build-only or development component could not be resolved (unknown URL, or no
+  license information). The same finding for a component that ships is SBM3004 [D50].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

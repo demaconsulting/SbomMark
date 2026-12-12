@@ -35,6 +35,11 @@ generator by `GenerationSubsystem_OpensourceOrgUrl_ConcludedNotDeclared`,
 `GenerationSubsystem_ConcludedLicense_OnlyWithBasis`, `GenerationSubsystem_LicenseFile_TextFromPackageFolder` and
 `GenerationSubsystem_LicenseFileMissing_WarnsSbm3015` (see *Generation Verification*).
 
+**LicenseResolver_Resolve_UnresolvedWhenNotShipped_IsInformationSbm3045**: A nuspec with an unknown license URL and one
+without license information are resolved for a component that does not ship: both are `NOASSERTION` and reported as
+the information SBM3045; the same nuspec for a component that ships is the warning SBM3004. This scenario is tested by
+the test of the same name (decision D50).
+
 **LicenseResolver_Resolve_DotNetFoundationUrls_ConcludedMit**: The license URLs of the `dotnet/standard` and
 `dotnet/runtime` repositories are concluded as MIT with the provenance of the table, and the shared Microsoft license
 link is not resolved. This scenario is tested by the test of the same name (decision D48).

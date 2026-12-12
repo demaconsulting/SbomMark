@@ -91,6 +91,41 @@ public class LicenseResolverTests
     }
 
     /// <summary>
+    ///     Proves that an unresolved license of a component that does not ship is the information SBM3045 and not the
+    ///     warning SBM3004, for an unknown URL and for no license information, and that the licenses stay NOASSERTION.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_Resolve_UnresolvedWhenNotShipped_IsInformationSbm3045()
+    {
+        // Arrange
+        var diagnostics = new DiagnosticList();
+        var resolver = new LicenseResolver(new SbomModel(), diagnostics);
+        NuspecInfo Nuspec(string metadata)
+        {
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(PackageFixture.Nuspec("X", "1.0.0", metadata)));
+            return NuspecInfo.Parse(stream);
+        }
+
+        // Act
+        var url = resolver.Resolve(Nuspec("<licenseUrl>http://go.microsoft.com/fwlink/?LinkId=329770</licenseUrl>"), "Build.Only", _ => null, false, ships: false);
+        var none = resolver.Resolve(Nuspec(string.Empty), "Build.Only", _ => null, false, ships: false);
+        var shipped = resolver.Resolve(Nuspec(string.Empty), "Shipped", _ => null, false, ships: true);
+
+        // Assert
+        Assert.Equal(LicenseValue.NoAssertion, url.Declared);
+        Assert.Equal(LicenseValue.NoAssertion, none.Concluded);
+        Assert.Equal(LicenseValue.NoAssertion, shipped.Declared);
+        var list = diagnostics.ToList();
+        Assert.Equal(2, list.Count);
+        var info = Assert.Single(list, d => d.Code == "SBM3045");
+        var warning = Assert.Single(list, d => d.Code == "SBM3004");
+        Assert.Equal(SbomSeverity.Info, info.Severity);
+        Assert.Contains("Build.Only", info.Message, StringComparison.Ordinal);
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("Shipped", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the license reference id depends on the text: another text gives another id.
     /// </summary>
     [Fact]

@@ -31,7 +31,8 @@ source license).
 **Resolve**: Resolves the license of a package.
 
 - *Parameters*: `NuspecInfo? nuspec`; `string packageId`; `Func<string, string?> readLicenseFile` — reads the text of a
-  package-relative file; `bool concludeFromDeclared`.
+  package-relative file; `bool concludeFromDeclared`; `bool ships` (default true; false for a build-only or development
+  component, decision D50).
 - *Returns*: `LicenseResolution`.
 - *Preconditions*: None.
 - *Postconditions*: A license text that was read is in the model.
@@ -45,8 +46,10 @@ The rules are applied in this order:
    SBM3015.
 3. Otherwise the deprecated license URL is resolved: a `licenses.nuget.org/{expression}` URL is the declared license
    (NuGet's own encoding of an author-declared expression); a URL in the curated table is the concluded license with the
-   provenance `url-table`, reported as SBM3005 (information); any other URL is `NOASSERTION`, reported as SBM3004.
-4. A nuspec without any license information is `NOASSERTION`, reported as SBM3004.
+   provenance `url-table`, reported as SBM3005 (information); any other URL is `NOASSERTION`, reported as SBM3004
+   (SBM3045, information, when the component does not ship).
+4. A nuspec without any license information is `NOASSERTION`, reported as SBM3004 (SBM3045 when the component does
+   not ship).
 5. When `concludeFromDeclared` is true and nothing is concluded yet, the declared license is copied to the concluded
    license with the provenance `declared-copy` (decision D23).
 
@@ -58,7 +61,8 @@ text. The same text always gives the same identifier, and different texts never 
 
 - Nothing throws for bad license data: an unresolved license is the warning SBM3004, a missing license file is the
   warning SBM3015, an invalid expression is the warning SBM1104, and the license value is `NOASSERTION`.
-- The severity is fixed by the catalog: unresolved is always a warning and mapped from a URL is always information.
+- The severity is fixed by the catalog: unresolved is a warning for a component that ships and information for one that
+  does not, and mapped from a URL is always information.
 - A `readLicenseFile` that throws propagates to the caller.
 
 #### Dependencies

@@ -96,7 +96,8 @@ complete catalog.
   SBM3030 (an SBOM of a dependency does not describe it), SBM3032 (the format reader warned while reading it), SBM3036
   (a `packages.config` file or the folder of its packages could not be used completely) and SBM3037 (the folder of a
   package holds another version than the file lists).
-- *Information*: SBM3005 (license mapped from a known URL), SBM3013 (build-only packages left out because
+- *Information*: SBM3005 (license mapped from a known URL), SBM3045 (license of a build-only or development component
+  unresolved), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left
   out, counted), SBM3033 (reader information, or data of such an SBOM that is not merged), SBM3018 (package folders
   read with reduced file-access guarantees because their file system is not classified as local), SBM3038 (the

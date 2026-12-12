@@ -1192,7 +1192,8 @@ handful of warnings on the first pack of a project that used to build silently. 
 about the migration, and the expected ones are `SBM7207` (a third-party component has no concluded license; set
 `SbomMarkConcludeFromDeclared` to `true` to copy the declared license), `SBM7208` (the subject and the sibling projects
 have no SHA-512 of their deployable form, which `extract` adds), `SBM7213` (a package from a local or pre-release feed
-has no distribution URI) and `SBM3004` (a license that could not be resolved, which is a generation warning). A package
+has no distribution URI) and `SBM3004` (a license of a shipped component that could not be resolved, which is a
+generation warning; the same finding for a build-only or development component is the information `SBM3045`). A package
 with embedded SBOMs always shows `SBM7208` and `SBM7101` for its subject in `check`, so `extract` the SBOMs before a
 check that must be clean. `SBM2008` ("mixed dependency scopes were collapsed") means that one component is both shipped
 and build-only in the graph and the SBOM keeps one scope for it; look at that component in the SBOM and check that it
@@ -1697,6 +1698,8 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
   dependencies are not listed; see *Single-File Publish* above.
 - **SBM3044** (error): an entry of the published projects (`--published-project`, `SbomMarkPublishedProjects`) has no id
   or names a version that is not a package version, for example `My.Lib=latest`.
+- **SBM3045** (information): the license of a build-only or development component could not be resolved. Nothing of such
+  a component ships, so it is not the warning `SBM3004`, which stays for components that ship.
 - **SBM9001** (error): an internal error.
 
 **Unmapped data is restored in the same format**: data of a loaded SBOM that has no place in SbomMark's model (for

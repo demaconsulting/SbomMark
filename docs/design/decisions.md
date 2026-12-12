@@ -133,6 +133,9 @@ after final signing.
 - **D49** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12, pilot findings): `TreatWarningsAsErrors` applies to
   the SbomMark warnings, which the tasks and the targets make errors themselves; the package of a `NuspecFile` project
   is found through the nuspec when the NuGet of the SDK reports another name.
+- **D50** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12): An unresolved license of a build-only or
+  development component is the information SBM3045, not the warning SBM3004, so the repository needs no
+  `WarningsNotAsErrors` stopgap; the build scripts fail on a failed pack and stop stale MSBuild nodes first.
 
 ## Decisions
 
@@ -1750,11 +1753,11 @@ after final signing.
      and only compares it); for `SBOMPackageSupplier` it says that Microsoft.Sbom.Targets does not read it but SbomMark
      still uses it as the supplier when `SbomMarkSupplier` is not set. Both hold before and after the migration.
   5. **The repository's own pack.** The three packages treat warnings as errors, so the self-hosted pack follows rule 1.
-     One warning stays a warning there (`WarningsNotAsErrors` for SBM3004 in `src/Directory.Build.props`): the license
-     of `Microsoft.NETCore.Platforms` 1.1.0, a build-time component of the netstandard2.0 builds whose nuspec names
-     only the shared Microsoft .NET Library license link. A decoration cannot resolve it (the resolver reports it
-     before the decoration applies, and an override cannot carry the text of a `LicenseRef-` license), nothing of the
-     package ships, and no license is concluded for terms that are not open source. The warning stays in the log.
+     The license of `Microsoft.NETCore.Platforms` 1.1.0, a build-time component of the netstandard2.0 builds whose
+     nuspec names only the shared Microsoft .NET Library license link, cannot be resolved: a decoration cannot resolve
+     it (the resolver reports it before the decoration applies, and an override cannot carry the text of a
+     `LicenseRef-` license), and no license is concluded for terms that are not open source. D50 makes that finding
+     information, so the repository needs no exemption.
 - **Alternatives considered**: Setting `MSBuildTreatWarningsAsErrors` in the targets (rejected: it changes every other
   task of the project); promoting the conformance findings too (rejected: see rule 2); a change in the tool so that it
   escalates itself (rejected: the project properties are MSBuild's, and the CLI has `--fail-on`); finding the package by
@@ -1764,6 +1767,28 @@ after final signing.
   (an unresolved license, a stale restore), which are real problems, but not on conformance findings. It exempts a
   code with `WarningsNotAsErrors` or `NoWarn` (see the chapter *Migrating to SbomMark*). The warnings are logged when
   the SBOMs are generated, so an up-to-date pack stays silent and does not fail.
+
+### D50. A license that is unresolved for a component that does not ship is information
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-12.
+- **Context**: Common netstandard2.0 libraries pull in `Microsoft.NETCore.Platforms`, whose nuspec names only the shared
+  Microsoft .NET Library license link, which the URL table cannot map. The package is a build-time component and nothing
+  of it ships, but SBM3004 was a warning, so every project with `TreatWarningsAsErrors` failed its pack on it (D49).
+- **Decision**:
+  1. The license resolver is told whether the component ships. The scope of the component decides: runtime scope ships;
+     build and development scope do not (whether or not the build dependencies are kept in the SBOM).
+  2. An unresolved license (an unknown URL or no license information) of a component that ships stays the warning
+     SBM3004. For a component that does not ship it is the information SBM3045. The declared and the concluded license
+     stay `NOASSERTION` in both cases: no license is concluded for terms that are not open source.
+  3. The repository needs no `WarningsNotAsErrors` for SBM3004 any more: its self-hosted pack passes under
+     `TreatWarningsAsErrors`.
+  4. `build.ps1` fails on any failed pack or build step, and stops the MSBuild build servers before the self-hosted
+     pack, so that a reused node cannot hold an older task assembly (the symptom is MSB4064).
+- **Alternatives considered**: Keeping the warning and exempting it in each project (rejected: every fleet build would
+  need it); a decoration that sets the license (rejected: the resolver reports before the decoration applies);
+  silencing the finding (rejected: the information stays in the log and in the diagnostics of the API).
+- **Consequences**: A tool that parses the log for SBM3004 no longer sees the unresolved licenses of build-only
+  components; it finds them under SBM3045.
 
 ## Review Disposition
 

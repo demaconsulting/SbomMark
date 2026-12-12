@@ -309,7 +309,8 @@ internal sealed class DependencyGraphStage(
                 nuspec,
                 node.Id,
                 path => PackageMetadataResolver.ReadFileText(directory, path, access),
-                options.ConcludeFromDeclared);
+                options.ConcludeFromDeclared,
+                node.Scope == DependencyScope.Runtime);
             component.DeclaredLicense = license.Declared;
             component.ConcludedLicense = license.Concluded;
             component.ConcludedProvenance = license.Provenance;
