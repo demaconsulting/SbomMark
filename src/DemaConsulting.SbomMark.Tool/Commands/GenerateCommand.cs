@@ -203,9 +203,11 @@ internal static class GenerateCommand
 
         // The options of the other kind of input would be ignored silently, so they are errors; --detector is not one of
         // them: a named detector that cannot apply to the input is ignored and the generator warns with SBM3028
-        // (decision D31). --packages-config and --packages-dir are evidence, which every input accepts (decision D33).
+        // (decision D31). --packages-config and --packages-dir are evidence, which every input accepts (decision D33),
+        // and so are --assets, --package-folder and --published-project, which feed the restore graph of a folder
+        // (decision D45).
         string[] subjectOnly = ["--subject-name", "--subject-version"];
-        string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder"];
+        string[] packageOnly = ["--expected-name", "--expected-version"];
         var misplaced = (nupkg != null ? subjectOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);
         if (misplaced != null)
         {
@@ -227,7 +229,7 @@ internal static class GenerateCommand
             return;
         }
 
-        var packageFlag = new[] { "--embed", "--embed-notices", "--trust-assets-package-folders" }.FirstOrDefault(context.HasFlag);
+        var packageFlag = new[] { "--embed", "--embed-notices" }.FirstOrDefault(context.HasFlag);
         if (packageFlag != null)
         {
             throw new ArgumentException($"{packageFlag} applies only with --nupkg");
@@ -570,7 +572,7 @@ internal static class GenerateCommand
     ///     Parses an <c>--assets</c> value: <c>path[;tfm=a[,b]][;rid=r]</c>.
     /// </summary>
     /// <param name="spec">The value.</param>
-    /// <returns>The binding; a spec without <c>tfm=</c> has no target frameworks, which the generator reports.</returns>
+    /// <returns>The binding; a spec without <c>tfm=</c> has no target frameworks, which the generator reports for a package and infers for a folder.</returns>
     /// <exception cref="ArgumentException">Thrown when the path is empty or a part is not <c>tfm=</c> or <c>rid=</c>.</exception>
     private static SbomAssetsBinding ParseAssets(string spec)
     {

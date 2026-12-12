@@ -246,11 +246,28 @@ sections:
               - id: SbomMarkTool-GenerateCommand-FolderRejected
                 title: >-
                   The GenerateCommand class shall reject --nupkg together with --folder, a missing subject name or
-                  version, the options of a package with a folder and the options of a folder with a package.
+                  version, the embedding and the legacy identity options of a package with a folder and the options of
+                  a folder with a package.
                 justification: |
                   An option that does not apply to the chosen input must fail loudly instead of being ignored.
                 tests:
                   - GenerateCommand_Run_FolderOptionMisuse_Rejected
+
+              - id: SbomMarkTool-GenerateCommand-FolderAssets
+                title: >-
+                  The GenerateCommand class shall accept --assets, --package-folder, --published-project and
+                  --trust-assets-package-folders with --folder and --msi, bind an assets file without tfm= to the only
+                  target of the file, report a missing file with SBM3001, and report a single-file bundle that is
+                  described without --assets with the information SBM3043.
+                justification: |
+                  The restore graph is evidence for every input (decisions D33 and D45), the file of a project has one
+                  target in the common case, and a single-file publish has no deps file that a folder run can read.
+                tests:
+                  - GenerateCommand_Run_FolderWithAssets_AddsRestoreGraph
+                  - GenerateCommand_Run_FolderWithMissingAssets_ErrorSbm3001
+                  - GenerateCommand_Run_FolderWithSingleFileBundle_InformsSbm3043
+                  - GenerateCommand_Run_MsiWithAssets_AddsRestoreGraph
+                  - windows@GenerateCommand_Run_MsiAdministrativeImageWithAssets_ListsRestoreGraph
 
               - id: SbomMarkTool-GenerateCommand-FolderMissing
                 title: >-

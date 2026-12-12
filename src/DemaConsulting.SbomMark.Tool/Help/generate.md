@@ -75,8 +75,7 @@ project, and the local NuGet package folders. It needs no network.
 **Inputs.** `--nupkg <file>` names the package. Each `--assets` value
 binds a `project.assets.json` to the target frameworks the package is
 built for: `<file>;tfm=<tfm>[,<tfm>][;rid=<rid>]`. Repeat the option for
-more files. Quote the value, because `;` ends a shell command. A value
-without `tfm=` is an error that the tool reports with its code.
+more files. Quote the value, because `;` ends a shell command. Without `tfm=` a package is an error.
 
 **Output.** `--output <folder>` (default: the current folder) receives
 `<package>.cdx.json` and `<package>.spdx.json`. `--format cyclonedx`,
@@ -93,8 +92,9 @@ write the dependency report and the notices of the package, with `--report-group
 ([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named
 `<name>.<version>.cdx.json` and `.spdx.json`. Every file is hashed, and the components (packages and project references)
 come from the `*.deps.json` files in it; a deps file records no license or supplier, so add them with `--decoration`.
-`--embed` and the options of a package (`--assets`, `--expected-name`, `--expected-version`, `--published-project`,
-`--package-folder`) do not apply to a folder, and `--nupkg` and `--folder` cannot be combined.
+`--assets <file>` adds the restore graph of the project that the folder was published from (`tfm=` if the file has
+several targets). A single-file publish needs it for its dependencies (`SBM3043`).
+`--embed`, `--expected-name` and `--expected-version` do not apply to a folder.
 
 **Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
 
