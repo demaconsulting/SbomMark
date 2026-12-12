@@ -747,12 +747,14 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs"
       - "src/DemaConsulting.SbomMark/Generation/PathIdentity.cs"
       - "src/DemaConsulting.SbomMark/Generation/BoundedReader.cs"
+      - "src/DemaConsulting.SbomMark/Generation/NativeMethods.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesWalkTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesSubfolderTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PathIdentityTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/UntrustedPackageDataTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/LinkSupport.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/TestNativeMethods.cs"
 
   - id: SbomMarkCore-Generation-PackageFolderTrust
     title: Review that SbomMarkCore Generation PackageFolderTrust Implementation is Correct
@@ -930,6 +932,7 @@ reviews:
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigFileTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesFolderLocatorTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PathIdentityTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/FirmwareScenarios.cs"
 
   - id: SbomMarkCore-Generation-InputSbomDetector

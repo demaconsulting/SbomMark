@@ -240,10 +240,35 @@ internal sealed class AssetsDetector : IDetector
     /// <param name="library">The library of the assets file.</param>
     /// <returns>False when the nuspec names another package or another version.</returns>
     private static bool NuspecMatches(NuspecInfo? nuspec, AssetsLibrary library) =>
-        nuspec == null ||
-        ((nuspec.Id.Length == 0 || string.Equals(nuspec.Id, library.Name, StringComparison.OrdinalIgnoreCase)) &&
-         (nuspec.Version.Length == 0 || !NuGetVersion.TryParse(nuspec.Version, out _) ||
-          string.Equals(NuGetVersion.Normalize(nuspec.Version), NuGetVersion.Normalize(library.Version), StringComparison.OrdinalIgnoreCase)));
+        nuspec == null || (NamesPackage(nuspec.Id, library.Name) && NamesVersion(nuspec.Version, library.Version));
+
+    /// <summary>
+    ///     Checks the id that a nuspec names: an absent id matches, any other must equal the id of the library.
+    /// </summary>
+    /// <param name="nuspecId">The id of the nuspec, or empty.</param>
+    /// <param name="libraryName">The id of the library.</param>
+    /// <returns>True when the nuspec names no id or the same id (without regard to case).</returns>
+    private static bool NamesPackage(string nuspecId, string libraryName) =>
+        nuspecId.Length == 0 || string.Equals(nuspecId, libraryName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Checks the version that a nuspec names: an absent version matches; a version that is not a package version
+    ///     never matches (a decoy folder cannot pass with a garbage version), and any other must equal the version of
+    ///     the library once both are normalized.
+    /// </summary>
+    /// <param name="nuspecVersion">The version of the nuspec, or empty.</param>
+    /// <param name="libraryVersion">The version of the library.</param>
+    /// <returns>True when the nuspec names no version or the same version.</returns>
+    private static bool NamesVersion(string nuspecVersion, string libraryVersion)
+    {
+        if (nuspecVersion.Length == 0)
+        {
+            return true;
+        }
+
+        return NuGetVersion.TryParse(nuspecVersion, out _) &&
+               string.Equals(NuGetVersion.Normalize(nuspecVersion), NuGetVersion.Normalize(libraryVersion), StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     ///     Gets the key of a graph node.

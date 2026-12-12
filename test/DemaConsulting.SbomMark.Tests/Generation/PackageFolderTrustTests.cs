@@ -31,6 +31,14 @@ namespace DemaConsulting.SbomMark.Tests.Generation;
 public class PackageFolderTrustTests
 {
     /// <summary>
+    ///     Gets the canonical form of a folder, which is the spelling that the trust boundary uses (on macOS the temporary
+    ///     folder is below a link, <c>/var</c>, to <c>/private/var</c>).
+    /// </summary>
+    /// <param name="path">The folder.</param>
+    /// <returns>The canonical path.</returns>
+    private static string Canonical(string path) => PathIdentity.Canonicalize(path)!;
+
+    /// <summary>
     ///     Proves that a folder of the assets file that is a trusted folder is selected, whatever its spelling: a
     ///     trailing separator and a relative segment, and that the trusted spelling is used.
     /// </summary>
@@ -52,7 +60,7 @@ public class PackageFolderTrustTests
 
         // Assert: both spellings are the trusted folder, and nothing is reported
         Assert.Equal(2, selected.Count);
-        Assert.All(selected, folder => Assert.Equal(fixture.Packages, folder));
+        Assert.All(selected, folder => Assert.Equal(Canonical(fixture.Packages), folder));
         Assert.Empty(diagnostics.ToList());
     }
 
@@ -125,7 +133,7 @@ public class PackageFolderTrustTests
         var selected = PackageFolderTrust.Select([variant, fixture.Packages, variant.ToUpperInvariant()], trusted, false, reported, diagnostics);
 
         // Assert: only the exact folder is selected, and the two variants are two reports
-        Assert.Equal([fixture.Packages], selected);
+        Assert.Equal([Canonical(fixture.Packages)], selected);
         Assert.Contains("2 occurrence(s)", Assert.Single(diagnostics.ToList(), d => d.Code == "SBM3021").Message, StringComparison.Ordinal);
         Assert.Null(PackageMetadataResolver.ConfinedPath(fixture.Packages, "../Packages/pkg/1.0.0"));
     }
@@ -144,7 +152,7 @@ public class PackageFolderTrustTests
         var selected = PackageFolderTrust.Select([fixture.Packages, fixture.Root], PackageFolderTrust.TrustedFolders([]), true, [], diagnostics);
 
         // Assert
-        Assert.Equal([fixture.Packages, fixture.Root], selected);
+        Assert.Equal([Canonical(fixture.Packages), Canonical(fixture.Root)], selected);
         Assert.Empty(diagnostics.ToList());
     }
 
@@ -162,7 +170,7 @@ public class PackageFolderTrustTests
         var folders = PackageFolderTrust.TrustedFolders([fixture.Packages, fixture.Packages + Path.DirectorySeparatorChar, " ", string.Empty]);
 
         // Assert: the configured folder once, and the default global folder of the user profile
-        Assert.Single(folders, f => string.Equals(f, fixture.Packages, StringComparison.OrdinalIgnoreCase));
+        Assert.Single(folders, f => string.Equals(f, Canonical(fixture.Packages), StringComparison.OrdinalIgnoreCase));
         Assert.Contains(folders, f => f.EndsWith(Path.Join(".nuget", "packages"), StringComparison.OrdinalIgnoreCase));
     }
 

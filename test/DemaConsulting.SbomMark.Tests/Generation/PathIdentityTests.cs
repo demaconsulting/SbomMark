@@ -18,8 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using System.Runtime.InteropServices;
-using System.Text;
 using DemaConsulting.SbomMark.Generation;
 using static DemaConsulting.SbomMark.Tests.Generation.LinkSupport;
 
@@ -154,7 +152,7 @@ public class PathIdentityTests
 
         using var fixture = new PackageFixture();
         var longFolder = Directory.CreateDirectory(Path.Join(fixture.Packages, "A Rather Long Folder Name")).FullName;
-        var shortFolder = ShortPath(longFolder);
+        var shortFolder = TestNativeMethods.ShortPath(longFolder);
         if (string.Equals(shortFolder, longFolder, StringComparison.OrdinalIgnoreCase))
         {
             Assert.Skip("This volume does not create short names.");
@@ -240,30 +238,9 @@ public class PathIdentityTests
         Assert.Equal(101, growing.Delivered);
         Assert.Equal(100, BoundedReader.ReadBytes(exact, 100)!.Length);
         Assert.Null(BoundedReader.ReadBytes(over, 100));
-        Assert.Throws<InvalidDataException>(() => BoundedReader.ReadStream(new MemoryStream(new byte[101]), 100));
+        using var tooLarge = new MemoryStream(new byte[101]);
+        Assert.Throws<InvalidDataException>(() => BoundedReader.ReadStream(tooLarge, 100));
     }
-
-    /// <summary>
-    ///     Gets the 8.3 short path of an existing path (Windows).
-    /// </summary>
-    /// <param name="path">The long path.</param>
-    /// <returns>The short path, or the path itself when none could be made.</returns>
-    private static string ShortPath(string path)
-    {
-        var buffer = new StringBuilder(520);
-        var length = GetShortPathName(path, buffer, buffer.Capacity);
-        return length == 0 || length > buffer.Capacity ? path : buffer.ToString();
-    }
-
-    /// <summary>
-    ///     Converts a long path to a short one (Windows only).
-    /// </summary>
-    /// <param name="longPath">The path.</param>
-    /// <param name="shortPath">Receives the short path.</param>
-    /// <param name="bufferLength">The capacity of the buffer.</param>
-    /// <returns>The length, or 0 on failure.</returns>
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetShortPathNameW")]
-    private static extern uint GetShortPathName(string longPath, StringBuilder shortPath, int bufferLength);
 
     /// <summary>
     ///     A stream that states a length of zero and delivers a given number of bytes.

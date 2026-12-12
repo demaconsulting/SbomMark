@@ -83,19 +83,14 @@ internal static class LinkSupport
     /// <param name="exists">Tells whether the link exists afterwards.</param>
     private static void RunMklink(string[] arguments, Func<bool> exists)
     {
+        // One quoted Arguments string works on every target framework (ArgumentList is not part of .NET Framework)
         var start = new ProcessStartInfo("cmd.exe")
         {
+            Arguments = "/c mklink " + string.Join(" ", arguments.Select(argument => argument.StartsWith('/') ? argument : "\"" + argument + "\"")),
             RedirectStandardError = true,
             RedirectStandardOutput = true,
             UseShellExecute = false,
         };
-        start.ArgumentList.Add("/c");
-        start.ArgumentList.Add("mklink");
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
         using var process = Process.Start(start);
         process?.WaitForExit();
         if (process == null || process.ExitCode != 0 || !exists())

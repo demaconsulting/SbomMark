@@ -13,10 +13,12 @@ The unit is in `ConfinedFiles.cs`, which also holds the record struct `PackageFo
 helpers `PathIdentity` (in `PathIdentity.cs`: the physical identity of a folder path and the link test of every target,
 see *PackageFolderTrust Design*) and `BoundedReader` (in `BoundedReader.cs`: reads a stream for at most a limit plus one
 byte, so that no file that the unit or its callers read can force an unbounded allocation, decision D46) belong to this
-unit. The paths
-that reach the unit are the package path of the assets file, the nuspec, the license file, the notice file and
-`.nupkg.metadata` (`PackageMetadataResolver` reads through it, and so does `DependencyClassifier`, to hash the package
-files that attribute payload files).
+unit, and so does `NativeMethods` (in `NativeMethods.cs`), the one unmanaged call of the library: the Windows-only
+`GetLongPathNameW` that expands an 8.3 short name, called only on Windows for an existing path that holds a tilde,
+loaded from the system folder, and giving the caller its path back on any failure. The paths that reach the unit are the
+package path of the assets file, the nuspec, the license file, the notice file and `.nupkg.metadata`
+(`PackageMetadataResolver` reads through it, and so does `DependencyClassifier`, to hash the package files that
+attribute payload files).
 
 #### Data Model
 

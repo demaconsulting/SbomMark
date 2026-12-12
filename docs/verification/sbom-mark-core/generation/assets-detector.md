@@ -59,8 +59,9 @@ package id, its version a package version and its path, when it has one, exactly
 version); a path of another folder, a parent segment, a rooted path, a drive, a backslash, a trailing separator and an
 id that is a separator are refused. A path that names a decoy folder of the package cache gives no metadata for the
 library (SBM3003) and the description and supplier of the decoy are not used; a folder whose nuspec names another
-package gives no metadata either. These scenarios are tested by the tests of the same names (class
-`UntrustedPackageDataTests`).
+package, or whose version is another version or is not a package version at all (a version that cannot be parsed never
+matches), gives no metadata either. These scenarios are tested by the tests of the same names and by
+`SbomGenerator_Generate_NuspecWithWrongOrInvalidVersion_NotAttributed` (class `UntrustedPackageDataTests`).
 
 **FolderAssets_Generate_MissingAssetsFile_ErrorSbm3001**: A file that does not exist is an error. This scenario is
 tested by the test of the same name.

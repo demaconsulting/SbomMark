@@ -119,6 +119,38 @@ public class UntrustedPackageDataTests
     }
 
     /// <summary>
+    ///     Proves that a package folder whose nuspec has a version that is not a package version, or another version, is
+    ///     not attributed to the library: a version that cannot be parsed never matches.
+    /// </summary>
+    /// <param name="nuspecVersion">The version that the nuspec of the folder names.</param>
+    [Theory]
+    [InlineData("garbage")]
+    [InlineData("2.0.0")]
+    public void SbomGenerator_Generate_NuspecWithWrongOrInvalidVersion_NotAttributed(string nuspecVersion)
+    {
+        // Arrange: the folder of Good 1.0.0 holds a nuspec of Good with another version
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Good", "1.0.0", "<authors>Contoso Ltd.</authors>");
+        File.WriteAllText(
+            Path.Join(fixture.Packages, "good", "1.0.0", "good.nuspec"),
+            PackageFixture.Nuspec("Good", nuspecVersion, "<authors>Mallory Ltd.</authors><description>Decoy description</description>"));
+        var assets = fixture.Assets("Fixture.Lib").Package("Good", "1.0.0", ["lib/net10.0/Good.dll"], direct: true).Write();
+        var package = fixture.WriteNupkg(
+            "fixture.lib.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.Lib", "1.0.0", "<authors>Contoso Ltd.</authors>", new Dictionary<string, string> { ["Good"] = "1.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Lib.dll"] = PackageFixture.Binary("lib") },
+            "Fixture.Lib.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(GenerationScenarios.Options(package, assets));
+        var good = GenerationScenarios.Find(GenerationScenarios.ModelOf(result), "Good");
+
+        // Assert
+        Assert.Contains("names another package or version", Assert.Single(result.Diagnostics, d => d.Code == "SBM3003").Message, StringComparison.Ordinal);
+        Assert.NotEqual("Decoy description", good.Description);
+    }
+
+    /// <summary>
     ///     Proves, on every target framework, that a file that is a link out of the package folder is not read, that a
     ///     folder on the way that is a link is not entered, and that a link is not listed where it is skipped.
     /// </summary>
@@ -174,10 +206,12 @@ public class UntrustedPackageDataTests
         var padding = new string('x', (int)NuspecInfo.MaxBytes);
         var big = "<package><metadata><id>A</id><version>1.0.0</version><description>" + padding + "</description></metadata></package>";
         var small = "<package><metadata><id>A</id><version>1.0.0</version></metadata></package>";
+        using var bigStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(big));
+        using var smallStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(small));
 
         // Act / Assert
-        Assert.Throws<XmlException>(() => NuspecInfo.Parse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(big))));
-        Assert.Equal("A", NuspecInfo.Parse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(small))).Id);
+        Assert.Throws<XmlException>(() => NuspecInfo.Parse(bigStream));
+        Assert.Equal("A", NuspecInfo.Parse(smallStream).Id);
     }
 
     /// <summary>
@@ -188,8 +222,8 @@ public class UntrustedPackageDataTests
     public void PayloadReader_ReadText_AboveLimit_Null()
     {
         // Arrange
-        var big = new MemoryStream(new byte[PayloadReader.MaxTextBytes + 1]);
-        var small = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("a\r\nb"));
+        using var big = new MemoryStream(new byte[PayloadReader.MaxTextBytes + 1]);
+        using var small = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("a\r\nb"));
 
         // Act / Assert
         Assert.Null(PayloadReader.ReadText(big));

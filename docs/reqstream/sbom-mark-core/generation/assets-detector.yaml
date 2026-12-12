@@ -59,3 +59,4 @@ sections:
                   - AssetsDetector_IsSafeEntry_AcceptsOnlyTheFolderOfThePackage
                   - SbomGenerator_Generate_AssetsPathNamesDecoyFolder_NotAttributed
                   - SbomGenerator_Generate_NuspecNamesAnotherPackage_NotAttributed
+                  - SbomGenerator_Generate_NuspecWithWrongOrInvalidVersion_NotAttributed

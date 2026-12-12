@@ -18,9 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using System.Runtime.InteropServices;
-using System.Text;
-
 namespace DemaConsulting.SbomMark.Generation;
 
 /// <summary>
@@ -236,30 +233,12 @@ internal static class PathIdentity
     /// <returns>The long path; the path itself elsewhere, when it does not exist or when the call fails.</returns>
     private static string LongName(string path)
     {
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows) || path.Length == 0 || path.IndexOf('~') < 0)
+        // Only a Windows path can hold a short name, and a short name always holds a tilde
+        if (path.Length == 0 || path.IndexOf('~') < 0 || !NativeMethods.TryGetLongPath(path, out var longPath))
         {
             return path;
         }
 
-        var buffer = new StringBuilder(Math.Max(path.Length + 1, 260));
-        var length = GetLongPathName(path, buffer, buffer.Capacity);
-        if (length > buffer.Capacity)
-        {
-            buffer.Capacity = (int)length + 1;
-            length = GetLongPathName(path, buffer, buffer.Capacity);
-        }
-
-        return length == 0 || length > buffer.Capacity ? path : Trim(buffer.ToString());
+        return Trim(longPath);
     }
-
-    /// <summary>
-    ///     Converts a short path to a long one (Windows only).
-    /// </summary>
-    /// <param name="shortPath">The path.</param>
-    /// <param name="longPath">Receives the long path.</param>
-    /// <param name="bufferLength">The capacity of the buffer, in characters.</param>
-    /// <returns>The length of the long path, or 0 on failure.</returns>
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetLongPathNameW")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern uint GetLongPathName(string shortPath, StringBuilder longPath, int bufferLength);
 }

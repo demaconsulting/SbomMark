@@ -12,7 +12,7 @@ package SbomMarkCore_PackagesConfigDetector {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/PackagesConfigDetector.cs", "src/DemaConsulting.SbomMark/Generation/PackagesConfigFile.cs", "src/DemaConsulting.SbomMark/Generation/PackagesFolderLocator.cs", "src/DemaConsulting.SbomMark/Generation/PathIdentity.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigFileTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackagesFolderLocatorTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesSubfolderTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FirmwareScenarios.cs", "test/DemaConsulting.SbomMark.Tests/Generation/LinkageTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigFileTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackagesFolderLocatorTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PathIdentityTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesSubfolderTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FirmwareScenarios.cs", "test/DemaConsulting.SbomMark.Tests/Generation/LinkageTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/packages-config-detector.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/packages-config-detector.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/packages-config-detector.yaml");
