@@ -499,6 +499,39 @@ sections:
           - SbomMarkMsbuild_BuildNonSdkProject_SelectionChanged_Regenerates
           - SbomMarkMsbuild_BuildNonSdkProject_SubjectNameWithInvalidFileNameCharacter_SecondRunSkipped
 
+      - id: SbomMarkMsbuild-System-ProjectAssets
+        title: >-
+          For a project that is not SDK-style and uses PackageReference, SbomMarkMsbuild shall write the SBOMs of the
+          output folder after Build with the restore graph of the project assets file, bound to its only target
+          (native,Version=v0.0 for a native project), and shall use no assets file when SbomMarkProjectAssets is false
+          or the project has a packages.config.
+        tags: [system]
+        justification: |
+          A native project that restores packages with PackageReference has no packages.config, and its restore graph
+          is the evidence of what it was built with (decision D45). The project is described without a C++ toolchain
+          by a stub that sets ProjectAssetsFile and NuGetPackageFolders as a restore does; the behavior of Visual Studio
+          itself is verified in a pilot.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ToolInputs
+        tests:
+          - SbomMarkMsbuild_BuildNonSdkProject_PackageReference_ListsRestoreGraph
+          - SbomMarkMsbuild_BuildNonSdkProject_PackageReference_OptOutOrPackagesConfig_NoAssets
+          - SbomMarkMsbuild_BuildNonSdkProject_PackageReference_AssetsChanged_Regenerates
+
+      - id: SbomMarkMsbuild-System-MsiAssets
+        title: >-
+          For WiX projects, SbomMarkMsbuild shall add the restore graph of the assets file that SbomMarkMsiAssetsFile
+          names to the SBOMs of the installer, and regenerate them when the file changes.
+        tags: [system]
+        justification: |
+          The deps files of a published payload record no license, supplier or scope, so the installer of a .NET
+          application gets its full dependency tree from the assets file of the project that was published
+          (decision D45). The assets file of a harvested project cannot be found reliably, so the project names it.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ToolInputs
+        tests:
+          - windows@SbomMarkMsbuild_BuildWixProject_AssetsFile_AddsRestoreGraph
+
       - id: SbomMarkMsbuild-System-RecordBuildTools
         title: >-
           SbomMarkMsbuild shall record the MSBuild version and the platform toolset of the build as build-time

@@ -64,7 +64,10 @@ and each extra assets item adds one with its own metadata.
 --subject-name ... --subject-version ... --msbuild-diagnostics [--output ...] @{SettingsFile}`, or `generate --folder
 {PayloadFolder} [--msi-payload]` with the same subject options (`--msi-payload` only with `InstallerPayload`; the
 folder of a project output is described as it is). Each `PackagesConfig` item adds `--packages-config {full path}` and
-`PackagesDirectory` adds `--packages-dir`, before `--output`. The assets and the embedding of a package do not apply.
+`PackagesDirectory` adds `--packages-dir`, before `--output`. The assets of the project apply to every input (decision
+D45): the `--assets` option follows `--msbuild-diagnostics`, so an installer or an output folder gets the restore graph
+of the project that it was built from, and a binding without frameworks (the empty `TargetFrameworks`) stands for the
+only target of the file in the tool; the embedding of a package does not apply.
 A task that has none or more than one of the three inputs fails with SBM5005 before it looks for the host.
 
 **SbomMarkTask output handling**: the tool prints its diagnostics as `SbomMark : {severity} {code}: {message}`, which

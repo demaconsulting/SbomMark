@@ -28,11 +28,13 @@ sections:
           - id: SbomMarkMsbuild-SbomMarkTask-ToolInputs
             title: >-
               The SbomMarkTask class shall run the tool for an installer with the MSI or its payload folder and the
-              subject, for the output folder of a project with its packages.config files and packages folder, and reject
-              a call that names not exactly one input.
+              subject, for the output folder of a project with its packages.config files and packages folder, pass the
+              assets file of the project of an installer or an output folder with its target framework and runtime
+              identifier, and reject a call that names not exactly one input.
             justification: |
-              The tool describes one artifact per run, and the installer and project output modes of the tool take other
-              inputs than the package mode.
+              The tool describes one artifact per run, the installer and project output modes of the tool take other
+              inputs than the package mode, and the restore graph of the project that was published or built is
+              evidence for each of them (decision D45).
             tests:
               - SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand
               - SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand

@@ -269,6 +269,17 @@ with the pilots and the beta unless the owner moves them. The order below is the
 - `--assets` with `--folder` and `--msi` (decision D33), the WiX property for the assets file of the harvested project,
   and the optional project discovery that finds the project and its assets file (vcxproj with `PackageReference`).
   The normalization of the native framework name arrives with PR 14a.
+- Delivered (decision D45; **Phase 8 is complete**): `--assets`, `--package-folder`, `--published-project` and
+  `--trust-assets-package-folders` with `--folder` and `--msi`, the `project-assets` detector for folders and installers
+  through the shared graph stage (a binding without a target framework stands for the only target of the file), the
+  classification of a folder by the deps files and by the graph alone when there is no deps file, the information
+  SBM3043 for a single-file bundle that is described without an assets file, the WiX properties `SbomMarkMsiAssetsFile`,
+  `SbomMarkMsiAssetsTargetFramework`, `SbomMarkMsiAssetsRuntimeIdentifier` and `SbomMarkMsiPackageFolders`, and the use
+  of `ProjectAssetsFile` by the hook for projects that are not SDK-style and use `PackageReference`
+  (`SbomMarkProjectAssets`, `SbomMarkProjectAssetsFile`, `SbomMarkAssetsTargetFramework`). Not built: the discovery of a
+  project and its assets file (a named file is the reliable evidence, decision D45), and the reading of the deps file
+  inside a single-file bundle. The pilot of a real vcxproj with `PackageReference` and of a real WiX installer with the
+  property is still to do (see the verification document of the MSBuild extension).
 
 ### Later PRs: further ecosystems
 
