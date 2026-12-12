@@ -148,6 +148,7 @@ public class SbomMarkTaskTests
         var task = new SbomMarkTask
         {
             PayloadFolder = "publish",
+            InstallerPayload = true,
             SubjectName = "Setup",
             SubjectVersion = "1.2.3",
             SettingsFile = "obj/msi.rsp",
@@ -162,6 +163,44 @@ public class SbomMarkTaskTests
             [
                 "generate", "--folder", "publish", "--msi-payload", "--subject-name", "Setup", "--subject-version", "1.2.3",
                 "--msbuild-diagnostics", "--output", "obj/sboms", "@obj/msi.rsp"
+            ],
+            arguments);
+    }
+
+    /// <summary>
+    ///     Proves that the arguments of the output folder of a project describe the folder as it is, with the
+    ///     <c>packages.config</c> files and the packages folder, the subject, the sidecar, report and notices files and
+    ///     the settings file, and that none of the package options is passed.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand()
+    {
+        // Arrange
+        var task = new SbomMarkTask
+        {
+            PayloadFolder = "bin/x64/Release",
+            SubjectName = "Native",
+            SubjectVersion = "1.2.3",
+            SettingsFile = "obj/settings.rsp",
+            PackagesConfig = [new TaskItem("src/packages.config"), new TaskItem("lib/packages.config")],
+            PackagesDirectory = "src/packages",
+            SidecarDirectory = "obj/sbommark",
+            ReportFile = "docs/dependencies.md",
+            NoticesFile = "docs/notices.md",
+            AssetsFile = "obj/project.assets.json"
+        };
+
+        // Act
+        var arguments = task.BuildToolArguments();
+
+        // Assert: no --msi-payload, and the assets of a package build do not apply
+        Assert.Equal(
+            [
+                "generate", "--folder", "bin/x64/Release", "--subject-name", "Native", "--subject-version", "1.2.3",
+                "--msbuild-diagnostics", "--packages-config", Path.GetFullPath("src/packages.config"),
+                "--packages-config", Path.GetFullPath("lib/packages.config"), "--packages-dir", "src/packages",
+                "--output", "obj/sbommark", "--report-file", "docs/dependencies.md", "--notices-file", "docs/notices.md",
+                "@obj/settings.rsp"
             ],
             arguments);
     }

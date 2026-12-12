@@ -211,6 +211,31 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public ITaskItem[]? DecorationVariableItems { get; set; }
 
     /// <summary>
+    ///     Gets or sets the facts that select what the tool describes but are not arguments of the settings file: the
+    ///     payload folder, the files in it, the packages folder, the <c>packages.config</c> files and the subject. Each
+    ///     item is written as a comment line, in ordinal order, so that a change of any of them (also a deleted payload
+    ///     file) changes the content of the file and so its time stamp, which is an input of the incremental build.
+    /// </summary>
+    public ITaskItem[]? Selection { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the name of the subject, from which <see cref="SidecarBaseName"/> is derived.
+    /// </summary>
+    public string? SubjectName { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the version of the subject, from which <see cref="SidecarBaseName"/> is derived.
+    /// </summary>
+    public string? SubjectVersion { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the file name, without its extension, that the tool gives the SBOM files of the subject: the same
+    ///     name that the <c>generate</c> command makes of the subject name and version.
+    /// </summary>
+    [Output]
+    public string? SidecarBaseName { get; set; }
+
+    /// <summary>
     ///     Gets or sets the package id that the caller expects (a legacy name property); the nuspec wins.
     /// </summary>
     public string? ExpectedName { get; set; }
@@ -242,6 +267,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public override bool Execute()
     {
         ReportDeadProperties();
+        SidecarBaseName = BaseName(SubjectName, SubjectVersion);
 
         var content = BuildContent(Environment.GetEnvironmentVariable("SOURCE_DATE_EPOCH"));
         try
@@ -278,6 +304,10 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         builder.Append("# SbomMark settings; a change regenerates the SBOMs\n");
         builder.Append("# tool-version=").Append(ToolVersion).Append('\n');
         builder.Append("# SOURCE_DATE_EPOCH=").Append(sourceDateEpoch).Append('\n');
+        foreach (var fact in (Selection ?? []).Select(item => item.ItemSpec.Replace('\r', ' ').Replace('\n', ' ')).Order(StringComparer.Ordinal))
+        {
+            builder.Append("# selection: ").Append(fact).Append('\n');
+        }
         foreach (var argument in BuildArguments())
         {
             builder.Append(argument).Append('\n');
@@ -390,6 +420,24 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         }
 
         return builder.ToString();
+    }
+
+    /// <summary>
+    ///     Makes the file name that the <c>generate</c> command gives the SBOM files of a folder subject: the trimmed name
+    ///     and version joined by a dot, with every character that a file name cannot hold replaced by an underscore.
+    /// </summary>
+    /// <param name="name">The subject name.</param>
+    /// <param name="version">The subject version.</param>
+    /// <returns>The file name without extension, or null when the name or the version is blank.</returns>
+    internal static string? BaseName(string? name, string? version)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(version))
+        {
+            return null;
+        }
+
+        var invalid = Path.GetInvalidFileNameChars();
+        return string.Concat((name!.Trim() + "." + version!.Trim()).Select(c => Array.IndexOf(invalid, c) >= 0 ? '_' : c));
     }
 
     /// <summary>

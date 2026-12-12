@@ -2,7 +2,7 @@ package SbomMarkMsbuild_SbomMarkTask {
     private import SoftwareItemMetadata::*;
 
     part def SbomMarkTask {
-        doc /* The MSBuild tasks of the extension: SbomMarkWriteSettings writes the settings file of the tool, and SbomMarkTask runs the bundled sbommark tool out of process for one package. Neither references the core library. */
+        doc /* The MSBuild tasks of the extension: SbomMarkWriteSettings writes the settings file of the tool, and SbomMarkTask runs the bundled sbommark tool out of process for one package, one installer or the output folder of one project (after Build, with the packages.config files that list its packages). Neither references the core library. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark.MSBuild/SbomMarkTask.cs", "src/DemaConsulting.SbomMark.MSBuild/SbomMarkWriteSettings.cs");

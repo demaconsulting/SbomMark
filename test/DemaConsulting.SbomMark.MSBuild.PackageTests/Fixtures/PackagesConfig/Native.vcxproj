@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <!-- A stub with the shape of a Visual C++ project that installs the SbomMark MSBuild extension through
+       packages.config: the properties that the extension reads (ConfigurationType, TargetName, OutDir, IntDir), the
+       import of the props and targets of the extracted package, and a Build target that copies a prebuilt binary and
+       a prebuilt library to the output folder instead of compiling. The tests replace the 0.0.0 package version and
+       write the Prebuilt and packages folders. -->
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <ConfigurationType>Application</ConfigurationType>
+    <TargetName>Native</TargetName>
+    <PlatformToolset>v143</PlatformToolset>
+    <VCToolsVersion>14.38.33130</VCToolsVersion>
+    <OutDir>$(MSBuildProjectDirectory)\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\</IntDir>
+    <Version Condition="'$(Version)' == ''">1.2.3</Version>
+    <SbomMarkSupplier>Contoso Ltd.</SbomMarkSupplier>
+  </PropertyGroup>
+
+  <Import Project="packages\DemaConsulting.SbomMark.MSBuild.0.0.0\build\DemaConsulting.SbomMark.MSBuild.props" />
+
+  <ItemGroup>
+    <Prebuilt Include="Prebuilt\**" />
+  </ItemGroup>
+
+  <Target Name="Build">
+    <Copy SourceFiles="@(Prebuilt)" DestinationFolder="$(OutDir)" />
+  </Target>
+
+  <Import Project="packages\DemaConsulting.SbomMark.MSBuild.0.0.0\build\DemaConsulting.SbomMark.MSBuild.targets" />
+</Project>

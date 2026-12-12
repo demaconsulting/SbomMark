@@ -59,10 +59,30 @@ public sealed class SbomMarkTask : ToolTask
     public string? Msi { get; set; }
 
     /// <summary>
-    ///     Gets or sets the payload folder that is bound into an installer that is not built yet, to write the SBOMs that
-    ///     the installer carries (they describe the payload, SBM3023), or empty.
+    ///     Gets or sets the payload folder to describe as it is: the output folder of a project, or, with
+    ///     <see cref="InstallerPayload"/>, the payload that is bound into an installer that is not built yet, to write
+    ///     the SBOMs that the installer carries (they describe the payload, SBM3023), or empty.
     /// </summary>
     public string? PayloadFolder { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the <see cref="PayloadFolder"/> is the payload of an installer that is not built yet
+    ///     (<c>--msi-payload</c>); the default is <see langword="false"/>, which describes the folder as the output of a
+    ///     project.
+    /// </summary>
+    public bool InstallerPayload { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the <c>packages.config</c> files that list the packages that the output was built with; each is
+    ///     passed as <c>--packages-config</c>.
+    /// </summary>
+    public ITaskItem[] PackagesConfig { get; set; } = [];
+
+    /// <summary>
+    ///     Gets or sets the folder that holds the installed packages of the <see cref="PackagesConfig"/> files, or empty
+    ///     to let the tool find it.
+    /// </summary>
+    public string? PackagesDirectory { get; set; }
 
     /// <summary>
     ///     Gets or sets the payload folder that describes an <see cref="Msi"/> when no administrative image can be made
@@ -199,7 +219,12 @@ public sealed class SbomMarkTask : ToolTask
         }
         else if (!string.IsNullOrWhiteSpace(PayloadFolder))
         {
-            arguments.AddRange(["generate", "--folder", PayloadFolder!, "--msi-payload"]);
+            arguments.AddRange(["generate", "--folder", PayloadFolder!]);
+            if (InstallerPayload)
+            {
+                arguments.Add("--msi-payload");
+            }
+
             AddInstallerSubject(arguments);
             arguments.Add("--msbuild-diagnostics");
         }
@@ -213,6 +238,12 @@ public sealed class SbomMarkTask : ToolTask
             }
         }
 
+        foreach (var item in PackagesConfig)
+        {
+            AddOption(arguments, "--packages-config", item.GetMetadata("FullPath") is { Length: > 0 } fullPath ? fullPath : item.ItemSpec);
+        }
+
+        AddOption(arguments, "--packages-dir", PackagesDirectory);
         AddOption(arguments, "--output", SidecarDirectory);
         AddOption(arguments, "--report-file", ReportFile);
         AddOption(arguments, "--notices-file", NoticesFile);

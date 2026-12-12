@@ -5,15 +5,16 @@ package SbomMarkMsbuild {
     doc
     /*
      * SbomMarkMsbuild is the MSBuild extension (package DemaConsulting.SbomMark.MSBuild): a single-unit system whose
-     * SbomMarkTask (with SbomMarkWriteSettings) runs after dotnet pack and runs the bundled sbommark tool out of
-     * process, which calls SbomMarkCore through its public API.
+     * SbomMarkTask (with SbomMarkWriteSettings) runs after dotnet pack (and, for a WiX project or a project that is not
+     * SDK-style with a packages.config, after Build) and runs the bundled sbommark tool out of process, which calls
+     * SbomMarkCore through its public API.
      */
 
     part def SbomMarkMsbuildSystem {
         doc /* The SbomMarkMsbuild system as a whole. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.SbomMark.MSBuild.PackageTests/PackageIntegrationTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/EmbeddingTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/MigrationTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/DocumentTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/ConsumptionTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/MultiProjectTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/OwnPackageNoticesTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/PackageTestHarness.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/SbomJson.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/DecorationAndConformanceTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/MsiTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/DetectorTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.MSBuild.PackageTests/PackageIntegrationTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/EmbeddingTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/MigrationTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/DocumentTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/ConsumptionTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/MultiProjectTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/OwnPackageNoticesTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/PackageTestHarness.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/SbomJson.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/DecorationAndConformanceTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/MsiTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/DetectorTests.cs", "test/DemaConsulting.SbomMark.MSBuild.PackageTests/PackagesConfigTests.cs");
             designFiles = ("docs/design/sbom-mark-msbuild.md");
             verificationFiles = ("docs/verification/sbom-mark-msbuild.md");
             requirementFiles = ("docs/reqstream/sbom-mark-msbuild.yaml");

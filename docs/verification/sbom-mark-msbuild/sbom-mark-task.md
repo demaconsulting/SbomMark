@@ -42,9 +42,15 @@ fallback folder, the subject name and version, `--msbuild-diagnostics`, `--outpu
 and the embedding of a package are left out. This scenario is tested by
 `SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand`.
 
-**SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand**: With a payload folder, the arguments are
-`generate --folder ... --msi-payload` with the subject. This scenario is tested by
+**SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand**: With a payload folder that is the payload
+of an installer, the arguments are `generate --folder ... --msi-payload` with the subject. This scenario is tested by
 `SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand`.
+
+**SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand**: With the output folder of a
+project, the arguments are `generate --folder ...` without `--msi-payload`, the subject, `--msbuild-diagnostics`, one
+`--packages-config` with the full path per item, `--packages-dir`, `--output`, the report and notices files and the
+settings file, and the assets of a package are left out. This scenario is tested by
+`SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand`.
 
 **SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005**: A task with no input, or with a package and an MSI, fails with
 SBM5005 before it looks for the host. This scenario is tested by `SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005`.
@@ -114,6 +120,15 @@ removed in any letter case; a blank supplier is none. This scenario is tested by
 **SbomMarkWriteSettings_BuildContent_EpochChanged_ContentDiffers**: A changed epoch changes the content; the content has
 the tool version comment, ends with the arguments and has LF line endings. This scenario is tested by
 `SbomMarkWriteSettings_BuildContent_EpochChanged_ContentDiffers`.
+
+**SbomMarkWriteSettings_BuildContent_Selection_SortedCommentsChangeContent**: The selection items are `# selection:`
+comment lines in ordinal order before the arguments, and a changed selection changes the content. This scenario is
+tested by `SbomMarkWriteSettings_BuildContent_Selection_SortedCommentsChangeContent`.
+
+**SbomMarkWriteSettings_Execute_SubjectWithInvalidCharacter_SidecarBaseNameSanitized**: The output `SidecarBaseName` is
+the trimmed name and version joined by a dot with a character that a file name cannot hold replaced by an underscore,
+and none for a blank version. This scenario is tested by
+`SbomMarkWriteSettings_Execute_SubjectWithInvalidCharacter_SidecarBaseNameSanitized`.
 
 **SbomMarkWriteSettings_Execute_UnchangedContent_KeepsFileTimeStamp**: The file and its folder are created; a second run
 with the same settings keeps the time stamp; a changed setting rewrites the file. This scenario is tested by

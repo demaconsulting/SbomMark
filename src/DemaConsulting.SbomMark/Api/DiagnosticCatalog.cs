@@ -185,7 +185,8 @@ internal static class DiagnosticCatalog
                 "A dead SBOMPackage* property is set; Microsoft.Sbom.Targets ignores it"),
             ["SBM5012"] = (SbomSeverity.Warning,
                 "No SBOM was written for the installer: an administrative image needs Windows, and no payload folder was given"),
-            ["SBM5013"] = (SbomSeverity.Error, "The installer SBOM has no subject version, or the installed SBOMs have no payload folder"),
+            ["SBM5013"] = (SbomSeverity.Error, "The SBOM of an installer or of a project output has no subject version, or no payload folder"),
+            ["SBM5014"] = (SbomSeverity.Error, "The SBOMs of a project output would be written inside the folder that they describe"),
 
             // Verification (6xxx)
             ["SBM6001"] = (SbomSeverity.Error, "The package has no embedded SBOM"),
