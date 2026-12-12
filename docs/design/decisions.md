@@ -113,10 +113,10 @@ after final signing.
 - **D40** (**Approved (owner)**, 2026-12-11): Owner answers that refine D31 and D32: the provenance stays a comma-joined
   list, no third-party detector loading from the tool or MSBuild, the embedded SBOM discovery globs, and no supplier
   in the conflict facts.
-- **D41** (Proposed, PR 14b): Folders and installers run the detectors through one graph stage that the package engine
-  shares; SBM3028 is only for a named detector that cannot apply.
-- **D42** (Proposed, PR 14b): What PR 14b infers (linkage, development scope, extraction of `_manifest`, the repository
-  boundary) where D35 and D36 leave it open.
+- **D41** (**Accepted (orchestrator, owner-delegated)**, 2026-12-11, PR 14b): Folders and installers run the detectors
+  through one graph stage that the package engine shares; SBM3028 is only for a named detector that cannot apply.
+- **D42** (**Accepted (orchestrator, owner-delegated)**, 2026-12-11, PR 14b): What PR 14b infers (linkage, development
+  scope, extraction of `_manifest`, the repository boundary) where D35 and D36 leave it open.
 
 ## Decisions
 
@@ -1259,7 +1259,7 @@ after final signing.
 
 ### D41. Folders and installers run the detectors through one graph stage
 
-- **Status**: Proposed (PR 14b, following D33; the owner confirms or changes it).
+- **Status**: **Accepted (orchestrator, owner-delegated)** (2026-12-11). Implemented by PR 14b.
 - **Problem**: D33 makes the evidence independent of the subject. Until PR 14b only the package engine could classify a
   graph and turn it into components; the folder engine read `*.deps.json` files inline and ignored the detector
   selection (SBM3028).
@@ -1282,7 +1282,9 @@ after final signing.
 
 ### D42. What PR 14b infers, and the rules that D35 and D36 leave open
 
-- **Status**: Proposed (PR 14b; guesses to be corrected by experience).
+- **Status**: **Accepted (orchestrator, owner-delegated)** (2026-12-11). Implemented by PR 14b. Accepted with it: a
+  managed assembly in the payload gets no linkage, a development dependency is Development scope (not Build), and the
+  SPDX link type follows the linkage property of the target.
 - **Decision**:
   1. **Extraction.** A `packages.config` restore and `nuget install` (also with `-x`) extract a package with the save
      mode `Defaultv2` of NuGet (`Nupkg | Files`): the nuspec, every file of the package except the parts of the package
