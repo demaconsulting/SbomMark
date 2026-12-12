@@ -75,3 +75,8 @@ of a package is `packages-config`, `nuspec` and `embedded-sbom`, that of a folde
 **DetectorSelection_Select_NamedDetectorThatCannotApply_IgnoredWithSbm3028**: The package detectors named for a folder
 and `packages-config` named without a file are ignored with one SBM3028 and are not selected; `project-assets` named for
 a package without an assets file stays selected. This scenario is tested by the test of the same name.
+
+**InputSbomDetector_Selection_RunsByDefaultAndWarnsWhenListedInconsistently**: With input SBOMs named, `input-sbom` runs
+by default; a list of detectors that leaves it out warns SBM3028 that the SBOMs are not read and merges nothing, and a
+list that names it without an SBOM warns SBM3028 that none was named. This scenario is tested by the test of the same
+name.

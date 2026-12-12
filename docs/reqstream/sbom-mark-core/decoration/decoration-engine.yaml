@@ -76,3 +76,26 @@ sections:
                   - DecorationEngine_Apply_Errors_LeaveModelUnchanged
                   - DecorationEngine_Apply_SameIdentityTwice_Sbm4006
                   - DecorationGlob_IsMatch_Semantics
+
+              - id: SbomMarkCore-DecorationEngine-MultipleDecorations
+                title: >-
+                  The DecorationEngine class shall apply several decorations in order, so that a later decoration sees
+                  the components that an earlier one added, and shall reject a component id that two decorations
+                  declare with SBM4006 naming both before it changes the model.
+                justification: |
+                  A shared toolchain file and a product file combine in one run (decisions D37 and D43).
+                tests:
+                  - DecorationMultiAndLinkage_SeveralDecorations_AppliedInOrder
+                  - DecorationMultiAndLinkage_DuplicateIdAcrossFiles_ThrowsSbm4006
+
+              - id: SbomMarkCore-DecorationEngine-Linkage
+                title: >-
+                  The DecorationEngine class shall set the linkage of a component that it adds or of a component that an
+                  override matches with the basis declared, replacing an inferred linkage, and remove the linkage and
+                  its basis for none.
+                justification: |
+                  A declaration outranks an inference, and none lets a project remove a false positive
+                  (decisions D36 and D43).
+                tests:
+                  - DecorationMultiAndLinkage_LinkageOverride_DeclaredReplacesAndNoneRemoves
+                  - DecorationMultiAndLinkage_AddedComponentLinkage_RecordedAndValidated

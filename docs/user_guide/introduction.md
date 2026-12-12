@@ -113,8 +113,12 @@ leave `--assets` out (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-pack
   differs from the package id, so that its binary is not reported as unattributed (`SBM3016`); the MSBuild extension
   passes the `AssemblyName` of the project
 - `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`
-- `--decoration <file>` applies a decoration file to the generated SBOMs, and `--variable <name>=<value>` (repeatable)
-  gives its `${name}` variables (see *Decoration* below)
+- `--decoration <file>` (repeatable, applied in order) applies decoration files to the generated SBOMs, and
+  `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give their `${name}` variables, the file
+  from a flat JSON object or a VersionMark capture (see *Decoration* below and
+  [Vendored Code, Toolchains and Variables](#vendored-code-toolchains-and-variables))
+- `--input-sbom <file>[;role=<role>][;scope=<scope>]` (repeatable) merges an SBOM that another tool wrote, such as the
+  manifest of vendored code (see [Vendored Code, Toolchains and Variables](#vendored-code-toolchains-and-variables))
 - `--conformance <profiles>|none` (default `bsi-tr-03183-2`) names the profiles that are evaluated on the generated
   SBOM; each failed rule is printed as one warning with the number of affected components (see
   [Checking an SBOM](#checking-an-sbom))
@@ -459,6 +463,188 @@ read; a missing folder (`SBM3003`, `SBM3036`), another version (`SBM3037`) or a 
 them unknown. A file that is missing or malformed is `SBM3036`, and the run goes on with the others. As for a
 hand-packed package, the build tools (IAR, NuGet, MSBuild) are declared in a decoration.
 
+# Vendored Code, Toolchains and Variables
+
+Two kinds of facts cannot be read from a build: the code that a library vendors (an RTOS, a TCP/IP stack, a vendor SDK
+that sits in the repository), and the tools that built it (a compiler, NuGet, a packager). SbomMark takes both from
+files that you declare once, instead of typed per release: the SBOM that sits next to the vendored code, shared
+decoration files for the toolchain, and the versions of the tools from a capture. Nothing is fetched and no tool is run:
+a file is read only because you named it.
+
+## Vendored Code
+
+Vendored code usually has an SBOM of its own, next to it (`thirdparty/vendor-sdk/manifest.spdx.json`): the bundle
+`VendorSdk 1.17.1` that contains an RTOS and a TCP/IP stack, each with its license. Name it with `--input-sbom`, and the
+bundle becomes a component that your package contains, with its tree:
+
+```bash
+sbommark generate --nupkg pack/Contoso.Platform.arm/Contoso.Platform.arm.$VERSION.nupkg \
+  --embed --embed-notices --supplier "Contoso Ltd." \
+  --input-sbom "thirdparty/vendor-sdk/manifest.spdx.json;role=contained"
+```
+
+```text
+Contoso.Platform.arm 2.0.0   library
+├─ CONTAINS  files: lib/native/lib/Release/*.a, *.icf, LICENSE.md
+└─ CONTAINS  VendorSdk 1.17.1  BSD-3-Clause                            {input-sbom}
+    ├─ CONTAINS  Vendored RTOS 11.2.0  MIT
+    └─ CONTAINS  Vendored TCP-IP Stack 2.2.1  BSD-3-Clause
+```
+
+The files stay under the package, because a static library holds the code of both and no file can be attributed to the
+bundle. `--embed-notices` writes the notices of the bundle and its parts from the SBOM, so the hand-written `NOTICES.md`
+can go. The role `contained` is the default; the merge follows the rules of the SBOMs that dependency packages carry
+(see *Embedded SBOMs of Dependencies* below): components unify by package URL, what the build knows wins and a different
+value is reported (`SBM3027`), declared licenses come in and concluded licenses do not, build-only parts (a flasher that
+is a build tool of the bundle) are left out and counted, and each merged component records the detector `input-sbom` and
+the file in `sbommark:sourceSbom`. One information (`SBM3042`) names what was merged.
+
+The role defines what the root of the document is, so SbomMark cannot check that the file matches your package; a wrong
+role gives a wrong edge, and the messages name the file and the root.
+
+| Role | The root is... | Result |
+| ------------------------ | ----------------------------------------- | --------------------------------------------- |
+| `contained` (default) | a part of the subject, such as vendored code | the subject contains the root, with its tree |
+| `subject` | the subject itself, from another generator | its tree is added under the subject |
+| `depends-on` | a runtime dependency | a dependency of the subject, scope runtime |
+| `static-link`, `dynamic-link` | a library that the subject links | as `depends-on`, with the linkage `declared` |
+| `build-tool` | a tool of the build | a dependency with the scope build |
+
+`;scope=runtime|development|build` applies to a dependency role (`depends-on` takes any scope, `build-tool` takes
+`build` or `development`, the link roles take `runtime`); `contained` and `subject` take no scope. The dependency edges
+inside a build tool take its scope, so its parts do not look like shipped code. In the MSBuild extension the same is an
+item, relative to the project folder:
+
+```xml
+<ItemGroup>
+  <SbomMarkInputSbom Include="thirdparty/vendor-sdk/manifest.spdx.json" Role="contained" />
+</ItemGroup>
+```
+
+A file that is named but cannot be used (missing, larger than 16 MiB, not a CycloneDX or SPDX document, without exactly
+one root, a root that is the subject under another role, or an invalid role) is the error `SBM3041`, and nothing is
+written: a release must not silently lack the code that you declared. `--input-sbom` works with `--nupkg`, `--folder`
+and `--msi`. In the library, it is `SbomGenerationOptions.InputSboms` (a list of `SbomInputSbom` with a path, a role and
+a scope).
+
+## A Repackaged Tool
+
+A tool that repackages another one (a NuGet package of a third-party executable, for example) can use the SBOM that the
+upstream or another generator wrote for that very artifact. Its root is the package, so the role is `subject`: the
+components and edges of the document are added under your subject, and its identity, license and hashes stay yours:
+
+```bash
+sbommark generate --nupkg pack/Contoso.RepackagedTool.$VERSION.nupkg --embed \
+  --input-sbom "upstream/tool.spdx.json;role=subject" --decoration repackaged-tool.yaml
+```
+
+## Declaring the Toolchain Once
+
+A compiler or a packager is not a dependency that any file lists, and the build tools of a dependency do not flow to
+your package, so every product declares its own. The facts of a tool (name, supplier, license, package URL) are static
+and belong in a decoration file that every product of a line shares, with `${name}` where the version goes. These
+samples are a start; check the facts against your own contracts. A generic compiler, and NuGet:
+
+```yaml
+# build-tools/arm-compiler.yaml
+schema: sbommark-decoration/1
+components:
+  - id: arm-compiler
+    name: Example ARM Compiler
+    version: ${arm}
+    kind: application
+    supplier: { organization: Example Tools AB }
+    license: LicenseRef-example-eula
+    license-text: The Example ARM Compiler is licensed under the Example Tools end user license agreement.
+  - id: nuget
+    name: NuGet
+    version: ${nuget}
+    kind: application
+    supplier: { organization: Microsoft Corporation, url: "https://www.nuget.org" }
+    license: Apache-2.0
+    purl: pkg:nuget/NuGet.CommandLine@${nuget}
+relationships:
+  - { from: subject, type: depends-on, to: arm-compiler, scope: build }
+  - { from: subject, type: depends-on, to: nuget, scope: build }
+```
+
+The MSVC toolset of a Visual Studio build, and the WiX SDK of an installer, in files of their own:
+
+```yaml
+# build-tools/msvc.yaml
+schema: sbommark-decoration/1
+components:
+  - id: msvc
+    name: Microsoft Visual C++ Toolset
+    version: ${msvc}
+    kind: application
+    supplier: { organization: Microsoft Corporation }
+    license: LicenseRef-visual-studio-license
+    license-text: The toolset is licensed under the license terms of the Visual Studio edition that built the package.
+relationships:
+  - { from: subject, type: depends-on, to: msvc, scope: build }
+```
+
+```yaml
+# build-tools/wix.yaml
+schema: sbommark-decoration/1
+components:
+  - id: wix
+    name: WiX Toolset SDK
+    version: ${wix}
+    kind: application
+    supplier: { organization: .NET Foundation }
+    license: MS-RL
+    purl: pkg:nuget/WixToolset.Sdk@${wix}
+relationships:
+  - { from: subject, type: depends-on, to: wix, scope: build }
+```
+
+**The versions are never typed.** `versionmark --capture` records the version of each tool that `.versionmark.yaml`
+names, and `--variable-file` reads that capture, so `${arm}`, `${nuget}` and the others are the versions of the build
+that produced the package (the names of the variables are those of the tools in `.versionmark.yaml`):
+
+```yaml
+# .versionmark.yaml
+tools:
+  arm:
+    command: example-armcc --version
+    regex: (?i)Example ARM Compiler\s+(?<version>\d+\.\d+\.\d+(?:\.\d+)?)
+  nuget:
+    command: nuget help
+    regex: (?i)NuGet Version:\s+(?<version>\d+\.\d+\.\d+(?:\.\d+)?)
+```
+
+```bash
+versionmark --capture --job-id build --output versions.json    # {"JobId": "build", "Versions": {"arm": "9.60.2", "nuget": "7.3.1"}}
+sbommark generate --nupkg pack/Contoso.Platform.arm/Contoso.Platform.arm.$VERSION.nupkg --embed --embed-notices \
+  --input-sbom "thirdparty/vendor-sdk/manifest.spdx.json;role=contained" \
+  --decoration build-tools/arm-compiler.yaml --decoration product.yaml --variable-file versions.json
+```
+
+`--decoration` repeats and the files apply in order: a component `id` that two files declare is `SBM4006`, an override
+in a later file sees what an earlier file added, and a relationship refers to a component of another file by `purl:`.
+`--variable-file` reads a flat JSON object of names to strings (`{"arm": "9.60.2"}`) or a VersionMark capture (the
+members of its `Versions` object); a name has letters, digits, `.`, `_` and `-`. Several files merge, a later one
+winning, and `--variable name=value` wins over every file. A file that is not valid is `SBM4010`, and a variable that a
+decoration uses and nothing defines is `SBM4004`. In the MSBuild extension `SbomMarkDecorationFile` and
+`SbomMarkVariableFile` take a list separated by semicolons. SbomMark never runs a compiler to find its version.
+
+## Declared Linkage
+
+The decoration key `linkage` (`static`, `dynamic`, `embedded-source` or `none`) on a component or an override states how
+a component is linked into the subject, with the basis `declared`, and it wins over what SbomMark inferred from the
+content of a package (see [SBOMs of a Firmware Application](#sboms-of-a-firmware-application)). `none` removes a linkage
+that was inferred, for a static library that the project does not link:
+
+```yaml
+overrides:
+  - match: { name: Contoso.Unused.Native }
+    linkage: none
+  - match: { name: Contoso.Radio.Driver }
+    linkage: dynamic
+```
+
 # SBOMs of an Installer
 
 `sbommark generate --msi <file>` describes a Windows Installer package. The tool makes the administrative image of the
@@ -602,15 +788,22 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkReportIncludeBuildDependencies` (default: `false`): list build-time components in a separate section
 - `SbomMarkConformance` (default: `bsi-tr-03183-2`): the conformance profiles that are evaluated on the generated SBOM,
   separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` to turn the check off
-- `SbomMarkDecorationFile` (default: none): a decoration file, relative to the project folder (see *Decoration*)
-- `SbomMarkDecorationVariables` (default: none): the `${name}` variables of the decoration file, as `name=value`
+- `SbomMarkDecorationFile` (default: none): a decoration file, relative to the project folder, or several separated by
+  semicolons that are applied in order, such as a shared toolchain file and a product file (see *Decoration*)
+- `SbomMarkVariableFile` (default: none): a JSON file, or several separated by semicolons, that give the `${name}`
+  variables: a flat object or a VersionMark capture; a later file wins
+- `SbomMarkDecorationVariables` (default: none): the `${name}` variables of the decoration files, as `name=value`
   entries separated by semicolons; `SbomMarkDecorationVariable` items (`Include` is the name, `Value` the value) give
-  one variable each, for a value that contains a semicolon
+  one variable each, for a value that contains a semicolon; they win over the variable files
+- `SbomMarkInputSbom` items (default: none): SBOMs of other tools to merge, such as the manifest of vendored code;
+  `Include` is the file, relative to the project folder, `Role` the role of its root (`contained` by default) and
+  `Scope` the scope of a dependency role (see
+  [Vendored Code, Toolchains and Variables](#vendored-code-toolchains-and-variables))
 
 Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components; the
 build still succeeds, unless the project turns warnings into errors. A profile name that is not known fails the pack
-(SBM7306). The decoration file is an input of the incremental build, so changing it or a variable regenerates the SBOMs,
-and an invalid file fails the pack with its `SBM40xx` code.
+(SBM7306). The decoration files, the variable files and the input SBOMs are inputs of the incremental build, so changing
+one or a variable regenerates the SBOMs, and an invalid file fails the pack with its `SBM30xx` or `SBM40xx` code.
 
 The report and the notices are generated from the SBOM, so they are written by `dotnet pack`, after the package; a
 documentation build that includes them runs after the pack. The notices cover every redistributed component and name no
@@ -780,10 +973,14 @@ decoration twice gives the same result as once, and a decoration that cannot be 
 with an existing one, SBM4006; a reference that matches nothing, SBM4005) changes nothing.
 
 During generation, set `SbomGenerationOptions.Decoration` (or give `--decoration` and `--variable` to
-`sbommark generate`) so that the decoration is applied before the document is written. When build-time packages are
-left out of the SBOM, an override that names one by purl (or by name together with a `scope`), or a relationship that
-names it by `purl:`, keeps that package so that the decoration can promote it to shipped. The decoration properties of
-the MSBuild extension arrive with the MSBuild integration.
+`sbommark generate`) so that the decoration is applied before the document is written. A shared toolchain file and the
+file of a product combine in `SbomGenerationOptions.Decorations`, a list that is applied in order after `Decoration` (a
+component `id` that two files declare is `SBM4006`), and `SbomDecoration.LoadVariables` reads the variables from a flat
+JSON object or a VersionMark capture, which `Load` takes as its `variables`. The key `linkage` (`static`, `dynamic`,
+`embedded-source` or `none`) on a component or an override declares how a component is linked, with the basis
+`declared`. When build-time packages are left out of the SBOM, an override that names one by purl (or by name together
+with a `scope`), or a relationship that names it by `purl:`, keeps that package so that the decoration can promote it to
+shipped. The decoration properties of the MSBuild extension arrive with the MSBuild integration.
 
 ## Detectors
 
@@ -801,6 +998,12 @@ assets file (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-packag
 The standard detector `packages-config` reads the packages of the `packages.config` files that you name, with the
 dependencies of their nuspec files, for a package, a folder and an installer (see
 [SBOMs of a Firmware Application](#sboms-of-a-firmware-application)); its packages record `packages-config`.
+
+The standard detector `input-sbom` merges the SBOMs that you name in `SbomGenerationOptions.InputSboms` (the option
+`--input-sbom`, the MSBuild item `SbomMarkInputSbom`), each with the role of its root (see
+[Vendored Code, Toolchains and Variables](#vendored-code-toolchains-and-variables)); what it merges records
+`input-sbom`. It runs when SBOMs are named. A list of detectors that leaves it out gives the warning `SBM3028` and the
+SBOMs are not read.
 
 By default the standard detectors whose evidence exists run: `project-assets` when an assets file is bound,
 `packages-config` when a `packages.config` file is named, else for a package `nuspec` (the restore graph is skipped with
@@ -949,9 +1152,12 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
   format cannot carry, with a count. Examples are relationship types (SBM2001), source data that the model does not
   carry (SBM2006), hash algorithms that the format does not support (SBM2009) and files without a SHA-1 in SPDX
   (SBM2011). SBM2016 reports restored data whose element is gone, and SBM2017 a signature that a revision removed.
-- **SBM4001 to SBM4009** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
-  column) and by `SbomDocument.Apply`, and the warnings SBM4007 (an override matched nothing) and SBM4008 (a file
-  pattern matched nothing) that `Apply` returns. See *Decoration* below.
+- **SBM4001 to SBM4010** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
+  column), by `SbomDecoration.LoadVariables` (SBM4010, a variable file) and by `SbomDocument.Apply`, and the warnings
+  SBM4007 (an override matched nothing) and SBM4008 (a file pattern matched nothing) that `Apply` returns. See
+  *Decoration* below.
+- **SBM3041 and SBM3042** (input SBOMs): the error that a named input SBOM or its role cannot be used, thrown by
+  `SbomGenerator.Generate`, and the information that says what a merged input SBOM added.
 - **SBM9001** (error): an internal error.
 
 **Unmapped data is restored in the same format**: data of a loaded SBOM that has no place in SbomMark's model (for

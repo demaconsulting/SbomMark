@@ -50,10 +50,18 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
   command prints);
-- `--decoration <file>` and `--variable <name>=<value>` (repeatable), which the command loads with
-  `SbomDecoration.Load(path, variables)` and passes as `SbomGenerationOptions.Decoration`; an invalid file is a
-  `SbomException` that is reported through `Context.WriteFailure` before any work, and a `--variable` that is not
-  `name=value`, or without `--decoration`, is an `ArgumentException`;
+- `--decoration <file>`, `--variable-file <json>` and `--variable <name>=<value>` (all repeatable; decisions D37 and
+  D43). The variables are those of the `--variable-file` files in order (`SbomDecoration.LoadVariables`, a later file
+  wins), over which every `--variable` wins; each `--decoration` file is loaded with
+  `SbomDecoration.Load(path, variables)` and the list becomes `SbomGenerationOptions.Decorations`, applied in the order
+  of the options. An invalid decoration or variable file is a `SbomException` that is reported through
+  `Context.WriteFailure` before any work, and a `--variable` that is not `name=value`, or a variable option without
+  `--decoration`, is an `ArgumentException`;
+- `--input-sbom <file>[;role=<role>][;scope=<scope>]` (repeatable; decisions D38 and D43) becomes an entry of
+  `SbomGenerationOptions.InputSboms`. It is evidence and applies to every input, `--nupkg`, `--folder` and `--msi`. A
+  value without a path, with a part that is not `role=` or `scope=`, or with a part twice is an `ArgumentException`; the
+  generator checks the role, the scope and the file, and an error (SBM3041) is printed with its code and exits 1 without
+  writing a file;
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder, or no sidecar
   files with `--embed`);
 - `--embed` and `--embed-notices` (embed the SBOMs, and the notices, into the package; `--embed-notices` needs

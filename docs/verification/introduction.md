@@ -61,6 +61,7 @@ This document covers the verification design for the following software items:
     - **AssetsDetector** — the standard detector of the restore graph
     - **NuspecDetector** — the standard detector of the dependencies that the nuspec declares
     - **PackagesConfigDetector** — the standard detector of the packages that a `packages.config` lists
+    - **InputSbomDetector** — the standard detector of the SBOMs that the caller names, with the role of their root
     - **DependencyGraphStage** — the classification, components and relationships that both engines share
     - **DetectorCombiner** — the combination of the results of plugin detectors
     - **EmbeddedSbomDetector** — the standard detector of the SBOMs that dependency packages carry

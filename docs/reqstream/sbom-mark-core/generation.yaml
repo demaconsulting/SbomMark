@@ -313,6 +313,25 @@ sections:
               - PackagesConfigDetector_VersionedLayout_SameGraphAsVersionless
               - PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages
 
+          - id: SbomMarkCore-Generation-InputSbom
+            title: >-
+              The Generation subsystem shall merge the SBOMs that the caller names, with the role of their root, for a
+              package, a folder and an installer: vendored code as a component that the subject contains with its tree,
+              the SBOM of the subject onto the subject, and dependencies, linked libraries and build tools as
+              dependencies with their scope, reporting a file that cannot be used as an error.
+            justification: |
+              Vendored code and repackaged tools already have an SBOM, and a copy of it in a decoration drifts
+              (decisions D38 and D43).
+            children:
+              - SbomMarkCore-InputSbomDetector-Roles
+              - SbomMarkCore-InputSbomDetector-Linkage
+              - SbomMarkCore-InputSbomDetector-Merge
+              - SbomMarkCore-InputSbomDetector-Trust
+              - SbomMarkCore-InputSbomDetector-AllSubjects
+              - SbomMarkCore-DetectorSelection-InputSbom
+            tests:
+              - GenerationSubsystem_Generate_InputSbom_VendoredCodeInPackageAndFolder
+
           - id: SbomMarkCore-Generation-Linkage
             title: >-
               The Generation subsystem shall record how a package that ships is linked: static, dynamic or embedded

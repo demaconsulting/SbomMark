@@ -415,3 +415,28 @@ sections:
           - windows@SbomMarkMsbuild_BuildWixProject_InstallSboms_InstallerCarriesPayloadSboms
           - windows@SbomMarkMsbuild_BuildWixProject_ExternalCabinet_SidecarListsOnlyInstalledFiles
           - windows@SbomMarkMsbuild_BuildWixProject_NoVersionOrDisabled_FailsOrWritesNothing
+
+      - id: SbomMarkMsbuild-System-DecorationFiles
+        title: >-
+          SbomMarkMsbuild shall apply the several decoration files that SbomMarkDecorationFile lists in order, with the
+          variables of the JSON files that SbomMarkVariableFile lists, a flat object or a VersionMark capture.
+        tags: [system]
+        justification: |
+          A shared toolchain file and a product file combine in one project, and the versions of the tools come from the
+          capture of the build and are never typed (decision D37). Every file is an input of the incremental build.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-WriteSettings
+        tests:
+          - SbomMarkMsbuild_Pack_SeveralDecorationFilesAndVariableFile_Combined
+
+      - id: SbomMarkMsbuild-System-InputSbom
+        title: >-
+          SbomMarkMsbuild shall merge the SBOMs that the SbomMarkInputSbom items name, with the role and the scope of
+          their metadata, into the SBOMs that it embeds.
+        tags: [system]
+        justification: |
+          Vendored code and repackaged tools have an SBOM that the project names once (decision D38).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-WriteSettings
+        tests:
+          - SbomMarkMsbuild_Pack_InputSbomItem_MergesVendoredCode

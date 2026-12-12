@@ -230,3 +230,7 @@ another operating system the test is skipped. This scenario is tested by
 **SbomMarkTool_Generate_PackagesConfig_ListedPackagesWithLinkage**: The built tool describes a firmware package with
 `generate --nupkg ... --packages-config ...`: it exits with 0, the CycloneDX SBOM names the listed package and the SPDX
 SBOM writes `STATIC_LINK`. This scenario is tested by the test of the same name.
+
+**SbomMarkTool_Generate_InputSbomAndToolchain_WritesMergedSboms**: The built tool describes a folder with the SBOM of
+vendored code, a shared toolchain decoration and a capture: it exits with 0 and the CycloneDX SBOM holds the vendored
+component and the captured version. This scenario is tested by the test of the same name.

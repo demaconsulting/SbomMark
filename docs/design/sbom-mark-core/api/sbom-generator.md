@@ -57,19 +57,23 @@ the nuspec inside the package [D10], so there is no name or version member.
   (decision D28): a bundled project reference with one of these ids keeps its real `pkg:nuget` identity, and any other
   bundled project is a first-party component without a NuGet purl.
 - `Detectors`: `IReadOnlyList<string>` — the names of the detectors that find the dependencies (decision D31); empty
-  runs the standard detectors whose evidence exists (`project-assets`, `packages-config`, `nuspec` and `embedded-sbom`)
-  and every plugin, a list runs exactly the named detectors, an unknown name is SBM3024, and a named detector that
-  cannot apply is ignored with SBM3028. `DetectorPlugins`: `IReadOnlyList<ISbomDetector>` — the plugins that a library
-  user adds. They apply to a package, a folder and an installer. The tool (`--detector`) and the MSBuild extension
-  (`SbomMarkDetectors`) set `Detectors` and never load a plugin, because decision D31 leaves the loading of third-party
-  detectors open and this step adds no assembly loading.
+  runs the standard detectors whose evidence exists (`project-assets`, `packages-config`, `nuspec`, `embedded-sbom` and
+  `input-sbom`) and every plugin, a list runs exactly the named detectors, an unknown name is SBM3024, and a named
+  detector that cannot apply is ignored with SBM3028. `DetectorPlugins`: `IReadOnlyList<ISbomDetector>` — the plugins
+  that a library user adds. They apply to a package, a folder and an installer. The tool (`--detector`) and the MSBuild
+  extension (`SbomMarkDetectors`) set `Detectors` and never load a plugin, because decision D31 leaves the loading of
+  third-party detectors open and this step adds no assembly loading.
 - `IncludeBuildDependencies`: `bool`, default true [D6].
 - `ConcludeFromDeclared`: `bool`, default false [D23].
 - `Timestamp`: `string?` — an ISO 8601 date or time, or epoch seconds; `DeterministicTimestamp`: `string?` — the value
   of NuGet's property, used when `Timestamp` is not set; `true` and `false` are ignored [D7].
 - `NamespaceBase`: `string?` and `RandomIdentity`: `bool` [D8].
 - `Decoration`: `SbomDecoration?` — the decoration that `Generate` applies to the generated document before it is
-  canonicalized, or null for none (see *DecorationEngine Design*).
+  canonicalized, or null for none (see *DecorationEngine Design*). `Decorations`: `IReadOnlyList<SbomDecoration>` — more
+  decorations that are applied in order after it (decisions D37 and D43); a component id that two of them declare is
+  SBM4006.
+- `InputSboms`: `IReadOnlyList<SbomInputSbom>` — the SBOMs of other tools that are merged by the detector `input-sbom`,
+  each with a path, the role of its root and a scope (decisions D38 and D43). An entry that cannot be used is SBM3041.
 - `ConformanceProfiles`: `IReadOnlyList<string>` — the conformance profiles that are evaluated on the finished document
   (`bsi-tr-03183-2` by default); the findings are returned as warnings (see *RuleEngine Design*).
 
@@ -122,18 +126,19 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
   timestamp give a byte-identical document when it is saved.
 
 The method calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the
-decoration with
-`DecorationEngine.Apply` when `Decoration` is set (step 11 of the pipeline, before the model is canonicalized), wraps
-the model in an `SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on the document with
-`RuleEngine.EvaluateForGeneration`; the decoration warnings and the conformance warnings are added to the diagnostics.
+decoration with `DecorationEngine.ApplyAll` for `Decoration` and `Decorations` (step 11 of the pipeline, before the
+model is canonicalized), wraps the model in an `SbomDocument` with no load diagnostics, and evaluates
+`ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration`; the decoration warnings and the
+conformance warnings are added to the diagnostics.
 
 #### Error Handling
 
 - A null `options` throws `ArgumentNullException`; an unknown `SubjectKind` throws `ArgumentException`.
 - A missing or invalid input throws `SbomException` with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
-  SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or that fails, SBM4005, SBM4006 or SBM4009
-  when a decoration cannot be applied, or SBM7306 for an unknown conformance profile (see *Api Design* for the catalog).
-  An unknown `SubjectKind` or `InstallerEvidence` is an `ArgumentException`.
+  SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or that fails, SBM3041 for an input SBOM
+  that cannot be used, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, or SBM7306 for an unknown
+  conformance profile (see *Api Design* for the catalog). An unknown `SubjectKind` or `InstallerEvidence` is an
+  `ArgumentException`.
 - Any other exception, including I/O errors, is wrapped as `SbomException` with SBM9001 and the original exception as
   inner exception; `SbomException` and `ArgumentException` pass through unchanged.
 

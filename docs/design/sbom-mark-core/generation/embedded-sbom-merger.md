@@ -26,6 +26,13 @@ The unit is in `EmbeddedSbomMerger.cs`.
 - *Returns*: the number of components of the SBOM that are build-only and were left out.
 - *Postconditions*: the model holds the runtime components of the SBOM and their edges; every component that the SBOM
   contributed to records the provenance.
+- *Overload with `MergeSettings`* (decision D43): the same merge for an SBOM that the caller names. The settings say the
+  detector that is recorded (`input-sbom`), the words of the messages (`input SBOM`), whether the root is the subject
+  (then the edges of the subject are followed and the root is not mistaken for a foreign subject), whether the hashes
+  and the distribution of the root are copied into it (they are not for the subject), and the scope of the dependency
+  edges between the components that the SBOM brings (runtime, or the scope of a build tool). The label of the source is
+  the package URL of the dependency, or the file name of an input SBOM. The settings of an embedded SBOM are the
+  default.
 
 The rules, in the order in which they apply:
 
@@ -80,4 +87,5 @@ information (SBM3027). The caller has checked that the SBOM describes the packag
 
 #### Callers
 
-- **EmbeddedSbomDetector** — merges each usable SBOM.
+- **EmbeddedSbomDetector** — merges each usable SBOM beneath its dependency; **InputSbomDetector** — merges each named
+  SBOM beneath the component of its root.

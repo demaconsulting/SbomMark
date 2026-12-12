@@ -152,9 +152,9 @@ Units (each with its own unit design document):
   LicenseResolver, DependencyClassifier, DependencyGraphStage, GenerationEngine (with GenerationProperties),
   FolderEngine, DepsFile, DetectorSelection (with IDetector, DetectionState and PluginDetector), AssetsDetector,
   NuspecDetector, PackagesConfigDetector (with PackagesConfigFile and PackagesFolderLocator), DetectorCombiner,
-  EmbeddedSbomDetector and EmbeddedSbomMerger.
-- **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData and YamlNodes) and DecorationEngine
-  (with DecorationGlob).
+  EmbeddedSbomDetector, EmbeddedSbomMerger and InputSbomDetector.
+- **Decoration**: DecorationFileReader (with DecorationValidator, DecorationData, YamlNodes and VariableFileReader) and
+  DecorationEngine (with DecorationGlob).
 - **Packaging**: NupkgEmbedder, NupkgVerifier and NupkgExtractor.
 - **Conformance**: RuleEngine, NtiaProfile, CisaProfile, BsiProfile and LicensePolicy.
 - **Reporting**: MarkdownReporter (with its helpers ReportGraph and StandardLicenseTexts) and MarkdownText.

@@ -67,3 +67,17 @@ scenario is tested by `DecorationEngine_Apply_SameIdentityTwice_Sbm4006`.
 
 **DecorationGlob_IsMatch_Semantics**: Twelve patterns and texts check `**`, `*`, `?`, the folder boundary, the leading
 `**/`, letter case and regular-expression characters. This scenario is tested by `DecorationGlob_IsMatch_Semantics`.
+
+**DecorationMultiAndLinkage_SeveralDecorations_AppliedInOrder**: A decoration in `Decoration` and two in `Decorations`
+are applied in that order; the second file adds a compiler whose version is a variable, the third overrides its supplier
+and adds a flasher, and nothing reports an error. This scenario is tested by the test of the same name.
+
+**DecorationMultiAndLinkage_DuplicateIdAcrossFiles_ThrowsSbm4006**: A component id that a shared file and a product file
+both declare fails the generation with one SBM4006 that names both files. This scenario is tested by the test of the
+same name.
+
+**DecorationMultiAndLinkage_LinkageOverride_DeclaredReplacesAndNoneRemoves** and
+**DecorationMultiAndLinkage_AddedComponentLinkage_RecordedAndValidated**: An override sets `dynamic` on a package that
+was inferred static (the basis becomes `declared`, SPDX writes `DYNAMIC_LINK`), `none` removes the inferred linkage and
+its basis, a component that the decoration adds can state its linkage, and a value that is not allowed is SBM4009. These
+scenarios are tested by the tests of the same names.

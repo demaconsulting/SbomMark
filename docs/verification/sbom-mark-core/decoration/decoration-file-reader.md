@@ -108,3 +108,13 @@ This scenario is tested by `SbomDecoration_Load_MissingFile_ThrowsSbm4001`.
 
 **SbomDecoration_Parse_NullArguments_Throw**: Null content, source name and path throw `ArgumentNullException`. This
 scenario is tested by `SbomDecoration_Parse_NullArguments_Throw`.
+
+**VariableFileReader_FlatObject_ReadsStrings**, **VariableFileReader_VersionMarkCapture_ReadsVersionsMap** and
+**VariableFileReader_VersionsAsString_IsAFlatVariable**: A flat object gives its members (names with `.`, `_` and `-`),
+a capture with a `JobId` and a `Versions` object gives the members of `Versions` only, and a flat object whose member
+`Versions` is a string is flat. These scenarios are tested by the tests of the same names.
+
+**VariableFileReader_Invalid_IsSbm4010**, **VariableFileReader_MissingOrTooLarge_IsSbm4010** and
+**VariableFileReader_Variables_SubstituteIntoDecoration**: An array, truncated JSON, a name with a blank, a number, a
+repeated name, a missing file and a file larger than 1 MiB are SBM4010 with the reason; the variables of a file replace
+`${name}` in a decoration. These scenarios are tested by the tests of the same names.

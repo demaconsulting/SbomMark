@@ -751,3 +751,18 @@ sections:
           - SbomMarkCore-Api-PackageVerify
         tests:
           - SbomMarkCore_Verify_TamperedFile_ReportsHashMismatch
+
+      - id: SbomMarkCore-System-VendoredCodeAndToolchains
+        title: >-
+          The library shall describe a library with vendored code and a declared toolchain without typed data: the
+          SBOM of the vendored code merged from a named file, the build tools from shared decoration files, and their
+          versions from a capture.
+        tags: [system]
+        justification: |
+          Vendored code and build tools cannot be seen in the build and change with every release; declaring them once
+          and reading their versions keeps the SBOM true (decisions D36, D37, D38 and D43).
+        children:
+          - SbomMarkCore-Generation-InputSbom
+          - SbomMarkCore-Decoration-SharedToolchain
+        tests:
+          - SbomMarkCore_Generate_VendoredCodeAndToolchain_DeclaredOnceNotTyped

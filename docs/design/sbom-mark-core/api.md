@@ -129,6 +129,15 @@ public sealed class SbomGenerationOptions                                       
     public bool RandomIdentity { get; init; }             // [D8]
     // public IReadOnlyList<string> ConformanceProfiles { get; init; } = ["bsi-tr-03183-2"];   // PR 8 [D22]
     public SbomDecoration? Decoration { get; init; }      // PR 7: applied as step 11 of the pipeline
+    public IReadOnlyList<SbomDecoration> Decorations { get; init; } = [];   // PR 14c: applied in order after Decoration [D37, D43]
+    public IReadOnlyList<SbomInputSbom> InputSboms { get; init; } = [];     // PR 14c: SBOMs of other tools, with a role [D38, D43]
+}
+
+public sealed class SbomInputSbom                                                   // PR 14c
+{
+    public string Path { get; init; } = string.Empty;
+    public string? Role { get; init; }     // contained (default), subject, depends-on, static-link, dynamic-link, build-tool
+    public string? Scope { get; init; }    // runtime, development or build, for a dependency role
 }
 
 public sealed class SbomAssetsBinding                                               // PR 5
@@ -373,6 +382,12 @@ The generation codes (3xxx):
   each component names the basis in `sbommark:linkageBasis` [D36, D42].
 - **SBM3040** (info) *(PR 14b)*: the folder of the packages of a `packages.config` file that was read, and how it was
   found [D35].
+- **SBM3041** (error) *(PR 14c)*: an input SBOM or its role is not valid, or the file could not be read: a role or scope
+  that is not allowed, a file that is missing, larger than 16 MiB or not a supported SBOM, an SBOM without exactly one
+  root, or a root that is the subject under another role [D38, D43]. SBM3032 and SBM3033 also report what the reader
+  found in an input SBOM, and SBM3027 a value that differs from the one that the SBOM keeps.
+- **SBM3042** (info) *(PR 14c)*: an input SBOM was merged: its file, root and role, the components that it added and the
+  build-only components that it left out [D38, D43].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 
@@ -384,7 +399,10 @@ The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 - **SBM4006**: duplicate, or a component that collides with an existing element.
 - **SBM4007** (warning): unmatched override.
 - **SBM4008** (warning): unmatched glob.
-- **SBM4009**: invalid value, including an invalid purl.
+- **SBM4009**: invalid value, including an invalid purl, or a `linkage` that is not `static`, `dynamic`,
+  `embedded-source` or `none` *(PR 14c)*.
+- **SBM4010** *(PR 14c)*: a variable file is missing, too large, not valid JSON or not of one of its two shapes, or has
+  an invalid name or a value that is not a string [D37, D43].
 
 The MSBuild and packaging codes (5xxx), all implemented in PR 6. SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010 come
 from the core library; SBM5001, SBM5002, SBM5004, SBM5005, SBM5011, SBM5012 and SBM5013 come from the MSBuild extension,

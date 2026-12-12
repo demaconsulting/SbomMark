@@ -16,7 +16,7 @@ contract: `IDetector.cs` (the interface that the standard detectors and the plug
 #### Data Model
 
 **DetectorSelection**: `static class`, stateless and thread-safe. `StandardNames` holds the names of the standard
-detectors in order of precedence: `project-assets`, `packages-config`, `nuspec`, then `embedded-sbom`.
+detectors in order of precedence: `project-assets`, `packages-config`, `nuspec`, `embedded-sbom`, then `input-sbom`.
 
 **IDetector**: `internal interface` with `string Name` and `void Detect(DetectionState state)`. A detector reads one
 kind of evidence and records the result in the state. **IPostClassificationDetector** is an `IDetector` that the engine
@@ -47,13 +47,15 @@ With no names (empty entries are ignored), the standard detectors whose evidence
 D34 and D35): `project-assets` when an assets file is bound (a package only), `packages-config` when a `packages.config`
 file is named (any subject), `nuspec` when no assets file is bound (a package only; the information SBM3034 says that
 the restore graph was skipped), and `embedded-sbom` (for a folder only together with `packages-config`, because a folder
-has no other detector that finds packages). With names, only the named detectors run; names are compared ignoring letter
-case and repeats count once. A name that no detector has gives SBM3024 and names the standard detectors. A named
-standard detector that cannot apply is ignored with SBM3028 (decision D41): `project-assets` and `nuspec` for a folder,
-`packages-config` without a file, and `embedded-sbom` for a folder without `packages-config`; the restore graph of a
-package without an assets file is not one of them and stays the error SBM3001 of the engine. A plugin is refused with
-SBM3024 when it is null, when its name is not valid (see `IsValidName`), or when its name is used twice or is the name
-of a standard detector; a plugin whose `Name` throws is SBM3026. A refused plugin is not run.
+has no other detector that finds packages), and `input-sbom` when SBOMs are named in `InputSboms` (any subject). With
+names, only the named detectors run; names are compared ignoring letter case and repeats count once. A name that no
+detector has gives SBM3024 and names the standard detectors. A named standard detector that cannot apply is ignored with
+SBM3028 (decision D41): `project-assets` and `nuspec` for a folder, `packages-config` without a file, `embedded-sbom`
+for a folder without `packages-config`, and `input-sbom` when no SBOM is\nnamed. A list that leaves `input-sbom` out
+while SBOMs are named is also SBM3028, because a named file must not vanish\nsilently (decision D43); the restore graph
+of a package without an assets file is not one of them and stays the error SBM3001 of the engine. A plugin is refused
+with SBM3024 when it is null, when its name is not valid (see `IsValidName`), or when its name is used twice or is the
+name of a standard detector; a plugin whose `Name` throws is SBM3026. A refused plugin is not run.
 
 **IsValidName**: True when a name starts with a letter or digit and holds only letters, digits, `.`, `_` and `-`. The
 restriction keeps the provenance value (comma-separated names) unambiguous.
@@ -72,8 +74,8 @@ foreign code, and what it throws is a detector failure of the run, not an intern
 #### Dependencies
 
 - **DiagnosticList** (Api) — receives SBM3024, SBM3025, SBM3026, SBM3028 and SBM3034.
-- **AssetsDetector**, **PackagesConfigDetector**, **NuspecDetector** and **EmbeddedSbomDetector** — the standard
-  detectors that the selection creates.
+- **AssetsDetector**, **PackagesConfigDetector**, **NuspecDetector**, **EmbeddedSbomDetector** and **InputSbomDetector**
+  — the standard detectors that the selection creates.
 - **SbomGenerationOptions**, **ISbomDetector**, **SbomDetectionContext** and **SbomDetection** (Api) — the inputs and
   the plugin contract.
 

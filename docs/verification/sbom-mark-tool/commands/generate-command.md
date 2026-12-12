@@ -201,3 +201,15 @@ depends on (found in the `packages` folder beside the file, laid out as `nuget i
 `--packages-config` and `--packages-dir`, the log names the packages folder that was read (SBM3040) and the SBOMs list
 the packages of the file and of the deps file; `--packages-dir` without `--packages-config` is an `ArgumentException`.
 These scenarios are tested by the tests of the same names.
+
+**GenerateCommand_Run_InputSbomAndSharedToolchain_WritesMergedSboms**: `--folder` with `--input-sbom` (the default
+role), two `--decoration` files, a `--variable-file` capture and a `--variable` that wins over it exits with 0; the
+CycloneDX SBOM holds the vendor bundle and its RTOS, the compiler at the version of the capture and NuGet at the version
+of the option, and SPDX writes `BUILD_TOOL_OF`. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_InputSbomRoles_ReachTheGenerator**, **GenerateCommand_Run_InputOptionMisuse_Rejected** and
+**GenerateCommand_Run_InvalidVariableFileAndDuplicateId_ReportCodes**: The role `static-link` gives `STATIC_LINK`, a
+role that is not allowed is SBM3041 with exit code 1 and no output folder; a value without a path, with an unknown part
+or with a part twice, and a variable option without `--decoration`, are an `ArgumentException`; an invalid variable file
+is SBM4010 and a component id of two files SBM4006, both with exit code 1 and no files. These scenarios are tested by
+the tests of the same names.

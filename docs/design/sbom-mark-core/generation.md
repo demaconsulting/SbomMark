@@ -12,11 +12,11 @@ classifies dependencies by shipping evidence, fills the BSI TR-03183-2 fields th
 neutral model, which the *Api* subsystem wraps in an `SbomDocument`. The later *Decoration* and *Conformance*
 subsystems finish the document.
 
-The subsystem holds nineteen units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
+The subsystem holds twenty units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
 `PackageMetadataResolver`, `ConfinedFiles`, `PackageFolderTrust`, `LicenseResolver`, `DependencyClassifier`,
 `DependencyGraphStage`, `GenerationEngine`, `FolderEngine`, `DepsFile`, `DetectorSelection`, `AssetsDetector`,
 `NuspecDetector`, `PackagesConfigDetector` (with its helpers `PackagesConfigFile` and `PackagesFolderLocator`),
-`DetectorCombiner`, `EmbeddedSbomDetector` and `EmbeddedSbomMerger`.
+`DetectorCombiner`, `EmbeddedSbomDetector`, `EmbeddedSbomMerger` and `InputSbomDetector`.
 The design planned the unit `AssetsFileReader`; it is named `AssetsFile` (see *AssetsFile Design*), and its helper
 `NuGetVersion` is documented there. The helpers `NuspecInfo` (see *PackageMetadataResolver Design*) and
 `GenerationProperties` (see *GenerationEngine Design*) are documented with the units that use them. Generation covers a
@@ -25,10 +25,11 @@ PR 9; see *Folder generation*); MSI generation is the folder engine with install
 conformance are applied to the generated document by `SbomGenerator` for both.
 
 Dependency detection is an extension point (decision D31, PR 12): the restore graph (steps 3 and 4 below) is the
-standard detector `project-assets`, the SBOMs that dependency packages carry are merged beneath the dependencies by
-the standard detector `embedded-sbom` (decision D32, PR 13), a package without an assets file gets its dependencies from
-its own nuspec by the standard detector `nuspec` (decision D34, PR 14a), and plugins that library users supply add
-components and edges that `DetectorCombiner` combines into the model (see *Detectors*).
+standard detector `project-assets`, the SBOMs that dependency packages carry are merged beneath the dependencies by the
+standard detector `embedded-sbom` (decision D32, PR 13), a package without an assets file gets its dependencies from its
+own nuspec by the standard detector `nuspec` (decision D34, PR 14a), the SBOMs that the caller names are merged with the
+role of their root by the standard detector `input-sbom` (decisions D38 and D43, PR 14c), and plugins that library users
+supply add components and edges that `DetectorCombiner` combines into the model (see *Detectors*).
 
 The subsystem implements decisions D5 (licenses), D6 (dependency classification), D7 (timestamp), D8 (identity), D10
 (identity authority), D11 (supplier and manufacturer), D12 (payload paths), D20 (input authority and completeness), D22
@@ -64,6 +65,9 @@ temporary folder (see *Generation Verification*).
     identifier);
   - `PackagesConfigs` and `PackagesDirectory`: the `packages.config` files that list the packages of the subject and
     the folder that holds them, for a package, a folder and an installer alike [D33, D35];
+  - `InputSboms`: a list of `SbomInputSbom` (a file, the role of its root and a scope) that the `input-sbom` detector
+    merges, for a package, a folder and an installer alike [D38, D43];
+  - `Decoration` and `Decorations`: the decorations that `SbomGenerator` applies in order [D37, D43];
   - `PublishedProjects`: the package ids of the projects published in the same release [D28];
   - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
   - `Timestamp` and `DeterministicTimestamp`: strings, see *Timestamp*;
@@ -79,7 +83,8 @@ complete catalog.
 
 - *Errors*: SBM3001 (assets file missing or unsupported), SBM3002 (binding missing, or the target framework or runtime
   identifier is not in the file), SBM3007 (payload source missing), SBM3009 (invalid timestamp), SBM3011 (invalid
-  namespace base, including a query or fragment) and SBM3012 (unsafe or case-colliding payload path).
+  namespace base, including a query or fragment), SBM3012 (unsafe or case-colliding payload path) and SBM3041 (an input
+  SBOM or its role is not valid, or the file could not be read).
 - *Warnings*: SBM3003 (package not in the local package folders), SBM3004 (license unresolved), SBM3006 (supplier
   missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not declared),
   SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found), SBM3016 (a shipped
@@ -94,7 +99,8 @@ complete catalog.
   `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left
   out, counted), SBM3033 (reader information, or data of such an SBOM that is not merged), SBM3018 (package folders
   read with reduced file-access guarantees because their file system is not classified as local), SBM3038 (the
-  groups of a nuspec were combined), SBM3039 (linkage was inferred) and SBM3040 (the packages folder that was read).
+  groups of a nuspec were combined), SBM3039 (linkage was inferred), SBM3040 (the packages folder that was read) and
+  SBM3042 (an input SBOM was merged).
 
 **Model consumption**: The subsystem produces the internal model described in *Model Design*.
 
@@ -141,12 +147,19 @@ attribution stay in the engine and work on the combined model.
   records the source (`sbommark:sourceSbom`). A malformed or mismatched SBOM is the warning SBM3029 or SBM3030 and the
   generation falls back to the other detectors. It is on by default and changes nothing for a package that carries no
   SBOM.
+- The standard detector `input-sbom` (`InputSbomDetector`, decisions D38 and D43) runs after `embedded-sbom` and merges
+  the SBOMs that the caller names in `SbomGenerationOptions.InputSboms` (tool `--input-sbom`, MSBuild item
+  `SbomMarkInputSbom`), with the role of the root: `contained` (a component that the subject contains, with its tree),
+  `subject` (its components and edges are added under the subject), `depends-on`, `static-link`, `dynamic-link` (with
+  the linkage `declared`) and `build-tool` (scope build). The merge is that of `EmbeddedSbomMerger` without the root
+  check, because the role defines the root. Only a named file is read, with a size limit; one that cannot be used is the
+  error SBM3041, not a fallback, and SBM3042 says what was merged.
 - A plugin is an `ISbomDetector` that a library user passes in `SbomGenerationOptions.DetectorPlugins`. It returns
   components identified by package URL and the edges between them; `PluginDetector` runs it and hands the result to
   `DetectorCombiner`, which adds it to the model after the relationships of the restore graph are built.
 - **Selection**: no names run the standard detectors whose evidence exists (the restore graph with an assets file, the
-  `packages-config` detector with a named file, else for a package the `nuspec` detector, and `embedded-sbom`; the
-  skipped restore graph is the information SBM3034) and every plugin;
+  `packages-config` detector with a named file, else for a package the `nuspec` detector, `embedded-sbom`, and
+  `input-sbom` when SBOMs are named; the skipped restore graph is the information SBM3034) and every plugin;
   `SbomGenerationOptions.Detectors` (tool
   `--detector`, MSBuild `SbomMarkDetectors`) names exactly the detectors that run. A name that no detector has is the
   error SBM3024, so a typo does not silently find nothing. The tool and the MSBuild extension select standard detectors
@@ -509,4 +522,6 @@ The subsystem has nineteen units. Each has its own design document, which this s
   checks the SBOM of each dependency package, found at the standard paths or by the globs of decision D40. It reports
   SBM3029 to SBM3033.
 - **EmbeddedSbomMerger** (see *EmbeddedSbomMerger Design*): merges a checked SBOM beneath its dependency by the rules of
-  decision D32. It reports SBM3025 and SBM3027.
+  decision D32, and beneath the root that an input SBOM names by those of decision D43. It reports SBM3025 and SBM3027.
+- **InputSbomDetector** (see *InputSbomDetector Design*): the standard detector `input-sbom`: reads the SBOMs that the
+  caller names and merges each with the role of its root. It reports SBM3032, SBM3033, SBM3041 and SBM3042.

@@ -76,6 +76,8 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_Detectors_SplitIntoRepeatedOption
               - SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions
               - SbomMarkWriteSettings_BuildArguments_VariableItemWithSemicolon_KeptWhole
+              - SbomMarkWriteSettings_BuildArguments_SeveralDecorationAndVariableFiles_RepeatedInOrder
+              - SbomMarkWriteSettings_BuildArguments_InputSbomItems_MapToInputSbomOption
               - SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments
               - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
               - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved

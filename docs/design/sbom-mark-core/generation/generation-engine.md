@@ -61,21 +61,22 @@ The steps, in order:
    plugin is run by `PluginDetector`. The engine keeps the shared state in a `DetectionState`: the graph, the names of
    the own assemblies, the package identity, the names of the detectors that ran and the detections of the plugins.
    After the relationships are built, the detectors that run after the classification (`EmbeddedSbomDetector`, decision
-   D32) merge the SBOMs of the dependencies into the model through the state (`Model`, `NodeComponents`, `AddEdge`), and
-   then `DetectorCombiner.Combine` adds the components and edges of the plugins (see *Detectors* in *Generation
-   Design*). Naming `embedded-sbom` without `project-assets`, `packages-config` or `nuspec` is the warning SBM3025: it
-   reads the packages that those detectors find. With the restore graph detector not selected, no assets file is
-   required (the SBM3001 and SBM3002 checks of step 2 apply only when it runs) and the restore graph is empty: the
-   `nuspec` detector supplies the declared dependencies that a trusted package folder holds (SBM3003 for one that none
-   holds, SBM3035 for the run unless a package list is the evidence), and a declared dependency that nothing supplies is
-   an unmatched dependency (step 5). **Restore graph** (`AssetsDetector`): for each binding, `AssetsFile.Read` and, for
-   each target framework, `FindTarget`; a missing target gives SBM3002. Each entry of the target except the subject
-   itself becomes or updates a node: its key is the lowercase id and the normalized version, its frameworks and assembly
-   names accumulate, its children are the dependencies that the same target holds, and its package folder metadata is
-   resolved (SBM3003 when missing). The graph is the union over the bindings. A node is *direct* when the packaged
-   project references it: a package that the framework lists as a dependency, or, when the file has no direct
-   information, a package that nothing else depends on; a project that the restore data names, or that nothing else
-   depends on.
+   D32, and `InputSbomDetector`, decision D38) merge the SBOMs of the dependencies and the SBOMs that the caller names
+   into the model through the state (`Model`, `NodeComponents`, `AddEdge`), and then `DetectorCombiner.Combine` adds the
+   components and edges of the plugins (see *Detectors* in *Generation Design*). An error of the input SBOMs (SBM3041)
+   ends the run there. Naming `embedded-sbom` without `project-assets`, `packages-config` or `nuspec` is the warning
+   SBM3025: it reads the packages that those detectors find. With the restore graph detector not selected, no assets
+   file is required (the SBM3001 and SBM3002 checks of step 2 apply only when it runs) and the restore graph is empty:
+   the `nuspec` detector supplies the declared dependencies that a trusted package folder holds (SBM3003 for one that
+   none holds, SBM3035 for the run unless a package list is the evidence), and a declared dependency that nothing
+   supplies is an unmatched dependency (step 5). **Restore graph** (`AssetsDetector`): for each binding,
+   `AssetsFile.Read` and, for each target framework, `FindTarget`; a missing target gives SBM3002. Each entry of the
+   target except the subject itself becomes or updates a node: its key is the lowercase id and the normalized version,
+   its frameworks and assembly names accumulate, its children are the dependencies that the same target holds, and its
+   package folder metadata is resolved (SBM3003 when missing). The graph is the union over the bindings. A node is
+   *direct* when the packaged project references it: a package that the framework lists as a dependency, or, when the
+   file has no direct information, a package that nothing else depends on; a project that the restore data names, or
+   that nothing else depends on.
 5. **Nuspec cross-check**: each nuspec dependency must match a direct node with that id and a version inside the range
    (`NuGetVersion.Satisfies`). A mismatch is reported as SBM3014 when the restore graph ran (without it there is no
    graph to disagree with; the `nuspec` detector reported what it did not find). When no direct node has that id at all,

@@ -586,3 +586,16 @@ sections:
           - SbomMarkTool-Commands-Extract
         tests:
           - SbomMarkTool_Extract_WritesSidecarsWithArtifactHash
+
+      - id: SbomMarkTool-System-GenerateInputSbom
+        title: >-
+          The tool shall let the generate command merge the SBOM of vendored code and apply shared toolchain
+          decoration files whose versions come from a capture.
+        tags: [system]
+        justification: |
+          The command line is the contract of a package that is packed by hand, and its vendored code and toolchain
+          must be declared once, not typed (decisions D37 and D38).
+        children:
+          - SbomMarkTool-Commands-InputSbomAndToolchain
+        tests:
+          - SbomMarkTool_Generate_InputSbomAndToolchain_WritesMergedSboms

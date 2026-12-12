@@ -143,3 +143,8 @@ and no fallback label. On another operating system the test is skipped. This sce
 runs through `Program.Main` on a firmware package and a `packages.config` with the packages beside it; the exit code is
 0, no error is printed and both SBOMs list the package and its headers package. This scenario is tested by the test of
 the same name.
+
+**CommandsSubsystem_Generate_InputSbomAndSharedToolchain_WritesMergedSboms**: `generate --folder` with `--input-sbom`,
+`--decoration` and `--variable-file` runs through `Program.Main`; the exit code is 0, no error is printed and the SPDX
+SBOM lists the vendored component and the compiler at the version of the capture. This scenario is tested by the test of
+the same name.

@@ -61,14 +61,15 @@ The steps are:
    application entry, on those that no other library lists) and contains the first-party projects; each library depends
    on the libraries that it lists.
 6. Select and run the detectors (decision D41; see *DetectorSelection Design*): the default set of a folder is
-   `packages-config` when a file is named, the embedded SBOM detector with it, and every plugin; a named detector that
-   cannot apply is SBM3028. The packages that a list names become nodes of the graph and unify with the components of a
-   deps file by canonical package URL.
+   `packages-config` when a file is named, the embedded SBOM detector with it, `input-sbom` when SBOMs are named, and
+   every plugin; a named detector that cannot apply is SBM3028. The packages that a list names become nodes of the graph
+   and unify with the components of a deps file by canonical package URL.
 7. Classify the nodes against the files and let the stage build: the components of the nodes, each file as contained
    by the node or deps component that contributes it (the paths that the deps file gives, relative to the folder of the
    deps file) else by the subject, the relationships, and the merge of the embedded SBOMs of the packages that a list
-   names. The subject's dependencies are complete when a source of them was read (a deps file, or a list) and every
-   package of the list could be read, and unknown otherwise.
+   names, and then the SBOMs that the caller names (decision D38; an unusable one, SBM3041, ends the run). The subject's
+   dependencies are complete when a source of them was read (a deps file, or a list) and every package of the list could
+   be read, and unknown otherwise.
 8. Report each binary that no component contains and that is not an assembly of the folder's own projects (the subject,
    the application of a deps file, its project libraries and the assembly names that the caller passes, a custom
    `AssemblyName`) as SBM3016, the rule of decision D6. A static library in a folder is an ordinary file (decision D41).

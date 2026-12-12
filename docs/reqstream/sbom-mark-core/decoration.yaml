@@ -126,3 +126,19 @@ sections:
             tests:
               - DecorationGeneration_Generate_DecorationApplied_WarningsInResult
               - DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006
+
+          - id: SbomMarkCore-Decoration-SharedToolchain
+            title: >-
+              The Decoration subsystem shall let a shared toolchain file and a product file be applied in one
+              generation, with the versions of the tools taken from a variable file and the linkage of a component
+              declared or removed.
+            justification: |
+              The build tools of a product line are declared once and their versions are never typed
+              (decisions D36, D37 and D43).
+            children:
+              - SbomMarkCore-DecorationFileReader-LinkageKey
+              - SbomMarkCore-DecorationFileReader-VariableFile
+              - SbomMarkCore-DecorationEngine-MultipleDecorations
+              - SbomMarkCore-DecorationEngine-Linkage
+            tests:
+              - DecorationSubsystem_Generate_SharedToolchainAndProductFiles_Combined
