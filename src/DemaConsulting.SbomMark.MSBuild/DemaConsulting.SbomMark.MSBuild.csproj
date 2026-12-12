@@ -29,8 +29,11 @@
     <!-- Build-time package: consumers get PrivateAssets="all" automatically, so it never flows to their consumers -->
     <DevelopmentDependency>true</DevelopmentDependency>
 
-    <!-- The task assembly and its dependencies are packed into tools/netstandard2.0/ rather than lib/ -->
-    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <!-- The task assembly is packed into tasks/netstandard2.0/ instead of lib/ (the build output folder of the package is
+         tasks, and only assemblies are packed from it), so that a symbol package with its symbols can exist -->
+    <IncludeBuildOutput>true</IncludeBuildOutput>
+    <BuildOutputTargetFolder>tasks</BuildOutputTargetFolder>
+    <AllowedOutputExtensionsInPackageBuildOutputFolder>.dll</AllowedOutputExtensionsInPackageBuildOutputFolder>
 
     <!-- The MSBuild host provides Microsoft.Build.* at run time and the tool is bundled under tools/, so no NuGet
          dependency flows to consumers -->
@@ -39,13 +42,16 @@
     <!-- NU5100: the task assembly is deliberately outside lib/; NU5128: the package has no lib/ by design -->
     <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
 
-    <!-- The task assembly goes to tasks/netstandard2.0/ and the published tool, with the core library and its
-         dependencies, to tools/net10.0/, both collected after the build while NuGet gathers the package files -->
-    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackTaskAssembly;PackSbomMarkTool</TargetsForTfmSpecificContentInPackage>
+    <!-- The published tool, with the core library and its dependencies, goes to tools/net10.0/, collected after the build
+         while NuGet gathers the package files -->
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackSbomMarkTool</TargetsForTfmSpecificContentInPackage>
 
-    <!-- Symbol Configuration: a symbol package holds only symbols of lib/ assemblies, which this package has none
-         of, so the symbols are embedded in the task assembly instead -->
-    <DebugType>embedded</DebugType>
+    <!-- Symbol Package Configuration: the portable symbols of the task assembly go to the symbol package next to it
+         (tasks/netstandard2.0/), and those of the bundled tool and core library under tools/net10.0/ (PackSymbols) -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <DebugType>portable</DebugType>
+    <TargetsForTfmSpecificDebugSymbolsInPackage>$(TargetsForTfmSpecificDebugSymbolsInPackage);PackSymbols</TargetsForTfmSpecificDebugSymbolsInPackage>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
@@ -137,17 +143,18 @@
     <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
-  <!-- Pack the task assembly into tasks/netstandard2.0/. The assembly references only the MSBuild assemblies, which
-       the host provides, so it is the only file there. -->
-  <Target Name="PackTaskAssembly">
+  <!-- The documentation file of the task assembly is of no use to the consumers of a build-extension package: NuGet adds
+       it to the build output of the package, so it is taken out again before the package files are gathered. The task
+       assembly is the only file of tasks/netstandard2.0/. -->
+  <Target Name="_DropTaskDocumentation" AfterTargets="DocumentationProjectOutputGroup">
     <ItemGroup>
-      <TfmSpecificPackageFile Include="$(OutDir)$(AssemblyName).dll" PackagePath="tasks/netstandard2.0/" />
+      <DocumentationProjectOutputGroupOutput Remove="@(DocumentationProjectOutputGroupOutput)" />
     </ItemGroup>
   </Target>
 
   <!-- Publish the tool (framework-dependent, net10.0) and pack its output into tools/net10.0/. The folder is emptied
-       first, so a file of an earlier publish cannot linger in the package. The symbols stay out: the tool's own
-       package carries them. -->
+       first, so a file of an earlier publish cannot linger in the package. The symbols stay out of the package: they go
+       to the symbol package (PackSymbols). -->
   <Target Name="PackSbomMarkTool">
     <PropertyGroup>
       <_SbomMarkToolPublishDir>$(MSBuildProjectDirectory)\obj\tool-publish\</_SbomMarkToolPublishDir>
@@ -159,6 +166,19 @@
     <ItemGroup>
       <_SbomMarkToolFile Include="$(_SbomMarkToolPublishDir)**\*" Exclude="$(_SbomMarkToolPublishDir)**\*.pdb" />
       <TfmSpecificPackageFile Include="@(_SbomMarkToolFile)" PackagePath="tools/net10.0/%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Symbol package content besides the task assembly's own symbols: the portable symbols of the bundled tool and core
+       library (the assemblies of the publish folder that SbomMark builds, not the third-party ones), at the package path
+       of their assemblies. The path is relative to the build output folder of the symbol package (tasks/netstandard2.0/). -->
+  <Target Name="PackSymbols" DependsOnTargets="PackSbomMarkTool">
+    <ItemGroup>
+      <_SbomMarkToolSymbol Include="$(_SbomMarkToolPublishDir)**\DemaConsulting.SbomMark*.pdb" />
+      <TfmSpecificDebugSymbolsFile Include="@(_SbomMarkToolSymbol)">
+        <TargetPath>../../tools/net10.0/%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
+        <TargetFramework>netstandard2.0</TargetFramework>
+      </TfmSpecificDebugSymbolsFile>
     </ItemGroup>
   </Target>
 

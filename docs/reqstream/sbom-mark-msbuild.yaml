@@ -34,6 +34,19 @@ sections:
           - SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout
           - SbomMarkMsbuild_NuGetPackage_TransitiveConsumer_RunsSbomMarkTask
 
+      - id: SbomMarkMsbuild-System-SymbolPackage
+        title: >-
+          SbomMarkMsbuild shall be delivered with a symbol package that holds the portable symbols of the task assembly
+          and of the bundled tool and core library, at the paths of their assemblies in the package.
+        tags: [system]
+        justification: |
+          A debugger or symbol server resolves symbols by the path of the assembly in the package. The package has no
+          lib/ folder, so NuGet builds no symbol package for it unless it is told what to include; without one the
+          assemblies that run inside the build and in the bundled tool could not be debugged with source. The symbols
+          are portable and stay out of the package itself.
+        tests:
+          - SbomMark_SymbolPackages_Layout
+
       - id: SbomMarkMsbuild-System-PackHook
         title: >-
           SbomMarkMsbuild shall run the SbomMark task after the package is produced when a project that references

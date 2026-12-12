@@ -88,6 +88,12 @@ the first acceptance criterion. This scenario is tested by the FileAssert test `
 `.fileassert.yaml`. **SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout** reads the same entries from the
 package that the tests use. This scenario is tested by `SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout`.
 
+**SbomMark_SymbolPackages_Layout**: FileAssert opens the three symbol packages next to the packages and checks that each
+holds only portable symbols at the paths of its assemblies; that of the MSBuild package holds the symbols of the task
+assembly under `tasks/netstandard2.0/` and those of the tool and the core library under `tools/net10.0/`, and the
+package itself holds no symbol. This scenario is tested by the FileAssert test `SbomMark_SymbolPackages_Layout` in
+`.fileassert.yaml`.
+
 **SbomMarkMsbuild_NuGetPackage_PackProject_RunsSbomMarkTask**: The `Direct` project is packed; the pack exits with code
 0 and the one package holds both manifest entries, which only the task writes. This scenario is tested by
 `SbomMarkMsbuild_NuGetPackage_PackProject_RunsSbomMarkTask`.
