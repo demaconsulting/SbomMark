@@ -97,7 +97,10 @@
                   ExtraAssets="@(SbomMarkAssetsFile)"
                   SidecarDirectory="$(SbomMarkSidecarDirectory)"
                   ReportFile="%(_SbomMarkPackage.ReportFile)"
-                  NoticesFile="%(_SbomMarkPackage.NoticesFile)" />
+                  NoticesFile="%(_SbomMarkPackage.NoticesFile)"
+                  TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
+                  WarningsNotAsErrors="$(WarningsNotAsErrors)"
+                  NoWarn="$(NoWarn)" />
     <Touch Files="$(_SbomMarkStampFile)" AlwaysCreate="true" />
   </Target>
 
@@ -131,6 +134,41 @@
       <_SbomMarkAllPackage Include="@(_OutputPackItems)"
                            Condition="'%(Extension)' == '.nupkg' and !$([System.String]::new('%(Filename)').EndsWith('.symbols')) and Exists('%(FullPath)')" />
     </ItemGroup>
+    <!-- A NuGet that does not read the nuspec of a NuspecFile project names the package after PackageId and
+         PackageVersion, which the nuspec may not use (the id is in the nuspec, and the project is named after
+         something else), so the item that it reports does not exist. Then the package that the nuspec names, in the pack
+         output folder, is the one that was produced: its id and version are read from the nuspec, with the replacement
+         tokens that NuspecProperties gives (decision D2 still holds: a path is never guessed from a folder listing) -->
+    <PropertyGroup Condition="'@(_SbomMarkAllPackage)' == '' and '$(NuspecFile)' != ''">
+      <_SbomMarkNuspecPath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(NuspecFile)'))</_SbomMarkNuspecPath>
+    </PropertyGroup>
+    <XmlPeek Condition="'$(_SbomMarkNuspecPath)' != '' and Exists('$(_SbomMarkNuspecPath)')"
+             XmlInputPath="$(_SbomMarkNuspecPath)"
+             Query="/*[local-name()='package']/*[local-name()='metadata']/*[local-name()='id']/text()">
+      <Output TaskParameter="Result" PropertyName="_SbomMarkNuspecId" />
+    </XmlPeek>
+    <XmlPeek Condition="'$(_SbomMarkNuspecPath)' != '' and Exists('$(_SbomMarkNuspecPath)')"
+             XmlInputPath="$(_SbomMarkNuspecPath)"
+             Query="/*[local-name()='package']/*[local-name()='metadata']/*[local-name()='version']/text()">
+      <Output TaskParameter="Result" PropertyName="_SbomMarkNuspecVersion" />
+    </XmlPeek>
+    <!-- A nuspec id or version is a literal or a token such as $version$ that NuspecProperties gives (name=value;...) -->
+    <PropertyGroup Condition="'$(_SbomMarkNuspecId)' != ''">
+      <_SbomMarkNuspecIdToken>$([System.Text.RegularExpressions.Regex]::Replace('$(_SbomMarkNuspecId)', '^[$](.*)[$]$', '$1'))</_SbomMarkNuspecIdToken>
+      <_SbomMarkNuspecVersionToken>$([System.Text.RegularExpressions.Regex]::Replace('$(_SbomMarkNuspecVersion)', '^[$](.*)[$]$', '$1'))</_SbomMarkNuspecVersionToken>
+      <_SbomMarkNuspecId Condition="'$(_SbomMarkNuspecIdToken)' != '$(_SbomMarkNuspecId)'">$([System.Text.RegularExpressions.Regex]::Replace(';$(NuspecProperties);', '(?s)^.*;\s*$(_SbomMarkNuspecIdToken)\s*=([^;]*);.*$', '$1'))</_SbomMarkNuspecId>
+      <_SbomMarkNuspecVersion Condition="'$(_SbomMarkNuspecVersionToken)' != '$(_SbomMarkNuspecVersion)'">$([System.Text.RegularExpressions.Regex]::Replace(';$(NuspecProperties);', '(?s)^.*;\s*$(_SbomMarkNuspecVersionToken)\s*=([^;]*);.*$', '$1'))</_SbomMarkNuspecVersion>
+      <!-- A token that NuspecProperties does not give leaves the whole list, which starts with a semicolon -->
+      <_SbomMarkNuspecId Condition="$(_SbomMarkNuspecId.StartsWith(';'))"></_SbomMarkNuspecId>
+      <_SbomMarkNuspecVersion Condition="$(_SbomMarkNuspecVersion.StartsWith(';'))"></_SbomMarkNuspecVersion>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(_SbomMarkNuspecId)' != '' and '$(_SbomMarkNuspecVersion)' != ''">
+      <_SbomMarkNuspecPackage>$([MSBuild]::EnsureTrailingSlash('$(PackageOutputAbsolutePath)'))$(_SbomMarkNuspecId.Trim()).$(_SbomMarkNuspecVersion.Trim()).nupkg</_SbomMarkNuspecPackage>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(_SbomMarkNuspecPackage)' != '' and Exists('$(_SbomMarkNuspecPackage)')">
+      <_SbomMarkAllPackage Include="$(_SbomMarkNuspecPackage)" />
+    </ItemGroup>
+
     <Error Code="SBM5001"
            Text="The pack of '$(MSBuildProjectName)' reported no .nupkg package that exists, so there is nothing to embed the SBOMs into. Set SbomMarkEnabled to false to turn SbomMark off."
            Condition="'@(_SbomMarkAllPackage)' == ''" />
@@ -148,10 +186,20 @@
       </_SbomMarkPackage>
     </ItemGroup>
 
-    <!-- Microsoft.Sbom.Targets in the same project: its entries are kept, but two generators are rarely intended -->
+    <!-- Microsoft.Sbom.Targets in the same project: its entries are kept, but two generators are rarely intended. MSBuild
+         applies TreatWarningsAsErrors to the compiler only, so the warning is logged as an error here when the project
+         asks for it (WarningsNotAsErrors and NoWarn exempt a code), as the task does for the warnings of the tool -->
+    <PropertyGroup>
+      <_SbomMarkKeepWarning>;$([System.Text.RegularExpressions.Regex]::Replace('$(WarningsNotAsErrors);$(NoWarn)', '[\s,;]+', ';').ToUpperInvariant());</_SbomMarkKeepWarning>
+      <_SbomMarkPromote5002>$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))</_SbomMarkPromote5002>
+      <_SbomMarkPromote5002 Condition="$(_SbomMarkKeepWarning.Contains(';SBM5002;'))">false</_SbomMarkPromote5002>
+    </PropertyGroup>
     <Warning Code="SBM5002"
              Text="Microsoft.Sbom.Targets is also referenced by '$(MSBuildProjectName)'. SbomMark runs after it and keeps its _manifest/spdx_2.2 entries; remove the Microsoft.Sbom.Targets reference when you migrate."
-             Condition="'@(PackageReference->AnyHaveMetadataValue('Identity', 'Microsoft.Sbom.Targets'))' == 'true' and '$(GenerateSBOM)' == 'true'" />
+             Condition="'@(PackageReference->AnyHaveMetadataValue('Identity', 'Microsoft.Sbom.Targets'))' == 'true' and '$(GenerateSBOM)' == 'true' and '$(_SbomMarkPromote5002)' != 'true'" />
+    <Error Code="SBM5002"
+           Text="Microsoft.Sbom.Targets is also referenced by '$(MSBuildProjectName)'. SbomMark runs after it and keeps its _manifest/spdx_2.2 entries; remove the Microsoft.Sbom.Targets reference when you migrate."
+           Condition="'@(PackageReference->AnyHaveMetadataValue('Identity', 'Microsoft.Sbom.Targets'))' == 'true' and '$(GenerateSBOM)' == 'true' and '$(_SbomMarkPromote5002)' == 'true'" />
 
     <!-- The decoration files (a list, applied in order) and the variable files (a list, a later file wins) are resolved
          against the project folder; the variables come from the files, the property and the items -->
@@ -215,7 +263,10 @@
                            ExpectedVersion="$(_SbomMarkExpectedVersion)"
                            DeadPackageName="$(SBOMPackageName)"
                            DeadPackageVersion="$(SBOMPackageVersion)"
-                           DeadPackageSupplier="$(SBOMPackageSupplier)" />
+                           DeadPackageSupplier="$(SBOMPackageSupplier)"
+                           TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
+                           WarningsNotAsErrors="$(WarningsNotAsErrors)"
+                           NoWarn="$(NoWarn)" />
 
     <ItemGroup>
       <_SbomMarkInput Include="@(_SbomMarkPackage)" />
@@ -281,7 +332,10 @@
                   AssetsFile="$(_SbomMarkMsiAssetsFile)"
                   TargetFrameworks="$(SbomMarkMsiAssetsTargetFramework)"
                   RuntimeIdentifier="$(SbomMarkMsiAssetsRuntimeIdentifier)"
-                  SidecarDirectory="$(_SbomMarkMsiPayloadSbomDirectory)" />
+                  SidecarDirectory="$(_SbomMarkMsiPayloadSbomDirectory)"
+                  TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
+                  WarningsNotAsErrors="$(WarningsNotAsErrors)"
+                  NoWarn="$(NoWarn)" />
   </Target>
 
   <!-- Defines SbomMarkSbomDirectory on every build, also when the SBOMs are up to date -->
@@ -312,6 +366,9 @@
                   TargetFrameworks="$(SbomMarkMsiAssetsTargetFramework)"
                   RuntimeIdentifier="$(SbomMarkMsiAssetsRuntimeIdentifier)"
                   SidecarDirectory="%(_SbomMarkMsi.RootDir)%(_SbomMarkMsi.Directory)"
+                  TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
+                  WarningsNotAsErrors="$(WarningsNotAsErrors)"
+                  NoWarn="$(NoWarn)"
                   Condition="'$(_SbomMarkMsiSkip)' != 'true'" />
   </Target>
 
@@ -342,9 +399,17 @@
     <Error Code="SBM5013"
            Text="SbomMarkMsiInstallSboms is true but '$(MSBuildProjectName)' names no payload folder: set SbomMarkMsiPayloadDirectory to the folder that the installer harvests its files from."
            Condition="'$(SbomMarkMsiInstallSboms)' == 'true' and '$(_SbomMarkMsiPayload)' == ''" />
+    <PropertyGroup>
+      <_SbomMarkKeepWarning>;$([System.Text.RegularExpressions.Regex]::Replace('$(WarningsNotAsErrors);$(NoWarn)', '[\s,;]+', ';').ToUpperInvariant());</_SbomMarkKeepWarning>
+      <_SbomMarkPromote5012>$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))</_SbomMarkPromote5012>
+      <_SbomMarkPromote5012 Condition="$(_SbomMarkKeepWarning.Contains(';SBM5012;'))">false</_SbomMarkPromote5012>
+    </PropertyGroup>
     <Warning Code="SBM5012"
              Text="No SBOM is written for the installer of '$(MSBuildProjectName)': an administrative image needs Windows, and SbomMarkMsiPayloadDirectory names no payload folder to describe instead."
-             Condition="'$(_SbomMarkMsiSkip)' == 'true'" />
+             Condition="'$(_SbomMarkMsiSkip)' == 'true' and '$(_SbomMarkPromote5012)' != 'true'" />
+    <Error Code="SBM5012"
+           Text="No SBOM is written for the installer of '$(MSBuildProjectName)': an administrative image needs Windows, and SbomMarkMsiPayloadDirectory names no payload folder to describe instead."
+           Condition="'$(_SbomMarkMsiSkip)' == 'true' and '$(_SbomMarkPromote5012)' == 'true'" />
 
     <ItemGroup>
       <_SbomMarkMsiDecorationFileItem Include="$(SbomMarkDecorationFile)" />
@@ -450,7 +515,10 @@
                   PackagesDirectory="$(_SbomMarkPcPackagesDirectory)"
                   SidecarDirectory="$(_SbomMarkPcSidecarDirectory)"
                   ReportFile="$(SbomMarkReportFile)"
-                  NoticesFile="$(SbomMarkNoticesFile)" />
+                  NoticesFile="$(SbomMarkNoticesFile)"
+                  TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
+                  WarningsNotAsErrors="$(WarningsNotAsErrors)"
+                  NoWarn="$(NoWarn)" />
     <Touch Files="$(_SbomMarkPcStampFile)" AlwaysCreate="true" />
   </Target>
 

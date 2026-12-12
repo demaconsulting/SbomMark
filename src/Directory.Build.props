@@ -7,4 +7,18 @@
     this folder, so the package tests keep consuming the packed extension from test/packages.
   -->
   <Import Project="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\buildCommon\DemaConsulting.SbomMark.MSBuild.props" />
+
+  <!--
+    The three projects treat warnings as errors, which includes the generation warnings of their own SBOMs (decision
+    D49; the conformance findings SBM7xxx are not promoted). One of them stays a warning: SBM3004 for the package
+    Microsoft.NETCore.Platforms 1.1.0 of the netstandard2.0 build of the core library and the task, whose nuspec
+    names only the shared Microsoft .NET Library license link (NETStandard.Library resolves through the license URL
+    table). The package is a build-time component (scope excluded in the SBOM, nothing of it ships), a decoration
+    cannot set what the license resolver found missing (an override cannot carry the text of a LicenseRef license,
+    and the resolver reports before the decoration applies), and no license may be concluded for a package whose
+    terms are not open source. The warning stays in the log.
+  -->
+  <PropertyGroup>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3004</WarningsNotAsErrors>
+  </PropertyGroup>
 </Project>

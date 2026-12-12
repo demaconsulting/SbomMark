@@ -388,4 +388,88 @@ public class SbomMarkTaskTests
         Assert.Contains("--assets \"C:\\obj dir\\project.assets.json;tfm=net10.0\"", commandLine, StringComparison.Ordinal);
         Assert.EndsWith("\"@C:\\obj dir\\settings.rsp\"", commandLine, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Proves that a warning line of the tool is logged as a warning with its SBM code by default, and as an error
+    ///     with the same code and text when the project sets <c>TreatWarningsAsErrors</c>.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_RelayToolLine_TreatWarningsAsErrors_LogsErrorWithCode()
+    {
+        // Arrange
+        const string line = "SbomMark : warning SBM3004: The license of 'Contoso.Lib' could not be resolved";
+        var plain = new RecordingBuildEngine();
+        var strict = new RecordingBuildEngine();
+        var plainTask = new SbomMarkTask { BuildEngine = plain };
+        var strictTask = new SbomMarkTask { BuildEngine = strict, TreatWarningsAsErrors = true };
+
+        // Act
+        plainTask.RelayToolLine(line, MessageImportance.Normal);
+        strictTask.RelayToolLine(line, MessageImportance.Normal);
+
+        // Assert: the same diagnostic, a warning for the default and an error for TreatWarningsAsErrors
+        var warning = Assert.Single(plain.Warnings);
+        Assert.Equal("SBM3004", warning.Code);
+        Assert.Empty(plain.Errors);
+        var error = Assert.Single(strict.Errors);
+        Assert.Equal("SBM3004", error.Code);
+        Assert.Equal(warning.Message, error.Message);
+        Assert.Empty(strict.Warnings);
+        Assert.True(strictTask.Log.HasLoggedErrors);
+    }
+
+    /// <summary>
+    ///     Proves that a code in <c>WarningsNotAsErrors</c> or in <c>NoWarn</c> (in any letter case, separated by
+    ///     semicolons, commas or white space) stays a warning although <c>TreatWarningsAsErrors</c> is set (MSBuild turns
+    ///     the second into a message), and that a conformance finding (<c>SBM7xxx</c>) is never promoted by it.
+    /// </summary>
+    [Theory]
+    [InlineData("SBM3004", null, "SBM3004", true)]
+    [InlineData("sbm3004", null, "SBM3004", true)]
+    [InlineData("SBM5002", " sbm5002 ", null, true)]
+    [InlineData("SBM5002", "1701,  sbm5002\t;\r\n1702", null, true)]
+    [InlineData("SBM5002", null, "x;sbm5002", true)]
+    [InlineData("SBM3004", "SBM3004;SBM7207", null, true)]
+    [InlineData("SBM3004", "1701,SBM3004", null, true)]
+    [InlineData("SBM3004", "SBM3017", "SBM7207", false)]
+    [InlineData("SBM3004", null, null, false)]
+    [InlineData("SBM7207", null, null, true)]
+    [InlineData("sbm7208", null, null, true)]
+    [InlineData("SBM7101", "SBM3004", "SBM5002", true)]
+    public void SbomMarkTask_IsPromotedToError_WarningControlLists_ExemptCodes(
+        string code,
+        string? noWarn,
+        string? warningsNotAsErrors,
+        bool exempt)
+    {
+        // Act
+        var promoted = SbomMarkTask.IsPromotedToError(code, true, warningsNotAsErrors, noWarn);
+
+        // Assert
+        Assert.Equal(!exempt, promoted);
+        Assert.False(SbomMarkTask.IsPromotedToError(code, false, null, null));
+    }
+
+    /// <summary>
+    ///     Proves that only warning lines that carry an SBM code are rewritten when warnings are errors: other warnings,
+    ///     errors and plain messages pass through unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("SbomMark : warning SBM3004: Licenses could not be resolved: 2 occurrence(s)", "SbomMark : error SBM3004: Licenses could not be resolved: 2 occurrence(s)")]
+    [InlineData("SbomMark : warning SBM7207: Components have no license: 3 affected", "SbomMark : warning SBM7207: Components have no license: 3 affected")]
+    [InlineData("C:\\p\\Lib.nupkg(1,2): warning SBM3014: stale", "C:\\p\\Lib.nupkg(1,2): error SBM3014: stale")]
+    [InlineData("SbomMark : warning CS1234: not ours", "SbomMark : warning CS1234: not ours")]
+    [InlineData("SbomMark : error SBM3001: assets missing", "SbomMark : error SBM3001: assets missing")]
+    [InlineData("Wrote sidecars/Lib.cdx.json", "Wrote sidecars/Lib.cdx.json")]
+    public void SbomMarkTask_PromoteWarning_Line_RewritesOnlySbmWarnings(string line, string expected)
+    {
+        // Arrange
+        var task = new SbomMarkTask { TreatWarningsAsErrors = true };
+
+        // Act
+        var promoted = task.PromoteWarning(line);
+
+        // Assert
+        Assert.Equal(expected, promoted);
+    }
 }

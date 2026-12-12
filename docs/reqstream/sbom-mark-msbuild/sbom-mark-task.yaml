@@ -83,6 +83,22 @@ sections:
             tests:
               - SbomMarkTask_TryLogToolError_ErrorLine_LogsSbm5005
 
+          - id: SbomMarkMsbuild-SbomMarkTask-WarningControl
+            title: >-
+              The SbomMarkTask and SbomMarkWriteSettings classes shall log a generation or packaging warning (SBM1xxx to
+              SBM6xxx) as an error when the project sets TreatWarningsAsErrors, unless WarningsNotAsErrors or NoWarn
+              names the code in any letter case, and shall never promote a conformance finding (SBM7xxx) that way.
+            justification: |
+              MSBuild applies WarningsAsErrors and NoWarn to the warnings of every task, but TreatWarningsAsErrors
+              only to the compiler, so a project that treats warnings as errors would ship SbomMark warnings that it
+              believes are gates. A conformance finding judges the SBOM against a profile that is gated by the profile
+              setting and the check command, and a project that treats compiler warnings as errors must not fail its
+              pack on the default profile (decision D49).
+            tests:
+              - SbomMarkTask_RelayToolLine_TreatWarningsAsErrors_LogsErrorWithCode
+              - SbomMarkTask_IsPromotedToError_WarningControlLists_ExemptCodes
+              - SbomMarkTask_PromoteWarning_Line_RewritesOnlySbmWarnings
+              - SbomMarkWriteSettings_Execute_DeadPropertyTreatWarningsAsErrors_ErrorSbm5011
           - id: SbomMarkMsbuild-SbomMarkTask-ToolHost
             title: >-
               The SbomMarkTask class shall report a missing dotnet host as SBM5004.

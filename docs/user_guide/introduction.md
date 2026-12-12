@@ -95,20 +95,19 @@ for; repeat it for more files, and quote the value because `;` ends a shell comm
 of a project whose output the package ships (a tool published into `tools/`): that project becomes a component of the
 package, with its packages and projects beneath it, and the files that it ships belong to them. The files are named
 after the package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. A package that was packed by hand has no assets
-file; leave `--assets` out (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)). Further options:
+file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further options:
 
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
 - `--published-project <id>[=<version>]` (repeatable) names projects that are published as packages in the same release;
   a published project that the package bundles has the version of the package unless the entry names another
-- `--assets <file>` also works with `--folder` and `--msi` (see
-  [The Restore Graph of a Folder or an Installer](#the-restore-graph-of-a-folder-or-an-installer))
+- `--assets <file>` also works with `--folder` and `--msi` (see *The Restore Graph of a Folder or an Installer*)
 - `--detector <name>` (repeatable) chooses the detectors that find the dependencies of the package (see *Detectors*
   below); the default runs the standard detectors whose evidence exists: `project-assets` with `--assets`,
   `packages-config` with `--packages-config`, else `nuspec`, and `embedded-sbom`
 - `--packages-config <file>` (repeatable) and `--packages-dir <folder>` name the `packages.config` of the project that
   built the package, a folder or an installer, and the folder of the packages that its restore installed (see
-  [SBOMs of a Firmware Application](#sboms-of-a-firmware-application))
+  *SBOMs of a Firmware Application*)
 - `--package-folder <folder>` (repeatable) names a package folder of the NuGet configuration (the MSBuild extension
   passes the global packages folder and the fallback folders); package files are read only from these folders, from the
   `NUGET_PACKAGES` folder and from `~/.nuget/packages`, and a package folder that only the assets file names is skipped
@@ -121,12 +120,12 @@ file; leave `--assets` out (see [SBOMs of a Hand-Packed Package](#sboms-of-a-han
 - `--decoration <file>` (repeatable, applied in order) applies decoration files to the generated SBOMs, and
   `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give their `${name}` variables, the file
   from a flat JSON object or a VersionMark capture (see *Decoration* below and
-  [Vendored Code, Toolchains and Variables](#vendored-code-toolchains-and-variables))
+  *Vendored Code, Toolchains and Variables*)
 - `--input-sbom <file>[;role=<role>][;scope=<scope>]` (repeatable) merges an SBOM that another tool wrote, such as the
-  manifest of vendored code (see [Vendored Code, Toolchains and Variables](#vendored-code-toolchains-and-variables))
+  manifest of vendored code (see *Vendored Code, Toolchains and Variables*)
 - `--conformance <profiles>|none` (default `bsi-tr-03183-2`) names the profiles that are evaluated on the generated
   SBOM; each failed rule is printed as one warning with the number of affected components (see
-  [Checking an SBOM](#checking-an-sbom))
+  *Checking an SBOM*)
 - `--timestamp`, `--deterministic-timestamp`, `--namespace-base` and `--random-identity` control the identity of the
   document; the same inputs and the same time stamp give identical files
 - `--embed` embeds the SBOMs into the package instead of writing files (add `--output` to also write byte copies), and
@@ -312,8 +311,8 @@ The following command-line options are supported:
 | `--depth <#>` | Set heading depth for markdown output (default: 1) |
 | `--log <file>` | Write output to log file |
 
-The `check` command takes its own options after the command; see [Checking an SBOM](#checking-an-sbom). The `verify` and
-`extract` commands are described in [Verifying and Extracting](#verifying-and-extracting).
+The `check` command takes its own options after the command; see *Checking an SBOM*. The `verify` and
+`extract` commands are described in *Verifying and Extracting*.
 
 # Verifying and Extracting
 
@@ -362,7 +361,7 @@ supplier, so add them with `--decoration`. Links in the folder are not followed.
 
 The packages of a native build come from its `packages.config` instead: `--packages-config packages.config` lists them,
 `--packages-dir` names the folder that holds them, and a static library of the folder is an ordinary file (see
-[SBOMs of a Firmware Application](#sboms-of-a-firmware-application)). A `--detector` that cannot apply to a folder
+*SBOMs of a Firmware Application*). A `--detector` that cannot apply to a folder
 (`nuspec` reads a package, and `project-assets` needs `--assets`) is ignored with the warning `SBM3028`; a plugin
 detector of the library API runs for a folder like for a package.
 
@@ -676,7 +675,7 @@ decoration uses and nothing defines is `SBM4004`. In the MSBuild extension `Sbom
 
 The decoration key `linkage` (`static`, `dynamic`, `embedded-source` or `none`) on a component or an override states how
 a component is linked into the subject, with the basis `declared`, and it wins over what SbomMark inferred from the
-content of a package (see [SBOMs of a Firmware Application](#sboms-of-a-firmware-application)). `none` removes a linkage
+content of a package (see *SBOMs of a Firmware Application*). `none` removes a linkage
 that was inferred, for a static library that the project does not link:
 
 ```yaml
@@ -702,9 +701,9 @@ sbommark generate --msi bin/Release/MyApp.msi --subject-name MyApp --subject-ver
 
 The components come from the `*.deps.json` files that the installer installs, the runtime packs of a self-contained
 application among them; the packages of a native part come from `--packages-config` (see
-[SBOMs of a Firmware Application](#sboms-of-a-firmware-application)), and `--assets` adds the restore graph of the
+*SBOMs of a Firmware Application*), and `--assets` adds the restore graph of the
 project that the installer packages (see
-[The Restore Graph of a Folder or an Installer](#the-restore-graph-of-a-folder-or-an-installer)). The files are named
+*The Restore Graph of a Folder or an Installer*). The files are named
 after the installer, `MyApp.cdx.json` and `MyApp.spdx.json`, and their paths are those of the administrative image
 (`PFiles64/MyApp/...`). Only Windows can make the image. Elsewhere, or when `msiexec` fails, `--fallback-folder <dir>`
 names the payload that the installer was built from and the tool describes that folder; the SBOM then says in its
@@ -851,10 +850,12 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkInputSbom` items (default: none): SBOMs of other tools to merge, such as the manifest of vendored code;
   `Include` is the file, relative to the project folder, `Role` the role of its root (`contained` by default) and
   `Scope` the scope of a dependency role (see
-  [Vendored Code, Toolchains and Variables](#vendored-code-toolchains-and-variables))
+  *Vendored Code, Toolchains and Variables*)
 
 Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components; the
-build still succeeds, unless the project turns warnings into errors. A profile name that is not known fails the pack
+build still succeeds, unless the project promotes a code with `WarningsAsErrors` or `-warnaserror`; the property
+`TreatWarningsAsErrors` does not promote conformance findings, and `sbommark check --fail-on` is the gate of a pipeline
+(see the chapter *Migrating to SbomMark*). A profile name that is not known fails the pack
 (SBM7306). The decoration files, the variable files and the input SBOMs are inputs of the incremental build, so changing
 one or a variable regenerates the SBOMs, and an invalid file fails the pack with its `SBM30xx` or `SBM40xx` code.
 
@@ -942,7 +943,7 @@ it as a build-time component), and the build writes the SBOMs of the output fold
 The hook is on when SbomMark is enabled, the project is not SDK-style and not a WiX project, and a `packages.config`
 sits in the project folder (or `SbomMarkPackagesConfig` names files), or the project uses `PackageReference` and has
 been restored (see *Native Projects with PackageReference* below); there is no second switch. It describes the output
-folder as `sbommark generate --folder` does (see [SBOMs of a Firmware Application](#sboms-of-a-firmware-application)):
+folder as `sbommark generate --folder` does (see *SBOMs of a Firmware Application*):
 the files that the build wrote are the subject, attributed by the name of the project, and the packages of
 `packages.config` are its dependencies, with their linkage inferred from their content.
 
@@ -979,8 +980,8 @@ SBOM of your first build.
 
 Projects that are not built by MSBuild (an IAR or Makefile project, a CMake build) and a hand-written `nuget pack` use
 the command line instead: run `sbommark generate --folder` or `--nupkg` as a post-build step (see
-[SBOMs of a Firmware Application](#sboms-of-a-firmware-application) and
-[SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)).
+*SBOMs of a Firmware Application* and
+*SBOMs of a Hand-Packed Package*).
 
 ### Native Projects with PackageReference
 
@@ -1018,7 +1019,10 @@ embedded one. A project with a NuGet lock file (`packages.lock.json`) that resto
 `NU1403` for the later one; delete the cached package or the lock entry, or restore only the final package.
 
 Every diagnostic reaches the build log as a warning or an error with its code, such as `SBM3004`, so `NoWarn`,
-`WarningsAsErrors` and `-warnaserror:SBM3004` work.
+`WarningsAsErrors` and `-warnaserror:SBM3004` work, and so does `TreatWarningsAsErrors` for the generation and packaging
+warnings (`SBM1xxx` to `SBM6xxx`): with it they are errors, except the codes in `WarningsNotAsErrors` or `NoWarn`. The
+conformance findings (`SBM7xxx`) are not promoted by `TreatWarningsAsErrors`; name a code in `WarningsAsErrors` to gate
+it, or gate the package with `sbommark check --fail-on`.
 
 # Migrating to SbomMark
 
@@ -1063,19 +1067,30 @@ That is a way to compare the two results, not a state to ship in.
 - `SbomGenerationPackageSupplier`: becomes `SbomMarkSupplier` (default: the authors); the old name is still read.
 - `SbomGenerationNamespaceBaseUri`: becomes `SbomMarkNamespaceBaseUri`; the old name is still read.
 - `SBOMPackageName`, `SBOMPackageVersion` and `SBOMPackageSupplier`: these names of the DEMA template were never read
-  by `Microsoft.Sbom.Targets`, which is why older SBOMs say `1.0.0` or `0.0.0`. Remove them (`SBM5011` names each one),
-  and set `SbomMarkSupplier` for the supplier.
+  by `Microsoft.Sbom.Targets`, which is why older SBOMs say `1.0.0` or `0.0.0`, or carry a second, stale root. Delete
+  all three (`SBM5011` names each one that remains, and `SBM5003` a version that differs from the nuspec). The
+  supplier needs no replacement when it equals the authors of the nuspec, which is the default; otherwise set
+  `SbomMarkSupplier` to the bare name, because a value such as `Organization: Contoso Ltd.` loses its `Organization:`
+  prefix.
 - `SbomGenerationBuildComponentPath` and a target that stages restore graphs into it: remove both (see step 3).
 - Any other `SbomGeneration*` property: not read; remove it.
 
 The properties that SbomMark adds (formats, supplier, author, decoration, conformance, report and notices) are listed
-in the section *Properties* of the chapter *MSBuild Extension*.
+in the section *Properties* of the chapter *MSBuild Extension*. A repository that has several packable projects sets
+the shared ones once, in a `Directory.Build.props`, for example `SbomMarkSupplier` and
+`SbomMarkPublishedProjects` (see step 3). A repository without a `nuget.config` needs one that names the feed of the
+extension, such as a local or pre-release feed; leave out `<clear />` when the machine-level sources must stay.
 
 **3. Replace staging targets by bundled assets.** `Microsoft.Sbom.Targets` scans the folder that
 `SbomGenerationBuildComponentPath` names, which holds the restore graph of the packed project only. A project that ships
 the output of other projects (a tool under `tools/`, an internal library) therefore copies their `project.assets.json`
 files into a staging folder with a target of its own, and lists the projects in an item. SbomMark reads the restore
-graphs directly, so the staging target goes and the item list becomes one item per project:
+graphs directly, so the staging target goes and the item list becomes one item per project that the package ships
+without a reference to it. A project that the packed project references normally (a `ProjectReference` of a library,
+or of the libraries that a `PackAsTool` project bundles) needs nothing: its restore graph, its packages and its files
+come from the restore graph of the packed project. Only a project that is published into the package without a
+reference to its assembly (a task package that ships a tool under `tools/`, with a project reference that only orders
+the build) needs the item:
 
 ```xml
 <!-- Before: a staging target that copies obj/project.assets.json files and sets SbomGenerationBuildComponentPath -->
@@ -1093,23 +1108,41 @@ graphs directly, so the staging target goes and the item list becomes one item p
 ```
 
 A `Bundled` project becomes a component of the package, with the packages and projects that it references beneath it
-and the files that it ships attributed to them. List the projects that are also published as packages in
-`SbomMarkPublishedProjects`, so that they keep their package identity and the version of the package. The project of
-the assets file must have been restored before the pack; see the chapter *MSBuild Extension*. A shipped binary
-that no component accounts for is reported as `SBM3016`, which replaces the completeness test that a staging target
-needed.
+and the files that it ships attributed to them. One such item replaces a whole staging target, however many projects the
+bundled tool references, because the restore graph of the tool already holds them. List the projects that are also
+published as packages in `SbomMarkPublishedProjects`, so that they keep their package identity and the version of the
+package; a repository with more than one published project does this for every one of them, once, in a
+`Directory.Build.props`. The restore of a CI build often runs before the version is known, so the assets files then
+say `0.0.0` for the projects of the repository; the entries of `SbomMarkPublishedProjects` give those projects the
+version of the release. The project of the assets file must have been restored before the pack (a restore of the
+solution does it, and so does a project reference), and a changed `BaseIntermediateOutputPath` changes the path of the
+file. Name the target framework that the package ships (`net10.0`), also for a tool that is built for `net10.0` and
+`net11.0`. A shipped binary that no component accounts for is reported as
+`SBM3016`, which replaces the completeness test that a staging target needed.
 
 **4. Know what changes in the package.**
 
 - **SBOM files**: `_manifest/spdx_2.2/manifest.spdx.json` becomes `_manifest/cyclonedx_1.6/manifest.cdx.json` and
   `_manifest/spdx_2.3/manifest.spdx.json`. They are two formats of the same model, not copies of each other; each is
-  deterministic, so the same inputs and time stamp give the same bytes again in the same format.
+  deterministic, so the same inputs and time stamp give the same bytes again in the same format. A test or a script
+  that parses the SPDX 2.2 path must move to one of the two new paths; element identifiers are generated, so look an
+  element up by its package URL or name.
 - **Identity**: the name and the version came from properties; SbomMark takes the id and the version from the nuspec,
-  always.
+  always. The stale second root (`1.0.0` or `0.0.0`) of the old SBOM is gone.
 - **Dependencies**: component detection read one folder; SbomMark reads the restore graph, the nuspec files and the
-  SBOMs that the dependencies carry.
+  SBOMs that the dependencies carry. A library that depends on native runtime packages lists the packages, not their
+  files; a package that ships a native binary has it attributed to the runtime package that holds it, per runtime
+  identifier, with the linkage `dynamic`. The targeting packs of the compiler (`Microsoft.NETCore.App.Ref` and its
+  kin) are no longer components: they are references of the compilation, not dependencies.
+- **Target frameworks**: a multi-targeting library, or a tool with several frameworks, needs no setting. The SBOM lists
+  the binary of every framework, and records the framework of each dependency in `sbommark:targetFrameworks`.
+- **Content**: every file of the package that is not packaging metadata is listed with its hashes (a packed `api/` tree
+  of several hundred files too), and `verify` covers all of them.
 - **Build tools**: the SPDX 2.2 file marks no package as build-time; SbomMark gives them the scope `build`, written as
-  `BUILD_TOOL_OF` in SPDX, and can leave build-time packages out.
+  `BUILD_TOOL_OF` in SPDX, and can leave build-time packages out. The extension itself is such a package. A subject
+  therefore has `dependsOn` edges to build-time packages that its nuspec does not declare: they carry the scope
+  `excluded`, and a consumer must honor the scope.
+- **Release files**: SbomMark writes no `.sha256` sidecar; `extract` records the SHA-512 of the package.
 
 A consumer that reads the SPDX 2.2 file by its path must read `_manifest/spdx_2.3/manifest.spdx.json` or the CycloneDX
 file instead. SbomMark itself still reads the SPDX 2.2 SBOM that a dependency carries (see the section *Embedded SBOMs
@@ -1132,7 +1165,52 @@ sbommark extract artifacts/Contoso.Platform.1.2.3.nupkg --output release
 project was not forgotten. Conformance findings are warnings during the pack (`SbomMarkConformance`), and `check` turns
 them into a gate with `--fail-on`. A step that ran `sbom-tool generate` or read `_manifest/spdx_2.2` can go. Delete a
 cached copy of an earlier package if a lock file reports `NU1403` (see the section *Build Order, Signing and Local
-Feeds*).
+Feeds*). The pipeline that packs after a separate build (`dotnet build`, then `dotnet pack --no-build`) needs no change,
+and a multi-targeting library must have every target framework built before the pack (`NU5026` otherwise), not only the
+frameworks that the project referencing it needs.
+
+A package that a pipeline step **changes after `dotnet pack`** (a prune of unused runtime folders, a repack, a signature
+that changes the layout) no longer matches the SBOMs that the pack embedded: `sbommark verify` fails with `SBM6004`
+for the files that the SBOM lists and the package does not contain. Embed after the last change. Either move the change
+before the pack (exclude the files in the project, so that the extension sees the final content), or run
+`sbommark generate --nupkg <package> --embed` again after the last change; it replaces the embedded SBOMs without a
+warning. The command needs everything that the extension knew: the `--assets` file of the project (for a `PackAsTool`
+project `obj/project.assets.json` with the shipped target framework, `;tfm=net10.0`), and every `SbomMark*` property of
+the project repeated as an option (`--supplier`, `--published-project`, `--decoration`, and the others in the section
+*Generate SBOMs*). A project that is not packed by MSBuild at all, such as a package that is staged by hand and has
+nothing to restore, uses the same command as its only step. Hand-staged packages with a `NuspecFile` project and no
+restore graph (a repackaged binary) get a cleaner result from the command line than from the extension, which adds the
+empty restore graph of the project; the extension works too, but needs `SbomMarkSupplier` and a license in the nuspec
+for the license of the subject, because the build cannot know them. Decorate a bundled binary that no package accounts
+for (`SBM3016`) with a decoration component, as in the section *A Repackaged Tool*; an override of a decoration file
+may also carry `files`, the payload patterns that move to the component that it matches, so that the files that a merged
+component ships (for example the assemblies of a wrapper that arrived from an input SBOM) belong to it and not to the
+subject.
+
+**Warnings of the first pack.** The default conformance profile (`SbomMarkConformance`, `bsi-tr-03183-2`) prints a
+handful of warnings on the first pack of a project that used to build silently. They are findings about the SBOM, not
+about the migration, and the expected ones are `SBM7207` (a third-party component has no concluded license; set
+`SbomMarkConcludeFromDeclared` to `true` to copy the declared license), `SBM7208` (the subject and the sibling projects
+have no SHA-512 of their deployable form, which `extract` adds), `SBM7213` (a package from a local or pre-release feed
+has no distribution URI) and `SBM3004` (a license that could not be resolved, which is a generation warning). A package
+with embedded SBOMs always shows `SBM7208` and `SBM7101` for its subject in `check`, so `extract` the SBOMs before a
+check that must be clean. `SBM2008` ("mixed dependency scopes were collapsed") means that one component is both shipped
+and build-only in the graph and the SBOM keeps one scope for it; look at that component in the SBOM and check that it
+is, or is not, shipped, because a package of that name that only the build uses can hide behind it. To work through the
+findings one by one, keep the profile and gate nothing; to leave them for later, set `SbomMarkConformance` to `none` in
+the project, or silence single codes with `NoWarn`. A warning is only logged when the SBOMs are generated, so a pack
+that is up to date is silent.
+
+`TreatWarningsAsErrors` set to `true` makes the generation and packaging warnings of SbomMark errors, as it does for
+compiler warnings: the problems with the SBOM itself, such as an unresolved license (`SBM3004`), a stale restore or a
+property that has no effect (`SBM5011`). It does **not** promote the conformance findings (`SBM7xxx`), so a repository
+that sets `TreatWarningsAsErrors` for its compiler, as the fleet repositories do, keeps packing with the default
+profile. A conformance finding is gated by the profile that you choose (`SbomMarkConformance`) and, in the pipeline, by
+`sbommark check --fail-on` (by default only findings of the severity error fail). `WarningsAsErrors` for single codes
+and `-warnaserror:SBM7207` on the command line still promote a conformance finding that you decide to gate;
+`WarningsNotAsErrors` and `NoWarn` name the codes that stay warnings or are not reported, in any letter case. If a
+generation warning is a known gap in a build that you cannot fix, list its code in `WarningsNotAsErrors`: the warning
+stays in the log.
 
 **Differences to expect.** The first SBOM of a project often differs from the old one in ways that are corrections: a
 package version that was `0.0.0` is the real one, a shipped binary that was not listed is attributed, and a dependency
@@ -1291,7 +1369,10 @@ sbommark extract Contoso.Platform.arm.$VERSION.nupkg --output release
 The workflow file, the rename, the `sbom-tool` step and the downloaded workflow YAML are gone. The versions of the
 compiler and NuGet are those of the build that made the package, the vendored SBOM is merged with its licenses, and
 `--embed-notices` replaces a hand-written notices file. A package of a project that builds with MSBuild needs neither
-the `nuget pack` nor the `generate` line: the extension runs at `dotnet pack`.
+the `nuget pack` nor the `generate` line: the extension runs at `dotnet pack`. A step that uploads
+`pack/_manifest/...` as a separate artifact becomes `sbommark extract` or nothing at all, because the SBOMs are in the
+package. A package that a later step changes (a prune, a repack) gets the `generate --embed` line after that step, not
+before it (see the section *From Microsoft.Sbom.Targets*).
 
 **Differences to expect.** The generated SBOM is SPDX 2.3 and CycloneDX 1.6, with the package URL of the package as the
 identity. Element identifiers are generated and not named by you, so a consumer that looked up
@@ -1444,16 +1525,16 @@ except that every dependency now records the detector that found it in the compo
 detectors found a component, the value lists them sorted and separated by commas.
 
 The standard detector `nuspec` reads the dependencies that the nuspec of the package declares, for a package without an
-assets file (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)); its dependencies record `nuspec` in
+assets file (see *SBOMs of a Hand-Packed Package*); its dependencies record `nuspec` in
 `sbommark:detector`.
 
 The standard detector `packages-config` reads the packages of the `packages.config` files that you name, with the
 dependencies of their nuspec files, for a package, a folder and an installer (see
-[SBOMs of a Firmware Application](#sboms-of-a-firmware-application)); its packages record `packages-config`.
+*SBOMs of a Firmware Application*); its packages record `packages-config`.
 
 The standard detector `input-sbom` merges the SBOMs that you name in `SbomGenerationOptions.InputSboms` (the option
 `--input-sbom`, the MSBuild item `SbomMarkInputSbom`), each with the role of its root (see
-[Vendored Code, Toolchains and Variables](#vendored-code-toolchains-and-variables)); what it merges records
+*Vendored Code, Toolchains and Variables*); what it merges records
 `input-sbom`. It runs when SBOMs are named. A list of detectors that leaves it out gives the warning `SBM3028` and the
 SBOMs are not read.
 
@@ -1565,7 +1646,7 @@ foreach (var finding in findings)
 ```
 
 An unknown profile name throws an `SbomException` with SBM7306, and a policy file that is missing or invalid one with
-SBM7305. The profiles and the policy file are described under [Checking an SBOM](#checking-an-sbom).
+SBM7305. The profiles and the policy file are described under *Checking an SBOM*.
 
 ## Formats
 

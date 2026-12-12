@@ -456,6 +456,61 @@ public class SbomMarkWriteSettingsTests
             Assert.Contains("SBOMPackageName", engine.Warnings[0].Message, StringComparison.Ordinal);
             Assert.Contains("SbomGenerationPackageName", engine.Warnings[0].Message, StringComparison.Ordinal);
             Assert.Contains("SbomGenerationPackageSupplier", engine.Warnings[1].Message, StringComparison.Ordinal);
+
+            // The text holds whether or not Microsoft.Sbom.Targets is still referenced, and is right for each property
+            Assert.DoesNotContain("ignores", engine.Warnings[0].Message, StringComparison.Ordinal);
+            Assert.Contains("takes the identity from the nuspec", engine.Warnings[0].Message, StringComparison.Ordinal);
+            Assert.Contains("still uses it as the supplier when SbomMarkSupplier is not set", engine.Warnings[1].Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a dead property is an error SBM5011 that fails the task when the project sets
+    ///     <c>TreatWarningsAsErrors</c>, and stays a warning when <c>WarningsNotAsErrors</c> names the code.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_Execute_DeadPropertyTreatWarningsAsErrors_ErrorSbm5011()
+    {
+        // Arrange
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-settings-{Guid.NewGuid():N}");
+        try
+        {
+            var strictEngine = new RecordingBuildEngine();
+            var exemptEngine = new RecordingBuildEngine();
+            var strict = new SbomMarkWriteSettings
+            {
+                BuildEngine = strictEngine,
+                SettingsFile = Path.Join(folder, "strict.rsp"),
+                DeadPackageName = "Lib",
+                TreatWarningsAsErrors = true
+            };
+            var exempt = new SbomMarkWriteSettings
+            {
+                BuildEngine = exemptEngine,
+                SettingsFile = Path.Join(folder, "exempt.rsp"),
+                DeadPackageName = "Lib",
+                TreatWarningsAsErrors = true,
+                WarningsNotAsErrors = "SBM5011"
+            };
+
+            // Act
+            var strictResult = strict.Execute();
+            var exemptResult = exempt.Execute();
+
+            // Assert
+            Assert.False(strictResult);
+            Assert.Equal("SBM5011", Assert.Single(strictEngine.Errors).Code);
+            Assert.Empty(strictEngine.Warnings);
+            Assert.True(exemptResult);
+            Assert.Equal("SBM5011", Assert.Single(exemptEngine.Warnings).Code);
+            Assert.Empty(exemptEngine.Errors);
         }
         finally
         {

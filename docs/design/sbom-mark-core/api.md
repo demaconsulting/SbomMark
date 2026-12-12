@@ -416,7 +416,8 @@ The MSBuild and packaging codes (5xxx), all implemented in PR 6. SBM5003, SBM500
 from the core library; SBM5001, SBM5002, SBM5004, SBM5005, SBM5011, SBM5012, SBM5013 and SBM5014 come from the MSBuild
 extension, which logs them with the same codes (the catalog holds all of them, so there is one place for a severity):
 
-- **SBM5001** (error): no `.nupkg` in the pack output items (no guessed path).
+- **SBM5001** (error): no `.nupkg` in the pack output items, or in the package that the nuspec of a `NuspecFile`
+  project names (no other guessed path).
 - **SBM5002** (warning): `Microsoft.Sbom.Targets` is also active.
 - **SBM5003** (warning): legacy or project identity property conflicts with the nuspec; the nuspec wins.
 - **SBM5004** (error): `dotnet` not found.
@@ -425,7 +426,8 @@ extension, which logs them with the same codes (the catalog holds all of them, s
 - **SBM5007** (error): signed package; embed before signing.
 - **SBM5009** (error): package in use (lock not acquired) [D19].
 - **SBM5010** (info): stale temporary file removed.
-- **SBM5011** (warning): a dead `SBOMPackage*` property is set; Microsoft.Sbom.Targets ignores it [D10].
+- **SBM5011** (warning): a dead `SBOMPackage*` property is set; it does not set the identity, or Microsoft.Sbom.Targets
+  does not read it [D10].
 - **SBM5012** (warning) *(PR 10)*: no SBOM was written for an installer: an administrative image needs Windows and no
   payload folder was given.
 - **SBM5013** (error) *(PR 10, widened in PR 14d)*: an installer or the output of a project has no subject version,
