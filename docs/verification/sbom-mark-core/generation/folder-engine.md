@@ -91,3 +91,17 @@ scenario is tested by `FolderEngine_Generate_FallbackFolder_LabelsFallbackEviden
 
 **FolderEngine_Generate_Symlink_NotFollowedWarnsSbm3020**: A link in the folder is not listed and is SBM3020; skipped
 where links cannot be created.
+
+**GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028** and **GenerationSubsystem_Detectors_Folder_PluginRuns**: A
+folder that names a package detector (`project-assets`, `nuspec`) gets the warning SBM3028 and nothing else; a plugin
+detector runs for a folder and is given the subject. These scenarios are tested by the tests of the same names.
+
+**PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages**: The output folder of a native build, and the same
+folder as the payload of an installer, are described from a named `packages.config`: the subject is a generic firmware
+component with the identity of a folder or of an MSI, the listed packages are direct dependencies with their static
+linkage and the vendored tree of their SBOM, and the dependencies of the subject are complete. This scenario is tested
+by the test of the same name (see *PackagesConfigDetector Verification* for the fixtures).
+
+**PackagesConfigDetector_SharedLibraryInPayload_DynamicWithPayloadBasis**: A shared library of a native package that is
+identical to a file of the folder is contained by its package with the linkage `dynamic` and the basis `payload`, and a
+binary that nothing attributes is still SBM3016. This scenario is tested by the test of the same name.

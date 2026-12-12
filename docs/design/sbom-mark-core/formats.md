@@ -266,7 +266,8 @@ SBM1004 (see *FormatDetector Design*).
 
 #### SPDX 2.3 writer: relationships
 
-- **depends-on Runtime** maps to `A DEPENDS_ON B`.
+- **depends-on Runtime** maps to `A DEPENDS_ON B`, or to `A STATIC_LINK B` or `A DYNAMIC_LINK B` when B has the linkage
+  `static` or `dynamic` (D36 and D39).
 - **depends-on Development** maps to `B DEV_DEPENDENCY_OF A`.
 - **depends-on Build** maps to `B BUILD_TOOL_OF A` [D6]. A loaded relationship keeps its source type
   (`Relationship.SourceType`) while that type still maps onto the kind and scope of the edge [D21].
@@ -286,6 +287,8 @@ The `spdxVersion` is probed in the raw JSON first.
 - **`hasFiles`, `CONTAINS` and `CONTAINED_BY`** map to contains.
 - **`DEPENDS_ON`, `DEPENDENCY_OF`, `RUNTIME_DEPENDENCY_OF` and `BUILD_DEPENDENCY_OF`** map to depends-on Runtime (a
   Maven compile scope ships, clause 11).
+- **`STATIC_LINK` and `DYNAMIC_LINK`** map to depends-on Runtime and record the linkage `static` or `dynamic` on the
+  target component (D39).
 - **`DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF`, `DEV_TOOL_OF` and `TEST_TOOL_OF`** map to depends-on Development.
 - **`BUILD_TOOL_OF`** maps to depends-on Build.
 - **`X DEPENDS_ON NONE` and `X DEPENDS_ON NOASSERTION`** map to X DependencyCompleteness Complete and Unknown

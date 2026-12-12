@@ -3,6 +3,8 @@ package SbomMarkCore_FolderEngine {
     private import SbomMarkCore_ContentHashes::*;
     private import SbomMarkCore_ContentSniffer::*;
     private import SbomMarkCore_DepsFile::*;
+    private import SbomMarkCore_DependencyGraphStage::*;
+    private import SbomMarkCore_DetectorSelection::*;
     private import SbomMarkCore_GenerationEngine::*;
     private import SbomMarkCore_PackageMetadataResolver::*;
     private import SbomMarkCore_PackageUrl::*;
@@ -11,11 +13,11 @@ package SbomMarkCore_FolderEngine {
     private import SbomMarkCore_SbomModel::*;
 
     part def FolderEngine {
-        doc /* Builds the neutral model of a folder of files, such as a publish folder: hashes and classifies every file, takes the components from the deps files of the folder, attributes each file to the component that contributes it, and gives the document the identity of a folder. */
+        doc /* Builds the neutral model of a folder of files, such as a publish folder or the payload of an installer: hashes and classifies every file, takes the components from the deps files of the folder and from the detectors that apply to a folder, builds the model through the shared graph stage, and gives the document the identity of a folder. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/FolderEngine.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/FolderEngineTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/FolderEngineTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/folder-engine.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/folder-engine.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/folder-engine.yaml");
@@ -25,6 +27,10 @@ package SbomMarkCore_FolderEngine {
     // Reads the deps files of the folder, and classifies every file by its content
     dependency FolderEngine to DepsFile;
     dependency FolderEngine to ContentSniffer;
+
+    // Selects and runs the detectors of a folder, and builds the model through the shared stage
+    dependency FolderEngine to DetectorSelection;
+    dependency FolderEngine to DependencyGraphStage;
 
     // Shares the property names and the nuspec parsing of the package engine
     dependency FolderEngine to GenerationEngine;

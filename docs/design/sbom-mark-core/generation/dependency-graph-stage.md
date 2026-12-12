@@ -1,0 +1,67 @@
+### DependencyGraphStage
+
+![Generation Structure](GenerationView.svg)
+
+#### Purpose
+
+`DependencyGraphStage` is the half of generation that does not depend on the kind of the subject (decisions D33 and
+D41). Its single responsibility is to turn the dependency graph that the detectors built and the payload view of the
+subject (the entries of a package, a folder or an installer image) into the components, files and relationships of the
+neutral model, after one classification (decision D6).
+
+The unit is in `DependencyGraphStage.cs`. It was extracted from `GenerationEngine` in a refactor that changed no
+behavior, so that `FolderEngine` can use it.
+
+#### Data Model
+
+`DependencyGraphStage` is a `sealed class` with a primary constructor, one instance per run, not thread-safe. It holds
+the options, the diagnostics, the model, the graph (`SortedDictionary<string, DependencyNode>`), the report of
+reduced file access, the license resolver, the names of the own assemblies, the components by node key and the
+relationships that were added already (each edge once). The engine gives it the payload when it classifies and the
+subject when it builds.
+
+#### Key Methods
+
+**Classify**: Classifies the nodes against the payload (see *DependencyClassifier Design*), with the package ids that
+the subject declares and the decoration names that keep a build-only package in the SBOM.
+
+**Build**: Creates the components of the included nodes, the files and the relationships, and attributes the binaries.
+
+- *Parameters*: the subject; the declared dependencies that no node satisfies (components without a version); the owners
+  of payload files that other evidence than the graph gave (the `*.deps.json` files of a folder), or null; whether a
+  static library outside `lib/` is reported.
+- A node becomes a package component (supplier from the authors, the SHA-512 of the package file, license and notices
+  from the package folder, the linkage and its basis), a project component (decision D28) or, for a dependency that no
+  package folder holds, a component without a version that carries the range of its dependent.
+- Each payload file belongs to the node that claims it, else to the owner that the engine gave, else to the subject.
+- The subject depends on its direct nodes (looking through projects that are not listed) and contains the bundled
+  projects; every node depends on its recorded children with the scope that the classifier gave the child; a recorded
+  component that nothing reaches hangs off the subject.
+- Every binary that no node or owner claims and that is not an assembly of the project is reported (SBM3016). A static
+  library (decision D39) belongs to the subject when it lies in the `lib/` folder of a package; a folder does not report
+  static libraries at all.
+
+**RunPostClassificationDetectors** and **CombinePlugins**: Run the detectors that merge into the model (the embedded
+SBOMs, decision D32) with the components of the nodes and the operation that adds an edge once, and join the components
+of the plugin detectors to the model (see *DetectorCombiner Design*).
+
+**AddEdge** and **ReportUnresolvedVersions**: Add a relationship once; report the components that have neither a version
+nor a version range (SBM3017).
+
+#### Error Handling
+
+The stage throws nothing of its own. Findings are diagnostics: SBM3016, SBM3017 and the findings of the classifier
+(SBM3013 and SBM3039).
+
+#### Dependencies
+
+- **DependencyClassifier** — the classification, and the nodes that it completes.
+- **DetectorCombiner** — the plugin detections.
+- **LicenseResolver**, **PackageMetadataResolver** and **PackageUrl** — licenses, the metadata of a package folder, and
+  the package URLs.
+- **DecorationEngine** — the names that keep a build-only package.
+- **DiagnosticList** (Api) — receives SBM3016 and SBM3017.
+
+#### Callers
+
+- **GenerationEngine** and **FolderEngine** — each reads its subject, runs its detectors and calls the stage.

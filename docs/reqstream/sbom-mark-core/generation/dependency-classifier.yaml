@@ -43,3 +43,33 @@ sections:
                   - GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty
                   - GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent
                   - DependencyClassifier_Classify_FileNameEscapesPackageFolder_NotAttributed
+
+              - id: SbomMarkCore-DependencyClassifier-PackageLists
+                title: >-
+                  The DependencyClassifier class shall treat a package that a package list marks as shipping, and
+                  everything reachable from it, as shipped like a package that the nuspec declares, and a package that
+                  its own evidence marks as a development dependency, and that nothing that ships reaches and no payload
+                  file matches, as a development dependency whatever it holds.
+                justification: |
+                  A packages.config lists what a project asked for and says only whether a package is a development
+                  dependency (decisions D6 and D35); the payload still wins over the flag.
+                tests:
+                  - PackagesConfigDetector_DevelopmentDependency_DevelopmentScope
+                  - PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom
+
+              - id: SbomMarkCore-DependencyClassifier-Linkage
+                title: >-
+                  The DependencyClassifier class shall give a package that ships the linkage dynamic with the basis
+                  payload when a shared library of a native folder matches a payload file, and otherwise, without a
+                  payload match, the linkage static for a static library below lib/native and the linkage
+                  embedded-source for headers and nothing compiled, both with the basis package-content; shall give no
+                  linkage to a managed assembly in the payload or to a package without such content; and shall report
+                  the packages whose linkage it inferred in one information (SBM3039).
+                justification: |
+                  Static linking is the normal case for native packages and the SBOM must say so, but an inference can
+                  be wrong, so its basis is recorded and counted (decisions D36 and D42).
+                tests:
+                  - Linkage_RestoreGraph_InferredFromPackageContent
+                  - Linkage_OrdinaryPackage_NoLinkageAndNoInformation
+                  - PackagesConfigDetector_SharedLibraryInPayload_DynamicWithPayloadBasis
+                  - PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom

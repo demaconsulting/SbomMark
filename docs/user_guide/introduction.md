@@ -99,8 +99,11 @@ leave `--assets` out (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-pack
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
 - `--published-project <id>` (repeatable) names projects that are published as packages in the same release
 - `--detector <name>` (repeatable) chooses the detectors that find the dependencies of the package (see *Detectors*
-  below); the default runs the standard detectors whose evidence exists: `project-assets` with `--assets`, else
-  `nuspec`, and `embedded-sbom`
+  below); the default runs the standard detectors whose evidence exists: `project-assets` with `--assets`,
+  `packages-config` with `--packages-config`, else `nuspec`, and `embedded-sbom`
+- `--packages-config <file>` (repeatable) and `--packages-dir <folder>` name the `packages.config` of the project that
+  built the package, a folder or an installer, and the folder of the packages that its restore installed (see
+  [SBOMs of a Firmware Application](#sboms-of-a-firmware-application))
 - `--package-folder <folder>` (repeatable) names a package folder of the NuGet configuration (the MSBuild extension
   passes the global packages folder and the fallback folders); package files are read only from these folders, from the
   `NUGET_PACKAGES` folder and from `~/.nuget/packages`, and a package folder that only the assets file names is skipped
@@ -348,6 +351,12 @@ that contributes it. A binary that no component accounts for is reported (`SBM30
 supplier, so add them with `--decoration`. Links in the folder are not followed. The files are named
 `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.json`.
 
+The packages of a native build come from its `packages.config` instead: `--packages-config packages.config` lists them,
+`--packages-dir` names the folder that holds them, and a static library of the folder is an ordinary file (see
+[SBOMs of a Firmware Application](#sboms-of-a-firmware-application)). A `--detector` that cannot apply to a folder
+(`project-assets` and `nuspec` read a package) is ignored with the warning `SBM3028`; a plugin detector of the library
+API runs for a folder like for a package.
+
 # SBOMs of a Hand-Packed Package
 
 A native library, a firmware application or any other package that is packed with `nuget pack` from a handwritten
@@ -386,6 +395,68 @@ The tools that built the package (the compiler, NuGet, MSBuild) are not dependen
 them in the decoration with `relationships` of the scope `build` (see *Decoration* below). The build tools of a
 dependency are not merged from its SBOM, because they do not flow to a consumer of your package.
 
+# SBOMs of a Firmware Application
+
+A firmware application is often shipped as a content-only package: flash images and scripts, and a nuspec without
+dependencies. Its libraries are linked into the images at build time, and the project that built it lists them in a
+`packages.config` (an IAR or Make project runs `nuget install -o packages -x` in a pre-build step, a Visual Studio
+project restores them). Name that file with `--packages-config`; it works with a package, a folder and an installer:
+
+```bash
+nuget pack pack/My.Firmware/My.Firmware.nuspec -Version $VERSION
+sbommark generate --nupkg pack/My.Firmware/My.Firmware.$VERSION.nupkg --kind firmware \
+  --packages-config firmware/packages.config --supplier "My Company" --embed --output artifacts
+```
+
+The same evidence describes the output folder of the build, or the payload of an installer, instead of the package:
+
+```bash
+sbommark generate --folder firmware/Release/Exe --subject-name My.Firmware --subject-version $VERSION \
+  --kind firmware --packages-config firmware/packages.config --supplier "My Company" --output artifacts
+sbommark generate --msi bin/Release/My.Tool.msi --subject-name My.Tool --subject-version $VERSION \
+  --packages-config src/Native/packages.config --packages-dir src/packages --supplier "My Company" --output bin/Release
+```
+
+**The packages.** The `packages-config` detector (see *Detectors* below) is on exactly when a file is named; a file is
+never discovered. Every listed entry is a direct dependency, because the real files have no `userInstalled` attribute
+and list the headers packages that the libraries also depend on; when some entry has `userInstalled="true"`, only those
+are direct. The folder of a package is `packages/{id}.{version}` (a `packages.config` restore) or `packages/{id}`
+(`nuget install -x`, accepted only when its nuspec has the listed version, else `SBM3037`), found without regard to
+case. The packages folder is the one that `--packages-dir` names, else the first that exists of: the `repositoryPath` of
+the nearest `nuget.config`, the `packages` folder of the solution above the file, the `packages` folder beside the file
+and the one beside its folder (`SBM3040` says which was used). A folder that was not named is trusted only inside the
+repository of the file (the nearest folder with a `.git` entry, else with a solution); a `nuget.config` that points
+outside is refused with `SBM3021`.
+
+**The edges.** The dependencies of each package are read from its nuspec in the packages folder, in the group of the
+framework of its entry (`native`, `native0.0` and `native,Version=v0.0` are one name), else the dependencies outside any
+group, else all groups together (`SBM3038`, and the package has unknown completeness). The walk goes into the packages
+folder, also for a package that was installed as a dependency and is not listed. A dependency that is not installed is
+the warning `SBM3003`; the SBOM lists it without a version, with its range, and with unknown completeness. The SBOMs
+that the packages carry (a restore extracts `_manifest/` with every other file) are merged beneath them as for any
+dependency, so a platform package brings its vendored code. A package that its entry or its nuspec marks as a
+development dependency is development, not shipped, unless a file of the output proves that it ships.
+
+**Linkage.** A native package is mostly linked into the binary at build time, so a payload match is rare, and SbomMark
+infers how a package that ships is used from what it holds, and says so:
+
+| The package holds | Linkage | Basis |
+| ------------------- | --------- | ------- |
+| A shared library below a native folder that equals a file of the output | `dynamic` | `payload` |
+| `.lib` or `.a` files below `lib/native` | `static` | `package-content` |
+| Headers and nothing compiled | `embedded-source` | `package-content` |
+
+The linkage is the component property `sbommark:linkage` with the basis in `sbommark:linkageBasis`; SPDX writes
+`STATIC_LINK` and `DYNAMIC_LINK` instead of `DEPENDS_ON` on the edges to such a component, and CycloneDX writes
+`dependsOn` and the property. The information `SBM3039` counts the packages whose linkage was inferred. An inference can
+be wrong (a static library that the project does not link), which is why the basis is recorded; linker maps will be
+stronger evidence later. A managed assembly that is copied to the output gets no linkage.
+
+**Completeness.** The dependencies of the subject are complete when the list was read and every package of it could be
+read; a missing folder (`SBM3003`, `SBM3036`), another version (`SBM3037`) or a dependency that is not installed makes
+them unknown. A file that is missing or malformed is `SBM3036`, and the run goes on with the others. As for a
+hand-packed package, the build tools (IAR, NuGet, MSBuild) are declared in a decoration.
+
 # SBOMs of an Installer
 
 `sbommark generate --msi <file>` describes a Windows Installer package. The tool makes the administrative image of the
@@ -400,12 +471,13 @@ sbommark generate --msi bin/Release/MyApp.msi --subject-name MyApp --subject-ver
 ```
 
 The components come from the `*.deps.json` files that the installer installs, the runtime packs of a self-contained
-application among them. The files are named after the installer, `MyApp.cdx.json` and `MyApp.spdx.json`, and their
-paths are those of the administrative image (`PFiles64/MyApp/...`). Only Windows can make the image. Elsewhere, or when
-`msiexec` fails, `--fallback-folder <dir>` names the payload that the installer was built from and the tool describes
-that folder; the SBOM then says in its creation context that its hashes are **fallback evidence**, not verified
-against the installed bytes (`SBM3022`). `--folder <dir> --msi-payload` describes a payload before the installer is
-built, to produce SBOMs that the installer carries itself (`SBM3023`).
+application among them; the packages of a native part come from `--packages-config` (see
+[SBOMs of a Firmware Application](#sboms-of-a-firmware-application)). The files are named after the installer,
+`MyApp.cdx.json` and `MyApp.spdx.json`, and their paths are those of the administrative image (`PFiles64/MyApp/...`).
+Only Windows can make the image. Elsewhere, or when `msiexec` fails, `--fallback-folder <dir>` names the payload that
+the installer was built from and the tool describes that folder; the SBOM then says in its creation context that its
+hashes are **fallback evidence**, not verified against the installed bytes (`SBM3022`). `--folder <dir> --msi-payload`
+describes a payload before the installer is built, to produce SBOMs that the installer carries itself (`SBM3023`).
 
 # Checking an SBOM
 
@@ -724,13 +796,18 @@ The standard detector `nuspec` reads the dependencies that the nuspec of the pac
 assets file (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)); its dependencies record `nuspec` in
 `sbommark:detector`.
 
-By default the standard detectors whose evidence exists run: `project-assets` when an assets file is bound, else
-`nuspec` (the restore graph is skipped with the information `SBM3034`), and `embedded-sbom`.
+The standard detector `packages-config` reads the packages of the `packages.config` files that you name, with the
+dependencies of their nuspec files, for a package, a folder and an installer (see
+[SBOMs of a Firmware Application](#sboms-of-a-firmware-application)); its packages record `packages-config`.
+
+By default the standard detectors whose evidence exists run: `project-assets` when an assets file is bound,
+`packages-config` when a `packages.config` file is named, else for a package `nuspec` (the restore graph is skipped with
+the information `SBM3034`), and `embedded-sbom` (for a folder only with `packages-config`).
 `SbomGenerationOptions.Detectors` (the MSBuild property `SbomMarkDetectors`,
 the option `--detector`) names the detectors that run instead; naming only `project-assets` gives the SBOM of a package
 whose dependencies carry no SBOM, naming it without an assets file fails with `SBM3001`, and a name that no detector has
-fails with `SBM3024`. Detectors apply to packages: a
-folder SBOM ignores the selection with the warning `SBM3028`.
+fails with `SBM3024`. A named detector that cannot apply (`project-assets` and `nuspec` for a folder, `packages-config`
+without a file) is ignored with the warning `SBM3028`.
 
 ### Embedded SBOMs of Dependencies
 
@@ -935,7 +1012,8 @@ NupkgSbom.Extract(package, "release", [SbomFormat.CycloneDx, SbomFormat.Spdx]);
 
 All three only read the package, so they work on a signed package. To describe a folder instead of a package, set
 `SbomGenerationOptions.PayloadDirectory`, `SubjectName` and `SubjectVersion`; the components come from the `*.deps.json`
-files of the folder.
+files of the folder and from the `packages.config` files that `PackagesConfigs` names (with `PackagesDirectory`), which
+also work for a package and for an installer.
 
 # Examples
 

@@ -423,6 +423,7 @@ reviews:
       - "docs/verification/sbom-mark-core/formats/spdx-writer.md"
       - "src/DemaConsulting.SbomMark/Formats/SpdxWriter.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxWriterTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxLinkTypeTests.cs"
 
   - id: SbomMarkCore-Formats-SpdxReader
     title: Review that SbomMarkCore Formats SpdxReader Implementation is Correct
@@ -437,6 +438,7 @@ reviews:
       - "docs/verification/sbom-mark-core/formats/spdx-reader.md"
       - "src/DemaConsulting.SbomMark/Formats/SpdxReader.cs"
       - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxReaderTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Formats/SpdxLinkTypeTests.cs"
 
   - id: SbomMarkCore-Formats-JsonOutput
     title: Review that SbomMarkCore Formats JsonOutput Implementation is Correct
@@ -742,6 +744,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/FileAccessReport.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesWalkTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/ConfinedFilesSubfolderTests.cs"
 
   - id: SbomMarkCore-Generation-PackageFolderTrust
     title: Review that SbomMarkCore Generation PackageFolderTrust Implementation is Correct
@@ -785,6 +788,7 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/dependency-classifier.md"
       - "src/DemaConsulting.SbomMark/Generation/DependencyClassifier.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/DependencyClassifierTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/LinkageTests.cs"
 
   - id: SbomMarkCore-Generation-GenerationEngine
     title: Review that SbomMarkCore Generation GenerationEngine Implementation is Correct
@@ -815,6 +819,7 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/folder-engine.md"
       - "src/DemaConsulting.SbomMark/Generation/FolderEngine.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/FolderEngineTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs"
 
   - id: SbomMarkCore-Generation-DepsFile
     title: Review that SbomMarkCore Generation DepsFile Implementation is Correct
@@ -893,6 +898,39 @@ reviews:
       - "test/DemaConsulting.SbomMark.Tests/Generation/NuspecDetectorTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/NativePackageTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/NativePackageScenarios.cs"
+
+  - id: SbomMarkCore-Generation-PackagesConfigDetector
+    title: Review that SbomMarkCore Generation PackagesConfigDetector Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/packages-config-detector.yaml"
+      - "docs/design/sbom-mark-core/generation/packages-config-detector.md"
+      - "docs/verification/sbom-mark-core/generation/packages-config-detector.md"
+      - "src/DemaConsulting.SbomMark/Generation/PackagesConfigDetector.cs"
+      - "src/DemaConsulting.SbomMark/Generation/PackagesConfigFile.cs"
+      - "src/DemaConsulting.SbomMark/Generation/PackagesFolderLocator.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigFileTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesFolderLocatorTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/FirmwareScenarios.cs"
+
+  - id: SbomMarkCore-Generation-DependencyGraphStage
+    title: Review that SbomMarkCore Generation DependencyGraphStage Implementation is Correct
+    context:
+      - docs/design/sbom-mark-core.md
+      - docs/reqstream/sbom-mark-core.yaml
+      - docs/design/sbom-mark-core/generation.md
+      - docs/reqstream/sbom-mark-core/generation.yaml
+      - test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs
+    paths:
+      - "docs/reqstream/sbom-mark-core/generation/dependency-graph-stage.yaml"
+      - "docs/design/sbom-mark-core/generation/dependency-graph-stage.md"
+      - "docs/verification/sbom-mark-core/generation/dependency-graph-stage.md"
+      - "src/DemaConsulting.SbomMark/Generation/DependencyGraphStage.cs"
 
   - id: SbomMarkCore-Generation-EmbeddedSbomDetector
     title: Review that SbomMarkCore Generation EmbeddedSbomDetector Implementation is Correct
@@ -1158,6 +1196,7 @@ reviews:
       - "test/**/Commands/GenerateCommandTests.cs"
       - "test/**/Commands/GenerateCommandEmbedTests.cs"
       - "test/**/Commands/GenerateCommandFolderTests.cs"
+      - "test/**/Commands/GenerateCommandPackagesConfigTests.cs"
       - "test/**/Commands/GenerateCommandMsiTests.cs"
       - "test/**/Commands/GenerationFixture.cs"
 

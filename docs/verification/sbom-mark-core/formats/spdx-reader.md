@@ -123,3 +123,8 @@ counts. This scenario is tested by `SpdxReader_Read_UnknownMembers_IgnoredWithou
 SHA224 checksum, a `GENERATED_FROM` relationship and a document comment are read; the package bag holds `checksums`,
 `comment` and `summary`, the document bag holds `comment` and `relationships`, and no category is unrestored. This
 scenario is tested by `SpdxReader_Read_UnmappedData_KeptInExtensionBags`.
+
+**SpdxLinkType_Read_StaticAndDynamicLink_RuntimeDependencyWithLinkage**: An inline document with `App STATIC_LINK Lib`
+and `App DYNAMIC_LINK Shared` is read; both are runtime dependencies, `Lib` has the linkage `static` and `Shared` has
+`dynamic`, no relationship type is counted as unmapped, and a save writes `STATIC_LINK` and `DYNAMIC_LINK` again. This
+scenario is tested by the test of the same name.

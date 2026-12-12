@@ -3,6 +3,7 @@ package SbomMarkCore_DetectorSelection {
     private import SbomMarkCore_AssetsDetector::*;
     private import SbomMarkCore_EmbeddedSbomDetector::*;
     private import SbomMarkCore_NuspecDetector::*;
+    private import SbomMarkCore_PackagesConfigDetector::*;
     private import SbomMarkCore_SbomDiagnostic::*;
 
     part def DetectorSelection {
@@ -20,8 +21,9 @@ package SbomMarkCore_DetectorSelection {
     // Creates the standard detectors
     dependency DetectorSelection to AssetsDetector;
     dependency DetectorSelection to NuspecDetector;
+    dependency DetectorSelection to PackagesConfigDetector;
     dependency DetectorSelection to EmbeddedSbomDetector;
 
-    // Reports an unknown or invalid detector (SBM3024), a warning of a plugin (SBM3025), a failing plugin (SBM3026) and a skipped detector (SBM3034)
+    // Reports an unknown or invalid detector (SBM3024), a warning of a plugin (SBM3025), a failing plugin (SBM3026), a named detector that cannot apply (SBM3028) and a skipped detector (SBM3034)
     dependency DetectorSelection to SbomDiagnostic;
 }

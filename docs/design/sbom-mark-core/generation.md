@@ -12,9 +12,10 @@ classifies dependencies by shipping evidence, fills the BSI TR-03183-2 fields th
 neutral model, which the *Api* subsystem wraps in an `SbomDocument`. The later *Decoration* and *Conformance*
 subsystems finish the document.
 
-The subsystem holds seventeen units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
+The subsystem holds nineteen units, each with its own design document: `PayloadReader`, `ContentSniffer`, `AssetsFile`,
 `PackageMetadataResolver`, `ConfinedFiles`, `PackageFolderTrust`, `LicenseResolver`, `DependencyClassifier`,
-`GenerationEngine`, `FolderEngine`, `DepsFile`, `DetectorSelection`, `AssetsDetector`, `NuspecDetector`,
+`DependencyGraphStage`, `GenerationEngine`, `FolderEngine`, `DepsFile`, `DetectorSelection`, `AssetsDetector`,
+`NuspecDetector`, `PackagesConfigDetector` (with its helpers `PackagesConfigFile` and `PackagesFolderLocator`),
 `DetectorCombiner`, `EmbeddedSbomDetector` and `EmbeddedSbomMerger`.
 The design planned the unit `AssetsFileReader`; it is named `AssetsFile` (see *AssetsFile Design*), and its helper
 `NuGetVersion` is documented there. The helpers `NuspecInfo` (see *PackageMetadataResolver Design*) and
@@ -61,6 +62,8 @@ temporary folder (see *Generation Verification*).
     subject creator values;
   - `Assets`: a list of `SbomAssetsBinding` (an assets file, its target frameworks and an optional runtime
     identifier);
+  - `PackagesConfigs` and `PackagesDirectory`: the `packages.config` files that list the packages of the subject and
+    the folder that holds them, for a package, a folder and an installer alike [D33, D35];
   - `PublishedProjects`: the package ids of the projects published in the same release [D28];
   - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
   - `Timestamp` and `DeterministicTimestamp`: strings, see *Timestamp*;
@@ -78,17 +81,20 @@ complete catalog.
   identifier is not in the file), SBM3007 (payload source missing), SBM3009 (invalid timestamp), SBM3011 (invalid
   namespace base, including a query or fragment) and SBM3012 (unsafe or case-colliding payload path).
 - *Warnings*: SBM3003 (package not in the local package folders), SBM3004 (license unresolved), SBM3006 (supplier
-  missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not
-  declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found),
-  SBM3016 (a shipped binary cannot be attributed to a component), SBM3017 (a component has no resolvable
-  version), SBM3019 (a `*.deps.json` file of a folder cannot be read), SBM3020 (links in a folder were not followed),
-  SBM3021 (a package folder that only the assets file names is not trusted and was skipped), SBM3022 (installer
-  evidence that is not the installed bytes), SBM3029 (an SBOM of a dependency is not valid or too large), SBM3030 (an
-  SBOM of a dependency does not describe it) and SBM3032 (the format reader warned while reading it).
+  missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not declared),
+  SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found), SBM3016 (a shipped
+  binary cannot be attributed to a component), SBM3017 (a component has no resolvable version), SBM3019 (a `*.deps.json`
+  file of a folder cannot be read), SBM3020 (links in a folder were not followed), SBM3021 (a package folder that only
+  the assets file names is not trusted and was skipped), SBM3022 (installer evidence that is not the installed bytes),
+  SBM3028 (a named detector cannot apply and was ignored), SBM3029 (an SBOM of a dependency is not valid or too large),
+  SBM3030 (an SBOM of a dependency does not describe it), SBM3032 (the format reader warned while reading it), SBM3036
+  (a `packages.config` file or the folder of its packages could not be used completely) and SBM3037 (the folder of a
+  package holds another version than the file lists).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left
-  out, counted), SBM3033 (reader information, or data of such an SBOM that is not merged) and SBM3018 (package folders
-  read with reduced file-access guarantees because their file system is not classified as local).
+  out, counted), SBM3033 (reader information, or data of such an SBOM that is not merged), SBM3018 (package folders
+  read with reduced file-access guarantees because their file system is not classified as local), SBM3038 (the
+  groups of a nuspec were combined), SBM3039 (linkage was inferred) and SBM3040 (the packages folder that was read).
 
 **Model consumption**: The subsystem produces the internal model described in *Model Design*.
 
@@ -118,6 +124,12 @@ attribution stay in the engine and work on the combined model.
   direct runtime dependencies at the lowest version that the trusted package folders hold and the range allows, so that
   their package folder, metadata and SBOM can be found. They have unknown completeness, as has the subject, because a
   nuspec lists what its author declared and not what the package holds (SBM3035).
+- The standard detector `packages-config` (`PackagesConfigDetector`, decision D35) reads the `packages.config` files
+  that the caller names, for a package, a folder or an installer (decision D33): the listed packages are found in the
+  folder that a restore filled (`{id}.{version}` or the `{id}` that `nuget install -x` leaves), the edges are the
+  dependencies of their nuspec files, which are walked into the folder also for packages that are installed but not
+  listed, and a dependency that is not installed is a component without a version. Every entry is a direct dependency
+  unless some entry was installed by a person. It never runs without a named file.
 - The standard detector `embedded-sbom` (`EmbeddedSbomDetector` and `EmbeddedSbomMerger`, decision D32) runs after the
   dependencies are classified. For each dependency package that flows to a consumer and comes from a trusted package
   folder, it reads the SBOM in the `_manifest/` folder of the package (SbomMark's CycloneDX 1.6 and SPDX 2.3, then the
@@ -132,14 +144,16 @@ attribution stay in the engine and work on the combined model.
 - A plugin is an `ISbomDetector` that a library user passes in `SbomGenerationOptions.DetectorPlugins`. It returns
   components identified by package URL and the edges between them; `PluginDetector` runs it and hands the result to
   `DetectorCombiner`, which adds it to the model after the relationships of the restore graph are built.
-- **Selection**: no names run the standard detectors whose evidence exists (the restore graph with an assets file, else
-  the `nuspec` detector, and `embedded-sbom`; the skipped restore graph is the information SBM3034) and every plugin;
+- **Selection**: no names run the standard detectors whose evidence exists (the restore graph with an assets file, the
+  `packages-config` detector with a named file, else for a package the `nuspec` detector, and `embedded-sbom`; the
+  skipped restore graph is the information SBM3034) and every plugin;
   `SbomGenerationOptions.Detectors` (tool
   `--detector`, MSBuild `SbomMarkDetectors`) names exactly the detectors that run. A name that no detector has is the
   error SBM3024, so a typo does not silently find nothing. The tool and the MSBuild extension select standard detectors
   by name only: decision D31 leaves the loading of third-party detectors open, and this step adds no assembly loading,
-  so plugins reach the generator through the API only. A folder SBOM does not use detectors (its `*.deps.json` reading
-  is evidence of the same kind that can move behind the interface later) and ignores the selection with SBM3028.
+  so plugins reach the generator through the API only. A folder or an installer runs the detectors through the same
+  graph stage as a package (decisions D33 and D41; its `*.deps.json` reading is evidence of the same kind that can move
+  behind the interface later); a named detector that cannot apply to it is ignored with SBM3028.
 - **Combination** (decision D31, item 5): a component is identified by its canonical package URL. The data of the
   restore graph (read from the trusted package folders) wins over a plugin, and an earlier plugin wins over a later one;
   a gap is filled from the other detector, and a value that loses and differs is reported as the information SBM3027;
@@ -208,6 +222,9 @@ attribution stay in the engine and work on the combined model.
      moves to *contains* from the package;
    - compiled-in packages (contentFiles with `buildAction: Compile`) are Runtime with the property
      `sbommark:linkage=embedded-source`;
+   - a package that ships also gets its linkage (decision D36): `dynamic` when a shared library of a native folder
+     matches a payload file (basis `payload`), else `static` for a static library below `lib/native` and
+     `embedded-source` for headers and nothing compiled (basis `package-content`); SBM3039 counts the packages;
    - all others are build-time or development-only: they are recorded with Build scope when they bring build,
      buildTransitive, analyzers or tools assets, and with Development scope otherwise, when `IncludeBuildDependencies`
      is on, which is the default. When it is off, they are left out and named in one information diagnostic
@@ -425,16 +442,21 @@ onward, the decoration, the conformance warnings, the canonical order and the id
 - *Payload*: every file of the folder is hashed (SHA-1, SHA-256 and SHA-512) and classified, in ordinal order of the
   relative path with `/` separators. Links are neither followed nor listed (SBM3020).
 - *Components*: the `*.deps.json` files of the folder give the packages and the runtime packs with their package
-  SHA-512, and the project references as first-party components without a NuGet purl [D28]. No package folder is read,
-  so licenses and suppliers stay NOASSERTION unless a decoration supplies them.
-- *Attribution* [D6]: each file belongs to the component that contributes it, by its path in the folder; a binary that
-  no component contains and that is not an assembly of the folder's own projects is SBM3016.
+  SHA-512, and the project references as first-party components without a NuGet purl [D28]. No package folder is read
+  for them, so licenses and suppliers stay NOASSERTION unless a decoration supplies them. The packages that a named
+  `packages.config` lists (the output folder of a native build or of an IAR project, an installer payload) come from
+  the detector `packages-config` with their metadata, edges and linkage, and unify with the deps components by package
+  URL [D33, D35, D41].
+- *Attribution* [D6]: each file belongs to the component that contributes it, by its path in the folder or by a payload
+  hash match with a package of a list; a binary that
+  no component contains and that is not an assembly of the folder's own projects is SBM3016. A static library of a
+  folder is an ordinary file.
 - *Cross-links*: a CycloneDX BOM-Link or an SPDX `externalDocumentRef` to a sibling SBOM is not written, and is no
   longer planned: a referenced SBOM is merged instead (decisions D28 and D32).
 
 #### Units
 
-The subsystem has seventeen units. Each has its own design document, which this section summarizes:
+The subsystem has nineteen units. Each has its own design document, which this section summarizes:
 
 - **PayloadReader** (see *PayloadReader Design*): enumerates the zip entries of the package, applies the exclusion list
   and the path safety rules of D12, hashes and classifies each entry, and reads the nuspec and the license file. It
@@ -459,20 +481,28 @@ The subsystem has seventeen units. Each has its own design document, which this 
   reports SBM1104, SBM3004, SBM3005 and SBM3015; the engine reports SBM3010. Severity is fixed: unresolved is always a
   warning and mapped is always information.
 - **DependencyClassifier** (see *DependencyClassifier Design*): applies the evidence rules of step 7 (flow,
-  bundled-file hash match, compiled-in content files, else build-only), decides the role of each project reference, and
-  assigns the payload files to the dependencies that contain them. It reports SBM3013.
+  bundled-file hash match, compiled-in content files, else build-only), infers the linkage of a package that ships,
+  decides the role of each project reference, and
+  assigns the payload files to the dependencies that contain them. It reports SBM3013 and SBM3039.
+- **DependencyGraphStage** (see *DependencyGraphStage Design*): the half of generation that both engines share: the
+  classification, the components of the nodes, the files, the relationships, the attribution of binaries (SBM3016) and
+  the detectors that run after the classification.
 - **GenerationEngine** (see *GenerationEngine Design*): runs the pipeline, builds the subject and creation info, sets
-  the completeness defaults, attributes the binaries and reports SBM3016 and SBM3017; its constants class
+  the completeness defaults and reports the errors of its inputs; its constants class
   `GenerationProperties` names the recorded properties.
 - **FolderEngine** (see *FolderEngine Design*): the engine of a folder of files; see *Folder generation*.
 - **DepsFile** (see *DepsFile Design*): reads a `*.deps.json` file for the folder engine.
 - **DetectorSelection** (see *DetectorSelection Design*): chooses the detectors of a run from the options, and holds the
   internal detector contract (`IDetector`, `DetectionState`) and the adapter of public plugins (`PluginDetector`). It
-  reports SBM3024, SBM3025 and SBM3026.
+  reports SBM3024, SBM3025, SBM3026 and SBM3028.
 - **AssetsDetector** (see *AssetsDetector Design*): the standard detector `project-assets`: the restore graph and the
   project references of steps 3 and 4, with the provenance of its nodes.
 - **NuspecDetector** (see *NuspecDetector Design*): the standard detector `nuspec`: the dependencies that the nuspec of
   the package declares, for a package without an assets file. It reports SBM3003 and SBM3035.
+- **PackagesConfigDetector** (see *PackagesConfigDetector Design*): the standard detector `packages-config`: the
+  packages that the named `packages.config` files list and their dependencies, for a package, a folder or an installer,
+  with its helpers `PackagesConfigFile` and `PackagesFolderLocator`. It reports SBM3003, SBM3014, SBM3021 and SBM3036 to
+  SBM3040.
 - **DetectorCombiner** (see *DetectorCombiner Design*): combines the detections of plugins into the model by the rules
   of decision D31. It reports SBM3025 and SBM3027.
 - **EmbeddedSbomDetector** (see *EmbeddedSbomDetector Design*): the standard detector `embedded-sbom`: finds, reads and

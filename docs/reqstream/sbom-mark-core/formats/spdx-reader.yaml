@@ -39,6 +39,17 @@ sections:
                   - SpdxReader_Read_DependsOnNoneAndNoAssertion_Completeness
                   - SpdxReader_Read_NoStatements_UnknownCompleteness
 
+              - id: SbomMarkCore-SpdxReader-LinkTypes
+                title: >-
+                  The SpdxReader class shall read STATIC_LINK and DYNAMIC_LINK as a runtime dependency and record the
+                  linkage static or dynamic in the property sbommark:linkage of the target, and shall not count them as
+                  relationship types that the model cannot hold.
+                justification: |
+                  A link states how a library is used; dropping it would lose that fact when an SBOM is read and written
+                  again or merged (decisions D36 and D39).
+                tests:
+                  - SpdxLinkType_Read_StaticAndDynamicLink_RuntimeDependencyWithLinkage
+
               - id: SbomMarkCore-SpdxReader-References
                 title: >-
                   The SpdxReader class shall drop relationships to missing elements (SBM1101) and rename a repeated

@@ -1,0 +1,115 @@
+---
+# Software Unit Requirements for the PackagesConfigDetector Unit
+#
+# The PackagesConfigDetector class is the standard detector packages-config (decisions D33 and D35): the packages that
+# the named packages.config files list, with the dependencies that their nuspec files declare, for a package, a folder
+# or an installer. Its helpers PackagesConfigFile (the reader of the file) and PackagesFolderLocator (the folder of the
+# installed packages and its trust boundary) are part of the unit. The tests use synthetic packages with invented
+# names (a content-only firmware package, platform packages with static libraries, headers packages).
+
+sections:
+  - title: SbomMarkCore Requirements
+    sections:
+      - title: Generation Subsystem Requirements
+        sections:
+          - title: PackagesConfigDetector Unit Requirements
+            requirements:
+              - id: SbomMarkCore-PackagesConfigDetector-Parse
+                title: >-
+                  The PackagesConfigDetector unit shall read the id, version, target framework, development
+                  dependency flag and user-installed flag of each entry of a packages.config file, skip and report
+                  (SBM3036) an entry without a valid id or version, keep the first of an id that is listed with
+                  another version, and refuse a file that is missing, larger than 4 MiB, not well-formed or that
+                  declares a document type, without resolving anything external.
+                justification: |
+                  The file is data of a restore and may be hostile (decision D12); an id becomes a folder name, so only
+                  NuGet characters are accepted.
+                tests:
+                  - PackagesConfigFile_Read_Attributes_ReadInFileOrder
+                  - PackagesConfigFile_Read_BadAndRepeatedEntries_ReportedAndSkipped
+                  - PackagesConfigFile_Read_UnusableFile_Refused
+                  - PackagesConfigFile_Read_FileOverTheLimit_Refused
+                  - PackagesConfigFile_IsPackageId_OnlyNuGetCharacters
+
+              - id: SbomMarkCore-PackagesConfigDetector-PackagesFolder
+                title: >-
+                  The PackagesConfigDetector unit shall use the packages folder that the caller names, else the first
+                  existing of the repositoryPath of the nearest nuget.config, the packages folder of the solution, the
+                  packages folder beside the file and the one beside its folder, trust a discovered folder only inside
+                  the repository of the file (refusing another with SBM3021), read a nuget.config only up to that
+                  boundary and only for its repositoryPath, and report the folder that it used (SBM3040).
+                justification: |
+                  A discovered folder is not named by the caller, so it must lie where the project's own files lie
+                  (decisions D12 and D35).
+                tests:
+                  - PackagesFolderLocator_Locate_NamedFolder_WinsAndMissingIsReported
+                  - PackagesFolderLocator_Locate_DiscoveryOrder
+                  - PackagesFolderLocator_Locate_NuGetConfig_NearestWinsMacrosAndOutsideIgnored
+                  - PackagesFolderLocator_Locate_CandidateOutsideRepository_RefusedWithSbm3021
+                  - PackagesFolderLocator_Boundary_GitThenSolution
+                  - PackagesConfigDetector_NamedPackagesDirectory_IsUsed
+
+              - id: SbomMarkCore-PackagesConfigDetector-Packages
+                title: >-
+                  The PackagesConfigDetector unit shall find the folder of a listed package as {id}.{version}, then
+                  as {id} when its nuspec has the listed version (SBM3037 otherwise), then without regard to case; make
+                  every listed entry a direct dependency unless some entry is marked userInstalled, and then only those;
+                  record each package with its metadata, the files that it holds, the hash of the retained package and
+                  the detector; and record a package whose folder is missing with its listed version and unknown
+                  completeness (SBM3003).
+                justification: |
+                  `nuget install -x` leaves a folder per id, a restore leaves one per id and version, and the real
+                  files do not say which entries a person typed (decision D35).
+                tests:
+                  - PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom
+                  - PackagesConfigDetector_VersionedLayout_SameGraphAsVersionless
+                  - PackagesConfigDetector_VersionlessFolderWithOtherVersion_MismatchReported
+                  - PackagesConfigDetector_UserInstalledEntries_AreTheDirectDependencies
+                  - PackagesConfigDetector_BadFileAndMissingFolder_ReportedAndRunContinues
+
+              - id: SbomMarkCore-PackagesConfigDetector-Edges
+                title: >-
+                  The PackagesConfigDetector unit shall rebuild the edges from the nuspec of each package, taking the
+                  dependency groups whose framework equals that of the entry (native, native0.0 and native,Version=v0.0
+                  being one name), else the dependencies outside any group, else all groups (SBM3038, unknown
+                  completeness); walk each dependency into the packages folder, also for a package that is installed but
+                  not listed, at the lowest version that the range allows; report a listed version outside the range
+                  (SBM3014); and record a dependency that no folder holds as a component without a version, with its
+                  range and unknown completeness, and make its dependent unknown (SBM3003).
+                justification: |
+                  The file is flat and a restore also installs the dependencies of the listed packages; an edge that no
+                  group has is never invented (decision D35).
+                tests:
+                  - PackagesConfigDetector_SelectDependencies_ExactThenUngroupedThenUnion
+                  - PackagesConfigDetector_NoMatchingGroup_CombinedWithSbm3038AndUnknownCompleteness
+                  - PackagesConfigDetector_UnlistedInstalledDependency_WalkedFromNuspec
+                  - PackagesConfigDetector_UninstalledDependency_UnmatchedComponentWithUnknownCompleteness
+                  - PackagesConfigDetector_ListedVersionOutsideRange_ReportedAndEdgeKept
+                  - NuspecInfo_Parse_DependencyGroups_KeptInFileOrder
+                  - ConfinedFiles_ListSubfolders_DirectFoldersOnly_OrdinalOrder
+
+              - id: SbomMarkCore-PackagesConfigDetector-EmbeddedSbom
+                title: >-
+                  The PackagesConfigDetector unit shall give the packages that it finds the same merge of the SBOMs
+                  that they carry as the packages of a restore graph, read from the folder in which the restore
+                  extracted them.
+                justification: |
+                  The nodes are those of the restore graph, so the platform packages bring their vendored code
+                  (decisions D32 and D42).
+                tests:
+                  - PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom
+                  - SbomMarkCore_Generate_FirmwarePackageWithPackagesConfig_FullSbomInBothFormats
+
+              - id: SbomMarkCore-PackagesConfigDetector-Evidence
+                title: >-
+                  The PackagesConfigDetector unit shall run only when a packages.config file is named, for a package, a
+                  folder and an installer alike, and shall record a development dependency as development unless a
+                  payload file shows that it ships.
+                justification: |
+                  A flat file that nobody named is not silently read, and the evidence is independent of the subject
+                  (decisions D33 and D35).
+                tests:
+                  - PackagesConfigDetector_NoFileNamed_DoesNotRunAndNamedIsIgnored
+                  - PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages
+                  - PackagesConfigDetector_DevelopmentDependency_DevelopmentScope
+                  - PackagesConfigDetector_SharedLibraryInPayload_DynamicWithPayloadBasis

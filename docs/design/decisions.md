@@ -113,6 +113,10 @@ after final signing.
 - **D40** (**Approved (owner)**, 2026-12-11): Owner answers that refine D31 and D32: the provenance stays a comma-joined
   list, no third-party detector loading from the tool or MSBuild, the embedded SBOM discovery globs, and no supplier
   in the conflict facts.
+- **D41** (Proposed, PR 14b): Folders and installers run the detectors through one graph stage that the package engine
+  shares; SBM3028 is only for a named detector that cannot apply.
+- **D42** (Proposed, PR 14b): What PR 14b infers (linkage, development scope, extraction of `_manifest`, the repository
+  boundary) where D35 and D36 leave it open.
 
 ## Decisions
 
@@ -1149,6 +1153,16 @@ after final signing.
   depended on by the library packages, and the file does not say which entries were typed by a person.
 - **Consequences**: The completeness of a package found this way is the weakest of the contributing graphs (D31,
   item 5): Complete only for the edges that its nuspec names.
+- **PR 14b implementation note**: the detector is `PackagesConfigDetector` (`packages-config`, run when a file is named,
+  after `project-assets` and before `nuspec`). The nodes are the nodes of the restore graph, so the classification
+  (D6) and the merge of the embedded SBOMs (D32) are those of the other detectors. A package is Complete when its nuspec
+  has a group for the framework of the entry (`native`, `native0.0` and `native,Version=v0.0` are one name) or
+  dependencies outside any group and each of its dependencies is installed; when no group matches, the groups are
+  combined (SBM3038) and the package is Unknown; a dependency that is not installed is a component without a version
+  (SBM3003) and makes its dependent Unknown. The subject is Complete when the list was read and every recorded package
+  could be read. A folder that holds another version than the file lists is SBM3037 and is not used. The files that
+  the restore extracted are listed (at most 50 000 per package) for the payload match and the linkage (D36). See D42 for
+  the rules that were chosen where this decision is silent.
 
 ### D36. Linkage vocabulary
 
@@ -1168,6 +1182,9 @@ after final signing.
 - **Consequences**: The edge type of the SPDX writer depends on a component property (small, inside the format
   shared code). A static library in a package that the project does not link would be marked `static`; the basis, the
   information message and the decoration `linkage: none` are the mitigation.
+- **PR 14b implementation note**: the property, the basis, the inference and the SPDX link types are implemented; the
+  decoration key `linkage` (and so the basis `declared`) arrives with PR 14c. The inference is `DependencyClassifier`
+  and the information is SBM3039. D42 states exactly what is inferred.
 
 ### D37. Build tools are declared, never probed
 
@@ -1206,7 +1223,8 @@ after final signing.
 ### D39. Small fixes that unblock native packages
 
 - **Status**: **Approved (owner)** (2026-12-11). The root rule and the static libraries are implemented by PR 14a, the
-  mapping of the link types by PR 14b, the framework names by PR 14a.
+  mapping of the link types by PR 14b (`STATIC_LINK` and `DYNAMIC_LINK` are read as a runtime dependency whose target
+  has the linkage `static` or `dynamic`, and no longer counted as dropped), the framework names by PR 14a.
 - **Decision**:
   1. **Root of the SPDX 2.2 of `Microsoft.Sbom.Targets`** (refines D32): a root whose name is the package id and whose
      package URL is a swid URL or absent names the package when its normalized version equals the version of the
@@ -1238,6 +1256,59 @@ after final signing.
      filled from the SBOM or the detector.
 - **Consequences**: The format family of a discovered file comes from its extension and its version from the
   document; a version that no reader supports is SBM3029.
+
+### D41. Folders and installers run the detectors through one graph stage
+
+- **Status**: Proposed (PR 14b, following D33; the owner confirms or changes it).
+- **Problem**: D33 makes the evidence independent of the subject. Until PR 14b only the package engine could classify a
+  graph and turn it into components; the folder engine read `*.deps.json` files inline and ignored the detector
+  selection (SBM3028).
+- **Decision**: (1) The classification of the graph, the components of packages, projects and unresolved
+  dependencies, the payload files with their owners, the relationships, the attribution of binaries (SBM3016), the
+  merge of the detectors that run after the classification and the combination of the plugin detections are one stage
+  (`DependencyGraphStage`) that the package engine and the folder engine both call; each engine reads its own subject
+  and runs its own detectors. (2) For a folder and an installer the default set is `packages-config` when a file is
+  named, `embedded-sbom` with it, and every plugin; `*.deps.json` stays inline and its components unify with those of
+  the detectors by canonical package URL. (3) SBM3028 is only for a detector that the selection names and that cannot
+  apply: `project-assets` and `nuspec` for a folder, `packages-config` without a file, and `embedded-sbom` for a folder
+  without `packages-config`. (4) A static library in a folder is an ordinary file of the folder and is not reported as
+  SBM3016 (a build writes them next to its binaries), unlike a package, where one outside `lib/` is.
+- **Alternatives considered**: Running the detectors inside `FolderEngine` with its own copy of the graph code.
+  Rejected: it doubles the classification and drifts. Moving the `*.deps.json` reading behind the detector interface
+  now. Deferred (D31 allows it later).
+- **Consequences**: The refactor was proved by the unchanged tests and golden documents of the package and folder
+  engines before any new behavior was added. Plugins now run for folders and installers. `--assets` stays refused with a
+  folder until PR 15.
+
+### D42. What PR 14b infers, and the rules that D35 and D36 leave open
+
+- **Status**: Proposed (PR 14b; guesses to be corrected by experience).
+- **Decision**:
+  1. **Extraction.** A `packages.config` restore and `nuget install` (also with `-x`) extract a package with the save
+     mode `Defaultv2` of NuGet (`Nupkg | Files`): the nuspec, every file of the package except the parts of the package
+     format (`_rels`, `package`, `[Content_Types].xml`), and the retained `{id}.{version}.nupkg`; no `.nupkg.metadata`
+     is written. So `_manifest/` is in the folder of the package and the embedded SBOM is read from there; no fallback
+     to the retained package is built. The behavior is taken from the NuGet source, not from a run of `nuget.exe`;
+     the package URL has no feed qualifier because the feed is not recorded.
+  2. **Linkage.** `dynamic` (basis `payload`) needs a shared library (`.dll`, `.so`, `.dylib`) of a native folder
+     (`lib/native`, `native`, `build/native` or `runtimes/{rid}/native`) that matches a payload file by hash; a
+     managed assembly that is copied to the payload gets no linkage, because the runtime loads it and that is what a
+     dependency is. `static` (basis `package-content`) needs a `.lib` or `.a` below `lib/native` and no payload match.
+     `embedded-source` (basis `package-content`) needs headers (`.h`, `.hpp`, `.hh`, `.hxx`, `.inl`, `.ipp`) and nothing
+     compiled (no library, object, executable or shared library). Only a package that ships (Runtime) is inferred.
+     A package that compiles content files keeps `embedded-source` without a basis, as before.
+  3. **SPDX edge.** Every runtime dependency edge to a component with the linkage `static` or `dynamic` is written as
+     `STATIC_LINK` or `DYNAMIC_LINK`, whoever the source is; a build or development edge never is.
+  4. **Development.** An entry or a nuspec that marks a package as a development dependency makes it Development (not
+     Build), unless the payload shows that it ships or a dependent that ships reaches it.
+  5. **Repository boundary.** A discovered packages folder is trusted inside the nearest ancestor of the file that has a
+     `.git` entry, else the nearest that has a solution (`*.sln` or `*.slnx`), else the parent of the folder of the
+     file. A `nuget.config` is read only from the folders of the file up to that boundary, only for `repositoryPath`,
+     and a value with a macro or an environment variable is not used.
+  6. **Package lists.** Several files are merged by package; the same package in several files ships when one of them
+     says that it ships; an id that is listed with two versions keeps the first (SBM3036).
+- **Consequences**: Each rule is covered by a test and is cheap to change; a wrong inference is visible in the basis
+  and in SBM3039.
 
 ## Review Disposition
 

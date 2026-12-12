@@ -89,3 +89,7 @@ scanned beyond the visit budget or the depth limit, and the cut is reported. Thi
 below the searched folder that points outside the package folder is not followed, on every target including `net481`;
 the test is skipped where a link cannot be created, and fails in continuous integration. This scenario is tested by
 `ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed`.
+
+**ConfinedFiles_ListSubfolders_DirectFoldersOnly_OrdinalOrder**: The folders directly inside a folder of packages are
+listed in ordinal order, without files and without deeper folders, and a missing folder lists nothing. This scenario is
+tested by the test of the same name (in `ConfinedFilesSubfolderTests`).

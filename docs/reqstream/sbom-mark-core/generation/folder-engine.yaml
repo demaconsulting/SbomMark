@@ -62,3 +62,19 @@ sections:
                   - FolderEngine_Generate_PayloadFolder_LabelsPayloadEvidence
                   - FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence
                   - FolderEngine_Generate_UndefinedInstallerEvidence_Rejected
+
+              - id: SbomMarkCore-FolderEngine-Detectors
+                title: >-
+                  The FolderEngine class shall run the detectors that apply to a folder and to an installer through the
+                  shared graph stage: the packages that a named packages.config lists with their dependencies, linkage
+                  and embedded SBOMs, and every plugin; unify them with the components of the deps files by package URL;
+                  give the dependencies of the subject complete only when a source of them was read and every package of
+                  the list could be read; and ignore a named detector that cannot apply with SBM3028.
+                justification: |
+                  The evidence is independent of the subject (decisions D33 and D41): the output folder of a native
+                  build or the payload of an installer is described from the same packages list as a package is.
+                tests:
+                  - GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028
+                  - GenerationSubsystem_Detectors_Folder_PluginRuns
+                  - PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages
+                  - PackagesConfigDetector_SharedLibraryInPayload_DynamicWithPayloadBasis

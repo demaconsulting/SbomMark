@@ -201,6 +201,19 @@ sections:
                   - GenerateCommand_Run_NoAssetsFile_DependenciesFromNuspec
                   - GenerateCommand_Run_RestoreGraphNamedWithoutAssets_ReportsSbm3001
 
+              - id: SbomMarkTool-GenerateCommand-PackagesConfig
+                title: >-
+                  The GenerateCommand class shall accept --packages-config (repeatable) and --packages-dir with
+                  --nupkg, --folder and --msi, pass them to the generator, and reject --packages-dir without
+                  --packages-config.
+                justification: |
+                  The packages list is evidence that every subject accepts (decisions D33 and D35); a directory
+                  without a file would be ignored silently.
+                tests:
+                  - GenerateCommand_Run_NupkgWithPackagesConfig_WritesSbomsOfListedPackages
+                  - GenerateCommand_Run_FolderWithPackagesConfig_WritesSbomsOfListedPackages
+                  - GenerateCommand_Run_PackagesDirWithoutConfig_Rejected
+
               - id: SbomMarkTool-GenerateCommand-DetectorUnknown
                 title: >-
                   The GenerateCommand class shall report a --detector name that no standard detector has with its code
@@ -214,10 +227,10 @@ sections:
               - id: SbomMarkTool-GenerateCommand-DetectorFolder
                 title: >-
                   The GenerateCommand class shall, with --detector and a folder or an installer, write the SBOMs and
-                  report that the selection was ignored with the warning SBM3028.
+                  report a detector that cannot apply to it as ignored with the warning SBM3028.
                 justification: |
-                  Detectors apply to packages; a folder takes its components from its deps files, and the approved rule
-                  is to ignore the selection and continue with a warning, not to fail (decision D31).
+                  A package detector has no evidence in a folder, and the approved rule is to ignore the selection and
+                  continue with a warning, not to fail (decisions D31 and D41).
                 tests:
                   - GenerateCommand_Run_FolderWithDetector_WritesSbomsAndWarnsSbm3028
                   - GenerateCommand_Run_MsiWithDetector_WritesSbomsAndWarnsSbm3028

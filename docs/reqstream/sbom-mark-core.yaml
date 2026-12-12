@@ -691,6 +691,20 @@ sections:
           - SbomMarkCore-Generation-NativePackages
         tests:
           - SbomMarkCore_Generate_NativePackageWithoutAssets_NuspecDependencyMerged
+      - id: SbomMarkCore-System-FirmwarePackages
+        title: >-
+          The library shall describe a firmware application that is shipped as a content-only package from the
+          packages.config of its project: the libraries that the project links as dependencies with the way they are
+          linked, the SBOMs that those libraries carry, and a folder or an installer from the same evidence.
+        tags: [system]
+        justification: |
+          A firmware package has no dependencies in its nuspec and its libraries are linked into images that are not
+          binaries of the package (decisions D33, D35 and D36).
+        children:
+          - SbomMarkCore-Generation-PackagesConfig
+          - SbomMarkCore-Generation-Linkage
+        tests:
+          - SbomMarkCore_Generate_FirmwarePackageWithPackagesConfig_FullSbomInBothFormats
       - id: SbomMarkCore-System-EmbeddedSboms
         title: >-
           The library shall merge the SBOM that a dependency package carries in its _manifest/ folder into the generated

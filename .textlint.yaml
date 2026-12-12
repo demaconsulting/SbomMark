@@ -49,6 +49,10 @@ words:
   - cisa
   - contoso
   - cyclonedx
+  - defaultv
+  - folderless
+  - srec
+  - versionless
   - dogfood
   - dogfooding
   - msiexec

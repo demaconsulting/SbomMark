@@ -66,10 +66,12 @@ sections:
                 title: >-
                   The SbomGenerator class shall take the detector selection and the detector plugins of the options
                   (the public ISbomDetector interface and its context, detection and component types), shall run
-                  the plugins as part of the generation of a package, and shall ignore them for a folder with a warning.
+                  the plugins as part of the generation of a package, a folder and an installer, and shall ignore a
+                  named detector that cannot apply with a warning.
                 justification: |
                   Library users extend the detection of dependencies through the API only; the MSBuild extension and the
-                  tool select standard detectors by name and load no code (decision D31).
+                  tool select standard detectors by name and load no code (decisions D31 and D41).
                 tests:
                   - GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance
                   - GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028
+                  - GenerationSubsystem_Detectors_Folder_PluginRuns

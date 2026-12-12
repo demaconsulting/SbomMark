@@ -25,7 +25,7 @@ collection.
 - Diagnostics are written with their severity and code, in the MSBuild canonical format when requested, and an
   error diagnostic gives exit code 1.
 - An unknown command is an error with exit code 1.
-- A detector selection with a folder is ignored with the warning SBM3028 and the SBOMs are written.
+- A detector selection that cannot apply to a folder is ignored with the warning SBM3028 and the SBOMs are written.
 
 - The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
   findings printed.
@@ -138,3 +138,8 @@ matches and exits with 0. This scenario is tested by
 0, no fallback message is printed and the SPDX SBOM named after the installer carries the SHA-256 of the installed file
 and no fallback label. On another operating system the test is skipped. This scenario is tested by
 `CommandsSubsystem_Generate_Msi_AdministrativeImage_HashesInstalledBytes`.
+
+**CommandsSubsystem_Generate_PackagesConfig_WritesSbomOfListedPackages**: `generate --nupkg` with `--packages-config`
+runs through `Program.Main` on a firmware package and a `packages.config` with the packages beside it; the exit code is
+0, no error is printed and both SBOMs list the package and its headers package. This scenario is tested by the test of
+the same name.

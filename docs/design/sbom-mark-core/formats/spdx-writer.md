@@ -159,7 +159,8 @@ Each item names the model data and the SPDX 2.3 relationship that is written:
 - Contains, to a component: `{container} CONTAINS {component}`.
 - Contains, to a file: `{container} CONTAINS {file}`, only from a package with `filesAnalyzed: true` and for a written
   file.
-- Depends-on `Runtime` (or no scope): `{A} DEPENDS_ON {B}`.
+- Depends-on `Runtime` (or no scope): `{A} DEPENDS_ON {B}`; `{A} STATIC_LINK {B}` or `{A} DYNAMIC_LINK {B}` when the
+  component B has the property `sbommark:linkage` with the value `static` or `dynamic` (decisions D36 and D39).
 - Depends-on `Development`: `{B} DEV_DEPENDENCY_OF {A}` [D6].
 - Depends-on `Build`: `{B} BUILD_TOOL_OF {A}` [D6].
 - Dependency completeness `Complete` and no depends-on: `{A} DEPENDS_ON NONE` (known-empty) [D20].

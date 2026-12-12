@@ -226,3 +226,7 @@ the test writes with the Windows Installer API is given to the built tool with `
 without the fallback message, and the CycloneDX SBOM carries the SHA-256 of the installed file and no fallback label. On
 another operating system the test is skipped. This scenario is tested by
 `SbomMarkTool_Generate_Msi_AdministrativeImage_HashesInstalledBytes`.
+
+**SbomMarkTool_Generate_PackagesConfig_ListedPackagesWithLinkage**: The built tool describes a firmware package with
+`generate --nupkg ... --packages-config ...`: it exits with 0, the CycloneDX SBOM names the listed package and the SPDX
+SBOM writes `STATIC_LINK`. This scenario is tested by the test of the same name.

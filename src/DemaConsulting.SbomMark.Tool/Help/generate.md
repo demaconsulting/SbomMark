@@ -58,6 +58,24 @@ examples:
       dotnet publish -c Release -o publish
       {{tool}} generate --folder publish --subject-name MyApp --subject-version 1.2.3 \
         --supplier "My Company" --output sbom
+  - name: firmware
+    kind: snippet
+    language: shell
+    save-as: generate-firmware.sh
+    description: Write the SBOMs of a firmware package that was packed by hand, from the packages.config of its project.
+    content: |
+      nuget pack Firmware.nuspec -Version 1.4.0
+      {{tool}} generate --nupkg Firmware.1.4.0.nupkg --kind firmware --supplier "My Company" \
+        --packages-config firmware/packages.config --output sbom
+  - name: packages-folder
+    kind: snippet
+    language: shell
+    save-as: generate-packages-folder.sh
+    description: Write the SBOMs of a build output folder from the packages that its project restored.
+    content: |
+      {{tool}} generate --folder Release/Exe --subject-name Firmware --subject-version 1.4.0 \
+        --kind firmware --supplier "My Company" --packages-config packages.config \
+        --packages-dir ../packages --output sbom
   - name: msbuild-format
     kind: command
     language: shell
@@ -94,7 +112,17 @@ write the dependency report and the notices of the package, with `--report-group
 in it: packages, project references as first-party components, and each file attributed to its component. A deps file
 records no license or supplier, so add them with `--decoration`. `--embed` and the options of a package (`--assets`,
 `--expected-name`, `--expected-version`, `--published-project`, `--package-folder`) do not apply to a folder,
-`--detector` is ignored with `SBM3028`, and `--nupkg` and `--folder` cannot be combined.
+and `--nupkg` and `--folder` cannot be combined.
+
+**Package lists.** `--packages-config <file>` (repeatable) names the `packages.config` of the project that built the
+subject, for a package ([[#firmware]]), a folder ([[#packages-folder]]) and an installer alike. Its entries are the
+direct dependencies (only those with `userInstalled="true"` when the file has any), and the dependencies of the packages
+come from their nuspec files in the folder that the restore filled: `--packages-dir <folder>` names it, otherwise the
+tool looks at the `repositoryPath` of `nuget.config`, the `packages` folder of the solution, and the folders beside the
+file, inside the repository only. A package folder is `<id>.<version>` or `<id>` (what `nuget install -x` leaves). A
+package that was not installed is reported (`SBM3003`) and recorded without a version. Packages with static libraries
+are recorded as statically linked, packages with only headers as embedded source, and `sbommark:linkageBasis` says that
+this was inferred from the package content (`SBM3039`).
 
 **Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
 
@@ -103,16 +131,13 @@ or other), `--supplier`, `--author`, `--author-url`, `--author-email`,
 and `--manufacturer-url` describe the package. Without them the tool
 takes the values from the nuspec of the package.
 
-**Dependencies.** `--published-project <id>` (repeatable) names projects
-that are published as packages in the same release.
-`--build-dependencies include|exclude` (default `include`) records or
-leaves out build-time and development-only packages.
-`--conclude-from-declared` copies the declared license of a third-party
-package to its concluded license. `--assembly-name <name>` (repeatable)
-names an output assembly that is not the package id (no
-`SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets`, `nuspec` and `embedded-sbom`
-(package SBOMs); those with evidence run by default, so `nuspec` replaces `project-assets` without
-`--assets`, and an unknown name is `SBM3024`.
+**Dependencies.** `--published-project <id>` (repeatable) names projects that are published as packages in the same
+release. `--build-dependencies include|exclude` (default `include`) records or leaves out build-time and
+development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
+concluded license. `--assembly-name <name>` (repeatable) names an output assembly that is not the package id (no
+`SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets`, `packages-config`, `nuspec`
+and `embedded-sbom`; those with evidence run by default, so `nuspec` replaces `project-assets` without `--assets`, an
+unknown name is `SBM3024`, and a name that cannot apply (a package detector for a folder) is ignored with `SBM3028`.
 
 **Package folders.** Package files are read only from `--package-folder
 <folder>` (repeatable; MSBuild passes them), `NUGET_PACKAGES` and
