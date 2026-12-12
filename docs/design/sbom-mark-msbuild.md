@@ -197,9 +197,9 @@ The package is a development dependency with this layout:
   once, guarded by a property, whichever folder reaches the project first.
 - `buildCommon/`: the shared `.props` (the default of `SbomMarkEnabled`) and `.targets` (the other defaults, the
   `UsingTask` elements and the targets).
-- `tasks/netstandard2.0/`: `DemaConsulting.SbomMark.MSBuild.dll`, the task assembly and its only file.
-- `tools/net10.0/`: a framework-dependent publish of the tool (without symbols), with the core library and its
-  dependencies.
+- `tasks/netstandard2.0/`: `DemaConsulting.SbomMark.MSBuild.dll`, the task assembly, and its documentation file.
+- `tools/net10.0/`: a framework-dependent publish of the tool (without symbols, which are in the symbol package), with
+  the core library and its dependencies.
 - `THIRD-PARTY-NOTICES.md`: the hand-written third-party notices, until SbomMark generates the notices of its own
   packages from their SBOMs (decisions D16 and D25; the dogfooding is a later pull request).
 
@@ -404,9 +404,10 @@ N/A - not a safety-classified software item.
 
 - Platform: the task targets `netstandard2.0`, which loads in both the .NET Framework MSBuild of Visual Studio and the
   .NET SDK MSBuild on Windows, Linux, and macOS. The bundled tool targets `net10.0`.
-- Packaging: the task assembly is packed from the output folder after the build and the tool is published and packed
-  by the `PackSbomMarkTool` target; symbols are embedded in the task assembly because a symbol package holds only
-  `lib/` symbols.
+- Packaging: the task assembly is packed from the build output into `tasks/` (`BuildOutputTargetFolder`) and the tool is
+  published and packed by the `PackSbomMarkTool` target. The package has a `.snupkg` with the portable symbols of
+  the task assembly, the tool and the core library, at the paths of their assemblies (`PackSymbols` target); they are
+  kept out of the `.nupkg`.
 - Failure safety: a failed or cancelled build never corrupts a package. `Cancel()` ends the tool process, and the
   tool's temporary-file cleanup keeps the original package intact (decision D19).
 - Determinism: the settings file carries the environment values, so a change of `SOURCE_DATE_EPOCH` or

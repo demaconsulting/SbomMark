@@ -113,3 +113,9 @@ jobs:
             --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
+          # The symbol packages of all three packages are pushed to the symbol server of nuget.org as well
+          test "$(ls artifacts/*.snupkg | wc -l)" -eq 3
+          dotnet nuget push artifacts/*.snupkg \
+            --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate

@@ -258,6 +258,8 @@ jobs:
           tool=src/DemaConsulting.SbomMark.Tool/bin/Release/net10.0/DemaConsulting.SbomMark.Tool.dll
           packages=(src/*/bin/Release/*.nupkg)
           test "${#packages[@]}" -eq 3
+          symbols=(src/*/bin/Release/*.snupkg)
+          test "${#symbols[@]}" -eq 3
           for package in "${packages[@]}"; do
             echo "Checking the SBOMs of ${package}"
             dotnet "$tool" verify "$package"
@@ -265,7 +267,8 @@ jobs:
             dotnet "$tool" check "$package" --profile bsi-tr-03183-2 --fail-on error
           done
 
-      # FileAssert checks the layout of the three packages (evidence for the package requirements)
+      # FileAssert checks the layout of the three packages and of their three symbol packages (evidence for the package
+      # requirements)
       - name: Assert packages with FileAssert
         run: >
           dotnet fileassert
