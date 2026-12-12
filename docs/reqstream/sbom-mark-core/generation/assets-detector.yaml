@@ -28,3 +28,19 @@ sections:
                   - SbomMarkCore_Generate_DetectorProvenance_WrittenInBothFormats
                   - GenerationSubsystem_MultiTfmAssets_UnionWithTfmProperty
                   - GenerationSubsystem_DetectorSelection_ExplicitStandardDetector_SameBytesAsDefault
+
+              - id: SbomMarkCore-AssetsDetector-Folder
+                title: >-
+                  The AssetsDetector class shall, for a folder or an installer, read a bound assets file whose binding
+                  names no target framework as its only target for the runtime identifier of the binding, and report
+                  the error SBM3002 when the file has none or several, so that the restore graph of a publish folder, of
+                  a single-file publish and of a native project with PackageReference is the evidence of its packages.
+                justification: |
+                  A folder has no nuspec whose dependency groups name the frameworks (decision D33), and the assets file
+                  of an application has one target in the common case, so the binding needs no framework and a wrong
+                  choice is never silent (decision D45).
+                tests:
+                  - FolderAssets_Generate_PublishFolderWithAssets_AddsRestoreGraph
+                  - FolderAssets_Generate_BindingWithoutFramework_NeedsOneTarget
+                  - FolderAssets_Generate_NativeProjectWithPackageReference_ListsNativePackages
+                  - FolderAssets_Generate_MissingAssetsFile_ErrorSbm3001

@@ -65,7 +65,7 @@ internal static class DetectorSelection
     /// </summary>
     /// <param name="options">The options of the run.</param>
     /// <param name="diagnostics">Receives SBM3024 for a name that cannot be used, SBM3028 for a named detector that cannot apply and SBM3034 for a skipped detector.</param>
-    /// <param name="folder">True when the subject is a folder or an installer image, which no package detector applies to.</param>
+    /// <param name="folder">True when the subject is a folder or an installer image, which has no nuspec and whose restore graph needs a named assets file.</param>
     /// <returns>The detectors in the order in which they run: the standard detectors, then the plugins.</returns>
     public static IReadOnlyList<IDetector> Select(SbomGenerationOptions options, DiagnosticList diagnostics, bool folder = false)
     {
@@ -115,9 +115,9 @@ internal static class DetectorSelection
         {
             // The standard detectors whose evidence exists (decision D34): the restore graph needs an assets file, the
             // packages.config detector a file that is named, and the nuspec detector is the fallback of a package that
-            // has no assets file. A folder has neither a restore graph nor a nuspec, and reads embedded SBOMs only for
-            // the packages that a list names.
-            var hasAssets = !folder && options.Assets.Count > 0;
+            // has no assets file. A folder has no nuspec; its restore graph is the evidence of an assets file that is
+            // named (decision D45), and it reads embedded SBOMs only for the packages that a graph or a list names.
+            var hasAssets = options.Assets.Count > 0;
             var hasPackagesConfig = options.PackagesConfigs.Count > 0;
             var hasInputSboms = (options.InputSboms ?? []).Count > 0;
             if (!folder && !hasAssets)
@@ -132,7 +132,7 @@ internal static class DetectorSelection
                     AssetsDetector => hasAssets,
                     PackagesConfigDetector => hasPackagesConfig,
                     NuspecDetector => !folder && !hasAssets,
-                    EmbeddedSbomDetector => !folder || hasPackagesConfig,
+                    EmbeddedSbomDetector => !folder || hasPackagesConfig || hasAssets,
                     InputSbomDetector => hasInputSboms,
                     _ => true,
                 }),
@@ -154,7 +154,7 @@ internal static class DetectorSelection
         {
             var reason = detector switch
             {
-                AssetsDetector when folder => "it reads the restore graph of a package",
+                AssetsDetector when folder && options.Assets.Count == 0 => "no assets file was named",
                 NuspecDetector when folder => "it reads the nuspec of a package",
                 PackagesConfigDetector when options.PackagesConfigs.Count == 0 => "no packages.config file was named",
                 InputSbomDetector when (options.InputSboms ?? []).Count == 0 => "no input SBOM was named",
@@ -175,10 +175,11 @@ internal static class DetectorSelection
         }
 
         // The SBOMs that packages carry are read for the packages that another detector finds; a folder has only the
-        // packages that a list names
-        if (folder && chosen.Find(d => d is EmbeddedSbomDetector) is { } embedded && !chosen.Exists(d => d is PackagesConfigDetector))
+        // packages that a list or an assets graph names
+        if (folder && chosen.Find(d => d is EmbeddedSbomDetector) is { } embedded && !chosen.Exists(d => d is PackagesConfigDetector or AssetsDetector))
         {
-            diagnostics.Add("SBM3028", embedded.Name + ": it reads the SBOMs of the packages that " + GenerationProperties.PackagesConfigDetector + " finds");
+            diagnostics.Add("SBM3028", embedded.Name + ": it reads the SBOMs of the packages that " + GenerationProperties.PackagesConfigDetector + " or " +
+                                       GenerationProperties.ProjectAssetsDetector + " finds");
             chosen.Remove(embedded);
         }
 

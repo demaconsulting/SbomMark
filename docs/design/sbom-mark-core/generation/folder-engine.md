@@ -7,13 +7,15 @@
 `FolderEngine` builds the neutral model of a folder of files, such as the output of `dotnet publish`, the output folder
 of a native build or the payload of an installer, for which no package file exists. Its single responsibility is the
 folder as an input: it hashes the files, reads the `*.deps.json` files of the folder for the components, runs the
-detectors that apply to a folder (the packages that a named `packages.config` lists, decisions D33 and D41), and
+detectors that apply to a folder (the packages that a named `packages.config` lists and the restore graph of a named
+`project.assets.json`, decisions D33, D41 and D45), and
 attributes each file to the component that contributes it. The classification, the components, the relationships and the
 attribution are the shared *DependencyGraphStage*. Everything after the model, such as the decoration, the conformance
 warnings and the writers, is shared with package generation through `SbomGenerator`, which chooses the engine by
 `SbomGenerationOptions.PayloadDirectory`.
 
-The unit is in `FolderEngine.cs`; the reader of the deps files is *DepsFile*.
+The unit is in `FolderEngine.cs`, with the helper `SingleFileBundle.cs` (the marker of a single-file bundle); the reader
+of the deps files is *DepsFile*.
 
 #### Data Model
 
@@ -33,6 +35,19 @@ content.
 
 #### Key Methods
 
+**SingleFileBundle.IsBundle**: Checks whether an executable is a .NET single-file bundle (`dotnet publish
+-p:PublishSingleFile=true`).
+
+- *Parameters*: the stream of the executable, positioned at its start.
+- *Returns*: true when the stream holds the 32-byte signature of the bundle header and the 8 bytes before it are not 0.
+
+The host executable of every apphost and single-file host carries the signature, preceded by the offset of the bundle
+header; a host that was never bundled has the offset 0, and the bundler writes the position of the header there. The
+scan reads the stream once, front to back, in chunks that overlap by the length of the offset and the signature, and
+stops at the first signature. The files that are scanned are those that the content sniffer classifies as binary with
+the extension `.exe` or none (the apphost of a platform without extensions), so no library of a publish folder is read
+twice.
+
 **Run**: Generates the model.
 
 - *Parameters*: `SbomGenerationOptions options`, with `PayloadDirectory`, `SubjectName` and `SubjectVersion`.
@@ -47,7 +62,9 @@ The steps are:
 2. Enumerate the files in ordinal order. A link (a symbolic link or a junction) is neither followed nor listed and is
    reported as SBM3020, so a link cannot lead the generator outside the folder or into a loop. Hash each file with
    SHA-1, SHA-256 and SHA-512 and classify it from its first bytes, as the payload reader does. An empty folder is
-   SBM3008.
+   SBM3008. A binary with the extension `.exe`, or none, is also scanned for the marker of a single-file bundle
+   (*SingleFileBundle*, decision D45): the host executable carries a signature that is preceded by the offset of the
+   bundle header, which is non-zero once the file was bundled.
 3. Create the subject. With installer evidence the diagnostic is SBM3022 for `FallbackFolder` (a warning: the hashes
    are those of the payload files and not verified against the installed bytes) and SBM3023 for `PayloadFolder`
    (information: the payload that is bound into an installer); `InstalledBytes` adds none. Without a supplier the
@@ -61,15 +78,20 @@ The steps are:
    application entry, on those that no other library lists) and contains the first-party projects; each library depends
    on the libraries that it lists.
 6. Select and run the detectors (decision D41; see *DetectorSelection Design*): the default set of a folder is
-   `packages-config` when a file is named, the embedded SBOM detector with it, `input-sbom` when SBOMs are named, and
-   every plugin; a named detector that cannot apply is SBM3028. The packages that a list names become nodes of the graph
-   and unify with the components of a deps file by canonical package URL.
+   `project-assets` when an assets file is named (decision D45), `packages-config` when a file is named, the embedded
+   SBOM detector with either, `input-sbom` when SBOMs are named, and
+   every plugin; a named detector that cannot apply is SBM3028. The detectors run with the state that lets an assets
+   binding stand for the only target of its file. The packages that a graph or a list names become nodes and unify
+   with the components of a deps file by canonical package URL; the component of the node wins. A bundle that was found
+   in step 2 and no assets file is the information SBM3043. The packages that the deps files list as direct
+   dependencies of the application are the declared dependencies of the folder; without a deps file the direct
+   packages of the graph that are not development dependencies ship by declaration.
 7. Classify the nodes against the files and let the stage build: the components of the nodes, each file as contained
    by the node or deps component that contributes it (the paths that the deps file gives, relative to the folder of the
    deps file) else by the subject, the relationships, and the merge of the embedded SBOMs of the packages that a list
    names, and then the SBOMs that the caller names (decision D38; an unusable one, SBM3041, ends the run). The subject's
-   dependencies are complete when a source of them was read (a deps file, or a list) and every package of the list could
-   be read, and unknown otherwise.
+   dependencies are complete when a source of them was read (a deps file, an assets graph, or a list) and every package
+   of the list could be read, and unknown otherwise.
 8. Report each binary that no component contains and that is not an assembly of the folder's own projects (the subject,
    the application of a deps file, its project libraries and the assembly names that the caller passes, a custom
    `AssemblyName`) as SBM3016, the rule of decision D6. A static library in a folder is an ordinary file (decision D41).
@@ -84,7 +106,8 @@ The steps are:
 - Problems with the content of the folder are warnings or information in the model's diagnostics and do not stop the
   run: SBM3008 (empty folder), SBM3020 (a link that is skipped), SBM3019 (a `*.deps.json` file that cannot be read),
   SBM3016 (a binary that no component contains), SBM3017 (a component without a resolvable version), SBM3006 (no
-  supplier), SBM3010 (no license) and, for an installer, SBM3022 and SBM3023.
+  supplier), SBM3010 (no license), SBM3043 (a single-file bundle without an assets file) and, for an installer, SBM3022
+  and SBM3023. A missing assets file is the error SBM3001 and an assets binding without a unique target is SBM3002.
 - File system errors while the files are listed or hashed (`IOException`, `UnauthorizedAccessException`) are not
   handled here. They propagate to `SbomGenerator.Generate`, which reports them as SBM9001.
 - `DepsFile.Read` never throws, so a damaged deps file cannot stop the run.
@@ -92,9 +115,12 @@ The steps are:
 #### Dependencies
 
 - **DepsFile**: reads the `*.deps.json` files (see *DepsFile Design*).
-- **DependencyGraphStage**, **DetectorSelection** and the standard detectors **PackagesConfigDetector** and
+- **DependencyGraphStage**, **DetectorSelection** and the standard detectors **AssetsDetector**,
+  **PackagesConfigDetector** and
   **EmbeddedSbomDetector**: the shared stage and the detectors that apply to a folder (see *DependencyGraphStage Design*
   and *DetectorSelection Design*).
+- **SingleFileBundle**: a helper of this unit (`SingleFileBundle.cs`) that reads the marker of a single-file bundle
+  from a host executable (see *SingleFileBundle* below).
 - **ContentSniffer** and **ContentHashes**: classify each file from its first bytes and compute its SHA-1, SHA-256 and
   SHA-512 hashes (see *ContentSniffer Design* and *ContentHashes Design*).
 - **NuGetVersion**, **PackageUrl** and **PackageMetadataResolver**: normalize versions, build the purls and find the

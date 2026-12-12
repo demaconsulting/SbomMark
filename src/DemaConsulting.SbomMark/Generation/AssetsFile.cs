@@ -168,6 +168,25 @@ internal sealed class AssetsFile
     }
 
     /// <summary>
+    ///     Gets the normalized framework of the only target that the file has for a runtime identifier.
+    /// </summary>
+    /// <param name="runtimeIdentifier">The runtime identifier, or null for the targets without one.</param>
+    /// <returns>The short framework name, or null when the file has none or several such targets.</returns>
+    public string? SingleFramework(string? runtimeIdentifier)
+    {
+        var rid = runtimeIdentifier?.Trim() ?? string.Empty;
+        var frameworks = _targets.Keys
+            .Select(key => (Key: key, Slash: key.IndexOf('/')))
+            .Where(t => rid.Length == 0
+                ? t.Slash < 0
+                : t.Slash >= 0 && string.Equals(t.Key.Substring(t.Slash + 1), rid, StringComparison.OrdinalIgnoreCase))
+            .Select(t => NormalizeFramework(t.Slash < 0 ? t.Key : t.Key.Substring(0, t.Slash)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return frameworks.Count == 1 ? frameworks[0] : null;
+    }
+
+    /// <summary>
     ///     Gets the ids of the packages that the project references directly for a target framework.
     /// </summary>
     /// <param name="framework">The target framework.</param>

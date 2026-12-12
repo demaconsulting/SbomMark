@@ -16,8 +16,8 @@ package SbomMarkCore_FolderEngine {
         doc /* Builds the neutral model of a folder of files, such as a publish folder or the payload of an installer: hashes and classifies every file, takes the components from the deps files of the folder and from the detectors that apply to a folder, builds the model through the shared graph stage, and gives the document the identity of a folder. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.SbomMark/Generation/FolderEngine.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/FolderEngineTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs");
+            sourceFiles = ("src/DemaConsulting.SbomMark/Generation/FolderEngine.cs", "src/DemaConsulting.SbomMark/Generation/SingleFileBundle.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/FolderEngineTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderAssetsTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/SingleFileBundleTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/folder-engine.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/folder-engine.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/folder-engine.yaml");

@@ -224,8 +224,16 @@ throws makes SBM3026 naming it, and a warning of a plugin is the warning SBM3025
 `GenerationSubsystem_Detectors_UnknownFailingAndWarning_AreReported`.
 
 **GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028** and **GenerationSubsystem_Detectors_Folder_PluginRuns**: A
-folder SBOM that names a package detector warns SBM3028 and nothing else, and a plugin runs for a folder SBOM and is
-given its subject. These scenarios are tested by the tests of the same names.
+folder SBOM that names a package detector without evidence (the `nuspec` detector, or `project-assets` without an assets
+file) warns SBM3028 and nothing else, and a plugin runs for a folder SBOM and is
+given its subject. These scenarios are tested by the tests of the same names. The restore graph of a folder is verified
+by the tests of `FolderAssetsTests` (see *FolderEngine Verification* and *AssetsDetector Verification*).
+
+**SbomMarkCore_Generate_FolderWithAssets_RestoreGraphAndSingleFileInformation**: Through the public API only, a publish
+folder with an assets file gets the license of its package from the restore graph in the document and in both written
+formats; a folder that holds only a single-file host gets the information SBM3043 and no package without the file, and
+the package as a component with it. This scenario is tested by the test of the same name. The other scenarios of the
+restore graph of a folder are those of *FolderEngine Verification* and *AssetsDetector Verification*.
 
 **PackagesConfigDetector_FirmwarePackage_VersionlessLayout_FullSbom**,
 **PackagesConfigDetector_VersionedLayout_SameGraphAsVersionless** and

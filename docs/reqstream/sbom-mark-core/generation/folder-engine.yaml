@@ -78,3 +78,39 @@ sections:
                   - GenerationSubsystem_Detectors_Folder_PluginRuns
                   - PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages
                   - PackagesConfigDetector_SharedLibraryInPayload_DynamicWithPayloadBasis
+
+              - id: SbomMarkCore-FolderEngine-RestoreGraph
+                title: >-
+                  The FolderEngine class shall take the restore graph of a named assets file for a folder and an
+                  installer through the shared graph stage, so that its packages replace the components of the deps
+                  files with the same package URL and have the licenses, suppliers, scopes and dependencies of a
+                  package, treat the packages that the deps files list as direct dependencies of the application as the
+                  declared dependencies, let a direct package that is not a development dependency ship by declaration
+                  when the folder has no deps file, and give the dependencies of the subject as complete when the
+                  graph was read.
+                justification: |
+                  A deps file records no license, supplier or scope, and a single-file publish or the output of a native
+                  project has no deps file at all, so the restore graph is the evidence of what the folder was built
+                  with (decisions D33 and D45).
+                tests:
+                  - FolderAssets_Generate_PublishFolderWithAssets_AddsRestoreGraph
+                  - FolderAssets_Generate_SingleFilePublish_InformsAndListsPackagesWithAssets
+                  - FolderAssets_Generate_NativeProjectWithPackageReference_ListsNativePackages
+
+              - id: SbomMarkCore-FolderEngine-SingleFile
+                title: >-
+                  The FolderEngine class shall recognize the host executable of a single-file bundle (an executable
+                  with the extension .exe or none that carries the signature of the bundle header with a non-zero
+                  offset before it) and, when the folder has such a file and no assets file is named, report the
+                  information SBM3043 that names the executable, and shall report it for no host that was never
+                  bundled and for no library.
+                justification: |
+                  A single-file publish embeds its deps file in the executable, so the folder has no dependency manifest
+                  that is read; the information names the remedy instead of leaving a silently empty list of
+                  dependencies (decision D45).
+                tests:
+                  - SingleFileBundle_IsBundle_OffsetOfHeader_DecidesBundle
+                  - SingleFileBundle_IsBundle_NoOrPartialSignature_NotBundle
+                  - SingleFileBundle_IsBundle_SignatureAtChunkBorder_Found
+                  - FolderAssets_Generate_SingleFilePublish_InformsAndListsPackagesWithAssets
+                  - FolderAssets_Generate_NoBundle_NoInformation

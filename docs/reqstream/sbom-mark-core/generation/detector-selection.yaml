@@ -74,15 +74,19 @@ sections:
 
               - id: SbomMarkCore-DetectorSelection-NotApplicable
                 title: >-
-                  The DetectorSelection class shall ignore a named standard detector that cannot apply, the package
-                  detectors for a folder and packages-config without a file and the embedded SBOM detector for a folder
-                  without packages-config, with the warning SBM3028, and leave the error SBM3001 for a restore graph of
-                  a package that has no assets file to the engine.
+                  The DetectorSelection class shall ignore a named standard detector that cannot apply, the nuspec
+                  detector for a folder, the restore graph for a folder without an assets file, packages-config without
+                  a file and the embedded SBOM detector for a folder without packages-config or an assets file, with the
+                  warning SBM3028, run the restore graph of a folder or an installer by default when an assets file is
+                  named, and leave the error SBM3001 for a restore graph of a package that has no assets file to the
+                  engine.
                 justification: |
                   Naming a detector that has no evidence is a mistake that must be visible without stopping the run
-                  (decision D41).
+                  (decisions D41 and D45).
                 tests:
                   - DetectorSelection_Select_NamedDetectorThatCannotApply_IgnoredWithSbm3028
+                  - DetectorSelection_Select_FolderWithAssets_RunsRestoreGraph
+                  - FolderAssets_Generate_NamedDetector_RunsWithAssetsAndWarnsWithout
                   - GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028
                   - PackagesConfigDetector_NoFileNamed_DoesNotRunAndNamedIsIgnored
 

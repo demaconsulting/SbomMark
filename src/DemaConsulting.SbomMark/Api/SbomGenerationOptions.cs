@@ -63,7 +63,11 @@ namespace DemaConsulting.SbomMark;
 ///         Folder workflow. Set <see cref="PayloadDirectory"/>, <see cref="SubjectName"/> and
 ///         <see cref="SubjectVersion"/>; no assets file or package folders are needed. The components come from the
 ///         <c>*.deps.json</c> files in the folder, and from the <see cref="PackagesConfigs"/> files when some are named
-///         (an installer is described the same way).
+///         (an installer is described the same way). Bind the <c>project.assets.json</c> of the project that the folder
+///         was published from with <see cref="Assets"/> to add its restore graph: the licenses, suppliers and hashes of
+///         the packages, the scopes and the dependencies between them. A binding needs no target framework when the
+///         file has one target (for the runtime identifier of the binding); a publish that has no deps file (a
+///         single-file bundle) needs the assets file to list its dependencies at all (SBM3043).
 ///     </para>
 ///     <para>
 ///         Reproducible output. A generated SBOM is a function of its inputs and its timestamp. Set
@@ -84,7 +88,8 @@ public sealed class SbomGenerationOptions
     /// <summary>
     ///     Gets the path of a folder of files (a publish folder, for example) to describe instead of a package, or null.
     ///     The components come from the <c>*.deps.json</c> files in the folder; <see cref="SubjectName"/> and
-    ///     <see cref="SubjectVersion"/> are required, and <see cref="PackagePath"/> and <see cref="Assets"/> are not used.
+    ///     <see cref="SubjectVersion"/> are required, and <see cref="PackagePath"/> is not used; <see cref="Assets"/> adds
+    ///     the restore graph of the project that the folder was published from.
     /// </summary>
     public string? PayloadDirectory { get; init; }
 
@@ -162,8 +167,11 @@ public sealed class SbomGenerationOptions
     /// <summary>
     ///     Gets the assets files with their target framework bindings. The dependency graph of the SBOM is the union of
     ///     the bound targets. Without one the restore graph is skipped (SBM3034) and the nuspec of the package gives the
-    ///     dependencies; naming the restore graph in <see cref="Detectors"/> without one is the error SBM3001. See the remarks of the class for how
-    ///     to obtain the file.
+    ///     dependencies; naming the restore graph in <see cref="Detectors"/> without one is the error SBM3001 for a
+    ///     package. A folder or an installer (<see cref="PayloadDirectory"/>) takes the restore graph of the file in
+    ///     addition to its <c>*.deps.json</c> files, and a binding without target frameworks stands for the only target of
+    ///     the file that has the runtime identifier of the binding (several targets are the error SBM3002). See the remarks
+    ///     of the class for how to obtain the file.
     /// </summary>
     public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
 
@@ -233,8 +241,9 @@ public sealed class SbomGenerationOptions
     ///     <see cref="DetectorPlugins"/>: the restore graph when an assets file is bound, the <c>packages-config</c>
     ///     detector when a file is named, else for a package the <c>nuspec</c> detector, and for a dependency that carries an SBOM, its merge. A list names exactly the detectors that run: leave <c>project-assets</c> out and the restore graph is
     ///     not read (no assets file is then required); leave <c>embedded-sbom</c> out and no SBOM of a dependency is
-    ///     merged. A name that no detector has is the error SBM3024. A named detector that cannot apply (a package
-    ///     detector for a folder, or <c>packages-config</c> without a file) is ignored with the warning SBM3028.
+    ///     merged. A name that no detector has is the error SBM3024. A named detector that cannot apply (<c>nuspec</c> for
+    ///     a folder, <c>project-assets</c> for a folder without an assets file, or <c>packages-config</c> without a file)
+    ///     is ignored with the warning SBM3028.
     /// </summary>
     public IReadOnlyList<string> Detectors { get; init; } = [];
 

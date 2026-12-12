@@ -11,7 +11,7 @@ package SbomMarkCore_AssetsDetector {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/AssetsDetector.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationSubsystemTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderAssetsTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/assets-detector.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/assets-detector.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/assets-detector.yaml");

@@ -89,6 +89,12 @@ internal sealed class DetectionState(
     public string SubjectPurl { get; } = subjectPurl;
 
     /// <summary>
+    ///     Gets whether an assets file may be bound without a target framework: a folder or an installer has no
+    ///     package whose frameworks name the binding, so the only target of the file is used (decision D45).
+    /// </summary>
+    public bool InferTargetFramework { get; init; }
+
+    /// <summary>
     ///     Gets or sets the first assets file that was read, for the project name of the subject.
     /// </summary>
     public AssetsFile? FirstAssets { get; set; }

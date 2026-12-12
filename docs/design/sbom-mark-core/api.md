@@ -353,8 +353,9 @@ The generation codes (3xxx):
 - **SBM3026** (error) *(PR 12)*: a detector plugin threw an exception [D31].
 - **SBM3027** (info) *(PR 12)*: a detector reported a value that differs from the one that the SBOM keeps for the same
   component [D31].
-- **SBM3028** (warning) *(PR 12, narrowed in PR 14b)*: a detector that the selection names cannot apply (a package
-  detector for a folder, `packages-config` without a file) and was ignored [D31, D41].
+- **SBM3028** (warning) *(PR 12, narrowed in PR 14b and PR 15)*: a detector that the selection names cannot apply (the
+  `nuspec` detector for a folder, `project-assets` for a folder without an assets file, `packages-config` without a
+  file) and was ignored [D31, D41, D45].
 - **SBM3029** (warning) *(PR 13)*: an SBOM in the `_manifest/` folder of a dependency package is not valid JSON or not a
   supported SBOM, is not of the format that its path says, or is larger than the limit, and was not merged [D32].
 - **SBM3030** (warning) *(PR 13)*: an SBOM of a dependency package does not describe that package (no root, several
@@ -388,6 +389,10 @@ The generation codes (3xxx):
   found in an input SBOM, and SBM3027 a value that differs from the one that the SBOM keeps.
 - **SBM3042** (info) *(PR 14c)*: an input SBOM was merged: its file, root and role, the components that it added and the
   build-only components that it left out [D38, D43].
+- **SBM3043** (info) *(PR 15)*: a folder or an installer holds a single-file bundle (an executable with the marker of
+  a .NET single-file host and a non-zero offset of the bundle header) and no assets file was named. The bundle keeps its
+  deps file inside the executable, so no dependency manifest is read; the message names the executables, and the remedy
+  is the `project.assets.json` of the project [D45].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

@@ -270,7 +270,8 @@ public sealed class SbomDiagnostic
     ///         from the standard detector or from the earlier detector; the message names both values.
     ///         </description></item>
     ///         <item><description><c>SBM3028</c> (warning): a detector that the selection names cannot apply and was
-    ///         ignored: <c>project-assets</c> and <c>nuspec</c> need a package, and <c>packages-config</c> needs a
+    ///         ignored: <c>nuspec</c> needs a package, <c>project-assets</c> needs a package or an assets file that the
+    ///         options name (a folder or an installer without one), and <c>packages-config</c> needs a
     ///         <c>packages.config</c> file that the options name.</description></item>
     ///         <item><description><c>SBM3029</c> (warning): an SBOM in the <c>_manifest/</c> folder of a dependency
     ///         package could not be read (it is not valid JSON, not a supported SBOM, not of the format that its path
@@ -314,6 +315,11 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3042</c> (info): an input SBOM was merged; the message names the file, its root,
     ///         its role, the number of components that it added and the number of build-only components that it left
     ///         out.</description></item>
+    ///         <item><description><c>SBM3043</c> (info): a folder or an installer holds a single-file bundle (a
+    ///         <c>dotnet publish -p:PublishSingleFile=true</c> executable) and no assets file was named. The bundle keeps
+    ///         its <c>*.deps.json</c> inside the executable, so the folder has no dependency manifest that is read; the
+    ///         message names the executables, and the remedy is the <c>project.assets.json</c> of the project
+    ///         (<see cref="SbomGenerationOptions.Assets"/>).</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

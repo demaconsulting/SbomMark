@@ -5,7 +5,9 @@
 `FolderEngine`, reached through `SbomGenerator.Generate` with `PayloadDirectory` set, is verified with unit tests in
 `Generation/FolderEngineTests.cs`. The helper `FolderFixture` writes a small publish folder to a temporary folder: the
 assemblies of an application, a project reference and two packages, a resource, a native library, a file that nothing
-claims and the deps file that describes them. The tests inspect the generated model. Nothing is mocked.
+claims and the deps file that describes them. The tests inspect the generated model. Nothing is mocked. The restore
+graph and the single-file bundle (decision D45) are verified in `Generation/FolderAssetsTests.cs` and
+`Generation/SingleFileBundleTests.cs` with synthetic fixtures that have invented names.
 
 #### Test Environment
 
@@ -27,6 +29,9 @@ developer mode); it is not linked to a requirement.
 - Bad inputs are rejected with their codes, and the warnings of decision D6 and D22 appear.
 - With installer evidence, the document has the identity of an MSI and a creation context that names the evidence: the
   installed bytes, the payload that is bound into the installer, or fallback evidence, which is SBM3022.
+- With an assets file the packages of the graph are components with their licenses and scopes, without a duplicate of
+  a package of the deps file; a folder without a deps file lists the direct packages that are not development
+  dependencies as runtime dependencies; a host of a single-file bundle without an assets file is SBM3043.
 
 #### Test Scenarios
 
@@ -93,8 +98,29 @@ scenario is tested by `FolderEngine_Generate_FallbackFolder_LabelsFallbackEviden
 where links cannot be created.
 
 **GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028** and **GenerationSubsystem_Detectors_Folder_PluginRuns**: A
-folder that names a package detector (`project-assets`, `nuspec`) gets the warning SBM3028 and nothing else; a plugin
+folder that names a package detector (`project-assets` without an assets file, `nuspec`) gets the warning SBM3028 and
+nothing else; a plugin
 detector runs for a folder and is given the subject. These scenarios are tested by the tests of the same names.
+
+**FolderAssets_Generate_PublishFolderWithAssets_AddsRestoreGraph**,
+**FolderAssets_Generate_SingleFilePublish_InformsAndListsPackagesWithAssets** and
+**FolderAssets_Generate_NativeProjectWithPackageReference_ListsNativePackages**: The restore graph of a named assets
+file is read for a folder (decision D45). The synthetic fixtures are a framework-dependent publish folder with its deps
+file and assets file, a single-file publish shape (a host with the bundle marker and no deps file) whose packages are
+listed as runtime dependencies of the subject with their licenses, a development dependency that is build-time and can
+be left out, and the output of a native project (an executable and symbols, no deps file) whose assets file has only the
+target `native,Version=v0.0` and whose packages get the linkage of their content. These scenarios are tested by the
+tests of the same names.
+
+**SingleFileBundle_IsBundle_OffsetOfHeader_DecidesBundle**,
+**SingleFileBundle_IsBundle_NoOrPartialSignature_NotBundle**, **SingleFileBundle_IsBundle_SignatureAtChunkBorder_Found**
+and **FolderAssets_Generate_NoBundle_NoInformation**: The host of a bundle has a non-zero offset before the signature
+and an apphost that was never bundled has 0; a file without the signature, one that ends inside it and an empty file are
+not bundles; the signature is found wherever it falls against the borders of the chunks that the scan reads; a host
+without the offset and a library with the marker give no SBM3043. These scenarios are tested by the tests of the same
+names. The shape of the marker was checked against the output of `dotnet publish -p:PublishSingleFile=true` and of a
+plain publish on the development machine: the single-file publish leaves only the executable and its symbols (no deps
+file, no runtime configuration), and the offset is non-zero only in the bundle.
 
 **PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages**: The output folder of a native build, and the same
 folder as the payload of an installer, are described from a named `packages.config`: the subject is a generic firmware

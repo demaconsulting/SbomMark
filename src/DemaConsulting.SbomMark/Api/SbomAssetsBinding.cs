@@ -26,7 +26,8 @@ namespace DemaConsulting.SbomMark;
 /// </summary>
 /// <remarks>
 ///     The graph must come from explicitly bound inputs, so that a stale or unrelated assets file cannot produce a
-///     confident but wrong graph. A binding without target frameworks is an error (SBM3002).
+///     confident but wrong graph. A binding without target frameworks is an error (SBM3002) for a package; for a folder
+///     or an installer it stands for the only target of the file that has the runtime identifier of the binding.
 ///     The file is the <c>project.assets.json</c> that NuGet restore writes (by default in the <c>obj</c> folder of
 ///     the project that was built into the package); the dependency components of the SBOM are the entries of its
 ///     <c>targets</c> section for each bound target framework (and runtime identifier, when given). A framework

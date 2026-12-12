@@ -41,12 +41,28 @@ internal sealed class AssetsDetector : IDetector
         var subjectId = state.SubjectId;
         var trusted = PackageFolderTrust.TrustedFolders(options.PackageFolders);
         var reportedFolders = new HashSet<string>(PackageFolderTrust.PathComparer);
-        foreach (var binding in options.Assets.Where(b => b.TargetFrameworks.Count > 0))
+        foreach (var binding in options.Assets.Where(b => b.TargetFrameworks.Count > 0 || state.InferTargetFramework))
         {
             var file = AssetsFile.Read(binding.Path, diagnostics);
             if (file == null)
             {
                 continue;
+            }
+
+            // A folder or an installer has no package whose frameworks name the binding (decision D45): a file with
+            // one target needs none, so that the property of a WiX project is just the file
+            var frameworks = binding.TargetFrameworks;
+            if (frameworks.Count == 0)
+            {
+                var single = file.SingleFramework(binding.RuntimeIdentifier);
+                if (single == null)
+                {
+                    diagnostics.Add("SBM3002", binding.Path + " (no target framework is named and the file does not have exactly one" +
+                                               (string.IsNullOrEmpty(binding.RuntimeIdentifier) ? string.Empty : " for " + binding.RuntimeIdentifier) + ")");
+                    continue;
+                }
+
+                frameworks = [single];
             }
 
             state.FirstAssets ??= file;
@@ -63,7 +79,7 @@ internal sealed class AssetsDetector : IDetector
                 reportedFolders,
                 diagnostics);
 
-            foreach (var framework in binding.TargetFrameworks)
+            foreach (var framework in frameworks)
             {
                 var target = file.FindTarget(framework, binding.RuntimeIdentifier);
                 if (target == null)
