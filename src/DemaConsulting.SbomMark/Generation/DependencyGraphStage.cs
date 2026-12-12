@@ -72,6 +72,12 @@ internal sealed class DependencyGraphStage(
     private PayloadContent _payload = new();
 
     /// <summary>
+    ///     The projects that are published in the same release, by id, each with the version that its entry names, or
+    ///     null when the entry names none.
+    /// </summary>
+    private Dictionary<string, string?> _published = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     ///     The subject component.
     /// </summary>
     private Component _subject = new();
@@ -89,11 +95,12 @@ internal sealed class DependencyGraphStage(
     public void Classify(PayloadContent payload, ISet<string> declaredIds)
     {
         _payload = payload;
+        _published = ParsePublishedProjects(options.PublishedProjects, diagnostics);
         DependencyClassifier.Classify(
             nodes,
             payload,
             declaredIds,
-            new HashSet<string>(options.PublishedProjects, StringComparer.OrdinalIgnoreCase),
+            new HashSet<string>(_published.Keys, StringComparer.OrdinalIgnoreCase),
             options.IncludeBuildDependencies,
             diagnostics,
             options.AllDecorations.Count == 0
@@ -342,7 +349,7 @@ internal sealed class DependencyGraphStage(
     private Component CreateProjectComponent(DependencyNode node)
     {
         var internalProject = node.Role == ProjectRole.BundledInternal;
-        var version = internalProject ? _subject.Version : ResolvedProjectVersion(node.Version);
+        var version = internalProject ? _subject.Version : PublishedProjectVersion(node);
         var component = new Component
         {
             Name = node.Id,
@@ -368,9 +375,64 @@ internal sealed class DependencyGraphStage(
             component.Key = purl.Key;
             component.Purl = purl.ToString();
             component.Version = version == null ? null : NuGetVersion.Normalize(version);
+
+            // A published project is a package of this release: it is described like one
+            if (component.Version != null)
+            {
+                component.FileName = PackageMetadataResolver.PackageFileName(node.Id, component.Version);
+                component.Classification.Executable = false;
+                component.Classification.Archive = true;
+                component.Classification.Structured = true;
+            }
         }
 
         return component;
+    }
+
+    /// <summary>
+    ///     Gets the version of a published or packable project (decision D28): the version that an entry of
+    ///     <see cref="SbomGenerationOptions.PublishedProjects"/> names, else the version of the restore data unless it is
+    ///     the <c>0.0.0</c> that an unset project version has, else, for a project that is published in the same
+    ///     release, the version of the subject, because the projects of a release are built with one version and
+    ///     a restore that ran before that version was set recorded the default.
+    /// </summary>
+    /// <param name="node">The project node.</param>
+    /// <returns>The version, or null when it cannot be resolved.</returns>
+    private string? PublishedProjectVersion(DependencyNode node)
+    {
+        var listed = _published.TryGetValue(node.Id, out var named);
+        if (named != null)
+        {
+            return named;
+        }
+
+        return ResolvedProjectVersion(node.Version) ?? (listed ? _subject.Version : null);
+    }
+
+    /// <summary>
+    ///     Splits the entries of <see cref="SbomGenerationOptions.PublishedProjects"/> into ids and optional versions.
+    /// </summary>
+    /// <param name="entries">The entries, each <c>id</c> or <c>id=version</c>.</param>
+    /// <param name="diagnostics">Receives SBM3044 for an entry with no id or with a version that is not a package version.</param>
+    /// <returns>The version by id, null when the entry names none.</returns>
+    internal static Dictionary<string, string?> ParsePublishedProjects(IEnumerable<string> entries, DiagnosticList diagnostics)
+    {
+        var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in entries.Select(e => e.Trim()).Where(e => e.Length > 0))
+        {
+            var split = entry.IndexOf('=');
+            var id = (split < 0 ? entry : entry.Substring(0, split)).Trim();
+            var version = split < 0 ? null : entry.Substring(split + 1).Trim();
+            if (id.Length == 0 || (version != null && !NuGetVersion.TryParse(version, out _)))
+            {
+                diagnostics.Add("SBM3044", entry);
+                continue;
+            }
+
+            result[id] = version;
+        }
+
+        return result;
     }
 
     /// <summary>

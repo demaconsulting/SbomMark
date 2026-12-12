@@ -94,6 +94,9 @@ The other OTS items listed in Scope above are OTS tools that never ship; they ar
 ## Folder Layout
 
 - **src/** - source files and projects
+  - **Directory.Build.props** and **Directory.Build.targets** - the self-hosting of the three projects below: they
+    import the props and targets of the MSBuild extension from its source folder, so that the packages embed their own
+    SBOMs with the build of this working tree (decision D47); the test projects are outside this folder
   - **DemaConsulting.SbomMark/** - core library source, with the `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
     declarations of its public API; one folder per subsystem; `NamespaceDoc.cs` documents the one public namespace for
     the packaged API reference

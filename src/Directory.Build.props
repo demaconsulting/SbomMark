@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    Self-hosting: the three packable projects of SbomMark embed their own SBOMs with SbomMark itself, using the code
+    of this working tree instead of a released package (no Microsoft.Sbom.Targets, no DemaConsulting.SbomMark.MSBuild
+    package reference). This file imports the properties of the MSBuild extension from its source folder; the matching
+    Directory.Build.targets imports the targets and points them at the build outputs. The test projects live outside
+    this folder, so the package tests keep consuming the packed extension from test/packages.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\buildCommon\DemaConsulting.SbomMark.MSBuild.props" />
+</Project>

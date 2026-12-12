@@ -58,6 +58,22 @@ a multi-targeting project is handled once, in the outer build where pack runs. `
   and `RuntimeIdentifier` metadata (`@(SbomMarkAssetsFile)`) can do it.
 - **Coexistence with `Microsoft.Sbom.Targets`**: SbomMark runs after `Pack` and keeps its `_manifest/spdx_2.2/`
   entries; when the project also references `Microsoft.Sbom.Targets` and `GenerateSBOM` is `true`, SBM5002 warns.
+- **Self-hosting** (decision D47): the three packages of this repository embed their own SBOMs with this hook, built
+  from the working tree. `src/Directory.Build.props` and `src/Directory.Build.targets` import the shared files of
+  `buildCommon/` from the source tree, set `SbomMarkTaskAssembly` and `SbomMarkToolPath` to the `bin` outputs of the
+  MSBuild project and of the tool project and set `SbomMarkTaskHost` to `true`. The target `_SbomMarkSelfHostBuild`
+  (`BeforeTargets="_SbomMarkPrepare"`) builds the tool (`net10.0`) and the MSBuild project with their `Build` target,
+  never `Pack`, before the hook reads them, so the core library, which the tool references, needs no project
+  reference to the tool and no pack waits for another pack; with `NoBuild` it is skipped, and `_SbomMarkSelfHostCheck`
+  gives an error when an output is missing. The package tests are outside `src/` and consume the packed extension.
+- **Task host** (decision D47): with `SbomMarkTaskHost` set to `true` the two `UsingTask` elements use
+  `TaskFactory="TaskHostFactory"`, so the tasks run in a process that ends with the build and a reused MSBuild node
+  never holds the task assembly. The default is `false`: a consumer loads the assembly from the NuGet cache.
+- **Bundled projects**: a package that ships the output of another project passes the restore data of that project as
+  an `@(SbomMarkAssetsFile)` item with `Bundled="true"` (decision D47); the task passes the full path of every file
+  item, so a relative `Include` is resolved against the project. The MSBuild package of this repository does
+  this for the tool, whose restore data is `..\DemaConsulting.SbomMark.Tool\obj\project.assets.json` bound to `net10.0`,
+  and lists the tool and the core library in `SbomMarkPublishedProjects`. The tool package lists the core library.
 - **Signing order**: embed before any signing. A package that already has a signature is refused (SBM5007), so a build
   that signs inside `Pack` would have to sign in a later target; the user guide documents the order.
 
@@ -264,7 +280,14 @@ the nuspec of the consumer.
   no standard detector has fails the pack with SBM3024. The extension loads no third-party detector (decision D31, PR
   12).
 - `SbomMarkPublishedProjects`: the package ids of the projects that are published in the same release, separated by
-  semicolons (decision D28); a bundled project with one of these ids keeps its package identity.
+  semicolons (decision D28); a bundled project with one of these ids keeps its package identity, with the version of
+  the package, or with the version of an entry of the form `id=version` (decision D47).
+- `SbomMarkTaskAssembly` and `SbomMarkToolPath`: the task assembly and the tool assembly
+  (`DemaConsulting.SbomMark.Tool.dll`) that the hook runs. The defaults are the files that the package carries
+  (`tasks/netstandard2.0` and `tools/net10.0`); SbomMark's own build sets them to its build outputs (decision D47). Set
+  them before the shared targets are imported.
+- `SbomMarkTaskHost`: `false`; `true` runs the two tasks in a task host process (`TaskFactory="TaskHostFactory"`), so
+  that a reused MSBuild node does not keep the task assembly locked (decision D47).
 - Not properties of the project, but passed to the tool by the targets: `NuGetPackageFolders` and `NuGetPackageRoot`
   (the package folders of the NuGet configuration, the only roots that the tool reads package files from) and
   `AssemblyName` (the name of the project's own binary). `SbomMarkTrustAssetsPackageFolders` (default `false`) trusts
@@ -291,7 +314,8 @@ the nuspec of the consumer.
 - `SbomMarkConcludeFromDeclared`: `false` (decision D23).
 - `SbomMarkSidecarDirectory`: none; byte copies of the embedded SBOMs without the package hash (decision D19).
 - `@(SbomMarkAssetsFile)`: extra assets files; each must carry `TargetFramework` metadata, and optionally
-  `RuntimeIdentifier` (decision D20). The `project.assets.json` of the project is bound to `$(TargetFrameworks)` or
+  `RuntimeIdentifier` (decision D20) and `Bundled="true"` for the restore data of a project whose output the package
+  bundles (decision D47). The `project.assets.json` of the project is bound to `$(TargetFrameworks)` or
   `$(TargetFramework)` without a declaration.
 
 - `SbomMarkConformance`: `bsi-tr-03183-2`; the conformance profiles that are evaluated on the generated SBOM,

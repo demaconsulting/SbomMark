@@ -441,18 +441,28 @@ internal static class DependencyClassifier
         var byLeaf = payload.Entries
             .GroupBy(e => LeafOf(e.Path), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        var byPath = new Dictionary<string, PayloadEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in payload.Entries)
+        {
+            byPath.TryAdd(entry.Path, entry);
+        }
         var claimed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var node in nodes.Values)
         {
             if (node.IsProject)
             {
-                // A project's assemblies are payload binaries with the same file name
+                // A project's assemblies are payload binaries with the same file name, and the files that describe them
+                // sit next to them: the dependency manifest, the runtime configuration and the documentation file
                 foreach (var name in node.AssemblyNames.Where(byLeaf.ContainsKey))
                 {
-                    foreach (var entry in byLeaf[name].Where(e => e.Content.IsBinary && claimed.Add(e.Path)))
+                    foreach (var path in byLeaf[name].Where(e => e.Content.IsBinary && claimed.Add(e.Path)).Select(e => e.Path).ToList())
                     {
-                        node.Files.Add(entry.Path);
+                        node.Files.Add(path);
+                        node.Files.AddRange(SiblingDescriptions(path)
+                            .Where(byPath.ContainsKey)
+                            .Select(sibling => byPath[sibling].Path)
+                            .Where(sibling => claimed.Add(sibling)));
                     }
                 }
 
@@ -473,7 +483,7 @@ internal static class DependencyClassifier
 
                 var hash = Sha256OfFile(node.Metadata.Folder, file, access);
                 foreach (var entry in candidates.Where(e => hash != null && hash == e.Hashes[HashAlgorithmId.Sha256] &&
-                                                            claimed.Add(e.Path)))
+                                                            !IsRootDocument(e) && claimed.Add(e.Path)))
                 {
                     node.Files.Add(entry.Path);
                     node.MatchedFiles.Add(file);
@@ -481,6 +491,34 @@ internal static class DependencyClassifier
             }
         }
     }
+
+    /// <summary>
+    ///     Gets the paths of the files that describe a project's assembly and sit next to it: the dependency manifest
+    ///     (<c>.deps.json</c>), the runtime configuration (<c>.runtimeconfig.json</c>) and the documentation file
+    ///     (<c>.xml</c>), named after the assembly.
+    /// </summary>
+    /// <param name="assemblyPath">The payload path of the assembly or its apphost.</param>
+    /// <returns>The candidate paths, which may not exist in the payload.</returns>
+    private static IEnumerable<string> SiblingDescriptions(string assemblyPath)
+    {
+        var leaf = LeafOf(assemblyPath);
+        var stem = HasExtension(leaf, ".dll", ".exe") ? leaf.Substring(0, leaf.LastIndexOf('.')) : leaf;
+        var folder = assemblyPath.Substring(0, assemblyPath.Length - leaf.Length);
+        foreach (var suffix in new[] { ".deps.json", ".runtimeconfig.json", ".xml" })
+        {
+            yield return folder + stem + suffix;
+        }
+    }
+
+    /// <summary>
+    ///     Checks whether a payload entry is a file at the root of the payload that is not a binary: the icon, readme or
+    ///     notices of the subject, which can be byte-identical to a file of a dependency (two packages of one vendor
+    ///     share their icon) without being part of it.
+    /// </summary>
+    /// <param name="entry">The payload entry.</param>
+    /// <returns>True for a non-binary file without a folder.</returns>
+    private static bool IsRootDocument(PayloadEntry entry) =>
+        !entry.Content.IsBinary && entry.Path.IndexOfAny(['/', '\\']) < 0;
 
     /// <summary>
     ///     Checks whether a build-only package is a build tool or analyzer rather than a development-only library.

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Published library with a third-party dependency; the tool bundles it, and the task package that bundles the tool
+       must record it under its real package identity (decision D28) -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sample.BundledLib</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+</Project>

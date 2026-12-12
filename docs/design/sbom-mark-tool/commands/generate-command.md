@@ -16,16 +16,17 @@ MSBuild extension runs this command out of process.
 The command is stateless: a static class with no fields. Its input is the `Context`:
 
 - `--nupkg <file>`, `--folder <dir>` or `--msi <file>` (exactly one is required),
-  `--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>]` (repeatable and optional with `--nupkg`, see below), `--kind`,
-  `--supplier`, `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>`
+  `--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>][;bundled]` (repeatable and optional with `--nupkg`, see below;
+  `bundled` marks the restore data of a project whose output the package bundles, decision D47), `--kind`, `--supplier`,
+  `--author`, `--author-url`, `--author-email`, `--manufacturer-url`, `--published-project <id>[=<version>]`
   (repeatable), `--detector <name>` (repeatable; PR 12), `--package-folder <dir>` (repeatable),
   `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable), `--timestamp`, `--deterministic-timestamp`,
   `--namespace-base` (values passed to `SbomGenerationOptions` unchanged); with `--folder` the options `--subject-name`
-  and `--subject-version` (both required) name the subject, and the options that describe a package
-  (`--expected-name`, `--expected-version`, `--embed` and `--embed-notices`) are rejected, as are
-  the two subject options with `--nupkg`, because an option that does not apply must not be ignored silently. The
-  options of the restore graph, `--assets`, `--package-folder`, `--published-project` and
-  `--trust-assets-package-folders`, are evidence and apply to a folder and an installer too (decision D45);
+  and `--subject-version` (both required) name the subject, and the options that describe a package (`--expected-name`,
+  `--expected-version`, `--embed` and `--embed-notices`) are rejected, as are the two subject options with `--nupkg`,
+  because an option that does not apply must not be ignored silently. The options of the restore graph, `--assets`,
+  `--package-folder`, `--published-project` and `--trust-assets-package-folders`, are evidence and apply to a folder and
+  an installer too (decision D45);
 - with `--msi <file>` (PR 10), the same subject options are required and the package options are rejected, and
   `--fallback-folder <dir>` names the payload folder that stands in for the administrative image when none can be made;
   `--folder <dir>` with the flag `--msi-payload` describes the payload that is bound into an installer that is not built

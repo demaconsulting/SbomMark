@@ -23,6 +23,11 @@ decision D28) and `OwnPackageNoticesTests` (the notices of the package itself), 
 - `ToolShaped`: three projects of one release with the same version: `Sample.Core`, an internal library that is never
   published; `Sample.Lib`, a published library with third-party dependencies (Newtonsoft.Json and
   Microsoft.Extensions.Logging, which brings further packages); and `Sample.Tool`, a tool that bundles both.
+- `BundledTool`: a repository shaped like SbomMark itself (decision D47): `Sample.BundledLib`, a published library with
+  Newtonsoft.Json; `Sample.BundledTool`, a tool that references it and Microsoft.Extensions.Logging.Abstractions; and
+  `Sample.BundlingTask`, a `netstandard2.0` package that publishes the tool into `tools/net10.0` with a project
+  reference that only orders the build, and binds the restore data of the tool as the bundled evidence. The tests
+  restore first and give the version `2.0.0` to the pack, so the restore data of every project says `0.0.0`.
 - `PackagesConfig`: a stub with the shape of a Visual C++ project (the properties that a vcxproj defines, the import of
   the props and targets of the extension from `packages/{id}.{version}/build`, and a `Build` target that copies prebuilt
   files), built with `dotnet msbuild` by `PackagesConfigTests`. The test writes the `packages` folder (the extracted
@@ -236,6 +241,37 @@ its own SBOM and in the tool SBOM, and so are those of Newtonsoft.Json. This sce
 
 **SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack**: The tool package has the tool settings and the tool assembly
 that the SDK packs. This scenario is tested by `SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack`.
+
+**SbomMarkMsbuild_Pack_BundledToolWithEvidence_ToolLibraryAndPackagesAreComponents**: The SBOM of `Sample.BundlingTask`
+has `Sample.BundledTool` under `pkg:nuget/Sample.BundledTool@2.0.0` and `Sample.BundledLib` under
+`pkg:nuget/Sample.BundledLib@2.0.0` (the version of the pack, although the restore said `0.0.0`), each with its binary
+under `tools/net10.0`; Newtonsoft.Json under its purl with the MIT license and its binary;
+Microsoft.Extensions.Logging.Abstractions with its binary; no file of `tools/` stays with the subject; and the output
+has no SBM3016. This scenario is tested by
+`SbomMarkMsbuild_Pack_BundledToolWithEvidence_ToolLibraryAndPackagesAreComponents`.
+
+**SbomMarkMsbuild_Pack_BundledToolWithEvidence_RelationshipsFollowTheRestoreGraph**: The tool depends on the library and
+on Microsoft.Extensions.Logging.Abstractions, and the library on Newtonsoft.Json. This scenario is tested by
+`SbomMarkMsbuild_Pack_BundledToolWithEvidence_RelationshipsFollowTheRestoreGraph`.
+
+**SbomMarkMsbuild_Pack_BundledToolFromOtherWorkingDirectory_FindsRelativeAssetsFile**: With the process started in the
+parent folder of the project and the project path relative to it, the relative `Include` of the bundled assets item is
+found (the task passes full paths), the tool is a component and the output has no SBM3001. This scenario is tested by
+`SbomMarkMsbuild_Pack_BundledToolFromOtherWorkingDirectory_FindsRelativeAssetsFile`.
+
+**SbomMarkMsbuild_Pack_BundledToolWithoutEvidence_ReportsUnattributedBinaries**: Without the bundled assets file the
+pack reports SBM3016 and the SBOM has no Newtonsoft.Json component, which is what the evidence is for. This scenario is
+tested by `SbomMarkMsbuild_Pack_BundledToolWithoutEvidence_ReportsUnattributedBinaries`.
+
+**SbomMarkMsbuild_Pack_TaskHost_SbomsAreTheSameAsInProcess**: A pack with `SbomMarkTaskHost=true` succeeds and gives the
+bundled tool and Newtonsoft.Json their purls, so the extra assets item and its metadata reach the task in the task host
+process. This scenario is tested by `SbomMarkMsbuild_Pack_TaskHost_SbomsAreTheSameAsInProcess`.
+
+**SbomMarkMsbuild_Package_Layout (self-hosting)**: The package layout check (FileAssert, after the three packages were
+packed with the self-hosted hook) requires the CycloneDX and the SPDX manifest in each package. The build also runs
+`sbommark verify`, `sbommark check --profile ntia-2021` and `sbommark check --profile bsi-tr-03183-2 --fail-on error` on
+each package with the tool of the same build. This scenario is tested by `SbomMarkMsbuild_Package_Layout`,
+`SbomMarkCore_Package_Layout` and `SbomMarkTool_Package_Layout`.
 
 **SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNamedFormat**: `SbomMarkFormats=SPDX` embeds only the SPDX SBOM.
 This scenario is tested by `SbomMarkMsbuild_Pack_FormatsProperty_EmbedsOnlyTheNamedFormat`.

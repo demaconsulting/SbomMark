@@ -569,11 +569,11 @@ internal static class GenerateCommand
         };
 
     /// <summary>
-    ///     Parses an <c>--assets</c> value: <c>path[;tfm=a[,b]][;rid=r]</c>.
+    ///     Parses an <c>--assets</c> value: <c>path[;tfm=a[,b]][;rid=r][;bundled]</c>.
     /// </summary>
     /// <param name="spec">The value.</param>
     /// <returns>The binding; a spec without <c>tfm=</c> has no target frameworks, which the generator reports for a package and infers for a folder.</returns>
-    /// <exception cref="ArgumentException">Thrown when the path is empty or a part is not <c>tfm=</c> or <c>rid=</c>.</exception>
+    /// <exception cref="ArgumentException">Thrown when the path is empty or a part is not <c>tfm=</c>, <c>rid=</c> or <c>bundled</c>.</exception>
     private static SbomAssetsBinding ParseAssets(string spec)
     {
         var parts = spec.Split(';');
@@ -585,6 +585,7 @@ internal static class GenerateCommand
 
         var frameworks = new List<string>();
         string? runtimeIdentifier = null;
+        var bundled = false;
         foreach (var part in parts.Skip(1).Select(p => p.Trim()).Where(p => p.Length > 0))
         {
             if (part.StartsWith("tfm=", StringComparison.OrdinalIgnoreCase))
@@ -595,9 +596,13 @@ internal static class GenerateCommand
             {
                 runtimeIdentifier = part[4..].Trim();
             }
+            else if (part.Equals("bundled", StringComparison.OrdinalIgnoreCase))
+            {
+                bundled = true;
+            }
             else
             {
-                throw new ArgumentException($"--assets part '{part}' must be tfm=<tfm>[,<tfm>] or rid=<rid>");
+                throw new ArgumentException($"--assets part '{part}' must be tfm=<tfm>[,<tfm>], rid=<rid> or bundled");
             }
         }
 
@@ -605,7 +610,8 @@ internal static class GenerateCommand
         {
             Path = path,
             TargetFrameworks = frameworks,
-            RuntimeIdentifier = string.IsNullOrEmpty(runtimeIdentifier) ? null : runtimeIdentifier
+            RuntimeIdentifier = string.IsNullOrEmpty(runtimeIdentifier) ? null : runtimeIdentifier,
+            Bundled = bundled
         };
     }
 }

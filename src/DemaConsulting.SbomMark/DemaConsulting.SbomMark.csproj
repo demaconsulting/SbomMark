@@ -42,11 +42,8 @@
     <!-- Polyfill Configuration -->
     <PolyArgumentExceptions>true</PolyArgumentExceptions>
 
-    <!-- SBOM Configuration -->
-    <GenerateSBOM>true</GenerateSBOM>
-    <SBOMPackageName>$(PackageId)</SBOMPackageName>
-    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
-    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+    <!-- SBOM Configuration: SbomMark embeds its own SBOMs (self-hosted, see src/Directory.Build.targets) -->
+    <SbomMarkSupplier>Organization: $(Company)</SbomMarkSupplier>
 
     <!-- API Documentation Configuration -->
     <!-- ApiMark turns this project's XML doc comments into gradually-disclosed Markdown API
@@ -136,7 +133,6 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.6.2" PrivateAssets="All" />
-    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
     <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
     <PackageReference Include="YamlDotNet" Version="16.3.0" />

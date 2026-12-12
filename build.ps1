@@ -154,6 +154,23 @@ function Invoke-PackageBuild {
 
     # Expose the packages directory to the package tests
     $env:SBOMMARK_TEST_PACKAGES_DIR = $packagesDir
+
+    # The SBOMs that SbomMark embedded in the package are checked with the tool that this build produced (the CI build
+    # does the same for all three packages): they must still describe the package, meet the NTIA minimum elements and
+    # have no BSI TR-03183-2 error
+    if ($packed) {
+        $tool = Join-Path $PSScriptRoot 'src/DemaConsulting.SbomMark.Tool/bin/Release/net10.0/DemaConsulting.SbomMark.Tool.dll'
+        foreach ($package in Get-ChildItem (Join-Path $packagesDir 'DemaConsulting.SbomMark.MSBuild.*.nupkg')) {
+            Write-Host "Checking the SBOMs of $($package.Name)..."
+            dotnet $tool verify $package.FullName
+            if ($LASTEXITCODE -ne 0) { return $false }
+            dotnet $tool check $package.FullName --profile ntia-2021
+            if ($LASTEXITCODE -ne 0) { return $false }
+            dotnet $tool check $package.FullName --profile bsi-tr-03183-2 --fail-on error
+            if ($LASTEXITCODE -ne 0) { return $false }
+        }
+    }
+
     return $packed
 }
 

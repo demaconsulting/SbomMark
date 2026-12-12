@@ -1,0 +1,18 @@
+<Project>
+
+  <!-- Shared settings of the bundled-tool fixture, a repository shaped like SbomMark itself (decision D28): a published
+       library with a third-party dependency, a tool that references it and brings a package of its own, and a task
+       package that bundles the tool under tools/ without a reference to its output. The version is not set at restore:
+       the tests restore first and give the version to the build, as a CI build does, so the restore data of every
+       project says 0.0.0. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.0.0</Version>
+    <Authors>Sample Authors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://example.org/bundledtool</PackageProjectUrl>
+  </PropertyGroup>
+
+</Project>

@@ -363,6 +363,36 @@ NuGet dependency with the version that was built. This scenario is tested by
 first-party component without a NuGet purl. This scenario is tested by
 `SbomMarkCore_Generate_BundledInternalProject_FirstPartyNoPurl`.
 
+**SbomMarkCore_Generate_PublishedProjectWithUnsetRestoreVersion_TakesVersionOfPackage**: A published bundled project
+whose restore data says `0.0.0` has the version of the package in its purl, and no SBM3017 is reported. This scenario is
+tested by `SbomMarkCore_Generate_PublishedProjectWithUnsetRestoreVersion_TakesVersionOfPackage`.
+
+**SbomMarkCore_Generate_PublishedProjectEntryWithVersion_UsesThatVersion**: An `id=version` entry of
+`PublishedProjects` gives the project that version. This scenario is tested by
+`SbomMarkCore_Generate_PublishedProjectEntryWithVersion_UsesThatVersion`.
+
+**SbomMarkCore_Generate_PublishedProjectEntryInvalid_ThrowsSbm3044**: An entry with a version that is not a package
+version (`Fixture.Core=not-a-version`), with an empty version or with no id throws `SbomException` with the error
+SBM3044 that names the entry, and the release version is not substituted. This scenario is tested by
+`SbomMarkCore_Generate_PublishedProjectEntryInvalid_ThrowsSbm3044`.
+
+**SbomMarkCore_Generate_BundledAssetsBinding_AttributesTheBundledToolAndItsGraph**: A package that bundles a tool and
+an internal library under `tools/` with the restore data of the tool bound as `Bundled`: the tool and the library are
+published siblings with the version of the package, the package of the library has its purl and license, the subject
+contains the tool and the library, the tool depends on the library and the library on the package, each binary, the
+`.deps.json`, the `.runtimeconfig.json` and the `.xml` file belongs to the component that brought it, and the run
+reports no SBM3016. This scenario is tested by
+`SbomMarkCore_Generate_BundledAssetsBinding_AttributesTheBundledToolAndItsGraph`.
+
+**SbomMarkCore_Generate_BundledAssetsBindingNotPublished_FirstPartyComponentWithGraph**: The same package without the
+published ids has the tool and the library as first-party components without a purl, the package with its purl, and no
+SBM3016. This scenario is tested by
+`SbomMarkCore_Generate_BundledAssetsBindingNotPublished_FirstPartyComponentWithGraph`.
+
+**SbomMarkCore_Generate_RootDocumentIdenticalToDependencyFile_StaysWithSubject**: An `Icon.png` at the root of a package
+that is byte-identical to a file of a dependency belongs to the subject, while the dependency's binary belongs to the
+dependency. This scenario is tested by `SbomMarkCore_Generate_RootDocumentIdenticalToDependencyFile_StaysWithSubject`.
+
 **SbomMarkCore_Generate_SiblingPackages_SameIdentityForSameComponent**: The SBOMs of two sibling packages give the same
 component the same purl and reference identifier in both formats. This scenario is tested by
 `SbomMarkCore_Generate_SiblingPackages_SameIdentityForSameComponent`.

@@ -541,6 +541,205 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves that a published project whose restored version is the unset <c>0.0.0</c> takes the version of the
+    ///     package (the projects of a release are built with one version), and not an unresolved component (SBM3017).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_PublishedProjectWithUnsetRestoreVersion_TakesVersionOfPackage()
+    {
+        // Arrange: the restore ran before the version was set, so the assets file says 0.0.0
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture, "0.0.0");
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            PublishedProjects = ["Fixture.Core"],
+        });
+
+        // Assert: the identity is the package of the same release, and nothing is unresolved
+        var core = Find(ModelOf(result), "Fixture.Core");
+        Assert.Equal("pkg:nuget/Fixture.Core@1.2.3", core.Purl);
+        Assert.Equal("1.2.3", core.Version);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3017");
+    }
+
+    /// <summary>
+    ///     Proves that an <c>id=version</c> entry of the published projects names the version of that project.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_PublishedProjectEntryWithVersion_UsesThatVersion()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture, "0.0.0");
+        var model = ModelOf(SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            PublishedProjects = ["Fixture.Core=2.0.0"],
+        }));
+
+        // Assert
+        Assert.Equal("pkg:nuget/Fixture.Core@2.0.0", Find(model, "Fixture.Core").Purl);
+    }
+
+    /// <summary>
+    ///     Proves that an entry of the published projects with a version that is not a package version, or with no id,
+    ///     is the error SBM3044 and is not guessed at.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    [Theory]
+    [InlineData("Fixture.Core=not-a-version")]
+    [InlineData("Fixture.Core=")]
+    [InlineData("=1.0.0")]
+    public void SbomMarkCore_Generate_PublishedProjectEntryInvalid_ThrowsSbm3044(string entry)
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            PublishedProjects = [entry],
+        }));
+
+        // Assert: one error that names the entry
+        var diagnostic = Assert.Single(exception.Diagnostics, d => d.Code == "SBM3044");
+        Assert.Equal(SbomSeverity.Error, diagnostic.Severity);
+        Assert.Contains(entry, diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the restore data of a bundled project makes the project, its own assemblies, its project
+    ///     references and its packages components of the package that bundles them (a task package that ships a tool
+    ///     under <c>tools/</c>), with purls, licenses and the files that each one ships.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_BundledAssetsBinding_AttributesTheBundledToolAndItsGraph()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, ownAssets, toolAssets) = PackageBundlingATool(fixture);
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            PublishedProjects = ["Fixture.Core", "Fixture.Tool"],
+            Timestamp = Timestamp,
+        });
+        var model = ModelOf(result);
+
+        // Assert: the tool and the core library are published siblings with the version of the package
+        var tool = Find(model, "Fixture.Tool");
+        var core = Find(model, "Fixture.Core");
+        var antlr = Find(model, "Antlr4.Runtime.Standard");
+        Assert.Equal("pkg:nuget/Fixture.Tool@3.4.5", tool.Purl);
+        Assert.Equal("pkg:nuget/Fixture.Core@3.4.5", core.Purl);
+        Assert.Equal("pkg:nuget/Antlr4.Runtime.Standard@4.13.1", antlr.Purl);
+        Assert.Equal("BSD-3-Clause", result.Document.Components.Single(c => c.Name == "Antlr4.Runtime.Standard").License);
+
+        // The subject contains the tool and the core library; the tool depends on the core library and the package
+        var subject = SubjectOf(model);
+        Assert.Contains(model.Relationships, r => r.From == subject.Key && r.Kind == RelationshipKind.Contains && r.To == tool.Key);
+        Assert.Contains(model.Relationships, r => r.From == subject.Key && r.Kind == RelationshipKind.Contains && r.To == core.Key);
+        Assert.Contains(model.Relationships, r => r.From == tool.Key && r.Kind == RelationshipKind.DependsOn && r.To == core.Key);
+        Assert.Contains(model.Relationships, r => r.From == core.Key && r.Kind == RelationshipKind.DependsOn && r.To == antlr.Key);
+
+        // Every shipped binary belongs to the component that brought it, none is unattributed (SBM3016)
+        Assert.True(ContainsFile(model, tool, "tools/net10.0/Fixture.Tool.dll"));
+        Assert.True(ContainsFile(model, tool, "tools/net10.0/Fixture.Tool.exe"));
+        Assert.True(ContainsFile(model, tool, "tools/net10.0/Fixture.Tool.deps.json"));
+        Assert.True(ContainsFile(model, tool, "tools/net10.0/Fixture.Tool.runtimeconfig.json"));
+        Assert.True(ContainsFile(model, core, "tools/net10.0/Fixture.Core.xml"));
+        Assert.True(ContainsFile(model, core, "tools/net10.0/Fixture.Core.dll"));
+        Assert.True(ContainsFile(model, antlr, "tools/net10.0/Antlr4.Runtime.Standard.dll"));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+    }
+
+    /// <summary>
+    ///     Proves that a bundled project that is not published is a first-party component without a NuGet purl, as an
+    ///     internal bundled project reference is, and that the graph beneath it is attributed all the same.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_BundledAssetsBindingNotPublished_FirstPartyComponentWithGraph()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, ownAssets, toolAssets) = PackageBundlingATool(fixture);
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            Timestamp = Timestamp,
+        });
+        var model = ModelOf(result);
+
+        // Assert
+        Assert.Null(Find(model, "Fixture.Tool").Purl);
+        Assert.Null(Find(model, "Fixture.Core").Purl);
+        Assert.Equal("pkg:nuget/Antlr4.Runtime.Standard@4.13.1", Find(model, "Antlr4.Runtime.Standard").Purl);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+    }
+
+    /// <summary>
+    ///     Proves that the icon or readme at the root of a package is the package's own file even when a dependency
+    ///     ships a byte-identical one (two packages of one vendor share their icon).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_RootDocumentIdenticalToDependencyFile_StaysWithSubject()
+    {
+        // Arrange: the dependency has an Icon.png that is byte-identical to the one of the package
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Vendor.Dep", "1.0.0", "<authors>Vendor</authors><license type=\"expression\">MIT</license>",
+            new Dictionary<string, byte[]> { ["lib/net10.0/Vendor.Dep.dll"] = PackageFixture.Binary("dep"), ["Icon.png"] = PackageFixture.Text("icon") });
+        var assets = fixture.Assets("Fixture.App")
+            .Package("Vendor.Dep", "1.0.0", ["lib/net10.0/Vendor.Dep.dll", "Icon.png"], direct: true)
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.app.1.0.0.nupkg",
+            PackageFixture.Nuspec("Fixture.App", "1.0.0", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["lib/net10.0/Fixture.App.dll"] = PackageFixture.Binary("app"),
+                ["lib/net10.0/Vendor.Dep.dll"] = PackageFixture.Binary("dep"),
+                ["Icon.png"] = PackageFixture.Text("icon"),
+            },
+            "Fixture.App.nuspec");
+
+        // Act
+        var model = ModelOf(SbomGenerator.Generate(Options(package, assets)));
+
+        // Assert: the binary belongs to the dependency, the icon to the subject
+        Assert.True(ContainsFile(model, Find(model, "Vendor.Dep"), "lib/net10.0/Vendor.Dep.dll"));
+        Assert.False(ContainsFile(model, Find(model, "Vendor.Dep"), "Icon.png"));
+        Assert.True(ContainsFile(model, SubjectOf(model), "Icon.png"));
+    }
+
+    /// <summary>
     ///     Proves that a bundled internal project is a first-party component without a NuGet purl.
     /// </summary>
     [Fact]

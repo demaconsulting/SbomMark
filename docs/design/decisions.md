@@ -120,6 +120,11 @@ after final signing.
 - **D45** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12, PR 15): The restore graph of a folder or an
   installer (`--assets`), the hooks that pass it (WiX and vcxproj with `PackageReference`), and the information for a
   single-file bundle.
+- **D47** (**Accepted (owner)**, 2026-12-12): SbomMark embeds its own SBOMs with its own pack hook, built from the
+  working tree (self-hosting, in place of Microsoft.Sbom.Targets). The restore data of a bundled project
+  (`SbomAssetsBinding.Bundled`) attributes everything that a package ships under `tools/`; a published sibling takes the
+  version of the release (`id=version` to name another); the MSBuild tasks can run in a task host process
+  (`SbomMarkTaskHost`), which the self-hosted build uses so that MSBuild never locks the task assembly.
 
 ## Decisions
 
@@ -1542,6 +1547,87 @@ after final signing.
   the folder). A package whose nuspec does not match its folder is reported instead of silently attributed. Windows
   short names are expanded only when the volume has them. A link inside a package folder is refused on `netstandard2.0`
   even when it stays inside the folder.
+
+### D47. SbomMark embeds its own SBOMs (self-hosting), bundled projects are attributed, and the task can run in a task host
+
+- **Status**: **Accepted (owner)** (2026-12-12: "if it works we go with it", after the spike of the branch
+  `spike/self-host`). It applies D2, D9 and D28 to the repository itself and amends D28 and D45.
+- **Problem**: The three packages of this repository carried SBOMs from Microsoft.Sbom.Targets: SPDX 2.2 only, a second
+  root with the version `0.0.0`, no resolved licenses, and for the tool and MSBuild packages no components for the
+  bundled core library, YamlDotNet, FileScope and (MSBuild) the tool itself, which is the ApiMark 0.6.1 problem that
+  D28 was written for. The repository is the first customer of its own hook, and it cannot use a released copy of
+  it: a defect would be fixed in the package that has the defect.
+- **Decision**:
+  1. **Self-hosting.** `src/Directory.Build.props` imports `buildCommon/DemaConsulting.SbomMark.MSBuild.props` and
+     `src/Directory.Build.targets` imports `buildCommon/DemaConsulting.SbomMark.MSBuild.targets` from the source
+     tree, for the three packable projects only (the test projects, and with them the fixtures of the package tests,
+     live outside `src/` and keep consuming the packed extension). The hook runs the task assembly and the tool that
+     this working tree builds: two documented properties, `SbomMarkTaskAssembly` and `SbomMarkToolPath` (defaults: the
+     files that the package carries, so a consumer changes nothing), name them, and the repository sets them to the
+     `bin` outputs of the MSBuild project and the tool project. The three projects no longer reference
+     Microsoft.Sbom.Targets or set `GenerateSBOM` and `SBOMPackage*`; `SbomMarkSupplier` is their supplier.
+  2. **Build order without a cycle.** The core library cannot reference the tool (the tool references the core library),
+     so no project reference is added. The hook target `_SbomMarkSelfHostBuild` runs before the hook
+     (`BeforeTargets="_SbomMarkPrepare"`, skipped with `NoBuild`) and calls the `Build` target (never `Pack`) of the
+     tool project (`TargetFramework=net10.0`) and of the MSBuild project. `Build` of the tool needs only `Build` of the
+     core library, so no pack waits for another pack. With `dotnet pack --no-build` (the CI build and `build.ps1`) the
+     outputs of the earlier build are used, and an error names a missing one. A solution `dotnet pack` of a clean tree
+     works too, with MSBuild deduplicating the nested builds. A clean checkout that packs one project has no assets file
+     for the tool and the task projects: the hook restores them first (only when an assets file is missing, with a
+     restore session of its own) and builds them with one more global property, so that the build evaluates them after
+     the restore.
+  3. **Task host.** `SbomMarkTaskHost=true` loads `SbomMarkWriteSettings` and `SbomMarkTask` with
+     `TaskFactory="TaskHostFactory"`, in a process that ends with the build. A reused MSBuild node keeps a task assembly
+     loaded and so locks the file, and the self-hosted build rebuilds that assembly between two builds (MSB3026 on the
+     build after a pack); the task host is the MSBuild remedy and replaces the spike's setting that turned node reuse
+     off. It is a property, off by default, and the repository turns it on: a consumer loads the assembly from the
+     immutable NuGet cache, where there is no rebuild to block, and pays for no extra process (a process start for each
+     of the two tasks on every pack). A consumer that does hit the lock (a task assembly of a project reference that is
+     rebuilt) sets it.
+  4. **Bundled projects are components (amends D28 and D45).** A package that ships the output of another project (the
+     MSBuild package ships the tool under `tools/net10.0`, the tool ships the core library) has no restore graph for it:
+     the project reference that orders the build has `ReferenceOutputAssembly="false"`, and NuGet records nothing for
+     it. The restore data of that project is the evidence. `SbomAssetsBinding.Bundled`
+     (`--assets <file>;tfm=<tfm>;bundled`, the item metadata `Bundled="true"` of `SbomMarkAssetsFile`) marks an assets
+     file as that of a bundled project: the project becomes a project node that the subject contains, it owns the
+     assemblies of its name (`name.dll`, `name.exe`, the apphost without an extension) and the manifests next to the
+     assemblies it owns (`.deps.json`, `.runtimeconfig.json`, `.xml`), and the packages and projects that its restore
+     graph references directly hang beneath it (the graph is not direct for the subject). Everything below the project
+     is classified by the rules of D6 and D28 as before: a package whose file is byte-identical to a shipped file is
+     bundled and owns it, a project reference with assemblies is a published or a first-party component, build-only
+     packages are build-scope. An assets file bound this way does not name the subject's own assemblies. The bound
+     target frameworks are the ones that the package ships (`net10.0` for the tool, not `net11.0`).
+  5. **Published siblings have the version of the release (amends D28).** `PublishedProjects` entries are an id or
+     `id=version`. The restore of a CI build runs before the version is known, so the assets file says `0.0.0`
+     for every project; a bundled project that is published in the same release has the version that the entry
+     names, else the version in the assets file unless that is `0.0.0`, else the version of the package, because the
+     projects of one release are built with one version. It gets `pkg:nuget/<id>@<version>`, the file name of the
+     package, the archive classification and the license and supplier of the subject, and the same identity in every
+     sibling SBOM. This is also what the first run of the spike showed to be wrong: `SbomMarkPublishedProjects` without
+     a resolvable version gave SBM3017 and SBM7204.
+  6. **A document at the root of a package is the package's own.** A non-binary file without a folder (the icon, the
+     readme, the notices) is never matched by hash to a dependency, because two packages of one vendor share their icon,
+     which attributed the icon of the MSBuild package to FileScope.
+  7. **Checks of the built packages.** The CI build runs the tool of the build on the three packages after packing:
+     `sbommark verify` (the package still matches its embedded SBOMs), `sbommark check --profile ntia-2021` (no
+     finding allowed) and `sbommark check --profile bsi-tr-03183-2 --fail-on error` (warnings are logged). `build.ps1`
+     does the same for the package that it packs for the package tests.
+- **Alternatives considered**: A solution-level build dependency or a project reference from the core library to
+  the tool (a cycle, or a package that cannot be packed alone); a published project with its version read from the
+  referenced project by a query of its `_GetProjectVersion` target (rejected for now: it needs every project of the
+  closure, not only the direct references, and the single-version rule covers the repositories that this hook is
+  written for; the `id=version` entry is the escape); reading the `deps.json` of the bundled tool from the package
+  (rejected: it names packages without their `sha512` evidence of the package folder, and gives no graph for projects);
+  disabling MSBuild node reuse in the scripts (the spike; rejected: it fixes `build.ps1` only and not a developer's
+  `dotnet build` and `dotnet pack`).
+- **Consequences**: The SBOMs of the three packages are CycloneDX 1.6 and SPDX 2.3 with one root of the real version;
+  the MSBuild package has 31 CycloneDX components (the spike had 25), the tool package 13, the core package 23; the tool
+  and MSBuild SBOMs meet the NTIA profile. A defect of the hook in a branch is visible in that branch's own packages and
+  is caught by `verify`, `check` and the package tests before a release; the package tests keep consuming a packed
+  extension, so they do not depend on the self-hosting. The conformance warnings of the BSI profile (missing concluded
+  licenses of third-party packages, no SHA-512 for the bundled siblings, which exist only after the sibling is packed)
+  remain visible in every pack. The bundled projects of an assets file must be restored (`obj` exists) when the package
+  is packed; a missing assets file is SBM3001.
 
 ## Review Disposition
 

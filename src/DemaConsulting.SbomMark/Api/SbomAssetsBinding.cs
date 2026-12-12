@@ -49,4 +49,18 @@ public sealed class SbomAssetsBinding
     ///     Gets the runtime identifier of the targets, or null when the targets have none.
     /// </summary>
     public string? RuntimeIdentifier { get; init; }
+
+    /// <summary>
+    ///     Gets whether the file is the restore data of a project whose output the package bundles. The default is false.
+    /// </summary>
+    /// <remarks>
+    ///     A package that ships the output of another project (a tool or a task assembly published into
+    ///     <c>tools/</c>) has no restore data of its own for it. Bind that project's <c>project.assets.json</c> with this
+    ///     flag, and the project becomes a bundled component with its own assemblies, directly under the package,
+    ///     with the packages and projects of its restore graph beneath it, so that every shipped file belongs to a
+    ///     component (decision D28). The project has the identity of a published project (a NuGet package URL with the
+    ///     version of the package) when its name is listed in <see cref="SbomGenerationOptions.PublishedProjects"/>,
+    ///     and is a first-party component otherwise.
+    /// </remarks>
+    public bool Bundled { get; init; }
 }

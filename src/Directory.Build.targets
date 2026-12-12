@@ -1,0 +1,52 @@
+<Project>
+  <!--
+    Self-hosting (see Directory.Build.props): the pack hook of SbomMark runs the task assembly and the tool that this
+    working tree builds, out of the bin folders of the MSBuild extension project and the tool project.
+
+    Build order without a cycle: no project references another one for this purpose. The core library cannot reference
+    the tool (the tool references the core library), so the hook builds what it needs itself, at pack time, with the
+    Build target of the two projects (never Pack): Build of the tool needs only Build of the core library, so no Pack
+    target ever waits for another Pack target. With no-build packing nothing is built and the outputs of the earlier build are used.
+  -->
+  <PropertyGroup>
+    <_SbomMarkSelfHostConfiguration>$(Configuration)</_SbomMarkSelfHostConfiguration>
+    <_SbomMarkSelfHostConfiguration Condition="'$(_SbomMarkSelfHostConfiguration)' == ''">Release</_SbomMarkSelfHostConfiguration>
+    <SbomMarkTaskAssembly>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\bin\$(_SbomMarkSelfHostConfiguration)\netstandard2.0\DemaConsulting.SbomMark.MSBuild.dll</SbomMarkTaskAssembly>
+    <SbomMarkToolPath>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.Tool\bin\$(_SbomMarkSelfHostConfiguration)\net10.0\DemaConsulting.SbomMark.Tool.dll</SbomMarkToolPath>
+    <!-- The task assembly is rebuilt between two builds and MSBuild would keep it locked in a reused node (decision D47) -->
+    <SbomMarkTaskHost>true</SbomMarkTaskHost>
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\buildCommon\DemaConsulting.SbomMark.MSBuild.targets" />
+
+  <!-- Builds the tool (net10.0) and the task assembly before the hook reads them. A tree that was never restored (a clean
+       checkout that packs one project) has no assets file for them: they are restored first, in a call of their own with
+       a restore session, and then built with one more global property, so that the build evaluates the projects again
+       after the restore instead of reusing an evaluation that saw no assets file. The property is added only after a
+       restore, so a restored tree keeps one instance of each project, which a solution build shares. -->
+  <Target Name="_SbomMarkSelfHostBuild" BeforeTargets="_SbomMarkPrepare" Condition="'$(NoBuild)' != 'true'">
+    <PropertyGroup>
+      <_SbomMarkSelfHostToolProject>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj</_SbomMarkSelfHostToolProject>
+      <_SbomMarkSelfHostTaskProject>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\DemaConsulting.SbomMark.MSBuild.csproj</_SbomMarkSelfHostTaskProject>
+      <_SbomMarkSelfHostRestore Condition="!Exists('$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.Tool\obj\project.assets.json') or !Exists('$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\obj\project.assets.json')">true</_SbomMarkSelfHostRestore>
+      <_SbomMarkSelfHostFresh Condition="'$(_SbomMarkSelfHostRestore)' == 'true'">;_SbomMarkSelfHostRestored=true</_SbomMarkSelfHostFresh>
+      <_SbomMarkSelfHostFreshTask Condition="'$(_SbomMarkSelfHostRestore)' == 'true'">_SbomMarkSelfHostRestored=true</_SbomMarkSelfHostFreshTask>
+      <_SbomMarkSelfHostSession>$([System.Guid]::NewGuid())</_SbomMarkSelfHostSession>
+    </PropertyGroup>
+    <MSBuild Projects="$(_SbomMarkSelfHostTaskProject);$(_SbomMarkSelfHostToolProject)"
+             Targets="Restore"
+             Properties="MSBuildRestoreSessionId=$(_SbomMarkSelfHostSession)"
+             Condition="'$(_SbomMarkSelfHostRestore)' == 'true'" />
+    <MSBuild Projects="$(_SbomMarkSelfHostToolProject)"
+             Targets="Build"
+             Properties="TargetFramework=net10.0$(_SbomMarkSelfHostFresh)" />
+    <MSBuild Projects="$(_SbomMarkSelfHostTaskProject)"
+             Targets="Build"
+             Properties="$(_SbomMarkSelfHostFreshTask)" />
+  </Target>
+
+  <Target Name="_SbomMarkSelfHostCheck" BeforeTargets="_SbomMarkPrepare" DependsOnTargets="_SbomMarkSelfHostBuild">
+    <Error Text="Self-hosted SbomMark outputs are missing: build the solution before packing with no-build ('$(SbomMarkTaskAssembly)', '$(SbomMarkToolPath)')."
+           Condition="!Exists('$(SbomMarkTaskAssembly)') or !Exists('$(SbomMarkToolPath)')" />
+  </Target>
+</Project>

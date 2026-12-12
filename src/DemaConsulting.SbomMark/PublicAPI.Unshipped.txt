@@ -8,6 +8,8 @@ DemaConsulting.SbomMark.ComponentInfo.Purl.get -> string?
 DemaConsulting.SbomMark.ComponentInfo.Supplier.get -> string?
 DemaConsulting.SbomMark.ComponentInfo.Version.get -> string?
 DemaConsulting.SbomMark.SbomAssetsBinding
+DemaConsulting.SbomMark.SbomAssetsBinding.Bundled.get -> bool
+DemaConsulting.SbomMark.SbomAssetsBinding.Bundled.init -> void
 DemaConsulting.SbomMark.SbomAssetsBinding.Path.get -> string!
 DemaConsulting.SbomMark.SbomAssetsBinding.Path.init -> void
 DemaConsulting.SbomMark.SbomAssetsBinding.RuntimeIdentifier.get -> string?

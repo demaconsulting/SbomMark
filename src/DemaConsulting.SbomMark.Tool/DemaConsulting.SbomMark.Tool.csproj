@@ -41,11 +41,11 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
 
-    <!-- SBOM Configuration -->
-    <GenerateSBOM>true</GenerateSBOM>
-    <SBOMPackageName>$(PackageId)</SBOMPackageName>
-    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
-    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+    <!-- SBOM Configuration: SbomMark embeds its own SBOMs (self-hosted, see src/Directory.Build.targets) -->
+    <SbomMarkSupplier>Organization: $(Company)</SbomMarkSupplier>
+    <!-- The core library that the tool bundles is a published sibling (decision D28): pkg:nuget/DemaConsulting.SbomMark
+         with the version of this package -->
+    <SbomMarkPublishedProjects>DemaConsulting.SbomMark</SbomMarkPublishedProjects>
   </PropertyGroup>
 
   <!-- Runtime Dependencies -->
@@ -56,7 +56,6 @@
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
     <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
   </ItemGroup>
