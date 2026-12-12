@@ -42,9 +42,15 @@ fallback folder, the subject name and version, `--msbuild-diagnostics`, `--outpu
 and the embedding of a package are left out. This scenario is tested by
 `SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand`.
 
-**SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand**: With a payload folder, the arguments are
-`generate --folder ... --msi-payload` with the subject. This scenario is tested by
+**SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand**: With a payload folder that is the payload
+of an installer, the arguments are `generate --folder ... --msi-payload` with the subject. This scenario is tested by
 `SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand`.
+
+**SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand**: With the output folder of a
+project, the arguments are `generate --folder ...` without `--msi-payload`, the subject, `--msbuild-diagnostics`, one
+`--packages-config` with the full path per item, `--packages-dir`, `--output`, the report and notices files and the
+settings file, and the assets of a package are left out. This scenario is tested by
+`SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand`.
 
 **SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005**: A task with no input, or with a package and an MSI, fails with
 SBM5005 before it looks for the host. This scenario is tested by `SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005`.

@@ -28,6 +28,10 @@
     <SbomMarkSupplier Condition="'$(SbomMarkSupplier)' == ''">$(SbomGenerationPackageSupplier)</SbomMarkSupplier>
     <SbomMarkSupplier Condition="'$(SbomMarkSupplier)' == ''">$(SBOMPackageSupplier)</SbomMarkSupplier>
     <SbomMarkNamespaceBaseUri Condition="'$(SbomMarkNamespaceBaseUri)' == ''">$(SbomGenerationNamespaceBaseUri)</SbomMarkNamespaceBaseUri>
+    <!-- A project that is not SDK-style (a vcxproj) says what it builds in ConfigurationType; the kind of every other
+         project follows from the output type below -->
+    <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == '' and '$(UsingMicrosoftNETSdk)' != 'true' and '$(ConfigurationType)' == 'Application'">application</SbomMarkSubjectKind>
+    <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == '' and '$(UsingMicrosoftNETSdk)' != 'true' and ('$(ConfigurationType)' == 'DynamicLibrary' or '$(ConfigurationType)' == 'StaticLibrary')">library</SbomMarkSubjectKind>
     <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == '' and ('$(PackAsTool)' == 'true' or '$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">application</SbomMarkSubjectKind>
     <SbomMarkSubjectKind Condition="'$(SbomMarkSubjectKind)' == ''">library</SbomMarkSubjectKind>
     <SbomMarkRandomIdentity Condition="'$(SbomMarkRandomIdentity)' == ''">false</SbomMarkRandomIdentity>
@@ -40,6 +44,7 @@
     <SbomMarkReportIncludeBuildDependencies Condition="'$(SbomMarkReportIncludeBuildDependencies)' == ''">false</SbomMarkReportIncludeBuildDependencies>
     <SbomMarkNoticesDepth Condition="'$(SbomMarkNoticesDepth)' == ''">1</SbomMarkNoticesDepth>
     <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
+    <SbomMarkRecordBuildTools Condition="'$(SbomMarkRecordBuildTools)' == ''">false</SbomMarkRecordBuildTools>
   </PropertyGroup>
 
   <!--
@@ -217,6 +222,7 @@
           Outputs="@(_SbomMarkMsiPayloadSbom)">
     <SbomMarkTask ToolDllPath="$(_SbomMarkToolAssembly)"
                   PayloadFolder="$(_SbomMarkMsiPayload)"
+                  InstallerPayload="true"
                   SubjectName="$(_SbomMarkMsiName)"
                   SubjectVersion="$(_SbomMarkMsiVersion)"
                   SettingsFile="$(_SbomMarkMsiSettingsFile)"
@@ -332,6 +338,175 @@
                           Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
       <_SbomMarkMsiOutput Include="@(_SbomMarkMsi->'%(RootDir)%(Directory)%(Filename).spdx.json')"
                           Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    Projects that are not SDK-style, such as a Visual C++ project (vcxproj), and have a packages.config (decision D44).
+    They have no Pack, so the hook runs after Build and describes the output folder of the build: the files that the
+    build wrote, attributed to the project, and the packages that packages.config lists (the packages-config detector).
+    The hook is on when SbomMark is enabled, the project is not SDK-style and not a WiX project, and a packages.config
+    sits in the project folder (or SbomMarkPackagesConfig names files); SbomMarkPackagesConfigSbom=false turns it off.
+
+    SbomMarkPayloadDirectory (default OutDir) is the folder to describe. SbomMarkSubjectName (default TargetName, then
+    ProjectName) and SbomMarkSubjectVersion (default Version, a missing one is SBM5013) name the subject, and the kind
+    follows from ConfigurationType. The SBOMs are written to SbomMarkSidecarDirectory (default IntDir\sbommark\), never
+    into the folder that they describe: an SBOM inside the payload would be hashed by the next build.
+    SbomMarkRecordBuildTools=true records the MSBuild version and the toolset of the build as build-time components.
+  -->
+  <Target Name="SbomMarkGeneratePackagesConfig"
+          AfterTargets="Build"
+          DependsOnTargets="_SbomMarkPackagesConfigPrepare"
+          Condition="'$(SbomMarkEnabled)' == 'true' and '$(GenerateSBOM)' != 'false' and '$(SbomMarkPackagesConfigSbom)' != 'false' and '$(UsingMicrosoftNETSdk)' != 'true' and '$(MSBuildProjectExtension)' != '.wixproj' and ('$(SbomMarkPackagesConfig)' != '' or Exists('$(MSBuildProjectDirectory)/packages.config'))"
+          Inputs="@(_SbomMarkPcInput)"
+          Outputs="@(_SbomMarkPcOutput)">
+    <SbomMarkTask ToolDllPath="$(_SbomMarkToolAssembly)"
+                  PayloadFolder="$(_SbomMarkPcPayload)"
+                  SubjectName="$(_SbomMarkPcName)"
+                  SubjectVersion="$(_SbomMarkPcVersion)"
+                  SettingsFile="$(_SbomMarkPcSettingsFile)"
+                  PackagesConfig="@(_SbomMarkPcConfigItem->'%(FullPath)')"
+                  PackagesDirectory="$(_SbomMarkPcPackagesDirectory)"
+                  SidecarDirectory="$(_SbomMarkPcSidecarDirectory)"
+                  ReportFile="$(SbomMarkReportFile)"
+                  NoticesFile="$(SbomMarkNoticesFile)" />
+    <Touch Files="$(_SbomMarkPcStampFile)" AlwaysCreate="true" />
+  </Target>
+
+  <!--
+    Resolves the payload, the subject and the folders, writes the settings file and lists the inputs and the outputs of
+    the incremental build. The settings are those of the package hook without the options that describe a package.
+  -->
+  <Target Name="_SbomMarkPackagesConfigPrepare">
+    <PropertyGroup>
+      <_SbomMarkPcPayload>$(SbomMarkPayloadDirectory)</_SbomMarkPcPayload>
+      <_SbomMarkPcPayload Condition="'$(_SbomMarkPcPayload)' == ''">$(OutDir)</_SbomMarkPcPayload>
+      <_SbomMarkPcPayload Condition="'$(_SbomMarkPcPayload)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(_SbomMarkPcPayload)'))</_SbomMarkPcPayload>
+      <_SbomMarkPcName>$(SbomMarkSubjectName)</_SbomMarkPcName>
+      <_SbomMarkPcName Condition="'$(_SbomMarkPcName)' == ''">$(TargetName)</_SbomMarkPcName>
+      <_SbomMarkPcName Condition="'$(_SbomMarkPcName)' == ''">$(ProjectName)</_SbomMarkPcName>
+      <_SbomMarkPcName Condition="'$(_SbomMarkPcName)' == ''">$(MSBuildProjectName)</_SbomMarkPcName>
+      <_SbomMarkPcVersion>$(SbomMarkSubjectVersion)</_SbomMarkPcVersion>
+      <_SbomMarkPcVersion Condition="'$(_SbomMarkPcVersion)' == ''">$(Version)</_SbomMarkPcVersion>
+    </PropertyGroup>
+
+    <Error Code="SBM5013"
+           Text="The SBOM of the output of '$(MSBuildProjectName)' needs a subject version: set SbomMarkSubjectVersion or Version."
+           Condition="'$(_SbomMarkPcVersion)' == ''" />
+    <Error Code="SBM5013"
+           Text="The SBOM of the output of '$(MSBuildProjectName)' needs the folder to describe: set SbomMarkPayloadDirectory or OutDir."
+           Condition="'$(_SbomMarkPcPayload)' == ''" />
+
+    <!-- The work folder holds the settings and the stamp and is the default folder of the SBOMs. It is IntDir\sbommark,
+         unless that lies inside the payload (a single-project solution often has one folder for both), where it would
+         be described by the next build, so the obj folder of the project is used then. -->
+    <PropertyGroup>
+      <_SbomMarkPcIntDir>$(IntDir)</_SbomMarkPcIntDir>
+      <_SbomMarkPcIntDir Condition="'$(_SbomMarkPcIntDir)' == ''">$(IntermediateOutputPath)</_SbomMarkPcIntDir>
+      <_SbomMarkPcIntDir Condition="'$(_SbomMarkPcIntDir)' == ''">obj/</_SbomMarkPcIntDir>
+      <_SbomMarkPcWorkDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(_SbomMarkPcIntDir)', 'sbommark'))</_SbomMarkPcWorkDir>
+      <_SbomMarkPcWorkDir Condition="$(_SbomMarkPcWorkDir.StartsWith('$(_SbomMarkPcPayload)', System.StringComparison.OrdinalIgnoreCase))">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'obj', 'sbommark', '$(Configuration)', '$(Platform)'))</_SbomMarkPcWorkDir>
+      <_SbomMarkPcSettingsFile>$(_SbomMarkPcWorkDir)settings.rsp</_SbomMarkPcSettingsFile>
+      <_SbomMarkPcStampFile>$(_SbomMarkPcWorkDir)generated.stamp</_SbomMarkPcStampFile>
+      <_SbomMarkPcSidecarDirectory>$(_SbomMarkPcWorkDir)</_SbomMarkPcSidecarDirectory>
+      <_SbomMarkPcSidecarDirectory Condition="'$(SbomMarkSidecarDirectory)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(SbomMarkSidecarDirectory)'))</_SbomMarkPcSidecarDirectory>
+      <_SbomMarkPcPackagesDirectory Condition="'$(SbomMarkPackagesDirectory)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(SbomMarkPackagesDirectory)'))</_SbomMarkPcPackagesDirectory>
+    </PropertyGroup>
+    <Error Code="SBM5014"
+           Text="The SBOMs of '$(MSBuildProjectName)' would be written to '$(_SbomMarkPcSidecarDirectory)', which lies inside the folder that they describe ('$(_SbomMarkPcPayload)'). Set SbomMarkSidecarDirectory to a folder outside it."
+           Condition="$(_SbomMarkPcSidecarDirectory.StartsWith('$(_SbomMarkPcPayload)', System.StringComparison.OrdinalIgnoreCase))" />
+
+    <!-- The packages.config files: the one of the project folder, or the files that SbomMarkPackagesConfig names -->
+    <ItemGroup>
+      <_SbomMarkPcConfigItem Include="$(SbomMarkPackagesConfig)" Condition="'$(SbomMarkPackagesConfig)' != ''" />
+      <_SbomMarkPcConfigItem Include="$(MSBuildProjectDirectory)/packages.config" Condition="'$(SbomMarkPackagesConfig)' == ''" />
+      <_SbomMarkPcDecorationFileItem Include="$(SbomMarkDecorationFile)" />
+      <_SbomMarkPcVariableFileItem Include="$(SbomMarkVariableFile)" />
+    </ItemGroup>
+
+    <!-- The build tools are properties of the build, so they are written as a decoration of their own, which lists only
+         what the build defines. The file is rewritten only when its content changes. -->
+    <PropertyGroup Condition="'$(SbomMarkRecordBuildTools)' == 'true'">
+      <_SbomMarkPcBuildToolsFile>$(_SbomMarkPcWorkDir)build-tools.decoration.yaml</_SbomMarkPcBuildToolsFile>
+      <_SbomMarkPcToolsetVersion>$(VCToolsVersion)</_SbomMarkPcToolsetVersion>
+      <_SbomMarkPcToolsetVersion Condition="'$(_SbomMarkPcToolsetVersion)' == ''">$(PlatformToolset)</_SbomMarkPcToolsetVersion>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(SbomMarkRecordBuildTools)' == 'true'">
+      <_SbomMarkPcBuildTool Include='{"id":"msbuild-engine","name":"Microsoft Build Engine (MSBuild)","version":"$(MSBuildVersion)","kind":"application","supplier":{"organization":"Microsoft Corporation"}}'
+                            Condition="'$(MSBuildVersion)' != ''" />
+      <_SbomMarkPcBuildTool Include='{"id":"cpp-toolset","name":"Microsoft Visual C++ Toolset","version":"$(_SbomMarkPcToolsetVersion)","description":"Platform toolset $(PlatformToolset)","kind":"application","supplier":{"organization":"Microsoft Corporation"}}'
+                            Condition="'$(_SbomMarkPcToolsetVersion)' != ''" />
+      <_SbomMarkPcBuildToolEdge Include='{"from":"subject","type":"depends-on","to":"msbuild-engine","scope":"build"}'
+                                Condition="'$(MSBuildVersion)' != ''" />
+      <_SbomMarkPcBuildToolEdge Include='{"from":"subject","type":"depends-on","to":"cpp-toolset","scope":"build"}'
+                                Condition="'$(_SbomMarkPcToolsetVersion)' != ''" />
+    </ItemGroup>
+    <PropertyGroup Condition="'$(SbomMarkRecordBuildTools)' == 'true' and '@(_SbomMarkPcBuildTool)' != ''">
+      <_SbomMarkPcBuildToolsText>{"schema":"sbommark-decoration/1","components":[@(_SbomMarkPcBuildTool, ',')],"relationships":[@(_SbomMarkPcBuildToolEdge, ',')]}</_SbomMarkPcBuildToolsText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_SbomMarkPcBuildToolsFile)"
+                      Lines="$(_SbomMarkPcBuildToolsText)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true"
+                      Condition="'$(_SbomMarkPcBuildToolsText)' != ''" />
+    <ItemGroup Condition="'$(_SbomMarkPcBuildToolsText)' != ''">
+      <_SbomMarkPcBuildToolsItem Include="$(_SbomMarkPcBuildToolsFile)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_SbomMarkPcDecorationFile>@(_SbomMarkPcBuildToolsItem->'%(FullPath)', ';');@(_SbomMarkPcDecorationFileItem->'%(FullPath)', ';')</_SbomMarkPcDecorationFile>
+      <_SbomMarkPcVariableFile>@(_SbomMarkPcVariableFileItem->'%(FullPath)', ';')</_SbomMarkPcVariableFile>
+    </PropertyGroup>
+
+    <SbomMarkWriteSettings SettingsFile="$(_SbomMarkPcSettingsFile)"
+                           Formats="$(SbomMarkFormats)"
+                           Supplier="$(SbomMarkSupplier)"
+                           Author="$(SbomMarkAuthor)"
+                           AuthorUrl="$(SbomMarkAuthorUrl)"
+                           AuthorEmail="$(SbomMarkAuthorEmail)"
+                           ManufacturerUrl="$(SbomMarkManufacturerUrl)"
+                           SubjectKind="$(SbomMarkSubjectKind)"
+                           Timestamp="$(SbomMarkTimestamp)"
+                           DeterministicTimestamp="$(DeterministicTimestamp)"
+                           NamespaceBase="$(SbomMarkNamespaceBaseUri)"
+                           RandomIdentity="$(SbomMarkRandomIdentity)"
+                           IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
+                           ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
+                           Detectors="$(SbomMarkDetectors)"
+                           AssemblyName="$(TargetName);$(AssemblyName);$(_SbomMarkPcName)"
+                           NoticesDepth="$(SbomMarkNoticesDepth)"
+                           ReportDepth="$(SbomMarkReportDepth)"
+                           ReportGrouping="$(SbomMarkReportGrouping)"
+                           ReportDependencies="$(SbomMarkReportDependencies)"
+                           ReportThirdPartyOnly="$(SbomMarkReportThirdPartyOnly)"
+                           ReportIncludeBuildDependencies="$(SbomMarkReportIncludeBuildDependencies)"
+                           Conformance="$(SbomMarkConformance)"
+                           DecorationFile="$(_SbomMarkPcDecorationFile)"
+                           VariableFile="$(_SbomMarkPcVariableFile)"
+                           DecorationVariables="$(SbomMarkDecorationVariables)"
+                           DecorationVariableItems="@(SbomMarkDecorationVariable)"
+                           InputSboms="@(SbomMarkInputSbom)" />
+
+    <!-- The inputs are the files of the output folder, the packages.config files, the settings (which hold every
+         property and the tool version), the decoration, variable and input SBOM files that are named whether or not they
+         exist (creating or deleting one must regenerate), and the task and tool assemblies. The outputs are the stamp
+         and the files that the project asks for. -->
+    <ItemGroup>
+      <_SbomMarkPcInput Include="$(_SbomMarkPcPayload)**" />
+      <_SbomMarkPcInput Include="@(_SbomMarkPcConfigItem)" />
+      <_SbomMarkPcInput Include="@(_SbomMarkPcDecorationFileItem)" />
+      <_SbomMarkPcInput Include="@(_SbomMarkPcVariableFileItem)" />
+      <_SbomMarkPcInput Include="@(SbomMarkInputSbom)" />
+      <_SbomMarkPcInput Include="@(_SbomMarkPcBuildToolsItem)" />
+      <_SbomMarkPcInput Include="$(_SbomMarkPcSettingsFile)" />
+      <_SbomMarkPcInput Include="$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)" />
+
+      <_SbomMarkPcOutput Include="$(_SbomMarkPcStampFile)" />
+      <_SbomMarkPcOutput Include="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcName).$(_SbomMarkPcVersion).cdx.json"
+                         Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
+      <_SbomMarkPcOutput Include="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcName).$(_SbomMarkPcVersion).spdx.json"
+                         Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
+      <_SbomMarkPcOutput Include="$(SbomMarkReportFile)" Condition="'$(SbomMarkReportFile)' != ''" />
+      <_SbomMarkPcOutput Include="$(SbomMarkNoticesFile)" Condition="'$(SbomMarkNoticesFile)' != ''" />
     </ItemGroup>
   </Target>
 </Project>

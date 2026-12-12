@@ -1376,6 +1376,54 @@ after final signing.
 - **Consequences**: A wrong role gives a wrong edge, as D38 says; the messages name the file and the root. The shared
   toolchain files live in the repositories and the user guide shows samples.
 
+### D44. What PR 14d decides: the MSBuild hook for projects that are not SDK-style
+
+- **Status**: **Accepted (orchestrator, owner-delegated)** (2026-12-12). Implemented by PR 14d. Owner decision O5 of the
+  PR 14 plan (on by default, no second opt-in switch) is adopted.
+- **Problem**: A Visual C++ project (and any other project that is not SDK-style) has no `Pack`; its product is the
+  output folder of the build, and the extension is installed through `packages.config`. D33 to D43 describe such an
+  output through the tool, but nothing ran the tool from the build.
+- **Decision**:
+  1. **Hook.** The target `SbomMarkGeneratePackagesConfig` runs after `Build` when `SbomMarkEnabled` is `true`,
+     `GenerateSBOM` is not `false`, `SbomMarkPackagesConfigSbom` is not `false`, `UsingMicrosoftNETSdk` is not `true`,
+     the project is not a `.wixproj`, and a `packages.config` exists in the project folder or `SbomMarkPackagesConfig`
+     names files. It runs the tool on the output folder with the `packages-config` detector; the extension is an
+     explicit install, so there is no other opt-in.
+  2. **Subject.** The payload is `SbomMarkPayloadDirectory` (default `OutDir`). The identity is `SbomMarkSubjectName`
+     (default `TargetName`, then `ProjectName`, then the project file name) and `SbomMarkSubjectVersion` (default
+     `Version`; none is the error SBM5013, and so is no payload folder). The kind is `SbomMarkSubjectKind`, else
+     `application` for `ConfigurationType` `Application` and `library` for `DynamicLibrary` and `StaticLibrary`, else
+     the rule of the pack hook (`OutputType`), else `library`. `TargetName` is passed as the assembly name, so the
+     binary of the project is the subject's own and not SBM3016.
+  3. **Sidecars outside the payload.** The SBOMs and the settings and stamp files go to `$(IntDir)sbommark\`, or to
+     `SbomMarkSidecarDirectory`. When that default lies inside the payload (one folder for `OutDir` and `IntDir`, as a
+     single-project Visual Studio solution often has), the work folder is `obj\sbommark\{Configuration}\{Platform}\`
+     of the project instead. A named folder inside the payload is the error SBM5014 (new): it would be hashed by the
+     next build. An installer project harvests from the sidecar folder by property.
+  4. **Incremental build.** Inputs: the files of the payload, the `packages.config` files, the decoration, variable
+     and input SBOM files (as items whether or not they exist, the lesson of PR 14c: creating or deleting one must
+     regenerate), the settings file and the task and tool assemblies. Outputs: the stamp, the sidecars, and the report
+     and notices files. The packages folder is not an input; a changed package set shows in `packages.config`.
+  5. **Evidence and options.** The decoration, variable, input SBOM, supplier, timestamp, report and conformance
+     properties are those of the other hooks. The package-only options (`--assets`, `--package-folder`,
+     `--published-project`, `--expected-*`, `--embed*`) are not passed. `SbomMarkPackagesDirectory` is passed as
+     `--packages-dir`; without it the tool finds the folder itself and does not use `SolutionDir`.
+  6. **`PayloadFolder` of the task.** `SbomMarkTask.PayloadFolder` is the payload of an installer only with the new
+     `InstallerPayload`; without it the folder is the output of a project and `--msi-payload` is not passed. The WiX
+     target sets it.
+  7. **Recording the build tools** (`SbomMarkRecordBuildTools`, off by default): the MSBuild version
+     (`MSBuildVersion`) and the toolset (`VCToolsVersion`, else `PlatformToolset`) become build-scope components of the
+     subject through a generated decoration with only the properties that the build defines; the file is rewritten
+     only when it changes. Properties that a build does not define record nothing.
+- **Alternatives considered**: A second opt-in switch for the hook (rejected, see 1); hooking `Link` (rejected: not
+  every non-SDK project links); excluding the work folder from the payload in the tool (rejected: the tool describes a
+  folder as it is); a component for each of `MSBuildVersion`, `PlatformToolset` and `VCToolsVersion` (rejected: the
+  toolset is one component whose description names the platform toolset).
+- **Consequences**: The hook is proven with a stub that has the shape of a vcxproj, not with Visual Studio: the behavior
+  of `OutDir`, `IntDir`, `TargetName`, `ConfigurationType`, `VCToolsVersion` and `PlatformToolset` in a real C++ build,
+  the import order of the NuGet-installed props and targets, and a build image without .NET 10 stay unverified until the
+  pilot (see the verification document).
+
 ## Review Disposition
 
 Every finding of the two independent design reviews was accepted or modified, with the reason given. No finding was

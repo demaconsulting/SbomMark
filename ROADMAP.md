@@ -256,6 +256,13 @@ with the pilots and the beta unless the owner moves them. The order below is the
 
 - The MSBuild hook for vcxproj and other projects with an output folder and a `packages.config`, the opt-in recording
   of the build engine and the toolchain, and one pilot in a real project.
+- Delivered: the target `SbomMarkGeneratePackagesConfig` (after `Build`, on by default for a project that is not
+  SDK-style and has a `packages.config`; decision D44) with the properties `SbomMarkPackagesConfigSbom`,
+  `SbomMarkPackagesConfig`, `SbomMarkPackagesDirectory`, `SbomMarkPayloadDirectory`, `SbomMarkSubjectName`,
+  `SbomMarkSubjectVersion` and `SbomMarkRecordBuildTools`, SBOMs in `$(IntDir)sbommark\` and never in the payload
+  (SBM5014), the task parameters `PackagesConfig`, `PackagesDirectory` and `InstallerPayload`, and a package test with a
+  stub that has the shape of a vcxproj. Not delivered: the pilot in a real Visual C++ build (see the verification
+  document for what is assumed until then).
 
 ### PR 15: Folders and installers with restore evidence; native assets
 

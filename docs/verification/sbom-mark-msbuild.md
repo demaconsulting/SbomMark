@@ -11,7 +11,8 @@ real process, and the packages are real. The test classes are `PackageIntegratio
 `EmbeddingTests` (project styles, output authority, incremental builds, diagnostics), `MigrationTests` (property
 spellings, BSI inputs, build dependencies, formats and sidecars), `DocumentTests` (report and notices),
 `ConsumptionTests` (signing, restoring in a consumer, repacking), `MultiProjectTests` (the tool-shaped repository of
-decision D28) and `OwnPackageNoticesTests` (the notices of the package itself). The fixtures are:
+decision D28) and `OwnPackageNoticesTests` (the notices of the package itself), `MsiTests` (WiX installers) and
+`PackagesConfigTests` (projects that are not SDK-style, decision D44). The fixtures are:
 
 - `Direct`: a library that references the package. `Transitive`: `SampleApp` gets the package only through a project
   reference to `SampleLib`, so NuGet imports only the `buildTransitive/` props and targets.
@@ -21,6 +22,10 @@ decision D28) and `OwnPackageNoticesTests` (the notices of the package itself). 
 - `ToolShaped`: three projects of one release with the same version: `Sample.Core`, an internal library that is never
   published; `Sample.Lib`, a published library with third-party dependencies (Newtonsoft.Json and
   Microsoft.Extensions.Logging, which brings further packages); and `Sample.Tool`, a tool that bundles both.
+- `PackagesConfig`: a stub with the shape of a Visual C++ project (the properties that a vcxproj defines, the import of
+  the props and targets of the extension from `packages/{id}.{version}/build`, and a `Build` target that copies prebuilt
+  files), built with `dotnet msbuild` by `PackagesConfigTests`. The test writes the `packages` folder (the extracted
+  extension and three invented native packages) and the prebuilt output; no C++ toolchain is needed.
 
 All fixtures reference the package with `PrivateAssets="all"`, as `dotnet add package` does for a development
 dependency. The tests that compare bytes fix the SBOM time stamp with `SbomMarkTimestamp`. FileAssert checks the layout
@@ -61,6 +66,9 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
   under a component.
 - A WiX project gets SBOMs next to its MSI whose file hashes are those of an independent administrative install of that
   MSI, with the dependencies of the payload as components, and the installer carries SBOMs of its payload when asked.
+- A project that is not SDK-style and has a `packages.config` gets SBOMs of its output folder after `Build`, with the
+  packages as components and the extension as a development dependency, in a folder outside the output folder; a
+  missing version is SBM5013, the switches turn the hook off, and an unchanged second build skips it.
 
 ## Test Scenarios
 
@@ -301,3 +309,61 @@ the capture. This scenario is tested by the test of the same name.
 
 **SbomMarkMsbuild_Pack_InputSbomItem_MergesVendoredCode**: A `SbomMarkInputSbom` item with the role `contained` merges
 the vendored component into the embedded SBOM. This scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_WritesSbomsAfterBuild**: The `PackagesConfig` fixture, a stub with
+the shape of a Visual C++ project (properties `ConfigurationType`, `TargetName`, `OutDir` and `IntDir`; the props and
+targets of the extracted extension imported as a `packages.config` install does; a `Build` target that copies a prebuilt
+executable and library), is built with `dotnet msbuild`. Both sidecars are in `obj/x64/Release/sbommark/`, the output
+folder holds only the two copied files, there is no SBM3016, the subject is `Native` 1.2.3 as an application with the
+executable as a file, the three native packages are components, the extension itself is a component with the scope
+`excluded` (a development dependency) and the others are `required`. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_WritesSbomsAfterBuild`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_UsesPackageEvidence**: The static library of a package is recorded
+as `static`, the library that equals a file of the output as `dynamic` with the basis `payload`, and the dependency that
+the nuspec of the platform package lists is a component that it depends on. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_UsesPackageEvidence`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_NoVersionOrNamedSubject_FailsOrUsesIdentity**: With an empty `Version` the build
+fails with SBM5013; with `SbomMarkSubjectName`, `SbomMarkSubjectVersion` and `ConfigurationType` `DynamicLibrary` the
+SBOM is named after the properties and its subject is a library. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_NoVersionOrNamedSubject_FailsOrUsesIdentity`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_OptOut_WritesNothing**: `SbomMarkEnabled=false`, `GenerateSBOM=false` and
+`SbomMarkPackagesConfigSbom=false` each build the output and write no SBOM, and neither does a project whose
+`packages.config` was deleted. This scenario is tested by `SbomMarkMsbuild_BuildNonSdkProject_OptOut_WritesNothing`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_Twice_SecondRunSkipped**: A second build with the same inputs skips the target and
+leaves the SBOM bytes and time stamp; a changed prebuilt executable and an edited decoration file each regenerate. This
+scenario is tested by `SbomMarkMsbuild_BuildNonSdkProject_Twice_SecondRunSkipped`. The test sets the time stamps of the
+extracted package to the time of the extraction, as a restore does; the entries of the zip hold UTC times that
+`ZipFile` extraction reads as local time.
+
+**SbomMarkMsbuild_BuildNonSdkProject_SidecarsNeverInsidePayload**: A sidecar folder named below the output folder is
+SBM5014, and an `IntDir` that equals the `OutDir` moves the work folder and the SBOMs to `obj/sbommark/Release/x64/`,
+so the output folder holds still only the two copied files. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_SidecarsNeverInsidePayload`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_RecordBuildTools_RecordsEngineAndToolset**: By default no toolset component is in
+the SBOM; with `SbomMarkRecordBuildTools=true` the toolset (`VCToolsVersion` of the stub) and the MSBuild version are
+components with the scope `excluded`. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_RecordBuildTools_RecordsEngineAndToolset`.
+
+### Unverified Without a Real C++ Build
+
+The stub proves the hook, the settings, the tool call and the SBOM, and runs on every platform. It cannot prove how
+Visual Studio and `Microsoft.Cpp.targets` behave, so these points are guesses until the pilot with a real `vcxproj`:
+
+- `OutDir`, `IntDir` and `TargetName` are assumed to be defined, with the usual values, when `AfterTargets="Build"` runs
+  (`$(OutDir)` absolute or relative to the project folder, `$(IntDir)` relative to it); both are normalized against the
+  project folder, and an empty `OutDir` is SBM5013.
+- A `vcxproj` has no `Version`; the project must set `SbomMarkSubjectVersion` or `Version`.
+- `ConfigurationType` is assumed to be defined by the project body before the targets of the package are imported (a
+  `packages.config` install imports them at the end of the project, after `Microsoft.Cpp.targets`).
+- `MSBuildVersion`, `PlatformToolset` and `VCToolsVersion` are assumed to be defined in a Visual Studio build as they
+  are documented (`VCToolsVersion` comes from the default props of the C++ toolset); a build that does not define one
+  records nothing for it, so a wrong assumption shows as a missing component, not as a wrong version.
+- NuGet imports `build/{id}.props` and `build/{id}.targets` of a `packages.config` package and the project then
+  needs the .NET 10 runtime for the tool; a Visual Studio build image without it fails with SBM5004.
+- A solution-wide `OutDir` shared between projects describes every project's binaries in each SBOM (SBM3016 for the
+  foreign ones); the user guide says to set `SbomMarkPayloadDirectory` or a per-project `OutDir`.

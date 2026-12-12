@@ -405,8 +405,8 @@ The decoration codes (4xxx, errors unless noted), implemented in PR 7:
   an invalid name or a value that is not a string [D37, D43].
 
 The MSBuild and packaging codes (5xxx), all implemented in PR 6. SBM5003, SBM5006, SBM5007, SBM5009 and SBM5010 come
-from the core library; SBM5001, SBM5002, SBM5004, SBM5005, SBM5011, SBM5012 and SBM5013 come from the MSBuild extension,
-which logs them with the same codes (the catalog holds all of them, so there is one place for a severity):
+from the core library; SBM5001, SBM5002, SBM5004, SBM5005, SBM5011, SBM5012, SBM5013 and SBM5014 come from the MSBuild
+extension, which logs them with the same codes (the catalog holds all of them, so there is one place for a severity):
 
 - **SBM5001** (error): no `.nupkg` in the pack output items (no guessed path).
 - **SBM5002** (warning): `Microsoft.Sbom.Targets` is also active.
@@ -420,8 +420,10 @@ which logs them with the same codes (the catalog holds all of them, so there is 
 - **SBM5011** (warning): a dead `SBOMPackage*` property is set; Microsoft.Sbom.Targets ignores it [D10].
 - **SBM5012** (warning) *(PR 10)*: no SBOM was written for an installer: an administrative image needs Windows and no
   payload folder was given.
-- **SBM5013** (error) *(PR 10)*: an installer has no subject version, or `SbomMarkMsiInstallSboms` has no payload
-  folder.
+- **SBM5013** (error) *(PR 10, widened in PR 14d)*: an installer or the output of a project has no subject version,
+  or `SbomMarkMsiInstallSboms` or the output SBOM has no payload folder.
+- **SBM5014** (error) *(PR 14d)*: the SBOMs of the output of a project would be written inside the folder that they
+  describe [D44].
 
 The verification codes (6xxx):
 

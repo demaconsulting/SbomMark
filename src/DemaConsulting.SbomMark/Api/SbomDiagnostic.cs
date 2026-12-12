@@ -366,8 +366,10 @@ public sealed class SbomDiagnostic
     ///         ignores it (MSBuild extension).</description></item>
     ///         <item><description><c>SBM5012</c> (warning): no SBOM was written for the installer: an administrative
     ///         image needs Windows, and no payload folder was given (MSBuild extension).</description></item>
-    ///         <item><description><c>SBM5013</c> (error): the installer SBOM has no subject version, or the installed
-    ///         SBOMs have no payload folder (MSBuild extension).</description></item>
+    ///         <item><description><c>SBM5013</c> (error): the SBOM of an installer or of the output of a project has no
+    ///         subject version, or no payload folder (MSBuild extension).</description></item>
+    ///         <item><description><c>SBM5014</c> (error): the SBOMs of the output of a project would be written inside
+    ///         the folder that they describe (MSBuild extension).</description></item>
     ///     </list>
     ///     <para>
     ///         6xxx, <see cref="NupkgSbom.Verify(string)"/> (all errors, returned):

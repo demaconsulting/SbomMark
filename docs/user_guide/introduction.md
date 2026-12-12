@@ -778,7 +778,8 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkConcludeFromDeclared` (default: `false`): copy the declared license of third-party packages to the concluded
   license
 - `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity` (default: SPDX default, `false`): the identity of the documents
-- `SbomMarkSidecarDirectory` (default: none): write byte copies of the embedded SBOMs to this folder
+- `SbomMarkSidecarDirectory` (default: none; for a project that is not SDK-style see *Visual C++ and Other Non-SDK
+  Projects*): write byte copies of the embedded SBOMs to this folder
 - `SbomMarkEmbedNotices` (default: `false`): also embed `_manifest/notices/THIRD-PARTY-NOTICES.md`
 - `SbomMarkReportFile`, `SbomMarkNoticesFile` (default: none): write the dependency report and the notices to these
   files
@@ -844,6 +845,68 @@ builds, written after the MSI is bound from its administrative image (see *SBOMs
   supplier, timestamp, decoration, conformance) apply too
 
 Sign the MSI after the build. A build of an installer needs the .NET 10 runtime for the tool, as a package build does.
+
+## Visual C++ and Other Non-SDK Projects
+
+A project that is not SDK-style has no `dotnet pack`: a Visual C++ project (`vcxproj`) builds an executable or a
+library, and the packages that it links come from a `packages.config`. Install the extension as a package of that
+`packages.config` (it is a development dependency, so NuGet records `developmentDependency="true"`, and the SBOM lists
+it as a build-time component), and the build writes the SBOMs of the output folder after `Build`:
+
+```xml
+<!-- packages.config -->
+<package id="DemaConsulting.SbomMark.MSBuild" version="x.y.z" targetFramework="native" developmentDependency="true" />
+```
+
+```xml
+<!-- the .vcxproj, or a Directory.Build.props above it -->
+<PropertyGroup>
+  <SbomMarkSubjectVersion>1.2.3</SbomMarkSubjectVersion>
+  <SbomMarkSupplier>My Company</SbomMarkSupplier>
+</PropertyGroup>
+```
+
+The hook is on when SbomMark is enabled, the project is not SDK-style and not a WiX project, and a `packages.config`
+sits in the project folder (or `SbomMarkPackagesConfig` names files); there is no second switch. It describes the output
+folder as `sbommark generate --folder` does (see [SBOMs of a Firmware Application](#sboms-of-a-firmware-application)):
+the files that the build wrote are the subject, attributed by the name of the project, and the packages of
+`packages.config` are its dependencies, with their linkage inferred from their content.
+
+- `SbomMarkPackagesConfigSbom` (default: `true`): `false` turns the hook off (`SbomMarkEnabled` and `GenerateSBOM` do
+  too)
+- `SbomMarkPackagesConfig` (default: the `packages.config` of the project folder): the files to read, separated by
+  semicolons and relative to the project folder; naming files turns the hook on for a project that has none beside it
+- `SbomMarkPackagesDirectory` (default: found by the tool): the folder of the installed packages; the tool looks at the
+  `repositoryPath` of `nuget.config`, the `packages` folder of the solution, and the `packages` folder beside the file
+  and the one beside its folder, without using `SolutionDir` (see the rules of the firmware section)
+- `SbomMarkPayloadDirectory` (default: `OutDir`): the folder to describe. When projects share one output folder (a
+  solution-wide `$(SolutionDir)$(Configuration)\`), the binaries of the others are not attributed and give `SBM3016`;
+  give each project its own `OutDir` or set this property
+- `SbomMarkSubjectName` (default: `TargetName`, then `ProjectName`) and `SbomMarkSubjectVersion` (default: `Version`): a
+  Visual C++ project has no version of its own, so one of them must be set; a missing version is `SBM5013`
+- `SbomMarkSubjectKind` (default: `application` for `ConfigurationType` `Application`, `library` for `DynamicLibrary`
+  and `StaticLibrary`); use `firmware` for a firmware image
+- `SbomMarkSidecarDirectory` (default: `$(IntDir)sbommark\`): the folder of the SBOMs, never inside the folder that they
+  describe, because the next build would hash them. A single-project solution often has one folder for `OutDir` and
+  `IntDir`; the default then moves to `obj\sbommark\{Configuration}\{Platform}\` of the project, and a folder that you
+  name inside the output folder is the error `SBM5014`. An installer project harvests the SBOMs from this folder
+- `SbomMarkRecordBuildTools` (default: `false`): records the MSBuild version and the toolset of the build (the
+  `VCToolsVersion`, else the `PlatformToolset`, of a C++ project) as build-time components of the subject, from the
+  properties of the build, without typing a version. A property that the build does not define records nothing
+- the formats, supplier, timestamp, decoration, variable file, input SBOM, report, notices and conformance properties of
+  the package hook apply too
+
+The hook runs after `Build` in each configuration with the `OutDir` of that configuration, and is skipped when no file
+of the output, no `packages.config`, no setting and no decoration, variable or input SBOM file changed. Like the other
+hooks, it runs the tool with the .NET 10 runtime, which a build image for C++ may lack (`SBM5004`: install the runtime
+or set `DOTNET_HOST_PATH`). The hook is verified with a stub project that has the shape of a `vcxproj`; the behavior of
+a real Visual Studio build (the values of `OutDir`, `IntDir` and `VCToolsVersion`) is confirmed in a pilot, so check the
+SBOM of your first build.
+
+Projects that are not built by MSBuild (an IAR or Makefile project, a CMake build) and a hand-written `nuget pack` use
+the command line instead: run `sbommark generate --folder` or `--nupkg` as a post-build step (see
+[SBOMs of a Firmware Application](#sboms-of-a-firmware-application) and
+[SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)).
 
 ## Migrating from Microsoft.Sbom.Targets
 

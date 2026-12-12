@@ -104,6 +104,52 @@ The evidence of an installer SBOM (decision D30) is the point of the hook:
 The hook leaves the MSI as the build wrote it and signs nothing. Sign the MSI after the build: the SBOMs are not part
 of the MSI signature, and a signature does not change the installed bytes.
 
+### Project Output Hook (vcxproj and other non-SDK projects)
+
+A project that is not SDK-style has no `Pack`, and its product is the output folder of the build. A Visual C++ project
+(`vcxproj`) that installs the extension through `packages.config` imports the `build/` props and targets of the
+package like any other, and gets the SBOMs of its output from a hook that runs after `Build` (decision D44):
+
+```text
+Build (Microsoft.Cpp.targets: ... Link)
+  AfterTargets="Build" SbomMarkGeneratePackagesConfig
+    _SbomMarkPackagesConfigPrepare   payload, subject, folders, packages.config files; SBM5013, SBM5014;
+                                     writes build-tools.decoration.yaml (only with SbomMarkRecordBuildTools);
+                                     runs SbomMarkWriteSettings (settings.rsp); lists the inputs and outputs
+    SbomMarkTask            dotnet DemaConsulting.SbomMark.Tool.dll generate --folder <OutDir> --subject-name ..
+                            --subject-version .. --packages-config <file> [--packages-dir <dir>]
+                            --output <sidecar folder> @settings.rsp --msbuild-diagnostics
+    Touch                   the stamp file
+```
+
+- **When it runs**: `SbomMarkEnabled` is `true`, `GenerateSBOM` is not `false`, `SbomMarkPackagesConfigSbom` is not
+  `false`, the project is not SDK-style (`UsingMicrosoftNETSdk` is not `true`), it is not a `.wixproj`, and a
+  `packages.config` exists in the project folder or `SbomMarkPackagesConfig` names files. The extension is an explicit
+  install, so a second opt-in switch would be noise; the SDK-style projects keep the pack hook.
+- **Subject**: the payload is `SbomMarkPayloadDirectory` (default `OutDir`), described as it is. The name is
+  `SbomMarkSubjectName` (default `TargetName`, then `ProjectName`), the version `SbomMarkSubjectVersion` (default
+  `Version`; none is SBM5013) and the kind follows `ConfigurationType` (`Application` is `application`,
+  `DynamicLibrary` and `StaticLibrary` are `library`; `SbomMarkSubjectKind` wins). `TargetName` is also passed as the
+  assembly name, so the binary of the project is attributed to the subject and is not SBM3016.
+- **Evidence**: the packages of `packages.config` (the `packages-config` detector with its linkage inference),
+  decoration, variable and input SBOM files as for the other hooks. `SbomMarkPackagesDirectory` is passed as
+  `--packages-dir`; without it the tool finds the folder itself and does not depend on `SolutionDir`, which is empty
+  when a project is built alone.
+- **Sidecars never inside the payload**: the SBOMs and the work files (settings, stamp) go to
+  `$(IntDir)sbommark\`, or to `SbomMarkSidecarDirectory`. A single-project solution often has one folder for `OutDir`
+  and `IntDir`; the default then falls back to `obj\sbommark\{Configuration}\{Platform}\` of the project, because a
+  file inside the payload would be described by the next build. A named sidecar folder inside the payload is SBM5014.
+- **Incremental build**: the inputs are the files of the payload, the `packages.config` files, the decoration, variable
+  and input SBOM files (named in the inputs whether or not they exist, so that creating or deleting one regenerates),
+  the settings file and the task and tool assemblies; the outputs are the stamp, the two sidecars and the report and
+  notices files when they are named. Each configuration has its own `OutDir`, so several configurations work without
+  further settings. The packages folder is not an input: a changed package set shows in `packages.config`.
+- **Recording the build tools** (`SbomMarkRecordBuildTools`, default `false`): writes a decoration with the MSBuild
+  version (`MSBuildVersion`) and the toolset (`VCToolsVersion`, else `PlatformToolset`) as build-scope components of
+  the subject, using only the properties that the build defines. The file is rewritten only when its content changes.
+- **Out of process**: the tool still needs a .NET 10 host (`DOTNET_HOST_PATH`, `PATH` or `DOTNET_ROOT`; SBM5004
+  otherwise), which a Visual Studio build image may lack.
+
 ### Package Layout
 
 The package is a development dependency with this layout:
@@ -247,6 +293,18 @@ the nuspec of the consumer.
 - `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
   by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
   metadata the value), which is the form for a value that contains a semicolon.
+
+The project output properties (PR 14d, see *Project Output Hook*):
+
+- `SbomMarkPackagesConfigSbom`: on; `false` turns the hook off. `SbomMarkPackagesConfig`: none; names the
+  `packages.config` files (a list separated by semicolons, relative to the project folder) instead of the one in the
+  project folder, and turns the hook on for a project without one. `SbomMarkPackagesDirectory`: none; the folder of the
+  installed packages (`--packages-dir`).
+- `SbomMarkPayloadDirectory`: `OutDir`; the folder that is described. `SbomMarkSubjectName`: `TargetName`, then
+  `ProjectName`. `SbomMarkSubjectVersion`: `Version`; none is SBM5013. `SbomMarkSubjectKind`: from `ConfigurationType`.
+- `SbomMarkSidecarDirectory`: `$(IntDir)sbommark\` for this hook (none for the pack hook); inside the payload is
+  SBM5014. `SbomMarkReportFile` and `SbomMarkNoticesFile` work as for the pack hook.
+- `SbomMarkRecordBuildTools`: `false`; records the MSBuild version and the toolset as build-time components.
 
 The installer properties (PR 10, see *WiX Installer Hook*):
 

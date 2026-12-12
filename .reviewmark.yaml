@@ -1069,6 +1069,7 @@ reviews:
       - "src/DemaConsulting.SbomMark.MSBuild/buildTransitive/**"
       - "src/DemaConsulting.SbomMark.MSBuild/buildCommon/**"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/**/*.cs"
+      - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/PackagesConfig/*"
 
   # SbomMarkMsbuild - SbomMarkTask
   - id: SbomMarkMsbuild-SbomMarkTask

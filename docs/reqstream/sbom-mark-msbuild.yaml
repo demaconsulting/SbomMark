@@ -440,3 +440,67 @@ sections:
           - SbomMarkMsbuild-SbomMarkTask-WriteSettings
         tests:
           - SbomMarkMsbuild_Pack_InputSbomItem_MergesVendoredCode
+
+      - id: SbomMarkMsbuild-System-PackagesConfigHook
+        title: >-
+          For a project that is not SDK-style and has a packages.config, SbomMarkMsbuild shall write CycloneDX and SPDX
+          SBOMs of the output folder after Build, with the packages that packages.config lists, into a folder outside
+          the output folder.
+        tags: [system]
+        justification: |
+          A Visual C++ project has no Pack, and its product is the files that the build wrote, so the SBOM is generated
+          after Build from the output folder and the packages.config of the project (decision D44). An SBOM inside the
+          folder that it describes would be hashed by the next build, so the SBOMs go to the intermediate folder, and a
+          folder that is inside the payload is refused (SBM5014). The project is described without a C++ toolchain by a
+          stub that imports the extension as a packages.config install does; the behavior of Visual Studio itself is
+          verified in a pilot.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ToolInputs
+        tests:
+          - SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_WritesSbomsAfterBuild
+          - SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_UsesPackageEvidence
+          - SbomMarkMsbuild_BuildNonSdkProject_SidecarsNeverInsidePayload
+
+      - id: SbomMarkMsbuild-System-PackagesConfigSubject
+        title: >-
+          SbomMarkMsbuild shall name the subject of a project output SBOM from SbomMarkSubjectName,
+          SbomMarkSubjectVersion and SbomMarkSubjectKind, defaulting from TargetName, Version and ConfigurationType, and
+          shall fail with SBM5013 when there is no version.
+        tags: [system]
+        justification: |
+          An SBOM without a version cannot be tied to a release, so a missing version is an error and not a guess
+          (decision D44).
+        tests:
+          - SbomMarkMsbuild_BuildNonSdkProject_NoVersionOrNamedSubject_FailsOrUsesIdentity
+
+      - id: SbomMarkMsbuild-System-PackagesConfigOptOut
+        title: >-
+          SbomMarkMsbuild shall write no project output SBOM when SbomMarkEnabled, GenerateSBOM or
+          SbomMarkPackagesConfigSbom is false, or when the project has no packages.config.
+        tags: [system]
+        justification: |
+          The extension is an explicit install, so the hook is on by default for a project with a packages.config, and
+          every project can turn it off (decision D44).
+        tests:
+          - SbomMarkMsbuild_BuildNonSdkProject_OptOut_WritesNothing
+
+      - id: SbomMarkMsbuild-System-PackagesConfigIncremental
+        title: >-
+          A repeated build of a project output with unchanged inputs shall skip the SBOM generation, and a changed
+          output file or decoration file shall regenerate the SBOMs.
+        tags: [system]
+        justification: |
+          Builds should stay fast and an SBOM must never describe an output that has since changed.
+        tests:
+          - SbomMarkMsbuild_BuildNonSdkProject_Twice_SecondRunSkipped
+
+      - id: SbomMarkMsbuild-System-RecordBuildTools
+        title: >-
+          SbomMarkMsbuild shall record the MSBuild version and the platform toolset of the build as build-time
+          components only when SbomMarkRecordBuildTools is true.
+        tags: [system]
+        justification: |
+          The build engine and the toolset are properties of the build, so they can be recorded without a typed version,
+          but they are the project's choice to publish (decision D44).
+        tests:
+          - SbomMarkMsbuild_BuildNonSdkProject_RecordBuildTools_RecordsEngineAndToolset

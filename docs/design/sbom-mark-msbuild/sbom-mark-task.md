@@ -26,7 +26,10 @@ property, so that an empty property needs no special case:
 
 **SbomMarkTask** derives from `Microsoft.Build.Utilities.ToolTask` (`netstandard2.0`). Its inputs are `ToolDllPath` and
 `SettingsFile` (required), exactly one of `Package`, `Msi` and `PayloadFolder` (an installer, PR 10, with
-`FallbackFolder`, `SubjectName` and `SubjectVersion`), `AssetsFile`, `TargetFrameworks`, `RuntimeIdentifier`,
+`FallbackFolder`, `SubjectName` and `SubjectVersion`; `InstallerPayload` says that the folder is the payload of an
+installer that is not built yet, and its absence that it is the output of a project, PR 14d), `PackagesConfig` (items,
+one `--packages-config` each) and `PackagesDirectory` (`--packages-dir`), `AssetsFile`, `TargetFrameworks`,
+`RuntimeIdentifier`,
 `ExtraAssets` (items with `TargetFramework` and `RuntimeIdentifier` metadata), `SidecarDirectory`, `ReportFile`,
 `NoticesFile` and `DotNetHostPath`. Everything else reaches the tool through the settings file.
 
@@ -56,7 +59,9 @@ and each extra assets item adds one with its own metadata.
 
 `Msi` and `PayloadFolder` change the command: `dotnet {ToolDllPath} generate --msi {Msi} [--fallback-folder ...]
 --subject-name ... --subject-version ... --msbuild-diagnostics [--output ...] @{SettingsFile}`, or `generate --folder
-{PayloadFolder} --msi-payload` with the same subject options. The assets and the embedding of a package do not apply.
+{PayloadFolder} [--msi-payload]` with the same subject options (`--msi-payload` only with `InstallerPayload`; the
+folder of a project output is described as it is). Each `PackagesConfig` item adds `--packages-config {full path}` and
+`PackagesDirectory` adds `--packages-dir`, before `--output`. The assets and the embedding of a package do not apply.
 A task that has none or more than one of the three inputs fails with SBM5005 before it looks for the host.
 
 **SbomMarkTask output handling**: the tool prints its diagnostics as `SbomMark : {severity} {code}: {message}`, which
