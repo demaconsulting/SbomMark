@@ -15,13 +15,15 @@ sections:
             requirements:
               - id: SbomMarkCore-ConfinedFiles-Reads
                 title: >-
-                  The ConfinedFiles class shall read a file of a package folder only from inside that folder, and on
-                  net10.0 and net11.0 shall not read a file that a symbolic link, a junction or a hard link makes
-                  appear inside it.
+                  The ConfinedFiles class shall read a file of a package folder only from inside that folder, shall
+                  not, on net10.0 and net11.0, read a file that a symbolic link, a junction or a hard link makes
+                  appear inside it, and shall not, on netstandard2.0, read, list or enter a file or folder that is a
+                  link (a reparse point) on the way.
                 justification: |
                   License file paths come from package metadata, which is not trusted, so a path that leaves the
                   package folder must not read other files. A lexical check cannot see a link inside the folder, so
-                  the targets that have FileScope use it as well as the lexical check (decision D12).
+                  the targets that have FileScope use it as well as the lexical check, and the target that has none
+                  refuses every link (decisions D12 and D46).
                 children:
                   - SbomMark-OTS-FileScope-Confinement
                 tests:
@@ -31,6 +33,36 @@ sections:
                   - ConfinedFiles_ListFiles_FolderWithFilesAndFolder_ListsFilesInOrdinalOrder
                   - ConfinedFiles_ReadFile_RootRefusedByClassification_ReadsReducedAndReports
                   - SbomGenerator_Generate_PackageCacheNotClassifiedLocal_CompleteWithOneInformation
+                  - ConfinedFiles_Links_OutOfPackageFolder_NeverRead
+                  - ConfinedFiles_FileLink_OutOfPackageFolder_NeverRead
+
+              - id: SbomMarkCore-ConfinedFiles-BoundedReads
+                title: >-
+                  The units that read a nuspec, a license or notice text, a .nupkg.metadata or a packages.config file
+                  from a package cache shall read at most a size limit plus one byte from the opened stream, and shall
+                  treat a file above the limit as malformed or missing and not as data.
+                justification: |
+                  The package cache is untrusted data, and a size that was looked at before the open can change, so
+                  only the bytes that the opened stream delivers bound the allocation (decision D46).
+                tests:
+                  - BoundedReader_ReadBytes_LimitIsEnforcedOnDeliveredBytes
+                  - NuspecInfo_Parse_AboveLimit_Refused
+                  - PayloadReader_ReadText_AboveLimit_Null
+
+              - id: SbomMarkCore-ConfinedFiles-Identity
+                title: >-
+                  The ConfinedFiles unit shall decide whether a folder path is the same folder as another and whether
+                  it lies inside a boundary by the physical identity of the paths, resolving every link on net10.0 and
+                  net11.0 and refusing every link below the boundary on netstandard2.0, and shall expand a Windows
+                  short name to its long name.
+                justification: |
+                  A link, a junction or an alias can make a path that lies outside a boundary look inside it by its
+                  text, and make two spellings of one folder look like two (decision D46).
+                tests:
+                  - PathIdentity_IsContained_PlainFolders_ByPath
+                  - PathIdentity_IsContained_LinkLeadsOut_NotContained
+                  - PathIdentity_Same_SpellingsOfOneFolder
+                  - PackageFolderTrust_Select_ShortNameOfTrustedFolder_IsTrusted
 
               - id: SbomMarkCore-ConfinedFiles-Listing
                 title: >-

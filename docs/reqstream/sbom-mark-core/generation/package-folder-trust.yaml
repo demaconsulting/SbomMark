@@ -17,17 +17,22 @@ sections:
                   the build (the folders that the caller passes, the NUGET_PACKAGES folder and the default global
                   packages folder), skip a package folder that only the assets file names with the warning SBM3021
                   once per folder, and read the folders of the assets file only when the caller trusts them
-                  explicitly.
+                  explicitly, and shall compare the folders by their physical identity, so that a link, a junction, a
+                  short name or an alias of a trusted folder is the same folder, and a link to another folder is not.
                 justification: |
                   The assets file is restore output that can be tampered with, and a package folder is the root of every
                   file read of its packages, so a root that the file chooses would let it direct the reads to any local
-                  folder. The folders of the NuGet configuration are the ones that the build itself restored from.
+                  folder. The folders of the NuGet configuration are the ones that the build itself restored from. Two
+                  spellings of one folder are one folder (decision D46).
                 tests:
                   - PackageFolderTrust_Select_TrustedFolder_SelectedWhateverTheSpelling
                   - PackageFolderTrust_Select_UntrustedFolders_SkippedAndReportedOnce
                   - PackageFolderTrust_Select_TrustAssets_SelectsEveryFolder
                   - PackageFolderTrust_Select_InvalidPathValue_SkippedAndReported
                   - PackageFolderTrust_Select_CaseVariantFolder_NotTrustedWhereCaseMatters
+                  - PackageFolderTrust_Select_LinkAliasOfTrustedFolder_IsTrusted
+                  - PackageFolderTrust_Select_LinkToUntrustedFolder_Refused
+                  - PackageFolderTrust_Select_ShortNameOfTrustedFolder_IsTrusted
                   - PackageFolderTrust_TrustedFolders_ConfiguredEnvironmentAndDefault
                   - PackageFolderTrust_Generate_FolderOnlyInAssetsFile_NotReadAndReported
                   - PackageFolderTrust_Generate_ConfiguredFolder_ReadWithoutWarning

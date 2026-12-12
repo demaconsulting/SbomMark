@@ -83,7 +83,8 @@ internal static class PackagesFolderLocator
         };
         foreach (var (candidate, how) in candidates.Where(c => c.Path != null))
         {
-            if (!IsInside(candidate!, boundary))
+            // Physical containment: a link or junction below the repository that leads out of it is refused as well
+            if (!PathIdentity.IsContained(candidate!, boundary))
             {
                 diagnostics.Add("SBM3021", candidate + " (outside the repository of " + packagesConfig + ")");
                 continue;
@@ -239,13 +240,19 @@ internal static class PackagesFolderLocator
     {
         try
         {
-            if (new FileInfo(path).Length > MaxConfigBytes)
+            // The limit is enforced on the opened stream: a file that grows after a size check cannot defeat it
+            byte[]? bytes;
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                bytes = BoundedReader.ReadBytes(stream, MaxConfigBytes);
+            }
+
+            if (bytes == null)
             {
                 return null;
             }
 
-            using var stream = File.OpenRead(path);
-            using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            using var reader = XmlReader.Create(new MemoryStream(bytes, false), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
             var document = XDocument.Load(reader);
             var setting = document.Root?.Elements().Where(e => e.Name.LocalName == "config")
                 .SelectMany(e => e.Elements())

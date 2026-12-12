@@ -65,12 +65,17 @@ sections:
                   The SpdxWriter class shall write a runtime dependency on a component whose property sbommark:linkage
                   is static as STATIC_LINK and one on a component whose linkage is dynamic as DYNAMIC_LINK, and every
                   other dependency, including a dependency on embedded source and any development or build dependency,
-                  with the type of its scope.
+                  with the type of its scope, and shall take the link type from the linkage that the component has when
+                  the document is written, so that a link type loaded with an edge is neither written again over a
+                  later linkage decoration nor kept after the linkage was removed.
                 justification: |
                   The link types are the one fact about how a library is used that SPDX can express and that the SBOMs
-                  of native packages carry (decisions D36 and D39).
+                  of native packages carry (decisions D36 and D39). A decoration is applied after the load and changes
+                  only the linkage, so the linkage must be the single source of the written type (decision D46).
                 tests:
                   - SpdxLinkType_Write_LinkageDecidesTheRelationshipType
+                  - SpdxLinkType_LoadDecorateSave_DecorationLinkageWinsOverLoadedLinkType
+                  - SpdxLinkType_Write_StaleLoadedLinkTypeIsNotRestored_OtherTypesAre
                   - SbomMarkCore_Generate_FirmwarePackageWithPackagesConfig_FullSbomInBothFormats
 
               - id: SbomMarkCore-SpdxWriter-Drops

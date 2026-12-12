@@ -211,7 +211,14 @@ internal static class PackageMetadataResolver
         {
             return ConfinedFiles.ReadFile(directory, ".nupkg.metadata", stream =>
             {
-                using var document = JsonDocument.Parse(stream);
+                // Bounded like every other file of the package folder; a larger file is treated as having no source
+                var bytes = BoundedReader.ReadBytes(stream, PayloadReader.MaxTextBytes);
+                if (bytes == null)
+                {
+                    return string.Empty;
+                }
+
+                using var document = JsonDocument.Parse(bytes);
                 return document.RootElement.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.String
                     ? source.GetString() ?? string.Empty
                     : string.Empty;

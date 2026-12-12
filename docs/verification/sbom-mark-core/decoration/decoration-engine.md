@@ -81,3 +81,8 @@ same name.
 was inferred static (the basis becomes `declared`, SPDX writes `DYNAMIC_LINK`), `none` removes the inferred linkage and
 its basis, a component that the decoration adds can state its linkage, and a value that is not allowed is SBM4009. These
 scenarios are tested by the tests of the same names.
+
+**SpdxLinkType_LoadDecorateSave_DecorationLinkageWinsOverLoadedLinkType**: A loaded SPDX document is decorated and
+written again; the linkage that the decoration leaves decides the link type of the edge, so `none` removes a loaded
+`STATIC_LINK` and `static` replaces a loaded `DYNAMIC_LINK` (decision D46). This scenario is tested by the test of the
+same name (in `SpdxLinkTypeTests`).

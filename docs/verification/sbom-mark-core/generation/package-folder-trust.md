@@ -37,6 +37,15 @@ of a trusted folder are skipped and reported once with SBM3021; the opt-in selec
 are the configured ones, without duplicates, and the default global packages folder. These scenarios are tested by the
 four tests of the same names.
 
+**PackageFolderTrust_Select_LinkAliasOfTrustedFolder_IsTrusted**,
+**PackageFolderTrust_Select_LinkToUntrustedFolder_Refused** and
+**PackageFolderTrust_Select_ShortNameOfTrustedFolder_IsTrusted**: A link to a trusted folder (the alias of `/var` and
+`/private/var`, a junction) is the same folder, so it is selected with the trusted spelling and nothing is reported; a
+link to a folder that is not trusted is refused with SBM3021; and on Windows a short name of a trusted folder is the
+same folder as its long name (skipped where the volume has no short names). The link tests run on `net10.0` and
+`net11.0` (`netstandard2.0` cannot resolve a link), the short-name test on every target, and all are in
+`PathIdentityTests`.
+
 **PackageFolderTrust_Select_InvalidPathValue_SkippedAndReported** and
 **PackageFolderTrust_Select_CaseVariantFolder_NotTrustedWhereCaseMatters**: A `packageFolders` value that is not a
 usable path is skipped and reported with SBM3019; where letter case matters (everywhere but Windows) a case variant of a

@@ -70,6 +70,10 @@ sections:
             children:
               - SbomMarkCore-PackageMetadataResolver-Resolve
               - SbomMarkCore-ConfinedFiles-Reads
+              - SbomMarkCore-ConfinedFiles-BoundedReads
+              - SbomMarkCore-ConfinedFiles-Identity
+              - SbomMarkCore-AssetsFile-Bounded
+              - SbomMarkCore-AssetsDetector-Entries
               - SbomMarkCore-PackageFolderTrust-TrustedFolders
             tests:
               - GenerationSubsystem_NuGetOrgPackage_DistributionUrlAndSha512

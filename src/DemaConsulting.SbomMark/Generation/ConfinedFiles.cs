@@ -56,7 +56,9 @@ internal readonly record struct PackageFolder(string Root, string Relative)
 ///     folder, whose path came from the untrusted assets file: a link is followed only when its final target lies
 ///     inside the cache folder, a hard linked file and a mount crossing are refused, and the decision is made on the
 ///     opened file and not on the path text, so replacing the package folder with a link after it was checked cannot
-///     move the boundary. On <c>netstandard2.0</c> only the lexical check applies.
+///     move the boundary. On <c>netstandard2.0</c> the lexical check applies and every link (a reparse point: a
+///     symbolic link or a junction, file or folder) on the way, in a listing or at the file, is refused or skipped,
+///     because a followed link could leave the cache folder.
 ///     A root that is refused only because its file system is not classified as local is opened again with the
 ///     reduced-guarantees option and recorded in the <see cref="FileAccessReport"/> (SBM3018); a link, an escape or a
 ///     hard link stays refused. A refusal is reported like a missing file (null, false or an empty list), so the
@@ -87,7 +89,8 @@ internal static class ConfinedFiles
                scope.TryGetInfo(relative, out var info, out _) &&
                info.Kind == EntryKind.Folder;
 #else
-        return Directory.Exists(System.IO.Path.Join(root, relative));
+        return Directory.Exists(System.IO.Path.Join(root, relative)) &&
+               !PathIdentity.HasLinkBelow(System.IO.Path.Join(root, relative), root);
 #endif
     }
 
@@ -101,7 +104,7 @@ internal static class ConfinedFiles
     /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
     /// <returns>The result of the reader, or null when the file is missing, outside the folder or refused.</returns>
     public static T? ReadFile<T>(PackageFolder folder, string relativePath, Func<Stream, T> read, FileAccessReport? report = null)
-        where T : class
+        where T : class?
     {
         var relative = Relative(folder, relativePath);
         if (relative == null)
@@ -121,13 +124,15 @@ internal static class ConfinedFiles
             return read(file.Stream);
         }
 #else
+        // Only the lexical check protects here, so a link (a reparse point) is refused instead of followed: a file or
+        // a folder on the way that is a symbolic link or a junction could lead out of the cache folder
         var path = System.IO.Path.Join(System.IO.Path.GetFullPath(folder.Root), relative);
-        if (!File.Exists(path))
+        if (!File.Exists(path) || PathIdentity.HasLinkBelow(path, folder.Root))
         {
             return null;
         }
 
-        using var stream = File.OpenRead(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         return read(stream);
 #endif
     }
@@ -158,10 +163,12 @@ internal static class ConfinedFiles
             .ToList();
 #else
         var directory = folder.FullPath;
-        return !Directory.Exists(directory)
+        return !Directory.Exists(directory) || PathIdentity.HasLinkBelow(directory, folder.Root)
             ? []
-            : Directory.EnumerateFiles(directory)
-                .Select(System.IO.Path.GetFileName)
+            : new DirectoryInfo(directory)
+                .EnumerateFiles()
+                .Where(info => (info.Attributes & FileAttributes.ReparsePoint) == 0)
+                .Select(info => info.Name)
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToList();
 #endif
@@ -192,7 +199,7 @@ internal static class ConfinedFiles
             .ToList();
 #else
         var directory = folder.FullPath;
-        return !Directory.Exists(directory)
+        return !Directory.Exists(directory) || PathIdentity.HasLinkBelow(directory, folder.Root)
             ? []
             : new DirectoryInfo(directory)
                 .EnumerateDirectories()
@@ -232,10 +239,12 @@ internal static class ConfinedFiles
             .ToList();
 #else
         var directory = System.IO.Path.Join(System.IO.Path.GetFullPath(root), relative);
-        return !Directory.Exists(directory)
+        return !Directory.Exists(directory) || PathIdentity.HasLinkBelow(directory, root)
             ? []
-            : Directory.EnumerateDirectories(directory)
-                .Select(System.IO.Path.GetFileName)
+            : new DirectoryInfo(directory)
+                .EnumerateDirectories()
+                .Where(info => (info.Attributes & FileAttributes.ReparsePoint) == 0)
+                .Select(info => info.Name)
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToList();
 #endif
@@ -313,7 +322,7 @@ internal static class ConfinedFiles
             out truncated);
 #else
         var directory = System.IO.Path.Join(System.IO.Path.GetFullPath(folder.Root), start);
-        if (!Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+        if (!Directory.Exists(directory) || PathIdentity.HasLinkBelow(directory, folder.Root))
         {
             return [];
         }

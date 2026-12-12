@@ -183,6 +183,45 @@ public class AssetsFileTests
     }
 
     /// <summary>
+    ///     Proves that the read of an assets file is bounded and that input and output failures are SBM3001 and never
+    ///     escape: a file above the limit, a folder where the file should be, and (on Windows) a file that another
+    ///     process holds exclusively.
+    /// </summary>
+    [Fact]
+    public void AssetsFile_Read_OversizeUnreadableOrFolder_ReportsSbm3001()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var valid = Path.Join(fixture.Root, "valid.json");
+        File.WriteAllText(valid, "{\"version\": 3, \"targets\": {}}");
+        var folder = Directory.CreateDirectory(Path.Join(fixture.Root, "folder.json")).FullName;
+
+        // Act: the limit is one byte below the size, so the file is refused, and at the size it is read
+        var oversize = new DiagnosticList();
+        var exact = new DiagnosticList();
+        var refused = AssetsFile.Read(valid, oversize, new FileInfo(valid).Length - 1);
+        var accepted = AssetsFile.Read(valid, exact, new FileInfo(valid).Length);
+        var asFolder = new DiagnosticList();
+
+        // Assert
+        Assert.Null(refused);
+        Assert.Contains("larger than", Assert.Single(oversize.ToList()).Message, StringComparison.Ordinal);
+        Assert.NotNull(accepted);
+        Assert.Empty(exact.ToList());
+        Assert.Null(AssetsFile.Read(folder, asFolder));
+        Assert.Equal(["SBM3001"], asFolder.ToList().Select(d => d.Code));
+        Assert.Equal(128L * 1024 * 1024, AssetsFile.MaxBytes);
+
+        if (OperatingSystem.IsWindows())
+        {
+            using var held = new FileStream(valid, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            var locked = new DiagnosticList();
+            Assert.Null(AssetsFile.Read(valid, locked));
+            Assert.Contains("cannot be read", Assert.Single(locked.ToList()).Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     ///     Proves that valid JSON of the wrong shape (targets that are not objects, an unexpected version kind) is
     ///     reported as a malformed assets file (SBM3001), not as an internal error, and that non-string file entries
     ///     are ignored.

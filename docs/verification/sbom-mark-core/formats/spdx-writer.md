@@ -126,3 +126,11 @@ with the linkage `static`, `dynamic`, `embedded-source` and none, and a build de
 `static`, is written; the first two are `STATIC_LINK` and `DYNAMIC_LINK` and the others `DEPENDS_ON`, the build
 dependency is `BUILD_TOOL_OF` from the tool's side, and CycloneDX keeps `dependsOn` and writes `sbommark:linkage` and
 `sbommark:linkageBasis`. These scenarios are tested by the tests of the same names (the class `SpdxLinkTypeTests`).
+
+**SpdxLinkType_LoadDecorateSave_DecorationLinkageWinsOverLoadedLinkType** and
+**SpdxLinkType_Write_StaleLoadedLinkTypeIsNotRestored_OtherTypesAre**: An SPDX document with `STATIC_LINK`,
+`DYNAMIC_LINK` and `RUNTIME_DEPENDENCY_OF` edges is read, decorated (`linkage: none` on the static one, `static` on the
+dynamic one, `dynamic` on the runtime dependency of the other direction) and written; the first is `DEPENDS_ON`, the
+second `STATIC_LINK`, the third `DYNAMIC_LINK` from the subject, and an untouched `DYNAMIC_LINK` is written again. A
+loaded link type whose linkage was removed is written as `DEPENDS_ON`, and a loaded `RUNTIME_DEPENDENCY_OF` of a
+component without linkage is kept. These scenarios are tested by the tests of the same names.

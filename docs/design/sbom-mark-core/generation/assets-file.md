@@ -44,12 +44,16 @@ object is immutable after `Read`. `NuGetVersion` is immutable and thread-safe.
 
 **Read**: Reads an assets file.
 
-- *Parameters*: `string path`; `DiagnosticList diagnostics` — receives SBM3001.
+- *Parameters*: `string path`; `DiagnosticList diagnostics` — receives SBM3001; `long maxBytes` (default 128 MiB,
+  `MaxBytes`).
 - *Returns*: `AssetsFile?` — the parsed file, or null after SBM3001.
 - *Preconditions*: None.
 - *Postconditions*: The file is read completely and not changed.
 
-The method reports SBM3001 for a file that does not exist, is not valid JSON, or whose `version` is not 3 or 4 or that
+The path is chosen by the caller (decision D45), so the read is bounded (decision D46): the opened stream is read for
+at most one byte more than `maxBytes` (a size looked at before the open could change), and a file above the limit is
+SBM3001. The method reports SBM3001 for a file that does not exist, cannot be read (an input or output failure, access
+denied, a folder in place of the file), is above the limit, is not valid JSON, or whose `version` is not 3 or 4 or that
 has no `targets`. It then reads `libraries`, `targets`, the `project` section (the restore project name, the direct
 project references of each framework, the direct package dependencies of each framework) and `packageFolders`.
 
@@ -78,14 +82,15 @@ unparsable range counts as satisfied, because the check only exists to detect a 
 
 - A missing, malformed or unsupported file is reported as the error SBM3001 and `Read` returns null; the engine stops
   after the restore step.
-- A `JsonException` is caught and reported with its message; other I/O errors propagate and are wrapped as SBM9001 by
-  `SbomGenerator.Generate`.
+- A `JsonException` is caught and reported with its message; an input or output failure while the file is read (access
+  denied, a sharing violation, a folder in place of the file) is SBM3001 too and never escapes (decision D46).
 - A property of an unexpected JSON type is treated as absent, so a restore file of another tool version degrades to
   less information rather than an exception.
 
 #### Dependencies
 
-- **.NET BCL** — `System.Text.Json` (`JsonDocument`), `File` and `CultureInfo`.
+- **.NET BCL** — `System.Text.Json` (`JsonDocument`), `FileStream` and `CultureInfo`.
+- **BoundedReader** (see *ConfinedFiles Design*) — the read of at most the limit plus one byte.
 - **DiagnosticList** — the aggregation of diagnostics (see *SbomDiagnostic Design*).
 
 #### Callers

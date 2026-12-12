@@ -1495,6 +1495,54 @@ after final signing.
   verification documents). Multi-targeting applications need `tfm=` (or the property), because the assets file has
   several targets.
 
+### D46. What the Phase 8 review changes: hardening of the reads of untrusted package data and the single source of the link type
+
+- **Status**: **Accepted (orchestrator, owner-delegated)** (2026-12-12). Implemented by the Phase 8 review fixes of the
+  core library; it refines D12, D35, D36 and D45.
+- **Problem**: The formal review of Phase 8 found that the data that D12, D35 and D45 treat as untrusted was still read
+  in ways that let it do harm: the assets file was read without a limit and its I/O failures escaped; the
+  `netstandard2.0` fallback followed file links out of a package folder; the ids, versions and paths of an assets file
+  could make a run attribute another folder of the package cache to a package; the repository of a `packages.config`
+  file was tested by path text, which a link can fool, and the trusted package folders were compared by text, so two
+  spellings of one folder were two folders; the nuspec, `packages.config` and license text readers were not bounded by
+  the bytes that the opened stream delivers; and a link type that a loaded SPDX document carried was written again after
+  a decoration had changed the linkage.
+- **Decision**:
+  1. **Bounded reads.** A file that a caller or the package cache names is read through the opened stream, at most one
+     byte more than a limit, and never by a size that was looked at before the open: the assets file (128 MiB), the
+     nuspec, the `packages.config` file and a license or notice text (4 MiB each), `nuget.config` and
+     `.nupkg.metadata`. A file above its limit is refused like malformed data (SBM3001, SBM3036, no nuspec, no text). An
+     input or output failure on the assets file is SBM3001, never an exception.
+  2. **Physical identity.** One helper decides containment and equality of folders by their physical identity. On
+     `net10.0` and `net11.0` every segment is resolved to its final target (through chains and through the parents of a
+     target) and on Windows a short name is expanded to its long name; on `netstandard2.0`, which cannot resolve a link,
+     a path is its full path with the long name, and containment refuses any link (a reparse point) below the boundary.
+     The packages folder that a `packages.config` file finds must be inside the repository by identity (SBM3021
+     otherwise), and the package folders of the assets file are the same folder as a trusted one when they have the same
+     identity, so `/var` and `/private/var`, a junction and a short name no longer make a trusted folder look untrusted.
+  3. **Links on `netstandard2.0`.** Every link on the way to a file or in a listing is refused or skipped on that
+     target, file or folder, as the walk already did; the `net10.0` and `net11.0` targets keep the confinement of
+     FileScope.
+  4. **Assets entries.** The id of a package library must be a package id, its version a package version, and its path,
+     when it has one, exactly `id/version` (any case, the version normalized); anything else keeps the dependency in the
+     graph without package metadata and is reported as SBM3003. The nuspec of the folder, when it names an id or a
+     version, must name the library, or the metadata is not used.
+  5. **The linkage is the single source of the SPDX link type.** The writer writes the type of a runtime dependency from
+     the `sbommark:linkage` of the target as it is when the document is written (`STATIC_LINK`, `DYNAMIC_LINK`, or
+     `DEPENDS_ON`). The relationship type that was loaded is restored only when it is not a link type and the target has
+     no linkage, so a decoration (applied after the load, last one wins) always decides: `linkage: none` removes a
+     loaded link type, and `linkage: static` replaces a loaded `DYNAMIC_LINK` or `RUNTIME_DEPENDENCY_OF`.
+- **Alternatives considered**: A race-free confinement of the `netstandard2.0` reads with native handles (rejected: no
+  portable API, and the target is the fallback of the build on .NET Framework; the check and open are close together and
+  the threat is a malicious path, not a racing attacker, as in D12); clearing the loaded source type in the decoration
+  engine (rejected: the writer must also be right for a model that was changed in another way); a new diagnostic
+  for an oversize file (rejected: the existing codes already say that the file cannot be used).
+- **Consequences**: A trusted folder on a case-insensitive volume or behind a link is now found; a repository whose
+  `packages` folder is a link to another place is refused where it was used before (SBM3021, with the remedy of naming
+  the folder). A package whose nuspec does not match its folder is reported instead of silently attributed. Windows
+  short names are expanded only when the volume has them. A link inside a package folder is refused on `netstandard2.0`
+  even when it stays inside the folder.
+
 ## Review Disposition
 
 Every finding of the two independent design reviews was accepted or modified, with the reason given. No finding was

@@ -38,6 +38,12 @@ each return null with exactly SBM3001 and throw nothing; a file whose library en
 read, and those entries are ignored while a library that is not an object is skipped. This scenario is tested by
 `AssetsFile_Read_WrongJsonKinds_ReportsSbm3001AndIgnoresNonStringFiles`.
 
+**AssetsFile_Read_OversizeUnreadableOrFolder_ReportsSbm3001**: A file one byte above the limit is refused with SBM3001
+and a file of exactly the limit is read; a folder in place of the file is SBM3001 and does not throw; on Windows a file
+that another process holds exclusively is SBM3001 ("cannot be read"). The default limit is 128 MiB. This scenario is
+tested by `AssetsFile_Read_OversizeUnreadableOrFolder_ReportsSbm3001`; the bound on the bytes that the opened stream
+delivers is tested by `BoundedReader_ReadBytes_LimitIsEnforcedOnDeliveredBytes` (see *ConfinedFiles Verification*).
+
 **NuGetVersion_Normalize_GivesNuGetForm**: `1.0` becomes `1.0.0`, `1.2.3.0` becomes `1.2.3`, `1.2.3.4` stays, build
 metadata is dropped, release labels are kept, and text that is not a version is returned unchanged. This scenario is
 tested by `NuGetVersion_Normalize_GivesNuGetForm`.

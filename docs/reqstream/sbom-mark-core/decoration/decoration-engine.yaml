@@ -92,10 +92,13 @@ sections:
                 title: >-
                   The DecorationEngine class shall set the linkage of a component that it adds or of a component that an
                   override matches with the basis declared, replacing an inferred linkage, and remove the linkage and
-                  its basis for none.
+                  its basis for none, so that the linkage that it leaves is the one that the writers use for the type of
+                  the edges that point at the component.
                 justification: |
                   A declaration outranks an inference, and none lets a project remove a false positive
-                  (decisions D36 and D43).
+                  (decisions D36 and D43). The last decoration wins over a link type that a loaded document carried
+                  (decision D46).
                 tests:
                   - DecorationMultiAndLinkage_LinkageOverride_DeclaredReplacesAndNoneRemoves
                   - DecorationMultiAndLinkage_AddedComponentLinkage_RecordedAndValidated
+                  - SpdxLinkType_LoadDecorateSave_DecorationLinkageWinsOverLoadedLinkType

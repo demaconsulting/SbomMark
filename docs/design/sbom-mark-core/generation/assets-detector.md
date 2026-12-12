@@ -38,10 +38,20 @@ a package that the framework lists, or, when the file has no direct information,
 on; a project that the restore data names, or that nothing else depends on. A project reference adds the names of its
 output assemblies to the own assemblies.
 
+The assets file is untrusted data (decision D46), so before a package entry is resolved `IsSafeEntry` checks it: the
+name must be a package id (ASCII letters and digits, `.`, `_` and `-`), the version a package version, and the path of
+the library, when it has one, exactly `id/version` (without regard to case, the version normalized), so it has no
+separator other than the one, is not rooted and has no `..` segment. An entry that fails is kept in the graph without
+package metadata and reported as SBM3003 ("the id, version or path in the assets file is not valid"), and so is an entry
+whose resolved folder holds a nuspec that names another id or another version ("the nuspec of the package folder names
+another package or version"), so a crafted path cannot make the run attribute another folder of the package cache to a
+package.
+
 #### Error Handling
 
 The same diagnostics as before the move: SBM3001, SBM3002, SBM3003 and SBM3021 are reported through the state; a file
-that cannot be read is skipped and reported, and the engine throws the collected errors after the detectors ran.
+that cannot be read is skipped and reported, and the engine throws the collected errors after the detectors ran. SBM3003
+also reports an entry whose id, version or path is not valid, or whose nuspec names another package (decision D46).
 
 #### Dependencies
 

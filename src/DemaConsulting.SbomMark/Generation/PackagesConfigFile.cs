@@ -77,22 +77,27 @@ internal sealed class PackagesConfigFile
         XDocument document;
         try
         {
-            var info = new FileInfo(path);
-            if (!info.Exists)
+            // The limit is enforced on the bytes of the opened stream (one byte more is read), not on a size that was
+            // looked at before the open, so a file that grows cannot defeat it
+            byte[]? bytes;
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                diagnostics.Add("SBM3036", path + " (the file does not exist)");
-                return null;
+                bytes = BoundedReader.ReadBytes(stream, MaxBytes);
             }
 
-            if (info.Length > MaxBytes)
+            if (bytes == null)
             {
                 diagnostics.Add("SBM3036", path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " MiB)");
                 return null;
             }
 
-            using var stream = File.OpenRead(path);
-            using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            using var reader = XmlReader.Create(new MemoryStream(bytes, false), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
             document = XDocument.Load(reader);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            diagnostics.Add("SBM3036", path + " (the file does not exist)");
+            return null;
         }
         catch (Exception ex) when (ex is XmlException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
