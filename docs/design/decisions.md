@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D40. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D45. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0-beta.1` ships to the fleet. The guiding principle is **start strict
 and relax additively**. Decisions with the status Proposed or Revised await owner sign-off in the design pull request.
 
@@ -1403,7 +1403,8 @@ after final signing.
      single-project Visual Studio solution often has), the work folder is `obj\sbommark\{Configuration}\{Platform}\` of
      the project instead. A sidecar folder, or a work folder after that fallback, that is still inside the payload is
      the error SBM5014 (new): it would be hashed by the next build. The check compares the path text and also looks in
-     the payload for a marker file that is written into those folders and deleted again, so that links (`/var` and
+     the payload for a marker file (with a unique name, so that a file of the user is never overwritten) that is written
+     into those folders and deleted again, so that links (`/var` and
      `/private/var` on macOS, junctions) do not hide the overlap. An installer project harvests from the sidecar
      folder by property.
   4. **Incremental build.** Inputs: the files of the payload, the `packages.config` files, the decoration, variable and

@@ -129,6 +129,8 @@ sections:
               - SbomMarkTool-GenerateCommand-Folder
               - SbomMarkTool-GenerateCommand-FolderRejected
               - SbomMarkTool-GenerateCommand-FolderAssets
+              - SbomMarkTool-GenerateCommand-FolderAssetsMissing
+              - SbomMarkTool-GenerateCommand-FolderSingleFileBundle
               - SbomMarkTool-GenerateCommand-FolderMissing
             tests:
               - CommandsSubsystem_Generate_Folder_WritesBothFormats
@@ -145,6 +147,7 @@ sections:
               - SbomMarkTool-GenerateCommand-MsiFallback
               - SbomMarkTool-GenerateCommand-MsiPayload
               - SbomMarkTool-GenerateCommand-MsiRejected
+              - SbomMarkTool-GenerateCommand-MsiAssets
             tests:
               - CommandsSubsystem_Generate_Msi_PayloadAndFallbackAreLabeled
               - windows@CommandsSubsystem_Generate_Msi_AdministrativeImage_HashesInstalledBytes
@@ -318,6 +321,8 @@ sections:
               Vendored code and the toolchain of a product line are declared once (decisions D37 and D38).
             children:
               - SbomMarkTool-GenerateCommand-InputSbom
+              - SbomMarkTool-GenerateCommand-InputSbomRejected
+              - SbomMarkTool-GenerateCommand-InputSbomFailure
               - SbomMarkTool-GenerateCommand-SharedToolchain
             tests:
               - CommandsSubsystem_Generate_InputSbomAndSharedToolchain_WritesMergedSboms

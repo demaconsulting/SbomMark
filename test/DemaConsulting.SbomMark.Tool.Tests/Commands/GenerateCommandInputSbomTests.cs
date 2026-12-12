@@ -161,6 +161,79 @@ public class GenerateCommandInputSbomTests
     }
 
     /// <summary>
+    ///     Test that the role of <c>--input-sbom</c> reaches the generator for a package: a link role gives the SPDX link
+    ///     type, and a role that is not allowed is the error SBM3041 with exit code 1 and no files written.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_InputSbomRolesPackage_ReachTheGenerator()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var (sbom, _, _) = WriteFiles(folder);
+        var output = folder.Combine("out");
+        var failed = folder.Combine("failed");
+
+        // Act
+        var good = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out _,
+            "generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--output", output,
+            "--timestamp", GenerationFixture.Timestamp, "--input-sbom", sbom + ";role=static-link");
+        var bad = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate", "--nupkg", fixture.Package, "--package-folder", fixture.PackagesFolder, "--output", failed,
+            "--timestamp", GenerationFixture.Timestamp, "--input-sbom", sbom + ";role=vendored");
+
+        // Assert
+        Assert.Equal(0, good);
+        Assert.Contains("\"STATIC_LINK\"", File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")), StringComparison.Ordinal);
+        Assert.Equal(1, bad);
+        Assert.Contains("SBM3041", log, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(failed));
+    }
+
+    /// <summary>
+    ///     Test that the role of <c>--input-sbom</c> reaches the generator for an installer: a link role gives the SPDX
+    ///     link type, and a role that is not allowed is the error SBM3041 with exit code 1 and no files written.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_InputSbomRolesMsi_ReachTheGenerator()
+    {
+        // Arrange: a file that is not an installer, so that the fallback folder describes it on any operating system
+        using var folder = new TestFolder();
+        var publish = GenerateCommandFolderTests.PublishFolder(folder);
+        var msi = folder.Combine("Setup.msi");
+        File.WriteAllText(msi, "this is not a Windows Installer package");
+        var (sbom, _, _) = WriteFiles(folder);
+        var output = folder.Combine("out");
+        var failed = folder.Combine("failed");
+        string[] common = ["generate", "--msi", msi, "--fallback-folder", publish, "--subject-name", "MyApp", "--subject-version", "1.2.3", "--supplier", "Fixture Corp", "--timestamp", GenerationFixture.Timestamp];
+
+        // Act
+        var good = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out _,
+            [.. common, "--output", output, "--input-sbom", sbom + ";role=static-link"]);
+        var bad = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            [.. common, "--output", failed, "--input-sbom", sbom + ";role=vendored"]);
+
+        // Assert
+        Assert.Equal(0, good);
+        Assert.Contains("\"STATIC_LINK\"", File.ReadAllText(Path.Join(output, "Setup.spdx.json")), StringComparison.Ordinal);
+        Assert.Equal(1, bad);
+        Assert.Contains("SBM3041", log, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(failed));
+    }
+
+    /// <summary>
     ///     Test the rejected forms of the options: an input SBOM without a path or with an unknown or repeated part, and
     ///     a variable file without a decoration.
     /// </summary>

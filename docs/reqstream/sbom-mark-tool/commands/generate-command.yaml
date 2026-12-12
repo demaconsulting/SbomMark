@@ -256,19 +256,43 @@ sections:
               - id: SbomMarkTool-GenerateCommand-FolderAssets
                 title: >-
                   The GenerateCommand class shall accept --assets, --package-folder, --published-project and
-                  --trust-assets-package-folders with --folder and --msi, bind an assets file without tfm= to the only
-                  target of the file, report a missing file with SBM3001, and report a single-file bundle that is
-                  described without --assets with the information SBM3043.
+                  --trust-assets-package-folders with --folder and bind an assets file without tfm= to the only target
+                  of the file.
                 justification: |
-                  The restore graph is evidence for every input (decisions D33 and D45), the file of a project has one
-                  target in the common case, and a single-file publish has no deps file that a folder run can read.
+                  The restore graph is evidence for every input (decisions D33 and D45), and the file of a project has
+                  one target in the common case.
                 tests:
                   - GenerateCommand_Run_FolderWithAssets_AddsRestoreGraph
+
+              - id: SbomMarkTool-GenerateCommand-FolderAssetsMissing
+                title: >-
+                  The GenerateCommand class shall report an assets file of a folder that does not exist with SBM3001.
+                justification: |
+                  A build that points at the wrong assets file must fail instead of writing an SBOM without the
+                  restore graph.
+                tests:
                   - GenerateCommand_Run_FolderWithMissingAssets_ErrorSbm3001
+
+              - id: SbomMarkTool-GenerateCommand-FolderSingleFileBundle
+                title: >-
+                  The GenerateCommand class shall report a single-file bundle that is described without --assets with
+                  the information SBM3043.
+                justification: |
+                  A single-file publish has no deps file that a folder run can read, so the SBOM lacks its packages
+                  unless the restore graph is named.
+                tests:
                   - GenerateCommand_Run_FolderWithSingleFileBundle_InformsSbm3043
+
+              - id: SbomMarkTool-GenerateCommand-MsiAssets
+                title: >-
+                  The GenerateCommand class shall accept --assets, --package-folder, --published-project and
+                  --trust-assets-package-folders with --msi and add the restore graph to the description of the
+                  administrative image or the fallback folder.
+                justification: |
+                  The restore graph of the project that was published is evidence for an installer too (decision D45).
+                tests:
                   - GenerateCommand_Run_MsiWithAssets_AddsRestoreGraph
                   - windows@GenerateCommand_Run_MsiAdministrativeImageWithAssets_ListsRestoreGraph
-
               - id: SbomMarkTool-GenerateCommand-FolderMissing
                 title: >-
                   The GenerateCommand class shall report a folder that does not exist with its code and exit with
@@ -324,16 +348,34 @@ sections:
               - id: SbomMarkTool-GenerateCommand-InputSbom
                 title: >-
                   The GenerateCommand class shall pass each --input-sbom value (a file with optional role and scope
-                  parts) to the generator for a package, a folder and an installer, reject a value without a path, with
-                  another part or with a part twice, and report an error of the generator (SBM3041) with its code,
-                  exit code 1 and no file.
+                  parts) to the generator for a package, a folder and an installer.
                 justification: |
                   The command line is the only contract of a hand-packed package for its vendored code
                   (decisions D38 and D43).
                 tests:
+                  - GenerateCommand_Run_InputSbomRolesPackage_ReachTheGenerator
                   - GenerateCommand_Run_InputSbomRoles_ReachTheGenerator
+                  - GenerateCommand_Run_InputSbomRolesMsi_ReachTheGenerator
+
+              - id: SbomMarkTool-GenerateCommand-InputSbomRejected
+                title: >-
+                  The GenerateCommand class shall reject an --input-sbom value without a path, with another part or
+                  with a part twice.
+                justification: |
+                  An option value that cannot be understood must fail loudly instead of being ignored.
+                tests:
                   - GenerateCommand_Run_InputOptionMisuse_Rejected
 
+              - id: SbomMarkTool-GenerateCommand-InputSbomFailure
+                title: >-
+                  The GenerateCommand class shall report an error of the generator for an input SBOM (SBM3041) with its
+                  code, exit code 1 and no file.
+                justification: |
+                  A role or scope that the generator rejects must not leave a partial SBOM behind.
+                tests:
+                  - GenerateCommand_Run_InputSbomRolesPackage_ReachTheGenerator
+                  - GenerateCommand_Run_InputSbomRoles_ReachTheGenerator
+                  - GenerateCommand_Run_InputSbomRolesMsi_ReachTheGenerator
               - id: SbomMarkTool-GenerateCommand-SharedToolchain
                 title: >-
                   The GenerateCommand class shall apply several --decoration files in order with the variables of the

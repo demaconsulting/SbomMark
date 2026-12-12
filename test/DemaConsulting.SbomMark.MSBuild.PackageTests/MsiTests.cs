@@ -226,6 +226,38 @@ public class MsiTests
     }
 
     /// <summary>
+    ///     Proves that the subject name and version of an installer select its SBOMs: changing either regenerates the
+    ///     sidecars of an unchanged installer, and an unchanged build is skipped.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildWixProject_SubjectChanged_Regenerates()
+    {
+        // Arrange
+        SkipUnlessWindows();
+        using var workspace = PackageTestHarness.Prepare("Wix");
+        Build(workspace, FixedTimestamp).Succeeded();
+        var sidecar = workspace.PathOf("bin/Release/SampleInstaller.cdx.json");
+        var unchanged = Build(workspace, FixedTimestamp, "-v:n").Succeeded();
+        Assert.Contains("Skipping target \"SbomMarkGenerateMsi\"", unchanged.Output, StringComparison.Ordinal);
+
+        // Act and assert: another version regenerates the sidecar with that version
+        var version = Build(workspace, FixedTimestamp, "-p:SbomMarkMsiVersion=4.5.6", "-v:n").Succeeded();
+        Assert.DoesNotContain("Skipping target \"SbomMarkGenerateMsi\"", version.Output, StringComparison.Ordinal);
+        using (var document = JsonDocument.Parse(File.ReadAllBytes(sidecar)))
+        {
+            Assert.Equal("4.5.6", SbomJson.Text(SbomJson.Subject(document), "version"));
+        }
+
+        // Act and assert: another name regenerates it with that name
+        var name = Build(workspace, FixedTimestamp, "-p:SbomMarkMsiVersion=4.5.6", "-p:SbomMarkMsiName=OtherName", "-v:n").Succeeded();
+        Assert.DoesNotContain("Skipping target \"SbomMarkGenerateMsi\"", name.Output, StringComparison.Ordinal);
+        using (var document = JsonDocument.Parse(File.ReadAllBytes(sidecar)))
+        {
+            Assert.Equal("OtherName", SbomJson.Text(SbomJson.Subject(document), "name"));
+        }
+    }
+
+    /// <summary>
     ///     Reads a property of a CycloneDX component.
     /// </summary>
     /// <param name="component">The component.</param>
