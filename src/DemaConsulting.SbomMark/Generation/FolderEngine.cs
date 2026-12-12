@@ -23,8 +23,10 @@ using DemaConsulting.SbomMark.Model;
 namespace DemaConsulting.SbomMark.Generation;
 
 /// <summary>
-///     Builds the neutral model of a folder of files, such as a publish folder: every file is hashed and the components
-///     come from the <c>*.deps.json</c> files of the folder.
+///     Builds the neutral model of a folder of files, such as a publish folder or the image of an installer: every file is
+///     hashed, the components come from the <c>*.deps.json</c> files of the folder and from the detectors (the packages
+///     that a named <c>packages.config</c> lists), and the shared <see cref="DependencyGraphStage"/> turns them into the
+///     model.
 /// </summary>
 /// <remarks>
 ///     One instance serves one run and is not thread-safe. The engine never uses the network and reads only the folder
@@ -152,16 +154,36 @@ internal sealed class FolderEngine
 
         CreateCreationInfo(timestamp);
         var read = AddDependencies(root);
-        _subject.DependencyCompleteness = read ? Completeness.Complete : Completeness.Unknown;
+
+        // The detectors that name packages (decision D33): the packages that a named packages.config lists, and the
+        // evidence of the plugins; the detectors that merge into the model run after the classification
+        var detectors = DetectorSelection.Select(_options, _diagnostics, folder: true);
+        var state = new DetectionState(_options, _diagnostics, _access, _nodes, _ownNames, name!, version!, _subject.Purl!);
+        foreach (var detector in detectors.Where(d => d is not IPostClassificationDetector))
+        {
+            detector.Detect(state);
+            state.Ran.Add(detector.Name);
+        }
+
+        ThrowIfErrors();
         var payload = new PayloadContent();
         payload.Entries.AddRange(_files.Select(f => new PayloadEntry(f.Path, f.Hashes, f.Content)));
         _stage.Classify(payload, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        // The dependencies are complete when a source of them was read (the deps files, or the packages that a list
+        // names) and every package of the list could be read
+        var listed = state.Ran.Contains(GenerationProperties.PackagesConfigDetector);
+        var unknown = _nodes.Values.Any(n => n.Included && n.DependencyCompleteness == Completeness.Unknown);
+        _subject.DependencyCompleteness = (read || listed) && !unknown ? Completeness.Complete : Completeness.Unknown;
         _stage.Build(_subject, [], _owners, false);
+        _stage.RunPostClassificationDetectors(detectors.OfType<IPostClassificationDetector>(), state);
+        _stage.CombinePlugins(state);
         _model.ArtifactType = _options.InstallerEvidence == SbomInstallerEvidence.None ? ArtifactType.Folder : ArtifactType.Msi;
         _model.NamespaceBase = GenerationEngine.Clean(_options.NamespaceBase);
         _model.RandomIdentity = _options.RandomIdentity;
         _model.Timestamp = timestamp;
         _stage.ReportUnresolvedVersions();
+        _access.Report(_diagnostics);
     }
 
     /// <summary>

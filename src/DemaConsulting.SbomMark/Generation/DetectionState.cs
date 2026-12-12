@@ -116,6 +116,11 @@ internal sealed class DetectionState(
     public Action<string, RelationshipKind, DependencyScope?, string>? AddEdge { get; set; }
 
     /// <summary>
+    ///     Gets the names of the detectors that ran so far, in any order.
+    /// </summary>
+    public HashSet<string> Ran { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     ///     Gets the detections of the plugins, in the order in which the detectors ran.
     /// </summary>
     public List<(string Detector, SbomDetection Detection)> Detections { get; } = [];

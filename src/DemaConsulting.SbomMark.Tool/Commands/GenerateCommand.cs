@@ -110,6 +110,8 @@ internal static class GenerateCommand
             PublishedProjects = context.GetOptions("--published-project"),
             Detectors = context.GetOptions("--detector"),
             PackageFolders = context.GetOptions("--package-folder"),
+            PackagesConfigs = context.GetOptions("--packages-config"),
+            PackagesDirectory = context.GetOption("--packages-dir"),
             TrustAssetsPackageFolders = context.HasFlag("--trust-assets-package-folders"),
             AssemblyNames = context.GetOptions("--assembly-name"),
             IncludeBuildDependencies = ParseBuildDependencies(context.GetOption("--build-dependencies")),
@@ -193,8 +195,14 @@ internal static class GenerateCommand
             throw new ArgumentException("--nupkg, --folder and --msi cannot be combined");
         }
 
+        if (context.GetOption("--packages-dir") != null && context.GetOptions("--packages-config").Count == 0)
+        {
+            throw new ArgumentException("--packages-dir requires --packages-config <file>");
+        }
+
         // The options of the other kind of input would be ignored silently, so they are errors; --detector is not one of
-        // them: with a folder or an installer the generator ignores it and warns with SBM3028 (decision D31)
+        // them: a named detector that cannot apply to the input is ignored and the generator warns with SBM3028
+        // (decision D31). --packages-config and --packages-dir are evidence, which every input accepts (decision D33).
         string[] subjectOnly = ["--subject-name", "--subject-version"];
         string[] packageOnly = ["--assets", "--expected-name", "--expected-version", "--published-project", "--package-folder"];
         var misplaced = (nupkg != null ? subjectOnly : packageOnly).FirstOrDefault(option => context.GetOption(option) != null);

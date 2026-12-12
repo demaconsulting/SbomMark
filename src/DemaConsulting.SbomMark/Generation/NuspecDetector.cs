@@ -103,7 +103,7 @@ internal sealed class NuspecDetector : IDetector
             node.Detectors.Add(Name);
         }
 
-        if (state.FirstAssets == null)
+        if (state.FirstAssets == null && !state.Ran.Contains(GenerationProperties.PackagesConfigDetector))
         {
             state.Diagnostics.Add("SBM3035", nuspec.Id);
         }

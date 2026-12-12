@@ -115,11 +115,11 @@ internal sealed class GenerationEngine
         var timestamp = ValidateInputs(restoreGraph);
 
         // The SBOMs of the packages are read for the packages that a detector of the dependencies found
-        if (detectors.Any(d => d is EmbeddedSbomDetector) && !detectors.Any(d => d is AssetsDetector or NuspecDetector))
+        if (detectors.Any(d => d is EmbeddedSbomDetector) && !detectors.Any(d => d is AssetsDetector or PackagesConfigDetector or NuspecDetector))
         {
             _diagnostics.Add("SBM3025", GenerationProperties.EmbeddedSbomDetector + ": it reads the SBOMs of the packages that " +
-                                        GenerationProperties.ProjectAssetsDetector + " or " + GenerationProperties.NuspecDetector +
-                                        " finds, so name one of them too");
+                                        GenerationProperties.ProjectAssetsDetector + ", " + GenerationProperties.PackagesConfigDetector + " or " +
+                                        GenerationProperties.NuspecDetector + " finds, so name one of them too");
         }
 
         ThrowIfErrors();
@@ -139,8 +139,12 @@ internal sealed class GenerationEngine
         var unmatched = CrossCheckNuspec(nuspec, restoreGraph);
         _stage.Classify(_payload, declaredIds);
 
+        // The dependencies of the subject are complete when the restore graph lists them, or when a package list does
+        // and every package of it could be read (decision D35)
+        var complete = restoreGraph || (GraphIsComplete(state) && unmatched.Count == 0);
+
         // Subject, creation information, components and relationships
-        var subject = CreateSubject(nuspec, kind, assets, restoreGraph);
+        var subject = CreateSubject(nuspec, kind, assets, complete);
         _model.Components[subject.Key] = subject;
         _model.DescribedKeys.Add(subject.Key);
         CreateCreationInfo(nuspec, subject, timestamp);
@@ -158,6 +162,16 @@ internal sealed class GenerationEngine
         _stage.ReportUnresolvedVersions();
         _access.Report(_diagnostics);
     }
+
+    /// <summary>
+    ///     Checks whether the packages list is the evidence of the dependencies of the subject and every recorded
+    ///     package could be read: the <c>packages-config</c> detector ran and no recorded node has unknown completeness.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <returns>True when the dependencies of the subject are complete.</returns>
+    private bool GraphIsComplete(DetectionState state) =>
+        state.Ran.Contains(GenerationProperties.PackagesConfigDetector) &&
+        !_nodes.Values.Any(n => n.Included && n.DependencyCompleteness == Completeness.Unknown);
 
     /// <summary>
     ///     Compares the expected identity of the caller with the identity of the nuspec.
@@ -234,6 +248,7 @@ internal sealed class GenerationEngine
         foreach (var detector in detectors)
         {
             detector.Detect(state);
+            state.Ran.Add(detector.Name);
         }
 
         return state;

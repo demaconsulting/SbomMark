@@ -197,7 +197,19 @@ internal sealed class DependencyGraphStage(
     /// <returns>The component.</returns>
     private Component CreateComponent(DependencyNode node)
     {
-        var component = node.IsProject ? CreateProjectComponent(node) : CreatePackageComponent(node);
+        Component component;
+        if (node.IsProject)
+        {
+            component = CreateProjectComponent(node);
+        }
+        else if (node.Unresolved)
+        {
+            component = CreateUnresolvedComponent(node);
+        }
+        else
+        {
+            component = CreatePackageComponent(node);
+        }
         component.DependencyCompleteness = node.DependencyCompleteness ?? Completeness.Complete;
         if (node.Frameworks.Count > 0)
         {
@@ -281,15 +293,42 @@ internal sealed class DependencyGraphStage(
             component.ConcludedProvenance = license.Provenance;
 
             // The notices of the code that the package redistributes (decision D25)
-            if (node.Files.Count > 0 || node.Embedded)
+            if (node.Files.Count > 0 || node.Embedded || node.Linkage != null)
             {
                 component.NoticeText = PackageMetadataResolver.ReadNoticeText(directory, access);
             }
         }
 
-        if (node.Embedded)
+        if (node.Linkage != null)
         {
-            component.Properties[GenerationProperties.Linkage] = GenerationProperties.EmbeddedSource;
+            component.Properties[GenerationProperties.Linkage] = node.Linkage;
+            if (node.LinkageBasis != null)
+            {
+                component.Properties[GenerationProperties.LinkageBasis] = node.LinkageBasis;
+            }
+        }
+
+        return component;
+    }
+
+    /// <summary>
+    ///     Creates the component of a dependency that no package folder holds: no version, the range that the
+    ///     dependent declared, and unknown completeness.
+    /// </summary>
+    /// <param name="node">The unresolved node.</param>
+    /// <returns>The component.</returns>
+    private static Component CreateUnresolvedComponent(DependencyNode node)
+    {
+        var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(node.Id));
+        var component = new Component
+        {
+            Key = purl.Key,
+            Name = node.Id,
+            Purl = purl.ToString(),
+        };
+        if (node.UnresolvedRange is { } range && range.Trim().Length > 0)
+        {
+            component.Properties[GenerationProperties.VersionRange] = range;
         }
 
         return component;

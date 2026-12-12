@@ -168,6 +168,42 @@ internal static class ConfinedFiles
     }
 
     /// <summary>
+    ///     Lists the names of the folders directly inside a package folder, in ordinal order.
+    /// </summary>
+    /// <param name="folder">The package folder below its trusted package cache folder (the root itself is <see cref="PackageFolder.Of"/>).</param>
+    /// <param name="report">The report that records a folder read with reduced guarantees, or null.</param>
+    /// <returns>The folder names; empty when the folder cannot be listed.</returns>
+    /// <remarks>
+    ///     A link to a folder is not listed as a folder: the walk of a package never follows one.
+    /// </remarks>
+    public static IReadOnlyList<string> ListSubfolders(PackageFolder folder, FileAccessReport? report = null)
+    {
+#if NET10_0_OR_GREATER
+        using var scope = OpenScope(folder.Root, report);
+        if (scope == null || !scope.TryList(folder.Relative, out var listing, out _))
+        {
+            return [];
+        }
+
+        return listing
+            .Where(entry => entry.Kind == EntryKind.Folder)
+            .Select(entry => entry.Name)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+#else
+        var directory = folder.FullPath;
+        return !Directory.Exists(directory)
+            ? []
+            : new DirectoryInfo(directory)
+                .EnumerateDirectories()
+                .Where(info => (info.Attributes & FileAttributes.ReparsePoint) == 0)
+                .Select(info => info.Name)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList();
+#endif
+    }
+
+    /// <summary>
     ///     Lists the names of the folders directly inside a folder of a root, in ordinal order.
     /// </summary>
     /// <param name="root">The root folder.</param>

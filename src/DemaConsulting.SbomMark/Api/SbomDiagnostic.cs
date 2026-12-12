@@ -269,8 +269,9 @@ public sealed class SbomDiagnostic
     ///         or home page; never a supplier) that differs from the one that the SBOM keeps for the same component. The kept value comes
     ///         from the standard detector or from the earlier detector; the message names both values.
     ///         </description></item>
-    ///         <item><description><c>SBM3028</c> (warning): detectors apply to packages, so the detector selection was
-    ///         ignored for a folder SBOM.</description></item>
+    ///         <item><description><c>SBM3028</c> (warning): a detector that the selection names cannot apply and was
+    ///         ignored: <c>project-assets</c> and <c>nuspec</c> need a package, and <c>packages-config</c> needs a
+    ///         <c>packages.config</c> file that the options name.</description></item>
     ///         <item><description><c>SBM3029</c> (warning): an SBOM in the <c>_manifest/</c> folder of a dependency
     ///         package could not be read (it is not valid JSON, not a supported SBOM, not of the format that its path
     ///         says, or larger than the limit) and was not merged; generation falls back to the other evidence.
@@ -291,6 +292,21 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3035</c> (info): the dependencies of the package come from its nuspec alone, so
     ///         the completeness of its dependencies is unknown (an SPDX <c>DEPENDS_ON NOASSERTION</c>) unless a
     ///         decoration asserts <c>dependencies-complete</c>.</description></item>
+    ///         <item><description><c>SBM3036</c> (warning): a <c>packages.config</c> file or the folder of its packages
+    ///         could not be used completely: the file is missing, too large or not well-formed, an entry has no valid id
+    ///         or version or repeats an id with another version, a named packages folder does not exist, or the list of
+    ///         files of a package was cut off.</description></item>
+    ///         <item><description><c>SBM3037</c> (warning): the folder of a package of a <c>packages.config</c> file
+    ///         (<c>nuget install -x</c> leaves one without the version in its name) holds another version than the file
+    ///         lists, so it was not used for that entry.</description></item>
+    ///         <item><description><c>SBM3038</c> (info): no dependency group of the nuspec of a package matches the target
+    ///         framework of its <c>packages.config</c> entry and the nuspec has no dependencies outside a group, so the
+    ///         dependencies of all groups were used and the completeness of the package is unknown.</description></item>
+    ///         <item><description><c>SBM3039</c> (info): how a package is linked was inferred, from what the package holds
+    ///         or from a payload file that matches one of its files, and not declared; the packages are counted and each
+    ///         component says the basis in <c>sbommark:linkageBasis</c>.</description></item>
+    ///         <item><description><c>SBM3040</c> (info): the folder of the packages of a <c>packages.config</c> file that
+    ///         the run read, and how it was found.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

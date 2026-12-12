@@ -330,7 +330,8 @@ internal sealed class Context : IDisposable
                         "--deterministic-timestamp", "--namespace-base", "--build-dependencies", "--decoration",
                         "--variable", "--conformance", "--expected-name", "--expected-version", "--report-file", "--notices-file",
                         "--report-group", "--report-dependencies", "--notices-depth",
-                        "--folder", "--subject-name", "--subject-version", "--msi", "--fallback-folder"
+                        "--folder", "--subject-name", "--subject-version", "--msi", "--fallback-folder",
+                        "--packages-config", "--packages-dir"
                     },
                     new HashSet<string>(StringComparer.Ordinal)
                     {

@@ -31,6 +31,13 @@ namespace DemaConsulting.SbomMark.Generation;
 internal sealed record NuspecDependency(string Id, string? Range);
 
 /// <summary>
+///     A dependency group of a nuspec: the dependencies of one target framework, or the dependencies that no group holds.
+/// </summary>
+/// <param name="TargetFramework">The target framework text of the group as written, or null for the dependencies outside any group.</param>
+/// <param name="Dependencies">The dependencies of the group, in file order; empty for an empty group.</param>
+internal sealed record NuspecDependencyGroup(string? TargetFramework, IReadOnlyList<NuspecDependency> Dependencies);
+
+/// <summary>
 ///     The metadata of a package read from its <c>.nuspec</c> file.
 /// </summary>
 /// <remarks>
@@ -100,6 +107,12 @@ internal sealed class NuspecInfo
     public IReadOnlyList<NuspecDependency> Dependencies { get; private set; } = [];
 
     /// <summary>
+    ///     Gets the dependency groups in file order: one per <c>group</c> element, and one without a target framework
+    ///     for the dependencies that stand outside any group. The flat <see cref="Dependencies"/> is the union.
+    /// </summary>
+    public IReadOnlyList<NuspecDependencyGroup> DependencyGroups { get; private set; } = [];
+
+    /// <summary>
     ///     Parses a nuspec.
     /// </summary>
     /// <param name="content">The readable stream of the nuspec.</param>
@@ -154,6 +167,47 @@ internal sealed class NuspecInfo
         }
 
         info.Dependencies = dependencies;
+        info.DependencyGroups = ReadGroups(metadata);
         return info;
+    }
+
+    /// <summary>
+    ///     Reads the dependency groups of the <c>dependencies</c> element.
+    /// </summary>
+    /// <param name="metadata">The <c>metadata</c> element.</param>
+    /// <returns>The groups in file order; the dependencies outside any group form one group without a framework.</returns>
+    private static List<NuspecDependencyGroup> ReadGroups(XElement metadata)
+    {
+        static NuspecDependency? Read(XElement dependency) =>
+            (string?)dependency.Attribute("id") is { } id && id.Trim().Length > 0
+                ? new NuspecDependency(id, (string?)dependency.Attribute("version"))
+                : null;
+
+        var groups = new List<NuspecDependencyGroup>();
+        var ungrouped = new List<NuspecDependency>();
+        foreach (var container in metadata.Elements().Where(e => e.Name.LocalName == "dependencies"))
+        {
+            foreach (var child in container.Elements())
+            {
+                if (child.Name.LocalName == "group")
+                {
+                    var framework = ((string?)child.Attribute("targetFramework"))?.Trim();
+                    groups.Add(new NuspecDependencyGroup(
+                        framework is { Length: > 0 } ? framework : null,
+                        [.. child.Elements().Where(e => e.Name.LocalName == "dependency").Select(Read).OfType<NuspecDependency>()]));
+                }
+                else if (child.Name.LocalName == "dependency" && Read(child) is { } dependency)
+                {
+                    ungrouped.Add(dependency);
+                }
+            }
+        }
+
+        if (ungrouped.Count > 0)
+        {
+            groups.Add(new NuspecDependencyGroup(null, ungrouped));
+        }
+
+        return groups;
     }
 }

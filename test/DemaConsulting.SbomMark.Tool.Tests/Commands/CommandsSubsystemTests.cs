@@ -108,6 +108,37 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate with --packages-config describes a package from the packages that the file lists: both SBOMs
+    ///     are written with the listed package and its headers, and no error is printed.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_PackagesConfig_WritesSbomOfListedPackages()
+    {
+        // Arrange: a firmware package, a packages.config and the packages beside it
+        using var folder = new TestFolder();
+        var (config, _) = GenerateCommandPackagesConfigTests.WriteProject(folder);
+        var package = GenerateCommandPackagesConfigTests.WritePackage(folder);
+        var output = folder.Combine("sbom");
+
+        // Act
+        var exitCode = InProcessTool.Run(
+            out var stdout,
+            out var stderr,
+            "generate",
+            "--nupkg", package,
+            "--packages-config", config,
+            "--supplier", "Contoso Ltd.",
+            "--output", output,
+            "--timestamp", GenerationFixture.Timestamp);
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("error", stdout + stderr, StringComparison.Ordinal);
+        Assert.Contains("Contoso.Platform.arm", SbomDocument.Load(Path.Join(output, "contoso.firmware.1.0.0.cdx.json")).Components.Select(c => c.Name));
+        Assert.Contains("Contoso.Platform.headers", SbomDocument.Load(Path.Join(output, "contoso.firmware.1.0.0.spdx.json")).Components.Select(c => c.Name));
+    }
+
+    /// <summary>
     ///     Test that generate --detector with a folder continues (decision D31): the tool writes both SBOMs of the folder
     ///     and prints the warning SBM3028 that the selection was ignored, with exit code 0.
     /// </summary>

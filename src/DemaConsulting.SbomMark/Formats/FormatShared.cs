@@ -243,6 +243,28 @@ internal static class SpdxRelationshipTypes
     public const string DependsOn = "DEPENDS_ON";
 
     /// <summary>
+    ///     The relationship type of a dependency on a library that is linked into the binary.
+    /// </summary>
+    public const string StaticLink = "STATIC_LINK";
+
+    /// <summary>
+    ///     The relationship type of a dependency on a shared library.
+    /// </summary>
+    public const string DynamicLink = "DYNAMIC_LINK";
+
+    /// <summary>
+    ///     Gets the linkage that a relationship type states (decision D36).
+    /// </summary>
+    /// <param name="type">The SPDX type.</param>
+    /// <returns><c>static</c> for <c>STATIC_LINK</c>, <c>dynamic</c> for <c>DYNAMIC_LINK</c>, else null.</returns>
+    public static string? LinkageOf(string? type) => type switch
+    {
+        StaticLink => Generation.GenerationProperties.StaticLinkage,
+        DynamicLink => Generation.GenerationProperties.DynamicLinkage,
+        _ => null,
+    };
+
+    /// <summary>
     ///     Maps a relationship type onto a kind and scope.
     /// </summary>
     /// <param name="type">The SPDX type.</param>
@@ -273,6 +295,11 @@ internal static class SpdxRelationshipTypes
             case DependsOn:
                 reversed = false;
                 return true;
+            case StaticLink:
+            case DynamicLink:
+                // A link is a runtime dependency with a linkage (decision D39); the reader records the linkage
+                reversed = false;
+                return true;
             case "DEPENDENCY_OF":
             case "RUNTIME_DEPENDENCY_OF":
             case "BUILD_DEPENDENCY_OF":
@@ -293,19 +320,25 @@ internal static class SpdxRelationshipTypes
     }
 
     /// <summary>
-    ///     Gets the type that the writer derives from a kind and scope.
+    ///     Gets the type that the writer derives from a kind, a scope and the linkage of the target.
     /// </summary>
     /// <param name="kind">The kind.</param>
     /// <param name="scope">The scope.</param>
+    /// <param name="linkage">The <c>sbommark:linkage</c> of the target (decision D36), or null; it turns a runtime dependency into a link.</param>
     /// <returns>The type.</returns>
-    public static string DefaultType(Model.RelationshipKind kind, Model.DependencyScope? scope) =>
+    public static string DefaultType(Model.RelationshipKind kind, Model.DependencyScope? scope, string? linkage = null) =>
         kind == Model.RelationshipKind.Contains
             ? "CONTAINS"
             : scope switch
             {
                 Model.DependencyScope.Development => "DEV_DEPENDENCY_OF",
                 Model.DependencyScope.Build => "BUILD_TOOL_OF",
-                _ => DependsOn,
+                _ => linkage switch
+                {
+                    Generation.GenerationProperties.StaticLinkage => StaticLink,
+                    Generation.GenerationProperties.DynamicLinkage => DynamicLink,
+                    _ => DependsOn,
+                },
             };
 
     /// <summary>

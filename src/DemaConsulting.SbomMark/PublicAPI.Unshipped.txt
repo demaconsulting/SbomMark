@@ -212,3 +212,7 @@ DemaConsulting.SbomMark.SbomGenerationOptions.DetectorPlugins.get -> System.Coll
 DemaConsulting.SbomMark.SbomGenerationOptions.DetectorPlugins.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.Detectors.get -> System.Collections.Generic.IReadOnlyList<string!>!
 DemaConsulting.SbomMark.SbomGenerationOptions.Detectors.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.PackagesConfigs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.PackagesConfigs.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.PackagesDirectory.get -> string?
+DemaConsulting.SbomMark.SbomGenerationOptions.PackagesDirectory.init -> void

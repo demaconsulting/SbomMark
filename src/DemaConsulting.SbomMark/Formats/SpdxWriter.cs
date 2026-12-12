@@ -600,7 +600,7 @@ internal static class SpdxWriter
             }
             else
             {
-                type = SpdxRelationshipTypes.DefaultType(r.Kind, r.Scope);
+                type = SpdxRelationshipTypes.DefaultType(r.Kind, r.Scope, LinkageOf(model, r));
                 reversed = r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Development or DependencyScope.Build;
             }
 
@@ -629,6 +629,21 @@ internal static class SpdxWriter
 
         return result;
     }
+
+    /// <summary>
+    ///     Gets the linkage of the component that a runtime dependency edge points at (decision D36), which decides
+    ///     whether the edge is written as <c>STATIC_LINK</c> or <c>DYNAMIC_LINK</c>.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="relationship">The relationship.</param>
+    /// <returns>The value of <c>sbommark:linkage</c> of the target, or null for any other edge or value.</returns>
+    private static string? LinkageOf(SbomModel model, Relationship relationship) =>
+        relationship.Kind == RelationshipKind.DependsOn &&
+        relationship.Scope is null or DependencyScope.Runtime &&
+        model.Components.TryGetValue(relationship.To, out var target) &&
+        target.Properties.TryGetValue(Generation.GenerationProperties.Linkage, out var linkage)
+            ? linkage
+            : null;
 
     /// <summary>
     ///     Adds the relationships that the model could not hold, mapping their element keys to SPDXIDs and dropping

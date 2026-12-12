@@ -26,19 +26,20 @@ namespace DemaConsulting.SbomMark;
 
 /// <summary>
 ///     Generates SBOMs for NuGet packages from the produced package, its restore data and the local package folders,
-///     and for folders of files from their <c>*.deps.json</c> files, without network access.
+///     and for folders of files from their <c>*.deps.json</c> files and the <c>packages.config</c> files that name their packages, without network access.
 /// </summary>
 /// <remarks>
 ///     Identical inputs and an identical timestamp give a byte-identical document (set
 ///     <see cref="SbomGenerationOptions.Timestamp"/>; without it the current time is used). Stateless and
 ///     thread-safe.
-///     A package SBOM needs the <c>.nupkg</c> the build produced and at least one <c>project.assets.json</c> file
-///     bound to the target frameworks of the package (see <see cref="SbomAssetsBinding"/>); the package identity
+///     A package SBOM needs the <c>.nupkg</c> the build produced; its dependencies come from the
+///     <c>project.assets.json</c> file bound to the target frameworks of the package (see <see cref="SbomAssetsBinding"/>),
+///     the <c>packages.config</c> files that <see cref="SbomGenerationOptions.PackagesConfigs"/> names, or the nuspec; the package identity
 ///     comes from the nuspec inside the package. The remarks of <see cref="SbomGenerationOptions"/> explain how to
 ///     get the assets file, what is read from the package folders, and how to describe a package that you did not
 ///     build. A folder SBOM (see
 ///     <see cref="SbomGenerationOptions.PayloadDirectory"/>) is described from the <c>*.deps.json</c> files of the
-///     folder. Warnings and information are returned in <see cref="SbomGenerationResult.Diagnostics"/>, including
+///     folder and the packages lists. Warnings and information are returned in <see cref="SbomGenerationResult.Diagnostics"/>, including
 ///     the conformance warnings of <see cref="SbomGenerationOptions.ConformanceProfiles"/> (on by default); a
 ///     missing or invalid input throws an <see cref="SbomException"/> instead.
 /// </remarks>
@@ -110,11 +111,6 @@ public static class SbomGenerator
             var (model, diagnostics) = folder
                 ? FolderEngine.Run(options)
                 : GenerationEngine.Run(options);
-            if (folder && (options.Detectors.Count > 0 || options.DetectorPlugins.Count > 0))
-            {
-                // Detectors describe packages; a folder takes its components from its *.deps.json files
-                diagnostics = [.. diagnostics, DiagnosticCatalog.Create("SBM3028", "the detector selection was ignored", null)];
-            }
             if (options.Decoration is { } decoration)
             {
                 // Step 11 of the pipeline: decorate before the document canonicalizes the model

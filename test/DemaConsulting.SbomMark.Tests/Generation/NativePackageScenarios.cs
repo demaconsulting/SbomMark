@@ -185,8 +185,9 @@ internal static class NativePackageScenarios
     ///     A2 (the SBOM that its package carries): the library is built from vendored code. The root contains the vendor
     ///     bundle, which contains two components, and the toolchain and NuGet are build tools.
     /// </summary>
+    /// <param name="version">The version of the root of the document.</param>
     /// <returns>The SPDX 2.2 document of <c>Contoso.Platform.arm</c>.</returns>
-    public static byte[] PlatformArmSbom()
+    public static byte[] PlatformArmSbom(string version = PackageVersion)
     {
         const string vendor = "{\"name\":\"Vendored HAL\",\"SPDXID\":\"SPDXRef-Package-Hal\",\"downloadLocation\":\"NOASSERTION\",\"filesAnalyzed\":false," +
                               "\"licenseConcluded\":\"BSD-3-Clause\",\"licenseDeclared\":\"BSD-3-Clause\",\"copyrightText\":\"NOASSERTION\",\"versionInfo\":\"1.17.1\"," +
@@ -205,7 +206,7 @@ internal static class NativePackageScenarios
             "{\"relationshipType\":\"CONTAINS\",\"relatedSpdxElement\":\"SPDXRef-Package-Kernel\",\"spdxElementId\":\"SPDXRef-Package-Hal\"}," +
             "{\"relationshipType\":\"CONTAINS\",\"relatedSpdxElement\":\"SPDXRef-Package-Net\",\"spdxElementId\":\"SPDXRef-Package-Hal\"}," +
             "{\"relationshipType\":\"BUILD_TOOL_OF\",\"relatedSpdxElement\":\"SPDXRef-RootPackage\",\"spdxElementId\":\"SPDXRef-Package-Compiler\"}";
-        return Spdx22("Contoso.Platform.arm", PackageVersion, vendor, relationships);
+        return Spdx22("Contoso.Platform.arm", version, vendor, relationships);
     }
 
     /// <summary>
