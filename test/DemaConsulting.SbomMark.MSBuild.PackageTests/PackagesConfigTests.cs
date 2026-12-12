@@ -221,6 +221,115 @@ public class PackagesConfigTests
     }
 
     /// <summary>
+    ///     Proves that every input that selects what is described regenerates the SBOMs when it changes: a deleted payload
+    ///     file, another payload folder, a named packages folder and a <c>packages.config</c> path that names an older
+    ///     file, none of which touches a file that the target compares by time stamp.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildNonSdkProject_SelectionChanged_Regenerates()
+    {
+        // Arrange: build once, so that the next build with the same inputs is skipped
+        using var workspace = PrepareStub();
+        Build(workspace, FixedTimestamp).Succeeded();
+        Assert.Contains("Skipping target \"SbomMarkGeneratePackagesConfig\"", Build(workspace, FixedTimestamp, "-v:n").Succeeded().Output, StringComparison.Ordinal);
+
+        // Act and assert: a payload file that is gone (and so no file is newer than the SBOMs)
+        File.Delete(workspace.PathOf("Prebuilt/imaging.dll"));
+        File.Delete(workspace.PathOf("bin/x64/Release/imaging.dll"));
+        AssertRegenerated(workspace);
+
+        // Act and assert: another payload folder, whose files are older than the SBOMs
+        Directory.CreateDirectory(workspace.PathOf("other"));
+        var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.WriteAllBytes(workspace.PathOf("other/Native.exe"), PeBytes);
+        File.SetLastWriteTimeUtc(workspace.PathOf("other/Native.exe"), old);
+        AssertRegenerated(workspace, "-p:SbomMarkPayloadDirectory=other");
+
+        // Act and assert: a named packages folder
+        AssertRegenerated(workspace, "-p:SbomMarkPackagesDirectory=packages");
+
+        // Act and assert: a packages.config that is another, older file
+        Directory.CreateDirectory(workspace.PathOf("older"));
+        File.Copy(workspace.PathOf("packages.config"), workspace.PathOf("older/packages.config"));
+        File.SetLastWriteTimeUtc(workspace.PathOf("older/packages.config"), old);
+        AssertRegenerated(workspace, "-p:SbomMarkPackagesConfig=older/packages.config");
+    }
+
+    /// <summary>
+    ///     Proves that the intermediate folder of the project, the last place that the SBOMs can go, is refused with
+    ///     SBM5014 when it lies inside the output folder too (an output folder that is the project folder).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayload_ErrorSbm5014()
+    {
+        // Arrange
+        using var workspace = PrepareStub();
+
+        // Act: the output folder is the project folder, which holds obj
+        var result = Build(workspace, "-p:OutDir=" + workspace.Root + Path.DirectorySeparatorChar);
+
+        // Assert
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("SBM5014", result.Output, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(workspace.PathOf("obj/sbommark")), "Nothing is written inside the payload");
+    }
+
+    /// <summary>
+    ///     Proves that the subject name is identity only: the binary is attributed by <c>TargetName</c>, which is the only
+    ///     assembly name that the settings pass, so the output of the project is the subject's own (no SBM3016) although
+    ///     the subject has another name.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildNonSdkProject_SubjectNameDiffersFromTargetName_AttributesByTargetName()
+    {
+        // Arrange
+        using var workspace = PrepareStub();
+
+        // Act
+        var result = Build(workspace, FixedTimestamp, "-p:SbomMarkSubjectName=Contoso.Firmware.App").Succeeded();
+
+        // Assert: the output stem is the one assembly name, and the subject name is not one
+        Assert.DoesNotContain("SBM3016", result.Output, StringComparison.Ordinal);
+        var lines = File.ReadAllLines(workspace.PathOf(SidecarFolder + "settings.rsp"));
+        var names = lines.Select((line, index) => (line, index)).Where(l => l.line == "--assembly-name").Select(l => lines[l.index + 1]);
+        Assert.Equal(["Native"], names);
+    }
+
+    /// <summary>
+    ///     Proves that the outputs of the incremental build carry the file name that the tool writes: a subject name with a
+    ///     character that a file name cannot hold gives SBOM files with an underscore in its place, and a second build
+    ///     with the same inputs is skipped.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildNonSdkProject_SubjectNameWithInvalidFileNameCharacter_SecondRunSkipped()
+    {
+        // Arrange
+        using var workspace = PrepareStub();
+        const string Name = "-p:SbomMarkSubjectName=Contoso/Firmware";
+
+        // Act
+        Build(workspace, FixedTimestamp, Name).Succeeded();
+        var second = Build(workspace, FixedTimestamp, Name, "-v:n").Succeeded();
+
+        // Assert
+        Assert.True(File.Exists(workspace.PathOf(SidecarFolder + "Contoso_Firmware.1.2.3.cdx.json")));
+        Assert.True(File.Exists(workspace.PathOf(SidecarFolder + "Contoso_Firmware.1.2.3.spdx.json")));
+        Assert.Contains("Skipping target \"SbomMarkGeneratePackagesConfig\"", second.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Builds again with changed inputs and asserts that the SBOM generation ran and did not skip.
+    /// </summary>
+    /// <param name="workspace">The workspace.</param>
+    /// <param name="arguments">More arguments.</param>
+    private static void AssertRegenerated(FixtureWorkspace workspace, params string[] arguments)
+    {
+        var output = Build(workspace, [FixedTimestamp, "-v:n", .. arguments]).Succeeded().Output;
+        Assert.DoesNotContain("Skipping target \"SbomMarkGeneratePackagesConfig\"", output, StringComparison.Ordinal);
+        Assert.Contains("SBM3040", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that <c>SbomMarkRecordBuildTools</c> records the MSBuild version and the toolset of the build as
     ///     build-time components, and records nothing by default.
     /// </summary>
@@ -286,9 +395,8 @@ public class PackagesConfigTests
             // The stub and packages.config name the version of the package under test
             var package = PackageTestHarness.FindPackage(PackageTestHarness.ResolvePackagesDir())!;
             var version = Path.GetFileNameWithoutExtension(package)[(PackageTestHarness.PackageId.Length + 1)..];
-            foreach (var name in new[] { "Native.vcxproj", "packages.config" })
+            foreach (var path in new[] { "Native.vcxproj", "packages.config" }.Select(workspace.PathOf))
             {
-                var path = workspace.PathOf(name);
                 File.WriteAllText(path, File.ReadAllText(path).Replace(PackageTestHarness.PackageId + ".0.0.0", PackageTestHarness.PackageId + "." + version, StringComparison.Ordinal)
                     .Replace("id=\"" + PackageTestHarness.PackageId + "\" version=\"0.0.0\"", "id=\"" + PackageTestHarness.PackageId + "\" version=\"" + version + "\"", StringComparison.Ordinal));
             }

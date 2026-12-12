@@ -460,6 +460,7 @@ sections:
           - SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_WritesSbomsAfterBuild
           - SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_UsesPackageEvidence
           - SbomMarkMsbuild_BuildNonSdkProject_SidecarsNeverInsidePayload
+          - SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayload_ErrorSbm5014
 
       - id: SbomMarkMsbuild-System-PackagesConfigSubject
         title: >-
@@ -472,6 +473,7 @@ sections:
           (decision D44).
         tests:
           - SbomMarkMsbuild_BuildNonSdkProject_NoVersionOrNamedSubject_FailsOrUsesIdentity
+          - SbomMarkMsbuild_BuildNonSdkProject_SubjectNameDiffersFromTargetName_AttributesByTargetName
 
       - id: SbomMarkMsbuild-System-PackagesConfigOptOut
         title: >-
@@ -493,6 +495,8 @@ sections:
           Builds should stay fast and an SBOM must never describe an output that has since changed.
         tests:
           - SbomMarkMsbuild_BuildNonSdkProject_Twice_SecondRunSkipped
+          - SbomMarkMsbuild_BuildNonSdkProject_SelectionChanged_Regenerates
+          - SbomMarkMsbuild_BuildNonSdkProject_SubjectNameWithInvalidFileNameCharacter_SecondRunSkipped
 
       - id: SbomMarkMsbuild-System-RecordBuildTools
         title: >-

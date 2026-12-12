@@ -344,6 +344,26 @@ SBM5014, and an `IntDir` that equals the `OutDir` moves the work folder and the 
 so the output folder holds still only the two copied files. This scenario is tested by
 `SbomMarkMsbuild_BuildNonSdkProject_SidecarsNeverInsidePayload`.
 
+**SbomMarkMsbuild_BuildNonSdkProject_SelectionChanged_Regenerates**: After a build that a second build skips, each of
+these regenerates: a payload file that is deleted, another payload folder whose file is older than the SBOMs, a named
+packages folder, and a `packages.config` that is another, older file. None changes a file that the target compares by
+time stamp; the selection lines of the settings file carry them. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_SelectionChanged_Regenerates`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayload_ErrorSbm5014**: With an output folder that is the project folder,
+the obj folder is inside the payload, so the build fails with SBM5014 and writes nothing there. This scenario is tested
+by `SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayload_ErrorSbm5014`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_SubjectNameDiffersFromTargetName_AttributesByTargetName**: With a subject name that
+differs from `TargetName`, the output of the project gets no SBM3016 and the settings pass `TargetName` as the only
+assembly name. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_SubjectNameDiffersFromTargetName_AttributesByTargetName`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_SubjectNameWithInvalidFileNameCharacter_SecondRunSkipped**: A subject name with a
+`/` gives SBOM files with an underscore in its place, and a second build is skipped, so the declared outputs carry the
+file name that the tool wrote. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_SubjectNameWithInvalidFileNameCharacter_SecondRunSkipped`.
+
 **SbomMarkMsbuild_BuildNonSdkProject_RecordBuildTools_RecordsEngineAndToolset**: By default no toolset component is in
 the SBOM; with `SbomMarkRecordBuildTools=true` the toolset (`VCToolsVersion` of the stub) and the MSBuild version are
 components with the scope `excluded`. This scenario is tested by

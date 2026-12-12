@@ -121,6 +121,15 @@ removed in any letter case; a blank supplier is none. This scenario is tested by
 the tool version comment, ends with the arguments and has LF line endings. This scenario is tested by
 `SbomMarkWriteSettings_BuildContent_EpochChanged_ContentDiffers`.
 
+**SbomMarkWriteSettings_BuildContent_Selection_SortedCommentsChangeContent**: The selection items are `# selection:`
+comment lines in ordinal order before the arguments, and a changed selection changes the content. This scenario is
+tested by `SbomMarkWriteSettings_BuildContent_Selection_SortedCommentsChangeContent`.
+
+**SbomMarkWriteSettings_Execute_SubjectWithInvalidCharacter_SidecarBaseNameSanitized**: The output `SidecarBaseName` is
+the trimmed name and version joined by a dot with a character that a file name cannot hold replaced by an underscore,
+and none for a blank version. This scenario is tested by
+`SbomMarkWriteSettings_Execute_SubjectWithInvalidCharacter_SidecarBaseNameSanitized`.
+
 **SbomMarkWriteSettings_Execute_UnchangedContent_KeepsFileTimeStamp**: The file and its folder are created; a second run
 with the same settings keeps the time stamp; a changed setting rewrites the file. This scenario is tested by
 `SbomMarkWriteSettings_Execute_UnchangedContent_KeepsFileTimeStamp`.

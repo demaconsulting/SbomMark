@@ -1397,13 +1397,18 @@ after final signing.
      binary of the project is the subject's own and not SBM3016.
   3. **Sidecars outside the payload.** The SBOMs and the settings and stamp files go to `$(IntDir)sbommark\`, or to
      `SbomMarkSidecarDirectory`. When that default lies inside the payload (one folder for `OutDir` and `IntDir`, as a
-     single-project Visual Studio solution often has), the work folder is `obj\sbommark\{Configuration}\{Platform}\`
-     of the project instead. A named folder inside the payload is the error SBM5014 (new): it would be hashed by the
-     next build. An installer project harvests from the sidecar folder by property.
-  4. **Incremental build.** Inputs: the files of the payload, the `packages.config` files, the decoration, variable
-     and input SBOM files (as items whether or not they exist, the lesson of PR 14c: creating or deleting one must
-     regenerate), the settings file and the task and tool assemblies. Outputs: the stamp, the sidecars, and the report
-     and notices files. The packages folder is not an input; a changed package set shows in `packages.config`.
+     single-project Visual Studio solution often has), the work folder is `obj\sbommark\{Configuration}\{Platform}\` of
+     the project instead. A sidecar folder, or a work folder after that fallback, that is still inside the payload is
+     the error SBM5014 (new): it would be hashed by the next build. An installer project harvests from the sidecar
+     folder by property.
+  4. **Incremental build.** Inputs: the files of the payload, the `packages.config` files, the decoration, variable and
+     input SBOM files (as items whether or not they exist, the lesson of PR 14c: creating or deleting one must
+     regenerate), the settings file and the task and tool assemblies. Outputs: the stamp, the sidecars under the file
+     name that the tool gives them (the task computes it like the tool), and the report and notices files. What selects
+     the described content without being compared by time stamp (the payload folder and its sorted relative file paths,
+     the packages folder, the `packages.config` paths, the subject, the output folders) is written into the settings
+     file as comment lines, rewritten only on a change, so that a deleted file or an older `packages.config`
+     regenerates. The content of the packages folder is not an input; a changed package set shows in `packages.config`.
   5. **Evidence and options.** The decoration, variable, input SBOM, supplier, timestamp, report and conformance
      properties are those of the other hooks. The package-only options (`--assets`, `--package-folder`,
      `--published-project`, `--expected-*`, `--embed*`) are not passed. `SbomMarkPackagesDirectory` is passed as

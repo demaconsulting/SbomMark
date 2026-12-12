@@ -129,8 +129,9 @@ Build (Microsoft.Cpp.targets: ... Link)
 - **Subject**: the payload is `SbomMarkPayloadDirectory` (default `OutDir`), described as it is. The name is
   `SbomMarkSubjectName` (default `TargetName`, then `ProjectName`), the version `SbomMarkSubjectVersion` (default
   `Version`; none is SBM5013) and the kind follows `ConfigurationType` (`Application` is `application`,
-  `DynamicLibrary` and `StaticLibrary` are `library`; `SbomMarkSubjectKind` wins). `TargetName` is also passed as the
-  assembly name, so the binary of the project is attributed to the subject and is not SBM3016.
+  `DynamicLibrary` and `StaticLibrary` are `library`; `SbomMarkSubjectKind` wins). The subject name is identity only:
+  `TargetName`, the stem of the real output, is the only assembly name that is passed, so the binary of the project is
+  attributed to the subject and is not SBM3016.
 - **Evidence**: the packages of `packages.config` (the `packages-config` detector with its linkage inference),
   decoration, variable and input SBOM files as for the other hooks. `SbomMarkPackagesDirectory` is passed as
   `--packages-dir`; without it the tool finds the folder itself and does not depend on `SolutionDir`, which is empty
@@ -138,12 +139,19 @@ Build (Microsoft.Cpp.targets: ... Link)
 - **Sidecars never inside the payload**: the SBOMs and the work files (settings, stamp) go to
   `$(IntDir)sbommark\`, or to `SbomMarkSidecarDirectory`. A single-project solution often has one folder for `OutDir`
   and `IntDir`; the default then falls back to `obj\sbommark\{Configuration}\{Platform}\` of the project, because a
-  file inside the payload would be described by the next build. A named sidecar folder inside the payload is SBM5014.
+  file inside the payload would be described by the next build. A sidecar folder, or a work folder after that fallback,
+  that is still inside the payload (an `OutDir` that is the project folder or an ancestor of `obj`) is SBM5014.
 - **Incremental build**: the inputs are the files of the payload, the `packages.config` files, the decoration, variable
   and input SBOM files (named in the inputs whether or not they exist, so that creating or deleting one regenerates),
-  the settings file and the task and tool assemblies; the outputs are the stamp, the two sidecars and the report and
-  notices files when they are named. Each configuration has its own `OutDir`, so several configurations work without
-  further settings. The packages folder is not an input: a changed package set shows in `packages.config`.
+  the settings file and the task and tool assemblies; the outputs are the stamp, the two sidecars under the file name
+  that the tool gives them (`SbomMarkWriteSettings` returns it as `SidecarBaseName`, made like the tool makes it) and
+  the report and notices files when they are named. Facts that select what is described without being a file that is
+  compared by time stamp (the payload folder, the sorted relative paths of its files, the packages folder, the
+  `packages.config` paths, the subject, the output folders) are written into the settings file as `# selection:`
+  comment lines, which the task rewrites only when the content changes: a deleted file, another folder or an older
+  `packages.config` therefore changes the settings and regenerates the SBOMs. Each configuration has its own `OutDir`,
+  so several configurations work without further settings. The content of the packages folder is not an input; a
+  changed package set shows in `packages.config`.
 - **Recording the build tools** (`SbomMarkRecordBuildTools`, default `false`): writes a decoration with the MSBuild
   version (`MSBuildVersion`) and the toolset (`VCToolsVersion`, else `PlatformToolset`) as build-scope components of
   the subject, using only the properties that the build defines. The file is rewritten only when its content changes.

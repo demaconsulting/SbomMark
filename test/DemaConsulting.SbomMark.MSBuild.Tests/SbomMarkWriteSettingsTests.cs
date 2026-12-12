@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using Microsoft.Build.Utilities;
+
 namespace DemaConsulting.SbomMark.MSBuild.Tests;
 
 /// <summary>
@@ -296,6 +298,67 @@ public class SbomMarkWriteSettingsTests
         Assert.Contains("# tool-version=", first, StringComparison.Ordinal);
         Assert.EndsWith("--kind\nlibrary\n", first, StringComparison.Ordinal);
         Assert.DoesNotContain('\r', first);
+    }
+
+    /// <summary>
+    ///     Proves that the selection items are comment lines in ordinal order, whatever order they were given in, so that
+    ///     a change of any selection fact (a payload file that is gone, a path) changes the content of the file, and
+    ///     that the arguments still end the file.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildContent_Selection_SortedCommentsChangeContent()
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings
+        {
+            SubjectKind = "library",
+            Selection = [new TaskItem("file=b.dll"), new TaskItem("payload=bin/"), new TaskItem("file=a.dll")]
+        };
+
+        // Act
+        var content = task.BuildContent(null);
+        task.Selection = [new TaskItem("payload=bin/"), new TaskItem("file=a.dll")];
+        var without = task.BuildContent(null);
+
+        // Assert
+        Assert.Contains("# selection: file=a.dll\n# selection: file=b.dll\n# selection: payload=bin/\n--kind\nlibrary\n", content, StringComparison.Ordinal);
+        Assert.NotEqual(content, without);
+    }
+
+    /// <summary>
+    ///     Proves that the file name of the SBOMs is the one that the generate command gives a folder subject: the trimmed
+    ///     name and version joined by a dot, with a character that a file name cannot hold replaced by an underscore, and
+    ///     that the task reports it as an output.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_Execute_SubjectWithInvalidCharacter_SidecarBaseNameSanitized()
+    {
+        // Arrange
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-settings-{Guid.NewGuid():N}");
+        try
+        {
+            var task = new SbomMarkWriteSettings
+            {
+                BuildEngine = new RecordingBuildEngine(),
+                SettingsFile = Path.Join(folder, "settings.rsp"),
+                SubjectName = " Contoso/Firmware ",
+                SubjectVersion = "1.2.3 "
+            };
+
+            // Act
+            Assert.True(task.Execute());
+
+            // Assert
+            Assert.Equal("Contoso_Firmware.1.2.3", task.SidecarBaseName);
+            Assert.Null(SbomMarkWriteSettings.BaseName("Name", " "));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
     }
 
     /// <summary>

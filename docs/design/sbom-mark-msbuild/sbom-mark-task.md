@@ -48,7 +48,10 @@ non-blank name, in order, and none when it is empty, so the standard detectors `
 run; a name that no standard detector has is not checked here: the tool fails the pack with SBM3024 (decision D31).
 `DecorationFile` becomes one `--decoration` option per file and `VariableFile` one `--variable-file` option per file, in
 order, then the `--variable` options; each `InputSboms` item becomes `--input-sbom` with its full path and the `;role=`
-and `;scope=` parts that its metadata sets (decisions D37 and D38).
+and `;scope=` parts that its metadata sets (decisions D37 and D38). The `Selection` items become `# selection:` comment
+lines in ordinal order (PR 14d, decision D44), so that a change of what is described changes the file; `SubjectName`
+and `SubjectVersion` give the output `SidecarBaseName`, the trimmed name and version joined by a dot with every
+character that a file name cannot hold replaced by an underscore, as `generate` names the files of a folder subject.
 
 **SbomMarkTask.Execute**: finds the `dotnet` host (the `DotNetHostPath` override, `DOTNET_HOST_PATH`, `DOTNET_ROOT`,
 then `PATH`); none is the error SBM5004. Otherwise it runs

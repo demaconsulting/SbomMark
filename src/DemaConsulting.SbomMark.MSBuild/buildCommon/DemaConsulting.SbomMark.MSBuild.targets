@@ -413,8 +413,11 @@
       <_SbomMarkPcPackagesDirectory Condition="'$(SbomMarkPackagesDirectory)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(SbomMarkPackagesDirectory)'))</_SbomMarkPcPackagesDirectory>
     </PropertyGroup>
     <Error Code="SBM5014"
-           Text="The SBOMs of '$(MSBuildProjectName)' would be written to '$(_SbomMarkPcSidecarDirectory)', which lies inside the folder that they describe ('$(_SbomMarkPcPayload)'). Set SbomMarkSidecarDirectory to a folder outside it."
+           Text="The SBOMs of '$(MSBuildProjectName)' would be written to '$(_SbomMarkPcSidecarDirectory)', which lies inside the folder that they describe ('$(_SbomMarkPcPayload)'). Set SbomMarkSidecarDirectory to a folder outside it, and a payload (OutDir or SbomMarkPayloadDirectory) that does not contain the obj folder of the project."
            Condition="$(_SbomMarkPcSidecarDirectory.StartsWith('$(_SbomMarkPcPayload)', System.StringComparison.OrdinalIgnoreCase))" />
+    <Error Code="SBM5014"
+           Text="The work files of the SBOMs of '$(MSBuildProjectName)' would be written to '$(_SbomMarkPcWorkDir)', which lies inside the folder that they describe ('$(_SbomMarkPcPayload)'). Use a payload (OutDir or SbomMarkPayloadDirectory) that does not contain the obj folder of the project."
+           Condition="$(_SbomMarkPcWorkDir.StartsWith('$(_SbomMarkPcPayload)', System.StringComparison.OrdinalIgnoreCase))" />
 
     <!-- The packages.config files: the one of the project folder, or the files that SbomMarkPackagesConfig names -->
     <ItemGroup>
@@ -422,6 +425,23 @@
       <_SbomMarkPcConfigItem Include="$(MSBuildProjectDirectory)/packages.config" Condition="'$(SbomMarkPackagesConfig)' == ''" />
       <_SbomMarkPcDecorationFileItem Include="$(SbomMarkDecorationFile)" />
       <_SbomMarkPcVariableFileItem Include="$(SbomMarkVariableFile)" />
+    </ItemGroup>
+
+    <!-- What the tool is told to describe is written into the settings file as comment lines, so that the file changes
+         (and with it its time stamp, an input of the incremental build) whenever the selection changes: the payload
+         folder, each file in it (a deleted or added file changes the lines), the packages folder, the packages.config
+         files, the subject and the folders of the outputs. -->
+    <ItemGroup>
+      <_SbomMarkPcPayloadFile Include="$(_SbomMarkPcPayload)**" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('payload=$(_SbomMarkPcPayload)'))" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('packages-dir=$(_SbomMarkPcPackagesDirectory)'))" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('subject-name=$(_SbomMarkPcName)'))" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('subject-version=$(_SbomMarkPcVersion)'))" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('sidecar-directory=$(_SbomMarkPcSidecarDirectory)'))" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('report-file=$(SbomMarkReportFile)'))" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('notices-file=$(SbomMarkNoticesFile)'))" />
+      <_SbomMarkPcSelection Include="@(_SbomMarkPcConfigItem->'packages-config=%(FullPath)')" />
+      <_SbomMarkPcSelection Include="@(_SbomMarkPcPayloadFile->'file=%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
 
     <!-- The build tools are properties of the build, so they are written as a decoration of their own, which lists only
@@ -472,7 +492,10 @@
                            IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Detectors="$(SbomMarkDetectors)"
-                           AssemblyName="$(TargetName);$(AssemblyName);$(_SbomMarkPcName)"
+                           AssemblyName="$(TargetName)"
+                           Selection="@(_SbomMarkPcSelection)"
+                           SubjectName="$(_SbomMarkPcName)"
+                           SubjectVersion="$(_SbomMarkPcVersion)"
                            NoticesDepth="$(SbomMarkNoticesDepth)"
                            ReportDepth="$(SbomMarkReportDepth)"
                            ReportGrouping="$(SbomMarkReportGrouping)"
@@ -484,14 +507,17 @@
                            VariableFile="$(_SbomMarkPcVariableFile)"
                            DecorationVariables="$(SbomMarkDecorationVariables)"
                            DecorationVariableItems="@(SbomMarkDecorationVariable)"
-                           InputSboms="@(SbomMarkInputSbom)" />
+                           InputSboms="@(SbomMarkInputSbom)">
+      <Output TaskParameter="SidecarBaseName" PropertyName="_SbomMarkPcBaseName" />
+    </SbomMarkWriteSettings>
 
     <!-- The inputs are the files of the output folder, the packages.config files, the settings (which hold every
-         property and the tool version), the decoration, variable and input SBOM files that are named whether or not they
-         exist (creating or deleting one must regenerate), and the task and tool assemblies. The outputs are the stamp
-         and the files that the project asks for. -->
+         property, the selection and the tool version), the decoration, variable and input SBOM files that are named
+         whether or not they exist (creating or deleting one must regenerate), and the task and tool assemblies. The
+         outputs are the stamp, the SBOMs under the file name that the tool gives them, and the files that the project
+         asks for. -->
     <ItemGroup>
-      <_SbomMarkPcInput Include="$(_SbomMarkPcPayload)**" />
+      <_SbomMarkPcInput Include="@(_SbomMarkPcPayloadFile)" />
       <_SbomMarkPcInput Include="@(_SbomMarkPcConfigItem)" />
       <_SbomMarkPcInput Include="@(_SbomMarkPcDecorationFileItem)" />
       <_SbomMarkPcInput Include="@(_SbomMarkPcVariableFileItem)" />
@@ -501,9 +527,9 @@
       <_SbomMarkPcInput Include="$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)" />
 
       <_SbomMarkPcOutput Include="$(_SbomMarkPcStampFile)" />
-      <_SbomMarkPcOutput Include="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcName).$(_SbomMarkPcVersion).cdx.json"
+      <_SbomMarkPcOutput Include="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcBaseName).cdx.json"
                          Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
-      <_SbomMarkPcOutput Include="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcName).$(_SbomMarkPcVersion).spdx.json"
+      <_SbomMarkPcOutput Include="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcBaseName).spdx.json"
                          Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('spdx'))" />
       <_SbomMarkPcOutput Include="$(SbomMarkReportFile)" Condition="'$(SbomMarkReportFile)' != ''" />
       <_SbomMarkPcOutput Include="$(SbomMarkNoticesFile)" Condition="'$(SbomMarkNoticesFile)' != ''" />

@@ -93,6 +93,8 @@ sections:
               alone.
             tests:
               - SbomMarkWriteSettings_BuildContent_EpochChanged_ContentDiffers
+              - SbomMarkWriteSettings_BuildContent_Selection_SortedCommentsChangeContent
+              - SbomMarkWriteSettings_Execute_SubjectWithInvalidCharacter_SidecarBaseNameSanitized
               - SbomMarkWriteSettings_Execute_UnchangedContent_KeepsFileTimeStamp
 
           - id: SbomMarkMsbuild-SbomMarkTask-SettingsWriteFailure
