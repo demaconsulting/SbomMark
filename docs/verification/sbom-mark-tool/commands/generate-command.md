@@ -118,8 +118,29 @@ subject name and version writes `MyApp.1.2.3.cdx.json` and `MyApp.1.2.3.spdx.jso
 from the folder and its deps file. This scenario is tested by `GenerateCommand_Run_Folder_WritesSbomsOfDepsFile`.
 
 **GenerateCommand_Run_FolderOptionMisuse_Rejected**: `--nupkg` with `--folder`, no input, a folder without a subject
-version, `--embed` or `--assets` with a folder, and `--subject-name` with a package are each an `ArgumentException` with
-the reason. This scenario is tested by `GenerateCommand_Run_FolderOptionMisuse_Rejected`.
+version, `--embed`, `--embed-notices` or `--expected-name` with a folder, and `--subject-name` with a package are each
+an `ArgumentException` with the reason. This scenario is tested by `GenerateCommand_Run_FolderOptionMisuse_Rejected`.
+
+**GenerateCommand_Run_FolderWithAssets_AddsRestoreGraph**: `--assets` (without `tfm=`), `--package-folder` and
+`--build-dependencies` with a folder: the packages of the deps file and of the assets file of the fixture package are
+components, the license comes from the package folder, and with `exclude` the build-only package is left out with
+SBM3013. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_FolderWithMissingAssets_ErrorSbm3001**: An assets file that does not exist gives SBM3001, exit
+code 1 and no output folder. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_FolderWithSingleFileBundle_InformsSbm3043**: A folder that holds only a host with the bundle
+marker gives SBM3043 that names the executable; with `--assets` the information is gone and the packages of the file are
+listed. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_MsiWithAssets_AddsRestoreGraph**: `--msi` with a fallback folder, `--assets` and
+`--package-folder` describes the folder with the packages of its deps file and of the assets file, still labeled as
+fallback evidence. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_MsiAdministrativeImageWithAssets_ListsRestoreGraph**: On Windows, the administrative image of the
+installer of the test (which holds no deps file) and `--assets` give the packages of the file as components with the
+license of their package folder; on another operating system the test is skipped. This scenario is tested by the test of
+the same name.
 
 **GenerateCommand_Run_MissingFolder_ErrorSbm3007**: A folder that does not exist gives SBM3007, exit code 1 and no
 output folder. This scenario is tested by `GenerateCommand_Run_MissingFolder_ErrorSbm3007`.

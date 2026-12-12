@@ -109,12 +109,14 @@ public sealed class SbomMarkTask : ToolTask
     public string SettingsFile { get; set; } = string.Empty;
 
     /// <summary>
-    ///     Gets or sets the path of the <c>project.assets.json</c> of the project.
+    ///     Gets or sets the path of the <c>project.assets.json</c> of the project: the package that is embedded into, or
+    ///     the project that the <see cref="PayloadFolder"/> or the <see cref="Msi"/> was built from.
     /// </summary>
     public string? AssetsFile { get; set; }
 
     /// <summary>
-    ///     Gets or sets the target frameworks that the assets file is bound to, separated by semicolons.
+    ///     Gets or sets the target frameworks that the assets file is bound to, separated by semicolons; empty for a
+    ///     folder or an installer binds the only target of the file.
     /// </summary>
     public string? TargetFrameworks { get; set; }
 
@@ -231,11 +233,13 @@ public sealed class SbomMarkTask : ToolTask
         else
         {
             arguments.AddRange(["generate", "--nupkg", Package ?? string.Empty, "--embed", "--msbuild-diagnostics"]);
-            AddAssets(arguments, AssetsFile, TargetFrameworks, RuntimeIdentifier);
-            foreach (var item in ExtraAssets)
-            {
-                AddAssets(arguments, item.ItemSpec, item.GetMetadata("TargetFramework"), item.GetMetadata("RuntimeIdentifier"));
-            }
+        }
+
+        // The restore graph of a package, and of the project that a folder or an installer was built from (decision D45)
+        AddAssets(arguments, AssetsFile, TargetFrameworks, RuntimeIdentifier);
+        foreach (var item in ExtraAssets)
+        {
+            AddAssets(arguments, item.ItemSpec, item.GetMetadata("TargetFramework"), item.GetMetadata("RuntimeIdentifier"));
         }
 
         foreach (var item in PackagesConfig)

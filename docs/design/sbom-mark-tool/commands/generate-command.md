@@ -21,9 +21,11 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   (repeatable), `--detector <name>` (repeatable; PR 12), `--package-folder <dir>` (repeatable),
   `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable), `--timestamp`, `--deterministic-timestamp`,
   `--namespace-base` (values passed to `SbomGenerationOptions` unchanged); with `--folder` the options `--subject-name`
-  and `--subject-version` (both required) name the subject, and the options that describe a package (`--assets`,
-  `--expected-name`, `--expected-version`, `--published-project`, `--embed` and `--embed-notices`) are rejected, as are
-  the two subject options with `--nupkg`, because an option that does not apply must not be ignored silently;
+  and `--subject-version` (both required) name the subject, and the options that describe a package
+  (`--expected-name`, `--expected-version`, `--embed` and `--embed-notices`) are rejected, as are
+  the two subject options with `--nupkg`, because an option that does not apply must not be ignored silently. The
+  options of the restore graph, `--assets`, `--package-folder`, `--published-project` and
+  `--trust-assets-package-folders`, are evidence and apply to a folder and an installer too (decision D45);
 - with `--msi <file>` (PR 10), the same subject options are required and the package options are rejected, and
   `--fallback-folder <dir>` names the payload folder that stands in for the administrative image when none can be made;
   `--folder <dir>` with the flag `--msi-payload` describes the payload that is bound into an installer that is not built
@@ -44,8 +46,9 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   naming `project-assets` without it is the error SBM3001. A name that no standard detector has is the error SBM3024
   that the generator throws, which the command prints with its code, exits 1 and writes no file. The tool loads no
   third-party detector (the plugin interface is for library users). With `--folder` or `--msi` the option is not
-  rejected: the command passes the selection through and the generator ignores a detector that cannot apply to it,
-  continues and writes both SBOMs with the warning SBM3028 (decisions D31 and D41);
+  rejected: the command passes the selection through and the generator ignores a detector that cannot apply to it (the
+  nuspec, or the restore graph without `--assets`),
+  continues and writes both SBOMs with the warning SBM3028 (decisions D31, D41 and D45);
 - `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
@@ -92,7 +95,8 @@ a package that was not changed. It then writes the report and the notices files 
 byte order mark, LF line endings, folders created, one `Wrote {path}` line each), and saves the document with
 `SbomDocument.Save` once per format when an output folder is given. An `--assets` value is split at `;`: the first
 part is the path, `tfm=` takes a comma-separated list and `rid=` one identifier. A value without `tfm=` gets an
-empty list of target frameworks, which the generator reports as SBM3002.
+empty list of target frameworks, which the generator reports as SBM3002 for a package and resolves to the only target
+of the file for a folder or an installer (decision D45).
 
 For an MSI the command first makes the administrative image with the helper `MsiImage` (in `MsiImage.cs`): on Windows it
 runs `msiexec /a "{msi}" /qn /norestart TARGETDIR="{temporary folder}"`, which extracts the files of the product

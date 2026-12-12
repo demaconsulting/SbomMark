@@ -45,6 +45,19 @@
     <SbomMarkNoticesDepth Condition="'$(SbomMarkNoticesDepth)' == ''">1</SbomMarkNoticesDepth>
     <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
     <SbomMarkRecordBuildTools Condition="'$(SbomMarkRecordBuildTools)' == ''">false</SbomMarkRecordBuildTools>
+    <SbomMarkProjectAssets Condition="'$(SbomMarkProjectAssets)' == ''">true</SbomMarkProjectAssets>
+  </PropertyGroup>
+
+  <!--
+    The restore graph of a project that is not SDK-style and uses PackageReference (a vcxproj with native packages, decision
+    D45): its assets file is bound when it exists and the project has no packages.config (the two are exclusive in a
+    project). SbomMarkProjectAssetsFile names another file and is used as it is; SbomMarkProjectAssets=false turns the
+    automatic use off. The evaluation happens after the restore of the build, so the file is there when it is needed.
+  -->
+  <PropertyGroup Condition="'$(SbomMarkProjectAssets)' != 'false' and '$(UsingMicrosoftNETSdk)' != 'true'">
+    <_SbomMarkPcAutoAssets Condition="'$(ProjectAssetsFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(ProjectAssetsFile)'))</_SbomMarkPcAutoAssets>
+    <_SbomMarkPcAssetsFile Condition="'$(SbomMarkProjectAssetsFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkProjectAssetsFile)'))</_SbomMarkPcAssetsFile>
+    <_SbomMarkPcAssetsFile Condition="'$(_SbomMarkPcAssetsFile)' == '' and '$(_SbomMarkPcAutoAssets)' != '' and '$(SbomMarkPackagesConfig)' == '' and !Exists('$(MSBuildProjectDirectory)/packages.config') and Exists('$(_SbomMarkPcAutoAssets)')">$(_SbomMarkPcAutoAssets)</_SbomMarkPcAssetsFile>
   </PropertyGroup>
 
   <!--
@@ -207,6 +220,14 @@
 
     SbomMarkMsiName (default OutputName) and SbomMarkMsiVersion (default Version) name the subject;
     SbomMarkMsiPayloadDirectory is the folder that the installer harvests its files from, for example a publish folder.
+
+    SbomMarkMsiAssetsFile (decision D45) is the project.assets.json of the project that the payload was published from,
+    for example ..\App\obj\project.assets.json: its restore graph adds the licenses, suppliers and dependencies of the
+    packages to the SBOM that the deps files of the payload give. The file has one target unless the project
+    multi-targets; SbomMarkMsiAssetsTargetFramework and SbomMarkMsiAssetsRuntimeIdentifier choose one (a publish for a
+    runtime identifier has the targets of both). SbomMarkMsiPackageFolders adds package folders to those of NuGet.
+    SbomMark does not find the assets file of a harvested project by itself: a project reference of a WiX project says
+    nothing reliable about where the other project restored to.
   -->
   <PropertyGroup>
     <SbomMarkMsiInstallSboms Condition="'$(SbomMarkMsiInstallSboms)' == ''">false</SbomMarkMsiInstallSboms>
@@ -226,6 +247,9 @@
                   SubjectName="$(_SbomMarkMsiName)"
                   SubjectVersion="$(_SbomMarkMsiVersion)"
                   SettingsFile="$(_SbomMarkMsiSettingsFile)"
+                  AssetsFile="$(_SbomMarkMsiAssetsFile)"
+                  TargetFrameworks="$(SbomMarkMsiAssetsTargetFramework)"
+                  RuntimeIdentifier="$(SbomMarkMsiAssetsRuntimeIdentifier)"
                   SidecarDirectory="$(_SbomMarkMsiPayloadSbomDirectory)" />
   </Target>
 
@@ -253,6 +277,9 @@
                   SubjectName="$(_SbomMarkMsiName)"
                   SubjectVersion="$(_SbomMarkMsiVersion)"
                   SettingsFile="$(_SbomMarkMsiSettingsFile)"
+                  AssetsFile="$(_SbomMarkMsiAssetsFile)"
+                  TargetFrameworks="$(SbomMarkMsiAssetsTargetFramework)"
+                  RuntimeIdentifier="$(SbomMarkMsiAssetsRuntimeIdentifier)"
                   SidecarDirectory="%(_SbomMarkMsi.RootDir)%(_SbomMarkMsi.Directory)"
                   Condition="'$(_SbomMarkMsiSkip)' != 'true'" />
   </Target>
@@ -273,6 +300,7 @@
       <_SbomMarkMsiVersion Condition="'$(_SbomMarkMsiVersion)' == ''">$(Version)</_SbomMarkMsiVersion>
       <_SbomMarkMsiPayload Condition="'$(SbomMarkMsiPayloadDirectory)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkMsiPayloadDirectory)'))</_SbomMarkMsiPayload>
       <_SbomMarkMsiDecorationVariables>$(SbomMarkDecorationVariables)</_SbomMarkMsiDecorationVariables>
+      <_SbomMarkMsiAssetsFile Condition="'$(SbomMarkMsiAssetsFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkMsiAssetsFile)'))</_SbomMarkMsiAssetsFile>
       <_SbomMarkMsiSkip>false</_SbomMarkMsiSkip>
       <_SbomMarkMsiSkip Condition="!$([MSBuild]::IsOSPlatform('Windows')) and '$(_SbomMarkMsiPayload)' == ''">true</_SbomMarkMsiSkip>
     </PropertyGroup>
@@ -296,7 +324,12 @@
       <_SbomMarkMsiVariableFile>@(_SbomMarkMsiVariableFileItem->'%(FullPath)', ';')</_SbomMarkMsiVariableFile>
     </PropertyGroup>
 
+    <ItemGroup>
+      <_SbomMarkMsiSelection Include="$([MSBuild]::Escape('assets=$(_SbomMarkMsiAssetsFile);tfm=$(SbomMarkMsiAssetsTargetFramework);rid=$(SbomMarkMsiAssetsRuntimeIdentifier)'))" Condition="'$(_SbomMarkMsiAssetsFile)' != ''" />
+    </ItemGroup>
+
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkMsiSettingsFile)"
+                           Selection="@(_SbomMarkMsiSelection)"
                            Formats="$(SbomMarkFormats)"
                            Supplier="$(SbomMarkSupplier)"
                            Author="$(SbomMarkAuthor)"
@@ -311,6 +344,8 @@
                            IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Conformance="$(SbomMarkConformance)"
+                           PackageFolders="$(SbomMarkMsiPackageFolders);$(NuGetPackageFolders);$(NuGetPackageRoot)"
+                           TrustAssetsPackageFolders="$(SbomMarkTrustAssetsPackageFolders)"
                            DecorationFile="$(_SbomMarkMsiDecorationFile)"
                            VariableFile="$(_SbomMarkMsiVariableFile)"
                            DecorationVariables="$(_SbomMarkMsiDecorationVariables)"
@@ -322,6 +357,7 @@
       <_SbomMarkMsiPayloadFile Include="@(_SbomMarkMsiDecorationFileItem)" />
       <_SbomMarkMsiPayloadFile Include="@(_SbomMarkMsiVariableFileItem)" />
       <_SbomMarkMsiPayloadFile Include="@(SbomMarkInputSbom)" />
+      <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiAssetsFile)" Condition="'$(_SbomMarkMsiAssetsFile)' != ''" />
       <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).cdx.json"
                                Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
       <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).spdx.json"
@@ -346,7 +382,10 @@
     They have no Pack, so the hook runs after Build and describes the output folder of the build: the files that the
     build wrote, attributed to the project, and the packages that packages.config lists (the packages-config detector).
     The hook is on when SbomMark is enabled, the project is not SDK-style and not a WiX project, and a packages.config
-    sits in the project folder (or SbomMarkPackagesConfig names files); SbomMarkPackagesConfigSbom=false turns it off.
+    sits in the project folder (or SbomMarkPackagesConfig names files), or the project uses PackageReference and its
+    assets file exists (decision D45: the restore graph is bound as for a package, the only target of the file, which is
+    `native,Version=v0.0` for a vcxproj; SbomMarkAssetsTargetFramework names another, SbomMarkProjectAssetsFile another
+    file, and SbomMarkProjectAssets=false turns it off). SbomMarkPackagesConfigSbom=false turns the hook off.
 
     SbomMarkPayloadDirectory (default OutDir) is the folder to describe. SbomMarkSubjectName (default TargetName, then
     ProjectName) and SbomMarkSubjectVersion (default Version, a missing one is SBM5013) name the subject, and the kind
@@ -357,7 +396,7 @@
   <Target Name="SbomMarkGeneratePackagesConfig"
           AfterTargets="Build"
           DependsOnTargets="_SbomMarkPackagesConfigPrepare"
-          Condition="'$(SbomMarkEnabled)' == 'true' and '$(GenerateSBOM)' != 'false' and '$(SbomMarkPackagesConfigSbom)' != 'false' and '$(UsingMicrosoftNETSdk)' != 'true' and '$(MSBuildProjectExtension)' != '.wixproj' and ('$(SbomMarkPackagesConfig)' != '' or Exists('$(MSBuildProjectDirectory)/packages.config'))"
+          Condition="'$(SbomMarkEnabled)' == 'true' and '$(GenerateSBOM)' != 'false' and '$(SbomMarkPackagesConfigSbom)' != 'false' and '$(UsingMicrosoftNETSdk)' != 'true' and '$(MSBuildProjectExtension)' != '.wixproj' and ('$(SbomMarkPackagesConfig)' != '' or Exists('$(MSBuildProjectDirectory)/packages.config') or '$(_SbomMarkPcAssetsFile)' != '')"
           Inputs="@(_SbomMarkPcInput)"
           Outputs="@(_SbomMarkPcOutput)">
     <SbomMarkTask ToolDllPath="$(_SbomMarkToolAssembly)"
@@ -365,6 +404,8 @@
                   SubjectName="$(_SbomMarkPcName)"
                   SubjectVersion="$(_SbomMarkPcVersion)"
                   SettingsFile="$(_SbomMarkPcSettingsFile)"
+                  AssetsFile="$(_SbomMarkPcAssetsFile)"
+                  TargetFrameworks="$(SbomMarkAssetsTargetFramework)"
                   PackagesConfig="@(_SbomMarkPcConfigItem->'%(FullPath)')"
                   PackagesDirectory="$(_SbomMarkPcPackagesDirectory)"
                   SidecarDirectory="$(_SbomMarkPcSidecarDirectory)"
@@ -439,7 +480,7 @@
     <!-- The packages.config files: the one of the project folder, or the files that SbomMarkPackagesConfig names -->
     <ItemGroup>
       <_SbomMarkPcConfigItem Include="$(SbomMarkPackagesConfig)" Condition="'$(SbomMarkPackagesConfig)' != ''" />
-      <_SbomMarkPcConfigItem Include="$(MSBuildProjectDirectory)/packages.config" Condition="'$(SbomMarkPackagesConfig)' == ''" />
+      <_SbomMarkPcConfigItem Include="$(MSBuildProjectDirectory)/packages.config" Condition="'$(SbomMarkPackagesConfig)' == '' and Exists('$(MSBuildProjectDirectory)/packages.config')" />
       <_SbomMarkPcDecorationFileItem Include="$(SbomMarkDecorationFile)" />
       <_SbomMarkPcVariableFileItem Include="$(SbomMarkVariableFile)" />
     </ItemGroup>
@@ -458,6 +499,7 @@
       <_SbomMarkPcSelection Include="$([MSBuild]::Escape('report-file=$(SbomMarkReportFile)'))" />
       <_SbomMarkPcSelection Include="$([MSBuild]::Escape('notices-file=$(SbomMarkNoticesFile)'))" />
       <_SbomMarkPcSelection Include="@(_SbomMarkPcConfigItem->'packages-config=%(FullPath)')" />
+      <_SbomMarkPcSelection Include="$([MSBuild]::Escape('assets=$(_SbomMarkPcAssetsFile);tfm=$(SbomMarkAssetsTargetFramework)'))" Condition="'$(_SbomMarkPcAssetsFile)' != ''" />
       <_SbomMarkPcSelection Include="@(_SbomMarkPcPayloadFile->'file=%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
 
@@ -509,6 +551,9 @@
                            IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Detectors="$(SbomMarkDetectors)"
+                           PackageFolders="$(NuGetPackageFolders);$(NuGetPackageRoot)"
+                           TrustAssetsPackageFolders="$(SbomMarkTrustAssetsPackageFolders)"
+                           PublishedProjects="$(SbomMarkPublishedProjects)"
                            AssemblyName="$(TargetName)"
                            Selection="@(_SbomMarkPcSelection)"
                            SubjectName="$(_SbomMarkPcName)"
@@ -536,6 +581,7 @@
     <ItemGroup>
       <_SbomMarkPcInput Include="@(_SbomMarkPcPayloadFile)" />
       <_SbomMarkPcInput Include="@(_SbomMarkPcConfigItem)" />
+      <_SbomMarkPcInput Include="$(_SbomMarkPcAssetsFile)" Condition="'$(_SbomMarkPcAssetsFile)' != ''" />
       <_SbomMarkPcInput Include="@(_SbomMarkPcDecorationFileItem)" />
       <_SbomMarkPcInput Include="@(_SbomMarkPcVariableFileItem)" />
       <_SbomMarkPcInput Include="@(SbomMarkInputSbom)" />

@@ -117,6 +117,9 @@ after final signing.
   through one graph stage that the package engine shares; SBM3028 is only for a named detector that cannot apply.
 - **D42** (**Accepted (orchestrator, owner-delegated)**, 2026-12-11, PR 14b): What PR 14b infers (linkage, development
   scope, extraction of `_manifest`, the repository boundary) where D35 and D36 leave it open.
+- **D45** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12, PR 15): The restore graph of a folder or an
+  installer (`--assets`), the hooks that pass it (WiX and vcxproj with `PackageReference`), and the information for a
+  single-file bundle.
 
 ## Decisions
 
@@ -1289,7 +1292,7 @@ after final signing.
   now. Deferred (D31 allows it later).
 - **Consequences**: The refactor was proved by the unchanged tests and golden documents of the package and folder
   engines before any new behavior was added. Plugins now run for folders and installers. `--assets` stays refused with a
-  folder until PR 15.
+  folder until PR 15 (lifted by D45).
 
 ### D42. What PR 14b infers, and the rules that D35 and D36 leave open
 
@@ -1412,8 +1415,9 @@ after final signing.
      file as comment lines, rewritten only on a change, so that a deleted file or an older `packages.config`
      regenerates. The content of the packages folder is not an input; a changed package set shows in `packages.config`.
   5. **Evidence and options.** The decoration, variable, input SBOM, supplier, timestamp, report and conformance
-     properties are those of the other hooks. The package-only options (`--assets`, `--package-folder`,
-     `--published-project`, `--expected-*`, `--embed*`) are not passed. `SbomMarkPackagesDirectory` is passed as
+     properties are those of the other hooks. The package-only options (`--expected-*`, `--embed*`) are not passed; the
+     restore graph options (`--assets`, `--package-folder`, `--published-project`) are passed since PR 15 (D45).
+     `SbomMarkPackagesDirectory` is passed as
      `--packages-dir`; without it the tool finds the folder itself and does not use `SolutionDir`.
   6. **`PayloadFolder` of the task.** `SbomMarkTask.PayloadFolder` is the payload of an installer only with the new
      `InstallerPayload`; without it the folder is the output of a project and `--msi-payload` is not passed. The WiX
@@ -1430,6 +1434,65 @@ after final signing.
   of `OutDir`, `IntDir`, `TargetName`, `ConfigurationType`, `VCToolsVersion` and `PlatformToolset` in a real C++ build,
   the import order of the NuGet-installed props and targets, and a build image without .NET 10 stay unverified until the
   pilot (see the verification document).
+
+### D45. What PR 15 decides: the restore graph of a folder or an installer
+
+- **Status**: **Accepted (orchestrator, owner-delegated)** (2026-12-12). Implemented by PR 15; it completes Phase 8.
+- **Problem**: D33 makes every evidence option work with every subject, but a folder or an installer (a publish folder
+  harvested by WiX, the output of a vcxproj with `PackageReference`) could not take the restore graph: `--assets` was
+  refused and the `project-assets` detector was ignored (SBM3028). A deps file records no license, supplier or scope,
+  a single-file publish has no deps file on disk at all, and a native project has neither.
+- **Decision**:
+  1. **Detector.** `--assets` and `SbomGenerationOptions.Assets` apply to a folder and an installer. The standard
+     `project-assets` detector runs for them when an assets file is named, and `embedded-sbom` runs with it for the
+     packages that it finds. `project-assets` named without an assets file for a folder is SBM3028 ("no assets file was
+     named"); for a package it stays SBM3001. `--package-folder`, `--published-project` and
+     `--trust-assets-package-folders` apply to a folder too, because they feed the same graph; `--embed*` and
+     `--expected-*` stay package-only.
+  2. **No target framework needed.** A folder has no nuspec whose groups name the frameworks, so a binding without
+     `tfm=` stands for the only target of the file that has the runtime identifier of the binding (without one: the
+     targets without a runtime identifier). No target or several is the error SBM3002. A package keeps the strict rule.
+  3. **Classification.** The graph goes through the same classification as for a package (D6). The packages that the
+     deps files of the folder list as direct dependencies of the application are the declared dependencies, so they are
+     runtime; a package that the project references and no payload file or deps file shows is build-only, left out by
+     `--build-dependencies exclude` (SBM3013). When the folder has no deps file (a single-file bundle, the output of a
+     native project), the graph is the only statement of what ships, so a direct package that is not a development
+     dependency ships by declaration, as an entry of a `packages.config` does (D35), and its dependencies with it.
+     A component of the graph replaces the component of the deps file with the same package URL; the edges are kept
+     once.
+  4. **Native assets.** The target `native,Version=v0.0` of a native restore is the framework `native` (D39); the
+     linkage inference of D36 applies to the packages of such a graph by their content, which the assets file lists.
+  5. **MSBuild.** WiX: `SbomMarkMsiAssetsFile` (the assets file of the project that the payload was published from, a
+     path relative to the WiX project), `SbomMarkMsiAssetsTargetFramework`, `SbomMarkMsiAssetsRuntimeIdentifier` and
+     `SbomMarkMsiPackageFolders`; the assets file is an input of the incremental build and the selection is written to
+     the settings file. SbomMark does not find the assets file of a harvested project by itself: a project reference of
+     a WiX project says nothing reliable about where another project restored to. Projects that are not SDK-style: the
+     hook of D44 also runs for a project without a `packages.config` whose `ProjectAssetsFile` exists
+     (`PackageReference`), and passes that file (`SbomMarkProjectAssets=false` turns it off, `SbomMarkProjectAssetsFile`
+     names another file, `SbomMarkAssetsTargetFramework` names the target when the file has several). The task
+     parameters `AssetsFile`, `TargetFrameworks` and `RuntimeIdentifier` now apply to every input. The optional
+     discovery of a project and its assets file by `--project` is not built: the property names the file, and a path
+     guessed from a project file is a stale graph waiting to happen.
+  6. **Single-file bundles.** `dotnet publish -p:PublishSingleFile=true` leaves only the host executable (and its
+     symbols): the deps file is embedded in the bundle. A folder engine that reads `*.deps.json` therefore loses the
+     dependencies. The host carries a 32-byte signature preceded by the offset of the bundle header, which is 0 for a
+     host that was never bundled; an executable of the folder (`.exe`, or no extension) that has it with a non-zero
+     offset is a bundle. A bundle without an assets file is reported as the information SBM3043, which names the
+     executable and the remedy (the `project.assets.json` of the project). The embedded deps file is not read.
+- **Alternatives considered**: Reading the deps file out of the bundle (rejected for now: the format has several
+  versions and compression, and the assets file is the better evidence, with licenses; it can follow); treating every
+  graph package as shipping when no deps file exists (rejected: analyzers and build tools would become runtime
+  dependencies; the direct, non-development rule is the one of `packages.config`); requiring `tfm=` for a folder
+  (rejected: the file of a project has one target in the common case, and a WiX property that needs the framework
+  too is easy to get wrong); a new detector for single-file bundles (rejected: the evidence is the assets file).
+- **Consequences**: A stale assets file gives a wrong graph for a folder exactly as for a package (D20: the graph comes
+  from explicitly named inputs); the
+  SBOM says which detector found each component. The pilot of a real vcxproj with `PackageReference` and of a real
+  WiX installer with the property is still to do: the package tests use a stub with the shape of a native project (the
+  properties of the generated `nuget.g.props`) and a WiX project that harvests a prebuilt folder, and the behavior of
+  `ProjectAssetsFile` in a real C++ build and the name of the native target are assumptions until then (see the
+  verification documents). Multi-targeting applications need `tfm=` (or the property), because the assets file has
+  several targets.
 
 ## Review Disposition
 

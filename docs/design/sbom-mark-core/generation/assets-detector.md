@@ -26,7 +26,10 @@ detectors that found it), the names of the own assemblies and the first assets f
 - *Postconditions*: the graph holds the union over the bindings; each node has the detector `project-assets`.
 
 For each binding that has target frameworks, the file is read with `AssetsFile.Read` (SBM3001 when it is missing or
-not supported). The package folders that may be read are chosen with `PackageFolderTrust` (SBM3021). For each target
+not supported). For a folder or an installer (`DetectionState.InferTargetFramework`, decision D45) a binding without a
+target framework is read too, and stands for the only target of the file that has the runtime identifier of the
+binding (`AssetsFile.SingleFramework`; SBM3002 when there is none or several). The package folders that may be read
+are chosen with `PackageFolderTrust` (SBM3021). For each target
 framework, `FindTarget` finds the target (SBM3002 when the file has none), and each entry of the target except the
 subject itself becomes or updates a node: its key is the lowercase id and the normalized version, its frameworks and
 assembly names accumulate, its children are the dependencies that the same target holds, and its package metadata is

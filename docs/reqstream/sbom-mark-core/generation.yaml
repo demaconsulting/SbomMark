@@ -313,6 +313,26 @@ sections:
               - PackagesConfigDetector_VersionedLayout_SameGraphAsVersionless
               - PackagesConfigDetector_FolderAndInstallerSubjects_ListThePackages
 
+          - id: SbomMarkCore-Generation-FolderRestoreGraph
+            title: >-
+              The Generation subsystem shall describe a folder or an installer from the restore graph of a named assets
+              file in addition to its deps files: the packages of the graph with their licenses, scopes and
+              dependencies in place of the deps-file components of the same package URL, the packages that ship by
+              declaration when the folder has no deps file, a binding that needs no target framework when the file has
+              one, and the information that a single-file bundle without an assets file lists no dependencies.
+            justification: |
+              A deps file records no license or scope, and a single-file publish or the output of a native project has
+              none; the assets file of the project is the evidence of what the folder was built with (decisions D33 and
+              D45).
+            children:
+              - SbomMarkCore-AssetsDetector-Folder
+              - SbomMarkCore-FolderEngine-RestoreGraph
+              - SbomMarkCore-FolderEngine-SingleFile
+            tests:
+              - FolderAssets_Generate_PublishFolderWithAssets_AddsRestoreGraph
+              - FolderAssets_Generate_SingleFilePublish_InformsAndListsPackagesWithAssets
+              - FolderAssets_Generate_NativeProjectWithPackageReference_ListsNativePackages
+
           - id: SbomMarkCore-Generation-InputSbom
             title: >-
               The Generation subsystem shall merge the SBOMs that the caller names, with the role of their root, for a

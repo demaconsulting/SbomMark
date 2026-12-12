@@ -7,7 +7,9 @@ whole generations. The golden files of the release before detectors are the proo
 contract changed nothing: `SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms` generates the tool-shaped fixture,
 asserts that every dependency records `project-assets`, removes that one property and compares both formats with the
 unchanged golden files. The Generation subsystem tests, which were written for the engine, keep proving the restore
-graph, the project references and the diagnostics.
+graph, the project references and the diagnostics. The restore graph of a folder (decision D45) is verified in
+`Generation/FolderAssetsTests.cs` with synthetic fixtures: a framework-dependent publish folder with its assets file, a
+single-file publish shape, and the output of a native project with the target `native,Version=v0.0`.
 
 #### Test Environment
 
@@ -20,6 +22,8 @@ N/A - standard test environment. The fixtures are created in a temporary folder.
   golden files), in both formats.
 - Every component that the detector found records `project-assets`, in a CycloneDX property and in an SPDX comment line.
 - The graph is the union over the bindings.
+- A binding without a target framework gives the only target of a folder's assets file, and the error SBM3002 when
+  there is none or several; the packages of a native target are components with the linkage of their content.
 
 #### Test Scenarios
 
@@ -34,3 +38,19 @@ value and the SPDX file has the line `sbommark:detector=project-assets`. This sc
 **GenerationSubsystem_DetectorSelection_ExplicitStandardDetector_SameBytesAsDefault**: The graph is the union over two
 bindings, and naming the detector gives the bytes of the default. These scenarios are tested by the two tests of the
 same names.
+
+**FolderAssets_Generate_PublishFolderWithAssets_AddsRestoreGraph**: A publish folder whose deps file lists the packages
+gets their licenses and the detector `project-assets` from the restore graph, without a component listed twice, and the
+dependencies of a project reference. This scenario is tested by the test of the same name.
+
+**FolderAssets_Generate_BindingWithoutFramework_NeedsOneTarget**: A binding without a framework takes the only target,
+the only target of a runtime identifier, and is SBM3002 for a file with several. This scenario is tested by the test of
+the same name.
+
+**FolderAssets_Generate_NativeProjectWithPackageReference_ListsNativePackages**: The output of a native build, with an
+assets file whose only target is `native,Version=v0.0` (bound by `native`, by the long name and by none): the packages
+are runtime dependencies with `static` and `embedded-source` linkage, a development dependency is build-time and can be
+left out. This scenario is tested by the test of the same name, in the three forms.
+
+**FolderAssets_Generate_MissingAssetsFile_ErrorSbm3001**: A file that does not exist is an error. This scenario is
+tested by the test of the same name.

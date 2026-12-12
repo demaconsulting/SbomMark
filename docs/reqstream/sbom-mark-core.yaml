@@ -752,6 +752,21 @@ sections:
         tests:
           - SbomMarkCore_Verify_TamperedFile_ReportsHashMismatch
 
+      - id: SbomMarkCore-System-FolderRestoreGraph
+        title: >-
+          The library shall add the restore graph of a named assets file to the SBOM of a folder or an installer: the
+          licenses and dependencies of the packages that the deps files list, the packages of a single-file publish or
+          of a native project that has no deps file, and the information that a single-file bundle without the file
+          lists no dependencies.
+        tags: [system]
+        justification: |
+          A published folder is described from the project that it was built from, so the installer of a .NET
+          application and the output of a native project get a full dependency tree (decisions D33 and D45).
+        children:
+          - SbomMarkCore-Generation-FolderRestoreGraph
+        tests:
+          - SbomMarkCore_Generate_FolderWithAssets_RestoreGraphAndSingleFileInformation
+
       - id: SbomMarkCore-System-VendoredCodeAndToolchains
         title: >-
           The library shall describe a library with vendored code and a declared toolchain without typed data: the

@@ -168,6 +168,75 @@ public class MsiTests
     }
 
     /// <summary>
+    ///     Proves that <c>SbomMarkMsiAssetsFile</c> adds the restore graph of the project that the payload was published
+    ///     from (decision D45): the package of the assets file is found by the <c>project-assets</c> detector too, with its
+    ///     direct dependency, and changing the file regenerates the SBOMs.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildWixProject_AssetsFile_AddsRestoreGraph()
+    {
+        // Arrange: the assets file of the application whose publish folder the installer harvests, with one more package
+        // than the deps file of the payload lists
+        SkipUnlessWindows();
+        using var workspace = PackageTestHarness.Prepare("Wix");
+        var assets = workspace.PathOf("app/project.assets.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(assets)!);
+        File.WriteAllText(
+            assets,
+            """
+            {
+              "version": 3,
+              "targets": {
+                "net10.0": {
+                  "Sample.Lib/2.0.0": { "type": "package", "runtime": { "lib/net10.0/Sample.Lib.dll": {} } },
+                  "Contoso.Extra/1.0.0": { "type": "package" }
+                }
+              },
+              "libraries": {
+                "Sample.Lib/2.0.0": { "type": "package", "sha512": "AAAA", "path": "sample.lib/2.0.0", "files": [ "lib/net10.0/Sample.Lib.dll" ] },
+                "Contoso.Extra/1.0.0": { "type": "package", "sha512": "BBBB", "path": "contoso.extra/1.0.0", "files": [ "readme.txt" ] }
+              },
+              "projectFileDependencyGroups": { "net10.0": [ "Sample.Lib >= 2.0.0", "Contoso.Extra >= 1.0.0" ] },
+              "packageFolders": {},
+              "project": {
+                "version": "1.0.0",
+                "restore": { "projectName": "SampleApp" },
+                "frameworks": { "net10.0": { "dependencies": { "Sample.Lib": { "target": "Package", "version": "[2.0.0, )" }, "Contoso.Extra": { "target": "Package", "version": "[1.0.0, )" } } } }
+              }
+            }
+            """);
+
+        // Act: without the property the extra package is unknown; with it, it is a component of the sidecar
+        Build(workspace, FixedTimestamp).Succeeded();
+        var cyclonedxPath = workspace.PathOf("bin/Release/SampleInstaller.cdx.json");
+        using (var without = JsonDocument.Parse(File.ReadAllBytes(cyclonedxPath)))
+        {
+            Assert.Null(SbomJson.Find(without, "Contoso.Extra"));
+        }
+
+        var result = Build(workspace, FixedTimestamp, "-p:SbomMarkMsiAssetsFile=app/project.assets.json", "-v:n").Succeeded();
+
+        // Assert
+        Assert.DoesNotContain("Skipping target \"SbomMarkGenerateMsi\"", result.Output, StringComparison.Ordinal);
+        using var with = JsonDocument.Parse(File.ReadAllBytes(cyclonedxPath));
+        Assert.NotNull(SbomJson.Find(with, "Contoso.Extra"));
+        var lib = SbomJson.Find(with, "Sample.Lib");
+        Assert.NotNull(lib);
+        Assert.Contains("project-assets", Property(lib.Value, "sbommark:detector") ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Reads a property of a CycloneDX component.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="name">The property name.</param>
+    /// <returns>The value, or null when the component has no such property.</returns>
+    private static string? Property(JsonElement component, string name) =>
+        component.TryGetProperty("properties", out var properties)
+            ? properties.EnumerateArray().Where(p => SbomJson.Text(p, "name") == name).Select(p => SbomJson.Text(p, "value")).FirstOrDefault()
+            : null;
+
+    /// <summary>
     ///     Skips the calling test unless the operating system is Windows, the only one that can make an administrative
     ///     image.
     /// </summary>

@@ -127,6 +127,40 @@ public class GenerateCommandMsiTests
         Assert.True(File.Exists(Path.Join(output, "Setup.spdx.json")));
     }
     /// <summary>
+    ///     Test that the restore graph of an assets file is read for an installer as for a folder: the fallback folder is
+    ///     described and the packages of the graph join its components (decision D45).
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_MsiWithAssets_AddsRestoreGraph()
+    {
+        // Arrange: a file that is not an installer, so that the fallback folder describes it on any operating system
+        using var folder = new TestFolder();
+        var publish = GenerateCommandFolderTests.PublishFolder(folder);
+        var msi = folder.Combine("Setup.msi");
+        File.WriteAllText(msi, "this is not a Windows Installer package");
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            "generate", "--msi", msi, "--fallback-folder", publish, "--subject-name", "MyApp", "--subject-version", "1.2.3",
+            "--supplier", "Fixture Corp", "--timestamp", GenerationFixture.Timestamp, "--output", output,
+            "--assets", fixture.Assets, "--package-folder", fixture.PackagesFolder);
+
+        // Assert: the packages of the deps file and of the graph are listed, and the evidence is still labeled a fallback
+        Assert.Equal(0, exitCode);
+        Assert.Contains("SBM3022", log);
+        Assert.DoesNotContain("SBM3028", log);
+        var cyclonedx = SbomDocument.Load(Path.Join(output, "Setup.cdx.json"));
+        Assert.Contains(cyclonedx.Components, c => c.Name == "Some.Package");
+        Assert.Equal("MIT", Assert.Single(cyclonedx.Components, c => c.Name == "Fixture.Dep").License);
+        Assert.Contains(cyclonedx.Components, c => c.Name == "Fixture.Transitive");
+    }
+
+    /// <summary>
     ///     Test that an installer that cannot be extracted, without a fallback folder, is an error that writes nothing.
     /// </summary>
     [Fact]

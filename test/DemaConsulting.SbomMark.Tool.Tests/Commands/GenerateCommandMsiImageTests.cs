@@ -91,6 +91,54 @@ public class GenerateCommandMsiImageTests
     }
 
     /// <summary>
+    ///     Test that an installer that is described from its administrative image takes the restore graph of the project that
+    ///     it packages (decision D45): the installer holds no deps file, so the direct package of the assets file is the
+    ///     runtime dependency, with the license of its package folder.
+    /// </summary>
+    [Fact]
+    public async Task GenerateCommand_Run_MsiAdministrativeImageWithAssets_ListsRestoreGraph()
+    {
+        // Arrange: the installer can be made, and run, only on Windows
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("An administrative install needs Windows.");
+        }
+
+        using var folder = new TestFolder();
+        var msi = WriteInstaller(folder);
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act: an attempt that collides with another installation of the machine is repeated, as above
+        var exitCode = 0;
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            try
+            {
+                exitCode = CommandRunner.Run(
+                    GenerateCommand.Run,
+                    folder,
+                    out _,
+                    "generate", "--msi", msi, "--subject-name", "MyApp", "--subject-version", "1.2.3", "--supplier", "Fixture Corp",
+                    "--timestamp", GenerationFixture.Timestamp, "--output", output,
+                    "--assets", fixture.Assets, "--package-folder", fixture.PackagesFolder);
+                break;
+            }
+            catch (IOException) when (attempt < 5)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            }
+        }
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        var cyclonedx = SbomDocument.Load(Path.Join(output, "Setup.cdx.json"));
+        var dep = Assert.Single(cyclonedx.Components, c => c.Name == "Fixture.Dep");
+        Assert.Equal("MIT", dep.License);
+        Assert.Contains(cyclonedx.Components, c => c.Name == "Fixture.Transitive");
+    }
+
+    /// <summary>
     ///     Writes an uncompressed installer with one file into the test folder: the installer and the folder with its
     ///     source file.
     /// </summary>

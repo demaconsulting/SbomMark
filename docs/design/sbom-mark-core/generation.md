@@ -100,7 +100,7 @@ complete catalog.
   out, counted), SBM3033 (reader information, or data of such an SBOM that is not merged), SBM3018 (package folders
   read with reduced file-access guarantees because their file system is not classified as local), SBM3038 (the
   groups of a nuspec were combined), SBM3039 (linkage was inferred), SBM3040 (the packages folder that was read) and
-  SBM3042 (an input SBOM was merged).
+  SBM3042 (an input SBOM was merged) and SBM3043 (a single-file bundle without an assets file).
 
 **Model consumption**: The subsystem produces the internal model described in *Model Design*.
 
@@ -124,7 +124,9 @@ attribution stay in the engine and work on the combined model.
 - The standard detector is `project-assets` (`AssetsDetector`): the restore graph of the bound assets files, with the
   package metadata of the trusted package folders and the project references of the packaged project (decisions D20 and
   D28). It fills the dependency graph that the engine classifies. Its output is that of the release before detectors
-  existed, plus the property `sbommark:detector` on each component that it found.
+  existed, plus the property `sbommark:detector` on each component that it found. It also runs for a folder or an
+  installer when an assets file is named (decision D45): the restore graph adds the licenses, suppliers and scopes to
+  the packages of the deps files, and is the only description of a single-file publish or of a native project.
 - The standard detector `nuspec` (`NuspecDetector`, decision D34) is the fallback when there is no assets file, which
   is the case for a package that was packed by hand: the dependencies that the nuspec of the package declares become
   direct runtime dependencies at the lowest version that the trusted package folders hold and the range allows, so that
@@ -157,7 +159,8 @@ attribution stay in the engine and work on the combined model.
 - A plugin is an `ISbomDetector` that a library user passes in `SbomGenerationOptions.DetectorPlugins`. It returns
   components identified by package URL and the edges between them; `PluginDetector` runs it and hands the result to
   `DetectorCombiner`, which adds it to the model after the relationships of the restore graph are built.
-- **Selection**: no names run the standard detectors whose evidence exists (the restore graph with an assets file, the
+- **Selection**: no names run the standard detectors whose evidence exists (the restore graph with an assets file, for a
+  folder too, the
   `packages-config` detector with a named file, else for a package the `nuspec` detector, `embedded-sbom`, and
   `input-sbom` when SBOMs are named; the skipped restore graph is the information SBM3034) and every plugin;
   `SbomGenerationOptions.Detectors` (tool
@@ -509,7 +512,8 @@ The subsystem has nineteen units. Each has its own design document, which this s
   internal detector contract (`IDetector`, `DetectionState`) and the adapter of public plugins (`PluginDetector`). It
   reports SBM3024, SBM3025, SBM3026 and SBM3028.
 - **AssetsDetector** (see *AssetsDetector Design*): the standard detector `project-assets`: the restore graph and the
-  project references of steps 3 and 4, with the provenance of its nodes.
+  project references of steps 3 and 4, with the provenance of its nodes; for a folder or an installer too (decision
+  D45), with a binding that needs no target framework.
 - **NuspecDetector** (see *NuspecDetector Design*): the standard detector `nuspec`: the dependencies that the nuspec of
   the package declares, for a package without an assets file. It reports SBM3003 and SBM3035.
 - **PackagesConfigDetector** (see *PackagesConfigDetector Design*): the standard detector `packages-config`: the

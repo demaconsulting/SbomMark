@@ -86,7 +86,11 @@ The evidence of an installer SBOM (decision D30) is the point of the hook:
   `{msi}.spdx.json`, and are rewritten when the MSI, the settings or the tool change.
 - **Runtime packs and every other dependency** come from the `*.deps.json` files that the installer installs, as in a
   publish folder: a self-contained application records its `runtimepack` library, which becomes a component with the
-  files that it contributes.
+  files that it contributes. With `SbomMarkMsiAssetsFile` (PR 15, decision D45) the restore graph of the published
+  project adds the licenses, suppliers, scopes and dependencies of its packages to both SBOMs of the installer; the
+  hook passes it as `--assets` (the task parameters `AssetsFile`, `TargetFrameworks` and `RuntimeIdentifier`). The
+  assets file of a harvested project is not found automatically: a project reference of a WiX project says nothing
+  reliable about where the other project restored to.
 - **SBOMs in the product** (`SbomMarkMsiInstallSboms`) are generated before binding, because a file cannot hold its own
   hash or that of the installer that contains it. They describe the payload files that the installer is built to
   install, and say so in their creation context (SBM3023); the SBOMs next to the MSI also list them as installed
@@ -124,15 +128,21 @@ Build (Microsoft.Cpp.targets: ... Link)
 
 - **When it runs**: `SbomMarkEnabled` is `true`, `GenerateSBOM` is not `false`, `SbomMarkPackagesConfigSbom` is not
   `false`, the project is not SDK-style (`UsingMicrosoftNETSdk` is not `true`), it is not a `.wixproj`, and a
-  `packages.config` exists in the project folder or `SbomMarkPackagesConfig` names files. The extension is an explicit
-  install, so a second opt-in switch would be noise; the SDK-style projects keep the pack hook.
+  `packages.config` exists in the project folder or `SbomMarkPackagesConfig` names files, or (PR 15, decision D45) the
+  project uses `PackageReference`: it has no `packages.config` evidence (no file in the project folder, no
+  `SbomMarkPackagesConfig`) and its `ProjectAssetsFile` exists at evaluation (a restore ran). The extension is an
+  explicit install, so a second opt-in switch would be noise; the SDK-style projects keep the pack hook.
 - **Subject**: the payload is `SbomMarkPayloadDirectory` (default `OutDir`), described as it is. The name is
   `SbomMarkSubjectName` (default `TargetName`, then `ProjectName`), the version `SbomMarkSubjectVersion` (default
   `Version`; none is SBM5013) and the kind follows `ConfigurationType` (`Application` is `application`,
   `DynamicLibrary` and `StaticLibrary` are `library`; `SbomMarkSubjectKind` wins). The subject name is identity only:
   `TargetName`, the stem of the real output, is the only assembly name that is passed, so the binary of the project is
   attributed to the subject and is not SBM3016.
-- **Evidence**: the packages of `packages.config` (the `packages-config` detector with its linkage inference),
+- **Evidence**: the packages of `packages.config` (the `packages-config` detector with its linkage inference), the
+  restore graph of the assets file of a `PackageReference` project (the `project-assets` detector with the only target
+  of the file, which is `native,Version=v0.0` for a vcxproj; `SbomMarkAssetsTargetFramework` names another; the file is
+  an input of the incremental build and its path is part of the selection lines; `NuGetPackageFolders` and
+  `NuGetPackageRoot` are passed as the package folders),
   decoration, variable and input SBOM files as for the other hooks. `SbomMarkPackagesDirectory` is passed as
   `--packages-dir`; without it the tool finds the folder itself and does not depend on `SolutionDir`, which is empty
   when a project is built alone.
@@ -330,6 +340,16 @@ The installer properties (PR 10, see *WiX Installer Hook*):
   `SbomMarkManufacturerUrl`, `SbomMarkTimestamp`, `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity`,
   `SbomMarkIncludeBuildDependencies`, `SbomMarkConcludeFromDeclared`, `SbomMarkConformance` and the decoration
   properties apply to installers as they do to packages.
+- `SbomMarkMsiAssetsFile` (PR 15, decision D45): none; the `project.assets.json` of the project that the payload was
+  published from (relative to the WiX project), whose restore graph is added to the SBOMs next to the MSI and in the
+  installer. `SbomMarkMsiAssetsTargetFramework` and `SbomMarkMsiAssetsRuntimeIdentifier`: none; needed only when the
+  file has several targets. `SbomMarkMsiPackageFolders`: none; package folders to read in addition to those of NuGet.
+  `SbomMarkTrustAssetsPackageFolders` applies as for packages. The file is an input of the incremental build.
+
+The restore graph of a project that is not SDK-style (PR 15, decision D45): `SbomMarkProjectAssets`: on; `false` turns
+the automatic use of `ProjectAssetsFile` off. `SbomMarkProjectAssetsFile`: none; another file.
+`SbomMarkAssetsTargetFramework`: none; the target of the file when it has several (the native target of a vcxproj is the
+only one, and is found).
 
 **Migration** from `Microsoft.Sbom.Targets`: swap the `PackageReference` to `DemaConsulting.SbomMark.MSBuild`, marked
 as a development dependency. The legacy property lines may stay; the build log names the dead ones. The user guide

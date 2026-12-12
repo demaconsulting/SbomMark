@@ -119,6 +119,7 @@ internal static class DiagnosticCatalog
             ["SBM3040"] = (SbomSeverity.Info, "The folder of the packages of a packages.config file that was read"),
             ["SBM3041"] = (SbomSeverity.Error, "An input SBOM or its role is not valid, or the file could not be read"),
             ["SBM3042"] = (SbomSeverity.Info, "An input SBOM was merged: its root, its role and the components that it added"),
+            ["SBM3043"] = (SbomSeverity.Info, "A single-file bundle holds its dependency manifest inside the executable, which is not read; name the project.assets.json of the project to list its dependencies"),
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
             ["SBM4002"] = (SbomSeverity.Error, "The decoration schema version is not supported"),

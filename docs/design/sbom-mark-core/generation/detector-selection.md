@@ -44,18 +44,19 @@ that throws or changes on the second access can neither change the provenance na
   order of `DetectorPlugins`.
 
 With no names (empty entries are ignored), the standard detectors whose evidence exists and every plugin run (decisions
-D34 and D35): `project-assets` when an assets file is bound (a package only), `packages-config` when a `packages.config`
-file is named (any subject), `nuspec` when no assets file is bound (a package only; the information SBM3034 says that
-the restore graph was skipped), and `embedded-sbom` (for a folder only together with `packages-config`, because a folder
-has no other detector that finds packages), and `input-sbom` when SBOMs are named in `InputSboms` (any subject). With
-names, only the named detectors run; names are compared ignoring letter case and repeats count once. A name that no
-detector has gives SBM3024 and names the standard detectors. A named standard detector that cannot apply is ignored with
-SBM3028 (decision D41): `project-assets` and `nuspec` for a folder, `packages-config` without a file, `embedded-sbom`
-for a folder without `packages-config`, and `input-sbom` when no SBOM is named. A list that leaves `input-sbom` out
-while SBOMs are named is also SBM3028, because a named file must not vanish silently (decision D43); the restore graph
-of a package without an assets file is not one of them and stays the error SBM3001 of the engine. A plugin is refused
-with SBM3024 when it is null, when its name is not valid (see `IsValidName`), or when its name is used twice or is the
-name of a standard detector; a plugin whose `Name` throws is SBM3026. A refused plugin is not run.
+D34 and D35): `project-assets` when an assets file is bound (a package, a folder or an installer, decision D45),
+`packages-config` when a `packages.config` file is named (any subject), `nuspec` when no assets file is bound (a package
+only; the information SBM3034 says that the restore graph was skipped), and `embedded-sbom` (for a folder only together
+with `packages-config` or `project-assets`, because a folder has no other detector that finds packages), and
+`input-sbom` when SBOMs are named in `InputSboms` (any subject). With names, only the named detectors run; names are
+compared ignoring letter case and repeats count once. A name that no detector has gives SBM3024 and names the standard
+detectors. A named standard detector that cannot apply is ignored with SBM3028 (decision D41): `nuspec` for a folder,
+`project-assets` for a folder without an assets file, `packages-config` without a file, `embedded-sbom` for a folder
+without `packages-config` or `project-assets`, and `input-sbom` when no SBOM is named. A list that leaves `input-sbom`
+out while SBOMs are named is also SBM3028, because a named file must not vanish silently (decision D43); the restore
+graph of a package without an assets file is not one of them and stays the error SBM3001 of the engine. A plugin is
+refused with SBM3024 when it is null, when its name is not valid (see `IsValidName`), or when its name is used twice or
+is the name of a standard detector; a plugin whose `Name` throws is SBM3026. A refused plugin is not run.
 
 **IsValidName**: True when a name starts with a letter or digit and holds only letters, digits, `.`, `_` and `-`. The
 restriction keeps the provenance value (comma-separated names) unambiguous.

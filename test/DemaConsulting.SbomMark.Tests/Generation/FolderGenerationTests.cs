@@ -26,6 +26,63 @@ namespace DemaConsulting.SbomMark.Tests.Generation;
 public class FolderGenerationTests
 {
     /// <summary>
+    ///     Proves that the restore graph of an assets file adds the licenses of its packages to the SBOM of a publish
+    ///     folder, written in both formats, and that a single-file publish gets the information SBM3043 without the file
+    ///     and its packages with it.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_FolderWithAssets_RestoreGraphAndSingleFileInformation()
+    {
+        // Arrange: a publish folder whose deps file lists a package, a single-file publish of another application, and
+        // the assets file and package folder of the project
+        using var fixture = new FolderFixture();
+        using var packages = new PackageFixture();
+        packages.AddCachedPackage(
+            "Newtonsoft.Json",
+            "13.0.3",
+            "<authors>Json Authors</authors><license type=\"expression\">MIT</license>",
+            new Dictionary<string, byte[]> { ["lib/net6.0/Newtonsoft.Json.dll"] = PackageFixture.Binary("json") });
+        var assets = packages.Assets("MyApp", "net10.0")
+            .Package("Newtonsoft.Json", "13.0.3", ["lib/net6.0/Newtonsoft.Json.dll"], direct: true)
+            .Write();
+        var bundle = Path.Join(packages.Root, "bundle");
+        Directory.CreateDirectory(bundle);
+        File.WriteAllBytes(Path.Join(bundle, "MyApp.exe"), SingleFileBundleTests.Host(4096));
+
+        SbomGenerationOptions Options(string folder, params SbomAssetsBinding[] bindings) => new()
+        {
+            PayloadDirectory = folder,
+            SubjectName = "MyApp",
+            SubjectVersion = "1.2.3",
+            Supplier = "Fixture Corp",
+            Timestamp = FolderFixture.Timestamp,
+            Assets = bindings,
+            PackageFolders = [packages.Packages],
+        };
+
+        // Act
+        var publish = SbomGenerator.Generate(Options(fixture.Folder, new SbomAssetsBinding { Path = assets }));
+        var without = SbomGenerator.Generate(Options(bundle));
+        var with = SbomGenerator.Generate(Options(bundle, new SbomAssetsBinding { Path = assets }));
+
+        // Assert: the license comes from the restore graph and survives both formats
+        Assert.Equal("MIT", publish.Document.Components.Single(c => c.Name == "Newtonsoft.Json").License);
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            using var stream = new MemoryStream();
+            publish.Document.Save(stream, format);
+            stream.Position = 0;
+            Assert.Equal("MIT", SbomDocument.Load(stream).Components.Single(c => c.Name == "Newtonsoft.Json").License);
+        }
+
+        // Assert: the single-file publish is reported without the file, and lists the package with it
+        Assert.Contains(without.Diagnostics, d => d.Code == "SBM3043" && d.Severity == SbomSeverity.Info);
+        Assert.DoesNotContain(without.Document.Components, c => c.Name == "Newtonsoft.Json");
+        Assert.DoesNotContain(with.Diagnostics, d => d.Code == "SBM3043");
+        Assert.Contains(with.Document.Components, c => c.Name == "Newtonsoft.Json");
+    }
+
+    /// <summary>
     ///     Proves that the SBOM of a publish folder lists the packages of its deps file with their versions, and the
     ///     files of the folder.
     /// </summary>

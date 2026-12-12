@@ -35,7 +35,9 @@ sandbox: custom actions of the administrative sequence of an MSI run with your r
 that you built or trust. `--subject-name` and
 `--subject-version` name the subject; the output files are named after the installer, `<installer>.cdx.json` and
 `.spdx.json`, and the file paths are those of the image. The deps files in the image give the components, the runtime
-packs of a self-contained application among them.
+packs of a self-contained application among them. `--assets <file>` adds the restore graph of the project that the
+installer packages (its `obj/project.assets.json`), as it does for a folder, and the MSBuild property
+`SbomMarkMsiAssetsFile` passes it from a WiX project.
 
 Only Windows can make the image. When it cannot, `--fallback-folder <dir>` names the payload folder that the installer
 was built from, and the tool describes it instead; the SBOM then says that its hashes are fallback evidence (`SBM3022`).

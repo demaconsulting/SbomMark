@@ -98,6 +98,8 @@ leave `--assets` out (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-pack
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
 - `--published-project <id>` (repeatable) names projects that are published as packages in the same release
+- `--assets <file>` also works with `--folder` and `--msi` (see
+  [The Restore Graph of a Folder or an Installer](#the-restore-graph-of-a-folder-or-an-installer))
 - `--detector <name>` (repeatable) chooses the detectors that find the dependencies of the package (see *Detectors*
   below); the default runs the standard detectors whose evidence exists: `project-assets` with `--assets`,
   `packages-config` with `--packages-config`, else `nuspec`, and `embedded-sbom`
@@ -358,8 +360,45 @@ supplier, so add them with `--decoration`. Links in the folder are not followed.
 The packages of a native build come from its `packages.config` instead: `--packages-config packages.config` lists them,
 `--packages-dir` names the folder that holds them, and a static library of the folder is an ordinary file (see
 [SBOMs of a Firmware Application](#sboms-of-a-firmware-application)). A `--detector` that cannot apply to a folder
-(`project-assets` and `nuspec` read a package) is ignored with the warning `SBM3028`; a plugin detector of the library
-API runs for a folder like for a package.
+(`nuspec` reads a package, and `project-assets` needs `--assets`) is ignored with the warning `SBM3028`; a plugin
+detector of the library API runs for a folder like for a package.
+
+## The Restore Graph of a Folder or an Installer
+
+A deps file records no license, supplier or scope, and a single-file publish or the output of a native project has none
+at all. The `project.assets.json` of the project that the folder was built from does: `--assets <file>` adds its restore
+graph, for a folder and for an installer (`--msi`), exactly as for a package:
+
+```bash
+dotnet publish -c Release -o publish
+sbommark generate --folder publish --subject-name MyApp --subject-version 1.2.3 --supplier "My Company" \
+  --assets obj/project.assets.json --output sbom
+```
+
+The packages of the graph replace the packages of the deps file that have the same package URL, so a component is listed
+once, with the licenses, authors and hashes of its package in the local package folders (`--package-folder`,
+`--trust-assets-package-folders` and `--published-project` work as they do for a package). The same classification
+applies: a package that the application ships is a runtime dependency, one that the project only builds with is a
+build-time or development dependency (`SBM3013` when `--build-dependencies exclude` leaves it out), and every component
+says in `sbommark:detector` that the restore graph found it.
+
+- **The target framework** is optional here. A file with one target needs no `tfm=`; a publish for a runtime identifier
+  has the targets `net10.0` and `net10.0/win-x64`, and `;rid=win-x64` chooses the second. Several targets without a
+  choice are the error `SBM3002`: name one, for example `"obj/project.assets.json;tfm=net10.0"`. The assets file is
+  restore output of one project, so a stale file gives a wrong graph; restore before you publish.
+- **Without a deps file** the graph is the only statement of what ships, so a package that the project references
+  directly and does not mark as a development dependency is a runtime dependency, and so are its dependencies.
+- **Native projects** that restore with `PackageReference` have the target `native,Version=v0.0` (the tool treats
+  `native`, `native0.0` and that name as one); the linkage of their packages is inferred from their content as for
+  `packages.config` (see *SBOMs of a Firmware Application*).
+
+### Single-File Publish
+
+`dotnet publish -p:PublishSingleFile=true` leaves only the executable and its symbols in the folder: the deps file is
+inside the bundle, where SbomMark does not read it, so the SBOM of the folder has no dependencies. When the tool finds
+such an executable (the host that carries the bundle marker) and no `--assets` is named, it says so with the information
+`SBM3043`, and the remedy is the assets file of the project (`--assets obj/project.assets.json`), which also adds the
+licenses. A host that was never bundled (a plain `apphost` next to its deps file) and libraries give no message.
 
 # SBOMs of a Hand-Packed Package
 
@@ -660,12 +699,15 @@ sbommark generate --msi bin/Release/MyApp.msi --subject-name MyApp --subject-ver
 
 The components come from the `*.deps.json` files that the installer installs, the runtime packs of a self-contained
 application among them; the packages of a native part come from `--packages-config` (see
-[SBOMs of a Firmware Application](#sboms-of-a-firmware-application)). The files are named after the installer,
-`MyApp.cdx.json` and `MyApp.spdx.json`, and their paths are those of the administrative image (`PFiles64/MyApp/...`).
-Only Windows can make the image. Elsewhere, or when `msiexec` fails, `--fallback-folder <dir>` names the payload that
-the installer was built from and the tool describes that folder; the SBOM then says in its creation context that its
-hashes are **fallback evidence**, not verified against the installed bytes (`SBM3022`). `--folder <dir> --msi-payload`
-describes a payload before the installer is built, to produce SBOMs that the installer carries itself (`SBM3023`).
+[SBOMs of a Firmware Application](#sboms-of-a-firmware-application)), and `--assets` adds the restore graph of the
+project that the installer packages (see
+[The Restore Graph of a Folder or an Installer](#the-restore-graph-of-a-folder-or-an-installer)). The files are named
+after the installer, `MyApp.cdx.json` and `MyApp.spdx.json`, and their paths are those of the administrative image
+(`PFiles64/MyApp/...`). Only Windows can make the image. Elsewhere, or when `msiexec` fails, `--fallback-folder <dir>`
+names the payload that the installer was built from and the tool describes that folder; the SBOM then says in its
+creation context that its hashes are **fallback evidence**, not verified against the installed bytes (`SBM3022`).
+`--folder <dir> --msi-payload` describes a payload before the installer is built, to produce SBOMs that the installer
+carries itself (`SBM3023`).
 
 # Checking an SBOM
 
@@ -843,6 +885,13 @@ builds, written after the MSI is bound from its administrative image (see *SBOMs
   files that the installer is built to install and cannot list themselves; the SBOMs next to the MSI are the authority
 - `SbomMarkMsiSubjectKind` (default: `application`); the other `SbomMark*` properties of the package hook (formats,
   supplier, timestamp, decoration, conformance) apply too
+- `SbomMarkMsiAssetsFile` (default: none): the `project.assets.json` of the project that the payload was published from,
+  relative to the WiX project, for example `..\App\obj\project.assets.json`. Its restore graph adds the licenses,
+  suppliers, scopes and dependencies of the packages to the SBOMs of the installer (see *The Restore Graph of a Folder
+  or an Installer*). SbomMark does not look for the assets file of a harvested project: name it. A file with several
+  targets (a multi-targeting application, or a publish for a runtime identifier) needs
+  `SbomMarkMsiAssetsTargetFramework` and, for a runtime-specific publish, `SbomMarkMsiAssetsRuntimeIdentifier`;
+  `SbomMarkMsiPackageFolders` adds package folders to those of NuGet
 
 Sign the MSI after the build. A build of an installer needs the .NET 10 runtime for the tool, as a package build does.
 
@@ -867,7 +916,8 @@ it as a build-time component), and the build writes the SBOMs of the output fold
 ```
 
 The hook is on when SbomMark is enabled, the project is not SDK-style and not a WiX project, and a `packages.config`
-sits in the project folder (or `SbomMarkPackagesConfig` names files); there is no second switch. It describes the output
+sits in the project folder (or `SbomMarkPackagesConfig` names files), or the project uses `PackageReference` and has
+been restored (see *Native Projects with PackageReference* below); there is no second switch. It describes the output
 folder as `sbommark generate --folder` does (see [SBOMs of a Firmware Application](#sboms-of-a-firmware-application)):
 the files that the build wrote are the subject, attributed by the name of the project, and the packages of
 `packages.config` are its dependencies, with their linkage inferred from their content.
@@ -907,6 +957,24 @@ Projects that are not built by MSBuild (an IAR or Makefile project, a CMake buil
 the command line instead: run `sbommark generate --folder` or `--nupkg` as a post-build step (see
 [SBOMs of a Firmware Application](#sboms-of-a-firmware-application) and
 [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)).
+
+### Native Projects with PackageReference
+
+A Visual C++ project can restore its packages with `PackageReference` instead of `packages.config`. NuGet then writes
+`obj/project.assets.json`, with the single target `native,Version=v0.0`, and sets `ProjectAssetsFile`. The hook uses
+that file when the project has no `packages.config` evidence (no file in the project folder and no
+`SbomMarkPackagesConfig`) and the file exists, so the packages of the restore graph are the dependencies of the output,
+with their licenses, scopes and dependencies and the linkage that their content shows (a static library, headers only):
+
+- `SbomMarkProjectAssets` (default: `true`): `false` turns the automatic use of the assets file off
+- `SbomMarkProjectAssetsFile` (default: `ProjectAssetsFile`): another assets file, relative to the project folder
+- `SbomMarkAssetsTargetFramework` (default: none): the target of the file when it has several; a native project has one,
+  which the tool finds
+
+A direct package that the project does not mark as a development dependency (`PrivateAssets="all"`) ships with the
+output, because a native build has no deps file to say so. The hook is verified with a stub that sets
+`ProjectAssetsFile` as a restore does; the values of a real Visual Studio build are confirmed in a pilot, so check the
+SBOM of your first build. A project that has both files gets the packages of `packages.config` only.
 
 ## Migrating from Microsoft.Sbom.Targets
 
@@ -1070,12 +1138,14 @@ SBOMs are not read.
 
 By default the standard detectors whose evidence exists run: `project-assets` when an assets file is bound,
 `packages-config` when a `packages.config` file is named, else for a package `nuspec` (the restore graph is skipped with
-the information `SBM3034`), and `embedded-sbom` (for a folder only with `packages-config`).
+the information `SBM3034`), and `embedded-sbom` (for a folder only with `packages-config` or an assets file).
 `SbomGenerationOptions.Detectors` (the MSBuild property `SbomMarkDetectors`,
 the option `--detector`) names the detectors that run instead; naming only `project-assets` gives the SBOM of a package
-whose dependencies carry no SBOM, naming it without an assets file fails with `SBM3001`, and a name that no detector has
-fails with `SBM3024`. A named detector that cannot apply (`project-assets` and `nuspec` for a folder, `packages-config`
-without a file) is ignored with the warning `SBM3028`.
+whose dependencies carry no SBOM, naming it without an assets file fails with `SBM3001` for a package, and a name that
+no detector has fails with `SBM3024`. A named detector that cannot apply (`nuspec` for a folder, `project-assets` for a
+folder without an assets file, `packages-config` without a file) is ignored with the warning `SBM3028`. In the library,
+`SbomGenerationOptions.Assets` applies to a folder (`PayloadDirectory`) as it does to a package, and a
+`SbomAssetsBinding` without `TargetFrameworks` stands for the only target of the file there.
 
 ### Embedded SBOMs of Dependencies
 
@@ -1221,6 +1291,8 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
   *Decoration* below.
 - **SBM3041 and SBM3042** (input SBOMs): the error that a named input SBOM or its role cannot be used, thrown by
   `SbomGenerator.Generate`, and the information that says what a merged input SBOM added.
+- **SBM3043** (information): a folder or an installer holds a single-file bundle and no assets file was named, so its
+  dependencies are not listed; see *Single-File Publish* above.
 - **SBM9001** (error): an internal error.
 
 **Unmapped data is restored in the same format**: data of a loaded SBOM that has no place in SbomMark's model (for

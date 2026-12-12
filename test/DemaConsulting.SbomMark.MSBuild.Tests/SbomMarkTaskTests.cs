@@ -128,11 +128,12 @@ public class SbomMarkTaskTests
         // Act
         var arguments = task.BuildToolArguments();
 
-        // Assert: the assets of a project and the embedding do not apply to an installer
+        // Assert: the assets of the project that the installer packages are passed (decision D45); the embedding is not
         Assert.Equal(
             [
                 "generate", "--msi", "bin/Setup.msi", "--fallback-folder", "publish", "--subject-name", "Setup",
-                "--subject-version", "1.2.3", "--msbuild-diagnostics", "--output", "bin", "@obj/msi.rsp"
+                "--subject-version", "1.2.3", "--msbuild-diagnostics", "--assets", "obj/project.assets.json;tfm=net10.0",
+                "--output", "bin", "@obj/msi.rsp"
             ],
             arguments);
     }
@@ -193,11 +194,12 @@ public class SbomMarkTaskTests
         // Act
         var arguments = task.BuildToolArguments();
 
-        // Assert: no --msi-payload, and the assets of a package build do not apply
+        // Assert: no --msi-payload, and the assets file is bound without a target framework, which the tool takes from
+        // the only target of the file (decision D45)
         Assert.Equal(
             [
                 "generate", "--folder", "bin/x64/Release", "--subject-name", "Native", "--subject-version", "1.2.3",
-                "--msbuild-diagnostics", "--packages-config", Path.GetFullPath("src/packages.config"),
+                "--msbuild-diagnostics", "--assets", "obj/project.assets.json", "--packages-config", Path.GetFullPath("src/packages.config"),
                 "--packages-config", Path.GetFullPath("lib/packages.config"), "--packages-dir", "src/packages",
                 "--output", "obj/sbommark", "--report-file", "docs/dependencies.md", "--notices-file", "docs/notices.md",
                 "@obj/settings.rsp"

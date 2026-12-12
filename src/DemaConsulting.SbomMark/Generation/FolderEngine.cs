@@ -25,8 +25,8 @@ namespace DemaConsulting.SbomMark.Generation;
 /// <summary>
 ///     Builds the neutral model of a folder of files, such as a publish folder or the image of an installer: every file is
 ///     hashed, the components come from the <c>*.deps.json</c> files of the folder and from the detectors (the packages
-///     that a named <c>packages.config</c> lists), and the shared <see cref="DependencyGraphStage"/> turns them into the
-///     model.
+///     that a named <c>packages.config</c> lists and the restore graph of a named <c>project.assets.json</c>, decision
+///     D45), and the shared <see cref="DependencyGraphStage"/> turns them into the model.
 /// </summary>
 /// <remarks>
 ///     One instance serves one run and is not thread-safe. The engine never uses the network and reads only the folder
@@ -79,6 +79,16 @@ internal sealed class FolderEngine
     ///     The files of the folder.
     /// </summary>
     private readonly List<(string Path, ContentHashes Hashes, ContentClass Content)> _files = [];
+
+    /// <summary>
+    ///     The folder-relative paths of the single-file bundles of the folder.
+    /// </summary>
+    private readonly List<string> _bundles = [];
+
+    /// <summary>
+    ///     The ids of the packages that the deps files list as direct dependencies of an application.
+    /// </summary>
+    private readonly HashSet<string> _declaredIds = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///     The subject component.
@@ -158,7 +168,10 @@ internal sealed class FolderEngine
         // The detectors that name packages (decision D33): the packages that a named packages.config lists, and the
         // evidence of the plugins; the detectors that merge into the model run after the classification
         var detectors = DetectorSelection.Select(_options, _diagnostics, folder: true);
-        var state = new DetectionState(_options, _diagnostics, _access, _nodes, _ownNames, name!, version!, _subject.Purl!);
+        var state = new DetectionState(_options, _diagnostics, _access, _nodes, _ownNames, name!, version!, _subject.Purl!)
+        {
+            InferTargetFramework = true,
+        };
         foreach (var detector in detectors.Where(d => d is not IPostClassificationDetector))
         {
             detector.Detect(state);
@@ -166,17 +179,43 @@ internal sealed class FolderEngine
         }
 
         ThrowIfErrors();
+
+        // A single-file bundle keeps its deps file inside the executable, where nothing reads it (decision D45)
+        if (_bundles.Count > 0 && _options.Assets.Count == 0)
+        {
+            foreach (var bundle in _bundles)
+            {
+                _diagnostics.Add("SBM3043", null, 1, bundle);
+            }
+        }
+
+        // A folder without a deps file (a single-file bundle, the output of a native project) has only the restore graph
+        // to say what it ships, and its payload files cannot show it: a package that the project references directly and
+        // does not mark as a development dependency ships, like an entry of a packages.config (decisions D35 and D45)
+        if (!read)
+        {
+            foreach (var node in _nodes.Values.Where(n => !n.IsProject && n.Direct && n.Detectors.Contains(GenerationProperties.ProjectAssetsDetector)))
+            {
+                node.DevelopmentDependency = node.Metadata?.Nuspec?.DevelopmentDependency == true;
+                node.ShipsByDeclaration = !node.DevelopmentDependency;
+            }
+        }
+
         var payload = new PayloadContent();
         payload.Entries.AddRange(_files.Select(f => new PayloadEntry(f.Path, f.Hashes, f.Content)));
-        _stage.Classify(payload, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
-        // The dependencies are complete when a source of them was read (the deps files, or the packages that a list
-        // names), a list that was named was read whole, and every package could be read; a package that the options
-        // leave out of the output still counts
+        // The packages that the deps files list as the direct dependencies of the application ship with it, so they
+        // are the declared dependencies of the folder for the restore graph
+        _stage.Classify(payload, _declaredIds);
+
+        // The dependencies are complete when a source of them was read (the deps files, the restore graph of an assets
+        // file, or the packages that a list names), a list that was named was read whole, and every package could be
+        // read; a package that the options leave out of the output still counts
         var listRan = state.Ran.Contains(GenerationProperties.PackagesConfigDetector);
         var listRead = state.ListEvidenceComplete == true;
+        var graphRead = state.FirstAssets != null;
         var unknown = _nodes.Values.Any(n => n.Role != ProjectRole.Unlisted && n.DependencyCompleteness == Completeness.Unknown);
-        _subject.DependencyCompleteness = (read || listRead) && (!listRan || listRead) && !unknown ? Completeness.Complete : Completeness.Unknown;
+        _subject.DependencyCompleteness = (read || listRead || graphRead) && (!listRan || listRead) && !unknown ? Completeness.Complete : Completeness.Unknown;
         _stage.Build(_subject, [], _owners, false);
         _stage.RunPostClassificationDetectors(detectors.OfType<IPostClassificationDetector>(), state);
         _stage.CombinePlugins(state);
@@ -267,7 +306,20 @@ internal sealed class FolderEngine
             }
 
             stream.Position = 0;
-            _files.Add((path, ContentHashes.ComputeFileHashes(stream), ContentSniffer.Sniff(path, head, length)));
+            var hashes = ContentHashes.ComputeFileHashes(stream);
+            var content = ContentSniffer.Sniff(path, head, length);
+            _files.Add((path, hashes, content));
+
+            // The host of a single-file bundle is an executable without an extension or with .exe; a library is never one
+            var extension = Path.GetExtension(path);
+            if (content.IsBinary && (extension.Length == 0 || extension.Equals(".exe", StringComparison.OrdinalIgnoreCase)))
+            {
+                stream.Position = 0;
+                if (SingleFileBundle.IsBundle(stream))
+                {
+                    _bundles.Add(path);
+                }
+            }
         }
     }
 
@@ -450,6 +502,10 @@ internal sealed class FolderEngine
                 .ToList();
         foreach (var component in directNames.Where(components.ContainsKey).Select(n => components[n]))
         {
+            if (application != null && component.Purl != null)
+            {
+                _declaredIds.Add(component.Name);
+            }
             _stage.AddEdge(
                 _subject.Key,
                 component.Purl == null ? RelationshipKind.Contains : RelationshipKind.DependsOn,

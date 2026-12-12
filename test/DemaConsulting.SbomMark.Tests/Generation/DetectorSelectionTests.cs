@@ -272,9 +272,33 @@ public class DetectorSelectionTests
     }
 
     /// <summary>
+    ///     Proves that a folder or an installer with a named assets file runs the restore graph by default, with the
+    ///     embedded SBOM detector, and that the restore graph named for a folder runs with an assets file (decision D45).
+    /// </summary>
+    [Fact]
+    public void DetectorSelection_Select_FolderWithAssets_RunsRestoreGraph()
+    {
+        // Arrange
+        var assets = new SbomAssetsBinding { Path = "obj/project.assets.json" };
+        var diagnostics = new DiagnosticList();
+
+        // Act
+        var byDefault = DetectorSelection.Select(new SbomGenerationOptions { Assets = [assets] }, diagnostics, folder: true);
+        var named = DetectorSelection.Select(new SbomGenerationOptions { Assets = [assets], Detectors = ["project-assets", "nuspec"] }, diagnostics, folder: true);
+
+        // Assert: no nuspec for a folder, and only that one is ignored
+        Assert.Equal(["project-assets", "embedded-sbom"], byDefault.Select(d => d.Name));
+        Assert.Equal(["project-assets"], named.Select(d => d.Name));
+        var warning = Assert.Single(diagnostics.ToList());
+        Assert.Equal("SBM3028", warning.Code);
+        Assert.Contains("nuspec", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a named detector that cannot apply is ignored with the warning SBM3028 and nothing else: the
-    ///     package detectors for a folder, and <c>packages-config</c> without a file; the restore graph of a package
-    ///     without an assets file stays the error of the engine.
+    ///     nuspec detector for a folder, the restore graph for a folder without an assets file, and
+    ///     <c>packages-config</c> without a file; the restore graph of a package without an assets file stays the error
+    ///     of the engine.
     /// </summary>
     [Fact]
     public void DetectorSelection_Select_NamedDetectorThatCannotApply_IgnoredWithSbm3028()

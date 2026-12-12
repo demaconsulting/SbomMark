@@ -38,8 +38,8 @@ options are left out. This scenario is tested by
 `SbomMarkTask_BuildToolArguments_OnlyRequiredInputs_OmitsOptionalOptions`.
 
 **SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand**: With an MSI, the arguments are `generate --msi ...`, the
-fallback folder, the subject name and version, `--msbuild-diagnostics`, `--output` and the settings file, and the assets
-and the embedding of a package are left out. This scenario is tested by
+fallback folder, the subject name and version, `--msbuild-diagnostics`, `--assets` with the framework of the project
+(decision D45), `--output` and the settings file, and the embedding of a package is left out. This scenario is tested by
 `SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand`.
 
 **SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand**: With a payload folder that is the payload
@@ -47,9 +47,10 @@ of an installer, the arguments are `generate --folder ... --msi-payload` with th
 `SbomMarkTask_BuildToolArguments_PayloadFolder_GeneratesMsiPayloadCommand`.
 
 **SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand**: With the output folder of a
-project, the arguments are `generate --folder ...` without `--msi-payload`, the subject, `--msbuild-diagnostics`, one
+project, the arguments are `generate --folder ...` without `--msi-payload`, the subject, `--msbuild-diagnostics`, the
+`--assets` value of the project without a framework, one
 `--packages-config` with the full path per item, `--packages-dir`, `--output`, the report and notices files and the
-settings file, and the assets of a package are left out. This scenario is tested by
+settings file. This scenario is tested by
 `SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand`.
 
 **SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005**: A task with no input, or with a package and an MSI, fails with

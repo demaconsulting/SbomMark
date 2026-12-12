@@ -12,7 +12,8 @@ real process, and the packages are real. The test classes are `PackageIntegratio
 spellings, BSI inputs, build dependencies, formats and sidecars), `DocumentTests` (report and notices),
 `ConsumptionTests` (signing, restoring in a consumer, repacking), `MultiProjectTests` (the tool-shaped repository of
 decision D28) and `OwnPackageNoticesTests` (the notices of the package itself), `MsiTests` (WiX installers) and
-`PackagesConfigTests` (projects that are not SDK-style, decision D44). The fixtures are:
+`PackagesConfigTests` (projects that are not SDK-style, decision D44) and `PackageReferenceNativeTests` (the same with
+`PackageReference` and the restore graph, decision D45). The fixtures are:
 
 - `Direct`: a library that references the package. `Transitive`: `SampleApp` gets the package only through a project
   reference to `SampleLib`, so NuGet imports only the `buildTransitive/` props and targets.
@@ -26,6 +27,9 @@ decision D28) and `OwnPackageNoticesTests` (the notices of the package itself), 
   the props and targets of the extension from `packages/{id}.{version}/build`, and a `Build` target that copies prebuilt
   files), built with `dotnet msbuild` by `PackagesConfigTests`. The test writes the `packages` folder (the extracted
   extension and three invented native packages) and the prebuilt output; no C++ toolchain is needed.
+- `PackageReferenceNative`: the same stub for a project that uses `PackageReference`: it sets `ProjectAssetsFile` and
+  `NuGetPackageFolders`, and `PackageReferenceNativeTests` extracts the extension into `ext`, writes the assets file
+  with the target `native,Version=v0.0` and three invented native packages in a global packages folder.
 
 All fixtures reference the package with `PrivateAssets="all"`, as `dotnet add package` does for a development
 dependency. The tests that compare bytes fix the SBOM time stamp with `SbomMarkTimestamp`. FileAssert checks the layout
@@ -69,6 +73,8 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
 - A project that is not SDK-style and has a `packages.config` gets SBOMs of its output folder after `Build`, with the
   packages as components and the extension as a development dependency, in a folder outside the output folder; a
   missing version is SBM5013, the switches turn the hook off, and an unchanged second build skips it.
+- A project that is not SDK-style and uses `PackageReference` gets the restore graph of its assets file in the same
+  SBOMs, and a WiX project that names `SbomMarkMsiAssetsFile` gets that graph in the SBOMs of its installer.
 
 ## Test Scenarios
 
@@ -375,6 +381,31 @@ the SBOM; with `SbomMarkRecordBuildTools=true` the toolset (`VCToolsVersion` of 
 components with the scope `excluded`. This scenario is tested by
 `SbomMarkMsbuild_BuildNonSdkProject_RecordBuildTools_RecordsEngineAndToolset`.
 
+**SbomMarkMsbuild_BuildNonSdkProject_PackageReference_ListsRestoreGraph**: The `PackageReferenceNative` fixture, a stub
+with the shape of a Visual C++ project that uses `PackageReference` (it sets `ProjectAssetsFile` and
+`NuGetPackageFolders` as the generated `nuget.g.props` of a restore does, and has no `packages.config`), is built with
+`dotnet msbuild`. The test writes the assets file that a native restore writes, with the only target
+`native,Version=v0.0`, and three invented native packages in a folder of the layout of the global packages folder. The
+SBOM has the packages as components, the platform package `static` and its headers `embedded-source`, found by the
+detector `project-assets`, the development dependency with the scope `excluded`, the dependency edge from the platform
+package to its headers, and no SBM3001 or SBM3002. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_PackageReference_ListsRestoreGraph`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_PackageReference_OptOutOrPackagesConfig_NoAssets**: With
+`SbomMarkProjectAssets=false` the project has no evidence and no SBOM; with a `packages.config` in the project folder
+the assets file is not bound and the SBOM lists the packages of the file. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_PackageReference_OptOutOrPackagesConfig_NoAssets`.
+
+**SbomMarkMsbuild_BuildNonSdkProject_PackageReference_AssetsChanged_Regenerates**: A second build with the same inputs
+skips the target, and a changed assets file regenerates. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_PackageReference_AssetsChanged_Regenerates`.
+
+**SbomMarkMsbuild_BuildWixProject_AssetsFile_AddsRestoreGraph**: With `SbomMarkMsiAssetsFile` that names an assets file
+(Windows only, the `Wix` fixture) the SBOM next to the MSI gets the package of the file that the deps file of the
+payload does not list, and the detector `project-assets` for the package that both list; without the property the extra
+package is absent, and the changed build regenerates the SBOMs. The assets file has one target, so no framework is
+named. This scenario is tested by `SbomMarkMsbuild_BuildWixProject_AssetsFile_AddsRestoreGraph`.
+
 ### Unverified Without a Real C++ Build
 
 The stub proves the hook, the settings, the tool call and the SBOM, and runs on every platform. It cannot prove how
@@ -389,6 +420,15 @@ Visual Studio and `Microsoft.Cpp.targets` behave, so these points are guesses un
 - `MSBuildVersion`, `PlatformToolset` and `VCToolsVersion` are assumed to be defined in a Visual Studio build as they
   are documented (`VCToolsVersion` comes from the default props of the C++ toolset); a build that does not define one
   records nothing for it, so a wrong assumption shows as a missing component, not as a wrong version.
+- A NuGet restore of a vcxproj with `PackageReference` is assumed to set `ProjectAssetsFile` (to
+  `obj/project.assets.json` of the project) and `NuGetPackageFolders` before the targets of the package run, and the
+  only target of a native assets file is assumed to be `native,Version=v0.0` (the normalization of decision D39 makes
+  `native`, `native0.0` and that name one framework); the stub sets the properties and the test writes the file, so a
+  difference in a real C++ build shows as SBM3001 (no file) or SBM3002 (several targets, name one with
+  `SbomMarkAssetsTargetFramework`), or as packages that are not found in the package folders (SBM3003).
+- The WiX test of `SbomMarkMsiAssetsFile` uses a hand-written assets file and a payload whose deps file already lists
+  the packages; the assets file of a real published project, and the same installer built from a project reference,
+  are not tried until the pilot.
 - NuGet imports `build/{id}.props` and `build/{id}.targets` of a `packages.config` package and the project then
   needs the .NET 10 runtime for the tool; a Visual Studio build image without it fails with SBM5004.
 - A solution-wide `OutDir` shared between projects describes every project's binaries in each SBOM (SBM3016 for the

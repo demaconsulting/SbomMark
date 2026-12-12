@@ -821,8 +821,10 @@ reviews:
       - "docs/design/sbom-mark-core/generation/folder-engine.md"
       - "docs/verification/sbom-mark-core/generation/folder-engine.md"
       - "src/DemaConsulting.SbomMark/Generation/FolderEngine.cs"
+      - "src/DemaConsulting.SbomMark/Generation/SingleFileBundle.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/FolderEngineTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/SingleFileBundleTests.cs"
 
   - id: SbomMarkCore-Generation-DepsFile
     title: Review that SbomMarkCore Generation DepsFile Implementation is Correct
@@ -871,6 +873,7 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/assets-detector.md"
       - "src/DemaConsulting.SbomMark/Generation/AssetsDetector.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/FolderAssetsTests.cs"
 
   - id: SbomMarkCore-Generation-DetectorCombiner
     title: Review that SbomMarkCore Generation DetectorCombiner Implementation is Correct
@@ -1070,6 +1073,7 @@ reviews:
       - "src/DemaConsulting.SbomMark.MSBuild/buildCommon/**"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/**/*.cs"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/PackagesConfig/*"
+      - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/PackageReferenceNative/*"
 
   # SbomMarkMsbuild - SbomMarkTask
   - id: SbomMarkMsbuild-SbomMarkTask

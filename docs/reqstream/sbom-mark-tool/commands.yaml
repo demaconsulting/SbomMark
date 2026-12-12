@@ -128,6 +128,7 @@ sections:
             children:
               - SbomMarkTool-GenerateCommand-Folder
               - SbomMarkTool-GenerateCommand-FolderRejected
+              - SbomMarkTool-GenerateCommand-FolderAssets
               - SbomMarkTool-GenerateCommand-FolderMissing
             tests:
               - CommandsSubsystem_Generate_Folder_WritesBothFormats
