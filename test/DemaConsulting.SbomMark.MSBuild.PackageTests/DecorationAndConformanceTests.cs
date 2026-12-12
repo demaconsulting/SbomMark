@@ -225,4 +225,70 @@ public partial class DecorationAndConformanceTests
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("error SBM7306", result.Output, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Proves that <c>SbomMarkDecorationFile</c> is a list that is applied in order, and that
+    ///     <c>SbomMarkVariableFile</c> reads the versions from a VersionMark capture (decision D37): a shared toolchain
+    ///     file and a product file are combined, and the versions are never typed.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_SeveralDecorationFilesAndVariableFile_Combined()
+    {
+        // Arrange: the product file declares Pandoc, the shared file a packager; the capture names both versions
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        File.WriteAllText(workspace.PathOf("pandoc.decoration.yaml"), Decoration);
+        File.WriteAllText(
+            workspace.PathOf("build-tools.yaml"),
+            "schema: sbommark-decoration/1\n" +
+            "components:\n" +
+            "  - id: packager\n" +
+            "    name: Example Packager\n" +
+            "    version: ${packager-version}\n" +
+            "relationships:\n" +
+            "  - { from: subject, type: depends-on, scope: build, to: packager }\n");
+        File.WriteAllText(
+            workspace.PathOf("versions.json"),
+            "{ \"JobId\": \"build\", \"Versions\": { \"pandoc-version\": \"3.9\", \"packager-version\": \"7.3.1\" } }");
+
+        File.WriteAllText(
+            workspace.PathOf("Directory.Build.props"),
+            "<Project><PropertyGroup><SbomMarkDecorationFile>pandoc.decoration.yaml;build-tools.yaml</SbomMarkDecorationFile></PropertyGroup></Project>");
+
+        // Act: the list of the decoration files comes from the props file, the capture from the command line
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkVariableFile=versions.json").Succeeded();
+
+        // Assert
+        Assert.Equal("3.9", PandocVersion(workspace));
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        Assert.Equal("7.3.1", SbomJson.Text(SbomJson.Find(cyclonedx, "Example Packager")!.Value, "version"));
+    }
+
+    /// <summary>
+    ///     Proves that a <c>SbomMarkInputSbom</c> item merges the SBOM of vendored code with its role (decision D38).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_InputSbomItem_MergesVendoredCode()
+    {
+        // Arrange: the item is relative to the project folder
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        Directory.CreateDirectory(workspace.PathOf("thirdparty"));
+        File.WriteAllText(
+            workspace.PathOf("thirdparty/vendor.spdx.json"),
+            "{\"spdxVersion\":\"SPDX-2.3\",\"dataLicense\":\"CC0-1.0\",\"SPDXID\":\"SPDXRef-DOCUMENT\",\"name\":\"vendor\"," +
+            "\"documentNamespace\":\"https://example.org/spdxdocs/vendor/1\"," +
+            "\"creationInfo\":{\"created\":\"2026-01-02T03:04:05Z\",\"creators\":[\"Tool: Example.SbomTool-1.0\"]}," +
+            "\"packages\":[{\"name\":\"VendorSdk\",\"SPDXID\":\"SPDXRef-Root\",\"versionInfo\":\"1.17.1\",\"downloadLocation\":\"NOASSERTION\"," +
+            "\"filesAnalyzed\":false,\"licenseDeclared\":\"BSD-3-Clause\",\"licenseConcluded\":\"NOASSERTION\",\"copyrightText\":\"NOASSERTION\"}]," +
+            "\"relationships\":[{\"spdxElementId\":\"SPDXRef-DOCUMENT\",\"relationshipType\":\"DESCRIBES\",\"relatedSpdxElement\":\"SPDXRef-Root\"}]}");
+        File.WriteAllText(
+            workspace.PathOf("Directory.Build.props"),
+            "<Project><ItemGroup><SbomMarkInputSbom Include=\"thirdparty/vendor.spdx.json\" Role=\"contained\" /></ItemGroup></Project>");
+
+        // Act
+        workspace.Pack("SampleLib.csproj").Succeeded();
+
+        // Assert
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        Assert.Equal("1.17.1", SbomJson.Text(SbomJson.Find(cyclonedx, "VendorSdk")!.Value, "version"));
+    }
 }

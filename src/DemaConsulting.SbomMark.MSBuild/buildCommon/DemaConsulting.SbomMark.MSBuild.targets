@@ -118,9 +118,15 @@
              Text="Microsoft.Sbom.Targets is also referenced by '$(MSBuildProjectName)'. SbomMark runs after it and keeps its _manifest/spdx_2.2 entries; remove the Microsoft.Sbom.Targets reference when you migrate."
              Condition="'@(PackageReference->AnyHaveMetadataValue('Identity', 'Microsoft.Sbom.Targets'))' == 'true' and '$(GenerateSBOM)' == 'true'" />
 
-    <!-- The decoration file is resolved against the project folder; its variables come from the property and the items -->
+    <!-- The decoration files (a list, applied in order) and the variable files (a list, a later file wins) are resolved
+         against the project folder; the variables come from the files, the property and the items -->
+    <ItemGroup>
+      <_SbomMarkDecorationFileItem Include="$(SbomMarkDecorationFile)" />
+      <_SbomMarkVariableFileItem Include="$(SbomMarkVariableFile)" />
+    </ItemGroup>
     <PropertyGroup>
-      <_SbomMarkDecorationFile Condition="'$(SbomMarkDecorationFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkDecorationFile)'))</_SbomMarkDecorationFile>
+      <_SbomMarkDecorationFile>@(_SbomMarkDecorationFileItem->'%(FullPath)', ';')</_SbomMarkDecorationFile>
+      <_SbomMarkVariableFile>@(_SbomMarkVariableFileItem->'%(FullPath)', ';')</_SbomMarkVariableFile>
       <_SbomMarkDecorationVariables>$(SbomMarkDecorationVariables)</_SbomMarkDecorationVariables>
     </PropertyGroup>
 
@@ -152,8 +158,10 @@
                            ReportIncludeBuildDependencies="$(SbomMarkReportIncludeBuildDependencies)"
                            Conformance="$(SbomMarkConformance)"
                            DecorationFile="$(_SbomMarkDecorationFile)"
+                           VariableFile="$(_SbomMarkVariableFile)"
                            DecorationVariables="$(_SbomMarkDecorationVariables)"
                            DecorationVariableItems="@(SbomMarkDecorationVariable)"
+                           InputSboms="@(SbomMarkInputSbom)"
                            ExpectedName="$(_SbomMarkExpectedName)"
                            ExpectedVersion="$(_SbomMarkExpectedVersion)"
                            DeadPackageName="$(SBOMPackageName)"
@@ -164,7 +172,9 @@
       <_SbomMarkInput Include="@(_SbomMarkPackage)" />
       <_SbomMarkInput Include="$(ProjectAssetsFile)" Condition="Exists('$(ProjectAssetsFile)')" />
       <_SbomMarkInput Include="@(SbomMarkAssetsFile)" />
-      <_SbomMarkInput Include="$(_SbomMarkDecorationFile)" Condition="'$(_SbomMarkDecorationFile)' != '' and Exists('$(_SbomMarkDecorationFile)')" />
+      <_SbomMarkInput Include="@(_SbomMarkDecorationFileItem)" Condition="Exists('%(FullPath)')" />
+      <_SbomMarkInput Include="@(_SbomMarkVariableFileItem)" Condition="Exists('%(FullPath)')" />
+      <_SbomMarkInput Include="@(SbomMarkInputSbom)" Condition="Exists('%(FullPath)')" />
       <_SbomMarkInput Include="$(_SbomMarkSettingsFile)" />
       <_SbomMarkInput Include="$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)" />
 
@@ -256,7 +266,6 @@
       <_SbomMarkMsiVersion>$(SbomMarkMsiVersion)</_SbomMarkMsiVersion>
       <_SbomMarkMsiVersion Condition="'$(_SbomMarkMsiVersion)' == ''">$(Version)</_SbomMarkMsiVersion>
       <_SbomMarkMsiPayload Condition="'$(SbomMarkMsiPayloadDirectory)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkMsiPayloadDirectory)'))</_SbomMarkMsiPayload>
-      <_SbomMarkMsiDecorationFile Condition="'$(SbomMarkDecorationFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkDecorationFile)'))</_SbomMarkMsiDecorationFile>
       <_SbomMarkMsiDecorationVariables>$(SbomMarkDecorationVariables)</_SbomMarkMsiDecorationVariables>
       <_SbomMarkMsiSkip>false</_SbomMarkMsiSkip>
       <_SbomMarkMsiSkip Condition="!$([MSBuild]::IsOSPlatform('Windows')) and '$(_SbomMarkMsiPayload)' == ''">true</_SbomMarkMsiSkip>
@@ -271,6 +280,15 @@
     <Warning Code="SBM5012"
              Text="No SBOM is written for the installer of '$(MSBuildProjectName)': an administrative image needs Windows, and SbomMarkMsiPayloadDirectory names no payload folder to describe instead."
              Condition="'$(_SbomMarkMsiSkip)' == 'true'" />
+
+    <ItemGroup>
+      <_SbomMarkMsiDecorationFileItem Include="$(SbomMarkDecorationFile)" />
+      <_SbomMarkMsiVariableFileItem Include="$(SbomMarkVariableFile)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_SbomMarkMsiDecorationFile>@(_SbomMarkMsiDecorationFileItem->'%(FullPath)', ';')</_SbomMarkMsiDecorationFile>
+      <_SbomMarkMsiVariableFile>@(_SbomMarkMsiVariableFileItem->'%(FullPath)', ';')</_SbomMarkMsiVariableFile>
+    </PropertyGroup>
 
     <SbomMarkWriteSettings SettingsFile="$(_SbomMarkMsiSettingsFile)"
                            Formats="$(SbomMarkFormats)"
@@ -288,12 +306,16 @@
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Conformance="$(SbomMarkConformance)"
                            DecorationFile="$(_SbomMarkMsiDecorationFile)"
+                           VariableFile="$(_SbomMarkMsiVariableFile)"
                            DecorationVariables="$(_SbomMarkMsiDecorationVariables)"
-                           DecorationVariableItems="@(SbomMarkDecorationVariable)" />
+                           DecorationVariableItems="@(SbomMarkDecorationVariable)"
+                           InputSboms="@(SbomMarkInputSbom)" />
 
     <ItemGroup>
       <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiPayload)\**" Condition="'$(_SbomMarkMsiPayload)' != ''" />
-      <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiDecorationFile)" Condition="'$(_SbomMarkMsiDecorationFile)' != '' and Exists('$(_SbomMarkMsiDecorationFile)')" />
+      <_SbomMarkMsiPayloadFile Include="@(_SbomMarkMsiDecorationFileItem)" Condition="Exists('%(FullPath)')" />
+      <_SbomMarkMsiPayloadFile Include="@(_SbomMarkMsiVariableFileItem)" Condition="Exists('%(FullPath)')" />
+      <_SbomMarkMsiPayloadFile Include="@(SbomMarkInputSbom)" Condition="Exists('%(FullPath)')" />
       <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).cdx.json"
                                Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
       <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).spdx.json"

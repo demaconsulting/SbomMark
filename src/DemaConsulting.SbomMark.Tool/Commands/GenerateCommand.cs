@@ -71,10 +71,10 @@ internal static class GenerateCommand
         var msi = context.GetOption("--msi");
         CheckInputOptions(context, nupkg, folder, msi);
         var formats = ParseFormats(context.GetOption("--format"));
-        SbomDecoration? decoration;
+        IReadOnlyList<SbomDecoration> decorations;
         try
         {
-            decoration = LoadDecoration(context);
+            decorations = LoadDecorations(context);
         }
         catch (SbomException ex)
         {
@@ -120,7 +120,8 @@ internal static class GenerateCommand
             DeterministicTimestamp = context.GetOption("--deterministic-timestamp"),
             NamespaceBase = context.GetOption("--namespace-base"),
             RandomIdentity = context.HasFlag("--random-identity"),
-            Decoration = decoration,
+            Decorations = decorations,
+            InputSboms = [.. context.GetOptions("--input-sbom").Select(ParseInputSbom)],
             ConformanceProfiles = ParseConformance(context.GetOption("--conformance"))
         };
         var outputFolder = context.GetOption("--output") ?? (embed ? null : ".");
@@ -285,15 +286,37 @@ internal static class GenerateCommand
         string.Concat(text.Select(c => Array.IndexOf(Path.GetInvalidFileNameChars(), c) >= 0 ? '_' : c));
 
     /// <summary>
-    ///     Reads the decoration file named by <c>--decoration</c>, with the <c>--variable</c> values.
+    ///     Reads the decoration files named by <c>--decoration</c>, with the variables of <c>--variable-file</c> and
+    ///     <c>--variable</c>.
     /// </summary>
     /// <param name="context">The context.</param>
-    /// <returns>The decoration, or null when <c>--decoration</c> is not given.</returns>
-    /// <exception cref="ArgumentException">Thrown when <c>--variable</c> is not <c>name=value</c> or is given without a decoration.</exception>
-    /// <exception cref="SbomException">Thrown with SBM4001 to SBM4009 when the decoration file is invalid.</exception>
-    private static SbomDecoration? LoadDecoration(Context context)
+    /// <returns>The decorations in the order of the options; empty when <c>--decoration</c> is not given.</returns>
+    /// <remarks>
+    ///     The variables come from the <c>--variable-file</c> files in order (a later file wins), and a <c>--variable</c>
+    ///     value wins over every file (decision D37). Every decoration file gets the same variables.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Thrown when <c>--variable</c> is not <c>name=value</c>, or a variable option is given without a decoration.</exception>
+    /// <exception cref="SbomException">Thrown with SBM4001 to SBM4010 when a decoration file or a variable file is invalid.</exception>
+    private static IReadOnlyList<SbomDecoration> LoadDecorations(Context context)
     {
+        var paths = context.GetOptions("--decoration");
+        var files = context.GetOptions("--variable-file");
+        if (paths.Count == 0)
+        {
+            return files.Count == 0 && context.GetOptions("--variable").Count == 0
+                ? []
+                : throw new ArgumentException("--variable and --variable-file require --decoration <file>");
+        }
+
         var variables = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            foreach (var pair in SbomDecoration.LoadVariables(file))
+            {
+                variables[pair.Key] = pair.Value;
+            }
+        }
+
         foreach (var text in context.GetOptions("--variable"))
         {
             var split = text.IndexOf('=', StringComparison.Ordinal);
@@ -305,15 +328,43 @@ internal static class GenerateCommand
             variables[text[..split].Trim()] = text[(split + 1)..];
         }
 
-        var path = context.GetOption("--decoration");
-        if (path == null)
+        return [.. paths.Select(path => SbomDecoration.Load(path, variables))];
+    }
+
+    /// <summary>
+    ///     Parses the value of <c>--input-sbom</c>: <c>&lt;file&gt;[;role=&lt;role&gt;][;scope=&lt;scope&gt;]</c>.
+    /// </summary>
+    /// <param name="spec">The option value.</param>
+    /// <returns>The input SBOM; the generator checks the role and the scope (SBM3041).</returns>
+    /// <exception cref="ArgumentException">Thrown when the file is missing, a part is not <c>role=</c> or <c>scope=</c>, or a part is repeated.</exception>
+    private static SbomInputSbom ParseInputSbom(string spec)
+    {
+        var parts = spec.Split(';');
+        var path = parts[0].Trim();
+        if (path.Length == 0)
         {
-            return variables.Count == 0
-                ? null
-                : throw new ArgumentException("--variable requires --decoration <file>");
+            throw new ArgumentException($"--input-sbom requires a file path, not '{spec}'");
         }
 
-        return SbomDecoration.Load(path, variables);
+        string? role = null;
+        string? scope = null;
+        foreach (var part in parts.Skip(1).Select(p => p.Trim()).Where(p => p.Length > 0))
+        {
+            if (part.StartsWith("role=", StringComparison.OrdinalIgnoreCase) && role == null)
+            {
+                role = part[5..].Trim();
+            }
+            else if (part.StartsWith("scope=", StringComparison.OrdinalIgnoreCase) && scope == null)
+            {
+                scope = part[6..].Trim();
+            }
+            else
+            {
+                throw new ArgumentException($"--input-sbom part '{part}' must be role=<role> or scope=<scope>, each at most once");
+            }
+        }
+
+        return new SbomInputSbom { Path = path, Role = role, Scope = scope };
     }
 
     /// <summary>

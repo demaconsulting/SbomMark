@@ -182,9 +182,22 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? Conformance { get; set; }
 
     /// <summary>
-    ///     Gets or sets the path of the decoration file.
+    ///     Gets or sets the paths of the decoration files, separated by semicolons; they are applied in this order.
     /// </summary>
     public string? DecorationFile { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the paths of the JSON files that give the decoration variables (a flat object or a VersionMark
+    ///     capture), separated by semicolons; a later file wins over an earlier one.
+    /// </summary>
+    public string? VariableFile { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the <c>SbomMarkInputSbom</c> items: SBOMs of other tools that are merged as evidence. The item
+    ///     is the file, the <c>Role</c> metadata the role of its root (<c>contained</c> by default) and the <c>Scope</c>
+    ///     metadata the dependency scope of a dependency role.
+    /// </summary>
+    public ITaskItem[]? InputSboms { get; set; }
 
     /// <summary>
     ///     Gets or sets the variables of the decoration file as <c>name=value</c> entries separated by semicolons.
@@ -291,7 +304,16 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         Add(arguments, "--deterministic-timestamp", DeterministicTimestamp);
         Add(arguments, "--namespace-base", NamespaceBase);
         Add(arguments, "--conformance", Conformance);
-        Add(arguments, "--decoration", DecorationFile);
+        foreach (var file in Split(DecorationFile))
+        {
+            Add(arguments, "--decoration", file);
+        }
+
+        foreach (var file in Split(VariableFile))
+        {
+            Add(arguments, "--variable-file", file);
+        }
+
         foreach (var variable in Split(DecorationVariables))
         {
             Add(arguments, "--variable", variable);
@@ -301,6 +323,11 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         foreach (var item in DecorationVariableItems ?? [])
         {
             Add(arguments, "--variable", item.ItemSpec + "=" + item.GetMetadata("Value"));
+        }
+
+        foreach (var item in InputSboms ?? [])
+        {
+            Add(arguments, "--input-sbom", InputSbomArgument(item));
         }
 
         Add(arguments, "--expected-name", ExpectedName);
@@ -341,6 +368,28 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         AddFlag(arguments, "--report-third-party-only", IsTrue(ReportThirdPartyOnly));
         AddFlag(arguments, "--report-build-dependencies", IsTrue(ReportIncludeBuildDependencies));
         return arguments;
+    }
+
+    /// <summary>
+    ///     Builds the value of <c>--input-sbom</c> for an item: the full path, then the <c>Role</c> and <c>Scope</c>
+    ///     metadata when they are set.
+    /// </summary>
+    /// <param name="item">The <c>SbomMarkInputSbom</c> item.</param>
+    /// <returns>The option value.</returns>
+    private static string InputSbomArgument(ITaskItem item)
+    {
+        var path = item.GetMetadata("FullPath");
+        var builder = new StringBuilder(string.IsNullOrEmpty(path) ? item.ItemSpec : path);
+        foreach (var (key, name) in new[] { ("role", "Role"), ("scope", "Scope") })
+        {
+            var value = item.GetMetadata(name)?.Trim();
+            if (!string.IsNullOrEmpty(value))
+            {
+                builder.Append(";").Append(key).Append('=').Append(value);
+            }
+        }
+
+        return builder.ToString();
     }
 
     /// <summary>

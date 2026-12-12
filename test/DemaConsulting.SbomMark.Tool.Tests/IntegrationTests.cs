@@ -696,6 +696,41 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the tool describes a folder with the SBOM of vendored code (the default role, contained), the shared
+    ///     toolchain decoration and the versions of a VersionMark capture.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_InputSbomAndToolchain_WritesMergedSboms()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var publish = GenerateCommandFolderTests.PublishFolder(folder);
+        var (sbom, toolchain, capture) = GenerateCommandInputSbomTests.WriteFiles(folder);
+        var output = folder.Combine("sbom");
+
+        // Act
+        var exitCode = Runner.Run(
+            out var text,
+            "dotnet",
+            _dllPath,
+            "generate",
+            "--folder", publish,
+            "--subject-name", "MyApp",
+            "--subject-version", "1.2.3",
+            "--supplier", "Contoso Ltd.",
+            "--input-sbom", sbom,
+            "--decoration", toolchain,
+            "--variable-file", capture,
+            "--output", output,
+            "--timestamp", GenerationFixture.Timestamp);
+
+        // Assert
+        Assert.True(exitCode == 0, text);
+        var cyclonedx = File.ReadAllText(Path.Join(output, "MyApp.1.2.3.cdx.json"));
+        Assert.Contains("pkg:github/contoso/vendored-rtos@11.2.0", cyclonedx, StringComparison.Ordinal);
+        Assert.Contains("\"9.60.2\"", cyclonedx, StringComparison.Ordinal);
+    }
+    /// <summary>
     ///     Test that the report command writes Markdown with its title at the heading depth that --depth gives.
     /// </summary>
     [Fact]
