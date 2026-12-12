@@ -129,9 +129,9 @@ Build (Microsoft.Cpp.targets: ... Link)
 - **When it runs**: `SbomMarkEnabled` is `true`, `GenerateSBOM` is not `false`, `SbomMarkPackagesConfigSbom` is not
   `false`, the project is not SDK-style (`UsingMicrosoftNETSdk` is not `true`), it is not a `.wixproj`, and a
   `packages.config` exists in the project folder or `SbomMarkPackagesConfig` names files, or (PR 15, decision D45) the
-  project uses `PackageReference`: it has no `packages.config` and its `ProjectAssetsFile` exists at evaluation (a
-  restore ran). The extension is an explicit
-  install, so a second opt-in switch would be noise; the SDK-style projects keep the pack hook.
+  project uses `PackageReference`: it has no `packages.config` evidence (no file in the project folder, no
+  `SbomMarkPackagesConfig`) and its `ProjectAssetsFile` exists at evaluation (a restore ran). The extension is an
+  explicit install, so a second opt-in switch would be noise; the SDK-style projects keep the pack hook.
 - **Subject**: the payload is `SbomMarkPayloadDirectory` (default `OutDir`), described as it is. The name is
   `SbomMarkSubjectName` (default `TargetName`, then `ProjectName`), the version `SbomMarkSubjectVersion` (default
   `Version`; none is SBM5013) and the kind follows `ConfigurationType` (`Application` is `application`,

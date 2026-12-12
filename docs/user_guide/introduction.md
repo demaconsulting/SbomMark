@@ -962,9 +962,9 @@ the command line instead: run `sbommark generate --folder` or `--nupkg` as a pos
 
 A Visual C++ project can restore its packages with `PackageReference` instead of `packages.config`. NuGet then writes
 `obj/project.assets.json`, with the single target `native,Version=v0.0`, and sets `ProjectAssetsFile`. The hook uses
-that file when the project has no `packages.config` and the file exists, so the packages of the restore graph are the
-dependencies of the output, with their licenses, scopes and dependencies and the linkage that their content shows
-(a static library, headers only):
+that file when the project has no `packages.config` evidence (no file in the project folder and no
+`SbomMarkPackagesConfig`) and the file exists, so the packages of the restore graph are the dependencies of the output,
+with their licenses, scopes and dependencies and the linkage that their content shows (a static library, headers only):
 
 - `SbomMarkProjectAssets` (default: `true`): `false` turns the automatic use of the assets file off
 - `SbomMarkProjectAssetsFile` (default: `ProjectAssetsFile`): another assets file, relative to the project folder

@@ -102,6 +102,18 @@ public class PackageReferenceNativeTests
         using var cyclonedx = JsonDocument.Parse(File.ReadAllBytes(workspace.PathOf(SidecarFolder + "Native.1.2.3.cdx.json")));
         Assert.DoesNotContain("project-assets", Property(SbomJson.Find(cyclonedx, "Contoso.Platform.headers")!.Value, "sbommark:detector") ?? string.Empty, StringComparison.Ordinal);
         Assert.Null(SbomJson.Find(cyclonedx, "Contoso.Platform.windows"));
+
+        // Act and assert: a packages.config that SbomMarkPackagesConfig names elsewhere is evidence too, so the assets
+        // file is not bound by itself then either
+        File.Delete(workspace.PathOf("packages.config"));
+        Directory.CreateDirectory(workspace.PathOf("elsewhere"));
+        File.WriteAllText(
+            workspace.PathOf("elsewhere/packages.config"),
+            "<packages><package id=\"Contoso.Platform.headers\" version=\"1.1.0\" targetFramework=\"native\" /></packages>");
+        Build(workspace, FixedTimestamp, "-p:SbomMarkPackagesConfig=elsewhere/packages.config", "-v:n").Succeeded();
+        using var named = JsonDocument.Parse(File.ReadAllBytes(workspace.PathOf(SidecarFolder + "Native.1.2.3.cdx.json")));
+        Assert.Null(SbomJson.Find(named, "Contoso.Platform.windows"));
+        Assert.NotNull(SbomJson.Find(named, "Contoso.Platform.headers"));
     }
 
     /// <summary>
@@ -146,7 +158,17 @@ public class PackageReferenceNativeTests
         workspace.Dotnet(
             workspace.Root,
             new Dictionary<string, string?>(),
-            ["msbuild", "Native.vcxproj", "-t:Build", "-nodeReuse:false", .. arguments]);
+            ["msbuild", "Native.vcxproj", "-t:Build", "-nodeReuse:false", "-p:NuGetPackageFolders=" + PackageFolder(workspace), .. arguments]);
+
+    /// <summary>
+    ///     Gets the global packages folder of the stub as the text that the assets file and the build properties share.
+    ///     The package folders of the assets file are compared as text with those of the build, so both come from this one
+    ///     string: a temporary folder can be spelled through a link (<c>/var</c> and <c>/private/var</c> on macOS), and a
+    ///     path of the project directory that MSBuild resolves may differ from the one that the test wrote.
+    /// </summary>
+    /// <param name="workspace">The workspace.</param>
+    /// <returns>The folder, with a trailing separator.</returns>
+    private static string PackageFolder(FixtureWorkspace workspace) => workspace.PathOf("gpf") + Path.DirectorySeparatorChar;
 
     /// <summary>
     ///     Prepares the stub as a restore of <c>PackageReference</c> leaves it: the packed extension extracted into
@@ -174,7 +196,7 @@ public class PackageReferenceNativeTests
 
             // The restore result of a native project: the only target is native,Version=v0.0
             Directory.CreateDirectory(workspace.PathOf("obj"));
-            File.WriteAllText(workspace.PathOf("obj/project.assets.json"), AssetsJson(folder + Path.DirectorySeparatorChar));
+            File.WriteAllText(workspace.PathOf("obj/project.assets.json"), AssetsJson(PackageFolder(workspace)));
 
             // The prebuilt output that the Build target of the stub copies
             Directory.CreateDirectory(workspace.PathOf("Prebuilt"));

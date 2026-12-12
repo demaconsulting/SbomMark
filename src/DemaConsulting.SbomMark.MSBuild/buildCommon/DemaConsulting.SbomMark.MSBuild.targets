@@ -57,7 +57,7 @@
   <PropertyGroup Condition="'$(SbomMarkProjectAssets)' != 'false' and '$(UsingMicrosoftNETSdk)' != 'true'">
     <_SbomMarkPcAutoAssets Condition="'$(ProjectAssetsFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(ProjectAssetsFile)'))</_SbomMarkPcAutoAssets>
     <_SbomMarkPcAssetsFile Condition="'$(SbomMarkProjectAssetsFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(SbomMarkProjectAssetsFile)'))</_SbomMarkPcAssetsFile>
-    <_SbomMarkPcAssetsFile Condition="'$(_SbomMarkPcAssetsFile)' == '' and '$(_SbomMarkPcAutoAssets)' != '' and !Exists('$(MSBuildProjectDirectory)/packages.config') and Exists('$(_SbomMarkPcAutoAssets)')">$(_SbomMarkPcAutoAssets)</_SbomMarkPcAssetsFile>
+    <_SbomMarkPcAssetsFile Condition="'$(_SbomMarkPcAssetsFile)' == '' and '$(_SbomMarkPcAutoAssets)' != '' and '$(SbomMarkPackagesConfig)' == '' and !Exists('$(MSBuildProjectDirectory)/packages.config') and Exists('$(_SbomMarkPcAutoAssets)')">$(_SbomMarkPcAutoAssets)</_SbomMarkPcAssetsFile>
   </PropertyGroup>
 
   <!--

@@ -18,8 +18,8 @@
     <IntDir>$(MSBuildProjectDirectory)\obj\$(Platform)\$(Configuration)\</IntDir>
     <Version Condition="'$(Version)' == ''">1.2.3</Version>
     <SbomMarkSupplier>Contoso Ltd.</SbomMarkSupplier>
-    <ProjectAssetsFile>$(MSBuildProjectDirectory)\obj\project.assets.json</ProjectAssetsFile>
-    <NuGetPackageFolders>$(MSBuildProjectDirectory)\gpf\</NuGetPackageFolders>
+    <ProjectAssetsFile>$(MSBuildProjectDirectory)/obj/project.assets.json</ProjectAssetsFile>
+    <NuGetPackageFolders Condition="'$(NuGetPackageFolders)' == ''">$(MSBuildProjectDirectory)/gpf/</NuGetPackageFolders>
   </PropertyGroup>
 
   <Import Project="ext\build\DemaConsulting.SbomMark.MSBuild.props" />
