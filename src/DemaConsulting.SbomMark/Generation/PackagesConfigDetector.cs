@@ -80,19 +80,16 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
     public void Detect(DetectionState state)
     {
         var run = new Run(state, Name, maxFiles);
-        var allRead = true;
-        var anyRead = false;
-        foreach (var path in state.Options.PackagesConfigs.Select(GenerationEngine.Clean).OfType<string>()
-                     .Distinct(PackageFolderTrust.PathComparer))
-        {
-            // The list is evidence only when every named file was read and no entry of it had to be skipped
-            var read = run.AddFile(path);
-            anyRead |= read;
-            allRead &= read;
-        }
+
+        // The list is evidence only when every named file was read and no entry of it had to be skipped; every file is
+        // read, in order, before the result is looked at
+        var reads = state.Options.PackagesConfigs.Select(GenerationEngine.Clean).OfType<string>()
+            .Distinct(PackageFolderTrust.PathComparer)
+            .Select(run.AddFile)
+            .ToList();
 
         run.Walk();
-        state.ListEvidenceComplete = anyRead && allRead && !run.EntriesSkipped;
+        state.ListEvidenceComplete = reads.Count > 0 && reads.TrueForAll(read => read) && !run.EntriesSkipped;
     }
 
     /// <summary>
