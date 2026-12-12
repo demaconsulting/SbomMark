@@ -91,13 +91,16 @@ sbommark generate --nupkg artifacts/My.Lib.1.0.0.nupkg --assets "obj/project.ass
 ```
 
 `--assets <file>[;tfm=<tfm>[,<tfm>]][;rid=<rid>]` binds an assets file to the target frameworks the package is built
-for; repeat it for more files, and quote the value because `;` ends a shell command. The files are named after the
-package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. A package that was packed by hand has no assets file;
-leave `--assets` out (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)). Further options:
+for; repeat it for more files, and quote the value because `;` ends a shell command. Add `;bundled` for the assets file
+of a project whose output the package ships (a tool published into `tools/`): that project becomes a component of the
+package, with its packages and projects beneath it, and the files that it ships belong to them. The files are named
+after the package: `My.Lib.1.0.0.cdx.json` and `My.Lib.1.0.0.spdx.json`. A package that was packed by hand has no assets
+file; leave `--assets` out (see [SBOMs of a Hand-Packed Package](#sboms-of-a-hand-packed-package)). Further options:
 
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default: the current folder)
 - `--kind`, `--supplier`, `--author`, `--author-url`, `--author-email` and `--manufacturer-url` describe the package
-- `--published-project <id>` (repeatable) names projects that are published as packages in the same release
+- `--published-project <id>[=<version>]` (repeatable) names projects that are published as packages in the same release;
+  a published project that the package bundles has the version of the package unless the entry names another
 - `--assets <file>` also works with `--folder` and `--msi` (see
   [The Restore Graph of a Folder or an Installer](#the-restore-graph-of-a-folder-or-an-installer))
 - `--detector <name>` (repeatable) chooses the detectors that find the dependencies of the package (see *Detectors*
@@ -807,7 +810,11 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   (BSI TR-03183-2)
 - `SbomMarkManufacturerUrl` (default: project URL, else repository URL): the manufacturer URL of the package
 - `SbomMarkSubjectKind` (default: `application` for tools and executables, else `library`): the kind of the package
-- `SbomMarkPublishedProjects` (default: none): the ids of the projects that are published in the same release
+- `SbomMarkPublishedProjects` (default: none): the ids of the projects that are published in the same release, each
+  optionally `id=version`; a bundled one has the version of the package unless the entry names another
+- `SbomMarkTaskHost` (default: `false`): `true` runs the two SbomMark tasks in a task host process of their own, so that
+  a reused MSBuild node does not keep the task assembly locked; only a build that rebuilds the task assembly between two
+  builds needs it (SbomMark's own build does)
 - `SbomMarkDetectors` (default: none, which runs every standard detector): the names of the detectors that find the
   dependencies, separated by semicolons; the standard detectors are `project-assets` and `embedded-sbom` (see
   *Detectors*). The extension loads no other detector; a name that is not known fails the pack with `SBM3024`
@@ -857,6 +864,20 @@ Projects of one repository that bundle each other (a tool that ships an internal
 example) list the published ones in `SbomMarkPublishedProjects`: a bundled project that is published keeps its package
 identity in the SBOM of the tool, an internal one becomes a first-party component, and every shipped binary is recorded
 under the component that brought it.
+
+A package that ships the output of a project without a reference to its assembly (a task package that bundles a tool
+under `tools/`, with a project reference that only orders the build) has no restore graph for it. Name the restore data
+of that project, with the target framework that the package ships, and mark it as bundled:
+
+```xml
+<ItemGroup>
+  <SbomMarkAssetsFile Include="..\My.Tool\obj\project.assets.json" TargetFramework="net10.0" Bundled="true" />
+</ItemGroup>
+```
+
+The tool, the libraries that it references and the packages of both then become components of the package, each with
+the files that it ships; list the published ones in `SbomMarkPublishedProjects`. The project that the file belongs to
+must have been restored before the pack.
 
 ## WiX Installers
 

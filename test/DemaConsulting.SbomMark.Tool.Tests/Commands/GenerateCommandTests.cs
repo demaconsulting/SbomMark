@@ -335,6 +335,31 @@ public class GenerateCommandTests
     }
 
     /// <summary>
+    ///     Test that --assets accepts the part <c>bundled</c> (the restore data of a bundled project) and that
+    ///     --published-project accepts <c>id=version</c>: the generator receives both and writes the files.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_AssetsBundledAndPublishedProjectVersion_ReachesGenerator()
+    {
+        // Arrange: the fixture, whose assets file is also bound as the restore data of a bundled project
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            fixture.GenerateArguments(output, "--assets", $"{fixture.Assets};tfm=net10.0;bundled", "--published-project", "Some.Project=1.2.3"));
+
+        // Assert: the parser accepted both and the generator ran
+        Assert.DoesNotContain("--assets part", log);
+        Assert.True(File.Exists(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        Assert.Equal(0, exitCode);
+    }
+
+    /// <summary>
     ///     Test that --detector project-assets, the standard detector, writes the same files as the default, and that
     ///     the option repeats.
     /// </summary>

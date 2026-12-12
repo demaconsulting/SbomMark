@@ -53,6 +53,10 @@ project, the arguments are `generate --folder ...` without `--msi-payload`, the 
 settings file. This scenario is tested by
 `SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand`.
 
+**SbomMarkTask_BuildToolArguments_BundledMetadata_AddsBundledPart**: An extra assets file with the metadata
+`Bundled="true"` is passed as `--assets <file>;tfm=<tfm>;bundled`, and one with `Bundled="false"` without the part. This
+scenario is tested by `SbomMarkTask_BuildToolArguments_BundledMetadata_AddsBundledPart`.
+
 **SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005**: A task with no input, or with a package and an MSI, fails with
 SBM5005 before it looks for the host. This scenario is tested by `SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005`.
 

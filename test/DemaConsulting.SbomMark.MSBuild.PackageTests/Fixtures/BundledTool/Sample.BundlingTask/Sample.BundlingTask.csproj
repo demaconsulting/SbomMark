@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A package that bundles a tool under tools/net10.0 and has no restore graph for it, shaped like the SbomMark
+       MSBuild package: the project reference only orders the build, and the restore data of the tool project is the
+       SBOM evidence for everything under tools/ (item SbomMarkAssetsFile with Bundled). The tool and the library that
+       it references are published in the same release, so they keep their package identity. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <!-- No source: the package carries no assembly of its own -->
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sample.BundlingTask</PackageId>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackBundledTool</TargetsForTfmSpecificContentInPackage>
+    <SbomMarkPublishedProjects>Sample.BundledLib;Sample.BundledTool</SbomMarkPublishedProjects>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+    <ProjectReference Include="..\Sample.BundledTool\Sample.BundledTool.csproj"
+                      ReferenceOutputAssembly="false"
+                      SetTargetFramework="TargetFramework=net10.0" />
+    <SbomMarkAssetsFile Include="..\Sample.BundledTool\obj\project.assets.json" TargetFramework="net10.0" Bundled="true"
+                        Condition="'$(SampleWithoutBundledEvidence)' != 'true'" />
+  </ItemGroup>
+
+  <Target Name="PackBundledTool">
+    <PropertyGroup>
+      <_ToolPublishDir>$(MSBuildProjectDirectory)\obj\tool-publish\</_ToolPublishDir>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_ToolPublishDir)" />
+    <MSBuild Projects="..\Sample.BundledTool\Sample.BundledTool.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);TargetFramework=net10.0;PublishDir=$(_ToolPublishDir);SelfContained=false;RuntimeIdentifier=;NoBuild=$(NoBuild)" />
+    <ItemGroup>
+      <_ToolFile Include="$(_ToolPublishDir)**\*" Exclude="$(_ToolPublishDir)**\*.pdb" />
+      <TfmSpecificPackageFile Include="@(_ToolFile)" PackagePath="tools/net10.0/%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -57,6 +57,16 @@ sections:
               - SbomMarkTask_BuildToolArguments_Msi_GeneratesMsiCommand
               - SbomMarkTask_BuildToolArguments_OutputFolderWithPackagesConfig_GeneratesFolderCommand
 
+          - id: SbomMarkMsbuild-SbomMarkTask-BundledAssets
+            title: >-
+              The SbomMarkTask class shall pass an extra assets file whose Bundled metadata is true to the tool with the
+              bundled part, and every other extra assets file without it.
+            justification: |
+              The restore data of a project whose output the package bundles is the evidence of what the package ships
+              of it (decision D47); a file that is not marked bundled keeps its meaning.
+            tests:
+              - SbomMarkTask_BuildToolArguments_BundledMetadata_AddsBundledPart
+
           - id: SbomMarkMsbuild-SbomMarkTask-ToolInputValidation
             title: >-
               The SbomMarkTask class shall reject a call that names not exactly one input.

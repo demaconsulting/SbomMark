@@ -13,6 +13,8 @@
     <_SbomMarkSelfHostConfiguration Condition="'$(_SbomMarkSelfHostConfiguration)' == ''">Release</_SbomMarkSelfHostConfiguration>
     <SbomMarkTaskAssembly>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\bin\$(_SbomMarkSelfHostConfiguration)\netstandard2.0\DemaConsulting.SbomMark.MSBuild.dll</SbomMarkTaskAssembly>
     <SbomMarkToolPath>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.Tool\bin\$(_SbomMarkSelfHostConfiguration)\net10.0\DemaConsulting.SbomMark.Tool.dll</SbomMarkToolPath>
+    <!-- The task assembly is rebuilt between two builds and MSBuild would keep it locked in a reused node (decision D47) -->
+    <SbomMarkTaskHost>true</SbomMarkTaskHost>
   </PropertyGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\buildCommon\DemaConsulting.SbomMark.MSBuild.targets" />
@@ -27,8 +29,7 @@
   </Target>
 
   <Target Name="_SbomMarkSelfHostCheck" BeforeTargets="_SbomMarkPrepare" DependsOnTargets="_SbomMarkSelfHostBuild">
-    <Error Code="SBMSELF1"
-           Text="Self-hosted SbomMark outputs are missing: build the solution before packing with --no-build ('$(SbomMarkTaskAssembly)', '$(SbomMarkToolPath)')."
+    <Error Text="Self-hosted SbomMark outputs are missing: build the solution before packing with no-build ('$(SbomMarkTaskAssembly)', '$(SbomMarkToolPath)')."
            Condition="!Exists('$(SbomMarkTaskAssembly)') or !Exists('$(SbomMarkToolPath)')" />
   </Target>
 </Project>

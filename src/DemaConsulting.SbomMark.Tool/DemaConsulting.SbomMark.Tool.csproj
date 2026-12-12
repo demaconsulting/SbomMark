@@ -43,6 +43,9 @@
 
     <!-- SBOM Configuration: SbomMark embeds its own SBOMs (self-hosted, see src/Directory.Build.targets) -->
     <SbomMarkSupplier>Organization: $(Company)</SbomMarkSupplier>
+    <!-- The core library that the tool bundles is a published sibling (decision D28): pkg:nuget/DemaConsulting.SbomMark
+         with the version of this package -->
+    <SbomMarkPublishedProjects>DemaConsulting.SbomMark</SbomMarkPublishedProjects>
   </PropertyGroup>
 
   <!-- Runtime Dependencies -->

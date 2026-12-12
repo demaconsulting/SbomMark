@@ -65,8 +65,8 @@ internal sealed class AssetsDetector : IDetector
                 frameworks = [single];
             }
 
-            state.FirstAssets ??= file;
-            if (file.ProjectName is { Length: > 0 } projectName)
+            state.FirstAssets ??= binding.Bundled ? null : file;
+            if (file.ProjectName is { Length: > 0 } projectName && !binding.Bundled)
             {
                 state.OwnNames.Add(projectName);
             }
@@ -89,7 +89,7 @@ internal sealed class AssetsDetector : IDetector
                     continue;
                 }
 
-                Ingest(state, file, folders, framework, target, subjectId);
+                Ingest(state, file, folders, framework, target, subjectId, binding.Bundled ? file.ProjectName : null);
             }
         }
     }
@@ -103,13 +103,18 @@ internal sealed class AssetsDetector : IDetector
     /// <param name="framework">The target framework.</param>
     /// <param name="entries">The entries of the target.</param>
     /// <param name="subjectId">The package id of the subject, whose own entry is skipped.</param>
+    /// <param name="bundledProject">
+    ///     The name of the project that the file belongs to when the package bundles that project's output (the file
+    ///     is bound with <see cref="SbomAssetsBinding.Bundled"/>), else null.
+    /// </param>
     private void Ingest(
         DetectionState state,
         AssetsFile file,
         IReadOnlyList<string> packageFolders,
         string framework,
         IReadOnlyList<AssetsTargetEntry> entries,
-        string subjectId)
+        string subjectId,
+        string? bundledProject = null)
     {
         var usable = entries.Where(e => !string.Equals(e.Name, subjectId, StringComparison.OrdinalIgnoreCase)).ToList();
         var byName = new Dictionary<string, AssetsTargetEntry>(StringComparer.OrdinalIgnoreCase);
@@ -194,11 +199,71 @@ internal sealed class AssetsDetector : IDetector
             }
 
             // The packaged project references a package directly when its framework lists it, and a project when its
-            // restore data does or when nothing else depends on it
+            // restore data does or when nothing else depends on it; the graph of a bundled project hangs beneath that
+            // project instead, which the packaged project contains
             var isRoot = !referenced.Contains(entry.Name);
-            node.Direct |= entry.IsProject
+            node.Direct |= bundledProject == null && (entry.IsProject
                 ? directProjects.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || isRoot
-                : directPackages.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || (noDirectInfo && isRoot);
+                : directPackages.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || (noDirectInfo && isRoot));
+        }
+
+        if (bundledProject != null && !string.Equals(bundledProject, subjectId, StringComparison.OrdinalIgnoreCase))
+        {
+            AddBundledProject(state, file, framework, bundledProject, usable, directPackages, directProjects);
+        }
+    }
+
+    /// <summary>
+    ///     Adds the project that a package bundles as a project node (decision D28): the packaged project contains it,
+    ///     it owns the assemblies of its own name, and the direct dependencies of its restore graph hang beneath it.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="file">The assets file of the bundled project.</param>
+    /// <param name="framework">The target framework of the binding.</param>
+    /// <param name="name">The project name.</param>
+    /// <param name="entries">The entries of the bound target, without the subject.</param>
+    /// <param name="directPackages">The packages that the project references directly.</param>
+    /// <param name="directProjects">The projects that the project references directly.</param>
+    /// <remarks>
+    ///     The restore graph does not list the project that it belongs to, so the node is created here. Its version is
+    ///     the one that the restore recorded; a published project takes the version of the build when that is the
+    ///     default <c>0.0.0</c> (see <see cref="SbomGenerationOptions.PublishedProjects"/>). The assemblies that it owns
+    ///     are <c>name.dll</c>, <c>name.exe</c> and the apphost without an extension.
+    /// </remarks>
+    private void AddBundledProject(
+        DetectionState state,
+        AssetsFile file,
+        string framework,
+        string name,
+        IReadOnlyList<AssetsTargetEntry> entries,
+        IReadOnlyList<string> directPackages,
+        IReadOnlyList<string> directProjects)
+    {
+        var version = file.ProjectVersion is { Length: > 0 } text && NuGetVersion.TryParse(text, out _) ? text : "0.0.0";
+        var key = NodeKey(name, version);
+        if (!state.Nodes.TryGetValue(key, out var node))
+        {
+            node = new DependencyNode
+            {
+                Key = key,
+                Id = name,
+                Version = NuGetVersion.Normalize(version),
+                Library = new AssetsLibrary(name, version, true, null, null, []),
+            };
+            state.Nodes[key] = node;
+        }
+
+        node.Detectors.Add(Name);
+        node.Frameworks.Add(framework);
+        node.Direct = true;
+        node.AssemblyNames.Add(name + ".dll");
+        node.AssemblyNames.Add(name + ".exe");
+        node.AssemblyNames.Add(name);
+        foreach (var entry in entries.Where(e => e.IsProject
+                     ? directProjects.Contains(e.Name, StringComparer.OrdinalIgnoreCase)
+                     : directPackages.Contains(e.Name, StringComparer.OrdinalIgnoreCase)))
+        {
+            node.Children.Add(NodeKey(entry.Name, entry.Version));
         }
     }
 

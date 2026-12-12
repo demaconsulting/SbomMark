@@ -74,7 +74,7 @@ project, and the local NuGet package folders. It needs no network.
 
 **Inputs.** `--nupkg <file>` names the package. Each `--assets` value
 binds a `project.assets.json` to the target frameworks the package is
-built for: `<file>;tfm=<tfm>[,<tfm>][;rid=<rid>]`. Repeat the option for
+built for: `<file>;tfm=<tfm>[,<tfm>][;rid=<rid>][;bundled]`. Repeat the option for
 more files. Quote the value, because `;` ends a shell command. Without `tfm=` a package is an error.
 
 **Output.** `--output <folder>` (default: the current folder) receives
@@ -103,7 +103,7 @@ or other), `--supplier`, `--author`, `--author-url`, `--author-email`,
 and `--manufacturer-url` describe the package. Without them the tool
 takes the values from the nuspec of the package.
 
-**Dependencies.** `--published-project <id>` (repeatable) names projects that are published as packages in the same
+**Dependencies.** `--published-project <id>[=<version>]` (repeatable) names the projects published in the same
 release. `--build-dependencies include|exclude` (default `include`) records or leaves out build-time and
 development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
 concluded license. `--assembly-name <name>` (repeatable) names an output assembly that is not the package id (no

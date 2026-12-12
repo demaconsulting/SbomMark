@@ -249,6 +249,22 @@ jobs:
           --results artifacts/fileassert-sonarscanner-${{ matrix.os }}.trx
           sonarscanner
 
+      # The SBOMs that SbomMark embedded in the three packages are checked with the tool of this build: each package
+      # still matches its embedded SBOMs, meets the NTIA minimum elements (any finding fails) and has no BSI TR-03183-2
+      # error (warnings stay in the log)
+      - name: Check package SBOMs
+        shell: bash
+        run: |
+          tool=src/DemaConsulting.SbomMark.Tool/bin/Release/net10.0/DemaConsulting.SbomMark.Tool.dll
+          packages=(src/*/bin/Release/*.nupkg)
+          test "${#packages[@]}" -eq 3
+          for package in "${packages[@]}"; do
+            echo "Checking the SBOMs of ${package}"
+            dotnet "$tool" verify "$package"
+            dotnet "$tool" check "$package" --profile ntia-2021
+            dotnet "$tool" check "$package" --profile bsi-tr-03183-2 --fail-on error
+          done
+
       # FileAssert checks the layout of the three packages (evidence for the package requirements)
       - name: Assert packages with FileAssert
         run: >

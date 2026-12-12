@@ -320,6 +320,55 @@ sections:
           - SbomMarkMsbuild_Pack_ToolShaped_SiblingSbomsShareIdentities
           - SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack
 
+      - id: SbomMarkMsbuild-System-BundledToolAttribution
+        title: >-
+          SbomMarkMsbuild shall, for a package that bundles a tool without a reference to its assembly, take the
+          restore data of the tool project that the SbomMarkAssetsFile item marks as bundled as the evidence of what
+          the package ships under tools/, so that the tool, the libraries it references and the packages of both are
+          components of the SBOM, under their package identities with the version of the release, each with the files
+          that it ships, and no shipped binary is reported as unattributed.
+        tags: [system]
+        justification: |
+          The MSBuild package of SbomMark bundles the tool, the core library and their dependencies, and the project
+          reference that orders the build leaves no restore graph for them; without the evidence the SBOM lists
+          assemblies that no component accounts for, which is the ApiMark 0.6.1 defect that decision D28 answers
+          (decision D47). The package tests pack a fixture shaped like the MSBuild package, whose restore ran before
+          the version was set, as a CI build does.
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-BundledAssets
+        tests:
+          - SbomMarkMsbuild_Pack_BundledToolWithEvidence_ToolLibraryAndPackagesAreComponents
+          - SbomMarkMsbuild_Pack_BundledToolWithEvidence_RelationshipsFollowTheRestoreGraph
+          - SbomMarkMsbuild_Pack_BundledToolWithoutEvidence_ReportsUnattributedBinaries
+
+      - id: SbomMarkMsbuild-System-TaskHost
+        title: >-
+          SbomMarkMsbuild shall run its tasks in a task host process when the SbomMarkTaskHost property is true, with
+          the same result as in process.
+        tags: [system]
+        justification: |
+          A reused MSBuild node keeps a task assembly loaded and locks the file, which blocks the next build of a
+          repository that embeds its own SBOMs with the task assembly it has just built (decision D47). The task host is
+          the MSBuild remedy; it is off by default because a consumer loads the assembly from the immutable NuGet
+          cache and gains nothing from the extra process.
+        tests:
+          - SbomMarkMsbuild_Pack_TaskHost_SbomsAreTheSameAsInProcess
+
+      - id: SbomMarkMsbuild-System-SelfHosting
+        title: >-
+          The three packages of SbomMark shall embed CycloneDX 1.6 and SPDX 2.3 SBOMs that the pack hook of this
+          repository generated with the task assembly and the tool of the same build, and that the tool of that build
+          verifies and checks against the NTIA and BSI TR-03183-2 profiles.
+        tags: [system]
+        justification: |
+          The repository is the first customer of its own hook (decision D47): its packages carry the SBOMs that
+          its own users would get, and a defect of the hook shows in them before a release. The layout check of
+          the packages (FileAssert) requires both manifests, and the build runs verify and check on every package.
+        tests:
+          - SbomMarkMsbuild_Package_Layout
+          - SbomMarkCore_Package_Layout
+          - SbomMarkTool_Package_Layout
+
       - id: SbomMarkMsbuild-System-Detectors
         title: >-
           SbomMarkMsbuild shall let the SbomMarkDetectors property choose the standard detectors that find the

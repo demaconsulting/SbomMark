@@ -150,6 +150,10 @@ of the assets file is refused (`SBM3021`, then `SBM3003`); with `--package-folde
 `--trust-assets-package-folders`, the packages are found and neither code is printed. This scenario is tested by
 `GenerateCommand_Run_PackageFolderOptions_TrustOnlyConfiguredFolders`.
 
+**GenerateCommand_Run_AssetsBundledAndPublishedProjectVersion_ReachesGenerator**: `--assets <file>;tfm=net10.0;bundled`
+and `--published-project Some.Project=1.2.3` are accepted by the parser, the generator runs and writes the files. This
+scenario is tested by `GenerateCommand_Run_AssetsBundledAndPublishedProjectVersion_ReachesGenerator`.
+
 **GenerateCommand_Run_AssemblyName_OwnBinaryNotReported**: a package whose binary is named `Custom.Name.dll` gives
 `SBM3016` without `--assembly-name Custom.Name` and not with it. This scenario is tested by
 `GenerateCommand_Run_AssemblyName_OwnBinaryNotReported`.

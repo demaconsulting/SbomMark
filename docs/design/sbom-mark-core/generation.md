@@ -61,14 +61,15 @@ temporary folder (see *Generation Verification*).
   - `SubjectKind`: the kind of the subject as a string (`library` by default);
   - `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`, `ManufacturerUrl`: the supplier and the BSI SBOM creator and
     subject creator values;
-  - `Assets`: a list of `SbomAssetsBinding` (an assets file, its target frameworks and an optional runtime
-    identifier);
+  - `Assets`: a list of `SbomAssetsBinding` (an assets file, its target frameworks, an optional runtime identifier and
+    whether it is the restore data of a bundled project [D47]);
   - `PackagesConfigs` and `PackagesDirectory`: the `packages.config` files that list the packages of the subject and
     the folder that holds them, for a package, a folder and an installer alike [D33, D35];
   - `InputSboms`: a list of `SbomInputSbom` (a file, the role of its root and a scope) that the `input-sbom` detector
     merges, for a package, a folder and an installer alike [D38, D43];
   - `Decoration` and `Decorations`: the decorations that `SbomGenerator` applies in order [D37, D43];
-  - `PublishedProjects`: the package ids of the projects published in the same release [D28];
+  - `PublishedProjects`: the package ids of the projects published in the same release, each optionally `id=version`
+    [D28, D47];
   - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
   - `Timestamp` and `DeterministicTimestamp`: strings, see *Timestamp*;
   - `NamespaceBase` (a string) and `RandomIdentity` [D8].
@@ -303,10 +304,23 @@ packages of one release agree with each other.
   component) with all its dependencies, marked as shipped. The caller names the projects that are published in the same
   release in the generation option `PublishedProjects`.
   - Published in the same release (its id is in `PublishedProjects`): its real identity,
-    `pkg:nuget/{id}@{version}`, with the version it was built with, so that it matches that package's own SBOM.
+    `pkg:nuget/{id}@{version}`, so that it matches that package's own SBOM. The version is that of the `id=version`
+    entry, else that of the restore data unless that is the unset `0.0.0`, else the version of the package, because the
+    projects of one release are built with one version (a CI restore runs before it is known) [D47]. The component
+    also has the package file name and the archive classification, like any package.
   - Internal and never published: a first-party component with the supplier, manufacturer, license and source
     repository of the subject, the release (subject) version, and **no NuGet purl**; its key is
     `component:{name}@{version}`.
+- **Bundled project without a reference in the restore graph** [D47]: a package that ships the output of another
+  project (a tool under `tools/`) whose project reference only orders the build has no restore graph for it. An assets
+  file bound with `SbomAssetsBinding.Bundled` is the restore data of that project: the project is added as a project
+  node (its name and the restore version of the file) that the subject contains, with the assemblies `name.dll`,
+  `name.exe` and `name` and the files that sit next to the assemblies it owns (`.deps.json`, `.runtimeconfig.json`,
+  `.xml`), and the packages and projects that it references directly hang beneath it, not beneath the subject. The
+  rest of the file is read like any restore graph, so each package of it owns the shipped files that match its own
+  files by hash. The file does not add the project name to the subject's own assembly names.
+- **Root documents** [D47]: a payload file without a folder that is not a binary (icon, readme, notices) is the
+  subject's own and is never attributed to a dependency by hash.
 - **Unlisted project**: a project reference whose assembly is not in the payload is not listed as a component; its
   dependencies are treated as direct dependencies of the subject.
 - **Provenance**: a first-party component carries the property `sbommark:provenance=built-from-source`.

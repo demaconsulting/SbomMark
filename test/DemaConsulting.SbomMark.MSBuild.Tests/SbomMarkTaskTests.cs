@@ -71,6 +71,36 @@ public class SbomMarkTaskTests
     }
 
     /// <summary>
+    ///     Proves that an extra assets file with the metadata <c>Bundled</c> is passed with the part <c>bundled</c>, and
+    ///     that any other value of the metadata leaves it out.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_BuildToolArguments_BundledMetadata_AddsBundledPart()
+    {
+        // Arrange: the restore data of a bundled tool, and one extra file whose metadata is not true
+        var tool = new TaskItem("tool/project.assets.json");
+        tool.SetMetadata("TargetFramework", "net10.0");
+        tool.SetMetadata("Bundled", "true");
+        var other = new TaskItem("other/project.assets.json");
+        other.SetMetadata("TargetFramework", "net10.0");
+        other.SetMetadata("Bundled", "false");
+        var task = new SbomMarkTask { Package = "Lib.nupkg", SettingsFile = "s.rsp", ExtraAssets = [tool, other] };
+
+        // Act
+        var arguments = task.BuildToolArguments();
+
+        // Assert
+        Assert.Equal(
+            [
+                "generate", "--nupkg", "Lib.nupkg", "--embed", "--msbuild-diagnostics",
+                "--assets", "tool/project.assets.json;tfm=net10.0;bundled",
+                "--assets", "other/project.assets.json;tfm=net10.0",
+                "@s.rsp"
+            ],
+            arguments);
+    }
+
+    /// <summary>
     ///     Proves that the optional inputs leave their options out.
     /// </summary>
     [Fact]

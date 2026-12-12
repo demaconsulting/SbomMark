@@ -21,6 +21,7 @@ needs-review:
   - "src/**/buildTransitive/**"   # MSBuild props and targets packed into buildTransitive/
   - "src/**/buildMultiTargeting/**"  # MSBuild props and targets packed into buildMultiTargeting/
   - "src/**/buildCommon/**"       # Shared MSBuild props and targets packed into buildCommon/
+  - "src/Directory.Build.*"       # Self-hosting of the three packages: the extension's props and targets from source
   - "!**/obj/**"                  # Exclude build output
   - "!**/bin/**"                  # Exclude build output
   - "!node_modules/**"            # Exclude npm dependencies
@@ -1082,7 +1083,10 @@ reviews:
       - "src/DemaConsulting.SbomMark.MSBuild/buildMultiTargeting/**"
       - "src/DemaConsulting.SbomMark.MSBuild/buildTransitive/**"
       - "src/DemaConsulting.SbomMark.MSBuild/buildCommon/**"
+      - "src/Directory.Build.props"
+      - "src/Directory.Build.targets"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/**/*.cs"
+      - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/BundledTool/**"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/PackagesConfig/*"
       - "test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures/PackageReferenceNative/*"
 

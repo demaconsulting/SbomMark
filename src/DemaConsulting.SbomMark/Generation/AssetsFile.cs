@@ -98,6 +98,12 @@ internal sealed class AssetsFile
     public string? ProjectName { get; private set; }
 
     /// <summary>
+    ///     Gets the version of the project that the file belongs to as it was restored (the default <c>0.0.0</c> when
+    ///     the restore was not given a version), or null.
+    /// </summary>
+    public string? ProjectVersion { get; private set; }
+
+    /// <summary>
     ///     Gets the package folders that hold the restored packages.
     /// </summary>
     public List<string> PackageFolders { get; } = [];
@@ -445,6 +451,7 @@ internal sealed class AssetsFile
         if (project.TryGetProperty("restore", out var restore) && restore.ValueKind == JsonValueKind.Object)
         {
             ProjectName = GetString(restore, "projectName");
+            ProjectVersion = GetString(project, "version");
             if (restore.TryGetProperty("frameworks", out var restoreFrameworks) &&
                 restoreFrameworks.ValueKind == JsonValueKind.Object)
             {

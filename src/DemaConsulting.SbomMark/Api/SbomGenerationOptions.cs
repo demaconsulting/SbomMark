@@ -223,7 +223,10 @@ public sealed class SbomGenerationOptions
     /// <summary>
     ///     Gets the package ids of the projects that are published as packages in the same release. A bundled project
     ///     reference with one of these ids keeps its real package identity; any other bundled project
-    ///     is a first-party component without a NuGet purl.
+    ///     is a first-party component without a NuGet purl. An entry is an id, or <c>id=version</c> to name the version
+    ///     that the project is built with: a project that is published in the same release is built with the version of
+    ///     the package unless an entry says otherwise, because the version that a restore wrote into an assets file is
+    ///     the default <c>0.0.0</c> of a build that was given its version later.
     /// </summary>
     public IReadOnlyList<string> PublishedProjects { get; init; } = [];
 

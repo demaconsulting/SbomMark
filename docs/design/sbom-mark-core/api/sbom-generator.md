@@ -55,7 +55,9 @@ the nuspec inside the package [D10], so there is no name or version member.
   are not reported as unattributed (SBM3016).
 - `PublishedProjects`: `IReadOnlyList<string>` — the package ids of the projects published in the same release
   (decision D28): a bundled project reference with one of these ids keeps its real `pkg:nuget` identity, and any other
-  bundled project is a first-party component without a NuGet purl.
+  bundled project is a first-party component without a NuGet purl. An entry is an id or `id=version`; without a version
+  the project has the version of its restore data unless that is `0.0.0` (a restore that ran before the version was
+  set), and then the version of the package (decision D47).
 - `Detectors`: `IReadOnlyList<string>` — the names of the detectors that find the dependencies (decision D31); empty
   runs the standard detectors whose evidence exists (`project-assets`, `packages-config`, `nuspec`, `embedded-sbom` and
   `input-sbom`) and every plugin, a list runs exactly the named detectors, an unknown name is SBM3024, and a named
@@ -78,8 +80,9 @@ the nuspec inside the package [D10], so there is no name or version member.
   (`bsi-tr-03183-2` by default); the findings are returned as warnings (see *RuleEngine Design*).
 
 **SbomAssetsBinding**: `public sealed class` — `Path` (the assets file), `TargetFrameworks` (the target frameworks of
-the file that the package is built for, for example `net10.0`) and `RuntimeIdentifier` (or null). A binding without
-target frameworks is an error (SBM3002) [D20].
+the file that the package is built for, for example `net10.0`), `RuntimeIdentifier` (or null) and `Bundled` (default
+`false`; `true` when the file is the restore data of a project whose output the package bundles, decision D47). A
+binding without target frameworks is an error (SBM3002) [D20].
 
 **SbomInstallerEvidence**: `public enum` — `None` (0), `InstalledBytes` (1), `PayloadFolder` (2) and `FallbackFolder`
 (3); see `InstallerEvidence` above. Its members are tracked in `PublicAPI.Unshipped.txt`.

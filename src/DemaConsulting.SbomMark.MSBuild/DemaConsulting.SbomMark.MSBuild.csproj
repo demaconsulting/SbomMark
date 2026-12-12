@@ -62,6 +62,11 @@
 
     <!-- SBOM Configuration: SbomMark embeds its own SBOMs (self-hosted, see src/Directory.Build.targets) -->
     <SbomMarkSupplier>Organization: $(Company)</SbomMarkSupplier>
+    <!-- The tool that the package bundles (tools/net10.0) is a published sibling: its SBOM identity is the real package
+         (decision D28), with the version of this package. Its restore data is the evidence for everything under tools/
+         (item SbomMarkAssetsFile with Bundled), so that the tool, the core library and their dependencies are components
+         of the SBOM rather than unattributed files. -->
+    <SbomMarkPublishedProjects>DemaConsulting.SbomMark;DemaConsulting.SbomMark.Tool</SbomMarkPublishedProjects>
   </PropertyGroup>
 
   <!-- Runtime Dependencies -->
@@ -107,6 +112,11 @@
     <ProjectReference Include="..\DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj"
                       ReferenceOutputAssembly="false"
                       SetTargetFramework="TargetFramework=net10.0" />
+  </ItemGroup>
+
+  <!-- The restore data of the tool is the SBOM evidence for the files that the package bundles under tools/net10.0 -->
+  <ItemGroup>
+    <SbomMarkAssetsFile Include="..\DemaConsulting.SbomMark.Tool\obj\project.assets.json" TargetFramework="net10.0" Bundled="true" />
   </ItemGroup>
 
   <ItemGroup>

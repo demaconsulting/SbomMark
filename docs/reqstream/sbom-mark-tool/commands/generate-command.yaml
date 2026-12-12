@@ -89,6 +89,17 @@ sections:
                 tests:
                   - GenerateCommand_Run_PackageFolderOptions_TrustOnlyConfiguredFolders
 
+              - id: SbomMarkTool-GenerateCommand-BundledAssets
+                title: >-
+                  The GenerateCommand class shall accept the part bundled in an --assets value and a version in a
+                  --published-project value, and pass them to the generator.
+                justification: |
+                  The restore data of a bundled project and the version of a published project are inputs of the
+                  attribution of what a package bundles (decision D47); an option that the parser refused could not be
+                  used by the MSBuild extension.
+                tests:
+                  - GenerateCommand_Run_AssetsBundledAndPublishedProjectVersion_ReachesGenerator
+
               - id: SbomMarkTool-GenerateCommand-AssemblyName
                 title: >-
                   The GenerateCommand class shall pass --assembly-name to the generator, so that an assembly with a

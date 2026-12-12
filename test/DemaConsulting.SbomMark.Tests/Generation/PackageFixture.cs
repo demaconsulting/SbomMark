@@ -242,6 +242,11 @@ internal sealed class PackageFixture : IDisposable
         private readonly List<Entry> _entries = [];
 
         /// <summary>
+        ///     The version of the project that the file belongs to.
+        /// </summary>
+        private string _projectVersion = "1.0.0";
+
+        /// <summary>
         ///     Initializes a new instance of the <see cref="AssetsBuilder"/> class.
         /// </summary>
         /// <param name="fixture">The fixture.</param>
@@ -301,6 +306,17 @@ internal sealed class PackageFixture : IDisposable
         }
 
         /// <summary>
+        ///     Sets the version that the restore recorded for the project of the file (<c>1.0.0</c> by default).
+        /// </summary>
+        /// <param name="version">The version.</param>
+        /// <returns>This builder.</returns>
+        public AssetsBuilder ProjectVersion(string version)
+        {
+            _projectVersion = version;
+            return this;
+        }
+
+        /// <summary>
         ///     Writes the assets file.
         /// </summary>
         /// <param name="fileName">The file name inside the fixture folder.</param>
@@ -349,7 +365,7 @@ internal sealed class PackageFixture : IDisposable
                 ["packageFolders"] = new Dictionary<string, object> { [_fixture.Packages + Path.DirectorySeparatorChar] = new Dictionary<string, object>() },
                 ["project"] = new Dictionary<string, object>
                 {
-                    ["version"] = "1.0.0",
+                    ["version"] = _projectVersion,
                     ["restore"] = new Dictionary<string, object> { ["projectName"] = _projectName, ["frameworks"] = restoreFrameworks },
                     ["frameworks"] = projectFrameworks,
                 },

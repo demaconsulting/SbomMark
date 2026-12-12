@@ -62,8 +62,9 @@ internal static class GenerationScenarios
     ///     source-only package and two build tools. The nuspec declares no dependency.
     /// </summary>
     /// <param name="fixture">The fixture.</param>
+    /// <param name="coreVersion">The version that the restore recorded for the internal project (an unset project version is <c>0.0.0</c>).</param>
     /// <returns>The package path and the assets path.</returns>
-    public static (string Package, string Assets) ToolBundlingProjectReferences(PackageFixture fixture)
+    public static (string Package, string Assets) ToolBundlingProjectReferences(PackageFixture fixture, string coreVersion = "1.2.3")
     {
         const string mit = "<license type=\"expression\">MIT</license><authors>Fixture Authors</authors><projectUrl>https://example.org/fixture</projectUrl>";
         fixture.AddCachedPackage("Antlr4.Runtime.Standard", "4.13.1", "<authors>Sam Harwell</authors><license type=\"expression\">BSD-3-Clause</license><projectUrl>https://github.com/antlr/antlr4</projectUrl>", new Dictionary<string, byte[]> { ["lib/netstandard2.0/Antlr4.Runtime.Standard.dll"] = PackageFixture.Binary("antlr") });
@@ -76,7 +77,7 @@ internal static class GenerationScenarios
         var assets = fixture.Assets("DemaConsulting.Fixture.Tool")
             .Project(
                 "Fixture.Core",
-                "1.2.3",
+                coreVersion,
                 ["Fixture.Core.dll"],
                 new Dictionary<string, string>
                 {
@@ -111,6 +112,48 @@ internal static class GenerationScenarios
             },
             "DemaConsulting.Fixture.Tool.nuspec");
         return (package, assets);
+    }
+
+    /// <summary>
+    ///     The package that bundles a tool under <c>tools/</c>, shaped like the SbomMark MSBuild package: the package has
+    ///     no restore graph for the tool, the restore data of the tool project is the second assets file. The tool
+    ///     references an internal library, which brings one package; the restore of every project recorded the unset
+    ///     version <c>0.0.0</c>, while the package is 3.4.5.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <returns>The package path, the assets path of the packaged project and the assets path of the bundled tool.</returns>
+    public static (string Package, string OwnAssets, string ToolAssets) PackageBundlingATool(PackageFixture fixture)
+    {
+        fixture.AddCachedPackage(
+            "Antlr4.Runtime.Standard",
+            "4.13.1",
+            "<authors>Sam Harwell</authors><license type=\"expression\">BSD-3-Clause</license><projectUrl>https://github.com/antlr/antlr4</projectUrl>",
+            new Dictionary<string, byte[]> { ["lib/netstandard2.0/Antlr4.Runtime.Standard.dll"] = PackageFixture.Binary("antlr") });
+
+        var ownAssets = fixture.Assets("Fixture.Build").ProjectVersion("0.0.0").Write("own.assets.json");
+        var toolAssets = fixture.Assets("Fixture.Tool")
+            .ProjectVersion("0.0.0")
+            .Project("Fixture.Core", "0.0.0", ["Fixture.Core.dll"], new Dictionary<string, string> { ["Antlr4.Runtime.Standard"] = "4.13.1" })
+            .Package("Antlr4.Runtime.Standard", "4.13.1", ["lib/netstandard2.0/Antlr4.Runtime.Standard.dll"])
+            .Write("tool.assets.json");
+
+        var package = fixture.WriteNupkg(
+            "fixture.build.3.4.5.nupkg",
+            PackageFixture.Nuspec("Fixture.Build", "3.4.5", "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["build/Fixture.Build.targets"] = PackageFixture.Text("<Project />"),
+                ["tasks/netstandard2.0/Fixture.Build.dll"] = PackageFixture.Binary("task"),
+                ["tools/net10.0/Fixture.Tool.dll"] = PackageFixture.Binary("tool"),
+                ["tools/net10.0/Fixture.Tool.exe"] = PackageFixture.Binary("tool-exe"),
+                ["tools/net10.0/Fixture.Tool.deps.json"] = PackageFixture.Text("{}"),
+                ["tools/net10.0/Fixture.Tool.runtimeconfig.json"] = PackageFixture.Text("{}"),
+                ["tools/net10.0/Fixture.Core.xml"] = PackageFixture.Text("<doc />"),
+                ["tools/net10.0/Fixture.Core.dll"] = PackageFixture.Binary("core"),
+                ["tools/net10.0/Antlr4.Runtime.Standard.dll"] = PackageFixture.Binary("antlr"),
+            },
+            "Fixture.Build.nuspec");
+        return (package, ownAssets, toolAssets);
     }
 
     /// <summary>

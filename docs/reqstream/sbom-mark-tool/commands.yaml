@@ -29,6 +29,7 @@ sections:
               - SbomMarkTool-GenerateCommand-Decoration
               - SbomMarkTool-GenerateCommand-DecorationInvalid
               - SbomMarkTool-GenerateCommand-PackageInputs
+              - SbomMarkTool-GenerateCommand-BundledAssets
               - SbomMarkTool-GenerateCommand-AssemblyName
             tests:
               - CommandsSubsystem_Generate_Nupkg_WritesBothFormats

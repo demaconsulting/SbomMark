@@ -20,8 +20,19 @@
     <_SbomMarkToolAssembly>$(SbomMarkToolPath)</_SbomMarkToolAssembly>
   </PropertyGroup>
 
-  <UsingTask TaskName="DemaConsulting.SbomMark.MSBuild.SbomMarkWriteSettings" AssemblyFile="$(_SbomMarkTaskAssembly)" />
-  <UsingTask TaskName="DemaConsulting.SbomMark.MSBuild.SbomMarkTask" AssemblyFile="$(_SbomMarkTaskAssembly)" />
+  <!-- SbomMarkTaskHost=true runs the two tasks in a task host process of their own (TaskHostFactory) instead of in the
+       MSBuild node. A node that is kept for the next build (MSBuild node reuse) keeps the task assembly loaded and so
+       locks the file, which only matters where the assembly is rebuilt between two builds: SbomMark's own build,
+       which embeds its SBOMs with the assembly that it has just built (decision D47). A package consumer loads the
+       assembly from the immutable NuGet cache, so the default (false) avoids the cost of the extra process. -->
+  <UsingTask TaskName="DemaConsulting.SbomMark.MSBuild.SbomMarkWriteSettings" AssemblyFile="$(_SbomMarkTaskAssembly)"
+             Condition="'$(SbomMarkTaskHost)' != 'true'" />
+  <UsingTask TaskName="DemaConsulting.SbomMark.MSBuild.SbomMarkTask" AssemblyFile="$(_SbomMarkTaskAssembly)"
+             Condition="'$(SbomMarkTaskHost)' != 'true'" />
+  <UsingTask TaskName="DemaConsulting.SbomMark.MSBuild.SbomMarkWriteSettings" AssemblyFile="$(_SbomMarkTaskAssembly)"
+             TaskFactory="TaskHostFactory" Condition="'$(SbomMarkTaskHost)' == 'true'" />
+  <UsingTask TaskName="DemaConsulting.SbomMark.MSBuild.SbomMarkTask" AssemblyFile="$(_SbomMarkTaskAssembly)"
+             TaskFactory="TaskHostFactory" Condition="'$(SbomMarkTaskHost)' == 'true'" />
 
   <!--
     Defaults that depend on the project body. Properties of the project win; both spellings of the Microsoft.Sbom.Targets
@@ -162,7 +173,7 @@
          that produces a semicolon would split the fact into two. -->
     <ItemGroup>
       <_SbomMarkSelection Include="$([MSBuild]::Escape('assets=$(ProjectAssetsFile);exists=$([System.IO.File]::Exists($(ProjectAssetsFile)));tfm=$(_SbomMarkTargetFrameworks)'))" Condition="'$(ProjectAssetsFile)' != ''" />
-      <_SbomMarkSelection Include="@(SbomMarkAssetsFile->'extra-assets=%(FullPath),tfm=%(TargetFramework),rid=%(RuntimeIdentifier)')" />
+      <_SbomMarkSelection Include="@(SbomMarkAssetsFile->'extra-assets=%(FullPath),tfm=%(TargetFramework),rid=%(RuntimeIdentifier),bundled=%(Bundled)')" />
       <_SbomMarkSelection Include="@(_SbomMarkPackage->'package=%(FullPath),rid=%(RuntimeIdentifier),report=%(ReportFile),notices=%(NoticesFile)')" />
       <_SbomMarkSelection Include="$([MSBuild]::Escape('sidecar-directory=$(_SbomMarkSidecarDirectory)'))" />
     </ItemGroup>

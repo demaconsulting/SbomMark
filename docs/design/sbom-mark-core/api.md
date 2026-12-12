@@ -145,6 +145,7 @@ public sealed class SbomAssetsBinding                                           
     public string Path { get; init; } = string.Empty;
     public IReadOnlyList<string> TargetFrameworks { get; init; } = [];
     public string? RuntimeIdentifier { get; init; }
+    public bool Bundled { get; init; }                                              // D47
 }
 
 public sealed class SbomGenerationResult                                            // PR 5

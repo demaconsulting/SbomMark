@@ -127,7 +127,8 @@ public sealed class SbomMarkTask : ToolTask
 
     /// <summary>
     ///     Gets or sets the additional assets files; each carries <c>TargetFramework</c> and optionally
-    ///     <c>RuntimeIdentifier</c> metadata.
+    ///     <c>RuntimeIdentifier</c> and <c>Bundled</c> (<c>true</c> for the restore data of a project whose output the
+    ///     package bundles) metadata.
     /// </summary>
     public ITaskItem[] ExtraAssets { get; set; } = [];
 
@@ -239,7 +240,12 @@ public sealed class SbomMarkTask : ToolTask
         AddAssets(arguments, AssetsFile, TargetFrameworks, RuntimeIdentifier);
         foreach (var item in ExtraAssets)
         {
-            AddAssets(arguments, item.ItemSpec, item.GetMetadata("TargetFramework"), item.GetMetadata("RuntimeIdentifier"));
+            AddAssets(
+                arguments,
+                item.ItemSpec,
+                item.GetMetadata("TargetFramework"),
+                item.GetMetadata("RuntimeIdentifier"),
+                string.Equals(item.GetMetadata("Bundled"), "true", StringComparison.OrdinalIgnoreCase));
         }
 
         foreach (var item in PackagesConfig)
@@ -360,7 +366,8 @@ public sealed class SbomMarkTask : ToolTask
     /// <param name="file">The assets file, or empty.</param>
     /// <param name="targetFrameworks">The target frameworks, separated by semicolons.</param>
     /// <param name="runtimeIdentifier">The runtime identifier, or empty.</param>
-    private static void AddAssets(List<string> arguments, string? file, string? targetFrameworks, string? runtimeIdentifier)
+    /// <param name="bundled">True when the file is the restore data of a project that the package bundles.</param>
+    private static void AddAssets(List<string> arguments, string? file, string? targetFrameworks, string? runtimeIdentifier, bool bundled = false)
     {
         if (string.IsNullOrWhiteSpace(file))
         {
@@ -374,6 +381,11 @@ public sealed class SbomMarkTask : ToolTask
         if (!string.IsNullOrWhiteSpace(runtimeIdentifier))
         {
             spec += ";rid=" + runtimeIdentifier!.Trim();
+        }
+
+        if (bundled)
+        {
+            spec += ";bundled";
         }
 
         arguments.Add("--assets");
