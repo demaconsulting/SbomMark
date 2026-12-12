@@ -1399,7 +1399,9 @@ after final signing.
      `SbomMarkSidecarDirectory`. When that default lies inside the payload (one folder for `OutDir` and `IntDir`, as a
      single-project Visual Studio solution often has), the work folder is `obj\sbommark\{Configuration}\{Platform}\` of
      the project instead. A sidecar folder, or a work folder after that fallback, that is still inside the payload is
-     the error SBM5014 (new): it would be hashed by the next build. An installer project harvests from the sidecar
+     the error SBM5014 (new): it would be hashed by the next build. The check compares the path text and also looks in
+     the payload for a marker file that is written into those folders and deleted again, so that links (`/var` and
+     `/private/var` on macOS, junctions) do not hide the overlap. An installer project harvests from the sidecar
      folder by property.
   4. **Incremental build.** Inputs: the files of the payload, the `packages.config` files, the decoration, variable and
      input SBOM files (as items whether or not they exist, the lesson of PR 14c: creating or deleting one must

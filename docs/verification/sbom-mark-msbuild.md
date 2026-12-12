@@ -354,6 +354,12 @@ time stamp; the selection lines of the settings file carry them. This scenario i
 the obj folder is inside the payload, so the build fails with SBM5014 and writes nothing there. This scenario is tested
 by `SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayload_ErrorSbm5014`.
 
+**SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayloadThroughLink_ErrorSbm5014**: The same output folder spelled through
+a link to the project folder (a symbolic link, or a junction on Windows) is SBM5014 too, because the check also looks
+for a marker file in the payload and does not rely on the path text alone; macOS builds reach their temporary folders
+through `/var` for `/private/var`, which made the first version of the check pass there. This scenario is tested by
+`SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayloadThroughLink_ErrorSbm5014`.
+
 **SbomMarkMsbuild_BuildNonSdkProject_SubjectNameDiffersFromTargetName_AttributesByTargetName**: With a subject name that
 differs from `TargetName`, the output of the project gets no SBM3016 and the settings pass `TargetName` as the only
 assembly name. This scenario is tested by

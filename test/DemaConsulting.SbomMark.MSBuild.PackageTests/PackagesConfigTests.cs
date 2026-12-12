@@ -275,6 +275,54 @@ public class PackagesConfigTests
     }
 
     /// <summary>
+    ///     Proves that the same check holds when the output folder reaches the project folder through a link, which a
+    ///     comparison of the path text cannot see (macOS has <c>/var</c> for <c>/private/var</c>, Windows has junctions
+    ///     and short names).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayloadThroughLink_ErrorSbm5014()
+    {
+        // Arrange: a link to the project folder, as the output folder
+        using var workspace = PrepareStub();
+        var link = workspace.Root + "-link";
+        MakeLink(link, workspace.Root);
+        try
+        {
+            // Act
+            var result = Build(workspace, "-p:OutDir=" + link + Path.DirectorySeparatorChar);
+
+            // Assert
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("SBM5014", result.Output, StringComparison.Ordinal);
+            Assert.False(Directory.Exists(workspace.PathOf("obj/sbommark")) && Directory.GetFiles(workspace.PathOf("obj/sbommark"), "*", SearchOption.AllDirectories).Length > 0, "Nothing is generated");
+        }
+        finally
+        {
+            // Remove the link itself and never what it points to
+            Directory.Delete(link, recursive: false);
+        }
+    }
+
+    /// <summary>
+    ///     Makes a directory link, a symbolic link where the system allows it and else a junction (Windows).
+    /// </summary>
+    /// <param name="link">The path of the link.</param>
+    /// <param name="target">The folder that it points to.</param>
+    private static void MakeLink(string link, string target)
+    {
+        try
+        {
+            Directory.CreateSymbolicLink(link, target);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is UnauthorizedAccessException or IOException)
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"") { UseShellExecute = false, CreateNoWindow = true })!;
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+        }
+    }
+
+    /// <summary>
     ///     Proves that the subject name is identity only: the binary is attributed by <c>TargetName</c>, which is the only
     ///     assembly name that the settings pass, so the output of the project is the subject's own (no SBM3016) although
     ///     the subject has another name.

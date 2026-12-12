@@ -461,6 +461,7 @@ sections:
           - SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_UsesPackageEvidence
           - SbomMarkMsbuild_BuildNonSdkProject_SidecarsNeverInsidePayload
           - SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayload_ErrorSbm5014
+          - SbomMarkMsbuild_BuildNonSdkProject_ObjInsidePayloadThroughLink_ErrorSbm5014
 
       - id: SbomMarkMsbuild-System-PackagesConfigSubject
         title: >-

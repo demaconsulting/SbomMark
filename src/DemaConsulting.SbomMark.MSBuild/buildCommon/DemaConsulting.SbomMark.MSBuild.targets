@@ -419,6 +419,23 @@
            Text="The work files of the SBOMs of '$(MSBuildProjectName)' would be written to '$(_SbomMarkPcWorkDir)', which lies inside the folder that they describe ('$(_SbomMarkPcPayload)'). Use a payload (OutDir or SbomMarkPayloadDirectory) that does not contain the obj folder of the project."
            Condition="$(_SbomMarkPcWorkDir.StartsWith('$(_SbomMarkPcPayload)', System.StringComparison.OrdinalIgnoreCase))" />
 
+    <!-- The comparison of the paths above is textual, so it cannot see that two spellings name one folder (a symbolic
+         link such as /var and /private/var of macOS, a junction, a short Windows name). The file system can: a marker
+         file is written into the work folder and into the sidecar folder, and when a search of the payload finds one,
+         the folder is inside the payload. The markers are deleted again, so that the folder of the SBOMs holds only SBOMs. -->
+    <PropertyGroup>
+      <_SbomMarkPcMarkerName>sbommark-work-folder.marker</_SbomMarkPcMarkerName>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_SbomMarkPcWorkDir)$(_SbomMarkPcMarkerName)" Lines="SbomMark work folder of $(MSBuildProjectName)" Overwrite="true" />
+    <WriteLinesToFile File="$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcMarkerName)" Lines="SbomMark sidecar folder of $(MSBuildProjectName)" Overwrite="true" />
+    <ItemGroup>
+      <_SbomMarkPcMarkerInPayload Include="$(_SbomMarkPcPayload)**/$(_SbomMarkPcMarkerName)" />
+    </ItemGroup>
+    <Delete Files="$(_SbomMarkPcWorkDir)$(_SbomMarkPcMarkerName);$(_SbomMarkPcSidecarDirectory)$(_SbomMarkPcMarkerName)" />
+    <Error Code="SBM5014"
+           Text="The work files or the SBOMs of '$(MSBuildProjectName)' would be written inside the folder that they describe ('$(_SbomMarkPcPayload)'; found through '@(_SbomMarkPcMarkerInPayload)'). Use a payload (OutDir or SbomMarkPayloadDirectory) that does not contain the obj folder of the project, and a sidecar folder outside it."
+           Condition="'@(_SbomMarkPcMarkerInPayload)' != ''" />
+
     <!-- The packages.config files: the one of the project folder, or the files that SbomMarkPackagesConfig names -->
     <ItemGroup>
       <_SbomMarkPcConfigItem Include="$(SbomMarkPackagesConfig)" Condition="'$(SbomMarkPackagesConfig)' != ''" />

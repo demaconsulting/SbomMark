@@ -140,7 +140,10 @@ Build (Microsoft.Cpp.targets: ... Link)
   `$(IntDir)sbommark\`, or to `SbomMarkSidecarDirectory`. A single-project solution often has one folder for `OutDir`
   and `IntDir`; the default then falls back to `obj\sbommark\{Configuration}\{Platform}\` of the project, because a
   file inside the payload would be described by the next build. A sidecar folder, or a work folder after that fallback,
-  that is still inside the payload (an `OutDir` that is the project folder or an ancestor of `obj`) is SBM5014.
+  that is still inside the payload (an `OutDir` that is the project folder or an ancestor of `obj`) is SBM5014. The
+  comparison of the path text cannot see links (`/var` and `/private/var` on macOS, junctions, short Windows names), so
+  a marker file is also written into the work and sidecar folders, searched for in the payload and deleted again; one
+  that is found means the folder is inside the payload.
 - **Incremental build**: the inputs are the files of the payload, the `packages.config` files, the decoration, variable
   and input SBOM files (named in the inputs whether or not they exist, so that creating or deleting one regenerates),
   the settings file and the task and tool assemblies; the outputs are the stamp, the two sidecars under the file name
