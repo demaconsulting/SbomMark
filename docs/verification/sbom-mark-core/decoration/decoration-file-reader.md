@@ -118,3 +118,6 @@ a capture with a `JobId` and a `Versions` object gives the members of `Versions`
 **VariableFileReader_Variables_SubstituteIntoDecoration**: An array, truncated JSON, a name with a blank, a number, a
 repeated name, a missing file and a file larger than 1 MiB are SBM4010 with the reason; the variables of a file replace
 `${name}` in a decoration. These scenarios are tested by the tests of the same names.
+
+**VariableFileReader_FileAtTheLimit_ReadAndOneByteMoreRefused**: A variable file of exactly 1 MiB is read and one byte
+more is SBM4010; the limit is on the bytes that are read. This scenario is tested by the test of the same name.

@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 
 namespace DemaConsulting.SbomMark.Decoration;
@@ -61,13 +62,16 @@ internal static class VariableFileReader
         string text;
         try
         {
-            var info = new FileInfo(path);
-            if (!info.Exists)
+            if (!File.Exists(path))
             {
                 throw DiagnosticCatalog.Exception("SBM4010", "the file was not found", path, null);
             }
 
-            if (info.Length > MaxBytes)
+            // Read at most one byte more than the limit, so that a file that grows after it was opened cannot exhaust
+            // memory, and decode only what was read
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var bytes = ReadBounded(stream, MaxBytes + 1);
+            if (bytes.Length > MaxBytes)
             {
                 throw DiagnosticCatalog.Exception(
                     "SBM4010",
@@ -76,14 +80,32 @@ internal static class VariableFileReader
                     null);
             }
 
-            text = File.ReadAllText(path);
+            text = new UTF8Encoding(false).GetString(bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             throw DiagnosticCatalog.Exception("SBM4010", ex.Message, path, ex);
         }
-
         return Parse(text, path);
+    }
+
+    /// <summary>
+    ///     Reads at most a number of bytes from a stream.
+    /// </summary>
+    /// <param name="stream">The stream.</param>
+    /// <param name="limit">The largest number of bytes to read.</param>
+    /// <returns>The bytes that were read; as many as the limit when the stream holds at least that many.</returns>
+    private static byte[] ReadBounded(Stream stream, long limit)
+    {
+        using var buffer = new MemoryStream();
+        var block = new byte[8192];
+        int read;
+        while (buffer.Length < limit && (read = stream.Read(block, 0, (int)Math.Min(block.Length, limit - buffer.Length))) > 0)
+        {
+            buffer.Write(block, 0, read);
+        }
+
+        return buffer.ToArray();
     }
 
     /// <summary>
@@ -115,13 +137,11 @@ internal static class VariableFileReader
 
             var members = root;
             var capture = false;
-            foreach (var member in root.EnumerateObject())
+            foreach (var member in root.EnumerateObject().Where(m =>
+                         string.Equals(m.Name, VersionsMember, StringComparison.Ordinal) && m.Value.ValueKind == JsonValueKind.Object))
             {
-                if (string.Equals(member.Name, VersionsMember, StringComparison.Ordinal) && member.Value.ValueKind == JsonValueKind.Object)
-                {
-                    members = member.Value;
-                    capture = true;
-                }
+                members = member.Value;
+                capture = true;
             }
 
             var result = new SortedDictionary<string, string>(StringComparer.Ordinal);

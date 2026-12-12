@@ -67,6 +67,7 @@ sections:
                   - InputSbomDetector_UnusableEntries_AreErrorsAndAllReported
                   - InputSbomDetector_InvalidRoleOrScope_IsSbm3041
                   - InputSbomDetector_RootIsSubject_NeedsSubjectRole
+                  - InputSbomDetector_FileAtTheLimit_MergedAndOneByteMoreRefused
 
               - id: SbomMarkCore-InputSbomDetector-AllSubjects
                 title: >-

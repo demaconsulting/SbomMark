@@ -99,4 +99,5 @@ sections:
                   - VariableFileReader_VersionsAsString_IsAFlatVariable
                   - VariableFileReader_Invalid_IsSbm4010
                   - VariableFileReader_MissingOrTooLarge_IsSbm4010
+                  - VariableFileReader_FileAtTheLimit_ReadAndOneByteMoreRefused
                   - VariableFileReader_Variables_SubstituteIntoDecoration

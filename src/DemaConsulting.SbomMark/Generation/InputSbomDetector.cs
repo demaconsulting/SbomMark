@@ -315,22 +315,29 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         byte[] content;
         try
         {
-            var info = new FileInfo(path);
-            if (!info.Exists)
+            if (!File.Exists(path))
             {
                 state.Diagnostics.Add("SBM3041", path + " (the file does not exist)");
                 return null;
             }
 
-            if (info.Length > MaxBytes)
+            // Read at most one byte more than the limit, so that a file that grows after it was opened cannot exhaust
+            // memory
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var buffer = new MemoryStream();
+            var block = new byte[81920];
+            int read;
+            while (buffer.Length <= MaxBytes && (read = stream.Read(block, 0, (int)Math.Min(block.Length, MaxBytes + 1 - buffer.Length))) > 0)
+            {
+                buffer.Write(block, 0, read);
+            }
+
+            if (buffer.Length > MaxBytes)
             {
                 state.Diagnostics.Add("SBM3041", path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB)");
                 return null;
             }
 
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            using var buffer = new MemoryStream();
-            stream.CopyTo(buffer);
             content = buffer.ToArray();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

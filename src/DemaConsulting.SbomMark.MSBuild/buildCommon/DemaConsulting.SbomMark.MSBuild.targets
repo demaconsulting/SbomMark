@@ -172,9 +172,9 @@
       <_SbomMarkInput Include="@(_SbomMarkPackage)" />
       <_SbomMarkInput Include="$(ProjectAssetsFile)" Condition="Exists('$(ProjectAssetsFile)')" />
       <_SbomMarkInput Include="@(SbomMarkAssetsFile)" />
-      <_SbomMarkInput Include="@(_SbomMarkDecorationFileItem)" Condition="Exists('%(FullPath)')" />
-      <_SbomMarkInput Include="@(_SbomMarkVariableFileItem)" Condition="Exists('%(FullPath)')" />
-      <_SbomMarkInput Include="@(SbomMarkInputSbom)" Condition="Exists('%(FullPath)')" />
+      <_SbomMarkInput Include="@(_SbomMarkDecorationFileItem)" />
+      <_SbomMarkInput Include="@(_SbomMarkVariableFileItem)" />
+      <_SbomMarkInput Include="@(SbomMarkInputSbom)" />
       <_SbomMarkInput Include="$(_SbomMarkSettingsFile)" />
       <_SbomMarkInput Include="$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)" />
 
@@ -239,7 +239,7 @@
           AfterTargets="Build"
           DependsOnTargets="_SbomMarkMsiPrepare;_SbomMarkMsiFindInstallers"
           Condition="'$(SbomMarkEnabled)' == 'true' and '$(GenerateSBOM)' != 'false' and '$(MSBuildProjectExtension)' == '.wixproj' and '$(OutputType)' == 'Package'"
-          Inputs="@(_SbomMarkMsi);$(_SbomMarkMsiSettingsFile);$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)"
+          Inputs="@(_SbomMarkMsi);@(_SbomMarkMsiPayloadFile);$(_SbomMarkMsiSettingsFile);$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)"
           Outputs="@(_SbomMarkMsiOutput)">
     <SbomMarkTask ToolDllPath="$(_SbomMarkToolAssembly)"
                   Msi="%(_SbomMarkMsi.FullPath)"
@@ -313,9 +313,9 @@
 
     <ItemGroup>
       <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiPayload)\**" Condition="'$(_SbomMarkMsiPayload)' != ''" />
-      <_SbomMarkMsiPayloadFile Include="@(_SbomMarkMsiDecorationFileItem)" Condition="Exists('%(FullPath)')" />
-      <_SbomMarkMsiPayloadFile Include="@(_SbomMarkMsiVariableFileItem)" Condition="Exists('%(FullPath)')" />
-      <_SbomMarkMsiPayloadFile Include="@(SbomMarkInputSbom)" Condition="Exists('%(FullPath)')" />
+      <_SbomMarkMsiPayloadFile Include="@(_SbomMarkMsiDecorationFileItem)" />
+      <_SbomMarkMsiPayloadFile Include="@(_SbomMarkMsiVariableFileItem)" />
+      <_SbomMarkMsiPayloadFile Include="@(SbomMarkInputSbom)" />
       <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).cdx.json"
                                Condition="$(SbomMarkFormats.ToLowerInvariant().Contains('cyclonedx'))" />
       <_SbomMarkMsiPayloadSbom Include="$(_SbomMarkMsiPayloadSbomDirectory)\$(_SbomMarkMsiName).$(_SbomMarkMsiVersion).spdx.json"

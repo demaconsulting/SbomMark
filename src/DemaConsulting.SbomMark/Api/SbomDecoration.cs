@@ -76,7 +76,8 @@ namespace DemaConsulting.SbomMark;
 ///         <item><description><c>dependencies-complete</c>: <c>true</c> when the component's own dependencies are all
 ///         listed, <c>false</c> when they are not.</description></item>
 ///         <item><description><c>linkage</c>: how the component is linked into the subject: <c>static</c>,
-///         <c>dynamic</c> or <c>embedded-source</c>, recorded with the basis <c>declared</c> (decision D36).</description></item>
+///         <c>dynamic</c> or <c>embedded-source</c>, recorded with the basis <c>declared</c> (decision D36), or
+///         <c>none</c>, which records no linkage.</description></item>
 ///         <item><description><c>files</c>: a list of globs that select payload files of the document by their
 ///         relative path with <c>/</c> separators (<c>*</c> and <c>?</c> stay inside a folder, <c>**</c> crosses
 ///         folders, matching is case-sensitive). The selected files move from the subject to this component; a glob

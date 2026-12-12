@@ -64,3 +64,7 @@ tested by the tests of the same names (a theory with six cases for the second).
 **SbomMarkCore_Generate_VendoredCodeAndToolchain_DeclaredOnceNotTyped**: Story A2 end to end: the vendored tree as
 contained, a shared toolchain file and a product file combined, the versions from a capture, and SPDX `CONTAINS` and
 `BUILD_TOOL_OF`. This scenario is tested by the test of the same name.
+
+**InputSbomDetector_FileAtTheLimit_MergedAndOneByteMoreRefused**: The limit is on the bytes that are read, not on the
+length that the file system reports: an SBOM of exactly 16 MiB is merged and one byte more is SBM3041. This scenario is
+tested by the test of the same name.

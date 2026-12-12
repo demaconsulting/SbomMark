@@ -170,4 +170,27 @@ public class VariableFileReaderTests
         // Assert
         Assert.Equal("9.60.2", Assert.Single(decoration.Data.Components).Version);
     }
+
+    /// <summary>
+    ///     Proves that the limit is on the bytes that are read: a file of exactly the limit is read, and one byte more is
+    ///     refused.
+    /// </summary>
+    [Fact]
+    public void VariableFileReader_FileAtTheLimit_ReadAndOneByteMoreRefused()
+    {
+        // Arrange: valid JSON padded with blanks
+        using var fixture = new PackageFixture();
+        const string json = "{ \"a\": \"1\" }";
+        var limit = (int)DemaConsulting.SbomMark.Decoration.VariableFileReader.MaxBytes;
+        var exact = Write(fixture, json + new string(' ', limit - json.Length));
+        var over = Write(fixture, json + new string(' ', limit - json.Length + 1));
+
+        // Act
+        var variables = SbomDecoration.LoadVariables(exact);
+        var ex = Assert.Throws<SbomException>(() => SbomDecoration.LoadVariables(over));
+
+        // Assert
+        Assert.Equal("1", variables["a"]);
+        Assert.Contains("larger than 1024 KiB", Assert.Single(ex.Diagnostics).Message, StringComparison.Ordinal);
+    }
 }

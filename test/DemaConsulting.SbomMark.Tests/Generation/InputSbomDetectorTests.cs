@@ -499,4 +499,30 @@ public class InputSbomDetectorTests
         Assert.Contains(AllCdxComponents(cdx), c => Text(c, "name") == "Vendored RTOS");
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity == SbomSeverity.Error);
     }
+
+    /// <summary>
+    ///     Proves that the size limit is on the bytes that are read: an SBOM of exactly 16 MiB (padded with blanks) is
+    ///     merged, and one byte more is SBM3041.
+    /// </summary>
+    [Fact]
+    public void InputSbomDetector_FileAtTheLimit_MergedAndOneByteMoreRefused()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var document = VendorSdk();
+        var exact = Enumerable.Repeat((byte)' ', (int)InputSbomDetector.MaxBytes).ToArray();
+        document.CopyTo(exact, 0);
+        var over = Enumerable.Repeat((byte)' ', exact.Length + 1).ToArray();
+        document.CopyTo(over, 0);
+        var exactPath = Write(fixture, exact, "exact.spdx.json");
+        var overPath = Write(fixture, over, "over.spdx.json");
+
+        // Act
+        var model = ModelOf(Generate(fixture, new SbomInputSbom { Path = exactPath }));
+        var ex = Assert.Throws<SbomException>(() => Generate(fixture, new SbomInputSbom { Path = overPath }));
+
+        // Assert
+        Assert.Contains(model.Components.Values, c => c.Name == "VendorSdk");
+        Assert.Contains("larger than 16 MiB", Assert.Single(ex.Diagnostics).Message, StringComparison.Ordinal);
+    }
 }
