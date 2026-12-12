@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
 
@@ -40,6 +41,14 @@ public sealed class SbomMarkTask : ToolTask
     ///     The prefix of the lines that the tool prints for an error that it did not give a code.
     /// </summary>
     private const string ToolErrorPrefix = "Error:";
+
+    /// <summary>
+    ///     A warning line of the tool in the MSBuild canonical format, split around the word <c>warning</c>.
+    /// </summary>
+    private static readonly Regex ToolWarningLine = new(
+        @"^(?<before>.*?:\s*)warning(?<after>\s+(?<code>SBM\d{4})\s*:.*)$",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     /// <summary>
     ///     Gets or sets the path of the tool assembly, <c>DemaConsulting.SbomMark.Tool.dll</c>.
@@ -153,6 +162,25 @@ public sealed class SbomMarkTask : ToolTask
     public string? DotNetHostPath { get; set; }
 
     /// <summary>
+    ///     Gets or sets the <c>TreatWarningsAsErrors</c> property of the project. MSBuild applies only
+    ///     <c>WarningsAsErrors</c>, <c>MSBuildWarningsAsErrors</c> and <c>NoWarn</c> to the warnings of a task, so the
+    ///     task makes the warnings that the tool prints errors itself when this is <see langword="true"/>.
+    /// </summary>
+    public bool TreatWarningsAsErrors { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the <c>WarningsNotAsErrors</c> property of the project: the codes, separated by semicolons or
+    ///     commas, that stay warnings although <see cref="TreatWarningsAsErrors"/> is set.
+    /// </summary>
+    public string? WarningsNotAsErrors { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the <c>NoWarn</c> property of the project: the codes that are not promoted to errors, because
+    ///     MSBuild turns them into messages.
+    /// </summary>
+    public string? NoWarn { get; set; }
+
+    /// <summary>
     ///     Gets or sets the function that reads an environment variable; the tests replace it.
     /// </summary>
     internal Func<string, string?> GetEnvironmentVariable { get; set; } = Environment.GetEnvironmentVariable;
@@ -203,7 +231,8 @@ public sealed class SbomMarkTask : ToolTask
             return false;
         }
 
-        return base.Execute();
+        // A promoted warning is an error although the tool succeeded, so it must fail the task
+        return base.Execute() && !Log.HasLoggedErrors;
     }
 
     /// <summary>
@@ -287,13 +316,59 @@ public sealed class SbomMarkTask : ToolTask
     }
 
     /// <inheritdoc />
-    protected override void LogEventsFromTextOutput(string singleLine, MessageImportance messageImportance)
+    protected override void LogEventsFromTextOutput(string singleLine, MessageImportance messageImportance) =>
+        RelayToolLine(singleLine, messageImportance);
+
+    /// <summary>
+    ///     Logs one output line of the tool: an error without a code as SBM5005, any other line as MSBuild parses it, so
+    ///     that the SBM code reaches the log and the warning-control properties of the project apply.
+    /// </summary>
+    /// <param name="singleLine">The output line.</param>
+    /// <param name="messageImportance">The importance of a line that is a plain message.</param>
+    internal void RelayToolLine(string singleLine, MessageImportance messageImportance)
     {
         if (!TryLogToolError(singleLine))
         {
-            base.LogEventsFromTextOutput(singleLine, messageImportance);
+            // With TreatWarningsAsErrors the warning is logged as an error
+            base.LogEventsFromTextOutput(PromoteWarning(singleLine), messageImportance);
         }
     }
+
+    /// <summary>
+    ///     Decides whether a warning code is logged as an error: when <c>TreatWarningsAsErrors</c> is set and the code is
+    ///     neither in <c>WarningsNotAsErrors</c> nor in <c>NoWarn</c>. The other properties (<c>WarningsAsErrors</c>,
+    ///     <c>MSBuildTreatWarningsAsErrors</c>, <c>-warnaserror</c>) are applied by MSBuild itself.
+    /// </summary>
+    /// <param name="code">The diagnostic code, such as <c>SBM3004</c>.</param>
+    /// <param name="treatWarningsAsErrors">The value of <c>TreatWarningsAsErrors</c>.</param>
+    /// <param name="warningsNotAsErrors">The value of <c>WarningsNotAsErrors</c>, or null.</param>
+    /// <param name="noWarn">The value of <c>NoWarn</c>, or null.</param>
+    /// <returns><see langword="true"/> when the warning must be logged as an error.</returns>
+    internal static bool IsPromotedToError(string code, bool treatWarningsAsErrors, string? warningsNotAsErrors, string? noWarn) =>
+        treatWarningsAsErrors && !InList(warningsNotAsErrors, code) && !InList(noWarn, code);
+
+    /// <summary>
+    ///     Turns a warning line of the tool into the same line as an error when the project asks for it.
+    /// </summary>
+    /// <param name="line">The output line.</param>
+    /// <returns>The line that is logged: an error line for a promoted SBM warning, else the line as it is.</returns>
+    internal string PromoteWarning(string line)
+    {
+        var match = ToolWarningLine.Match(line);
+        return match.Success && IsPromotedToError(match.Groups["code"].Value, TreatWarningsAsErrors, WarningsNotAsErrors, NoWarn)
+            ? match.Groups["before"].Value + "error" + match.Groups["after"].Value
+            : line;
+    }
+
+    /// <summary>
+    ///     Tells whether a list of codes, separated by semicolons, commas or blanks, holds a code.
+    /// </summary>
+    /// <param name="list">The list, or null.</param>
+    /// <param name="code">The code.</param>
+    /// <returns><see langword="true"/> when the code is in the list.</returns>
+    private static bool InList(string? list, string code) =>
+        (list ?? string.Empty).Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries)
+            .Any(entry => string.Equals(entry, code, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     ///     Logs a line that the tool printed for an error that it gave no code, such as a bad argument or a file

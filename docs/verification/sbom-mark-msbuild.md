@@ -65,7 +65,8 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
 - `SbomMarkEnabled` and `GenerateSBOM` set to `false` stop the target; a symbol package is never changed; no reported
   package is the error SBM5001.
 - The property spellings, the dead properties, the cross-checks and the BSI inputs behave as the design says, and every
-  diagnostic reaches the build log with its code.
+  diagnostic reaches the build log with its code, so that `NoWarn`, `WarningsAsErrors` and `TreatWarningsAsErrors`
+  apply.
 - A repeated pack with unchanged inputs skips the target; a changed input regenerates the SBOMs; identical inputs give
   identical SBOM bytes.
 - A package with embedded SBOMs can be signed and read by the NuGet tooling, and a signed package is refused.
@@ -141,6 +142,17 @@ the package has. This scenario is tested by `SbomMarkMsbuild_Pack_SymbolPackage_
 `Custom.Package` 7.8.9. This scenario is tested by
 `SbomMarkMsbuild_Pack_NuspecPropertiesVersion_EmbedsIntoReportedFile`.
 
+**SbomMarkMsbuild_Pack_NuspecIdDiffersFromProjectNameOldNuGet_EmbedsIntoNuspecPackage**: A build file makes the pack
+output items name the package after the project and its `PackageVersion`, as a NuGet that does not read the nuspec of a
+`NuspecFile` project does; the pack still succeeds without SBM5001, and `Custom.Package.7.8.9.nupkg`, whose id and
+version the targets read from the nuspec and its `NuspecProperties`, holds the SBOMs. This scenario is tested by
+`SbomMarkMsbuild_Pack_NuspecIdDiffersFromProjectNameOldNuGet_EmbedsIntoNuspecPackage`.
+
+**SbomMarkMsbuild_Pack_TreatWarningsAsErrors_AppliesToSbomMarkWarnings**: A project with unresolved licenses packs with
+warnings; with `TreatWarningsAsErrors=true` the pack fails with `error SBM3004` and no warning with that code; the codes
+in `WarningsNotAsErrors` stay warnings and the codes in `NoWarn` are not reported. This scenario is tested by
+`SbomMarkMsbuild_Pack_TreatWarningsAsErrors_AppliesToSbomMarkWarnings`.
+
 **SbomMarkMsbuild_Pack_NoPackageProduced_ErrorSbm5001**: A build file deletes the package after NuGet wrote it; the pack
 fails with `error SBM5001`. This scenario is tested by `SbomMarkMsbuild_Pack_NoPackageProduced_ErrorSbm5001`.
 
@@ -149,8 +161,8 @@ no SBM5003 or SBM5011 and the supplier property wins over the authors, without i
 `SbomMarkMsbuild_Pack_SbomGenerationNames_Honored`.
 
 **SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011**: The three dead properties each give one SBM5011 warning that
-names the live property, and the supplier is still honored. This scenario is tested by
-`SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011`.
+says that neither SbomMark nor Microsoft.Sbom.Targets reads the property and names the live property, and the supplier
+is still honored. This scenario is tested by `SbomMarkMsbuild_Pack_DeadSbomPackageNames_WarnsSbm5011`.
 
 **SbomMarkMsbuild_Pack_LegacyVersionDiffers_WarnsNuspecWins**: A legacy version of 9.9.9 gives SBM5003 and the SBOM has
 the nuspec version 1.0.0. This scenario is tested by `SbomMarkMsbuild_Pack_LegacyVersionDiffers_WarnsNuspecWins`.

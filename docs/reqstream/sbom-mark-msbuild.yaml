@@ -109,10 +109,13 @@ sections:
         tags: [system]
         justification: |
           NuspecFile packs take the id and version from the nuspec and its properties, so a guessed package path
-          would embed into the wrong file or none. A loud failure is better than a silent miss, and a symbol package
-          holds only symbols, so an SBOM in it would describe nothing that ships.
+          would embed into the wrong file or none. A NuGet that reports the package after the project instead of the
+          nuspec would make the check fail although the package exists, so the id and the version of the nuspec are
+          read in that case. A loud failure is better than a silent miss, and a symbol package holds only symbols, so
+          an SBOM in it would describe nothing that ships.
         tests:
           - SbomMarkMsbuild_Pack_NuspecPropertiesVersion_EmbedsIntoReportedFile
+          - SbomMarkMsbuild_Pack_NuspecIdDiffersFromProjectNameOldNuGet_EmbedsIntoNuspecPackage
           - SbomMarkMsbuild_Pack_SymbolPackage_LeftUntouched
           - SbomMarkMsbuild_Pack_NoPackageProduced_ErrorSbm5001
 
@@ -172,17 +175,19 @@ sections:
         title: SbomMarkMsbuild shall report diagnostics as MSBuild warnings and errors with codes.
         tags: [system]
         justification: |
-          Build logs and warning-control settings (NoWarn, WarningsAsErrors) work on MSBuild codes, so every
-          diagnostic needs one.
+          Build logs and warning-control settings (NoWarn, WarningsAsErrors, and TreatWarningsAsErrors, which MSBuild
+          applies to the compiler only) work on MSBuild codes, so every diagnostic needs one.
         children:
           - SbomMarkMsbuild-SbomMarkTask-RunTool
           - SbomMarkMsbuild-SbomMarkTask-ToolLog
+          - SbomMarkMsbuild-SbomMarkTask-WarningControl
           - SbomMarkMsbuild-SbomMarkTask-ToolHost
           - SbomMarkMsbuild-SbomMarkTask-ToolFailure
           - SbomMarkMsbuild-SbomMarkTask-ToolInputValidation
           - SbomMarkMsbuild-SbomMarkTask-SettingsWriteFailure
         tests:
           - SbomMarkMsbuild_Pack_UnresolvedLicense_WarningSbm3004InLog
+          - SbomMarkMsbuild_Pack_TreatWarningsAsErrors_AppliesToSbomMarkWarnings
 
       - id: SbomMarkMsbuild-System-Incremental
         title: >-

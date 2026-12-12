@@ -79,6 +79,19 @@ is used without an override, and a missing override file gives none. This scenar
 without its prefix; another line is not logged. This scenario is tested by
 `SbomMarkTask_TryLogToolError_ErrorLine_LogsSbm5005`.
 
+**SbomMarkTask_RelayToolLine_TreatWarningsAsErrors_LogsErrorWithCode**: A warning line of the tool with an SBM code is a
+warning with that code by default, and an error with the same code and message when `TreatWarningsAsErrors` is set. This
+scenario is tested by `SbomMarkTask_RelayToolLine_TreatWarningsAsErrors_LogsErrorWithCode`.
+
+**SbomMarkTask_IsPromotedToError_WarningControlLists_ExemptCodes**: A code in `WarningsNotAsErrors` or in `NoWarn`
+(separated by semicolons or commas, in any letter case) is not promoted; any other code is, and nothing is promoted
+without `TreatWarningsAsErrors`. This scenario is tested by
+`SbomMarkTask_IsPromotedToError_WarningControlLists_ExemptCodes`.
+
+**SbomMarkTask_PromoteWarning_Line_RewritesOnlySbmWarnings**: Only a warning line with an SBM code, also one with a file
+and a position, becomes an error line; other warnings, errors and plain messages stay as they are. This scenario is
+tested by `SbomMarkTask_PromoteWarning_Line_RewritesOnlySbmWarnings`.
+
 **SbomMarkTask_ReportToolFailure_NoErrorLogged_ErrorSbm5005**: A failed tool that logged no error gives SBM5005; one
 that logged an error does not get a second. This scenario is tested by
 `SbomMarkTask_ReportToolFailure_NoErrorLogged_ErrorSbm5005`.
@@ -143,5 +156,9 @@ with the same settings keeps the time stamp; a changed setting rewrites the file
 SBM5005. This scenario is tested by `SbomMarkWriteSettings_Execute_FileCannotBeWritten_ErrorSbm5005`.
 
 **SbomMarkWriteSettings_Execute_DeadProperties_WarnsSbm5011**: A dead name and a dead supplier each give SBM5011 naming
-the live property; a blank version gives none. This scenario is tested by
-`SbomMarkWriteSettings_Execute_DeadProperties_WarnsSbm5011`.
+the live property, in words that hold with or without Microsoft.Sbom.Targets; a blank version gives none. This scenario
+is tested by `SbomMarkWriteSettings_Execute_DeadProperties_WarnsSbm5011`.
+
+**SbomMarkWriteSettings_Execute_DeadPropertyTreatWarningsAsErrors_ErrorSbm5011**: With `TreatWarningsAsErrors`, a dead
+property is the error SBM5011 and the task fails; `WarningsNotAsErrors` naming the code keeps it a warning. This
+scenario is tested by `SbomMarkWriteSettings_Execute_DeadPropertyTreatWarningsAsErrors_ErrorSbm5011`.

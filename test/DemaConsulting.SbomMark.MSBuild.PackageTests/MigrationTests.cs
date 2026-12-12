@@ -76,7 +76,7 @@ public class MigrationTests
             Assert.Contains(
                 result.Output.Split('\n'),
                 line => line.Contains("warning SBM5011", StringComparison.Ordinal) &&
-                        line.Contains($"The property {name} is set", StringComparison.Ordinal) &&
+                        line.Contains($"The property {name} is not read", StringComparison.Ordinal) &&
                         line.Contains(name.Replace("SBOMPackage", "SbomGenerationPackage", StringComparison.Ordinal), StringComparison.Ordinal));
         }
 

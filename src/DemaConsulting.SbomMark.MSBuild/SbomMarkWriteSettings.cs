@@ -261,9 +261,28 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? DeadPackageSupplier { get; set; }
 
     /// <summary>
+    ///     Gets or sets the value of the <c>TreatWarningsAsErrors</c> property of the project; <c>true</c> makes the
+    ///     warnings of this task errors, as it does for the SbomMark warnings of <see cref="SbomMarkTask"/>.
+    /// </summary>
+    public bool TreatWarningsAsErrors { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the <c>WarningsNotAsErrors</c> property of the project: the codes that stay warnings although
+    ///     <see cref="TreatWarningsAsErrors"/> is set.
+    /// </summary>
+    public string? WarningsNotAsErrors { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the <c>NoWarn</c> property of the project: the codes that are not promoted to errors, because
+    ///     MSBuild turns them into messages.
+    /// </summary>
+    public string? NoWarn { get; set; }
+
+    /// <summary>
     ///     Writes the settings file and reports the dead properties.
     /// </summary>
-    /// <returns><see langword="true"/> when the file was written or already had the content.</returns>
+    /// <returns><see langword="true"/> when the file was written or already had the content and no error was logged (a
+    /// dead property that <see cref="TreatWarningsAsErrors"/> promotes is an error).</returns>
     public override bool Execute()
     {
         ReportDeadProperties();
@@ -290,7 +309,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
             return false;
         }
 
-        return true;
+        return !Log.HasLoggedErrors;
     }
 
     /// <summary>
@@ -495,18 +514,17 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
                  }.Where(p => !string.IsNullOrWhiteSpace(p.Item2)).Select(p => p.Item1))
         {
             var live = name.Replace("SBOMPackage", "SbomGenerationPackage");
-            Log.LogWarning(
-                null,
-                "SBM5011",
-                null,
-                null,
-                0,
-                0,
-                0,
-                0,
-                "The property {0} is set but Microsoft.Sbom.Targets ignores it; the name that it reads is {1}. Remove {0}.",
-                name,
-                live);
+
+            // Neither SbomMark nor Microsoft.Sbom.Targets reads the name, so the text holds with or without the latter
+            const string text = "The property {0} is not read by SbomMark or by Microsoft.Sbom.Targets; the name that they read is {1}. Remove {0}.";
+            if (SbomMarkTask.IsPromotedToError("SBM5011", TreatWarningsAsErrors, WarningsNotAsErrors, NoWarn))
+            {
+                Log.LogError(null, "SBM5011", null, null, 0, 0, 0, 0, text, name, live);
+            }
+            else
+            {
+                Log.LogWarning(null, "SBM5011", null, null, 0, 0, 0, 0, text, name, live);
+            }
         }
     }
 

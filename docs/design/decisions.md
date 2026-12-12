@@ -130,6 +130,9 @@ after final signing.
   of a development dependency is merged, the version of a sibling project comes from the nuspec, a feed never reaches a
   package URL unless it is a web address, `files` in decoration overrides and no SBM3016 for decorated binaries, the
   embedded SBOM exemption of the hash rules, and the NTIA rules for build-only components.
+- **D49** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12, pilot findings): `TreatWarningsAsErrors` applies to
+  the SbomMark warnings, which the tasks and the targets make errors themselves; the package of a `NuspecFile` project
+  is found through the nuspec when the NuGet of the SDK reports another name.
 
 ## Decisions
 
@@ -1706,6 +1709,42 @@ after final signing.
   that were not development dependencies: the package whose path matches now wins. A shipped file is owned by exactly
   one package. The embedded exemption changes the default `check` of a package from a warning that nobody could fix to a
   clean result, and `verify` and the sidecars are unchanged.
+
+### D49. What the pilots change in the MSBuild extension: TreatWarningsAsErrors, and the package of a NuspecFile project
+
+- **Status**: **Accepted (orchestrator, owner-delegated)** (2026-12-12). It applies D2 and D10.
+- **Problem**: Six pilot migrations of the fleet found two defects of the hook. (1) A project that sets
+  `TreatWarningsAsErrors=true` packed with SbomMark warnings and exit code 0: MSBuild applies `WarningsAsErrors`,
+  `NoWarn` and `-warnaserror` to the warnings of a task, but `TreatWarningsAsErrors` only to the compiler, so the
+  project believed that its warnings were gates. (2) On an SDK whose NuGet does not read the nuspec of a `NuspecFile`
+  project (SDK 10), the pack output items name the package after `PackageId` and `PackageVersion`; for a project that
+  is named after something else than its nuspec id, the item does not exist and the hook failed with SBM5001 although
+  the package had been written.
+- **Decision**:
+  1. **`TreatWarningsAsErrors` applies.** The targets pass `TreatWarningsAsErrors`, `WarningsNotAsErrors` and `NoWarn`
+     to both tasks. A warning of the tool with an SBM code is logged as an error (the word `warning` of the canonical
+     line becomes `error`; the origin, code and text stay) when `TreatWarningsAsErrors` is `true` and the code is in
+     neither list. `NoWarn` exempts a code because MSBuild turns it into a message. `SbomMarkWriteSettings` applies the
+     rule to SBM5011, and the targets to SBM5002 and SBM5012. The task fails when it logged an error, also when the
+     tool succeeded (the package is complete then, as embedding is atomic: D19). `WarningsAsErrors`, `NoWarn` and
+     `-warnaserror` stay with MSBuild, which already maps them by code. The engine property
+     `MSBuildTreatWarningsAsErrors` is not set from `TreatWarningsAsErrors`, because that would turn the warnings of
+     every other task of the project into errors.
+  2. **The nuspec names the package when NuGet does not.** When no reported package exists and the project has a
+     `NuspecFile`, the hook reads the `id` and the `version` of the nuspec (a literal, or a token such as `$version$`
+     that `NuspecProperties` gives) and takes the package of that name in the pack output folder, if it exists. This
+     keeps D2: the package that the nuspec produced is named, and no path is guessed from a folder listing. Otherwise
+     SBM5001 stays.
+  3. **SBM5011 says what holds.** The text no longer says that Microsoft.Sbom.Targets ignores the property: it says
+     that neither SbomMark nor Microsoft.Sbom.Targets reads it, which is true before and after the migration.
+- **Alternatives considered**: Setting `MSBuildTreatWarningsAsErrors` in the targets (rejected: it changes every other
+  task of the project); a change in the tool so that it escalates itself (rejected: the project properties are
+  MSBuild's, and the CLI has `--fail-on`); finding the package by the newest `.nupkg` of the output folder (rejected:
+  a guess, D2).
+- **Consequences**: A project with `TreatWarningsAsErrors=true` now fails its first pack on the conformance warnings
+  that the default profile `bsi-tr-03183-2` prints; it exempts them (`WarningsNotAsErrors`, `NoWarn`) or sets
+  `SbomMarkConformance` (see the chapter *Migrating to SbomMark*). The warnings are logged when the SBOMs are generated,
+  so an up-to-date pack stays silent and does not fail.
 
 ## Review Disposition
 

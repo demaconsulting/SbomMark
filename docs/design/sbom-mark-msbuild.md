@@ -22,7 +22,8 @@ package needs a .NET 10 or later runtime.
 Pack: ... GenerateNuspec (PackTask writes the .nuspec and the .nupkg)
   AfterTargets="Pack" runs SbomMarkGenerate (the build that runs Pack: the project, or the outer build of a
                                              multi-targeting project)
-    _SbomMarkPrepare        takes the packages from _GetOutputItemsFromPack of NuGet, else SBM5001; picks the
+    _SbomMarkPrepare        takes the packages from _GetOutputItemsFromPack of NuGet, else the package that the
+                            nuspec of a NuspecFile project names, else SBM5001; picks the
                             package for the report; warns SBM5002; runs SbomMarkWriteSettings (settings.rsp)
     SbomMarkTask            once per non-symbol .nupkg: dotnet DemaConsulting.SbomMark.Tool.dll generate --nupkg
                             <package> --embed --assets ... @settings.rsp --msbuild-diagnostics
@@ -40,7 +41,12 @@ a multi-targeting project is handled once, in the outer build where pack runs. `
 
 - **Pack output authority**: the packages come only from the pack output items that NuGet reports
   (`_GetOutputItemsFromPack`, which also covers `NuspecFile` packs and their `NuspecProperties`), and only those that
-  exist. There is no guessed path; no package is SBM5001. `.snupkg` and `.symbols.nupkg` are never passed to the tool.
+  exist. A NuGet that does not read the nuspec of a `NuspecFile` project (the one of SDK 10) reports the package after
+  `PackageId` and `PackageVersion`, which differ from the nuspec when the project is named after something else; when
+  no reported package exists, the targets read the `id` and the `version` of that nuspec (a literal, or a token such as
+  `$version$` that `NuspecProperties` gives) and take the package of that name in the pack output folder, if it exists.
+  That is the package that the nuspec produced, not a guess from a folder listing. Otherwise no package is SBM5001.
+  `.snupkg` and `.symbols.nupkg` are never passed to the tool.
 - **Package for the report**: the dependency report and the notices of a project that produces several packages come
   from the package named `$(PackageId).$(PackageVersion)`, else from the first package.
 - **Incremental build**: the inputs of the target are the packages, the assets files, the settings file and the task
@@ -252,7 +258,10 @@ the nuspec of the consumer.
 - *Type*: MSBuild log.
 - *Role*: Provider.
 - *Contract*: The tool prints diagnostics in the MSBuild canonical format with their SBM codes, which `ToolTask`
-  logs as warnings and errors; the other messages of the tool are logged as messages.
+  logs as warnings and errors; the other messages of the tool are logged as messages. MSBuild applies
+  `WarningsAsErrors`, `NoWarn` and `-warnaserror` to these by their codes; `TreatWarningsAsErrors`, which MSBuild
+  applies to the compiler only, is applied by the tasks and the targets themselves (`WarningsNotAsErrors` and `NoWarn`
+  exempt a code).
 - *Constraints*: Human-readable text.
 
 ### Properties
@@ -266,7 +275,8 @@ the nuspec of the consumer.
   that Microsoft.Sbom.Targets actually reads, while the template's `SBOMPackageName` and `SBOMPackageVersion` are
   dead and are the fallback of the cross-check. A project that still sets a dead name, including
   `SBOMPackageSupplier`, gets the warning SBM5011, because those names caused the `1.0.0` and `0.0.0` root versions
-  in fleet SBOMs.
+  in fleet SBOMs; the text says that neither SbomMark nor Microsoft.Sbom.Targets reads the name, so it holds after the
+  migration too.
 - `SbomMarkSupplier`: defaults to `SbomGenerationPackageSupplier`, then `SBOMPackageSupplier`, then the nuspec
   `authors`; an `Organization:` or `Person:` prefix is removed.
 - `SbomMarkAuthor`, `SbomMarkAuthorUrl`, `SbomMarkAuthorEmail`: the BSI SBOM creator. Defaults: the supplier; the
@@ -318,10 +328,10 @@ the nuspec of the consumer.
   bundles (decision D47). The `project.assets.json` of the project is bound to `$(TargetFrameworks)` or
   `$(TargetFramework)` without a declaration.
 
-- `SbomMarkConformance`: `bsi-tr-03183-2`; the conformance profiles that are evaluated on the generated SBOM,
-  separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` (decision D22). Each failed rule is
-  one MSBuild warning with its `SBM7xxx` code, which does not fail the build unless the project treats warnings as
-  errors. An unknown profile name fails the pack with SBM7306.
+- `SbomMarkConformance`: `bsi-tr-03183-2`; the conformance profiles that are evaluated on the generated SBOM, separated
+  by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` (decision D22). Each failed rule is one MSBuild
+  warning with its `SBM7xxx` code, which does not fail the build unless the project treats warnings as errors
+  (`TreatWarningsAsErrors`, `WarningsAsErrors`, `-warnaserror`). An unknown profile name fails the pack with SBM7306.
 - `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6), or a list of files
   separated by semicolons that are applied in order, so that a shared toolchain file and a product file combine
   (decision D37). Every file is an input of the incremental build, and an invalid file, or a component id that two files

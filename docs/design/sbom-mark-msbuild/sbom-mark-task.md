@@ -21,27 +21,30 @@ property, so that an empty property needs no special case:
   their `Role` and `Scope` metadata);
 - the report settings `ReportDepth`, `ReportGrouping`, `ReportDependencies`, `ReportThirdPartyOnly` and
   `ReportIncludeBuildDependencies`;
-- the cross-check values `ExpectedName` and `ExpectedVersion`, and the dead properties `DeadPackageName`,
-  `DeadPackageVersion` and `DeadPackageSupplier`.
+- the cross-check values `ExpectedName` and `ExpectedVersion`, the dead properties `DeadPackageName`,
+  `DeadPackageVersion` and `DeadPackageSupplier`, and the warning controls `TreatWarningsAsErrors`,
+  `WarningsNotAsErrors` and `NoWarn`.
 
 **SbomMarkTask** derives from `Microsoft.Build.Utilities.ToolTask` (`netstandard2.0`). Its inputs are `ToolDllPath` and
 `SettingsFile` (required), exactly one of `Package`, `Msi` and `PayloadFolder` (an installer, PR 10, with
 `FallbackFolder`, `SubjectName` and `SubjectVersion`; `InstallerPayload` says that the folder is the payload of an
 installer that is not built yet, and its absence that it is the output of a project, PR 14d), `PackagesConfig` (items,
 one `--packages-config` each) and `PackagesDirectory` (`--packages-dir`), `AssetsFile`, `TargetFrameworks`,
-`RuntimeIdentifier`,
-`ExtraAssets` (items with `TargetFramework` and `RuntimeIdentifier` metadata), `SidecarDirectory`, `ReportFile`,
-`NoticesFile` and `DotNetHostPath`. Everything else reaches the tool through the settings file.
+`RuntimeIdentifier`, `ExtraAssets` (items with `TargetFramework` and `RuntimeIdentifier` metadata), `SidecarDirectory`,
+`ReportFile`, `NoticesFile` and `DotNetHostPath`, and the warning controls `TreatWarningsAsErrors`,
+`WarningsNotAsErrors` and `NoWarn`. Everything else reaches the tool through the settings file.
 
 ### Key Methods
 
 **SbomMarkWriteSettings.Execute**: reports each dead `SBOMPackage*` property that is not blank as the warning SBM5011,
-which names the property that Microsoft.Sbom.Targets does read, and writes the settings file. The file has three comment
-lines (the version of the task assembly, which is the package version, and the effective `SOURCE_DATE_EPOCH`) and then
-one command-line argument per line in a fixed order, the response file format of the tool. The file is written, with its
-folder, only when it does not exist or its content differs, so its time stamp stays an input of the incremental build. A
-file that cannot be written is the error SBM5005. `Formats` maps to `--format` (`all` for both formats, the single
-format, or the text as written when it is not a known format, which the tool then reports); a supplier loses its
+which says that neither SbomMark nor Microsoft.Sbom.Targets reads it and names the property that they do read (the text
+holds whether or not Microsoft.Sbom.Targets is still referenced), and writes the settings file. The warning is an error
+when the warning controls say so (see *SbomMarkTask output handling*), and the task then fails. The file has three
+comment lines (the version of the task assembly, which is the package version, and the effective `SOURCE_DATE_EPOCH`)
+and then one command-line argument per line in a fixed order, the response file format of the tool. The file is written,
+with its folder, only when it does not exist or its content differs, so its time stamp stays an input of the incremental
+build. A file that cannot be written is the error SBM5005. `Formats` maps to `--format` (`all` for both formats, the
+single format, or the text as written when it is not a known format, which the tool then reports); a supplier loses its
 `Organization:` or `Person:` prefix; `IncludeBuildDependencies=false` becomes `--build-dependencies exclude`;
 `Detectors` (the property `SbomMarkDetectors`, a list separated by semicolons) becomes one `--detector` option per
 non-blank name, in order, and none when it is empty, so the standard detectors `project-assets` and `embedded-sbom` all
@@ -49,9 +52,9 @@ run; a name that no standard detector has is not checked here: the tool fails th
 `DecorationFile` becomes one `--decoration` option per file and `VariableFile` one `--variable-file` option per file, in
 order, then the `--variable` options; each `InputSboms` item becomes `--input-sbom` with its full path and the `;role=`
 and `;scope=` parts that its metadata sets (decisions D37 and D38). The `Selection` items become `# selection:` comment
-lines in ordinal order (PR 14d, decision D44), so that a change of what is described changes the file; `SubjectName`
-and `SubjectVersion` give the output `SidecarBaseName`, the trimmed name and version joined by a dot with every
-character that a file name cannot hold replaced by an underscore, as `generate` names the files of a folder subject.
+lines in ordinal order (PR 14d, decision D44), so that a change of what is described changes the file; `SubjectName` and
+`SubjectVersion` give the output `SidecarBaseName`, the trimmed name and version joined by a dot with every character
+that a file name cannot hold replaced by an underscore, as `generate` names the files of a folder subject.
 
 **SbomMarkTask.Execute**: finds the `dotnet` host (the `DotNetHostPath` override, `DOTNET_HOST_PATH`, `DOTNET_ROOT`,
 then `PATH`); none is the error SBM5004. Otherwise it runs
@@ -74,6 +77,15 @@ A task that has none or more than one of the three inputs fails with SBM5005 bef
 `ToolTask` logs as an MSBuild warning or error with the code. A line that starts with `Error:` is an error of the tool
 without a code (a bad argument, a file problem) and is logged as SBM5005. When the tool exits with a non-zero code and
 logged no error, the task logs SBM5005 with the exit code.
+
+MSBuild applies `WarningsAsErrors` (as `MSBuildWarningsAsErrors`), `NoWarn` and `-warnaserror` to the warnings that a
+task logs, because the logged line carries the code, but it applies `TreatWarningsAsErrors` to the compiler only. The
+targets therefore pass `TreatWarningsAsErrors`, `WarningsNotAsErrors` and `NoWarn` to both tasks. A warning line of the
+tool with an SBM code is logged as an error line (the word `warning` becomes `error`, nothing else changes) when
+`TreatWarningsAsErrors` is `true` and the code is in neither `WarningsNotAsErrors` nor `NoWarn`; a code in `NoWarn`
+stays a warning so that MSBuild turns it into a message. `SbomMarkWriteSettings` makes SBM5011 an error under the same
+rule, and the targets do so for the warnings SBM5002 and SBM5012 that they log themselves. A task that logged an error
+fails although the tool succeeded.
 
 **SbomMarkTask.Cancel**: the `ToolTask` base class ends the tool process. The tool's own cleanup of its temporary file
 cannot run then, so the next run removes it (SBM5010), and the original package is intact in every case (decision D19).
