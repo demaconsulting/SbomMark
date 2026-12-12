@@ -95,6 +95,11 @@ $RuntimeReads = [ordered]@{}
 #   $ProjectAliases = @{ Ots = 'OtsSoftwareTests'; App = 'DemaConsulting.Foo' }
 $ProjectAliases = @{ Ots = 'OtsSoftwareTests' }
 
+# [PROJECT-SPECIFIC] SbomMark embeds its own SBOMs with the task assembly that this build produces (src/Directory.Build.targets),
+# and MSBuild keeps that assembly loaded in its reusable worker nodes, which would lock it against the next build. The
+# nodes of this script's builds therefore do not outlive them.
+$env:MSBUILDDISABLENODEREUSE = '1'
+
 # [PROJECT-SPECIFIC] Folders scanned for projects. The sample projects under test/DemaConsulting.SbomMark.MSBuild.PackageTests/Fixtures
 # are inputs of the package tests, so that folder is left out of the scan and its project is added to the graph by
 # hand (see Get-SbomMarkProjectGraph).

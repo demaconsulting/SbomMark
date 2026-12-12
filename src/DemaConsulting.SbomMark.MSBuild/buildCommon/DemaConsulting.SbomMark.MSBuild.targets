@@ -10,8 +10,14 @@
   -->
   <PropertyGroup>
     <_SbomMarkCommonTargetsImported>true</_SbomMarkCommonTargetsImported>
-    <_SbomMarkTaskAssembly>$(MSBuildThisFileDirectory)..\tasks\netstandard2.0\DemaConsulting.SbomMark.MSBuild.dll</_SbomMarkTaskAssembly>
-    <_SbomMarkToolAssembly>$(MSBuildThisFileDirectory)..\tools\net10.0\DemaConsulting.SbomMark.Tool.dll</_SbomMarkToolAssembly>
+    <!-- SbomMarkTaskAssembly and SbomMarkToolPath name the task assembly and the tool that the hook runs. A package
+         consumer never sets them: the defaults are the files that the package carries. They exist so that SbomMark can
+         embed its own SBOMs with the build it is building (self-hosting): its Directory.Build.targets imports this file
+         from the source tree and points both properties at the build outputs. Set them before this file is imported. -->
+    <SbomMarkTaskAssembly Condition="'$(SbomMarkTaskAssembly)' == ''">$(MSBuildThisFileDirectory)..\tasks\netstandard2.0\DemaConsulting.SbomMark.MSBuild.dll</SbomMarkTaskAssembly>
+    <SbomMarkToolPath Condition="'$(SbomMarkToolPath)' == ''">$(MSBuildThisFileDirectory)..\tools\net10.0\DemaConsulting.SbomMark.Tool.dll</SbomMarkToolPath>
+    <_SbomMarkTaskAssembly>$(SbomMarkTaskAssembly)</_SbomMarkTaskAssembly>
+    <_SbomMarkToolAssembly>$(SbomMarkToolPath)</_SbomMarkToolAssembly>
   </PropertyGroup>
 
   <UsingTask TaskName="DemaConsulting.SbomMark.MSBuild.SbomMarkWriteSettings" AssemblyFile="$(_SbomMarkTaskAssembly)" />

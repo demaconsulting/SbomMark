@@ -1,0 +1,34 @@
+<Project>
+  <!--
+    Self-hosting (see Directory.Build.props): the pack hook of SbomMark runs the task assembly and the tool that this
+    working tree builds, out of the bin folders of the MSBuild extension project and the tool project.
+
+    Build order without a cycle: no project references another one for this purpose. The core library cannot reference
+    the tool (the tool references the core library), so the hook builds what it needs itself, at pack time, with the
+    Build target of the two projects (never Pack): Build of the tool needs only Build of the core library, so no Pack
+    target ever waits for another Pack target. With no-build packing nothing is built and the outputs of the earlier build are used.
+  -->
+  <PropertyGroup>
+    <_SbomMarkSelfHostConfiguration>$(Configuration)</_SbomMarkSelfHostConfiguration>
+    <_SbomMarkSelfHostConfiguration Condition="'$(_SbomMarkSelfHostConfiguration)' == ''">Release</_SbomMarkSelfHostConfiguration>
+    <SbomMarkTaskAssembly>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\bin\$(_SbomMarkSelfHostConfiguration)\netstandard2.0\DemaConsulting.SbomMark.MSBuild.dll</SbomMarkTaskAssembly>
+    <SbomMarkToolPath>$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.Tool\bin\$(_SbomMarkSelfHostConfiguration)\net10.0\DemaConsulting.SbomMark.Tool.dll</SbomMarkToolPath>
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\buildCommon\DemaConsulting.SbomMark.MSBuild.targets" />
+
+  <!-- Builds the tool (net10.0) and the task assembly before the hook reads them -->
+  <Target Name="_SbomMarkSelfHostBuild" BeforeTargets="_SbomMarkPrepare" Condition="'$(NoBuild)' != 'true'">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj"
+             Targets="Build"
+             Properties="TargetFramework=net10.0" />
+    <MSBuild Projects="$(MSBuildThisFileDirectory)DemaConsulting.SbomMark.MSBuild\DemaConsulting.SbomMark.MSBuild.csproj"
+             Targets="Build" />
+  </Target>
+
+  <Target Name="_SbomMarkSelfHostCheck" BeforeTargets="_SbomMarkPrepare" DependsOnTargets="_SbomMarkSelfHostBuild">
+    <Error Code="SBMSELF1"
+           Text="Self-hosted SbomMark outputs are missing: build the solution before packing with --no-build ('$(SbomMarkTaskAssembly)', '$(SbomMarkToolPath)')."
+           Condition="!Exists('$(SbomMarkTaskAssembly)') or !Exists('$(SbomMarkToolPath)')" />
+  </Target>
+</Project>
