@@ -753,17 +753,20 @@ only, and "No findings." means that there is none of them.
 ## Scope of Delivery
 
 The component rules of every profile (`ntia-2021`, `cisa-2025` and `bsi-tr-03183-2`) evaluate the components that
-**ship**. The scope of delivery is what the subject reaches: the traversal starts at the subject (and at every
+**ship**. Skipping requires positive evidence: a component is not shipped when the traversal from the subject reaches it
+through some path, but through no runtime path. The runtime traversal starts at the subject (and at every
 component that no relationship reaches, so a flat document without relationships skips nothing) and follows the runtime
-and unscoped dependencies and the contains relationships, from the dependent to the dependency. A component does not
-ship when it is not the subject and the traversal does not reach it, which is the case when only build or development
-dependencies reach it (in CycloneDX a component with `scope: excluded` that a `dependencies` entry reaches, and in SPDX
-a component that `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF` names), or
-when only a component that does not ship reaches it: a library that only a build tool needs at run time is not shipped
-either. Analyzers, SourceLink and the SbomMark extension itself, with what only they need, are such components. A
-component that any runtime or unscoped path from the subject reaches (`BUILD_DEPENDENCY_OF` is a runtime dependency)
-ships, so does one of mixed scope (`SBM2008`), and so does one that nothing reaches. The rules that concern the document
-as a whole are not affected.
+and unscoped dependencies and the contains relationships, from the dependent to the dependency. The other traversal
+starts at the same components and follows every relationship, build and development dependencies included, from every
+component that it reaches. A component does not ship when only the second traversal reaches it, which is the case when
+only build or development dependencies reach it (in CycloneDX a component with `scope: excluded` that a `dependencies`
+entry reaches, and in SPDX a component that `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF`
+or `TEST_TOOL_OF` names), or when only a component that does not ship reaches it: a library that only a build tool
+needs at run time, or a component that only a build tool contains, is not shipped either. Analyzers, SourceLink and the
+SbomMark extension itself, with what only they need, are such components. A component that any runtime or unscoped path
+from the subject reaches (`BUILD_DEPENDENCY_OF` is a runtime dependency) ships, so does one of mixed scope (`SBM2008`),
+and so does one that no path from the subject reaches at all, such as a cycle that nothing reaches: there is no evidence
+that it does not ship. The rules that concern the document as a whole are not affected.
 
 Such a component stays in the SBOM, unchanged, and is only left out of the component rules, so its missing license or
 hash is not reported. The skip is visible: one information `SBM7307` gives the number of skipped components and up to

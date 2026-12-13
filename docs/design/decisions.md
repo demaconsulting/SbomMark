@@ -1951,20 +1951,24 @@ after final signing.
   1. **Default.** The component-level rules of every profile (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`) evaluate only
      the components that ship. Document-level rules are not affected. Rule codes and clauses do not change, and the
      components that do not ship stay in the SBOM unchanged.
-  2. **Not shipped, one definition.** The scope of delivery is the reachability from the delivered roots. The roots are
-     the described components (the subject first) and every component that no relationship reaches (so that a flat
-     document without relationships skips nothing). From a component that ships, the traversal follows the depends-on
-     relationships with a runtime or no scope (`BUILD_DEPENDENCY_OF` stays runtime) and the contains relationships, from
-     the dependent to the dependency and from the container to the contained. A depends-on relationship with the scope
-     build or development is not followed: in CycloneDX this is `scope: excluded` (with the property
+  2. **Not shipped, one definition.** Skipping requires positive evidence: a component is not shipped when the
+     delivered roots reach it through some path, but through no runtime path. The roots are the described components
+     (the subject first) and every component that no relationship reaches (so that a flat document without
+     relationships skips nothing). A runtime path follows, from a component that ships, the depends-on relationships
+     with a runtime or no scope (`BUILD_DEPENDENCY_OF` stays runtime) and the contains relationships, from the
+     dependent to the dependency and from the container to the contained. A depends-on relationship with the scope
+     build or development is not on a runtime path: in CycloneDX this is `scope: excluded` (with the property
      `sbommark:dependencyScope` `build` or `development`) on a component that an entry of `dependencies` reaches; in
-     SPDX it is `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF`. A component
-     does not ship when it is not a root and the traversal does not reach it. A component that a build tool needs at
-     run time is therefore not shipped when only that tool reaches it (the subject depends on a build tool with the
-     scope build, and the tool depends on a library with no scope: neither ships), while a component that any runtime
-     path from a root also reaches ships (a component of mixed scope, SBM2008, ships). The outgoing edges of a
-     component that does not ship are never followed, and a visited set ends cycles. This is the build-only test of D48
-     (extended to what only a build tool reaches), computed in one pass (`RuleText.NotShipped`); both readers
+     SPDX it is `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF`. A path of
+     any kind follows every relationship of every kind and scope, from every component that it reaches, including
+     one that does not ship. A component that a build tool needs at run time is therefore not shipped when only that
+     tool reaches it (the subject depends on a build tool with the scope build, and the tool depends on a library with
+     no scope: neither ships), and neither is a component that only a build tool contains, while a component that any
+     runtime path from a root also reaches ships (a component of mixed scope, SBM2008, ships). A component that no
+     root reaches at all, for example a runtime cycle that nothing reaches, has no positive evidence and is evaluated,
+     whereas a cycle that hangs off a build tool and is reachable only through the build edge is skipped. Visited
+     sets end cycles. This is the build-only test of D48 (extended to what only a build tool reaches), computed in one
+     pass (`RuleText.NotShipped`); both readers
      normalize the direction of every relationship to dependent to dependency, so the pack of a generated model and
      `check` of a loaded model give the same answer in both formats.
   3. **Visible.** When a profile with component rules ran and at least one component was skipped, one information

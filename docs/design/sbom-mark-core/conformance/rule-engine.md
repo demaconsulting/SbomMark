@@ -27,16 +27,19 @@ helpers `RuleText` that the profiles share.
 `ForComponents` creates a rule from a predicate over a component, and `ForDocument` creates a rule from a function that
 returns null when the document passes. A component is named by its name, or by its key when the name is empty.
 
-**RuleText.NotShipped** (internal static): the keys of the components that do not ship, computed in one pass as the
-reachability from the delivered roots. The roots are the described components (the subject first) and every component
-that no relationship reaches, so a flat document without relationships skips nothing. From a component that ships the
-traversal follows the `Contains` relationships and the `DependsOn` relationships with a runtime or no scope (this
-includes the SPDX `BUILD_DEPENDENCY_OF`, a compile-scope dependency that ships), from the dependent to the dependency
-(both readers normalize the direction of every SPDX type that way, so `BUILD_TOOL_OF` becomes a build-scope edge from
-the dependent to the tool). A `DependsOn` relationship with the scope build or development is not followed, and the
-outgoing edges of a component that does not ship are never followed, so a runtime dependency of a build tool does not
-ship unless another runtime path reaches it. A component does not ship when it is not a root and the traversal does not
-reach it; a component of mixed scopes ships. A visited set ends cycles. Because the model keeps the
+**RuleText.NotShipped** (internal static): the keys of the components that do not ship, computed in one pass from two
+reachability sets over the same roots; skipping requires positive evidence. The roots are the described components (the
+subject first) and every component that no relationship reaches, so a flat document without relationships skips
+nothing. The *runtime* traversal follows, from a component that ships, the `Contains` relationships and the `DependsOn`
+relationships with a runtime or no scope (this includes the SPDX `BUILD_DEPENDENCY_OF`, a compile-scope dependency that
+ships), from the dependent to the dependency (both readers normalize the direction of every SPDX type that way, so
+`BUILD_TOOL_OF` becomes a build-scope edge from the dependent to the tool). The *any-path* traversal follows every
+relationship of every kind and scope from every component it reaches, including one that does not ship. A component
+does not ship when the any-path traversal reaches it and the runtime traversal does not, so a runtime dependency of a
+build tool, or a component that a build tool contains, does not ship unless another runtime path reaches it; a
+component of mixed scopes ships. A component that no root reaches by any path (for example a runtime cycle that
+nothing reaches) is evaluated, whereas a cycle that only a build edge reaches is skipped. The visited sets end cycles.
+Because the model keeps the
 scope on the relationships, the definition gives the same answer for a generated model and for one loaded from CycloneDX
 (`scope: excluded`) or SPDX (`BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF`, `TEST_TOOL_OF`).
 The limitation: a CycloneDX component with `scope: excluded` that no `dependencies` entry reaches has no relationship,

@@ -86,8 +86,12 @@ it is not in the set of components that do not ship, and SBM7001 reports its mis
 by the test of the same name.
 
 **RuleEngine_NotShipped_Cycles_TerminateWithCorrectResult**: A runtime cycle that the subject reaches (and that leads
-back to it) ships, and a runtime cycle that only a build tool reaches (and that leads back to the tool) does not;
-the computation ends. This scenario is tested by the test of the same name.
+back to it) ships, and a runtime cycle that hangs off a build tool, which only the build edge reaches (and that leads
+back to the tool), does not; the computation ends. This scenario is tested by the test of the same name.
+
+**RuleEngine_NotShipped_UnreachedCycle_Evaluated**: A runtime cycle that no root reaches by any path, and a component
+that only that cycle reaches, are not in the set of components that do not ship, because there is no positive evidence;
+a cycle that hangs off a build tool is. This scenario is tested by the test of the same name.
 
 **RuleEngine_NotShipped_FlatDocumentWithoutRelationships_NothingSkipped**: A document with three components and no
 relationship has an empty set of components that do not ship, no SBM7307, and SBM7005 counts the two that are not the

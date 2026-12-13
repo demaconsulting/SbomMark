@@ -375,6 +375,35 @@ public class RuleEngineTests
     }
 
     /// <summary>
+    ///     Proves that a component that no root reaches by any path, such as a runtime cycle that nothing reaches, is
+    ///     evaluated because skipping requires positive evidence, while a cycle that hangs off a build tool and that
+    ///     only the build edge reaches is skipped.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_NotShipped_UnreachedCycle_Evaluated()
+    {
+        // Arrange: a runtime cycle with a runtime dependency that no root reaches, and a build tool whose cycle only
+        // the build edge reaches
+        var model = ConformanceFixtures.ConformantModel();
+        var lostOne = ConformanceFixtures.AddDependency(model, "Lost.One", _ => { }, linked: false, hash: true);
+        var lostTwo = ConformanceFixtures.AddDependency(model, "Lost.Two", _ => { }, linked: false, hash: true);
+        var lostLeaf = ConformanceFixtures.AddDependency(model, "Lost.Leaf", _ => { }, linked: false, hash: true);
+        CorpusModels.Depend(model, lostOne.Key, lostTwo.Key, DependencyScope.Runtime);
+        CorpusModels.Depend(model, lostTwo.Key, lostOne.Key, DependencyScope.Runtime);
+        CorpusModels.Depend(model, lostTwo.Key, lostLeaf.Key, DependencyScope.Runtime);
+        var tool = AddDefectiveScoped(model, "Build.Tool", DependencyScope.Build);
+        var hung = ConformanceFixtures.AddDependency(model, "Hung.One", _ => { }, linked: false, hash: true);
+        CorpusModels.Depend(model, tool.Key, hung.Key, DependencyScope.Runtime);
+        CorpusModels.Depend(model, hung.Key, tool.Key, DependencyScope.Runtime);
+
+        // Act
+        var notShipped = RuleText.NotShipped(model);
+
+        // Assert: only what the roots reach through a build path is skipped
+        Assert.Equal([tool.Key, hung.Key], notShipped.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that a document without relationships skips nothing, because every component is a root.
     /// </summary>
     [Fact]
