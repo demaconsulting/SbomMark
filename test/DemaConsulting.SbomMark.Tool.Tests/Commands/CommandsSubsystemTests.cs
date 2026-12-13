@@ -295,6 +295,40 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate applies a reviewed license conclusion through the Commands subsystem: the written SBOM holds
+    ///     the concluded license with the review provenance and the reason, the BSI distribution license finding no longer
+    ///     names the package, and an invalid conclusion is the error SBM3048 with exit code 1 (decision D54).
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_ConcludeLicense_AppliedAndInvalidRejected()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        const string conclusion = "id=Fixture.Dep&version=1.2.3&license=Apache-2.0&reason=Reviewed%20the%20license%20file.";
+
+        // Act
+        var plain = InProcessTool.Run(out var plainOutput, out _, fixture.GenerateArguments(folder.Combine("plain")));
+        var concluded = InProcessTool.Run(out var concludedOutput, out _, fixture.GenerateArguments(folder.Combine("out"), "--conclude-license", conclusion));
+        var invalid = InProcessTool.Run(out var invalidOutput, out var invalidErrors, fixture.GenerateArguments(folder.Combine("bad"), "--conclude-license", "id=Fixture.Dep&license=Apache-2.0"));
+
+        // Assert: the package has a distribution license only with the conclusion
+        Assert.Equal(0, plain);
+        Assert.Equal(0, concluded);
+        Assert.True(plainOutput.Split('\n').Any(l => l.StartsWith("warning SBM7207:", StringComparison.Ordinal) && l.Contains("Fixture.Dep", StringComparison.Ordinal)), plainOutput);
+        Assert.DoesNotContain(concludedOutput.Split('\n'), l => l.StartsWith("warning SBM7207:", StringComparison.Ordinal) && l.Contains("Fixture.Dep", StringComparison.Ordinal));
+        using var spdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(folder.Combine("out"), GenerationFixture.BaseName + ".spdx.json")));
+        var package = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "Fixture.Dep");
+        Assert.Equal("Apache-2.0", package.GetProperty("licenseConcluded").GetString());
+        Assert.Contains("Reviewed the license file.", package.GetProperty("licenseComments").GetString(), StringComparison.Ordinal);
+
+        // Assert: the invalid one fails and writes nothing
+        Assert.Equal(1, invalid);
+        Assert.Contains("error SBM3048:", invalidOutput + invalidErrors, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(folder.Combine("bad")));
+    }
+
+    /// <summary>
     ///     Test that generate prints the aggregated BSI conformance findings as warnings, one line per failed rule, and
     ///     that --conformance none prints none.
     /// </summary>

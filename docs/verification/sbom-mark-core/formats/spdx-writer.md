@@ -134,3 +134,14 @@ dynamic one, `dynamic` on the runtime dependency of the other direction) and wri
 second `STATIC_LINK`, the third `DYNAMIC_LINK` from the subject, and an untouched `DYNAMIC_LINK` is written again. A
 loaded link type whose linkage was removed is written as `DEPENDS_ON`, and a loaded `RUNTIME_DEPENDENCY_OF` of a
 component without linkage is kept. These scenarios are tested by the tests of the same names.
+
+**SpdxWriter_Write_ReviewedConclusion_ConcludedWithLicenseCommentsReason**: A package declared `Apache-2.0` with a
+reviewed conclusion of `MIT` is written with `licenseConcluded` `MIT`, the license comments
+`Concluded license reviewed by the SBOM creator: {reason}` and the line `sbommark:licenseProvenance=review`, and the
+reason as the package comment line `sbommark:licenseReason={reason}`. This scenario is tested by the test of the same
+name (decision D54).
+
+**FormatsSubsystem_SpdxRoundTrip_ReviewedConclusion_KeepsReviewProvenanceAndReason**: The document of the previous
+scenario is read back: the sentence of the license comments is dropped and regenerated, the provenance and the reason
+come back, and writing the read model again gives the same package. This scenario is tested by the test of the same name
+in `Formats/FormatsSubsystemTests.cs`.

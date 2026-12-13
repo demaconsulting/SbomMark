@@ -9,7 +9,7 @@ package SbomMarkTool_GenerateCommand {
     private import SbomMarkTool_PathHelpers::*;
 
     part def GenerateCommand {
-        doc /* The generate command: writes or embeds the CycloneDX and SPDX SBOMs of a .nupkg package or of a folder (including an MSI image, extracted by MsiImage), and writes its dependency report and notices, through the public API of SbomMarkCore. */
+        doc /* The generate command: writes or embeds the CycloneDX and SPDX SBOMs of a .nupkg package or of a folder (including an MSI image, extracted by MsiImage), and writes its dependency report and notices, through the public API of SbomMarkCore, passing the reviewed license conclusions of --conclude-license. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark.Tool/Commands/GenerateCommand.cs", "src/DemaConsulting.SbomMark.Tool/Commands/MsiImage.cs");

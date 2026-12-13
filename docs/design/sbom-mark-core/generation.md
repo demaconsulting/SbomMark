@@ -71,6 +71,8 @@ temporary folder (see *Generation Verification*).
   - `PublishedProjects`: the package ids of the projects published in the same release, each optionally `id=version`
     [D28, D47];
   - `IncludeBuildDependencies` (default `true`) and `ConcludeFromDeclared` [D6, D23];
+  - `LicenseConclusions`: the reviewed license conclusions of single packages, applied after the engine and before the
+    decoration [D54];
   - `Timestamp` and `DeterministicTimestamp`: strings, see *Timestamp*;
   - `NamespaceBase` (a string) and `RandomIdentity` [D8].
 - *Constraints*: `InstallerEvidence` (PR 10) marks a folder as an MSI. `Decoration` (an
@@ -84,19 +86,21 @@ complete catalog.
 
 - *Errors*: SBM3001 (assets file missing or unsupported), SBM3002 (binding missing, or the target framework or runtime
   identifier is not in the file), SBM3007 (payload source missing), SBM3009 (invalid timestamp), SBM3011 (invalid
-  namespace base, including a query or fragment), SBM3012 (unsafe or case-colliding payload path) and SBM3041 (an input
-  SBOM or its role is not valid, or the file could not be read).
+  namespace base, including a query or fragment), SBM3012 (unsafe or case-colliding payload path), SBM3041 (an input
+  SBOM or its role is not valid, or the file could not be read) and SBM3048 (a reviewed license conclusion is not
+  valid; thrown before the engine runs).
 - *Warnings*: SBM3003 (package not in the local package folders), SBM3004 (license unresolved, for a component that
-  ships), SBM3006 (supplier
-  missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not declared),
-  SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found), SBM3016 (a shipped
-  binary cannot be attributed to a component), SBM3017 (a component has no resolvable version), SBM3019 (a `*.deps.json`
-  file of a folder cannot be read), SBM3020 (links in a folder were not followed), SBM3021 (a package folder that only
-  the assets file names is not trusted and was skipped), SBM3022 (installer evidence that is not the installed bytes),
-  SBM3028 (a named detector cannot apply and was ignored), SBM3029 (an SBOM of a dependency is not valid or too large),
-  SBM3030 (an SBOM of a dependency does not describe it), SBM3032 (the format reader warned while reading it), SBM3036
-  (a `packages.config` file or the folder of its packages could not be used completely) and SBM3037 (the folder of a
-  package holds another version than the file lists).
+  ships), SBM3006 (supplier missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010
+  (subject license not declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text
+  not found), SBM3016 (a shipped binary cannot be attributed to a component), SBM3017 (a component has no resolvable
+  version), SBM3019 (a `*.deps.json` file of a folder cannot be read), SBM3020 (links in a folder were not followed),
+  SBM3021 (a package folder that only the assets file names is not trusted and was skipped), SBM3022 (installer evidence
+  that is not the installed bytes), SBM3028 (a named detector cannot apply and was ignored), SBM3029 (an SBOM of a
+  dependency is not valid or too large), SBM3030 (an SBOM of a dependency does not describe it), SBM3032 (the format
+  reader warned while reading it), SBM3036 (a `packages.config` file or the folder of its packages could not be used
+  completely), SBM3037 (the folder of a package holds another version than the file lists), SBM3046 (a reviewed license
+  conclusion names a version that the graph does not resolve and was not applied) and SBM3047 (a reviewed conclusion
+  names a package that is not in the graph).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3045 (license unresolved, for a build-only or
   development component), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left
@@ -233,7 +237,10 @@ attribution stay in the engine and work on the combined model.
    - for third-party packages, the concluded license is set only by a curated URL or by `ConcludeFromDeclared`
      (provenance `declared-copy`; a decoration will add a third basis in PR 7); the subject, and the first-party
      project components, which take the licenses of the subject, get concluded = declared, with the provenance
-     `first-party`.
+     `first-party`;
+   - the reviewed conclusions of the caller are not part of this step: `SbomGenerator` applies them to the finished
+     model after the engine and before the decoration (decision D54), so they replace what this step concluded, and
+     a decoration replaces them.
 6. **Supplier and manufacturer** [D11]: the supplier is `Organization: {authors}` with `Source=Inferred`; the
    manufacturer is `{authors, projectUrl, else the repository url}`.
 7. **Classification** [D6] (`DependencyClassifier`): every restore-graph package is recorded and classified from

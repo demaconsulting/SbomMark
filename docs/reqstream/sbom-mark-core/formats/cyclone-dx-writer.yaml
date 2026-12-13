@@ -91,3 +91,15 @@ sections:
                   false evidence (decision D21).
                 tests:
                   - CycloneDxWriter_Write_RevisionIdentity_RemovesSignatures
+
+              - id: SbomMarkCore-CycloneDxWriter-ReviewedConclusion
+                title: >-
+                  The CycloneDxWriter class shall write a reviewed conclusion as a concluded license entry with the
+                  provenance review and the reason as a component property, and a document that is read back shall carry
+                  the provenance and the reason again.
+                justification: |
+                  The reason is the explanation of a concluded license that differs from the declared one, and it must
+                  survive a round trip (decision D54).
+                tests:
+                  - CycloneDxWriter_Write_ReviewedConclusion_AcknowledgementConcludedWithReviewProvenanceAndReason
+                  - FormatsSubsystem_CycloneDxRoundTrip_ReviewedConclusion_KeepsReviewProvenanceAndReason

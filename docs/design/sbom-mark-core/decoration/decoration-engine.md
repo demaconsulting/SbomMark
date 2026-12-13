@@ -60,11 +60,13 @@ Phase 2 applies the operations in order:
    whatever contained them (decision D48), after it sets its values.
 3. **Overrides**: an override matches by purl (the identity key) or by name glob with an optional exact version, and
    sets the supplier (or `unknown`, which clears it), manufacturer, declared license, concluded license (provenance
-   `decoration`) and completeness of every component it matches. A `scope` reclassifies the depends-on edges that
-   point at the component, so a build-only source generator becomes shipped; a component that nothing depends on gets
-   an edge from the subject. A `linkage` sets `sbommark:linkage` with the basis `declared` and replaces what generation
-   inferred, and `none` removes the linkage and its basis (decision D43); a component that a decoration adds can state
-   its linkage the same way. An override that matches nothing is the information SBM4007 (aggregated, decision D51).
+   `decoration`; it replaces a reviewed conclusion of decision D54 and removes its `sbommark:licenseReason` property,
+   while an override that states no concluded license leaves the review as it is) and completeness of every component it
+   matches. A `scope` reclassifies the depends-on edges that point at the component, so a build-only source generator
+   becomes shipped; a component that nothing depends on gets an edge from the subject. A `linkage` sets
+   `sbommark:linkage` with the basis `declared` and replaces what generation inferred, and `none` removes the linkage
+   and its basis (decision D43); a component that a decoration adds can state its linkage the same way. An override that
+   matches nothing is the information SBM4007 (aggregated, decision D51).
 4. **Relationships**: `subject`, a component id or a purl reference resolve to model keys; an edge is added unless the
    same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge.
 

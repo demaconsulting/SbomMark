@@ -53,6 +53,11 @@ internal static class GenerateCommand
     private static readonly char[] ProfileSeparators = [';', ','];
 
     /// <summary>
+    ///     The keys of a <c>--conclude-license</c> value.
+    /// </summary>
+    private static readonly string[] ConclusionKeys = ["id", "version", "license", "reason"];
+
+    /// <summary>
     ///     Runs the command.
     /// </summary>
     /// <param name="context">The context that holds the options and receives the output.</param>
@@ -127,6 +132,7 @@ internal static class GenerateCommand
             RandomIdentity = context.HasFlag("--random-identity"),
             Decorations = decorations,
             InputSboms = [.. context.GetOptions("--input-sbom").Select(ParseInputSbom)],
+            LicenseConclusions = [.. context.GetOptions("--conclude-license").Select(ParseConclusion)],
             ConformanceProfiles = ParseConformance(context.GetOption("--conformance")),
             ConformanceIncludeExcluded = context.HasFlag("--conformance-include-excluded")
         };
@@ -408,6 +414,38 @@ internal static class GenerateCommand
         }
 
         return new SbomInputSbom { Path = path, Role = role, Scope = scope };
+    }
+
+    /// <summary>
+    ///     Parses the value of <c>--conclude-license</c>:
+    ///     <c>id=&lt;id&gt;[&amp;version=&lt;version&gt;]&amp;license=&lt;expression&gt;&amp;reason=&lt;text&gt;</c>, in which every
+    ///     value is percent-encoded, so that free text may hold <c>;</c>, <c>&amp;</c>, <c>=</c> and <c>%</c> (decision D54).
+    /// </summary>
+    /// <param name="spec">The option value.</param>
+    /// <returns>The conclusion; the generator checks the values (SBM3048).</returns>
+    /// <exception cref="ArgumentException">Thrown when a part is not <c>id=</c>, <c>version=</c>, <c>license=</c> or <c>reason=</c>, or a part is repeated.</exception>
+    private static SbomLicenseConclusion ParseConclusion(string spec)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in spec.Split('&').Where(p => p.Length > 0))
+        {
+            var split = part.IndexOf('=', StringComparison.Ordinal);
+            var key = split < 0 ? string.Empty : part[..split];
+            if (!ConclusionKeys.Contains(key, StringComparer.OrdinalIgnoreCase) ||
+                !values.TryAdd(key, Uri.UnescapeDataString(part[(split + 1)..])))
+            {
+                throw new ArgumentException(
+                    $"--conclude-license part '{part}' must be id=, version=, license= or reason=, each at most once, with a percent-encoded value");
+            }
+        }
+
+        return new SbomLicenseConclusion
+        {
+            PackageId = values.GetValueOrDefault("id", string.Empty),
+            Version = values.GetValueOrDefault("version"),
+            License = values.GetValueOrDefault("license", string.Empty),
+            Reason = values.GetValueOrDefault("reason", string.Empty),
+        };
     }
 
     /// <summary>

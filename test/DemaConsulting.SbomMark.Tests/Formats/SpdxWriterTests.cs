@@ -104,6 +104,32 @@ public class SpdxWriterTests
     }
 
     /// <summary>
+    ///     Proves that a reviewed conclusion is written as the concluded license with the reviewed sentence that holds the
+    ///     reason, the provenance line, and the reason as a package comment line (decision D54).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_ReviewedConclusion_ConcludedWithLicenseCommentsReason()
+    {
+        // Arrange: a package with a reviewed conclusion that differs from its declared license
+        var model = CorpusModels.Minimal("1.0.0");
+        var package = CorpusModels.AddPackage(model, "Example.Library", "2.1.0", "Example Supplier");
+        package.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+        package.ConcludedLicense = LicenseValue.Parse("MIT");
+        package.ConcludedProvenance = LicenseProvenance.Reviewed;
+        package.Properties["sbommark:licenseReason"] = "Reviewed the license file.";
+
+        // Act
+        var written = SpdxPackage(WriteSpdx(model).Root, "Example.Library");
+
+        // Assert
+        Assert.Equal("MIT", Text(written, "licenseConcluded"));
+        Assert.Equal(
+            "Concluded license reviewed by the SBOM creator: Reviewed the license file.\nsbommark:licenseProvenance=review",
+            Text(written, "licenseComments"));
+        Assert.Contains("sbommark:licenseReason=Reviewed the license file.", Text(written, "comment"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that generated SPDXIDs combine the name, the version and a hash of the key, and that loaded SPDX
     ///     keys are kept verbatim.
     /// </summary>

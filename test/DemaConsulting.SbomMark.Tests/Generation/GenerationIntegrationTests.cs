@@ -1110,6 +1110,233 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Creates the options of the declared-dependencies scenario with reviewed license conclusions.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <param name="package">The package path.</param>
+    /// <param name="assets">The assets file path.</param>
+    /// <param name="conclusions">The conclusions.</param>
+    /// <param name="decoration">The decoration text after the schema line, or null.</param>
+    /// <param name="concludeFromDeclared">Whether the declared license is copied.</param>
+    /// <returns>The options.</returns>
+    private static SbomGenerationOptions ConclusionOptions(
+        PackageFixture fixture,
+        string package,
+        string assets,
+        SbomLicenseConclusion[] conclusions,
+        string? decoration = null,
+        bool concludeFromDeclared = false) =>
+        new()
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            ConcludeFromDeclared = concludeFromDeclared,
+            LicenseConclusions = conclusions,
+            Decoration = decoration == null ? null : SbomDecoration.Parse("schema: sbommark-decoration/1\n" + decoration, "gen.yaml", null),
+        };
+
+    /// <summary>
+    ///     Proves that a reviewed conclusion is applied to the package of the graph in both formats: the concluded
+    ///     license that differs from the declared one, the review provenance and the reason, and that it satisfies the
+    ///     BSI distribution license rule for that package.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ReviewedConclusion_ConcludedInBothFormatsAndSatisfiesSbm7207()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var result = SbomGenerator.Generate(ConclusionOptions(
+            fixture,
+            package,
+            assets,
+            [new SbomLicenseConclusion { PackageId = "declared.pkg", Version = "1.0.0", License = "MIT", Reason = "Reviewed the license file of the package." }]));
+        var cdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(result.Document, SbomFormat.CycloneDx).Bytes);
+        var spdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(result.Document, SbomFormat.Spdx).Bytes);
+
+        // Assert: the model
+        var component = Find(ModelOf(result), "Declared.Pkg");
+        Assert.Equal("Apache-2.0", component.DeclaredLicense.ToString());
+        Assert.Equal(("MIT", LicenseProvenance.Reviewed), (component.ConcludedLicense.ToString(), component.ConcludedProvenance!.Value));
+
+        // Assert: CycloneDX acknowledges the concluded license with the review provenance, and keeps the reason
+        var written = TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Declared.Pkg");
+        var concluded = TestSupport.Array(written, "licenses").Select(l => l.GetProperty("license")).Single(l => TestSupport.Text(l, "acknowledgement") == "concluded");
+        Assert.Equal("MIT", TestSupport.Text(concluded, "id"));
+        Assert.Equal(["review"], TestSupport.Properties(concluded, "sbommark:licenseProvenance"));
+        Assert.Equal(["Reviewed the license file of the package."], TestSupport.Properties(written, "sbommark:licenseReason"));
+
+        // Assert: SPDX concludes it and explains it in the license comments
+        var spdxPackage = TestSupport.SpdxPackage(spdx, "Declared.Pkg");
+        Assert.Equal("MIT", TestSupport.Text(spdxPackage, "licenseConcluded"));
+        Assert.Contains("reviewed by the SBOM creator: Reviewed the license file of the package.", TestSupport.Text(spdxPackage, "licenseComments"), StringComparison.Ordinal);
+
+        // Assert: the distribution license rule no longer names the reviewed package, only the one that is left
+        var finding = Assert.Single(result.Diagnostics, d => d.Code == "SBM7207");
+        Assert.DoesNotContain("Declared.Pkg", finding.Message, StringComparison.Ordinal);
+        Assert.Contains("Declared.Transitive", finding.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3046" or "SBM3047");
+    }
+
+    /// <summary>
+    ///     Proves the precedence of the concluded license: a decoration outranks a reviewed conclusion, which outranks
+    ///     the declared copy of <see cref="SbomGenerationOptions.ConcludeFromDeclared"/>.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ReviewedConclusion_PrecedenceDecorationThenItemThenDeclaredCopy()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        SbomLicenseConclusion[] conclusions = [new() { PackageId = "Declared.Pkg", License = "MIT", Reason = "Reviewed." }];
+
+        // Act: the declared copy alone, with the item, and with the item and a decoration
+        var copy = Find(ModelOf(SbomGenerator.Generate(ConclusionOptions(fixture, package, assets, [], concludeFromDeclared: true))), "Declared.Pkg");
+        var item = Find(ModelOf(SbomGenerator.Generate(ConclusionOptions(fixture, package, assets, conclusions, concludeFromDeclared: true))), "Declared.Pkg");
+        var decorated = SbomGenerator.Generate(ConclusionOptions(
+            fixture,
+            package,
+            assets,
+            conclusions,
+            "overrides:\n  - match: { name: Declared.Pkg }\n    concluded-license: BSD-3-Clause\n",
+            concludeFromDeclared: true));
+        var decoratedComponent = Find(ModelOf(decorated), "Declared.Pkg");
+        var unrelated = Find(
+            ModelOf(SbomGenerator.Generate(ConclusionOptions(
+                fixture,
+                package,
+                assets,
+                conclusions,
+                "overrides:\n  - match: { name: Declared.Pkg }\n    dependencies-complete: true\n"))),
+            "Declared.Pkg");
+
+        // Assert: declared copy < item < decoration; a decoration that states no conclusion keeps the item
+        Assert.Equal(("Apache-2.0", LicenseProvenance.DeclaredCopy), (copy.ConcludedLicense.ToString(), copy.ConcludedProvenance!.Value));
+        Assert.Equal(("MIT", LicenseProvenance.Reviewed), (item.ConcludedLicense.ToString(), item.ConcludedProvenance!.Value));
+        Assert.Equal(("BSD-3-Clause", LicenseProvenance.Decoration), (decoratedComponent.ConcludedLicense.ToString(), decoratedComponent.ConcludedProvenance!.Value));
+        Assert.False(decoratedComponent.Properties.ContainsKey("sbommark:licenseReason"));
+        Assert.Equal(("MIT", LicenseProvenance.Reviewed), (unrelated.ConcludedLicense.ToString(), unrelated.ConcludedProvenance!.Value));
+        Assert.Equal("Reviewed.", unrelated.Properties["sbommark:licenseReason"]);
+    }
+
+    /// <summary>
+    ///     Proves that a version that the graph does not resolve and a package that it does not contain are warnings of
+    ///     the result, not applied, and that the conclusion of a package that is there still is.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ReviewedConclusion_StaleAndUnusedWarn()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var result = SbomGenerator.Generate(ConclusionOptions(
+            fixture,
+            package,
+            assets,
+            [
+                new() { PackageId = "Declared.Pkg", Version = "9.9.9", License = "MIT", Reason = "Reviewed." },
+                new() { PackageId = "Example.Missing", License = "MIT", Reason = "Reviewed." },
+                new() { PackageId = "Declared.Transitive", License = "Apache-2.0", Reason = "Reviewed." },
+            ]));
+
+        // Assert: one warning of each code, and the matching conclusion is applied
+        var stale = Assert.Single(result.Diagnostics, d => d.Code == "SBM3046");
+        var unused = Assert.Single(result.Diagnostics, d => d.Code == "SBM3047");
+        Assert.Equal(SbomSeverity.Warning, stale.Severity);
+        Assert.Contains("Declared.Pkg 9.9.9", stale.Message, StringComparison.Ordinal);
+        Assert.Contains("Example.Missing", unused.Message, StringComparison.Ordinal);
+        var model = ModelOf(result);
+        Assert.Null(Find(model, "Declared.Pkg").ConcludedProvenance);
+        Assert.Equal(LicenseProvenance.Reviewed, Find(model, "Declared.Transitive").ConcludedProvenance);
+    }
+
+    /// <summary>
+    ///     Proves that an invalid reviewed conclusion is the error SBM3048 that is thrown before anything is read: the
+    ///     package does not exist, and the error is still that of the conclusion, with one error per conclusion.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_InvalidConclusion_ThrowsSbm3048BeforeEngine()
+    {
+        // Arrange: a package that does not exist, so that the engine would fail with SBM3007
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = Path.Join(Path.GetTempPath(), "missing-" + Guid.NewGuid().ToString("N") + ".nupkg"),
+            LicenseConclusions =
+            [
+                new() { PackageId = "Example.Library", License = "NOT A LICENSE", Reason = "Reviewed." },
+                new() { PackageId = "Example.Other", License = "MIT", Reason = "" },
+            ],
+        };
+
+        // Act
+        var exception = Assert.Throws<SbomException>(() => SbomGenerator.Generate(options));
+
+        // Assert
+        Assert.Equal(["SBM3048", "SBM3048"], exception.Diagnostics.Select(d => d.Code));
+        Assert.All(exception.Diagnostics, d => Assert.Equal(SbomSeverity.Error, d.Severity));
+    }
+
+    /// <summary>
+    ///     Proves that a reviewed conclusion resolves the license of a package that declares none: the warning SBM3004
+    ///     is not reported for it (decision D50 skips a component whose concluded license is an expression).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ReviewedConclusion_ResolvesSbm3004()
+    {
+        // Arrange: a dependency whose nuspec names no license
+        using var fixture = new PackageFixture();
+        fixture.AddCachedPackage("Unlicensed.Pkg", "1.0.0", "<authors>Example Authors</authors>");
+        var assets = fixture.Assets("Fixture.Lib")
+            .Package("Unlicensed.Pkg", "1.0.0", ["lib/net10.0/Unlicensed.Pkg.dll"], direct: true)
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.lib.1.0.0.nupkg",
+            PackageFixture.Nuspec(
+                "Fixture.Lib",
+                "1.0.0",
+                "<authors>DEMA Consulting</authors><license type=\"expression\">MIT</license>",
+                new Dictionary<string, string> { ["Unlicensed.Pkg"] = "1.0.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Lib.dll"] = PackageFixture.Binary("lib") },
+            "Fixture.Lib.nuspec");
+
+        // Act: without and with the conclusion
+        var without = SbomGenerator.Generate(ConclusionOptions(fixture, package, assets, []));
+        var with = SbomGenerator.Generate(ConclusionOptions(
+            fixture,
+            package,
+            assets,
+            [new() { PackageId = "Unlicensed.Pkg", License = "MIT", Reason = "Reviewed the repository license file." }]));
+
+        // Assert
+        Assert.Contains(without.Diagnostics, d => d.Code == "SBM3004");
+        Assert.DoesNotContain(with.Diagnostics, d => d.Code == "SBM3004");
+        Assert.Equal("MIT", Find(ModelOf(with), "Unlicensed.Pkg").ConcludedLicense.ToString());
+    }
+
+    /// <summary>
+    ///     Proves that the subject is never concluded, even when its name equals the package id of a conclusion.
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ConclusionNamingSubject_SubjectKeepsFirstPartyConclusion()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+        var result = SbomGenerator.Generate(ConclusionOptions(
+            fixture,
+            package,
+            assets,
+            [new() { PackageId = "Fixture.Lib", License = "Apache-2.0", Reason = "Reviewed." }]));
+
+        // Assert: the subject stays first-party and the conclusion is unused
+        var subject = SubjectOf(ModelOf(result));
+        Assert.Equal(("MIT", LicenseProvenance.FirstParty), (subject.ConcludedLicense.ToString(), subject.ConcludedProvenance!.Value));
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM3047");
+    }
+
+    /// <summary>
     ///     Proves that the subject has a concluded license because the creator is the licensor.
     /// </summary>
     [Fact]

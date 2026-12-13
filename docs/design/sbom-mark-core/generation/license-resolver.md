@@ -4,7 +4,8 @@
 
 #### Purpose
 
-`LicenseResolver` resolves the license of a package from its nuspec (decisions D5 and D23). Its single responsibility is
+`LicenseResolver` resolves the license of a package from its nuspec (decisions D5 and D23), and applies the reviewed
+license conclusions of the caller to the finished model (decision D54). Its single responsibility is
 to decide whether a license is declared, concluded or unresolved, and to give it the right identifier, without network
 access.
 
@@ -71,6 +72,34 @@ A component ships when a contains relationship or a depends-on relationship with
 at it, or nothing points at it; it does not ship when every relationship that points at it has the build or development
 scope. A decoration that moves a component to the runtime scope therefore makes its finding a warning again.
 
+**ValidateConclusions** (static): Checks the reviewed license conclusions of the caller before anything is generated
+(decision D54).
+
+- *Parameters*: `IReadOnlyList<SbomLicenseConclusion>? conclusions` (null means none).
+- *Throws*: an `SbomException` with one SBM3048 error per invalid conclusion, naming the package id and the problem: an
+  entry that is null, without a package id, with a version that is not a NuGet version, without a license, with a
+  license that is not an SPDX expression (`LicenseValue.TryParse`; `NOASSERTION` and `NONE` are not expressions) or that
+  names a `LicenseRef-` (which needs license text; a decoration supplies it), without a reason (blank after
+  trimming), or whose lower-case package id and normalized version repeat those of another entry. The same id at
+  different versions, or with and without a version, is allowed.
+
+**ApplyConclusions** (static): Applies the reviewed conclusions to a finished model (decision D54).
+
+- *Parameters*: `SbomModel model`; `IReadOnlyList<SbomLicenseConclusion> conclusions`, already validated.
+- *Returns*: the warnings SBM3046 and SBM3047, one per conclusion (not aggregated, because each names its package).
+- *Rules*: a conclusion applies to every component whose purl type is `nuget` and whose name equals the package id
+  ignoring letter case, except the subject. With a version it applies to the components whose version equals it as a
+  NuGet version (`16.3.0` equals `16.3.0.0`); a conclusion with a version is applied after one without, so the specific
+  one wins. Applying sets `ConcludedLicense`, `ConcludedProvenance = Reviewed` and the property
+  `sbommark:licenseReason` (the reason on one line: runs of white space, line breaks included, become one space),
+  whatever the engine concluded before (the license URL table, a declared copy, a merged document) and also when the
+  license differs from the declared one. No component of the package id is SBM3047 (unused); components of the id but
+  none of the version is SBM3046 (stale; the message names the resolved versions), and nothing is changed.
+- *Placement*: `SbomGenerator.Generate` calls it after the engine and before the decoration, so the precedence of the
+  concluded license is a decoration, then a reviewed conclusion, then the license URL table, then
+  `ConcludeFromDeclared`, then none. A reviewed conclusion resolves the license of a package that declares none, so
+  `ReportUnresolved` does not report it (it skips a component whose concluded license is an expression).
+
 **LicenseRefId**: Creates the identifier `LicenseRef-sbommark-{sanitized id}-{hash12}` from the package id (characters
 other than ASCII letters, digits and `.` become `-`) and the first 12 hexadecimal digits of the SHA-256 of the UTF-8
 text. The same text always gives the same identifier, and different texts never share one.
@@ -83,6 +112,8 @@ text. The same text always gives the same identifier, and different texts never 
 - The severity is fixed by the catalog: unresolved is a warning for a component that ships and information for one that
   does not, and mapped from a URL is always information.
 - A `readLicenseFile` that throws propagates to the caller.
+- `ValidateConclusions` throws the error SBM3048 (all invalid conclusions in one exception); `ApplyConclusions` never
+  throws for data, it reports SBM3046 and SBM3047 as warnings.
 
 #### Dependencies
 
@@ -98,3 +129,5 @@ text. The same text always gives the same identifier, and different texts never 
 - **GenerationEngine** — resolves the license of the subject and of every package; for the subject it then sets the
   concluded license to the declared license with the provenance `first-party` (decision D23), and reports SBM3010 when
   there is no declared license.
+- **SbomGenerator** — validates the reviewed conclusions before the engine runs and applies them after it (decision
+  D54).

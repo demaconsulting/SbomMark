@@ -345,7 +345,7 @@ internal sealed class Context : IDisposable
                         "--variable", "--conformance", "--expected-name", "--expected-version", "--report-file", "--notices-file",
                         "--report-group", "--report-dependencies", "--notices-depth",
                         "--folder", "--subject-name", "--subject-version", "--msi", "--fallback-folder",
-                        "--packages-config", "--packages-dir", "--input-sbom", "--variable-file"
+                        "--packages-config", "--packages-dir", "--input-sbom", "--variable-file", "--conclude-license"
                     },
                     new HashSet<string>(StringComparer.Ordinal)
                     {

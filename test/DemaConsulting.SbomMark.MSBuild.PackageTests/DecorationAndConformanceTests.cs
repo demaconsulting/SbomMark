@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace DemaConsulting.SbomMark.MSBuild.PackageTests;
@@ -305,6 +306,267 @@ public partial class DecorationAndConformanceTests
         Assert.Equal("3.9", PandocVersion(workspace));
         using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
         Assert.Equal("7.3.1", SbomJson.Text(SbomJson.Find(cyclonedx, "Example Packager")!.Value, "version"));
+    }
+
+    /// <summary>
+    ///     Writes the <c>SbomMarkConclude</c> items of a workspace into a <c>Directory.Build.props</c>, which the outer
+    ///     build of a multi-targeted project sees as well.
+    /// </summary>
+    /// <param name="workspace">The workspace.</param>
+    /// <param name="items">The XML of the items.</param>
+    private static void WriteConcludeItems(FixtureWorkspace workspace, string items) =>
+        File.WriteAllText(workspace.PathOf("Directory.Build.props"), "<Project><ItemGroup>" + items + "</ItemGroup></Project>");
+
+    /// <summary>
+    ///     Creates the XML of one <c>SbomMarkConclude</c> item for the package under test.
+    /// </summary>
+    /// <param name="license">The <c>License</c> metadata.</param>
+    /// <param name="reason">The <c>Reason</c> metadata, XML-escaped by the caller.</param>
+    /// <param name="version">The <c>Version</c> metadata, or null.</param>
+    /// <param name="id">The package id.</param>
+    /// <returns>The XML.</returns>
+    private static string ConcludeItem(string license, string reason, string? version = null, string id = PackageTestHarness.PackageId) =>
+        $"<SbomMarkConclude Include=\"{id}\"" + (version == null ? string.Empty : $" Version=\"{version}\"") + $" License=\"{license}\" Reason=\"{reason}\" />";
+
+    /// <summary>
+    ///     Gets the concluded license entry of a CycloneDX component.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <returns>The <c>license</c> object with the acknowledgement <c>concluded</c>, or null.</returns>
+    private static JsonElement? ConcludedLicense(JsonElement component)
+    {
+        if (!component.TryGetProperty("licenses", out var licenses))
+        {
+            return null;
+        }
+
+        foreach (var entry in licenses.EnumerateArray())
+        {
+            if (entry.TryGetProperty("license", out var license) && SbomJson.Text(license, "acknowledgement") == "concluded")
+            {
+                return license;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Gets the values of the named properties of a CycloneDX element.
+    /// </summary>
+    /// <param name="element">The component or license object.</param>
+    /// <param name="name">The property name.</param>
+    /// <returns>The values.</returns>
+    private static List<string?> Properties(JsonElement element, string name) =>
+        element.TryGetProperty("properties", out var properties)
+            ? [.. properties.EnumerateArray().Where(p => SbomJson.Text(p, "name") == name).Select(p => SbomJson.Text(p, "value"))]
+            : [];
+
+    /// <summary>
+    ///     Reads the package of the SbomMark extension from the embedded SPDX SBOM of a package.
+    /// </summary>
+    /// <param name="package">The package path.</param>
+    /// <returns>The parsed SPDX document.</returns>
+    private static JsonDocument Spdx(string package) => JsonDocument.Parse(PackageTestHarness.EntryBytes(package, SbomJson.SpdxEntry));
+
+    /// <summary>
+    ///     Proves that a <c>SbomMarkConclude</c> item concludes the license with the review provenance and the reason in
+    ///     both embedded SBOMs, also when the license differs from the declared one, and that the item may name the
+    ///     version that the graph resolves (decision D54).
+    /// </summary>
+    /// <param name="withVersion">True to name the resolved version in the item.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SbomMarkMsbuild_Pack_ConcludeItem_ConcludesLicenseWithReviewProvenance(bool withVersion)
+    {
+        // Arrange: the reason holds a semicolon, an ampersand, an equals sign and a percent sign
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        var version = Path.GetFileNameWithoutExtension(PackageTestHarness.FindPackage(PackageTestHarness.ResolvePackagesDir())!)[(PackageTestHarness.PackageId.Length + 1)..];
+        WriteConcludeItems(
+            workspace,
+            ConcludeItem("Apache-2.0", "Reviewed a;b &amp; c=d at 100%.", withVersion ? version : null));
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj").Succeeded();
+
+        // Assert: CycloneDX
+        var package = workspace.OnlyPackage("SampleLib.*.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        var component = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId)!.Value;
+        var concluded = ConcludedLicense(component)!.Value;
+        Assert.Equal("Apache-2.0", SbomJson.Text(concluded, "id"));
+        Assert.Equal(["review"], Properties(concluded, "sbommark:licenseProvenance"));
+        Assert.Equal(["Reviewed a;b & c=d at 100%."], Properties(component, "sbommark:licenseReason"));
+
+        // Assert: SPDX
+        using var spdx = Spdx(package);
+        var spdxPackage = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => SbomJson.Text(p, "name") == PackageTestHarness.PackageId);
+        Assert.Equal("Apache-2.0", SbomJson.Text(spdxPackage, "licenseConcluded"));
+        Assert.Contains("Reviewed a;b & c=d at 100%.", SbomJson.Text(spdxPackage, "licenseComments"), StringComparison.Ordinal);
+        Assert.Contains("sbommark:licenseProvenance=review", SbomJson.Text(spdxPackage, "licenseComments"), StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"warning SBM304[67]", result.Output);
+    }
+
+    /// <summary>
+    ///     Proves that an item that names a version the graph does not resolve warns SBM3046 and leaves the SBOM without
+    ///     the conclusion, and that an item for a package that is not in the graph warns SBM3047; the pack succeeds.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeItemStaleOrUnused_WarnsAndDoesNotApply()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(
+            workspace,
+            ConcludeItem("MIT", "Reviewed.", "9.9.9") + ConcludeItem("MIT", "Reviewed.", null, "Example.Unused.Library"));
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj").Succeeded();
+
+        // Assert
+        Assert.Matches(@"warning SBM3046: .*" + Regex.Escape(PackageTestHarness.PackageId) + " 9.9.9", result.Output);
+        Assert.Matches(@"warning SBM3047: .*Example\.Unused\.Library", result.Output);
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        var component = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId)!.Value;
+        Assert.Empty(Properties(component, "sbommark:licenseReason"));
+        Assert.DoesNotContain("review", ConcludedLicense(component) is { } license ? Properties(license, "sbommark:licenseProvenance") : []);
+    }
+
+    /// <summary>
+    ///     Proves that a stale conclusion is an error under <c>TreatWarningsAsErrors</c> (decision D49).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeItemStaleWithTreatWarningsAsErrors_Fails()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(workspace, ConcludeItem("MIT", "Reviewed.", "9.9.9"));
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj", "-p:TreatWarningsAsErrors=true");
+
+        // Assert
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("SBM3046", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an invalid item (a license that is not an SPDX expression, a <c>LicenseRef-</c>, a missing license
+    ///     or reason, or an exact duplicate) fails the pack with SBM3048 before the engine runs, and leaves no package.
+    /// </summary>
+    /// <param name="items">The XML of the items.</param>
+    /// <param name="expected">The text of the message.</param>
+    [Theory]
+    [InlineData("<SbomMarkConclude Include=\"DemaConsulting.SbomMark.MSBuild\" License=\"NOT A LICENSE\" Reason=\"Reviewed.\" />", "is not an SPDX license expression")]
+    [InlineData("<SbomMarkConclude Include=\"DemaConsulting.SbomMark.MSBuild\" License=\"LicenseRef-Contoso-Terms\" Reason=\"Reviewed.\" />", "LicenseRef-")]
+    [InlineData("<SbomMarkConclude Include=\"DemaConsulting.SbomMark.MSBuild\" License=\"MIT\" />", "the Reason is missing")]
+    [InlineData("<SbomMarkConclude Include=\"DemaConsulting.SbomMark.MSBuild\" Reason=\"Reviewed.\" />", "the License is missing")]
+    [InlineData("<SbomMarkConclude Include=\"DemaConsulting.SbomMark.MSBuild\" License=\"MIT\" Reason=\"One.\" /><SbomMarkConclude Include=\"demaconsulting.sbommark.msbuild\" License=\"MIT\" Reason=\"Two.\" />", "listed twice")]
+    public void SbomMarkMsbuild_Pack_ConcludeItemInvalid_FailsWithSbm3048(string items, string expected)
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(workspace, items);
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj");
+
+        // Assert
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Matches(@"error SBM3048: .*" + Regex.Escape(expected), result.Output);
+        Assert.Empty(workspace.Packages("SampleLib.*.*pkg"));
+    }
+
+    /// <summary>
+    ///     Proves that the item reaches the tool of a multi-targeted project, whose pack hook runs in the outer build.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeItem_MultiTargetProject_Applied()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("MultiTarget");
+        WriteConcludeItems(workspace, ConcludeItem("Apache-2.0", "Reviewed the multi-targeted case."));
+
+        // Act
+        var result = workspace.Pack("SampleMulti.csproj").Succeeded();
+
+        // Assert
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleMulti.*.nupkg"));
+        var component = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId)!.Value;
+        Assert.Equal(["review"], Properties(ConcludedLicense(component)!.Value, "sbommark:licenseProvenance"));
+        Assert.Equal(["Reviewed the multi-targeted case."], Properties(component, "sbommark:licenseReason"));
+        Assert.DoesNotMatch(@"warning SBM304[67]", result.Output);
+    }
+
+    /// <summary>
+    ///     Proves that a change of an item regenerates the SBOMs of an unchanged package (incremental build): the
+    ///     settings file is the input, so the new reason is in the SBOM after the second pack.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeItemChanged_Regenerates()
+    {
+        // Arrange: pack once with a reason
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(workspace, ConcludeItem("MIT", "First review."));
+        workspace.Pack("SampleLib.csproj").Succeeded();
+
+        // Act: change the reason and the license, and pack again
+        WriteConcludeItems(workspace, ConcludeItem("Apache-2.0", "Second review."));
+        workspace.Pack("SampleLib.csproj").Succeeded();
+
+        // Assert
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        var component = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId)!.Value;
+        Assert.Equal("Apache-2.0", SbomJson.Text(ConcludedLicense(component)!.Value, "id"));
+        Assert.Equal(["Second review."], Properties(component, "sbommark:licenseReason"));
+    }
+
+    /// <summary>
+    ///     Proves the precedence of the concluded license in a build: a decoration that sets it outranks a
+    ///     <c>SbomMarkConclude</c> item, and the reason of the item goes with the conclusion that it replaced.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeItemAndDecoration_DecorationWins()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(workspace, ConcludeItem("Apache-2.0", "Reviewed."));
+        File.WriteAllText(
+            workspace.PathOf("license.decoration.yaml"),
+            "schema: sbommark-decoration/1\noverrides:\n  - match: { name: " + PackageTestHarness.PackageId + " }\n    concluded-license: BSD-3-Clause\n");
+
+        // Act
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkDecorationFile=license.decoration.yaml").Succeeded();
+
+        // Assert
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        var component = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId)!.Value;
+        var concluded = ConcludedLicense(component)!.Value;
+        Assert.Equal("BSD-3-Clause", SbomJson.Text(concluded, "id"));
+        Assert.Equal(["decoration"], Properties(concluded, "sbommark:licenseProvenance"));
+        Assert.Empty(Properties(component, "sbommark:licenseReason"));
+    }
+
+    /// <summary>
+    ///     Proves that a <c>SbomMarkConclude</c> item outranks <c>SbomMarkConcludeFromDeclared</c>.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeItemAndConcludeFromDeclared_ItemWins()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(workspace, ConcludeItem("Apache-2.0", "Reviewed."));
+
+        // Act
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkConcludeFromDeclared=true").Succeeded();
+
+        // Assert
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        var component = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId)!.Value;
+        var concluded = ConcludedLicense(component)!.Value;
+        Assert.Equal("Apache-2.0", SbomJson.Text(concluded, "id"));
+        Assert.Equal(["review"], Properties(concluded, "sbommark:licenseProvenance"));
     }
 
     /// <summary>

@@ -243,6 +243,10 @@ scenario is tested by the test of the same name.
 --conformance-include-excluded --format spdx` sets the flag and keeps the values of the options around it; `check`
 rejects the option. This scenario is tested by the test of the same name.
 
+**Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption**: `generate` with two `--conclude-license` values
+around `--format spdx` keeps both values exactly as given (they hold `&` and `=` as separators and `%3B`-style escapes)
+in the order of the options and keeps the other option; `check` rejects the option, and the option without a value is an
+argument error. This scenario is tested by the test of the same name (decision D54).
 **Context_Create_CommandErrors_ThrowArgumentException**: An unknown command, a command option before the command, a
 command option without its value (also when another option stands in its place), and an option of another command each
 throw an `ArgumentException` with the documented message. This scenario is tested by

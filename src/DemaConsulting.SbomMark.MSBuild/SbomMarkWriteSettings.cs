@@ -206,6 +206,14 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public ITaskItem[]? InputSboms { get; set; }
 
     /// <summary>
+    ///     Gets or sets the <c>SbomMarkConclude</c> items (decision D54): the reviewed license conclusions of single
+    ///     packages. The item is the package id; the <c>Version</c> metadata (optional) the reviewed version, the
+    ///     <c>License</c> metadata the concluded SPDX expression and the <c>Reason</c> metadata why. Each becomes one
+    ///     <c>--conclude-license</c> argument with percent-encoded values; the library checks them (SBM3048).
+    /// </summary>
+    public ITaskItem[]? Conclusions { get; set; }
+
+    /// <summary>
     ///     Gets or sets the variables of the decoration file as <c>name=value</c> entries separated by semicolons.
     /// </summary>
     public string? DecorationVariables { get; set; }
@@ -386,6 +394,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
             Add(arguments, "--input-sbom", InputSbomArgument(item));
         }
 
+        // The reviewed conclusions are passed as they are, valid or not: the library gives the one SBM3048 (decision D54)
+        foreach (var item in Conclusions ?? [])
+        {
+            Add(arguments, "--conclude-license", ConclusionArgument(item));
+        }
+
         Add(arguments, "--expected-name", ExpectedName);
         Add(arguments, "--expected-version", ExpectedVersion);
         foreach (var id in Split(PublishedProjects))
@@ -424,6 +438,27 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         AddFlag(arguments, "--report-third-party-only", IsTrue(ReportThirdPartyOnly));
         AddFlag(arguments, "--report-build-dependencies", IsTrue(ReportIncludeBuildDependencies));
         return arguments;
+    }
+
+    /// <summary>
+    ///     Builds the value of <c>--conclude-license</c> for an item: <c>id=&lt;id&gt;[&amp;version=&lt;v&gt;]&amp;license=&lt;l&gt;&amp;reason=&lt;r&gt;</c>
+    ///     with every value percent-encoded, so that a reason may hold semicolons, equals signs, ampersands and line breaks
+    ///     (decision D54).
+    /// </summary>
+    /// <param name="item">The <c>SbomMarkConclude</c> item.</param>
+    /// <returns>The option value; the license and the reason are written even when empty, so that the library names them.</returns>
+    private static string ConclusionArgument(ITaskItem item)
+    {
+        var builder = new StringBuilder("id=").Append(Uri.EscapeDataString(item.ItemSpec.Trim()));
+        var version = item.GetMetadata("Version")?.Trim();
+        if (!string.IsNullOrEmpty(version))
+        {
+            builder.Append("&version=").Append(Uri.EscapeDataString(version));
+        }
+
+        builder.Append("&license=").Append(Uri.EscapeDataString(item.GetMetadata("License")?.Trim() ?? string.Empty));
+        builder.Append("&reason=").Append(Uri.EscapeDataString(item.GetMetadata("Reason")?.Trim() ?? string.Empty));
+        return builder.ToString();
     }
 
     /// <summary>

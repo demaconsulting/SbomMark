@@ -328,6 +328,17 @@ public sealed class SbomGenerationOptions
     public IReadOnlyList<SbomInputSbom> InputSboms { get; init; } = [];
 
     /// <summary>
+    ///     Gets the reviewed license conclusions of single packages (decision D54); the default is none. Each is applied
+    ///     to the NuGet component of that package id (and version, when named) after the dependency graph is built and
+    ///     before the decoration, with the provenance <c>review</c> and its reason. The precedence of the concluded
+    ///     license is: a decoration <c>concluded-license</c>, then a reviewed conclusion, then the license URL table, then
+    ///     <see cref="ConcludeFromDeclared"/>, then none. An invalid conclusion is the error SBM3048 (thrown before
+    ///     anything is generated); a stale one is the warning SBM3046 and an unused one the warning SBM3047. See
+    ///     <see cref="SbomLicenseConclusion"/>.
+    /// </summary>
+    public IReadOnlyList<SbomLicenseConclusion> LicenseConclusions { get; init; } = [];
+
+    /// <summary>
     ///     Gets the decorations of the run in the order in which they are applied: <see cref="Decoration"/> first, then
     ///     <see cref="Decorations"/>.
     /// </summary>

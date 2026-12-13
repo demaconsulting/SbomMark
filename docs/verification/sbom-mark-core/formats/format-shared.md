@@ -68,3 +68,7 @@ properties are written and restored, and enumerated values are canonicalized or 
 `CycloneDxJsonModel_Deserialize_InvalidEnumeratedValue_ThrowsJsonException`,
 `SpdxJsonModel_Deserialize_EnumeratedValues_Canonicalized` and
 `SpdxJsonModel_Deserialize_InvalidEnumeratedValue_ThrowsJsonException`.
+
+**FormatShared_FormatText_Provenance_RoundTripsEveryValue** (extended by decision D54): every `LicenseProvenance` value
+converts to its text and back, `Reviewed` is `review`, and an unknown text and null parse to nothing. This scenario is
+tested by the test of the same name.

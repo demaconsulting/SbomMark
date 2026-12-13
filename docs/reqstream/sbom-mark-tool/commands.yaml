@@ -329,6 +329,19 @@ sections:
             tests:
               - CommandsSubsystem_Extract_SignedPackage_WritesSidecars
 
+          - id: SbomMarkTool-Commands-ConcludeLicense
+            title: >-
+              The Commands subsystem shall let the generate command conclude the license of single packages with
+              `--conclude-license`, report a stale or unused conclusion as a warning, and fail with an error for an
+              invalid one.
+            justification: |
+              A distribution license is a reviewed determination, and the command line carries it for packages that are
+              packed by hand and for the MSBuild extension alike (decision D54, see the Design Decisions document).
+            children:
+              - SbomMarkTool-GenerateCommand-ConcludeLicense
+              - SbomMarkTool-GenerateCommand-ConcludeLicenseInvalid
+            tests:
+              - CommandsSubsystem_Generate_ConcludeLicense_AppliedAndInvalidRejected
           - id: SbomMarkTool-Commands-InputSbomAndToolchain
             title: >-
               The Commands subsystem shall let the generate command merge the SBOM of vendored code and apply shared

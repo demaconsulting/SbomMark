@@ -966,6 +966,28 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that <c>--conclude-license</c> is a repeatable value option of the generate command, whose percent-encoded
+    ///     values (which hold <c>&amp;</c> and <c>=</c> as separators) reach the command unchanged, and that the other
+    ///     commands refuse it.
+    /// </summary>
+    [Fact]
+    public void Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption()
+    {
+        // Arrange
+        const string first = "id=Example.Library&version=2.1.0&license=MIT&reason=Checked%20a%3Bb%20%26%20c%3Dd%20at%20100%25";
+        const string second = "id=Example.Other&license=Apache-2.0&reason=Reviewed";
+
+        // Act: two values around another option
+        using var context = Context.Create(["generate", "--conclude-license", first, "--format", "spdx", "--conclude-license", second]);
+
+        // Assert
+        Assert.Equal([first, second], context.GetOptions("--conclude-license"));
+        Assert.Equal("spdx", context.GetOption("--format"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--conclude-license", first]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--conclude-license"]));
+    }
+
+    /// <summary>
     ///     Test that the verify command is parsed with its package input and its --sbom option.
     /// </summary>
     [Fact]

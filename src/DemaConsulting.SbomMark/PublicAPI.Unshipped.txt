@@ -235,3 +235,15 @@ DemaConsulting.SbomMark.SbomCheckOptions.IncludeExcluded.get -> bool
 DemaConsulting.SbomMark.SbomCheckOptions.IncludeExcluded.init -> void
 DemaConsulting.SbomMark.SbomGenerationOptions.ConformanceIncludeExcluded.get -> bool
 DemaConsulting.SbomMark.SbomGenerationOptions.ConformanceIncludeExcluded.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.LicenseConclusions.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomLicenseConclusion!>!
+DemaConsulting.SbomMark.SbomGenerationOptions.LicenseConclusions.init -> void
+DemaConsulting.SbomMark.SbomLicenseConclusion
+DemaConsulting.SbomMark.SbomLicenseConclusion.License.get -> string!
+DemaConsulting.SbomMark.SbomLicenseConclusion.License.init -> void
+DemaConsulting.SbomMark.SbomLicenseConclusion.PackageId.get -> string!
+DemaConsulting.SbomMark.SbomLicenseConclusion.PackageId.init -> void
+DemaConsulting.SbomMark.SbomLicenseConclusion.Reason.get -> string!
+DemaConsulting.SbomMark.SbomLicenseConclusion.Reason.init -> void
+DemaConsulting.SbomMark.SbomLicenseConclusion.SbomLicenseConclusion() -> void
+DemaConsulting.SbomMark.SbomLicenseConclusion.Version.get -> string?
+DemaConsulting.SbomMark.SbomLicenseConclusion.Version.init -> void

@@ -41,7 +41,9 @@ holds only the Markdown. A command prints no banner.
   `--trust-assets-package-folders`, `--assembly-name <name>` (repeatable), `--decoration <file>` (repeatable) with
   `--variable k=v` and `--variable-file <json>` (repeatable),
   --input-sbom <file>[;role=<role>][;scope=<scope>]`
-  (repeatable), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`, `--deterministic-timestamp`,
+  (repeatable), `--conclude-license "id=<id>[&version=<v>]&license=<spdx>&reason=<text>"` (repeatable, percent-encoded
+  values, decision D54), `--format cyclonedx|spdx|all`, `--output <dir>`, `--embed`, `--timestamp`,
+  `--deterministic-timestamp`,
   `--namespace-base`, `--random-identity`, `--build-dependencies include|exclude`(default`include`, decision D6),
   `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
   `--notices-file <md>` (these write the dependency report and the notices from the generated SBOM; the report options

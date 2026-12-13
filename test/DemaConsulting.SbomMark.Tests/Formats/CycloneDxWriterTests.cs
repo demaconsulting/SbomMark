@@ -153,6 +153,31 @@ public partial class CycloneDxWriterTests
     }
 
     /// <summary>
+    ///     Proves that a reviewed conclusion is written as a concluded license entry with the review provenance, and
+    ///     that the reason is an ordinary component property (decision D54).
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_ReviewedConclusion_AcknowledgementConcludedWithReviewProvenanceAndReason()
+    {
+        // Arrange: a package with a reviewed conclusion that differs from its declared license
+        var model = CorpusModels.Minimal("1.0.0");
+        var package = CorpusModels.AddPackage(model, "Example.Library", "2.1.0", "Example Supplier");
+        package.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+        package.ConcludedLicense = LicenseValue.Parse("MIT");
+        package.ConcludedProvenance = LicenseProvenance.Reviewed;
+        package.Properties["sbommark:licenseReason"] = "Reviewed the license file.";
+
+        // Act
+        var component = CdxComponent(WriteCycloneDx(model).Root, package.Key);
+
+        // Assert: the concluded license entry carries the review provenance, and the reason is a component property
+        var concluded = Array(component, "licenses").Select(l => l.GetProperty("license")).Single(l => Text(l, "acknowledgement") == "concluded");
+        Assert.Equal("MIT", Text(concluded, "id"));
+        Assert.Equal(["review"], Properties(concluded, "sbommark:licenseProvenance"));
+        Assert.Equal(["Reviewed the license file."], Properties(component, "sbommark:licenseReason"));
+    }
+
+    /// <summary>
     ///     Proves that a bundled component stays at top level, appears in its container's dependencies and
     ///     assemblies, and carries the containedBy hint (decision D14).
     /// </summary>

@@ -20,6 +20,7 @@
 
 using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
 
 namespace DemaConsulting.SbomMark.Tests.Generation;
 
@@ -265,5 +266,358 @@ public class LicenseResolverTests
         // Assert
         Assert.NotEqual(one, two);
         Assert.StartsWith("LicenseRef-sbommark-A.B-", one, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Creates a model with a subject and the named packages, each depending on the subject at runtime.
+    /// </summary>
+    /// <param name="packages">The package ids and versions.</param>
+    /// <returns>The model.</returns>
+    private static SbomModel ModelWith(params (string Id, string Version)[] packages)
+    {
+        var model = CorpusModels.NewGenerated("Contoso.Product", "1.0.0");
+        var subject = model.Subject!.Key;
+        foreach (var (id, version) in packages)
+        {
+            var component = CorpusModels.AddPackage(model, id, version, "Example Supplier");
+            CorpusModels.Depend(model, subject, component.Key, DependencyScope.Runtime);
+        }
+
+        return model;
+    }
+
+    /// <summary>
+    ///     Creates a reviewed conclusion.
+    /// </summary>
+    /// <param name="id">The package id.</param>
+    /// <param name="version">The version, or null.</param>
+    /// <param name="license">The license.</param>
+    /// <param name="reason">The reason.</param>
+    /// <returns>The conclusion.</returns>
+    private static SbomLicenseConclusion Conclusion(string id, string? version = null, string license = "MIT", string reason = "Reviewed the license file.") =>
+        new() { PackageId = id, Version = version, License = license, Reason = reason };
+
+    /// <summary>
+    ///     Proves that a conclusion sets the concluded license with the provenance of a review and the reason, and
+    ///     leaves the other packages alone.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_Match_SetsConcludedWithReviewProvenanceAndReason()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"), ("Example.Other", "1.0.0"));
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library", reason: "Reviewed   the\r\nlicense file.")]);
+
+        // Assert: the reason is on one line, the other package is untouched
+        Assert.Empty(warnings);
+        var concluded = model.Components["pkg:nuget/example.library@2.1.0"];
+        Assert.Equal("MIT", concluded.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Reviewed, concluded.ConcludedProvenance);
+        Assert.Equal("Reviewed the license file.", concluded.Properties["sbommark:licenseReason"]);
+        var other = model.Components["pkg:nuget/example.other@1.0.0"];
+        Assert.False(other.ConcludedLicense.IsExpression);
+        Assert.Null(other.ConcludedProvenance);
+        Assert.False(other.Properties.ContainsKey("sbommark:licenseReason"));
+    }
+
+    /// <summary>
+    ///     Proves that the package id is matched ignoring letter case.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_IdCaseInsensitive_Applied()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"));
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(model, [Conclusion("EXAMPLE.library")]);
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Equal(LicenseProvenance.Reviewed, model.Components["pkg:nuget/example.library@2.1.0"].ConcludedProvenance);
+    }
+
+    /// <summary>
+    ///     Proves that a version that equals the resolved one as a NuGet version (a trailing zero revision) applies.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_VersionMatches_Applied()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"));
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library", "2.1.0.0")]);
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Equal("MIT", model.Components["pkg:nuget/example.library@2.1.0"].ConcludedLicense.ToString());
+    }
+
+    /// <summary>
+    ///     Proves that a version that the graph does not resolve leaves the component unchanged and warns SBM3046 with
+    ///     the resolved versions.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_VersionMismatch_NotAppliedWarnsSbm3046()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"));
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library", "2.0.0")]);
+
+        // Assert
+        var warning = Assert.Single(warnings);
+        Assert.Equal("SBM3046", warning.Code);
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("Example.Library 2.0.0", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("2.1.0", warning.Message, StringComparison.Ordinal);
+        var component = model.Components["pkg:nuget/example.library@2.1.0"];
+        Assert.False(component.ConcludedLicense.IsExpression);
+        Assert.Null(component.ConcludedProvenance);
+    }
+
+    /// <summary>
+    ///     Proves that an item without a version covers every resolved version, and one with a version only that one,
+    ///     and that the specific item wins over the general one for its version.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_VersionlessItem_CoversEveryResolvedVersion()
+    {
+        // Arrange: two versions of one package, a general item and a specific item for one of them
+        var model = ModelWith(("Example.Library", "1.0.0"), ("Example.Library", "2.0.0"));
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(
+            model,
+            [Conclusion("Example.Library", "2.0.0", "Apache-2.0", "Reviewed 2.0.0."), Conclusion("Example.Library")]);
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Equal("MIT", model.Components["pkg:nuget/example.library@1.0.0"].ConcludedLicense.ToString());
+        Assert.Equal("Apache-2.0", model.Components["pkg:nuget/example.library@2.0.0"].ConcludedLicense.ToString());
+        Assert.Equal("Reviewed 2.0.0.", model.Components["pkg:nuget/example.library@2.0.0"].Properties["sbommark:licenseReason"]);
+    }
+
+    /// <summary>
+    ///     Proves that a conclusion of a package that is not in the graph warns SBM3047.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_UnusedPackage_WarnsSbm3047()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"));
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Missing")]);
+
+        // Assert
+        var warning = Assert.Single(warnings);
+        Assert.Equal("SBM3047", warning.Code);
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("Example.Missing", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a reviewed license is applied even when it differs from the declared license.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_DiffersFromDeclared_StillApplied()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"));
+        model.Components["pkg:nuget/example.library@2.1.0"].DeclaredLicense = LicenseValue.Parse("Apache-2.0");
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library", license: "MIT")]);
+
+        // Assert
+        Assert.Empty(warnings);
+        var component = model.Components["pkg:nuget/example.library@2.1.0"];
+        Assert.Equal("MIT", component.ConcludedLicense.ToString());
+        Assert.Equal("Apache-2.0", component.DeclaredLicense.ToString());
+    }
+
+    /// <summary>
+    ///     Proves that a reviewed conclusion replaces the conclusion of the license URL table and of a declared copy.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_OverridesUrlTableAndDeclaredCopy()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"), ("Example.Other", "1.0.0"));
+        var url = model.Components["pkg:nuget/example.library@2.1.0"];
+        url.ConcludedLicense = LicenseValue.Parse("Apache-2.0");
+        url.ConcludedProvenance = LicenseProvenance.UrlTable;
+        var copy = model.Components["pkg:nuget/example.other@1.0.0"];
+        copy.ConcludedLicense = LicenseValue.Parse("BSD-3-Clause");
+        copy.ConcludedProvenance = LicenseProvenance.DeclaredCopy;
+
+        // Act
+        LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library"), Conclusion("Example.Other", license: "MIT OR Apache-2.0")]);
+
+        // Assert
+        Assert.Equal(("MIT", LicenseProvenance.Reviewed), (url.ConcludedLicense.ToString(), url.ConcludedProvenance.Value));
+        Assert.Equal(("MIT OR Apache-2.0", LicenseProvenance.Reviewed), (copy.ConcludedLicense.ToString(), copy.ConcludedProvenance.Value));
+    }
+
+    /// <summary>
+    ///     Proves that the subject is never concluded, even when its name equals the package id.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_SubjectIsNeverConcluded()
+    {
+        // Arrange: a subject that is a NuGet package, named like the conclusion
+        var model = CorpusModels.NewGenerated("Example.Library", "1.0.0");
+        var subject = model.Subject!;
+        subject.Purl = "pkg:nuget/Example.Library@1.0.0";
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library")]);
+
+        // Assert: nothing concluded, so the package counts as unused
+        Assert.Equal("SBM3047", Assert.Single(warnings).Code);
+        Assert.NotEqual(LicenseProvenance.Reviewed, subject.ConcludedProvenance);
+    }
+
+    /// <summary>
+    ///     Proves that a component that is not a NuGet package is not matched by name.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_NonNuGetComponent_NotMatched()
+    {
+        // Arrange
+        var model = CorpusModels.NewGenerated("Contoso.Product", "1.0.0");
+        var component = new Component { Key = "pkg:github/example/library@1.0", Name = "Example.Library", Version = "1.0", Purl = "pkg:github/example/library@1.0" };
+        model.Components[component.Key] = component;
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library")]);
+
+        // Assert
+        Assert.Equal("SBM3047", Assert.Single(warnings).Code);
+        Assert.Null(component.ConcludedProvenance);
+    }
+
+    /// <summary>
+    ///     Proves that no conclusions leave the model unchanged.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_NoItems_ModelUnchanged()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"));
+        var before = RevisionDigest.Compute(model);
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(model, []);
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Equal(before, RevisionDigest.Compute(model));
+    }
+
+    /// <summary>
+    ///     Proves that the reviewed provenance and the reason are part of the revision digest, so that changing a
+    ///     reviewed conclusion changes the document revision.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_ChangesRevisionDigest()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"));
+        var before = RevisionDigest.Compute(model);
+
+        // Act
+        LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library")]);
+        var reviewed = RevisionDigest.Compute(model);
+        LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library", reason: "Another reason.")]);
+
+        // Assert
+        Assert.NotEqual(before, reviewed);
+        Assert.NotEqual(reviewed, RevisionDigest.Compute(model));
+    }
+
+    /// <summary>
+    ///     Proves that valid conclusions, with and without a version, pass the validation.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ValidateConclusions_ValidItems_Accepted()
+    {
+        // Act / Assert: no exception, also for null and an empty list, and for a compound expression
+        LicenseResolver.ValidateConclusions(null);
+        LicenseResolver.ValidateConclusions([]);
+        LicenseResolver.ValidateConclusions(
+        [
+            Conclusion("Example.Library", license: "MIT OR Apache-2.0"),
+            Conclusion("Example.Library", "2.1.0"),
+            Conclusion("Example.Other", "1.0.0"),
+            Conclusion("Example.Other", "1.0.1"),
+        ]);
+    }
+
+    /// <summary>
+    ///     Proves that each kind of invalid conclusion is the error SBM3048 that names the package and the problem.
+    /// </summary>
+    /// <param name="id">The package id.</param>
+    /// <param name="version">The version.</param>
+    /// <param name="license">The license.</param>
+    /// <param name="reason">The reason.</param>
+    /// <param name="expected">The text that the message holds.</param>
+    [Theory]
+    [InlineData("Example.Library", null, "NOT A LICENSE", "Reviewed.", "is not an SPDX license expression")]
+    [InlineData("Example.Library", null, "NOASSERTION", "Reviewed.", "is not an SPDX license expression")]
+    [InlineData("Example.Library", null, "", "Reviewed.", "the License is missing")]
+    [InlineData("Example.Library", null, "MIT", "", "the Reason is missing")]
+    [InlineData("Example.Library", null, "MIT", "  \r\n ", "the Reason is missing")]
+    [InlineData("Example.Library", null, "LicenseRef-Contoso-Terms", "Reviewed.", "LicenseRef-")]
+    [InlineData("Example.Library", null, "MIT AND LicenseRef-Contoso-Terms", "Reviewed.", "LicenseRef-")]
+    [InlineData("", null, "MIT", "Reviewed.", "the package id is missing")]
+    [InlineData("Example.Library", "one", "MIT", "Reviewed.", "is not a package version")]
+    public void LicenseResolver_ValidateConclusions_Invalid_ThrowsSbm3048(string id, string? version, string license, string reason, string expected)
+    {
+        // Act
+        var exception = Assert.Throws<SbomException>(() => LicenseResolver.ValidateConclusions([Conclusion(id, version, license, reason)]));
+
+        // Assert
+        var diagnostic = Assert.Single(exception.Diagnostics);
+        Assert.Equal("SBM3048", diagnostic.Code);
+        Assert.Equal(SbomSeverity.Error, diagnostic.Severity);
+        Assert.Contains(expected, diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the same package id and version twice (also in another letter case and another spelling of the
+    ///     version) is the error SBM3048, while the same id at other versions is allowed.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ValidateConclusions_DuplicateIdAndVersion_ThrowsSbm3048()
+    {
+        // Act
+        var versionless = Assert.Throws<SbomException>(() => LicenseResolver.ValidateConclusions([Conclusion("Example.Library"), Conclusion("example.LIBRARY")]));
+        var versioned = Assert.Throws<SbomException>(() => LicenseResolver.ValidateConclusions([Conclusion("Example.Library", "2.1.0"), Conclusion("Example.Library", "2.1.0.0")]));
+
+        // Assert
+        Assert.Contains("listed twice", Assert.Single(versionless.Diagnostics).Message, StringComparison.Ordinal);
+        Assert.Contains("listed twice", Assert.Single(versioned.Diagnostics).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that one error is reported for every invalid conclusion, so that one run names all of them.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ValidateConclusions_SeveralInvalid_OneErrorEach()
+    {
+        // Act
+        var exception = Assert.Throws<SbomException>(() => LicenseResolver.ValidateConclusions(
+            [Conclusion("Example.One", license: ""), Conclusion("Example.Two", reason: ""), Conclusion("Example.Three")]));
+
+        // Assert
+        Assert.Equal(2, exception.Diagnostics.Count);
+        Assert.Contains("Example.One", exception.Diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Contains("Example.Two", exception.Diagnostics[1].Message, StringComparison.Ordinal);
     }
 }

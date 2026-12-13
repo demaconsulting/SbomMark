@@ -600,6 +600,19 @@ sections:
         tests:
           - SbomMarkTool_Extract_WritesSidecarsWithArtifactHash
 
+      - id: SbomMarkTool-System-GenerateConcludeLicense
+        title: >-
+          The tool shall let the generate command conclude the license of single packages after a review, with
+          percent-encoded values that may hold free text, in the SBOMs that it writes, also when the options arrive
+          through a response file, and shall fail with SBM3048 for an invalid conclusion.
+        tags: [system]
+        justification: |
+          The MSBuild extension runs the tool out of process with a response file, so the conclusion must survive that
+          path and a reason may contain any character (decision D54, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-ConcludeLicense
+        tests:
+          - SbomMarkTool_Generate_ConcludeLicense_ThroughResponseFile_AppliedOrRejected
       - id: SbomMarkTool-System-GenerateInputSbom
         title: >-
           The tool shall let the generate command merge the SBOM of vendored code and apply shared toolchain

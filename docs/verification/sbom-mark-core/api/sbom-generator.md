@@ -62,6 +62,18 @@ analyzers is generated with all three profiles. By default both formats list `So
 `ConformanceIncludeExcluded` there is no SBM7307 and SBM7207 names `Microsoft.SourceLink.GitHub`. This scenario is
 tested by the test of the same name.
 
+**SbomMarkCore_Generate_ReviewedConclusion_StaleAndUnusedWarn**: Conclusions for `Declared.Pkg` at the unresolved
+version `9.9.9`, for the package `Example.Missing` and for `Declared.Transitive` give one SBM3046 warning (naming
+`Declared.Pkg 9.9.9`), one SBM3047 warning (naming `Example.Missing`), no change for `Declared.Pkg` and the review
+provenance for `Declared.Transitive`. This scenario is tested by the test of the same name (decision D54).
+
+**SbomMarkCore_Generate_InvalidConclusion_ThrowsSbm3048BeforeEngine**: Two invalid conclusions (a license that is not an
+expression, an empty reason) with a package path that does not exist throw an `SbomException` of two SBM3048 errors, and
+not SBM3007, so the validation runs before any input is read. This scenario is tested by the test of the same name.
+
+**SbomMarkCore_Generate_ConclusionNamingSubject_SubjectKeepsFirstPartyConclusion**: A conclusion that names the subject
+leaves its first-party conclusion and is reported as unused (SBM3047). This scenario is tested by the test of the same
+name.
 **GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance**,
 **GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028** and **GenerationSubsystem_Detectors_Folder_PluginRuns**: The
 detector plugins of the options are run for a package and for a folder, giving the plugin the identity of the subject

@@ -60,3 +60,12 @@ its version.
 
 **Linkage.** The decoration key `linkage` (`static`, `dynamic`, `embedded-source` or `none`) on a component or an
 override states how a component is linked, with the basis `declared`; `none` removes a linkage that was inferred.
+
+**Reviewed licenses.** `--conclude-license "id=<id>[&version=<v>]&license=<spdx>&reason=<text>"` (repeatable) records
+the license that a person concluded for one package after reviewing it, with the provenance `review` and the reason.
+Percent-encode every value (`;`, `&`, `=` and `%` in a reason become `%3B`, `%26`, `%3D` and `%25`) and quote the
+argument, because `&` ends a shell command. The package id ignores letter case; without `version=` it covers every
+resolved version, and with it only that one. The license is applied even when it differs from the declared one. A
+`concluded-license` of a decoration outranks it, and it outranks the license URL table and `--conclude-from-declared`.
+A version that the graph does not resolve is `SBM3046` (not applied), a package that is not in it `SBM3047`, and a
+missing reason, an invalid license, a `LicenseRef-` or a repeated package id and version `SBM3048` (an error).

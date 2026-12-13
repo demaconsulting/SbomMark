@@ -106,7 +106,8 @@ takes the values from the nuspec of the package.
 **Dependencies.** `--published-project <id>[=<version>]` (repeatable) names the projects published in the same
 release. `--build-dependencies include|exclude` (default `include`) records or leaves out build-time and
 development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
-concluded license. `--assembly-name <name>` (repeatable) names an output assembly that is not the package id (no
+concluded license. Reviewed: `--conclude-license` (`input-sbom`).
+`--assembly-name <name>` (repeatable) names an output assembly that is not the package id (no
 `SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets`, `packages-config`, `nuspec`
 and `embedded-sbom`; those with evidence run by default; an unknown name is `SBM3024`.
 
@@ -123,8 +124,8 @@ merges another tool's SBOM (topic `input-sbom`).
 **Conformance.** `--conformance <profiles>|none` names the profiles that are
 evaluated on the generated SBOM, separated by `;` or `,` (default
 `bsi-tr-03183-2`). Each failed rule is one warning with the count of affected components; `none` prints none.
-Components that do not ship (build or development dependencies) are skipped and counted in one `SBM7307`
-information; `--conformance-include-excluded` evaluates them too.
+Components that do not ship (build or development dependencies) are skipped, counted by `SBM7307`;
+`--conformance-include-excluded` evaluates them.
 
 **Identity.** `--timestamp` sets the creation time, and
 `--deterministic-timestamp` takes the value of NuGet's

@@ -83,6 +83,11 @@ internal static class DiagnosticCatalog
     internal const string InvalidInputSbom = "SBM3041";
 
     /// <summary>
+    ///     SBM3048: A reviewed license conclusion has no package id, no valid license or no reason, or repeats another.
+    /// </summary>
+    internal const string InvalidLicenseConclusion = "SBM3048";
+
+    /// <summary>
     ///     SBM3036: A packages.config file or the folder of its packages could not be used completely.
     /// </summary>
     internal const string PackagesConfigIncomplete = "SBM3036";
@@ -177,6 +182,9 @@ internal static class DiagnosticCatalog
             ["SBM3043"] = (SbomSeverity.Info, "A single-file bundle holds its dependency manifest inside the executable, which is not read; name the project.assets.json of the project to list its dependencies"),
             ["SBM3044"] = (SbomSeverity.Error, "An entry of the published projects has no id, or names a version that is not a package version"),
             ["SBM3045"] = (SbomSeverity.Info, "Licenses of build-only or development components could not be resolved"),
+            ["SBM3046"] = (SbomSeverity.Warning, "A reviewed license conclusion names a version that the dependency graph does not resolve, and was not applied"),
+            ["SBM3047"] = (SbomSeverity.Warning, "A reviewed license conclusion names a package that is not in the dependency graph"),
+            ["SBM3048"] = (SbomSeverity.Error, "A reviewed license conclusion is not valid"),
 
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),

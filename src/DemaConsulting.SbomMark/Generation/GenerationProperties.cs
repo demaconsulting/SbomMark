@@ -58,6 +58,9 @@ internal static class GenerationProperties
     /// <summary>The value of <see cref="Provenance"/> for a component built from source in this build.</summary>
     public const string BuiltFromSource = "built-from-source";
 
+    /// <summary>The reason of the reviewed license conclusion of a component (decision D54), on one line.</summary>
+    public const string LicenseReason = "sbommark:licenseReason";
+
     /// <summary>The nuspec version range of a dependency that the restore graph does not satisfy.</summary>
     public const string VersionRange = "sbommark:versionRange";
 

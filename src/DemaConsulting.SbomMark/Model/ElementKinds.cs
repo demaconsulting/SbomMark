@@ -189,6 +189,9 @@ internal enum LicenseProvenance
     /// <summary>Copied from the declared license on the caller's explicit request.</summary>
     DeclaredCopy,
 
+    /// <summary>Concluded by a person who reviewed the package, with a recorded reason (decision D54).</summary>
+    Reviewed,
+
     /// <summary>Taken from a loaded document, which made the conclusion.</summary>
     Source,
 }
