@@ -221,6 +221,7 @@ reviews:
       - "docs/verification/sbom-mark-core/api/sbom-generator.md"
       - "src/DemaConsulting.SbomMark/Api/SbomGenerator.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomGenerationOptions.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomLicenseConclusion.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomGenerationResult.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs"
