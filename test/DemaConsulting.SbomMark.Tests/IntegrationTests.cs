@@ -21,6 +21,7 @@
 
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
 using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
@@ -31,8 +32,20 @@ namespace DemaConsulting.SbomMark.Tests;
 ///     System tests of SbomMarkCore: the behavior of the library through its public API, on the corpus models and
 ///     on SBOMs written by other tools.
 /// </summary>
-public class IntegrationTests
+public partial class IntegrationTests
 {
+    /// <summary>
+    ///     Matches a license reference identifier in a license expression.
+    /// </summary>
+#if NET7_0_OR_GREATER
+    [GeneratedRegex(@"LicenseRef-[A-Za-z0-9.\-]+")]
+    private static partial Regex LicenseRefId();
+#else
+    private static readonly Regex LicenseRefIdInstance = new(@"LicenseRef-[A-Za-z0-9.\-]+");
+
+    private static Regex LicenseRefId() => LicenseRefIdInstance;
+#endif
+
     /// <summary>
     ///     The foreign fixtures that the library loads and saves again.
     /// </summary>
@@ -92,7 +105,7 @@ public class IntegrationTests
             // Assert: the schema accepts the output and the semantic rules hold
             var violations = await OfficialSchemas.ValidateSpdxAsync(text);
             Assert.True(violations.Count == 0, $"{name}: {string.Join("; ", violations)}");
-            AssertSpdxSemantics(name, JsonDocument.Parse(text).RootElement);
+            AssertSpdxSemantics(name, JsonElement.Parse(text));
         }
 
         // Assert: the negative control, a document without its SPDX version, is rejected, so the schema is applied
@@ -197,7 +210,7 @@ public class IntegrationTests
         // Assert: the content loaded, and the saved file satisfies the semantic rules
         Assert.Equal(SbomFormat.Spdx, document.Format);
         Assert.Equal(6, document.Components.Count);
-        AssertSpdxSemantics("spdxtool-pandoc", JsonDocument.Parse(bytes).RootElement);
+        AssertSpdxSemantics("spdxtool-pandoc", JsonElement.Parse(bytes));
     }
 
     /// <summary>
@@ -403,8 +416,8 @@ public class IntegrationTests
         var document = Document(model);
 
         // Act: save it twice
-        var first = JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
-        var second = JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var first = JsonElement.Parse(Save(document, SbomFormat.CycloneDx).Bytes);
+        var second = JsonElement.Parse(Save(document, SbomFormat.CycloneDx).Bytes);
 
         // Assert: the serial numbers differ and are version 4 UUIDs
         Assert.NotEqual(Text(first, "serialNumber"), Text(second, "serialNumber"));
@@ -578,7 +591,7 @@ public class IntegrationTests
     internal static IEnumerable<(string Name, SbomDocument Document)> CorpusDocuments() =>
         CorpusModels.Cases.Select(c => (c.Name, Document(c.Build())))
             .Concat(ForeignFixtures.Select(f =>
-                ("foreign-" + f.Substring(0, f.IndexOf('.')), SbomDocument.Load(Fixture("Foreign", f)))));
+                (SpanText.Concat("foreign-", f.AsSpan(0, f.IndexOf('.'))), SbomDocument.Load(Fixture("Foreign", f)))));
 
     /// <summary>
     ///     Checks the SPDX 2.3 semantic rules that the official validator checks.
@@ -621,7 +634,7 @@ public class IntegrationTests
         var used = Array(root, "packages").Concat(files)
             .SelectMany(e => new[] { Text(e, "licenseDeclared"), Text(e, "licenseConcluded") })
             .Where(l => l != null)
-            .SelectMany(l => System.Text.RegularExpressions.Regex.Matches(l!, @"LicenseRef-[A-Za-z0-9.\-]+").Cast<System.Text.RegularExpressions.Match>())
+            .SelectMany(l => LicenseRefId().Matches(l!).Cast<System.Text.RegularExpressions.Match>())
             .Select(m => m.Value)
             .Distinct();
         Assert.All(used, r => Assert.False(string.IsNullOrEmpty(extracted.GetValueOrDefault(r)), $"{name}: {r} has no text"));
@@ -753,7 +766,7 @@ public class IntegrationTests
 
         // Act: save it in its own format
         var (bytes, diagnostics) = Save(document, SbomFormat.CycloneDx);
-        var root = JsonDocument.Parse(bytes).RootElement;
+        var root = JsonElement.Parse(bytes);
 
         // Assert: the data is restored, and no data is reported as dropped
         Assert.Empty(diagnostics);
@@ -781,12 +794,12 @@ public class IntegrationTests
     public void SbomMarkCore_RoundTrip_Spdx23_PreservesAnnotationsAndRelationshipTypes()
     {
         // Arrange: the annotated SPDX 2.3 document, with DEV_DEPENDENCY_OF, BUILD_TOOL_OF and GENERATED_FROM
-        var source = JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "spdx-annotated-23.spdx.json"))).RootElement;
+        var source = JsonElement.Parse(File.ReadAllText(Fixture("Foreign", "spdx-annotated-23.spdx.json")));
         var document = SbomDocument.Load(Fixture("Foreign", "spdx-annotated-23.spdx.json"));
 
         // Act: save it in its own format
         var (bytes, diagnostics) = Save(document, SbomFormat.Spdx);
-        var root = JsonDocument.Parse(bytes).RootElement;
+        var root = JsonElement.Parse(bytes);
 
         // Assert: the annotations are restored, and nothing is reported as dropped
         Assert.Equal(2, Array(root, "annotations").Count());
@@ -811,12 +824,12 @@ public class IntegrationTests
     public void SbomMarkCore_RoundTrip_MicrosoftSpdx22Manifest_KeepsEverySourceFact()
     {
         // Arrange: the manifest and its document
-        var source = JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json"))).RootElement;
+        var source = JsonElement.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json")));
         var document = SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json"));
 
         // Act: save it as SPDX
         var (bytes, diagnostics) = Save(document, SbomFormat.Spdx);
-        var root = JsonDocument.Parse(bytes).RootElement;
+        var root = JsonElement.Parse(bytes);
 
         // Assert: SPDX 2.3, one information diagnostic, and no dropped data
         Assert.Equal("SPDX-2.3", Text(root, "spdxVersion"));
@@ -869,10 +882,10 @@ public class IntegrationTests
         }
 
         // Act: save the unchanged document (an upgrade to 2.3) and the edited documents
-        var source = JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json"))).RootElement;
+        var source = JsonElement.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json")));
         var sourceNamespace = Text(source, "documentNamespace");
         string NamespaceOf(SbomDocument document) =>
-            Text(JsonDocument.Parse(Save(document, SbomFormat.Spdx).Bytes).RootElement, "documentNamespace")!;
+            Text(JsonElement.Parse(Save(document, SbomFormat.Spdx).Bytes), "documentNamespace")!;
         var upgraded = NamespaceOf(SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json")));
         var first = NamespaceOf(Edited("A change."));
         var second = NamespaceOf(Edited("A change."));
@@ -898,9 +911,9 @@ public class IntegrationTests
         var cdx = SbomDocument.Load(Fixture("Foreign", "signed-cyclonedx-16.cdx.json"));
 
         // Act: save both unchanged
-        var spdxRoot = JsonDocument.Parse(Save(spdx, SbomFormat.Spdx).Bytes).RootElement;
+        var spdxRoot = JsonElement.Parse(Save(spdx, SbomFormat.Spdx).Bytes);
         var cdxResult = Save(cdx, SbomFormat.CycloneDx);
-        var cdxRoot = JsonDocument.Parse(cdxResult.Bytes).RootElement;
+        var cdxRoot = JsonElement.Parse(cdxResult.Bytes);
 
         // Assert: the identity and the signature are kept, and the document is not modified
         Assert.False(spdx.IsModified);
@@ -923,12 +936,11 @@ public class IntegrationTests
         var modified = SbomDocument.Load(Fixture("Foreign", "signed-cyclonedx-16.cdx.json"));
         modified.Model.Components.Values.First().Description = "A change.";
         var upgraded = SbomDocument.Load(Fixture("Foreign", "hand-made-15.cdx.json"));
-        var sourceVersion = JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "hand-made-15.cdx.json")))
-            .RootElement.GetProperty("version").GetInt32();
+        var sourceVersion = JsonElement.Parse(File.ReadAllText(Fixture("Foreign", "hand-made-15.cdx.json"))).GetProperty("version").GetInt32();
 
         // Act: save both
-        var modifiedRoot = JsonDocument.Parse(Save(modified, SbomFormat.CycloneDx).Bytes).RootElement;
-        var upgradedRoot = JsonDocument.Parse(Save(upgraded, SbomFormat.CycloneDx).Bytes).RootElement;
+        var modifiedRoot = JsonElement.Parse(Save(modified, SbomFormat.CycloneDx).Bytes);
+        var upgradedRoot = JsonElement.Parse(Save(upgraded, SbomFormat.CycloneDx).Bytes);
 
         // Assert: the serial numbers stay and the versions increment
         Assert.True(modified.IsModified);
@@ -949,7 +961,7 @@ public class IntegrationTests
 
         // Act: save it
         var (bytes, diagnostics) = Save(document, SbomFormat.CycloneDx);
-        var root = JsonDocument.Parse(bytes).RootElement;
+        var root = JsonElement.Parse(bytes);
 
         // Assert: neither the document signature nor the component signature is written, and SBM2017 warns
         Assert.False(root.TryGetProperty("signature", out _));
@@ -973,7 +985,7 @@ public class IntegrationTests
         // Act: save it as CycloneDX
         var (bytes, diagnostics) = Save(document, SbomFormat.CycloneDx);
         var text = System.Text.Encoding.UTF8.GetString(bytes);
-        var root = JsonDocument.Parse(text).RootElement;
+        var root = JsonElement.Parse(text);
 
         // Assert: it loads as 1.7, is written as 1.6 with SBM1106, and reports the 1.7-only data
         Assert.Equal("1.7", document.FormatVersion);

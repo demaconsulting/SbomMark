@@ -30,7 +30,7 @@ namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
 ///     interface, and the command runs <c>msiexec /a</c>, the administrative install, which extracts the files without
 ///     installing anything and needs no elevation.
 /// </summary>
-public class GenerateCommandMsiImageTests
+public partial class GenerateCommandMsiImageTests
 {
     /// <summary>
     ///     The content of the single file that the test installer carries.
@@ -195,7 +195,7 @@ public class GenerateCommandMsiImageTests
                 }
                 finally
                 {
-                    NativeMethods.MsiCloseHandle(view);
+                    _ = NativeMethods.MsiCloseHandle(view);
                 }
             }
 
@@ -204,7 +204,7 @@ public class GenerateCommandMsiImageTests
         }
         finally
         {
-            NativeMethods.MsiCloseHandle(database);
+            _ = NativeMethods.MsiCloseHandle(database);
         }
 
         return msi;
@@ -230,7 +230,7 @@ public class GenerateCommandMsiImageTests
         }
         finally
         {
-            NativeMethods.MsiCloseHandle(summary);
+            _ = NativeMethods.MsiCloseHandle(summary);
         }
     }
 
@@ -248,30 +248,30 @@ public class GenerateCommandMsiImageTests
     ///     findings (the declarations) and <c>cs/call-to-unmanaged-code</c> findings (the fixture calls) are confined
     ///     to this one class and its callers.
     /// </summary>
-    private static class NativeMethods
+    private static partial class NativeMethods
     {
-        [DllImport("msi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        internal static extern uint MsiOpenDatabaseW(string path, IntPtr persist, out IntPtr database);
+        [LibraryImport("msi.dll", StringMarshalling = StringMarshalling.Utf16)]
+        internal static partial uint MsiOpenDatabaseW(string path, IntPtr persist, out IntPtr database);
 
-        [DllImport("msi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        internal static extern uint MsiDatabaseOpenViewW(IntPtr database, string query, out IntPtr view);
+        [LibraryImport("msi.dll", StringMarshalling = StringMarshalling.Utf16)]
+        internal static partial uint MsiDatabaseOpenViewW(IntPtr database, string query, out IntPtr view);
 
-        [DllImport("msi.dll", ExactSpelling = true)]
-        internal static extern uint MsiViewExecute(IntPtr view, IntPtr record);
+        [LibraryImport("msi.dll")]
+        internal static partial uint MsiViewExecute(IntPtr view, IntPtr record);
 
-        [DllImport("msi.dll", ExactSpelling = true)]
-        internal static extern uint MsiDatabaseCommit(IntPtr database);
+        [LibraryImport("msi.dll")]
+        internal static partial uint MsiDatabaseCommit(IntPtr database);
 
-        [DllImport("msi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        internal static extern uint MsiGetSummaryInformationW(IntPtr database, string? path, uint updateCount, out IntPtr summary);
+        [LibraryImport("msi.dll", StringMarshalling = StringMarshalling.Utf16)]
+        internal static partial uint MsiGetSummaryInformationW(IntPtr database, string? path, uint updateCount, out IntPtr summary);
 
-        [DllImport("msi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        internal static extern uint MsiSummaryInfoSetPropertyW(IntPtr summary, uint property, uint dataType, int intValue, IntPtr fileTime, string? text);
+        [LibraryImport("msi.dll", StringMarshalling = StringMarshalling.Utf16)]
+        internal static partial uint MsiSummaryInfoSetPropertyW(IntPtr summary, uint property, uint dataType, int intValue, IntPtr fileTime, string? text);
 
-        [DllImport("msi.dll", ExactSpelling = true)]
-        internal static extern uint MsiSummaryInfoPersist(IntPtr summary);
+        [LibraryImport("msi.dll")]
+        internal static partial uint MsiSummaryInfoPersist(IntPtr summary);
 
-        [DllImport("msi.dll", ExactSpelling = true)]
-        internal static extern uint MsiCloseHandle(IntPtr handle);
+        [LibraryImport("msi.dll")]
+        internal static partial uint MsiCloseHandle(IntPtr handle);
     }
 }

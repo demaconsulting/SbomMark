@@ -82,7 +82,6 @@ internal static class PackageTools
     /// <returns>The lowercase hexadecimal hash.</returns>
     public static string Sha512Of(string path)
     {
-        using var sha512 = SHA512.Create();
-        return Convert.ToHexString(sha512.ComputeHash(File.ReadAllBytes(path))).ToLowerInvariant();
+        return Convert.ToHexString(SHA512.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
     }
 }

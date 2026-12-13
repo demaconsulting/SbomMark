@@ -51,12 +51,8 @@ internal static class Uuid5
 
         // Hash the namespace bytes in network order followed by the name
         var input = ParseBytes(namespaceId).Concat(name).ToArray();
-        byte[] hash;
 #pragma warning disable CA5350, S4790 // SHA-1 is mandated by RFC 9562 for version 5 UUIDs; it is not used for security
-        using (var sha1 = SHA1.Create())
-        {
-            hash = sha1.ComputeHash(input);
-        }
+        var hash = CryptographicOperations.HashData(HashAlgorithmName.SHA1, input);
 #pragma warning restore CA5350, S4790
 
         // Set the version (5) and variant (binary 10) bits
@@ -108,10 +104,7 @@ internal static class Uuid5
         var bytes = new byte[16];
         for (var i = 0; i < 16; i++)
         {
-            bytes[i] = byte.Parse(
-                hex.Substring(2 * i, 2),
-                System.Globalization.NumberStyles.HexNumber,
-                System.Globalization.CultureInfo.InvariantCulture);
+            bytes[i] = SpanText.ParseByte(hex.AsSpan(2 * i, 2), System.Globalization.NumberStyles.HexNumber);
         }
 
         return bytes;

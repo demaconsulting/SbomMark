@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Tests.Generation;
 using static DemaConsulting.SbomMark.Tests.Reporting.ReportTestSupport;
 
@@ -27,8 +28,37 @@ namespace DemaConsulting.SbomMark.Tests.Reporting;
 ///     Unit tests of <c>MarkdownReporter</c> (and its helpers <c>ReportGraph</c> and <c>StandardLicenseTexts</c>)
 ///     through the public report methods of <see cref="SbomDocument"/>.
 /// </summary>
-public class MarkdownReporterTests
+public partial class MarkdownReporterTests
 {
+    /// <summary>
+    ///     Matches a code span, such as a package URL.
+    /// </summary>
+#if NET7_0_OR_GREATER
+    [GeneratedRegex("`[^`]*`")]
+    private static partial Regex CodeSpan();
+#else
+    private static readonly Regex CodeSpanInstance = new("`[^`]*`");
+
+    private static Regex CodeSpan() => CodeSpanInstance;
+#endif
+
+    /// <summary>
+    ///     Matches the link to a license page of the SPDX license list.
+    /// </summary>
+#if NET7_0_OR_GREATER
+    [GeneratedRegex("<https://spdx\\.org/licenses/[^>]*>")]
+    private static partial Regex LicensePageLink();
+#else
+    private static readonly Regex LicensePageLinkInstance = new("<https://spdx\\.org/licenses/[^>]*>");
+
+    private static Regex LicensePageLink() => LicensePageLinkInstance;
+#endif
+
+    /// <summary>
+    ///     The SPDX identifiers of the standard license texts that the notices embed.
+    /// </summary>
+    private static readonly string[] StandardLicenseIds = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"];
+
     /// <summary>
     ///     Proves that grouping by license splits a section into one table per license expression, in order.
     /// </summary>
@@ -206,7 +236,7 @@ public class MarkdownReporterTests
     public void StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder()
     {
         // Act / Assert
-        foreach (var text in new[] { "MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC" }.Select(Reporting_StandardLicenseTexts))
+        foreach (var text in StandardLicenseIds.Select(Reporting_StandardLicenseTexts))
         {
             Assert.NotNull(text);
             Assert.DoesNotContain("<year>", text, StringComparison.Ordinal);
@@ -274,8 +304,8 @@ public class MarkdownReporterTests
             }
 
             // The purl code spans and the links of the license pages are the only markup that the reporter writes
-            var text = System.Text.RegularExpressions.Regex.Replace(line, "`[^`]*`", string.Empty);
-            text = System.Text.RegularExpressions.Regex.Replace(text, "<https://spdx\\.org/licenses/[^>]*>", string.Empty);
+            var text = CodeSpan().Replace(line, string.Empty);
+            text = LicensePageLink().Replace(text, string.Empty);
             for (var i = 0; i < text.Length; i++)
             {
                 if (text[i] is '[' or ']' or '<' or '>' && (i == 0 || text[i - 1] != '\\'))

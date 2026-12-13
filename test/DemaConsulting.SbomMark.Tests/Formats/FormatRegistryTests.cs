@@ -125,7 +125,7 @@ public class FormatRegistryTests
         var loaded = reader.Read(new DetectedFormat(writer.Output, json), new DiagnosticList());
 
         // Assert: the written version and the subject read back
-        Assert.Equal(writtenVersion, System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty(versionMember).GetString());
+        Assert.Equal(writtenVersion, System.Text.Json.JsonElement.Parse(json).GetProperty(versionMember).GetString());
         Assert.Equal(writer.Output, loaded.SourceFormat);
         Assert.Equal("Demo.Minimal", Assert.Single(loaded.Components.Values).Name);
     }
@@ -135,5 +135,5 @@ public class FormatRegistryTests
     /// </summary>
     /// <param name="name">The name, for example <c>Spdx</c>.</param>
     /// <returns>The family.</returns>
-    private static FormatFamily Family(string name) => (FormatFamily)Enum.Parse(typeof(FormatFamily), name);
+    private static FormatFamily Family(string name) => Enum.Parse<FormatFamily>(name);
 }

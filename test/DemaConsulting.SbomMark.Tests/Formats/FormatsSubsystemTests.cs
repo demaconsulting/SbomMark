@@ -35,6 +35,11 @@ namespace DemaConsulting.SbomMark.Tests.Formats;
 public class FormatsSubsystemTests
 {
     /// <summary>
+    ///     The identifiers of the packages of the large SPDX sample.
+    /// </summary>
+    private static readonly string[] SamplePackageIds = ["App", "Tool", "Lib", "Test", "Inner"];
+
+    /// <summary>
     ///     Proves that files are nested under their container in CycloneDX.
     /// </summary>
     [Fact]
@@ -112,9 +117,9 @@ public class FormatsSubsystemTests
             .Where(p => Text(p, "name")!.StartsWith("bsi:", StringComparison.Ordinal))
             .GroupBy(p => Text(p, "name")!)
             .ToDictionary(g => g.Key, g => g.Select(p => Text(p, "value")).Distinct().ToList());
-        Assert.All(values["bsi:component:executable"], v => Assert.Contains(v, new[] { "executable", "non-executable" }));
-        Assert.All(values["bsi:component:archive"], v => Assert.Contains(v, new[] { "archive", "no archive" }));
-        Assert.All(values["bsi:component:structured"], v => Assert.Contains(v, new[] { "structured", "unstructured" }));
+        Assert.All(values["bsi:component:executable"], v => Assert.True(v is "executable" or "non-executable"));
+        Assert.All(values["bsi:component:archive"], v => Assert.True(v is "archive" or "no archive"));
+        Assert.All(values["bsi:component:structured"], v => Assert.True(v is "structured" or "unstructured"));
         Assert.Contains("bsi:component:filename", values.Keys);
         Assert.Contains("bsi:component:effectiveLicense", values.Keys);
     }
@@ -479,7 +484,7 @@ public class FormatsSubsystemTests
     {
         // Arrange: relationships of several types that share the runtime and the build scope
         var json = FormatsTestSupport.SpdxDocument(
-            string.Join(",", new[] { "App", "Tool", "Lib", "Test", "Inner" }.Select(id => FormatsTestSupport.SpdxPackage(id))),
+            string.Join(",", SamplePackageIds.Select(id => FormatsTestSupport.SpdxPackage(id))),
             string.Join(
                 ",",
                 FormatsTestSupport.SpdxRelationship("SPDXRef-DOCUMENT", "DESCRIBES", "App"),
@@ -517,11 +522,11 @@ public class FormatsSubsystemTests
     {
         // Arrange: the SPDX 2.2 manifest
         var document = SbomDocument.Load(Fixture("Foreign", "microsoft-reqstream.spdx.json"));
-        var sourceNamespace = Text(JsonDocument.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json"))).RootElement, "documentNamespace");
+        var sourceNamespace = Text(JsonElement.Parse(File.ReadAllText(Fixture("Foreign", "microsoft-reqstream.spdx.json"))), "documentNamespace");
 
         // Act: save it as SPDX
         var (bytes, diagnostics) = Save(document, SbomFormat.Spdx);
-        var root = JsonDocument.Parse(bytes).RootElement;
+        var root = JsonElement.Parse(bytes);
 
         // Assert: SPDX 2.3 with a new namespace and SBM1103
         Assert.Equal("SPDX-2.3", Text(root, "spdxVersion"));
@@ -545,7 +550,7 @@ public class FormatsSubsystemTests
         var (bytes, diagnostics) = Save(document, SbomFormat.CycloneDx);
 
         // Assert: version 1.6, SBM1106, and SBM2006 with the number of 1.7-only items
-        Assert.Equal("1.6", Text(JsonDocument.Parse(bytes).RootElement, "specVersion"));
+        Assert.Equal("1.6", Text(JsonElement.Parse(bytes), "specVersion"));
         Assert.Contains(diagnostics, d => d.Code == "SBM1106");
         var warning = Assert.Single(diagnostics, d => d.Code == "SBM2006");
         Assert.Contains("CycloneDX 1.7 only data (7 occurrence(s))", warning.Message, StringComparison.Ordinal);

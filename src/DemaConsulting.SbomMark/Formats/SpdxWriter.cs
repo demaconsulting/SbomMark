@@ -290,7 +290,7 @@ internal static class SpdxWriter
         {
             switch (member.Key)
             {
-                case "annotations":
+                case FormatText.Annotations:
                     target.Annotations = BagJson.Element(member.Value).EnumerateArray().ToList();
                     break;
                 case "comment":
@@ -442,7 +442,7 @@ internal static class SpdxWriter
         {
             switch (member.Key)
             {
-                case "annotations":
+                case FormatText.Annotations:
                     target.Annotations = BagJson.Element(member.Value).EnumerateArray().ToList();
                     break;
                 case "builtDate":
@@ -532,7 +532,7 @@ internal static class SpdxWriter
         {
             switch (member.Key)
             {
-                case "annotations":
+                case FormatText.Annotations:
                     document.Annotations = BagJson.Element(member.Value).EnumerateArray().ToList();
                     break;
                 case "externalDocumentRefs":
@@ -997,8 +997,7 @@ internal static class SpdxWriter
     {
         var text = string.Concat(sha1Values.OrderBy(v => v, StringComparer.Ordinal));
 #pragma warning disable CA5350, S4790 // SPDX 2.3 clause 7.9 defines the verification code with SHA-1; not used for security
-        using var sha1 = SHA1.Create();
-        return ContentHashes.ToHex(sha1.ComputeHash(Encoding.ASCII.GetBytes(text)));
+        return ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA1, Encoding.ASCII.GetBytes(text)));
 #pragma warning restore CA5350, S4790
     }
 
@@ -1009,8 +1008,7 @@ internal static class SpdxWriter
     /// <returns>Eight lowercase hexadecimal digits.</returns>
     private static string Hash8(string key)
     {
-        using var sha256 = SHA256.Create();
-        return ContentHashes.ToHex(sha256.ComputeHash(Encoding.UTF8.GetBytes(key))).Substring(0, 8);
+        return ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(key))).Substring(0, 8);
     }
 
     /// <summary>

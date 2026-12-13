@@ -117,7 +117,7 @@ internal sealed class LicensePolicy
         ArgumentNullException.ThrowIfNull(path);
         if (!File.Exists(path))
         {
-            throw DiagnosticCatalog.Exception("SBM7305", "the file was not found", path, null);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidLicensePolicy, "the file was not found", path, null);
         }
 
         string text;
@@ -127,7 +127,7 @@ internal sealed class LicensePolicy
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw DiagnosticCatalog.Exception("SBM7305", ex.Message, path, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidLicensePolicy, ex.Message, path, ex);
         }
 
         return Parse(text, path);
@@ -270,10 +270,10 @@ internal sealed class LicensePolicy
         {
             candidates.Add(later.Id + "-or-later");
         }
-        else if (license is LicenseIdExpression { Id: { } deprecated } && deprecated.EndsWith("+", StringComparison.Ordinal))
+        else if (license is LicenseIdExpression { Id: { } deprecated } && deprecated.EndsWith('+'))
         {
             // A deprecated identifier such as GPL-2.0+ is the listed identifier, and it means the same as its -or-later form
-            candidates.Add(deprecated.Substring(0, deprecated.Length - 1) + "-or-later");
+            candidates.Add(SpanText.Concat(deprecated.AsSpan(0, deprecated.Length - 1), "-or-later"));
         }
 
         return candidates.Any(candidate => list.Contains(candidate, StringComparer.OrdinalIgnoreCase));
@@ -324,7 +324,7 @@ internal sealed class LicensePolicy
         }
         catch (Exception ex) when (ex is YamlException or ArgumentException or InvalidOperationException)
         {
-            throw DiagnosticCatalog.Exception("SBM7305", ex.Message, source, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidLicensePolicy, ex.Message, source, ex);
         }
 
         if (stream.Documents.Count != 1 || stream.Documents[0].RootNode is not YamlMappingNode root)
@@ -456,5 +456,5 @@ internal sealed class LicensePolicy
     /// <param name="message">What is wrong.</param>
     /// <returns>The exception to throw.</returns>
     private static SbomException Invalid(string source, string message) =>
-        DiagnosticCatalog.Exception("SBM7305", message, source, null);
+        DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidLicensePolicy, message, source, null);
 }

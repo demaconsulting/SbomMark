@@ -53,7 +53,7 @@ internal sealed class FolderEngine
     /// <summary>
     ///     The graph by node key, which the detectors fill.
     /// </summary>
-    private readonly SortedDictionary<string, DependencyNode> _nodes = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, DependencyNode> _nodes = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The package folders that the run read with reduced file-access guarantees (SBM3018).
@@ -68,12 +68,12 @@ internal sealed class FolderEngine
     /// <summary>
     ///     The names of the assemblies of the folder's own projects, without regard to case.
     /// </summary>
-    private readonly HashSet<string> _ownNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _ownNames = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     The component that owns each claimed file, by folder-relative path.
     /// </summary>
-    private readonly Dictionary<string, Component> _owners = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Component> _owners = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     The files of the folder.
@@ -88,7 +88,7 @@ internal sealed class FolderEngine
     /// <summary>
     ///     The ids of the packages that the deps files list as direct dependencies of an application.
     /// </summary>
-    private readonly HashSet<string> _declaredIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _declaredIds = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     The subject component.
@@ -124,7 +124,7 @@ internal sealed class FolderEngine
     /// </summary>
     private void Execute()
     {
-        if (!Enum.IsDefined(typeof(SbomInstallerEvidence), _options.InstallerEvidence))
+        if (!Enum.IsDefined<SbomInstallerEvidence>(_options.InstallerEvidence))
         {
             throw new ArgumentException($"Unknown installer evidence {(int)_options.InstallerEvidence}");
         }
@@ -575,7 +575,7 @@ internal sealed class FolderEngine
         var isProject = string.Equals(library.Type, "project", StringComparison.OrdinalIgnoreCase);
         var version = library.Version.Length == 0 ? null : NuGetVersion.Normalize(library.Version);
         string key;
-        string? purlText = null;
+        string purlText;
         if (isProject)
         {
             // A project of the folder has no package identity, so it gets no NuGet purl (decision D28); it gets the generic

@@ -177,7 +177,7 @@ public class DecorationSystemTests
         // Assert: CycloneDX is valid, Pandoc is a component with its hash and the decoration provenance
         var cdxText = Encoding.UTF8.GetString(cdx);
         Assert.Empty(await OfficialSchemas.ValidateCycloneDxAsync(cdxText));
-        var cdxRoot = JsonDocument.Parse(cdxText).RootElement;
+        var cdxRoot = JsonElement.Parse(cdxText);
         var cdxPandoc = AllCdxComponents(cdxRoot).First(c => Text(c, "name") == "Pandoc");
         Assert.Equal("pkg:github/jgm/pandoc@3.9", Text(cdxPandoc, "purl"));
         Assert.Contains(Array(cdxPandoc, "components"), c => Array(c, "hashes").Any(h => Text(h, "content") == sha256));
@@ -186,7 +186,7 @@ public class DecorationSystemTests
         // Assert: SPDX is valid, Pandoc is a package that has the file, contains relationship from the subject
         var spdxText = Encoding.UTF8.GetString(spdx);
         Assert.Empty(await OfficialSchemas.ValidateSpdxAsync(spdxText));
-        var spdxRoot = JsonDocument.Parse(spdxText).RootElement;
+        var spdxRoot = JsonElement.Parse(spdxText);
         var spdxPandoc = SpdxPackage(spdxRoot, "Pandoc");
         Assert.Equal("GPL-2.0-or-later", Text(spdxPandoc, "licenseDeclared"));
         Assert.Equal("GPL-2.0-or-later", Text(spdxPandoc, "licenseConcluded"));
@@ -237,7 +237,7 @@ public class DecorationSystemTests
             null));
 
         // Assert: the anchor and the alias are SBM4003 with positions
-        Assert.Equal(new[] { "SBM4003", "SBM4003" }, exception.Diagnostics.Select(d => d.Code).ToArray());
+        Assert.Equal(["SBM4003", "SBM4003"], exception.Diagnostics.Select(d => d.Code).ToArray());
         Assert.All(exception.Diagnostics, d => Assert.StartsWith("anchors.yaml(", d.Location));
     }
 
@@ -251,7 +251,7 @@ public class DecorationSystemTests
         // Arrange: a loaded CycloneDX document, saved unchanged first
         var path = Fixture("Foreign", "dotnet-cyclonedx-16.cdx.json");
         var unchanged = SbomDocument.Load(path);
-        var before = JsonDocument.Parse(Save(unchanged, SbomFormat.CycloneDx).Bytes).RootElement;
+        var before = JsonElement.Parse(Save(unchanged, SbomFormat.CycloneDx).Bytes);
         var document = SbomDocument.Load(path);
 
         // Act: add a bundled tool
@@ -261,7 +261,7 @@ public class DecorationSystemTests
             "bundled.yaml",
             null);
         Assert.Empty(document.Apply(decoration));
-        var after = JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var after = JsonElement.Parse(Save(document, SbomFormat.CycloneDx).Bytes);
 
         // Assert: the component is listed and the view sees it, and the revision has the next document version
         Assert.Contains(document.Components, c => c.Name == "Bundled Tool");

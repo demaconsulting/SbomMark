@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace DemaConsulting.SbomMark.MSBuild.PackageTests;
 
@@ -26,8 +27,14 @@ namespace DemaConsulting.SbomMark.MSBuild.PackageTests;
 ///     Package tests of the embedding: what <c>dotnet pack</c> embeds, for which styles of project, into which
 ///     package, and when it embeds again.
 /// </summary>
-public class EmbeddingTests
+public partial class EmbeddingTests
 {
+    /// <summary>
+    ///     Matches the strict-mode finding that a build reports as a warning.
+    /// </summary>
+    [GeneratedRegex(@"warning (SBM7\d{3}):")]
+    private static partial Regex StrictFinding();
+
     /// <summary>
     ///     The SBOM timestamp that the tests fix, so that the embedded bytes do not depend on the clock.
     /// </summary>
@@ -112,7 +119,7 @@ public class EmbeddingTests
         using var workspace = PackageTestHarness.Prepare("Direct");
 
         // Act: build with GeneratePackageOnBuild
-        workspace.Dotnet(
+        FixtureWorkspace.Dotnet(
             workspace.Root,
             new Dictionary<string, string?>(),
             ["build", "SampleLib.csproj", "--configuration", "Release", "-p:GeneratePackageOnBuild=true", $"-p:PackageOutputPath={workspace.PackageFolder}"])
@@ -132,7 +139,7 @@ public class EmbeddingTests
     {
         // Arrange: build first
         using var workspace = PackageTestHarness.Prepare("Direct");
-        workspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), ["build", "SampleLib.csproj", "--configuration", "Release"]).Succeeded();
+        FixtureWorkspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), ["build", "SampleLib.csproj", "--configuration", "Release"]).Succeeded();
 
         // Act
         workspace.Pack("SampleLib.csproj", "--no-build").Succeeded();
@@ -262,7 +269,7 @@ public class EmbeddingTests
         var strict = workspace.Pack("SampleLib.csproj", "-p:TreatWarningsAsErrors=true", exempt, "-p:SbomMarkSupplier=Contoso Ltd.", timestamp).Succeeded();
 
         // Assert: the default profile reports findings, and the pack still succeeds
-        var finding = System.Text.RegularExpressions.Regex.Match(strict.Output, @"warning (SBM7\d{3}):");
+        var finding = StrictFinding().Match(strict.Output);
         Assert.True(finding.Success, strict.Output);
         Assert.DoesNotContain("error SBM7", strict.Output, StringComparison.Ordinal);
 

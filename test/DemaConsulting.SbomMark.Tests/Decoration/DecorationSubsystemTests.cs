@@ -122,10 +122,10 @@ public class DecorationSubsystemTests
         // Assert: the provenance is the decoration, in CycloneDX and in SPDX
         var package = document.Model.Components["pkg:nuget/lic.package@1.0.0"];
         Assert.Equal(("Apache-2.0", LicenseProvenance.Decoration), (package.ConcludedLicense.ToString(), package.ConcludedProvenance!.Value));
-        var cdx = JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var cdx = JsonElement.Parse(Save(document, SbomFormat.CycloneDx).Bytes);
         var component = AllCdxComponents(cdx).First(c => Text(c, "name") == "Lic.Package");
         Assert.Contains("decoration", component.GetRawText(), StringComparison.Ordinal);
-        var spdx = JsonDocument.Parse(Save(document, SbomFormat.Spdx).Bytes).RootElement;
+        var spdx = JsonElement.Parse(Save(document, SbomFormat.Spdx).Bytes);
         Assert.Contains("decoration", Text(SpdxPackage(spdx, "Lic.Package"), "licenseComments"), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -310,7 +310,7 @@ public class DecorationSubsystemTests
         var generator = CorpusModels.AddPackage(model, "Gen.Source", "1.0.0", "Gen");
         CorpusModels.Depend(model, model.Subject!.Key, generator.Key, DependencyScope.Build);
         var document = Document(model);
-        var buildOnly = AllCdxComponents(JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement)
+        var buildOnly = AllCdxComponents(JsonElement.Parse(Save(document, SbomFormat.CycloneDx).Bytes))
             .First(c => Text(c, "name") == "Gen.Source");
         Assert.Equal("excluded", Text(buildOnly, "scope"));
 
@@ -318,7 +318,7 @@ public class DecorationSubsystemTests
         Assert.Empty(Apply(document, "overrides:\n  - { match: { purl: 'pkg:nuget/Gen.Source@1.0.0' }, scope: runtime }\n"));
 
         // Assert: shipped now
-        var shipped = AllCdxComponents(JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement)
+        var shipped = AllCdxComponents(JsonElement.Parse(Save(document, SbomFormat.CycloneDx).Bytes))
             .First(c => Text(c, "name") == "Gen.Source");
         Assert.Equal("required", Text(shipped, "scope"));
     }

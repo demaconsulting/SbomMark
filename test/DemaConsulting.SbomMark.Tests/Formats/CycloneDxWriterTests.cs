@@ -20,6 +20,7 @@
 
 
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
@@ -31,8 +32,20 @@ namespace DemaConsulting.SbomMark.Tests.Formats;
 /// <summary>
 ///     Unit tests for the <see cref="CycloneDxWriter"/> class.
 /// </summary>
-public class CycloneDxWriterTests
+public partial class CycloneDxWriterTests
 {
+    /// <summary>
+    ///     Matches the name of the signature member of a CycloneDX document.
+    /// </summary>
+#if NET7_0_OR_GREATER
+    [GeneratedRegex("\"signature\"")]
+    private static partial Regex SignatureMember();
+#else
+    private static readonly Regex SignatureMemberInstance = new("\"signature\"");
+
+    private static Regex SignatureMember() => SignatureMemberInstance;
+#endif
+
     /// <summary>
     ///     Proves the document-level mapping: CycloneDX 1.6, the identity, the timestamp, the lifecycle, the tools, the
     ///     creator organization, the generation context and the subject with its supplier.
@@ -339,7 +352,7 @@ public class CycloneDxWriterTests
     {
         // Arrange: a component with a hash of every neutral algorithm
         var model = CorpusModels.Minimal("1.0.0");
-        foreach (var algorithm in Enum.GetValues(typeof(HashAlgorithmId)).Cast<HashAlgorithmId>())
+        foreach (var algorithm in Enum.GetValues<HashAlgorithmId>())
         {
             model.Subject!.Hashes.Add(algorithm, FormatsTestSupport.HexOfAlgorithm(algorithm));
         }
@@ -370,7 +383,7 @@ public class CycloneDxWriterTests
         var revisedJson = CycloneDxWriter.Write(model, Identity with { IsRevision = true }, diagnostics);
 
         // Assert: the signatures are kept, then removed with one warning for the two of them
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(keptJson, "\"signature\"").Count);
+        Assert.Equal(2, SignatureMember().Count(keptJson));
         Assert.DoesNotContain("\"signature\"", revisedJson, StringComparison.Ordinal);
         var warning = Assert.Single(diagnostics.ToList());
         Assert.Equal("SBM2017", warning.Code);

@@ -52,12 +52,12 @@ internal sealed class GenerationEngine
     /// <summary>
     ///     The restore graph by node key.
     /// </summary>
-    private readonly SortedDictionary<string, DependencyNode> _nodes = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, DependencyNode> _nodes = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The names of the project's own assemblies, in lowercase.
     /// </summary>
-    private readonly HashSet<string> _ownNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _ownNames = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     The license resolver of the run.
@@ -214,7 +214,7 @@ internal sealed class GenerationEngine
         }
 
         var normalized = text.Replace("-", string.Empty).Replace("_", string.Empty);
-        if (Enum.TryParse(normalized, true, out ComponentKind kind) && Enum.IsDefined(typeof(ComponentKind), kind))
+        if (Enum.TryParse(normalized, true, out ComponentKind kind) && Enum.IsDefined<ComponentKind>(kind))
         {
             return kind;
         }
@@ -286,7 +286,7 @@ internal sealed class GenerationEngine
 
         if (restoreGraph && _options.Assets.Count == 0)
         {
-            _diagnostics.Add("SBM3001", "no assets file is bound");
+            _diagnostics.Add(DiagnosticCatalog.InvalidAssetsFile, "no assets file is bound");
         }
 
         if (restoreGraph)

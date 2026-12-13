@@ -46,7 +46,7 @@ internal static class FormatsTestSupport
         ModelOrdering.Canonicalize(model);
         var diagnostics = new DiagnosticList();
         var json = CycloneDxWriter.Write(model, Identity, diagnostics);
-        return (JsonDocument.Parse(json).RootElement.Clone(), diagnostics.ToList());
+        return (JsonElement.Parse(json), diagnostics.ToList());
     }
 
     /// <summary>
@@ -59,7 +59,7 @@ internal static class FormatsTestSupport
         ModelOrdering.Canonicalize(model);
         var diagnostics = new DiagnosticList();
         var json = SpdxWriter.Write(model, Identity, diagnostics);
-        return (JsonDocument.Parse(json).RootElement.Clone(), diagnostics.ToList());
+        return (JsonElement.Parse(json), diagnostics.ToList());
     }
 
     /// <summary>

@@ -20,6 +20,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Generation;
 
@@ -68,6 +69,16 @@ internal sealed record AssetsTargetEntry(
 internal sealed class AssetsFile
 {
     /// <summary>
+    ///     The text between the name and the version of a target framework in the key of a target (<c>.NETCoreApp,Version=v8.0</c>).
+    /// </summary>
+    private const string VersionMarker = ",Version=v";
+
+    /// <summary>
+    ///     The sections of a target entry that list its assemblies.
+    /// </summary>
+    private static readonly string[] AssemblySections = ["compile", "runtime"];
+
+    /// <summary>
     ///     The largest assets file that is read, in bytes (the file of a very large solution is some tens of MiB).
     /// </summary>
     internal const long MaxBytes = 128L * 1024 * 1024;
@@ -75,17 +86,17 @@ internal sealed class AssetsFile
     /// <summary>
     ///     The targets, by raw key (<c>net10.0</c> or <c>net10.0/win-x64</c>).
     /// </summary>
-    private readonly Dictionary<string, List<AssetsTargetEntry>> _targets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<AssetsTargetEntry>> _targets = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     The direct dependencies per project framework alias.
     /// </summary>
-    private readonly Dictionary<string, List<string>> _directPackages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<string>> _directPackages = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     The direct project references per project framework alias.
     /// </summary>
-    private readonly Dictionary<string, List<string>> _directProjects = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<string>> _directProjects = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     Gets the file format version (3 or 4).
@@ -117,7 +128,7 @@ internal sealed class AssetsFile
     /// <summary>
     ///     Gets the libraries by <c>name/version</c> in any letter case.
     /// </summary>
-    public Dictionary<string, AssetsLibrary> Libraries { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, AssetsLibrary> Libraries { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     Reads an assets file.
@@ -144,12 +155,12 @@ internal sealed class AssetsFile
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            diagnostics.Add("SBM3001", path + " (not found)");
+            diagnostics.Add(DiagnosticCatalog.InvalidAssetsFile, path + " (not found)");
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            diagnostics.Add("SBM3001", path + " (cannot be read: " + ex.Message + ")");
+            diagnostics.Add(DiagnosticCatalog.InvalidAssetsFile, path + " (cannot be read: " + ex.Message + ")");
             return null;
         }
 
@@ -158,7 +169,7 @@ internal sealed class AssetsFile
             var limit = maxBytes >= 1024 * 1024
                 ? (maxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB"
                 : maxBytes.ToString(CultureInfo.InvariantCulture) + " bytes";
-            diagnostics.Add("SBM3001", path + " (larger than " + limit + ")");
+            diagnostics.Add(DiagnosticCatalog.InvalidAssetsFile, path + " (larger than " + limit + ")");
             return null;
         }
 
@@ -172,7 +183,7 @@ internal sealed class AssetsFile
                 : 0;
             if (version is not (3 or 4))
             {
-                diagnostics.Add("SBM3001", path + " (unsupported version " + version.ToString(CultureInfo.InvariantCulture) + ")");
+                diagnostics.Add(DiagnosticCatalog.InvalidAssetsFile, path + " (unsupported version " + version.ToString(CultureInfo.InvariantCulture) + ")");
                 return null;
             }
 
@@ -180,7 +191,7 @@ internal sealed class AssetsFile
             if (!root.TryGetProperty("targets", out var targets) || targets.ValueKind != JsonValueKind.Object ||
                 targets.EnumerateObject().Any(t => t.Value.ValueKind != JsonValueKind.Object))
             {
-                diagnostics.Add("SBM3001", path + " (malformed: targets is not an object of objects)");
+                diagnostics.Add(DiagnosticCatalog.InvalidAssetsFile, path + " (malformed: targets is not an object of objects)");
                 return null;
             }
 
@@ -193,7 +204,7 @@ internal sealed class AssetsFile
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
             // Valid JSON of the wrong shape surfaces as InvalidOperationException; both are a malformed file
-            diagnostics.Add("SBM3001", path + " (malformed: " + ex.Message + ")");
+            diagnostics.Add(DiagnosticCatalog.InvalidAssetsFile, path + " (malformed: " + ex.Message + ")");
             return null;
         }
     }
@@ -262,14 +273,14 @@ internal sealed class AssetsFile
             return "native";
         }
 
-        var marker = text.IndexOf(",Version=v", StringComparison.OrdinalIgnoreCase);
+        var marker = text.IndexOf(VersionMarker, StringComparison.OrdinalIgnoreCase);
         if (marker < 0)
         {
             return text.ToLowerInvariant();
         }
 
         var family = text.Substring(0, marker);
-        var version = text.Substring(marker + ",Version=v".Length);
+        var version = text.Substring(marker + VersionMarker.Length);
         var comma = version.IndexOf(',');
         if (comma >= 0)
         {
@@ -308,9 +319,9 @@ internal sealed class AssetsFile
         }
 
         var rest = text.Substring("native".Length);
-        if (rest.StartsWith(",Version=v", StringComparison.OrdinalIgnoreCase))
+        if (rest.StartsWith(VersionMarker, StringComparison.OrdinalIgnoreCase))
         {
-            rest = rest.Substring(",Version=v".Length);
+            rest = rest.Substring(VersionMarker.Length);
             var comma = rest.IndexOf(',');
             if (comma >= 0)
             {
@@ -331,7 +342,7 @@ internal sealed class AssetsFile
         var slash = key.IndexOf('/');
         return slash < 0
             ? NormalizeFramework(key)
-            : NormalizeFramework(key.Substring(0, slash)) + key.Substring(slash);
+            : SpanText.Concat(NormalizeFramework(key.Substring(0, slash)), key.AsSpan(slash));
     }
 
     /// <summary>
@@ -340,7 +351,7 @@ internal sealed class AssetsFile
     /// <param name="source">The lists by raw framework alias.</param>
     /// <param name="framework">The framework to find.</param>
     /// <returns>The list, or an empty list.</returns>
-    private static IReadOnlyList<string> Lookup(Dictionary<string, List<string>> source, string framework)
+    private static List<string> Lookup(Dictionary<string, List<string>> source, string framework)
     {
         var wanted = NormalizeFramework(framework);
         return source
@@ -378,7 +389,7 @@ internal sealed class AssetsFile
             // Only string entries are file names; other kinds are ignored
             var files = property.Value.TryGetProperty("files", out var fileArray) && fileArray.ValueKind == JsonValueKind.Array
                 ? fileArray.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.String).Select(f => f.GetString())
-                    .OfType<string>().Where(f => f.Length > 0 && !f.EndsWith("/", StringComparison.Ordinal)).ToList()
+                    .OfType<string>().Where(f => f.Length > 0 && !f.EndsWith('/')).ToList()
                 : [];
             Libraries[property.Name] = new AssetsLibrary(
                 name,
@@ -415,7 +426,7 @@ internal sealed class AssetsFile
                     }
                 }
 
-                var assemblies = new[] { "compile", "runtime" }
+                var assemblies = AssemblySections
                     .Where(section => HasObject(value, section))
                     .SelectMany(section => value.GetProperty(section).EnumerateObject().Select(f => f.Name))
                     .ToList();

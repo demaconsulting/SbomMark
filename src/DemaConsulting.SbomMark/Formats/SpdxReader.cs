@@ -127,7 +127,7 @@ internal static class SpdxReader
         context.Finish(document.Packages?.Count == 1 && (document.Files?.Count ?? 0) == 0);
 
         // Document-level data that the model has no field for
-        model.CountUnmapped("annotations", document.Annotations?.Count ?? 0);
+        model.CountUnmapped(FormatText.Annotations, document.Annotations?.Count ?? 0);
         model.CountUnmapped("snippets", document.Snippets?.Count ?? 0);
         model.CountUnmapped("external document references", document.ExternalDocumentRefs?.Count ?? 0);
         model.CountUnmapped("reviews", document.Revieweds?.Count ?? 0);
@@ -236,7 +236,7 @@ internal static class SpdxReader
     private static void KeepDocument(SpdxJsonDocument document, SbomModel model)
     {
         var bag = new ExtensionBag(FormatFamily.Spdx);
-        KeepList(bag, "annotations", document.Annotations);
+        KeepList(bag, FormatText.Annotations, document.Annotations);
         KeepList(bag, "externalDocumentRefs", document.ExternalDocumentRefs);
         KeepList(bag, "revieweds", document.Revieweds);
         KeepList(bag, "snippets", document.Snippets);
@@ -313,7 +313,7 @@ internal static class SpdxReader
         rest = rest.Trim();
         string? email = null;
         var open = rest.LastIndexOf('(');
-        if (rest.EndsWith(")", StringComparison.Ordinal) && open >= 0)
+        if (rest.EndsWith(')') && open >= 0)
         {
             email = ModelOrdering.Clean(rest.Substring(open + 1, rest.Length - open - 2));
             rest = rest.Substring(0, open).Trim();
@@ -341,7 +341,7 @@ internal static class SpdxReader
     /// <param name="text">The phase name.</param>
     /// <returns>The phase, or null when unknown.</returns>
     private static ModelLifecyclePhase? ParsePhase(string text) =>
-        Enum.GetValues(typeof(ModelLifecyclePhase)).Cast<ModelLifecyclePhase>()
+        Enum.GetValues<ModelLifecyclePhase>()
             .Where(p => SpdxWriter.PhaseText(p) == text)
             .Select(p => (ModelLifecyclePhase?)p)
             .FirstOrDefault();
@@ -369,12 +369,12 @@ internal static class SpdxReader
         /// <summary>
         ///     The components that have <c>DEPENDS_ON NONE</c>.
         /// </summary>
-        private readonly HashSet<string> _knownEmpty = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _knownEmpty = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The components that have <c>DEPENDS_ON NOASSERTION</c>.
         /// </summary>
-        private readonly HashSet<string> _noAssertion = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _noAssertion = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The package file lists, applied once every file is known.
@@ -480,7 +480,7 @@ internal static class SpdxReader
             }
 
             // Package data that the model has no field for
-            _model.CountUnmapped("annotations", source.Annotations?.Count ?? 0);
+            _model.CountUnmapped(FormatText.Annotations, source.Annotations?.Count ?? 0);
             _model.CountUnmapped(
                 "license information from files",
                 (source.LicenseInfoFromFiles ?? []).Count(l => l is not (NoAssertion or None)));
@@ -544,7 +544,7 @@ internal static class SpdxReader
         private static ExtensionBag? KeepFile(SpdxJsonFile source, List<SpdxJsonChecksum> checksums)
         {
             var bag = new ExtensionBag(FormatFamily.Spdx);
-            KeepList(bag, "annotations", source.Annotations);
+            KeepList(bag, FormatText.Annotations, source.Annotations);
             KeepText(bag, "comment", source.Comment);
             KeepTexts(bag, "fileContributors", source.FileContributors);
             KeepTexts(bag, "attributionTexts", source.AttributionTexts);
@@ -576,7 +576,7 @@ internal static class SpdxReader
             string? licenseComments)
         {
             var bag = new ExtensionBag(FormatFamily.Spdx);
-            KeepList(bag, "annotations", source.Annotations);
+            KeepList(bag, FormatText.Annotations, source.Annotations);
             KeepValue(bag, "builtDate", source.BuiltDate);
             KeepValue(bag, "releaseDate", source.ReleaseDate);
             KeepValue(bag, "validUntilDate", source.ValidUntilDate);
@@ -909,7 +909,7 @@ internal static class SpdxReader
                     component.SourceRepository = value;
                     break;
                 case PropertyNames.Kind:
-                    component.Kind = Enum.GetValues(typeof(ComponentKind)).Cast<ComponentKind>()
+                    component.Kind = Enum.GetValues<ComponentKind>()
                         .Where(k => SpdxWriter.KindText(k) == value)
                         .DefaultIfEmpty(component.Kind)
                         .First();

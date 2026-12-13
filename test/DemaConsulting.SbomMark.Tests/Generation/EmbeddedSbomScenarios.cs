@@ -64,8 +64,7 @@ internal static class EmbeddedSbomScenarios
     /// <returns>The lowercase hex hash.</returns>
     private static string ComputeVendorSha512()
     {
-        using var sha512 = SHA512.Create();
-        return ContentHashes.ToHex(sha512.ComputeHash(Encoding.UTF8.GetBytes("Vendor.Lib2.0.0")));
+        return ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA512, Encoding.UTF8.GetBytes("Vendor.Lib2.0.0")));
     }
 
     /// <summary>

@@ -70,7 +70,7 @@ internal sealed class VerifyFixture : IDisposable
             [
                 .. archive.Entries
                     .Select(e => e.FullName)
-                    .Where(n => !n.EndsWith("/", StringComparison.Ordinal) &&
+                    .Where(n => !n.EndsWith('/') &&
                                 !n.StartsWith("_manifest/", StringComparison.Ordinal) &&
                                 !n.StartsWith("_rels/", StringComparison.Ordinal) &&
                                 !n.StartsWith("package/", StringComparison.Ordinal) &&
@@ -125,8 +125,7 @@ internal sealed class VerifyFixture : IDisposable
     /// <returns>The lowercase hexadecimal hash.</returns>
     public string PackageSha512()
     {
-        using var sha512 = SHA512.Create();
-        return ContentHashes.ToHex(sha512.ComputeHash(File.ReadAllBytes(Package)));
+        return ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA512, File.ReadAllBytes(Package)));
     }
 
     /// <summary>

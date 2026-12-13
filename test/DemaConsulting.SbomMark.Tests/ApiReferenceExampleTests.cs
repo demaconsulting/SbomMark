@@ -29,8 +29,32 @@ namespace DemaConsulting.SbomMark.Tests;
 ///     project, shown on the landing page of <c>api/api.md</c>) compiling and working: the test runs the same calls on
 ///     fixture files.
 /// </summary>
-public class ApiReferenceExampleTests
+public partial class ApiReferenceExampleTests
 {
+    /// <summary>
+    ///     Matches a diagnostic code with its documented severity in the collapsed documentation text.
+    /// </summary>
+#if NET7_0_OR_GREATER
+    [GeneratedRegex(@"SBM(\d{4}) \((error|warning|info)[,)]")]
+    private static partial Regex DocumentedCode();
+#else
+    private static readonly Regex DocumentedCodeInstance = new(@"SBM(\d{4}) \((error|warning|info)[,)]");
+
+    private static Regex DocumentedCode() => DocumentedCodeInstance;
+#endif
+
+    /// <summary>
+    ///     Matches a run of whitespace, which the documentation text collapses to one space.
+    /// </summary>
+#if NET7_0_OR_GREATER
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
+#else
+    private static readonly Regex WhitespaceInstance = new(@"\s+");
+
+    private static Regex Whitespace() => WhitespaceInstance;
+#endif
+
     /// <summary>
     ///     Proves that the calls of the landing-page example compile against the public API and work together:
     ///     generate the SBOM of a package, embed it, verify it, then load, check and list an SBOM.
@@ -96,10 +120,10 @@ public class ApiReferenceExampleTests
         Assert.True(File.Exists(xmlPath), $"The documentation file {xmlPath} is next to the assembly");
         var member = XDocument.Load(xmlPath).Descendants("member")
             .Single(m => (string?)m.Attribute("name") == "P:DemaConsulting.SbomMark.SbomDiagnostic.Code");
-        var text = Regex.Replace(member.Value, @"\s+", " ");
+        var text = Whitespace().Replace(member.Value, " ");
 
         // Act: the codes with their documented severities
-        var documented = Regex.Matches(text, @"SBM(\d{4}) \((error|warning|info)[,)]")
+        var documented = DocumentedCode().Matches(text)
             .Cast<Match>()
             .GroupBy(m => "SBM" + m.Groups[1].Value)
             .ToDictionary(g => g.Key, g => g.Select(m => m.Groups[2].Value).ToList());

@@ -339,6 +339,7 @@ reviews:
       - "docs/verification/sbom-mark-core/model/sbom-identity.md"
       - "src/DemaConsulting.SbomMark/Model/SbomIdentity.cs"
       - "src/DemaConsulting.SbomMark/Model/RevisionDigest.cs"
+      - "src/DemaConsulting.SbomMark/Model/SpanText.cs"
       - "test/DemaConsulting.SbomMark.Tests/Model/SbomIdentityTests.cs"
 
   - id: SbomMarkCore-Model-ModelOrdering

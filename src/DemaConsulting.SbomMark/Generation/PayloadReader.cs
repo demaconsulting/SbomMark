@@ -81,7 +81,7 @@ internal static class PayloadReader
         foreach (var entry in archive.Entries)
         {
             var name = entry.FullName;
-            if (name.EndsWith("/", StringComparison.Ordinal) || IsExcluded(name))
+            if (name.EndsWith('/') || IsExcluded(name))
             {
                 continue;
             }
