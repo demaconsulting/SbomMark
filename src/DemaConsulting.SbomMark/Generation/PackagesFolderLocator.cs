@@ -191,24 +191,35 @@ internal static class PackagesFolderLocator
                     continue;
                 }
 
-                // Macros and environment variables are not expanded: such a value is not used
-                if (value.Length == 0 || value.IndexOfAny(['$', '%', '~']) >= 0)
-                {
-                    return null;
-                }
-
-                try
-                {
-                    return Path.IsPathRooted(value) ? Path.GetFullPath(value) : Path.GetFullPath(Path.Join(current, value));
-                }
-                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-                {
-                    return null;
-                }
+                return ResolveRepositoryValue(current, value);
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///     Resolves the value of <c>repositoryPath</c> to a full path.
+    /// </summary>
+    /// <param name="folder">The folder of the <c>nuget.config</c> file that sets the value, which a relative value is based on.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>The full path, or null when the value is cleared, uses macros or environment variables, or is not a path.</returns>
+    private static string? ResolveRepositoryValue(string folder, string value)
+    {
+        // Macros and environment variables are not expanded: such a value is not used
+        if (value.Length == 0 || value.IndexOfAny(['$', '%', '~']) >= 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Path.IsPathRooted(value) ? Path.GetFullPath(value) : Path.GetFullPath(Path.Join(folder, value));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

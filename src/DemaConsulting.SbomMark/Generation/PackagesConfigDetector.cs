@@ -409,23 +409,7 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
 
             foreach (var dependency in dependencies.Where(d => PackagesConfigFile.IsPackageId(d.Id)))
             {
-                if (_byId.TryGetValue(dependency.Id, out var child))
-                {
-                    if (NuGetVersion.TryParse(child.Version, out var present) && !NuGetVersion.Satisfies(dependency.Range, present))
-                    {
-                        state.Diagnostics.Add("SBM3014", dependency.Id + " " + child.Version + " (" + node.Id + " needs " + dependency.Range + ")");
-                    }
-                }
-                else
-                {
-                    child = FindInstalled(folder, frameworks, dependency);
-                    if (child == null)
-                    {
-                        child = Unresolved(dependency);
-                        complete = false;
-                    }
-                }
-
+                var child = ResolveChild(node, folder, frameworks, dependency, ref complete);
                 node.Children.Add(child.Key);
             }
 
@@ -433,6 +417,38 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
             {
                 node.DependencyCompleteness = Completeness.Unknown;
             }
+        }
+
+        /// <summary>
+        ///     Resolves a dependency of a node to a node: one that is recorded already, an installed package, or an
+        ///     unresolved one.
+        /// </summary>
+        /// <param name="node">The dependent node.</param>
+        /// <param name="folder">The folder of the packages of the dependent, or null.</param>
+        /// <param name="frameworks">The frameworks of the dependent's entries, which its dependencies inherit.</param>
+        /// <param name="dependency">The dependency.</param>
+        /// <param name="complete">Set to false when the dependency is unresolved and was not recorded before.</param>
+        /// <returns>The node of the dependency.</returns>
+        private DependencyNode ResolveChild(DependencyNode node, string? folder, List<string?> frameworks, NuspecDependency dependency, ref bool complete)
+        {
+            if (_byId.TryGetValue(dependency.Id, out var child))
+            {
+                if (NuGetVersion.TryParse(child.Version, out var present) && !NuGetVersion.Satisfies(dependency.Range, present))
+                {
+                    state.Diagnostics.Add("SBM3014", dependency.Id + " " + child.Version + " (" + node.Id + " needs " + dependency.Range + ")");
+                }
+
+                return child;
+            }
+
+            child = FindInstalled(folder, frameworks, dependency);
+            if (child == null)
+            {
+                child = Unresolved(dependency);
+                complete = false;
+            }
+
+            return child;
         }
 
         /// <summary>
@@ -453,23 +469,7 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
             (string Name, NuGetVersion Version, PackageMetadata? Metadata)? best = null;
             foreach (var name in Names(folder))
             {
-                NuGetVersion? version = null;
-                PackageMetadata? metadata = null;
-                if (string.Equals(name, dependency.Id, StringComparison.OrdinalIgnoreCase))
-                {
-                    metadata = Metadata(folder, dependency.Id, string.Empty, name);
-                    if (metadata?.Nuspec is { Version.Length: > 0 } nuspec && NuGetVersion.TryParse(nuspec.Version, out var parsed))
-                    {
-                        version = parsed;
-                    }
-                }
-                else if (name.Length > dependency.Id.Length + 1 &&
-                         name.StartsWith(dependency.Id + ".", StringComparison.OrdinalIgnoreCase) &&
-                         NuGetVersion.TryParse(name.Substring(dependency.Id.Length + 1), out var parsed))
-                {
-                    version = parsed;
-                }
-
+                var version = CandidateVersion(folder, dependency, name, out var metadata);
                 if (version != null && NuGetVersion.Satisfies(dependency.Range, version) && (best == null || version.CompareTo(best.Value.Version) < 0))
                 {
                     best = (name, version, metadata);
@@ -498,6 +498,33 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
             node.Detectors.Add(detector);
             _byId.TryAdd(dependency.Id, node);
             return node;
+        }
+
+        /// <summary>
+        ///     Gets the version that a folder of packages holds for a dependency: the version in the name of the
+        ///     <c>{id}.{version}</c> folder, or the version that the nuspec of the <c>{id}</c> folder declares.
+        /// </summary>
+        /// <param name="folder">The folder of the packages.</param>
+        /// <param name="dependency">The dependency.</param>
+        /// <param name="name">The name of a subfolder.</param>
+        /// <param name="metadata">Receives the metadata of the <c>{id}</c> folder that was read, else null.</param>
+        /// <returns>The version, or null when the subfolder is not a folder of the dependency or has no usable version.</returns>
+        private NuGetVersion? CandidateVersion(string folder, NuspecDependency dependency, string name, out PackageMetadata? metadata)
+        {
+            metadata = null;
+            if (string.Equals(name, dependency.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                metadata = Metadata(folder, dependency.Id, string.Empty, name);
+                return metadata?.Nuspec is { Version.Length: > 0 } nuspec && NuGetVersion.TryParse(nuspec.Version, out var declared)
+                    ? declared
+                    : null;
+            }
+
+            return name.Length > dependency.Id.Length + 1 &&
+                   name.StartsWith(dependency.Id + ".", StringComparison.OrdinalIgnoreCase) &&
+                   NuGetVersion.TryParse(name.Substring(dependency.Id.Length + 1), out var parsed)
+                ? parsed
+                : null;
         }
 
         /// <summary>

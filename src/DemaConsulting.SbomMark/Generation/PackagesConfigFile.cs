@@ -74,34 +74,8 @@ internal sealed class PackagesConfigFile
     /// <returns>The file, or null when it is missing, too large or not well-formed.</returns>
     public static PackagesConfigFile? Read(string path, DiagnosticList diagnostics)
     {
-        XDocument document;
-        try
+        if (LoadDocument(path, diagnostics) is not { } document)
         {
-            // The limit is enforced on the bytes of the opened stream (one byte more is read), not on a size that was
-            // looked at before the open, so a file that grows cannot defeat it
-            byte[]? bytes;
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            {
-                bytes = BoundedReader.ReadBytes(stream, MaxBytes);
-            }
-
-            if (bytes == null)
-            {
-                diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " MiB)");
-                return null;
-            }
-
-            using var reader = XmlReader.Create(new MemoryStream(bytes, false), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
-            document = XDocument.Load(reader);
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (the file does not exist)");
-            return null;
-        }
-        catch (Exception ex) when (ex is XmlException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (" + ex.Message + ")");
             return null;
         }
 
@@ -146,6 +120,45 @@ internal sealed class PackagesConfigFile
         }
 
         return new PackagesConfigFile { Entries = entries, SkippedEntries = skipped };
+    }
+
+    /// <summary>
+    ///     Loads the XML document of a <c>packages.config</c> file.
+    /// </summary>
+    /// <param name="path">The path of the file.</param>
+    /// <param name="diagnostics">Receives SBM3036 for a file that cannot be used.</param>
+    /// <returns>The document, or null when the file is missing, too large or not well-formed.</returns>
+    private static XDocument? LoadDocument(string path, DiagnosticList diagnostics)
+    {
+        try
+        {
+            // The limit is enforced on the bytes of the opened stream (one byte more is read), not on a size that was
+            // looked at before the open, so a file that grows cannot defeat it
+            byte[]? bytes;
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                bytes = BoundedReader.ReadBytes(stream, MaxBytes);
+            }
+
+            if (bytes == null)
+            {
+                diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " MiB)");
+                return null;
+            }
+
+            using var reader = XmlReader.Create(new MemoryStream(bytes, false), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            return XDocument.Load(reader);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (the file does not exist)");
+            return null;
+        }
+        catch (Exception ex) when (ex is XmlException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (" + ex.Message + ")");
+            return null;
+        }
     }
 
     /// <summary>

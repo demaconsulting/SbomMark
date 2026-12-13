@@ -296,30 +296,44 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
             return !TryParse(bounds[0], out var exact) || version.CompareTo(exact) == 0;
         }
 
-        if (bounds.Length != 2)
+        return bounds.Length != 2 ||
+               (AboveLowerBound(version, bounds[0], first == '(') && BelowUpperBound(version, bounds[1], last == ')'));
+    }
+
+    /// <summary>
+    ///     Checks a version against the lower bound of a range.
+    /// </summary>
+    /// <param name="version">The version to test.</param>
+    /// <param name="bound">The bound text; an unparsable bound allows every version.</param>
+    /// <param name="exclusive">True when the bound itself is not allowed.</param>
+    /// <returns>True when the version is not below the bound.</returns>
+    private static bool AboveLowerBound(NuGetVersion version, string bound, bool exclusive)
+    {
+        if (!TryParse(bound, out var lower))
         {
             return true;
         }
 
-        if (TryParse(bounds[0], out var lower))
+        var compare = version.CompareTo(lower);
+        return !(compare < 0 || (compare == 0 && exclusive));
+    }
+
+    /// <summary>
+    ///     Checks a version against the upper bound of a range.
+    /// </summary>
+    /// <param name="version">The version to test.</param>
+    /// <param name="bound">The bound text; an unparsable bound allows every version.</param>
+    /// <param name="exclusive">True when the bound itself is not allowed.</param>
+    /// <returns>True when the version is not above the bound.</returns>
+    private static bool BelowUpperBound(NuGetVersion version, string bound, bool exclusive)
+    {
+        if (!TryParse(bound, out var upper))
         {
-            var compare = version.CompareTo(lower);
-            if (compare < 0 || (compare == 0 && first == '('))
-            {
-                return false;
-            }
+            return true;
         }
 
-        if (TryParse(bounds[1], out var upper))
-        {
-            var compare = version.CompareTo(upper);
-            if (compare > 0 || (compare == 0 && last == ')'))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        var compare = version.CompareTo(upper);
+        return !(compare > 0 || (compare == 0 && exclusive));
     }
 
     /// <summary>

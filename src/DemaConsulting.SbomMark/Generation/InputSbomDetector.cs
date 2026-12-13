@@ -207,7 +207,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         var root = sbom.Model.Components[sbom.RootKey];
         var rootLabel = root.Name + (root.Version == null ? string.Empty : " " + root.Version);
         var before = model.Components.Count;
-        Component target;
+        Component? target;
         MergeSettings settings;
         if (role == Role.Subject)
         {
@@ -216,20 +216,12 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         }
         else
         {
-            var identity = EmbeddedSbomMerger.IdentityOf(root);
-            if (identity == subject.Key)
+            target = ResolveRootComponent(state, model, path, root, rootLabel);
+            if (target == null)
             {
-                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (its root " + rootLabel + " is the subject; use the role subject)");
                 return;
             }
 
-            if (GenerationEngine.Clean(root.Name) == null && !PackageUrl.TryParse(root.Purl, out _))
-            {
-                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (its root has no name)");
-                return;
-            }
-
-            target = FindOrCreateRoot(model, root, identity);
             settings = new MergeSettings(GenerationProperties.InputSbomDetector, "input SBOM", false, true, scope ?? DependencyScope.Runtime);
             if (role == Role.Contained)
             {
@@ -254,6 +246,35 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
             name + " (root " + rootLabel + " as " + RoleName(role) + "; " +
             (model.Components.Count - before).ToString(CultureInfo.InvariantCulture) + " components added, " +
             excluded.ToString(CultureInfo.InvariantCulture) + " build-only left out)");
+    }
+
+    /// <summary>
+    ///     Checks the root of an SBOM that is merged as a dependency or a contained item, and finds or adds its
+    ///     component.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="model">The model of the run.</param>
+    /// <param name="path">The path of the file, for messages.</param>
+    /// <param name="root">The root of the SBOM.</param>
+    /// <param name="rootLabel">The name and version of the root, for messages.</param>
+    /// <returns>The component, or null when the root cannot be used (SBM3041).</returns>
+    private static Component? ResolveRootComponent(DetectionState state, SbomModel model, string path, Component root, string rootLabel)
+    {
+        var subject = model.Subject ?? throw new InvalidOperationException("The model of the run has no subject.");
+        var identity = EmbeddedSbomMerger.IdentityOf(root);
+        if (identity == subject.Key)
+        {
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (its root " + rootLabel + " is the subject; use the role subject)");
+            return null;
+        }
+
+        if (GenerationEngine.Clean(root.Name) == null && !PackageUrl.TryParse(root.Purl, out _))
+        {
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (its root has no name)");
+            return null;
+        }
+
+        return FindOrCreateRoot(model, root, identity);
     }
 
     /// <summary>

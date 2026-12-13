@@ -74,6 +74,11 @@ internal sealed class AssetsFile
     private const string VersionMarker = ",Version=v";
 
     /// <summary>
+    ///     The name of the property that lists dependencies, in a target entry and in a project framework.
+    /// </summary>
+    private const string DependenciesProperty = "dependencies";
+
+    /// <summary>
     ///     The sections of a target entry that list its assemblies.
     /// </summary>
     private static readonly string[] AssemblySections = ["compile", "runtime"];
@@ -409,45 +414,71 @@ internal sealed class AssetsFile
     {
         foreach (var target in root.GetProperty("targets").EnumerateObject())
         {
-            var entries = new List<AssetsTargetEntry>();
-            foreach (var library in target.Value.EnumerateObject().Where(l => l.Value.ValueKind == JsonValueKind.Object))
-            {
-                var (name, version) = SplitKey(library.Name);
-                var value = library.Value;
-                var dependencies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                if (value.TryGetProperty("dependencies", out var dependencyObject) &&
-                    dependencyObject.ValueKind == JsonValueKind.Object)
-                {
-                    foreach (var dependency in dependencyObject.EnumerateObject())
-                    {
-                        dependencies[dependency.Name] = dependency.Value.ValueKind == JsonValueKind.String
-                            ? dependency.Value.GetString() ?? string.Empty
-                            : string.Empty;
-                    }
-                }
-
-                var assemblies = AssemblySections
-                    .Where(section => HasObject(value, section))
-                    .SelectMany(section => value.GetProperty(section).EnumerateObject().Select(f => f.Name))
-                    .ToList();
-
-                var compiles = value.TryGetProperty("contentFiles", out var content) &&
-                               content.ValueKind == JsonValueKind.Object &&
-                               content.EnumerateObject().Any(f => f.Value.ValueKind == JsonValueKind.Object &&
-                                                                  string.Equals(GetString(f.Value, "buildAction"), "Compile",
-                                                                      StringComparison.OrdinalIgnoreCase));
-                entries.Add(new AssetsTargetEntry(
-                    name,
-                    version,
-                    string.Equals(GetString(value, "type"), "project", StringComparison.OrdinalIgnoreCase),
-                    dependencies,
-                    assemblies,
-                    compiles));
-            }
+            var entries = target.Value.EnumerateObject()
+                .Where(l => l.Value.ValueKind == JsonValueKind.Object)
+                .Select(ReadTargetEntry)
+                .ToList();
 
             _targets[target.Name] = entries;
         }
     }
+
+    /// <summary>
+    ///     Reads one library entry of a <c>targets</c> framework.
+    /// </summary>
+    /// <param name="library">The library property, whose value is an object.</param>
+    /// <returns>The target entry.</returns>
+    private static AssetsTargetEntry ReadTargetEntry(JsonProperty library)
+    {
+        var (name, version) = SplitKey(library.Name);
+        var value = library.Value;
+        var assemblies = AssemblySections
+            .Where(section => HasObject(value, section))
+            .SelectMany(section => value.GetProperty(section).EnumerateObject().Select(f => f.Name))
+            .ToList();
+
+        return new AssetsTargetEntry(
+            name,
+            version,
+            string.Equals(GetString(value, "type"), "project", StringComparison.OrdinalIgnoreCase),
+            ReadDependencies(value),
+            assemblies,
+            HasCompileContentFiles(value));
+    }
+
+    /// <summary>
+    ///     Reads the <c>dependencies</c> object of a target library entry.
+    /// </summary>
+    /// <param name="value">The library entry.</param>
+    /// <returns>The dependency version ranges by package name; non-string ranges are empty.</returns>
+    private static Dictionary<string, string> ReadDependencies(JsonElement value)
+    {
+        var dependencies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!HasObject(value, DependenciesProperty))
+        {
+            return dependencies;
+        }
+
+        foreach (var dependency in value.GetProperty(DependenciesProperty).EnumerateObject())
+        {
+            dependencies[dependency.Name] = dependency.Value.ValueKind == JsonValueKind.String
+                ? dependency.Value.GetString() ?? string.Empty
+                : string.Empty;
+        }
+
+        return dependencies;
+    }
+
+    /// <summary>
+    ///     Checks whether a target library entry has a content file with the <c>Compile</c> build action.
+    /// </summary>
+    /// <param name="value">The library entry.</param>
+    /// <returns>True when a content file is compiled.</returns>
+    private static bool HasCompileContentFiles(JsonElement value) =>
+        HasObject(value, "contentFiles") &&
+        value.GetProperty("contentFiles").EnumerateObject().Any(f =>
+            f.Value.ValueKind == JsonValueKind.Object &&
+            string.Equals(GetString(f.Value, "buildAction"), "Compile", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     ///     Reads the <c>project</c> section and the package folders.
@@ -465,33 +496,44 @@ internal sealed class AssetsFile
             return;
         }
 
-        if (project.TryGetProperty("restore", out var restore) && restore.ValueKind == JsonValueKind.Object)
+        if (HasObject(project, "restore"))
         {
-            ProjectName = GetString(restore, "projectName");
-            ProjectPath = GetString(restore, "projectPath");
-            ProjectVersion = GetString(project, "version");
-            if (restore.TryGetProperty("frameworks", out var restoreFrameworks) &&
-                restoreFrameworks.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var framework in restoreFrameworks.EnumerateObject()
-                             .Where(f => f.Value.ValueKind == JsonValueKind.Object && HasObject(f.Value, "projectReferences")))
-                {
-                    _directProjects[framework.Name] = framework.Value.GetProperty("projectReferences").EnumerateObject()
-                        .Select(r => System.IO.Path.GetFileNameWithoutExtension(r.Name.Replace('\\', '/')))
-                        .ToList();
-                }
-            }
+            ReadRestore(project);
         }
 
         if (project.TryGetProperty("frameworks", out var frameworks) && frameworks.ValueKind == JsonValueKind.Object)
         {
             foreach (var framework in frameworks.EnumerateObject()
-                         .Where(f => f.Value.ValueKind == JsonValueKind.Object && HasObject(f.Value, "dependencies")))
+                         .Where(f => f.Value.ValueKind == JsonValueKind.Object && HasObject(f.Value, DependenciesProperty)))
             {
-                _directPackages[framework.Name] = framework.Value.GetProperty("dependencies").EnumerateObject()
+                _directPackages[framework.Name] = framework.Value.GetProperty(DependenciesProperty).EnumerateObject()
                     .Select(d => d.Name)
                     .ToList();
             }
+        }
+    }
+
+    /// <summary>
+    ///     Reads the project identity and the direct project references from the <c>restore</c> object.
+    /// </summary>
+    /// <param name="project">The <c>project</c> object, which has a <c>restore</c> object.</param>
+    private void ReadRestore(JsonElement project)
+    {
+        var restore = project.GetProperty("restore");
+        ProjectName = GetString(restore, "projectName");
+        ProjectPath = GetString(restore, "projectPath");
+        ProjectVersion = GetString(project, "version");
+        if (!HasObject(restore, "frameworks"))
+        {
+            return;
+        }
+
+        foreach (var framework in restore.GetProperty("frameworks").EnumerateObject()
+                     .Where(f => f.Value.ValueKind == JsonValueKind.Object && HasObject(f.Value, "projectReferences")))
+        {
+            _directProjects[framework.Name] = framework.Value.GetProperty("projectReferences").EnumerateObject()
+                .Select(r => System.IO.Path.GetFileNameWithoutExtension(r.Name.Replace('\\', '/')))
+                .ToList();
         }
     }
 
