@@ -28,7 +28,7 @@ colliding with it.
 **Apply**: Applies a decoration to a model.
 
 - *Parameters*: `SbomModel model`, `DecorationData data`, `string sourceName`.
-- *Returns*: `IReadOnlyList<SbomDiagnostic>` — the warnings SBM4007 and SBM4008.
+- *Returns*: `IReadOnlyList<SbomDiagnostic>` — the information SBM4007 and the warning SBM4008.
 - *Preconditions*: `model` and `data` are not null.
 - *Postconditions*: On return the model holds the decoration. On an `SbomException` it is unchanged.
 
@@ -64,7 +64,7 @@ Phase 2 applies the operations in order:
    point at the component, so a build-only source generator becomes shipped; a component that nothing depends on gets
    an edge from the subject. A `linkage` sets `sbommark:linkage` with the basis `declared` and replaces what generation
    inferred, and `none` removes the linkage and its basis (decision D43); a component that a decoration adds can state
-   its linkage the same way. An override that matches nothing is SBM4007 (aggregated).
+   its linkage the same way. An override that matches nothing is the information SBM4007 (aggregated, decision D51).
 4. **Relationships**: `subject`, a component id or a purl reference resolve to model keys; an edge is added unless the
    same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge.
 

@@ -494,7 +494,7 @@ public class GenerationSubsystemTests
 
         // Assert
         var core = Find(model, "Fixture.Core");
-        Assert.Null(core.Purl);
+        Assert.Equal("pkg:generic/Fixture.Core@1.2.3", core.Purl);
         Assert.Equal("1.2.3", core.Version);
         Assert.Equal("built-from-source", core.Properties["sbommark:provenance"]);
         Assert.Equal("DEMA Consulting", core.Supplier?.Name);

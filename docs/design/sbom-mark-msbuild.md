@@ -329,6 +329,9 @@ the nuspec of the consumer.
   bundles (decision D47). The `project.assets.json` of the project is bound to `$(TargetFrameworks)` or
   `$(TargetFramework)` without a declaration.
 
+- `SbomMarkKeepPackageOnError`: `false`; by default the targets pass `DeletePackageOnFailure` to `SbomMarkTask`, so a
+  failed run deletes the package and its symbol package (a signed package stays) with a message, and `true` keeps them
+  (decision D51).
 - `SbomMarkConformance`: `bsi-tr-03183-2`; the conformance profiles that are evaluated on the generated SBOM, separated
   by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` (decision D22). Each failed rule is one MSBuild
   warning with its `SBM7xxx` code, which does not fail the build unless the project promotes the code with

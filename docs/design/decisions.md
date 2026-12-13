@@ -1793,6 +1793,56 @@ after final signing.
 - **Consequences**: A tool that parses the log for SBM3004 no longer sees the unresolved licenses of build-only
   components; it finds them under SBM3045.
 
+### D51. A bundled tool is found by its file name, internal projects get a generic identity, and what the second pilot round changes
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-12. It applies D28, D48, D49 and D50.
+- **Problem**: The second pilot round found one major and five smaller defects. (1) The tool that an MSBuild-extension
+  package bundles (`Bundled` assets file, D47) was not a component and its own `ApiMark.Tool.dll` and apphost were
+  reported as SBM3016, which fails the pack under `TreatWarningsAsErrors`, although a synthetic test passed. The cause:
+  the restore data names a packable project by its **package id** (`project.restore.projectName` is
+  `DemaConsulting.ApiMark.Tool`), while the project file and the assembly are named `ApiMark.Tool`. The node of the
+  bundled project owned the files `DemaConsulting.ApiMark.Tool.*`, matched no payload file, became an unlisted project
+  and was dropped, and the real assemblies stayed unattributed. The synthetic fixture had used one name for all three.
+  (2) A bundled internal project had no identifier, so the NTIA profile failed (SBM7004). (3) An SBM3004 of the
+  subject was reported at once, before the decoration, so a decoration license could not resolve it, and it was
+  logged twice. (4) A shared decoration file warned (SBM4007) wherever one of its overrides matched nothing. (5) A failed
+  generation left the package in the output folder.
+- **Decision**:
+  1. **A bundled project owns its assemblies under every name it has.** Besides the project name of the restore data,
+     the names are the file name of the project (`project.restore.projectPath`) and the `AssemblyName` of the project
+     file, which is read from the file of that name in the folder above the `obj` folder of the bound assets file (the
+     recorded path is never followed: the assets file is untrusted; only a plain `AssemblyName` of a file of at most
+     1 MiB is read). For each name the node owns `{name}.dll`, `{name}.exe` and the apphost. A published-project setting
+     names the project by the project name or by any of these names; the package id stays the identity.
+  2. **An internal project has a generic identity and the hash of its assembly.** A bundled or referenced first-party
+     project that is not a published package gets the package URL `pkg:generic/{name}@{version}` (the version of the
+     release, which is the subject's) and the key of that URL, in a package and in a folder; a published project keeps
+     `pkg:nuget`. The component carries the hashes of its assembly when it owns exactly one `.dll` (a tool built for two
+     frameworks owns two, so its files keep their hashes as file nodes only). SBM7213 (URI of the deployable form) does
+     not apply to such a project: it is not distributed on its own.
+  3. **SBM3004 is evaluated after the decoration for every component, the subject included.** The subject's unresolved
+     license is recorded like that of any dependency. After the decoration a component is resolved when its declared or
+     its concluded license is an expression, or when the decoration removed it; so a decoration `license` or
+     `concluded-license` override resolves SBM3004, and the diagnostic is reported once, in one place. SBM3010 (the
+     subject declares no license) is dropped when the decoration gave the subject a declared license.
+  4. **SBM4007 is information.** An override that matches nothing is legitimate in a decoration file that several
+     projects share. SBM4008 (a glob that matches no file) stays a warning.
+  5. **A failed generation does not leave a package.** When the SbomMark task fails (any error, including a warning that
+     `TreatWarningsAsErrors` promoted), it deletes the package that it was given and its `.snupkg` and `.symbols.nupkg`,
+     with a message that says so, because a pipeline that ignores the exit code would publish a package without SBOMs.
+     `SbomMarkKeepPackageOnError=true` keeps it. A signed package is never deleted: it is a finished artifact and the
+     failure (SBM5007) is that SbomMark refused to change it. A failure before the task runs (SBM5001, SBM5002) leaves
+     the package, which the hook has not touched.
+- **Alternatives considered**: Following `projectPath` to read the project file (rejected: untrusted input; the folder
+  next to the `obj` folder is where the restore wrote it); taking the assembly name from the deployment manifest of the
+  payload (rejected: it cannot tell which project a manifest belongs to); a `NuGet` purl for an internal project
+  (rejected: the package does not exist); deleting in a target with `OnError` (rejected: it cannot tell a signed package
+  from one without SBOMs); promoting SBM4007 to an error (rejected: see rule 4).
+- **Consequences**: The migration of a package that bundles a tool needs no setting for the tool beyond the `Bundled`
+  assets file. An internal library appears with a `pkg:generic` URL, which a consumer of the SBOM must not look up in a
+  feed. A consumer that matched `component:{name}@{version}` keys of an internal project sees the URL key. A pack that
+  fails no longer leaves a package to inspect unless the property says so.
+
 ## Review Disposition
 
 Every finding of the two independent design reviews was accepted or modified, with the reason given. No finding was

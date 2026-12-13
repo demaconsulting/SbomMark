@@ -359,9 +359,9 @@ NuGet dependency with the version that was built. This scenario is tested by
 `PublishedProjects` is contained and has its real `pkg:nuget` purl. This scenario is tested by
 `SbomMarkCore_Generate_BundledPublishedProject_ContainedWithRealPurl`.
 
-**SbomMarkCore_Generate_BundledInternalProject_FirstPartyNoPurl**: A bundled project that is not published is a
-first-party component without a NuGet purl. This scenario is tested by
-`SbomMarkCore_Generate_BundledInternalProject_FirstPartyNoPurl`.
+**SbomMarkCore_Generate_BundledInternalProject_FirstPartyGenericPurl**: A bundled project that is not published is a
+first-party component with the generic purl `pkg:generic/{name}@{version}` and no NuGet purl. This scenario is tested by
+`SbomMarkCore_Generate_BundledInternalProject_FirstPartyGenericPurl`.
 
 **SbomMarkCore_Generate_PublishedProjectWithUnsetRestoreVersion_TakesVersionOfPackage**: A published bundled project
 whose restore data says `0.0.0` has the version of the package in its purl, and no SBM3017 is reported. This scenario is

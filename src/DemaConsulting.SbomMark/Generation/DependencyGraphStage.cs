@@ -112,6 +112,14 @@ internal sealed class DependencyGraphStage(
     public IReadOnlyList<UnresolvedLicense> UnresolvedLicenses => _unresolvedLicenses;
 
     /// <summary>
+    ///     Records a component whose license no rule resolved, for the report that follows the decoration (decision D51).
+    /// </summary>
+    /// <param name="componentKey">The key of the component.</param>
+    /// <param name="packageId">The package id or name, for the message.</param>
+    public void AddUnresolvedLicense(string componentKey, string packageId) =>
+        _unresolvedLicenses.Add(new UnresolvedLicense(componentKey, packageId));
+
+    /// <summary>
     ///     Classifies the graph nodes against the payload (decision D6).
     /// </summary>
     /// <param name="payload">The payload view of the subject.</param>
@@ -399,8 +407,13 @@ internal sealed class DependencyGraphStage(
         component.Properties[GenerationProperties.Provenance] = GenerationProperties.BuiltFromSource;
         if (internalProject)
         {
-            // An internal project has no package identity, so it gets no NuGet purl
-            component.Key = "component:" + node.Id + "@" + version;
+            // An internal project is not a published package, so it gets no NuGet purl; the generic purl of its name and
+            // the release version gives it the unique identity that the minimum elements require (decision D51)
+            var generic = PackageUrl.Parse("pkg:generic/" + Uri.EscapeDataString(node.Id) +
+                                           (version == null ? string.Empty : "@" + Uri.EscapeDataString(version)));
+            component.Key = generic.Key;
+            component.Purl = generic.ToString();
+            AddBinaryHashes(component, node);
         }
         else
         {
@@ -424,6 +437,25 @@ internal sealed class DependencyGraphStage(
     }
 
     /// <summary>
+    ///     Gives a project component the hashes of its binary (decision D51): the hashes of the one <c>.dll</c> that the
+    ///     project owns in the payload. A project that ships several (one per target framework) has no single hash, so its
+    ///     binaries keep their hashes as files only.
+    /// </summary>
+    /// <param name="component">The component of the project.</param>
+    /// <param name="node">The project node, whose payload files have been claimed.</param>
+    private void AddBinaryHashes(Component component, DependencyNode node)
+    {
+        var binaries = _payload.Entries
+            .Where(e => e.Content.IsBinary && e.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
+                        node.Files.Contains(e.Path, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        if (binaries.Count == 1)
+        {
+            component.Hashes.AddMissing(binaries[0].Hashes);
+        }
+    }
+
+    /// <summary>
     ///     Gets the version of a published or packable project (decision D28): the version that an entry of
     ///     <see cref="SbomGenerationOptions.PublishedProjects"/> names, else the version of the restore data unless it is
     ///     the <c>0.0.0</c> that an unset project version has, else the version that the nuspec of the package declares
@@ -436,6 +468,14 @@ internal sealed class DependencyGraphStage(
     private string? PublishedProjectVersion(DependencyNode node)
     {
         var listed = _published.TryGetValue(node.Id, out var named);
+        foreach (var alias in node.Aliases)
+        {
+            if (!listed && _published.TryGetValue(alias, out named))
+            {
+                listed = true;
+            }
+        }
+
         if (named != null)
         {
             return named;

@@ -71,6 +71,12 @@ quotes the package, the assets value and the settings file. This scenario is tes
 **SbomMarkTask_Execute_HostMissing_ErrorSbm5004**: With an environment that names no host, `Execute` returns `false` and
 logs the one error SBM5004. This scenario is tested by `SbomMarkTask_Execute_HostMissing_ErrorSbm5004`.
 
+**SbomMarkTask_Execute_FailureWithDeleteOnFailure_DeletesPackageUnlessSigned**: Three packages, each given to a task
+that fails with SBM5004: the one run with `DeletePackageOnFailure` is deleted together with its `.snupkg`, the one run
+without it stays, and a package with the `.signature.p7s` entry stays although the flag is set; the log has the message
+that says so. This scenario is tested by `SbomMarkTask_Execute_FailureWithDeleteOnFailure_DeletesPackageUnlessSigned`
+(decision D51).
+
 **SbomMarkTask_ResolveHost_OverrideAndEnvironment_FindsHost**: The override wins over `DOTNET_HOST_PATH`, the variable
 is used without an override, and a missing override file gives none. This scenario is tested by
 `SbomMarkTask_ResolveHost_OverrideAndEnvironment_FindsHost`.

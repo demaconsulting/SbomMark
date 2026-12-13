@@ -50,6 +50,16 @@ names only the shared Microsoft license link are SBM3045 information and no warn
 the runtime scope makes that one the warning SBM3004 and leaves the other information. This scenario is tested by the
 test of the same name in `Decoration/DecorationGenerationTests.cs`.
 
+**LicenseResolver_ReportUnresolved_LicenseFromDecoration_IsResolved**: After the decoration, a component with a declared
+license expression, one with a concluded license expression, and one that the decoration removed are not reported,
+while the one that is still unresolved is the warning SBM3004. This scenario is tested by the test of the same name
+(decision D51).
+
+**DecorationGeneration_Generate_SubjectLicenseFromDecoration_ResolvesSbm3004**: A package without a license gives one
+SBM3004 for the subject and the warning SBM3010; a decoration override that states the license gives neither, and one
+that states only the concluded license resolves SBM3004 and leaves SBM3010. This scenario is tested by the test of the
+same name in `Decoration/DecorationGenerationTests.cs` (decision D51).
+
 **LicenseResolver_Resolve_DotNetFoundationUrls_ConcludedMit**: The license URLs of the `dotnet/standard` and
 `dotnet/runtime` repositories are concluded as MIT with the provenance of the table, and the shared Microsoft license
 link is not resolved. This scenario is tested by the test of the same name (decision D48).

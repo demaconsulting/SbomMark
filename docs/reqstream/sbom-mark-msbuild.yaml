@@ -185,8 +185,10 @@ sections:
           - SbomMarkMsbuild-SbomMarkTask-ToolFailure
           - SbomMarkMsbuild-SbomMarkTask-ToolInputValidation
           - SbomMarkMsbuild-SbomMarkTask-SettingsWriteFailure
+          - SbomMarkMsbuild-SbomMarkTask-FailedPackage
         tests:
           - SbomMarkMsbuild_Pack_UnresolvedLicense_WarningSbm3004InLog
+          - SbomMarkMsbuild_Pack_GenerationFails_DeletesPackageUnlessKept
           - SbomMarkMsbuild_Pack_TreatWarningsAsErrors_AppliesToSbomMarkWarnings
           - SbomMarkMsbuild_Pack_TreatWarningsAsErrorsConformance_NotPromoted
           - SbomMarkMsbuild_Pack_TreatWarningsAsErrorsSbm5002_NoWarnAnyCaseExempts

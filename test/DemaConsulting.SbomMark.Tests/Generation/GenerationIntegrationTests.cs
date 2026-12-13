@@ -676,8 +676,8 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
-    ///     Proves that a bundled project that is not published is a first-party component without a NuGet purl, as an
-    ///     internal bundled project reference is, and that the graph beneath it is attributed all the same.
+    ///     Proves that a bundled project that is not published is a first-party component with a generic purl and no NuGet
+    ///     purl, as an internal bundled project reference is, and that the graph beneath it is attributed all the same.
     /// </summary>
     [Fact]
     public void SbomMarkCore_Generate_BundledAssetsBindingNotPublished_FirstPartyComponentWithGraph()
@@ -699,8 +699,8 @@ public class GenerationIntegrationTests
         var model = ModelOf(result);
 
         // Assert
-        Assert.Null(Find(model, "Fixture.Tool").Purl);
-        Assert.Null(Find(model, "Fixture.Core").Purl);
+        Assert.Equal("pkg:generic/Fixture.Tool@3.4.5", Find(model, "Fixture.Tool").Purl);
+        Assert.Equal("pkg:generic/Fixture.Core@3.4.5", Find(model, "Fixture.Core").Purl);
         Assert.Equal("pkg:nuget/Antlr4.Runtime.Standard@4.13.1", Find(model, "Antlr4.Runtime.Standard").Purl);
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
     }
@@ -740,10 +740,10 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
-    ///     Proves that a bundled internal project is a first-party component without a NuGet purl.
+    ///     Proves that a bundled internal project is a first-party component with a generic purl and no NuGet purl.
     /// </summary>
     [Fact]
-    public void SbomMarkCore_Generate_BundledInternalProject_FirstPartyNoPurl()
+    public void SbomMarkCore_Generate_BundledInternalProject_FirstPartyGenericPurl()
     {
         // Arrange / Act
         using var fixture = new PackageFixture();
@@ -751,8 +751,8 @@ public class GenerationIntegrationTests
         var document = SbomGenerator.Generate(Options(package, assets)).Document;
         var core = document.Components.Single(c => c.Name == "Fixture.Core");
 
-        // Assert: no purl, the release version, supplier and license of the repository
-        Assert.Null(core.Purl);
+        // Assert: the generic purl (decision D51), the release version, supplier and license of the repository
+        Assert.Equal("pkg:generic/Fixture.Core@1.2.3", core.Purl);
         Assert.Equal("1.2.3", core.Version);
         Assert.Equal("DEMA Consulting", core.Supplier);
         Assert.Equal("MIT", core.License);

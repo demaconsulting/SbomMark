@@ -36,7 +36,8 @@ source license).
 
 - *Parameters*: `NuspecInfo? nuspec`; `string packageId`; `Func<string, string?> readLicenseFile` — reads the text of a
   package-relative file; `bool concludeFromDeclared`; `bool reportUnresolved` (default true; false when the caller
-  reports an unresolved license itself after the decoration, decision D50).
+  reports an unresolved license itself after the decoration, decision D50; the subject is reported that way too,
+  decision D51).
 - *Returns*: `LicenseResolution`.
 - *Preconditions*: None.
 - *Postconditions*: A license text that was read is in the model.
@@ -57,7 +58,8 @@ The rules are applied in this order:
 6. When `concludeFromDeclared` is true and nothing is concluded yet, the declared license is copied to the concluded
    license with the provenance `declared-copy` (decision D23).
 
-**ReportUnresolved** (static): Reports the unresolved licenses of the components of a decorated model.
+**ReportUnresolved** (static): Reports the unresolved licenses of the components of a decorated model, except those of a
+component that now has a declared or a concluded license expression or that the decoration removed (decision D51).
 
 - *Parameters*: `SbomModel model` — whose relationships carry the final scopes; `IEnumerable<UnresolvedLicense>
   unresolved`.

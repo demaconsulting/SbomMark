@@ -52,7 +52,7 @@ public class MultiProjectTests
 
         var core = SbomJson.Find(cyclonedx, "Sample.Core");
         Assert.NotNull(core);
-        Assert.Null(SbomJson.Text(core.Value, "purl"));
+        Assert.Equal("pkg:generic/Sample.Core@2.0.0", SbomJson.Text(core.Value, "purl"));
         Assert.Equal("required", SbomJson.Text(core.Value, "scope"));
         Assert.Contains("Sample.Core.dll", core.Value.GetProperty("components")[0].GetProperty("name").GetString(), StringComparison.Ordinal);
 

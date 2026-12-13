@@ -130,7 +130,7 @@ internal static class DiagnosticCatalog
             ["SBM4004"] = (SbomSeverity.Error, "A decoration variable is not defined"),
             ["SBM4005"] = (SbomSeverity.Error, "A decoration reference matches nothing"),
             ["SBM4006"] = (SbomSeverity.Error, "A decoration entry is a duplicate or collides with an existing element"),
-            ["SBM4007"] = (SbomSeverity.Warning, "A decoration override matched no component"),
+            ["SBM4007"] = (SbomSeverity.Info, "A decoration override matched no component"),
             ["SBM4008"] = (SbomSeverity.Warning, "A decoration file pattern matched no file"),
             ["SBM4009"] = (SbomSeverity.Error, "A decoration value is invalid"),
             ["SBM4010"] = (SbomSeverity.Error, "A variable file is missing or not valid"),

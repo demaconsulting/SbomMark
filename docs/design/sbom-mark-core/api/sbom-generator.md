@@ -53,11 +53,11 @@ the nuspec inside the package [D10], so there is no name or version member.
   *PackageFolderTrust Design*).
 - `AssemblyNames`: `IReadOnlyList<string>` — the output assembly names of the packaged project, so that its own binaries
   are not reported as unattributed (SBM3016).
-- `PublishedProjects`: `IReadOnlyList<string>` — the package ids of the projects published in the same release
-  (decision D28): a bundled project reference with one of these ids keeps its real `pkg:nuget` identity, and any other
-  bundled project is a first-party component without a NuGet purl. An entry is an id or `id=version`; without a version
-  the project has the version of its restore data unless that is `0.0.0` (a restore that ran before the version was
-  set), and then the version of the package (decision D47).
+- `PublishedProjects`: `IReadOnlyList<string>` — the package ids of the projects published in the same release (decision
+  D28): a bundled project reference with one of these ids keeps its real `pkg:nuget` identity, and any other bundled
+  project is a first-party component with a `pkg:generic` purl and no NuGet purl (decision D51). An entry is an id or
+  `id=version`; without a version the project has the version of its restore data unless that is `0.0.0` (a restore that
+  ran before the version was set), and then the version of the package (decision D47).
 - `Detectors`: `IReadOnlyList<string>` — the names of the detectors that find the dependencies (decision D31); empty
   runs the standard detectors whose evidence exists (`project-assets`, `packages-config`, `nuspec`, `embedded-sbom` and
   `input-sbom`) and every plugin, a list runs exactly the named detectors, an unknown name is SBM3024, and a named

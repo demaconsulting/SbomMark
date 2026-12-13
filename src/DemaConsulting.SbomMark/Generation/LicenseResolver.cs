@@ -163,6 +163,14 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         var list = new DiagnosticList();
         foreach (var item in unresolved)
         {
+            // A component that the decoration gave a license expression is resolved, and one that it removed is not reported
+            if (!model.Components.TryGetValue(item.ComponentKey, out var component) ||
+                component.DeclaredLicense.IsExpression ||
+                component.ConcludedLicense.IsExpression)
+            {
+                continue;
+            }
+
             var incoming = model.Relationships.Where(r => r.To == item.ComponentKey).ToList();
             var ships = incoming.Count == 0 ||
                         incoming.Any(r => r.Kind != RelationshipKind.DependsOn || r.Scope is null or DependencyScope.Runtime);

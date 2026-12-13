@@ -187,6 +187,12 @@ public sealed class SbomMarkTask : ToolTask
     public string? NoWarn { get; set; }
 
     /// <summary>
+    ///     Gets or sets whether a failed run deletes the package and its symbol package (decision D51), so that no package
+    ///     without its SBOMs stays in the output folder; a signed package is kept. The targets set it unless the project
+    ///     sets <c>SbomMarkKeepPackageOnError</c>. The default is <see langword="false"/>.
+    /// </summary>
+    public bool DeletePackageOnFailure { get; set; }
+    /// <summary>
     ///     Gets or sets the function that reads an environment variable; the tests replace it.
     /// </summary>
     internal Func<string, string?> GetEnvironmentVariable { get; set; } = Environment.GetEnvironmentVariable;
@@ -204,7 +210,7 @@ public sealed class SbomMarkTask : ToolTask
     ///     Runs the tool, or reports that the <c>dotnet</c> host was not found (SBM5004).
     /// </summary>
     /// <returns><see langword="true"/> when the tool succeeded.</returns>
-    public override bool Execute()
+    private bool RunTool()
     {
         var inputs = new[] { Package, Msi, PayloadFolder }.Count(input => !string.IsNullOrWhiteSpace(input));
         if (inputs != 1)
@@ -239,6 +245,70 @@ public sealed class SbomMarkTask : ToolTask
 
         // A promoted warning is an error although the tool succeeded, so it must fail the task
         return base.Execute() && !Log.HasLoggedErrors;
+    }
+
+    /// <summary>
+    ///     Runs the tool and, when it fails and <see cref="DeletePackageOnFailure"/> is set, deletes the package.
+    /// </summary>
+    /// <returns><see langword="true"/> when the tool succeeded.</returns>
+    public override bool Execute()
+    {
+        var succeeded = RunTool();
+        if (!succeeded && DeletePackageOnFailure)
+        {
+            DeleteFailedPackage();
+        }
+
+        return succeeded;
+    }
+
+    /// <summary>
+    ///     Deletes the package that the pack produced and its symbol package after a failure, so that no package without
+    ///     the SBOMs that the build promised stays in the output folder (decision D51). A signed package is kept: it is a
+    ///     finished artifact, and the failure (SBM5007) is that SbomMark refused to change it.
+    /// </summary>
+    private void DeleteFailedPackage()
+    {
+        if (string.IsNullOrWhiteSpace(Package) || !File.Exists(Package) || IsSigned(Package!))
+        {
+            return;
+        }
+
+        try
+        {
+            var stem = Package!.Substring(0, Package.Length - Path.GetExtension(Package).Length);
+            foreach (var path in new[] { Package, stem + ".snupkg", stem + ".symbols.nupkg" }.Where(File.Exists))
+            {
+                File.Delete(path);
+            }
+
+            Log.LogMessage(
+                MessageImportance.High,
+                "SbomMark failed: the package {0} was deleted from the pack output so that it is not published without its SBOMs. Set SbomMarkKeepPackageOnError to true to keep it.",
+                Package);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.LogMessage(MessageImportance.High, "SbomMark failed and the package {0} could not be deleted: {1}", Package, ex.Message);
+        }
+    }
+
+    /// <summary>
+    ///     Checks whether a package carries a NuGet signature.
+    /// </summary>
+    /// <param name="package">The package path.</param>
+    /// <returns><see langword="true"/> when the package has the signature entry; a file that is not a package is not signed.</returns>
+    private static bool IsSigned(string package)
+    {
+        try
+        {
+            using var archive = System.IO.Compression.ZipFile.OpenRead(package);
+            return archive.Entries.Any(entry => string.Equals(entry.FullName, ".signature.p7s", StringComparison.Ordinal));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

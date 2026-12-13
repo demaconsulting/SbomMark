@@ -31,8 +31,9 @@ property, so that an empty property needs no special case:
 installer that is not built yet, and its absence that it is the output of a project, PR 14d), `PackagesConfig` (items,
 one `--packages-config` each) and `PackagesDirectory` (`--packages-dir`), `AssetsFile`, `TargetFrameworks`,
 `RuntimeIdentifier`, `ExtraAssets` (items with `TargetFramework` and `RuntimeIdentifier` metadata), `SidecarDirectory`,
-`ReportFile`, `NoticesFile` and `DotNetHostPath`, and the warning controls `TreatWarningsAsErrors`,
-`WarningsNotAsErrors` and `NoWarn`. Everything else reaches the tool through the settings file.
+`ReportFile`, `NoticesFile` and `DotNetHostPath`, the warning controls `TreatWarningsAsErrors`,
+`WarningsNotAsErrors` and `NoWarn`, and `DeletePackageOnFailure`. Everything else reaches the tool through the settings
+file.
 
 ### Key Methods
 
@@ -91,6 +92,15 @@ becomes `error`, nothing else changes) when `TreatWarningsAsErrors` is `true` an
 this way: the profile setting and `sbommark check --fail-on` gate it, and `WarningsAsErrors` still promotes a named
 code (decision D49). `SbomMarkWriteSettings` makes SBM5011 an error under the same rule, and the targets do so for the
 warnings SBM5002 and SBM5012 that they log themselves. A task that logged an error fails although the tool succeeded.
+
+**SbomMarkTask failure handling** (decision D51): `Execute` runs the tool as described and, when it fails (any error,
+including the warnings that `TreatWarningsAsErrors` promoted) and `DeletePackageOnFailure` is `true`, deletes the
+package that it was given and its `.snupkg` and `.symbols.nupkg`, and logs a message that says so, because a pipeline
+that ignores the exit code would publish a package without the SBOMs that the build promised. The targets set it unless
+the project sets `SbomMarkKeepPackageOnError` to `true`. A package with the signature entry `.signature.p7s` is kept: it
+is a finished artifact, and the failure (SBM5007) is that the tool refused to change it. A file that cannot be deleted
+is a message, not another error. A failure before the task runs (SBM5001, SBM5002) leaves the package, which the hook
+has not touched.
 
 **SbomMarkTask.Cancel**: the `ToolTask` base class ends the tool process. The tool's own cleanup of its temporary file
 cannot run then, so the next run removes it (SBM5010), and the original package is intact in every case (decision D19).

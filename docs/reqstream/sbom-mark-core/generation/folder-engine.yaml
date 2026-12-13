@@ -15,7 +15,7 @@ sections:
                 title: >-
                   The FolderEngine class shall hash every file of the folder with SHA-1, SHA-256 and SHA-512, record the
                   packages and runtime packs of the deps files as NuGet components with their package hash, the project
-                  references as first-party components without a NuGet purl, and the dependencies between them, contain
+                  references as first-party components with a generic purl, and the dependencies between them, contain
                   each file in the component that contributes it and every other file in the subject, report each
                   binary that no component contains and that is not an assembly of the folder's own projects, and give
                   the same document for the same folder and options.

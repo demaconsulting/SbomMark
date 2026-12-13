@@ -289,6 +289,68 @@ public class SbomMarkTaskTests
     }
 
     /// <summary>
+    ///     Proves that a failed run deletes the package and its symbol package when asked to (decision D51), keeps them
+    ///     when not asked to, and keeps a signed package.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_Execute_FailureWithDeleteOnFailure_DeletesPackageUnlessSigned()
+    {
+        // Arrange: three packages in a folder: one to delete, one to keep because the flag is off, one signed
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-delete-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var plain = Path.Join(folder, "Plain.1.0.0.nupkg");
+            var symbols = Path.Join(folder, "Plain.1.0.0.snupkg");
+            var kept = Path.Join(folder, "Kept.1.0.0.nupkg");
+            var signed = Path.Join(folder, "Signed.1.0.0.nupkg");
+            WriteZip(plain, "lib/a.dll");
+            WriteZip(symbols, "lib/a.pdb");
+            WriteZip(kept, "lib/a.dll");
+            WriteZip(signed, "lib/a.dll", ".signature.p7s");
+            var engine = new RecordingBuildEngine();
+            SbomMarkTask TaskFor(string package, bool delete) => new()
+            {
+                BuildEngine = engine,
+                ToolDllPath = "tool.dll",
+                Package = package,
+                SettingsFile = "s.rsp",
+                DeletePackageOnFailure = delete,
+                GetEnvironmentVariable = _ => null,
+            };
+
+            // Act: every run fails with SBM5004 because no host is found
+            var results = new[] { TaskFor(plain, true).Execute(), TaskFor(kept, false).Execute(), TaskFor(signed, true).Execute() };
+
+            // Assert
+            Assert.All(results, Assert.False);
+            Assert.False(File.Exists(plain));
+            Assert.False(File.Exists(symbols));
+            Assert.True(File.Exists(kept));
+            Assert.True(File.Exists(signed));
+            Assert.Contains(engine.Messages, m => m.Message!.Contains("was deleted from the pack output", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Writes a zip file with empty entries.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <param name="entries">The entry names.</param>
+    private static void WriteZip(string path, params string[] entries)
+    {
+        using var archive = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        foreach (var entry in entries)
+        {
+            archive.CreateEntry(entry);
+        }
+    }
+
+    /// <summary>
     ///     Proves that the host is found from the override first, then from <c>DOTNET_HOST_PATH</c>.
     /// </summary>
     [Fact]

@@ -94,8 +94,8 @@ public class FolderEngineTests
         Assert.Contains(model.Relationships, r => r.From == library.Key && r.Kind == RelationshipKind.DependsOn && r.To == native.Key);
         Assert.DoesNotContain(model.Relationships, r => r.From == subject.Key && r.To == native.Key);
 
-        // The project reference is a first-party component: no purl, built from source, the version of the subject
-        Assert.Null(library.Purl);
+        // The project reference is a first-party component: the generic purl (decision D51), built from source, the version of the subject
+        Assert.Equal("pkg:generic/Lib.Core@1.2.3", library.Purl);
         Assert.Equal("1.2.3", library.Version);
         Assert.Equal(GenerationProperties.BuiltFromSource, library.Properties[GenerationProperties.Provenance]);
         Assert.Equal("Fixture Corp", library.Supplier!.Name);

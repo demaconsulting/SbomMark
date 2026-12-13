@@ -814,6 +814,10 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkSubjectKind` (default: `application` for tools and executables, else `library`): the kind of the package
 - `SbomMarkPublishedProjects` (default: none): the ids of the projects that are published in the same release, each
   optionally `id=version`; a bundled one has the version of the package unless the entry names another
+- `SbomMarkKeepPackageOnError` (default: `false`): by default a pack whose SbomMark task failed (an error, also a
+  warning that `TreatWarningsAsErrors` promoted) deletes the package and its symbol package from the output folder, with
+  a message, so that a pipeline that ignores the exit code cannot publish a package without its SBOMs; `true` keeps them
+  for inspection. A signed package is never deleted
 - `SbomMarkTaskHost` (default: `false`): `true` runs the two SbomMark tasks in a task host process of their own, so that
   a reused MSBuild node does not keep the task assembly locked; only a build that rebuilds the task assembly between two
   builds needs it (SbomMark's own build does)
@@ -1107,18 +1111,28 @@ the build) needs the item:
 </PropertyGroup>
 ```
 
-A `Bundled` project becomes a component of the package, with the packages and projects that it references beneath it
-and the files that it ships attributed to them. One such item replaces a whole staging target, however many projects the
+A `Bundled` project becomes a component of the package, with the packages and projects that it references beneath it and
+the files that it ships attributed to them. One such item replaces a whole staging target, however many projects the
 bundled tool references, because the restore graph of the tool already holds them. List the projects that are also
 published as packages in `SbomMarkPublishedProjects`, so that they keep their package identity and the version of the
 package; a repository with more than one published project does this for every one of them, once, in a
-`Directory.Build.props`. The restore of a CI build often runs before the version is known, so the assets files then
-say `0.0.0` for the projects of the repository; the entries of `SbomMarkPublishedProjects` give those projects the
-version of the release. The project of the assets file must have been restored before the pack (a restore of the
-solution does it, and so does a project reference), and a changed `BaseIntermediateOutputPath` changes the path of the
-file. Name the target framework that the package ships (`net10.0`), also for a tool that is built for `net10.0` and
-`net11.0`. A shipped binary that no component accounts for is reported as
-`SBM3016`, which replaces the completeness test that a staging target needed.
+`Directory.Build.props`. A bundled project that is not listed is a first-party component with the package URL
+`pkg:generic/{name}@{version}` (the version of the release) and the SHA-512 of its assembly, so that every component has
+a unique identifier; it is not looked up in any feed. A list entry names a project by its project name (for a packable
+project the package id, which is what the restore data calls it), by the name of its project file or by its assembly
+name. The restore of a CI build often runs before the version is known, so the assets files then say `0.0.0` for the
+projects of the repository; the entries of `SbomMarkPublishedProjects` give those projects the version of the release.
+The project of the assets file must have been restored before the pack (a restore of the solution does it, and so does a
+project reference), and a changed `BaseIntermediateOutputPath` changes the path of the file. A package project that
+publishes the tool through the `MSBuild` task and has no `ProjectReference` to it does not restore it: `dotnet restore`
+or `dotnet build` of that one project fails with `NETSDK1004` (the assets file of the tool is not found). Restore the
+solution first (`dotnet restore Contoso.slnx`, which is what a CI pipeline does), or restore the tool project as well
+(`dotnet restore src/Contoso.Tool`) before the package project; a project-level restore of the package project alone
+cannot know the tool. The files of the tool need no further setting: the tool owns its assembly, its apphost, its
+manifest and its runtime configuration under every name that the project has, which matters when the package id of the
+tool differs from its project file name, as it does for most packable tools. Name the target framework that the package
+ships (`net10.0`), also for a tool that is built for `net10.0` and `net11.0`. A shipped binary that no component
+accounts for is reported as `SBM3016`, which replaces the completeness test that a staging target needed.
 
 **4. Know what changes in the package.**
 
@@ -1189,11 +1203,22 @@ subject.
 
 **Warnings of the first pack.** The default conformance profile (`SbomMarkConformance`, `bsi-tr-03183-2`) prints a
 handful of warnings on the first pack of a project that used to build silently. They are findings about the SBOM, not
-about the migration, and the expected ones are `SBM7207` (a third-party component has no concluded license; set
-`SbomMarkConcludeFromDeclared` to `true` to copy the declared license), `SBM7208` (the subject and the sibling projects
-have no SHA-512 of their deployable form, which `extract` adds), `SBM7213` (a package from a local or pre-release feed
-has no distribution URI) and `SBM3004` (a license of a shipped component that could not be resolved, which is a
-generation warning; the same finding for a build-only or development component is the information `SBM3045`). A package
+about the migration, and none of them fails the pack. The expected ones, in the order that the log prints them:
+
+- `SBM7205`: a first-party project that the build compiled has no file name. Nothing to do; it has no package file.
+- `SBM7206`: a component does not say whether its dependencies and contents are complete. Nothing to do, or state it in
+  a decoration.
+- `SBM7207`: a third-party component has no concluded license. `SbomMarkConcludeFromDeclared` copies the declared one.
+- `SBM7208`: a sibling project has no SHA-512 of its deployable form. `extract` adds the hash of the package.
+- `SBM7209`: a first-party project has no executable, archive or structured property. Nothing to do.
+- `SBM7212`: a component points at a source host but records no source repository. A decoration override, or nothing.
+- `SBM7213`: a package from a local or pre-release feed has no distribution URI. Nothing to do; a package from nuget.org
+  has one.
+- `SBM7214`: a component declares no license expression, often `NETStandard.Library` or `Microsoft.NETCore.Platforms` of
+  a netstandard2.0 project. A decoration override with `license`, or nothing.
+
+`SBM3004` (a license of a shipped component that could not be resolved) is a generation warning, not a conformance
+finding; the same finding for a build-only or development component is the information `SBM3045`. A package
 with embedded SBOMs always shows `SBM7208` and `SBM7101` for its subject in `check`, so `extract` the SBOMs before a
 check that must be clean. `SBM2008` ("mixed dependency scopes were collapsed") means that one component is both shipped
 and build-only in the graph and the SBOM keeps one scope for it; look at that component in the SBOM and check that it
@@ -1201,6 +1226,28 @@ is, or is not, shipped, because a package of that name that only the build uses 
 findings one by one, keep the profile and gate nothing; to leave them for later, set `SbomMarkConformance` to `none` in
 the project, or silence single codes with `NoWarn`. A warning is only logged when the SBOMs are generated, so a pack
 that is up to date is silent.
+
+A repository that sets `TreatWarningsAsErrors` for its compiler and uses SbomMark therefore meets two generation
+warnings in practice. `SBM3016` is a shipped binary that no component accounts for: a tool that a package bundles needs
+the `Bundled` assets item of step 3, and any other binary needs a decoration component with `files`. `SBM3004` is a
+license of a shipped component that no rule could resolve (a package that names only a license link that SbomMark does
+not know, or a project that declares no license): state it in a decoration file, which is applied before the finding is
+reported, so a `license` or a `concluded-license` of an override resolves it, for a dependency and for the package
+itself:
+
+```yaml
+schema: sbommark-decoration/1
+overrides:
+  - match: { name: Contoso.Legacy.Codec }
+    license: MIT
+  - match: { name: Contoso.Platform }       # the package itself
+    license: Apache-2.0
+```
+
+A decoration file that several projects of a repository share (the `SbomMarkDecorationFile` in a
+`Directory.Build.props`) matches different components in each of them, so an override that matches nothing in one
+project is expected: it is the information `SBM4007`, not a warning. A glob of `files` that matches no file is still the
+warning `SBM4008`.
 
 `TreatWarningsAsErrors` set to `true` makes the generation and packaging warnings of SbomMark errors, as it does for
 compiler warnings: the problems with the SBOM itself, such as an unresolved license (`SBM3004`), a stale restore or a
@@ -1211,7 +1258,9 @@ profile. A conformance finding is gated by the profile that you choose (`SbomMar
 and `-warnaserror:SBM7207` on the command line still promote a conformance finding that you decide to gate;
 `WarningsNotAsErrors` and `NoWarn` name the codes that stay warnings or are not reported, in any letter case. If a
 generation warning is a known gap in a build that you cannot fix, list its code in `WarningsNotAsErrors`: the warning
-stays in the log.
+stays in the log. A pack that fails for any such error deletes its package from the output folder, because a package
+without SBOMs must not be published by a pipeline that ignores the exit code; the log says so, and
+`SbomMarkKeepPackageOnError` set to `true` keeps the package for inspection.
 
 **Differences to expect.** The first SBOM of a project often differs from the old one in ways that are corrections: a
 package version that was `0.0.0` is the real one, a shipped binary that was not listed is attributed, and a dependency

@@ -91,3 +91,21 @@ names sort like, and both are shipped with the linkage dynamic. This scenario is
 file bound as bundled has the tool as a component that owns the assembly, the apphost, the manifest and the other
 files that carry its name, with the identity of the published package, next to its libraries and packages, and nothing
 is unattributed. This scenario is tested by the test of the same name.
+
+**PayloadOwnership_BundledToolNamedByPackageId_OwnsItsAssembliesUnderItsFileName**: The restore data names the bundled
+tool by its package id while the project file and the assemblies carry a shorter name, and the payload has the layout of
+a published tool (`tools/net10.0/any`: assembly, apphost, manifest, runtime configuration, documentation). The tool owns
+all of them, is a first-party component with the generic purl, the release version and the SHA-512 of its assembly, and
+nothing is unattributed (decision D51). This scenario is tested by the test of the same name.
+
+**PayloadOwnership_BundledToolWithCustomAssemblyName_IsFoundInItsProjectFile**: The project file next to the `obj`
+folder of the bound assets file sets another `AssemblyName`; the tool owns the files of that name. This scenario is
+tested by the test of the same name.
+
+**PayloadOwnership_BundledToolListedByProjectFileName_IsPublished**: A published-project setting that names the tool by
+its project file name gives it the `pkg:nuget` identity of its package id. This scenario is tested by the test of the
+same name.
+
+**PayloadOwnership_BundledInternalLibrary_HasGenericPurlAndHash**: A bundled first-party library that is not published
+has the purl `pkg:generic/{name}@{version}`, the release version and the SHA-512 of its assembly. This scenario is
+tested by the test of the same name.

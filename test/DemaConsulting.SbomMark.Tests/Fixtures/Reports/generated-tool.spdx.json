@@ -15,10 +15,31 @@
   "documentNamespace": "https://spdx.org/spdxdocs/DemaConsulting.Fixture.Tool-1.2.3-83d843f0-8d30-55f1-9251-c429d241549a",
   "packages": [
     {
-      "SPDXID": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "SPDXID": "SPDXRef-Package-Fixture.Core-1.2.3-a04ae266",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "ad376df1f82322959b531f12bd73d5d0ccb0dc87"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "5ca25d2e55e83303a9f68c2f2decf51c259fa7a568f84581a37d4cf2de02de23"
+        },
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "a12cac67bd0213c2bd2ffcee7278d971c9c1975372eb598d53e118b7767fef9f98014377a24d5074eb5883a3a9d685384a07a3c1bf3b3894982dbe7d6557bcbb"
+        }
+      ],
       "comment": "sbommark:provenance=built-from-source\nsbommark:sourceRepository=https://github.com/demaconsulting/Fixture\nsbommark:targetFrameworks=net10.0",
       "copyrightText": "NOASSERTION",
       "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:generic/Fixture.Core@1.2.3",
+          "referenceType": "purl"
+        }
+      ],
       "filesAnalyzed": true,
       "homepage": "https://github.com/demaconsulting/Fixture",
       "licenseComments": "Concluded license of a first-party component, licensed by the SBOM author.\nsbommark:licenseProvenance=first-party",
@@ -430,22 +451,22 @@
       "relatedSpdxElement": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56"
     },
     {
-      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-a04ae266",
       "relationshipType": "CONTAINS",
       "relatedSpdxElement": "SPDXRef-File-Fixture.Core.dll-8c7cc293"
     },
     {
-      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-a04ae266",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-Antlr4.Runtime.Standard-4.13.1-ae2d3c47"
     },
     {
-      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-a04ae266",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-Microsoft.Extensions.FileSystemGlobbing-9.0.0-f37cddeb"
     },
     {
-      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188",
+      "spdxElementId": "SPDXRef-Package-Fixture.Core-1.2.3-a04ae266",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-Mono.Cecil-0.11.6-c3258558"
     },
@@ -453,11 +474,6 @@
       "spdxElementId": "SPDXRef-Package-Antlr4.Runtime.Standard-4.13.1-ae2d3c47",
       "relationshipType": "CONTAINS",
       "relatedSpdxElement": "SPDXRef-File-Antlr4.Runtime.Standard.dll-5bc4ee43"
-    },
-    {
-      "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
-      "relationshipType": "CONTAINS",
-      "relatedSpdxElement": "SPDXRef-Package-Fixture.Core-1.2.3-4aa3b188"
     },
     {
       "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
@@ -478,6 +494,11 @@
       "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
       "relationshipType": "CONTAINS",
       "relatedSpdxElement": "SPDXRef-File-DotnetToolSettings.xml-ed3171f1"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Package-Fixture.Core-1.2.3-a04ae266"
     },
     {
       "spdxElementId": "SPDXRef-Package-DemaConsulting.Fixture.Tool-1.2.3-b59adf56",

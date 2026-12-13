@@ -71,9 +71,10 @@ The steps are:
    warning is SBM3006, and the license of a folder, which nothing in it declares, is SBM3010; a decoration states both.
 4. Read each `*.deps.json` file with `DepsFile`; a file that cannot be read is SBM3019. For each library of type
    `package` or `runtimepack` create a NuGet component with its package SHA-512 as the deployable hash; for each project
-   other than the application of the deps file create a first-party component without a NuGet purl, with the version of
-   the subject and the provenance `built-from-source`, as the project references of decision D28. The library of the
-   application itself, and the libraries of type `reference`, are not components.
+   other than the application of the deps file create a first-party component with the generic purl
+   `pkg:generic/{name}@{version}` and no NuGet purl, with the version of the subject and the provenance
+   `built-from-source`, as the project references of decision D28. The library of the application itself, and the
+   libraries of type `reference`, are not components.
 5. Add the dependencies: the subject depends on the libraries that the application entry lists (or, without an
    application entry, on those that no other library lists) and contains the first-party projects; each library depends
    on the libraries that it lists.

@@ -155,6 +155,10 @@ public class LicenseResolverTests
             new("pkg:contained", "Contained.Lib"),
             new("pkg:none", "Unrelated.Lib"),
         ];
+        foreach (var item in unresolved)
+        {
+            model.Components[item.ComponentKey] = new Component { Key = item.ComponentKey, Name = item.PackageId };
+        }
 
         // Act
         var diagnostics = LicenseResolver.ReportUnresolved(model, unresolved);
@@ -169,6 +173,31 @@ public class LicenseResolverTests
         Assert.Contains("2 occurrence", info.Message, StringComparison.Ordinal);
         Assert.Contains("Build.Tool", info.Message, StringComparison.Ordinal);
         Assert.Contains("Mixed.Lib", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a component that the decoration gave a license expression (declared or concluded), or removed, is
+    ///     not reported any more, whatever its scope (decision D51), while one that is still unresolved is.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ReportUnresolved_LicenseFromDecoration_IsResolved()
+    {
+        // Arrange: the model after the decoration: one component with a declared license, one with a concluded license,
+        // one that is still unresolved, and one that the decoration removed
+        var model = new SbomModel();
+        model.Components["pkg:declared"] = new Component { Key = "pkg:declared", Name = "Declared.Lib", DeclaredLicense = LicenseValue.Parse("MIT") };
+        model.Components["pkg:concluded"] = new Component { Key = "pkg:concluded", Name = "Concluded.Lib", ConcludedLicense = LicenseValue.Parse("Apache-2.0") };
+        model.Components["pkg:open"] = new Component { Key = "pkg:open", Name = "Open.Lib" };
+        UnresolvedLicense[] unresolved = [new("pkg:declared", "Declared.Lib"), new("pkg:concluded", "Concluded.Lib"), new("pkg:open", "Open.Lib"), new("pkg:gone", "Gone.Lib")];
+
+        // Act
+        var diagnostics = LicenseResolver.ReportUnresolved(model, unresolved);
+
+        // Assert: only the component that is still unresolved is named
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("SBM3004", diagnostic.Code);
+        Assert.Contains("Open.Lib", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Declared.Lib", diagnostic.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

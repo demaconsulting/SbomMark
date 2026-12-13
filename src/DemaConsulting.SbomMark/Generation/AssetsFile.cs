@@ -98,6 +98,12 @@ internal sealed class AssetsFile
     public string? ProjectName { get; private set; }
 
     /// <summary>
+    ///     Gets the path of the project file that the file belongs to as it was restored, or null. The file name of the
+    ///     project can differ from <see cref="ProjectName"/>, which is the package id for a packable project.
+    /// </summary>
+    public string? ProjectPath { get; private set; }
+
+    /// <summary>
     ///     Gets the version of the project that the file belongs to as it was restored (the default <c>0.0.0</c> when
     ///     the restore was not given a version), or null.
     /// </summary>
@@ -451,6 +457,7 @@ internal sealed class AssetsFile
         if (project.TryGetProperty("restore", out var restore) && restore.ValueKind == JsonValueKind.Object)
         {
             ProjectName = GetString(restore, "projectName");
+            ProjectPath = GetString(restore, "projectPath");
             ProjectVersion = GetString(project, "version");
             if (restore.TryGetProperty("frameworks", out var restoreFrameworks) &&
                 restoreFrameworks.ValueKind == JsonValueKind.Object)

@@ -502,7 +502,13 @@ internal sealed class GenerationEngine
         subject.Classification.Structured = true;
 
         // First-party: the creator is the licensor, so the concluded license is the declared one (decision D23)
-        var license = _licenses.Resolve(nuspec, nuspec.Id, _ => _payload.LicenseFileText, false);
+        var license = _licenses.Resolve(nuspec, nuspec.Id, _ => _payload.LicenseFileText, false, reportUnresolved: false);
+        if (license.Unresolved)
+        {
+            // Reported with the other components after the decoration, which can state the license (decision D51)
+            _stage.AddUnresolvedLicense(subject.Key, nuspec.Id);
+        }
+
         subject.DeclaredLicense = license.Declared;
         subject.ConcludedLicense = license.Concluded;
         subject.ConcludedProvenance = license.Provenance;

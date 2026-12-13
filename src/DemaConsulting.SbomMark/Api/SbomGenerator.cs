@@ -132,6 +132,13 @@ public static class SbomGenerator
 
             // The licenses that no rule resolved: the warning SBM3004 for a component that ships, the information SBM3045 for
             // one that does not, by the scope that the decoration left (decision D50)
+            // A decoration can state the license of any component, the subject included; the one that it states is resolved
+            // (decision D51), and so is the subject's undeclared license (SBM3010) when it states the declared one
+            if (model.Subject?.DeclaredLicense.IsExpression == true)
+            {
+                diagnostics = [.. diagnostics.Where(d => d.Code != "SBM3010")];
+            }
+
             foreach (var license in LicenseResolver.ReportUnresolved(model, unresolvedLicenses))
             {
                 var at = diagnostics.ToList().FindIndex(d => IsAfter(d, license.Code));

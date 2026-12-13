@@ -138,8 +138,8 @@ dependencies is a package dependency with the version that was built, not the ra
 tested by `GenerationSubsystem_PackableReference_BuiltVersionNotRange`.
 
 **GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty**: A bundled internal project is a first-party
-component with the property `sbommark:provenance=built-from-source`, the release version and no NuGet purl. This
-scenario is tested by `GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty`.
+component with the property `sbommark:provenance=built-from-source`, the release version and the generic purl, not a
+NuGet purl. This scenario is tested by `GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty`.
 
 **GenerationSubsystem_SubjectNeverItsOwnDependency**: The subject does not depend on itself and no component has the
 version 0.0.0. This scenario is tested by `GenerationSubsystem_SubjectNeverItsOwnDependency`.

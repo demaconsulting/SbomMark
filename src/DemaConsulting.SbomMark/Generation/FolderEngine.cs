@@ -502,14 +502,15 @@ internal sealed class FolderEngine
                 .ToList();
         foreach (var component in directNames.Where(components.ContainsKey).Select(n => components[n]))
         {
-            if (application != null && component.Purl != null)
+            var firstParty = component.Properties.ContainsKey(GenerationProperties.Provenance);
+            if (application != null && !firstParty)
             {
                 _declaredIds.Add(component.Name);
             }
             _stage.AddEdge(
                 _subject.Key,
-                component.Purl == null ? RelationshipKind.Contains : RelationshipKind.DependsOn,
-                component.Purl == null ? null : DependencyScope.Runtime,
+                firstParty ? RelationshipKind.Contains : RelationshipKind.DependsOn,
+                firstParty ? null : DependencyScope.Runtime,
                 component.Key);
         }
     }
@@ -555,9 +556,13 @@ internal sealed class FolderEngine
         string? purlText = null;
         if (isProject)
         {
-            // A project of the folder has no package identity, so it gets no NuGet purl (decision D28)
+            // A project of the folder has no package identity, so it gets no NuGet purl (decision D28); it gets the generic
+            // purl of its name and the version of the folder (decision D51)
             version = _subject.Version;
-            key = "component:" + library.Name + "@" + version;
+            var generic = PackageUrl.Parse("pkg:generic/" + Uri.EscapeDataString(library.Name) +
+                                           (version == null ? string.Empty : "@" + Uri.EscapeDataString(version)));
+            key = generic.Key;
+            purlText = generic.ToString();
         }
         else
         {

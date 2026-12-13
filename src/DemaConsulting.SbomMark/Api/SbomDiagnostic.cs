@@ -64,8 +64,8 @@ namespace DemaConsulting.SbomMark;
 ///         <item><description>4xxx, decoration files and their application (see <see cref="SbomDecoration"/>).
 ///         Thrown: SBM4001 (file missing or not YAML), SBM4002 (schema), SBM4003 (unknown key or forbidden YAML),
 ///         SBM4004 (undefined variable), SBM4005 (a reference matches nothing), SBM4006 (duplicate or collision),
-///         SBM4009 (invalid value). Returned warnings: SBM4007 (an override matched nothing) and SBM4008 (a glob
-///         matched no file).</description></item>
+///         SBM4009 (invalid value). Returned: SBM4007 (information: an override matched nothing, as one does in a decoration file that
+///         several projects share) and SBM4008 (warning: a glob matched no file).</description></item>
 ///         <item><description>5xxx, packaging. Thrown: SBM5007 (signed package) and SBM5009 (package in use).
 ///         Returned: SBM5003 (the expected name or version differs from the nuspec), SBM5006 (foreign
 ///         <c>_manifest/</c> entries kept), SBM5010 (a stale temporary file was removed).</description></item>
@@ -345,7 +345,7 @@ public sealed class SbomDiagnostic
     ///         <c>subject</c> is used in a document without a subject.</description></item>
     ///         <item><description><c>SBM4006</c> (error, thrown): a duplicate component id, or a component that collides
     ///         with an element of the document.</description></item>
-    ///         <item><description><c>SBM4007</c> (warning): an override matched no component.</description></item>
+    ///         <item><description><c>SBM4007</c> (info): an override matched no component; a decoration file that several projects share matches in some only.</description></item>
     ///         <item><description><c>SBM4008</c> (warning): a <c>files</c> pattern matched no file.</description></item>
     ///         <item><description><c>SBM4009</c> (error, thrown): an invalid value (the message names the key).
     ///         </description></item>
