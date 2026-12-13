@@ -838,7 +838,7 @@ public class PackagesConfigDetectorTests
             diagnostics,
             new FileAccessReport(),
             nodes,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            [with(StringComparer.OrdinalIgnoreCase)],
             AppId,
             "1.4.0",
             "pkg:nuget/" + AppId + "@1.4.0");

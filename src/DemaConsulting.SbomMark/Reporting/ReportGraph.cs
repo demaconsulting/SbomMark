@@ -36,17 +36,17 @@ internal sealed class ReportGraph
     /// <summary>
     ///     The components that are redistributed: contained by another component, or containing files, or compiled in.
     /// </summary>
-    private readonly HashSet<string> _redistributed = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _redistributed = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The keys of the direct dependencies of the subject.
     /// </summary>
-    private readonly HashSet<string> _direct = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _direct = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The scopes of the edges that reach each component.
     /// </summary>
-    private readonly Dictionary<string, List<DependencyScope?>> _incoming = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<DependencyScope?>> _incoming = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The name of the SBOM author organization, or null.

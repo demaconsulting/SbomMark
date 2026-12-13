@@ -200,7 +200,7 @@ internal static class MarkdownReporter
         const int width = 120;
         var result = new StringBuilder();
         var line = new StringBuilder();
-        foreach (var word in text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             if (line.Length > 0 && line.Length + 1 + word.Length > width)
             {
@@ -342,7 +342,7 @@ internal static class MarkdownReporter
             {
                 if (!users.TryGetValue(id, out var names))
                 {
-                    names = new SortedSet<string>(StringComparer.Ordinal);
+                    names = [with(StringComparer.Ordinal)];
                     users[id] = names;
                 }
 

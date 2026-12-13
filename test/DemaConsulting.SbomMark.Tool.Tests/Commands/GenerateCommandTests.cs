@@ -28,6 +28,11 @@ namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
 public class GenerateCommandTests
 {
     /// <summary>
+    ///     The file name extensions of the two SBOM documents that a generation writes.
+    /// </summary>
+    private static readonly string[] SbomExtensions = [".cdx.json", ".spdx.json"];
+
+    /// <summary>
     ///     Test that --format spdx writes only the SPDX SBOM, named after the package.
     /// </summary>
     [Fact]
@@ -199,7 +204,7 @@ public class GenerateCommandTests
         CommandRunner.Run(GenerateCommand.Run, folder, out _, fixture.GenerateArguments(second));
 
         // Assert: both formats are byte-identical
-        foreach (var name in new[] { ".cdx.json", ".spdx.json" }.Select(extension => GenerationFixture.BaseName + extension))
+        foreach (var name in SbomExtensions.Select(extension => GenerationFixture.BaseName + extension))
         {
             Assert.Equal(File.ReadAllBytes(Path.Join(first, name)), File.ReadAllBytes(Path.Join(second, name)));
         }
@@ -379,7 +384,7 @@ public class GenerateCommandTests
 
         // Assert: both formats are byte-identical
         Assert.Equal(0, exitCode);
-        foreach (var name in new[] { ".cdx.json", ".spdx.json" }.Select(extension => GenerationFixture.BaseName + extension))
+        foreach (var name in SbomExtensions.Select(extension => GenerationFixture.BaseName + extension))
         {
             Assert.Equal(File.ReadAllBytes(Path.Join(defaults, name)), File.ReadAllBytes(Path.Join(named, name)));
         }

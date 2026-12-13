@@ -270,7 +270,7 @@ internal sealed class PackageUrl
     /// <returns>False when a key is invalid or repeated.</returns>
     private static bool TryParseQualifiers(string? text, out SortedDictionary<string, string> qualifiers)
     {
-        qualifiers = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        qualifiers = [with(StringComparer.Ordinal)];
         if (text is null || text.Length == 0)
         {
             return true;

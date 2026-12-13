@@ -71,7 +71,7 @@ public class OwnPackageNoticesTests
         using var copy = EmbedIntoCopy(out var package);
 
         // Act: generate the notices again from the embedded SBOM of the copy
-        var generated = copy.Dotnet(
+        var generated = FixtureWorkspace.Dotnet(
             copy.Root,
             new Dictionary<string, string?>(),
             [Path.Join(copy.Root, "tool", "DemaConsulting.SbomMark.Tool.dll"), "report", package, "--notices"]).Succeeded();
@@ -104,7 +104,7 @@ public class OwnPackageNoticesTests
             }
         }
 
-        workspace.Dotnet(
+        FixtureWorkspace.Dotnet(
             workspace.Root,
             new Dictionary<string, string?>(),
             [

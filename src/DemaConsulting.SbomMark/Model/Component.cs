@@ -88,7 +88,7 @@ internal sealed class Component
     /// <summary>
     ///     Gets the content hashes (for NuGet packages, the SHA-512 of the package file).
     /// </summary>
-    public ContentHashes Hashes { get; } = new();
+    public ContentHashes Hashes { get; } = [];
 
     /// <summary>
     ///     Gets or sets the deployable form (BSI), or null when unknown.
@@ -160,7 +160,7 @@ internal sealed class Component
     /// <summary>
     ///     Gets the additional properties (<c>sbommark:*</c> and properties read through from a source), by name.
     /// </summary>
-    public SortedDictionary<string, string> Properties { get; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, string> Properties { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets or sets the data of the loaded source component that the model has no field for, or null (decision
@@ -191,7 +191,7 @@ internal sealed class FileEntry
     /// <summary>
     ///     Gets the content hashes (generated files: SHA-1, SHA-256 and SHA-512).
     /// </summary>
-    public ContentHashes Hashes { get; } = new();
+    public ContentHashes Hashes { get; } = [];
 
     /// <summary>
     ///     Gets the content kinds of the file.

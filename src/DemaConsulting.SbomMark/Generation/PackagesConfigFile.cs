@@ -87,7 +87,7 @@ internal sealed class PackagesConfigFile
 
             if (bytes == null)
             {
-                diagnostics.Add("SBM3036", path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " MiB)");
+                diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " MiB)");
                 return null;
             }
 
@@ -96,12 +96,12 @@ internal sealed class PackagesConfigFile
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            diagnostics.Add("SBM3036", path + " (the file does not exist)");
+            diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (the file does not exist)");
             return null;
         }
         catch (Exception ex) when (ex is XmlException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            diagnostics.Add("SBM3036", path + " (" + ex.Message + ")");
+            diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (" + ex.Message + ")");
             return null;
         }
 
@@ -114,14 +114,14 @@ internal sealed class PackagesConfigFile
             var versionText = ((string?)element.Attribute("version"))?.Trim();
             if (id is not { Length: > 0 } || !IsPackageId(id))
             {
-                diagnostics.Add("SBM3036", path + " (an entry has no valid id: '" + id + "')");
+                diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (an entry has no valid id: '" + id + "')");
                 skipped++;
                 continue;
             }
 
             if (versionText is not { Length: > 0 } || !NuGetVersion.TryParse(versionText, out _))
             {
-                diagnostics.Add("SBM3036", path + " (" + id + " has no valid version: '" + versionText + "')");
+                diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (" + id + " has no valid version: '" + versionText + "')");
                 skipped++;
                 continue;
             }
@@ -136,7 +136,7 @@ internal sealed class PackagesConfigFile
             if (byId.TryGetValue(id, out var first) &&
                 !string.Equals(NuGetVersion.Normalize(first.Version), NuGetVersion.Normalize(versionText), StringComparison.OrdinalIgnoreCase))
             {
-                diagnostics.Add("SBM3036", path + " (" + id + " is listed with " + first.Version + " and " + versionText + "; the first is used)");
+                diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (" + id + " is listed with " + first.Version + " and " + versionText + "; the first is used)");
                 skipped++;
                 continue;
             }

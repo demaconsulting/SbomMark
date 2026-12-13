@@ -59,7 +59,7 @@ public class YamlDotNetTests
         var scalars = Events("a: 1.10\nb: \"1.10\"\nc: |\n  text\n").OfType<Scalar>().ToList();
 
         // Assert: the values are text, the styles differ, and the marks are the 1-based positions
-        Assert.Equal(new[] { "a", "1.10", "b", "1.10", "c", "text\n" }, scalars.Select(s => s.Value).ToArray());
+        Assert.Equal(["a", "1.10", "b", "1.10", "c", "text\n"], scalars.Select(s => s.Value).ToArray());
         Assert.Equal(ScalarStyle.Plain, scalars[1].Style);
         Assert.Equal(ScalarStyle.DoubleQuoted, scalars[3].Style);
         Assert.Equal(ScalarStyle.Literal, scalars[5].Style);
@@ -97,7 +97,7 @@ public class YamlDotNetTests
 
         // Act / Assert: JSON is parsed as flow mappings
         var json = Events("{\"a\": [true, \"x\"]}").OfType<Scalar>().Select(s => s.Value).ToArray();
-        Assert.Equal(new[] { "a", "true", "x" }, json);
+        Assert.Equal(["a", "true", "x"], json);
 
         // Act / Assert: a syntax error carries its position
         var error = Assert.ThrowsAny<YamlException>(() => Events("a: [1,\n"));

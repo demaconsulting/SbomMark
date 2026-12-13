@@ -41,7 +41,7 @@ public class BundledToolTests
     /// <returns>The result of the pack.</returns>
     private static DotnetResult Pack(FixtureWorkspace workspace, params string[] arguments)
     {
-        workspace.Dotnet(workspace.PathOf("Sample.BundlingTask"), new Dictionary<string, string?>(), ["restore", "Sample.BundlingTask.csproj"]).Succeeded();
+        FixtureWorkspace.Dotnet(workspace.PathOf("Sample.BundlingTask"), new Dictionary<string, string?>(), ["restore", "Sample.BundlingTask.csproj"]).Succeeded();
         return workspace.Pack(
             "Sample.BundlingTask/Sample.BundlingTask.csproj",
             ["--no-restore", "-p:Version=2.0.0", FixedTimestamp, .. arguments]).Succeeded();
@@ -121,10 +121,10 @@ public class BundledToolTests
     {
         // Arrange: restore as usual, then pack with the working folder of the process set to the workspace root
         using var workspace = PackageTestHarness.Prepare("BundledTool");
-        workspace.Dotnet(workspace.PathOf("Sample.BundlingTask"), new Dictionary<string, string?>(), ["restore", "Sample.BundlingTask.csproj"]).Succeeded();
+        FixtureWorkspace.Dotnet(workspace.PathOf("Sample.BundlingTask"), new Dictionary<string, string?>(), ["restore", "Sample.BundlingTask.csproj"]).Succeeded();
 
         // Act
-        var result = workspace.Dotnet(
+        var result = FixtureWorkspace.Dotnet(
             workspace.Root,
             new Dictionary<string, string?>(),
             [

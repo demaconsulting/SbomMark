@@ -67,7 +67,7 @@ internal static class PackagesFolderLocator
                 return full;
             }
 
-            diagnostics.Add("SBM3036", explicitFolder + " (the packages folder does not exist)");
+            diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, explicitFolder + " (the packages folder does not exist)");
             return null;
         }
 
@@ -216,7 +216,7 @@ internal static class PackagesFolderLocator
     /// </summary>
     /// <param name="folder">The folder.</param>
     /// <returns>The paths in ordinal order.</returns>
-    private static IEnumerable<string> ConfigFiles(string folder)
+    private static List<string> ConfigFiles(string folder)
     {
         try
         {

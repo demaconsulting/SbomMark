@@ -775,7 +775,7 @@ internal static class CycloneDxWriter
                 case "externalReferences":
                     references.AddRange(BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxExternalReference) ?? []);
                     break;
-                case "signature" when !graph.KeepSignature:
+                case FormatText.Signature when !graph.KeepSignature:
                     graph.Diagnostics.Add("SBM2017", target.BomRef);
                     break;
                 default:
@@ -904,7 +904,7 @@ internal static class CycloneDxWriter
                 case "dependencies":
                     MergeDependencies(bom, BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxDependency) ?? [], graph);
                     break;
-                case "signature" when !graph.KeepSignature:
+                case FormatText.Signature when !graph.KeepSignature:
                     graph.Diagnostics.Add("SBM2017", "document");
                     break;
                 case "$schema":
@@ -1021,17 +1021,17 @@ internal static class CycloneDxWriter
         /// <summary>
         ///     Gets the container of each contained file.
         /// </summary>
-        public Dictionary<string, string> FileParent { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, string> FileParent { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Gets the containers of each contained component, in ordinal order.
         /// </summary>
-        public Dictionary<string, SortedSet<string>> ComponentParents { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, SortedSet<string>> ComponentParents { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Gets the scopes of the edges that reach each component.
         /// </summary>
-        public Dictionary<string, SortedSet<DependencyScope>> IncomingScopes { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, SortedSet<DependencyScope>> IncomingScopes { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Gets the keys of the files nested in a component, in ordinal order.
@@ -1072,7 +1072,7 @@ internal static class CycloneDxWriter
         {
             if (!map.TryGetValue(key, out var set))
             {
-                set = new SortedSet<string>(StringComparer.Ordinal);
+                set = [with(StringComparer.Ordinal)];
                 map[key] = set;
             }
 

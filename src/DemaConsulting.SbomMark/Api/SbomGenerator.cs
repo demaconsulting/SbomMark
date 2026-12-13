@@ -155,7 +155,7 @@ public static class SbomGenerator
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))
         {
-            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, null, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InternalError, ex.Message, null, ex);
         }
     }
 

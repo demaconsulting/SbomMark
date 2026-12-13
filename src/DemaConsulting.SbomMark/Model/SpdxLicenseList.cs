@@ -206,12 +206,12 @@ internal static class SpdxLicenseList
         ///     Gets the license identifiers, keyed case-insensitively.
         /// </summary>
         public Dictionary<string, (string Id, bool Deprecated)> Licenses { get; } =
-            new(StringComparer.OrdinalIgnoreCase);
+            [with(StringComparer.OrdinalIgnoreCase)];
 
         /// <summary>
         ///     Gets the exception identifiers, keyed case-insensitively.
         /// </summary>
         public Dictionary<string, (string Id, bool Deprecated)> Exceptions { get; } =
-            new(StringComparer.OrdinalIgnoreCase);
+            [with(StringComparer.OrdinalIgnoreCase)];
     }
 }

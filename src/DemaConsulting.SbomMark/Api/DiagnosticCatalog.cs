@@ -33,6 +33,61 @@ namespace DemaConsulting.SbomMark;
 internal static class DiagnosticCatalog
 {
     /// <summary>
+    ///     SBM9001: An internal error occurred.
+    /// </summary>
+    internal const string InternalError = "SBM9001";
+
+    /// <summary>
+    ///     SBM7305: The license policy file is missing or invalid.
+    /// </summary>
+    internal const string InvalidLicensePolicy = "SBM7305";
+
+    /// <summary>
+    ///     SBM4001: The decoration file was not found or is not valid YAML.
+    /// </summary>
+    internal const string DecorationFileUnreadable = "SBM4001";
+
+    /// <summary>
+    ///     SBM4003: The decoration file has an unknown key or a forbidden YAML construct.
+    /// </summary>
+    internal const string DecorationUnknownKey = "SBM4003";
+
+    /// <summary>
+    ///     SBM4009: A decoration value is invalid.
+    /// </summary>
+    internal const string InvalidDecorationValue = "SBM4009";
+
+    /// <summary>
+    ///     SBM4010: A variable file is missing or not valid.
+    /// </summary>
+    internal const string InvalidVariableFile = "SBM4010";
+
+    /// <summary>
+    ///     SBM3001: The assets file is missing or is not a supported version.
+    /// </summary>
+    internal const string InvalidAssetsFile = "SBM3001";
+
+    /// <summary>
+    ///     SBM3024: A detector is not known, or its name is not valid or is used twice.
+    /// </summary>
+    internal const string InvalidDetectorName = "SBM3024";
+
+    /// <summary>
+    ///     SBM3029: An SBOM that a dependency package carries is not valid or too large and was not merged.
+    /// </summary>
+    internal const string DependencySbomNotMerged = "SBM3029";
+
+    /// <summary>
+    ///     SBM3041: An input SBOM or its role is not valid, or the file could not be read.
+    /// </summary>
+    internal const string InvalidInputSbom = "SBM3041";
+
+    /// <summary>
+    ///     SBM3036: A packages.config file or the folder of its packages could not be used completely.
+    /// </summary>
+    internal const string PackagesConfigIncomplete = "SBM3036";
+
+    /// <summary>
     ///     The entries: code to severity and title.
     /// </summary>
     private static readonly SortedDictionary<string, (SbomSeverity Severity, string Title)> Entries =

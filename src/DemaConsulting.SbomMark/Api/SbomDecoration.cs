@@ -255,7 +255,7 @@ public sealed class SbomDecoration
         ArgumentNullException.ThrowIfNull(path);
         if (!File.Exists(path))
         {
-            throw DiagnosticCatalog.Exception("SBM4001", "the file was not found", path, null);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.DecorationFileUnreadable, "the file was not found", path, null);
         }
 
         return Parse(File.ReadAllText(path), path, variables);
@@ -315,7 +315,7 @@ public sealed class SbomDecoration
         }
         catch (Exception ex) when (ex is not SbomException)
         {
-            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, sourceName, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InternalError, ex.Message, sourceName, ex);
         }
     }
 }

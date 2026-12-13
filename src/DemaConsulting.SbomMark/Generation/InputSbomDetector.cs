@@ -91,7 +91,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         {
             if (input == null)
             {
-                state.Diagnostics.Add("SBM3041", "an input SBOM entry is null");
+                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, "an input SBOM entry is null");
                 continue;
             }
 
@@ -186,14 +186,14 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         var path = GenerationEngine.Clean(input.Path);
         if (path == null)
         {
-            state.Diagnostics.Add("SBM3041", "an input SBOM entry has no path");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, "an input SBOM entry has no path");
             return;
         }
 
         var name = System.IO.Path.GetFileName(path);
         if (ParseRole(input.Role, input.Scope, out var role, out var scope) is { } invalid)
         {
-            state.Diagnostics.Add("SBM3041", path + " (" + invalid + ")");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (" + invalid + ")");
             return;
         }
 
@@ -219,13 +219,13 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
             var identity = EmbeddedSbomMerger.IdentityOf(root);
             if (identity == subject.Key)
             {
-                state.Diagnostics.Add("SBM3041", path + " (its root " + rootLabel + " is the subject; use the role subject)");
+                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (its root " + rootLabel + " is the subject; use the role subject)");
                 return;
             }
 
             if (GenerationEngine.Clean(root.Name) == null && !PackageUrl.TryParse(root.Purl, out _))
             {
-                state.Diagnostics.Add("SBM3041", path + " (its root has no name)");
+                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (its root has no name)");
                 return;
             }
 
@@ -317,7 +317,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         {
             if (!File.Exists(path))
             {
-                state.Diagnostics.Add("SBM3041", path + " (the file does not exist)");
+                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (the file does not exist)");
                 return null;
             }
 
@@ -334,7 +334,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
 
             if (buffer.Length > MaxBytes)
             {
-                state.Diagnostics.Add("SBM3041", path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB)");
+                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB)");
                 return null;
             }
 
@@ -342,7 +342,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            state.Diagnostics.Add("SBM3041", path + " (" + FirstLine(ex.Message) + ")");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (" + FirstLine(ex.Message) + ")");
             return null;
         }
 
@@ -359,14 +359,14 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // The document is data that the caller supplied: whatever is wrong with it, the entry cannot be used
-            state.Diagnostics.Add("SBM3041", path + " (" + FirstLine(ex.Message) + ")");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (" + FirstLine(ex.Message) + ")");
             return null;
         }
 
         var roots = model.DescribedKeys.Where(model.Components.ContainsKey).Distinct(StringComparer.Ordinal).ToList();
         if (roots.Count != 1)
         {
-            state.Diagnostics.Add("SBM3041", path + " (" + (roots.Count == 0 ? "the SBOM describes no component" : "the SBOM describes several components") + ")");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (" + (roots.Count == 0 ? "the SBOM describes no component" : "the SBOM describes several components") + ")");
             return null;
         }
 

@@ -123,7 +123,7 @@ internal sealed class FixtureWorkspace : IDisposable
     /// <param name="environment">The environment variables to set; a null value removes the variable.</param>
     /// <param name="arguments">The arguments.</param>
     /// <returns>The exit code and the combined output.</returns>
-    public DotnetResult Dotnet(string workingDirectory, IDictionary<string, string?> environment, IReadOnlyList<string> arguments)
+    public static DotnetResult Dotnet(string workingDirectory, IDictionary<string, string?> environment, IReadOnlyList<string> arguments)
     {
         var startInfo = new ProcessStartInfo("dotnet")
         {

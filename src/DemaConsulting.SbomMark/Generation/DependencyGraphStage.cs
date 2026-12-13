@@ -57,9 +57,14 @@ internal sealed class DependencyGraphStage(
     HashSet<string> ownNames)
 {
     /// <summary>
+    ///     The start of the package URL of a NuGet package.
+    /// </summary>
+    private const string NuGetPurlPrefix = "pkg:nuget/";
+
+    /// <summary>
     ///     The components by node key.
     /// </summary>
-    private readonly Dictionary<string, Component> _components = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Component> _components = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The payload binaries that nothing attributed (SBM3016), in payload order; the caller reports them after the
@@ -76,7 +81,7 @@ internal sealed class DependencyGraphStage(
     /// <summary>
     ///     The relationships already added, to keep each edge once.
     /// </summary>
-    private readonly HashSet<string> _edges = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _edges = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The payload of the subject.
@@ -87,7 +92,7 @@ internal sealed class DependencyGraphStage(
     ///     The projects that are published in the same release, by id, each with the version that its entry names, or
     ///     null when the entry names none.
     /// </summary>
-    private Dictionary<string, string?> _published = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string?> _published = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     The subject component.
@@ -273,7 +278,7 @@ internal sealed class DependencyGraphStage(
     private Component CreatePackageComponent(DependencyNode node)
     {
         var nuspec = node.Metadata?.Nuspec;
-        var purlText = "pkg:nuget/" + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
+        var purlText = NuGetPurlPrefix + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
         // The feed is a qualifier only when it is a web address that is not nuget.org: a local folder, a file URI or a
         // UNC share would write a path of the build machine into a shipped SBOM, and credentials of a feed never belong
         // in it (decision D48)
@@ -368,7 +373,7 @@ internal sealed class DependencyGraphStage(
     /// <returns>The component.</returns>
     private static Component CreateUnresolvedComponent(DependencyNode node)
     {
-        var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(node.Id));
+        var purl = PackageUrl.Parse(NuGetPurlPrefix + Uri.EscapeDataString(node.Id));
         var component = new Component
         {
             Key = purl.Key,
@@ -417,7 +422,7 @@ internal sealed class DependencyGraphStage(
         }
         else
         {
-            var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(node.Id) +
+            var purl = PackageUrl.Parse(NuGetPurlPrefix + Uri.EscapeDataString(node.Id) +
                                         (version == null ? string.Empty : "@" + Uri.EscapeDataString(NuGetVersion.Normalize(version))));
             component.Key = purl.Key;
             component.Purl = purl.ToString();
@@ -542,7 +547,7 @@ internal sealed class DependencyGraphStage(
     /// <returns>The component, with unknown completeness and its version range.</returns>
     private Component CreateUnmatchedComponent(NuspecDependency dependency)
     {
-        var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(dependency.Id));
+        var purl = PackageUrl.Parse(NuGetPurlPrefix + Uri.EscapeDataString(dependency.Id));
         var component = new Component
         {
             Key = purl.Key,
@@ -664,7 +669,7 @@ internal sealed class DependencyGraphStage(
     /// </summary>
     /// <param name="node">The node.</param>
     /// <returns>The recorded children.</returns>
-    private IEnumerable<DependencyNode> ExpandChildren(DependencyNode node)
+    private List<DependencyNode> ExpandChildren(DependencyNode node)
     {
         var result = new List<DependencyNode>();
         var visited = new HashSet<string>(StringComparer.Ordinal) { node.Key };

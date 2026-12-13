@@ -90,12 +90,12 @@ internal sealed class Context : IDisposable
     /// <summary>
     ///     The values of the options of the command, by option name, in the order given.
     /// </summary>
-    private IReadOnlyDictionary<string, List<string>> _optionValues = new Dictionary<string, List<string>>();
+    private Dictionary<string, List<string>> _optionValues = [];
 
     /// <summary>
     ///     The options of the command that were given without a value.
     /// </summary>
-    private IReadOnlySet<string> _flags = new HashSet<string>();
+    private HashSet<string> _flags = [];
 
     /// <summary>
     ///     Private constructor - use Create factory method instead.
@@ -292,24 +292,26 @@ internal sealed class Context : IDisposable
         /// <summary>
         ///     The options that take a value in every command, or without a command.
         /// </summary>
-        private static readonly HashSet<string> GlobalValueOptions = new(StringComparer.Ordinal)
-        {
+        private static readonly HashSet<string> GlobalValueOptions =
+        [
+            with(StringComparer.Ordinal),
             "--log",
             "--results", "--result",
             "--depth"
-        };
+        ];
 
         /// <summary>
         ///     The options that take no value in every command, or without a command.
         /// </summary>
-        private static readonly HashSet<string> GlobalFlags = new(StringComparer.Ordinal)
-        {
+        private static readonly HashSet<string> GlobalFlags =
+        [
+            with(StringComparer.Ordinal),
             "-v", "--version",
             "-?", "-h", "--help",
             "--silent",
             "--validate",
             "--msbuild-diagnostics"
-        };
+        ];
 
         /// <summary>
         ///     The commands, each with the options that only it accepts: those that take a value, and those that
@@ -420,12 +422,12 @@ internal sealed class Context : IDisposable
         /// <summary>
         ///     Gets the values of the options of the command, by option name.
         /// </summary>
-        public Dictionary<string, List<string>> OptionValues { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<string>> OptionValues { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Gets the options of the command that were given without a value.
         /// </summary>
-        public HashSet<string> Flags { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> Flags { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Parses command-line arguments

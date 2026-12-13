@@ -76,7 +76,7 @@ internal static class DetectorSelection
         {
             if (plugin == null)
             {
-                diagnostics.Add("SBM3024", "a detector plugin is null");
+                diagnostics.Add(DiagnosticCatalog.InvalidDetectorName, "a detector plugin is null");
                 continue;
             }
 
@@ -94,11 +94,11 @@ internal static class DetectorSelection
 
             if (!IsValidName(name))
             {
-                diagnostics.Add("SBM3024", "the detector name '" + name + "' is not valid");
+                diagnostics.Add(DiagnosticCatalog.InvalidDetectorName, "the detector name '" + name + "' is not valid");
             }
             else if (!known.Add(name))
             {
-                diagnostics.Add("SBM3024", "the detector name '" + name + "' is used twice or belongs to a standard detector");
+                diagnostics.Add(DiagnosticCatalog.InvalidDetectorName, "the detector name '" + name + "' is used twice or belongs to a standard detector");
             }
             else
             {
@@ -142,7 +142,7 @@ internal static class DetectorSelection
 
         foreach (var name in requested.Where(r => !known.Contains(r)))
         {
-            diagnostics.Add("SBM3024", "the detector '" + name + "' is not known; the standard detectors are " + string.Join(", ", StandardNames));
+            diagnostics.Add(DiagnosticCatalog.InvalidDetectorName, "the detector '" + name + "' is not known; the standard detectors are " + string.Join(", ", StandardNames));
         }
 
         var selected = new HashSet<string>(requested, StringComparer.OrdinalIgnoreCase);

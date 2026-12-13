@@ -160,17 +160,17 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
         /// <summary>
         ///     The nodes by package id (listed first, then walked), without regard to case.
         /// </summary>
-        private readonly Dictionary<string, DependencyNode> _byId = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, DependencyNode> _byId = [with(StringComparer.OrdinalIgnoreCase)];
 
         /// <summary>
         ///     The folder of the packages and the framework that each node that the detector read belongs to, by node key.
         /// </summary>
-        private readonly Dictionary<string, (string? Folder, List<string?> Frameworks)> _origin = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (string? Folder, List<string?> Frameworks)> _origin = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The keys of the nodes that were put in the queue, so that each is read once.
         /// </summary>
-        private readonly HashSet<string> _queued = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _queued = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The nodes that the detector created and whose dependencies are still to be read, in order.
@@ -180,17 +180,17 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
         /// <summary>
         ///     The names of the folders inside a folder of packages, by folder.
         /// </summary>
-        private readonly Dictionary<string, IReadOnlyList<string>> _folderNames = new(PackageFolderTrust.PathComparer);
+        private readonly Dictionary<string, IReadOnlyList<string>> _folderNames = [with(PackageFolderTrust.PathComparer)];
 
         /// <summary>
         ///     The keys of the nodes that this run created.
         /// </summary>
-        private readonly HashSet<string> _created = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _created = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The keys of the nodes that an entry of a file has been seen for.
         /// </summary>
-        private readonly HashSet<string> _listed = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _listed = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Reads one file and records its entries as nodes.
@@ -210,7 +210,7 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
             var folder = PackagesFolderLocator.Locate(path, state.Options.PackagesDirectory, state.Diagnostics);
             if (folder == null && file.Entries.Count > 0 && GenerationEngine.Clean(state.Options.PackagesDirectory) == null)
             {
-                state.Diagnostics.Add("SBM3036", path + " (no folder of packages was found; name it with the packages directory option)");
+                state.Diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (no folder of packages was found; name it with the packages directory option)");
             }
 
             // Direct: the entries that a person installed, else every entry of the file (decision D35)
@@ -245,14 +245,13 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
         {
             var version = NuGetVersion.Normalize(entry.Version);
             var key = NodeKey(entry.Id, version);
-            if (!state.Nodes.ContainsKey(key))
+            if (!state.Nodes.TryGetValue(key, out var existing))
             {
                 var node = Create(entry.Id, entry.Version, version, folder == null ? null : FindFolder(folder, entry.Id, entry.Version, version), listed: true);
                 state.Nodes[key] = node;
                 _created.Add(key);
+                existing = node;
             }
-
-            var existing = state.Nodes[key];
 
             // The dependencies of the package are read whichever detector made the node, and for every framework that
             // an entry lists it for
@@ -582,7 +581,7 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
                 .ToList();
             if (truncated)
             {
-                state.Diagnostics.Add("SBM3036", id + " (the list of the files of the package was cut off at " + maxFiles + " files or " + MaxDepth + " folder levels)");
+                state.Diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, id + " (the list of the files of the package was cut off at " + maxFiles + " files or " + MaxDepth + " folder levels)");
             }
 
             files.Sort(StringComparer.Ordinal);

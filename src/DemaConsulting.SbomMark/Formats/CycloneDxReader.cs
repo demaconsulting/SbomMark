@@ -193,7 +193,7 @@ internal static class CycloneDxReader
         model.CountUnmapped("formulation", bom.Formulation?.Count ?? 0);
         model.CountUnmapped("declarations", Present(bom.Declarations));
         model.CountUnmapped("definitions", Present(bom.Definitions));
-        model.CountUnmapped("signature", Present(bom.Signature));
+        model.CountUnmapped(FormatText.Signature, Present(bom.Signature));
         model.CountUnmapped("document external references", bom.ExternalReferences?.Count ?? 0);
         model.CountUnmapped("document properties", bom.Properties?.Count ?? 0);
         model.CountUnmapped("citations", bom.Citations?.Count ?? 0);
@@ -317,7 +317,7 @@ internal static class CycloneDxReader
         KeepJson(model, bag, "annotations", bom.Annotations is { Count: > 0 } ? ArrayOf(bom.Annotations) : null, false);
         KeepJson(model, bag, "declarations", bom.Declarations is { } declarations ? BagJson.Compact(declarations) : null, false);
         KeepJson(model, bag, "definitions", bom.Definitions is { } definitions ? BagJson.Compact(definitions) : null, is17, "patents");
-        KeepJson(model, bag, "signature", bom.Signature is { } signature ? BagJson.Compact(signature) : null, false);
+        KeepJson(model, bag, FormatText.Signature, bom.Signature is { } signature ? BagJson.Compact(signature) : null, false);
 
         // CycloneDX 1.7 adds data to the formulation, and citations exist only there: both are reported, not kept
         if (is17)
@@ -525,17 +525,17 @@ internal static class CycloneDxReader
         /// <summary>
         ///     The containers that each component names in its <c>sbommark:containedBy</c> properties.
         /// </summary>
-        private readonly Dictionary<string, HashSet<string>> _containedByHints = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, HashSet<string>> _containedByHints = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The dependency scope of each component, from its CycloneDX scope and scope property.
         /// </summary>
-        private readonly Dictionary<string, DependencyScope> _scopes = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, DependencyScope> _scopes = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The keys listed in assembly compositions.
         /// </summary>
-        private readonly HashSet<string> _assemblies = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _assemblies = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="ReadContext"/> class.
@@ -789,7 +789,7 @@ internal static class CycloneDxReader
                     case PropertyNames.ContainedBy:
                         if (!_containedByHints.TryGetValue(component.Key, out var hints))
                         {
-                            hints = new HashSet<string>(StringComparer.Ordinal);
+                            hints = [with(StringComparer.Ordinal)];
                             _containedByHints[component.Key] = hints;
                         }
 
@@ -1044,7 +1044,7 @@ internal static class CycloneDxReader
             KeepJson(_model, bag, "releaseNotes", source.ReleaseNotes is { } notes ? BagJson.Compact(notes) : null, false);
             KeepJson(_model, bag, "modelCard", source.ModelCard is { } card ? BagJson.Compact(card) : null, false);
             KeepJson(_model, bag, "swid", source.Swid is { } swid ? BagJson.Compact(swid) : null, false);
-            KeepJson(_model, bag, "signature", source.Signature is { } signature ? BagJson.Compact(signature) : null, false);
+            KeepJson(_model, bag, FormatText.Signature, source.Signature is { } signature ? BagJson.Compact(signature) : null, false);
             KeepJson(_model, bag, "data", source.Data is { Count: > 0 } data ? ArrayOf(data) : null, false);
             if (!string.IsNullOrEmpty(source.Publisher))
             {
@@ -1094,7 +1094,7 @@ internal static class CycloneDxReader
             _model.CountUnmapped("crypto properties", Present(source.CryptoProperties));
             _model.CountUnmapped("component data", source.Data?.Count ?? 0);
             _model.CountUnmapped("swid tags", Present(source.Swid));
-            _model.CountUnmapped("signature", Present(source.Signature));
+            _model.CountUnmapped(FormatText.Signature, Present(source.Signature));
             _model.CountUnmapped("publisher", string.IsNullOrEmpty(source.Publisher) ? 0 : 1);
         }
 

@@ -292,7 +292,7 @@ public sealed class SbomDocument
         }
         catch (Exception ex) when (ex is not SbomException)
         {
-            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, null, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InternalError, ex.Message, null, ex);
         }
 
         JsonOutput.Write(json, stream);
@@ -425,7 +425,7 @@ public sealed class SbomDocument
         }
         catch (Exception ex) when (ex is not SbomException)
         {
-            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, decoration.SourceName, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InternalError, ex.Message, decoration.SourceName, ex);
         }
     }
 
@@ -483,7 +483,7 @@ public sealed class SbomDocument
         }
         catch (Exception ex) when (ex is not SbomException)
         {
-            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, null, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InternalError, ex.Message, null, ex);
         }
     }
 
@@ -537,7 +537,7 @@ public sealed class SbomDocument
         }
         catch (Exception ex) when (ex is not SbomException)
         {
-            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, location, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InternalError, ex.Message, location, ex);
         }
     }
 

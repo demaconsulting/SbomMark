@@ -132,6 +132,16 @@ internal static class FormatText
     public const string Cdx17Data = "CycloneDX 1.7 only data";
 
     /// <summary>
+    ///     The unmapped-data category (and the name of the kept member) of the signature of a CycloneDX document.
+    /// </summary>
+    public const string Signature = "signature";
+
+    /// <summary>
+    ///     The unmapped-data category (and the name of the kept member) of the annotations of an SPDX document or element.
+    /// </summary>
+    public const string Annotations = "annotations";
+
+    /// <summary>
     ///     Gets the text of a license provenance (decision D23).
     /// </summary>
     /// <param name="provenance">The provenance.</param>
@@ -378,12 +388,12 @@ internal sealed class KeyAllocator(DiagnosticList diagnostics, string separator)
     /// <summary>
     ///     The keys handed out so far.
     /// </summary>
-    private readonly HashSet<string> _used = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _used = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The key of the first element of each source reference.
     /// </summary>
-    private readonly Dictionary<string, string> _byReference = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _byReference = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Allocates the key of an element.
@@ -698,7 +708,7 @@ internal static class BagJson
     {
         foreach (var member in members)
         {
-            extensions ??= new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            extensions ??= [with(StringComparer.Ordinal)];
             extensions[member.Key] = Element(member.Value);
         }
 

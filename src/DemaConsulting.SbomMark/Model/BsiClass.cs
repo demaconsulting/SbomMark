@@ -60,7 +60,7 @@ internal sealed class DistributionRef
     /// <summary>
     ///     Gets the hashes of the deployable form.
     /// </summary>
-    public ContentHashes Hashes { get; } = new();
+    public ContentHashes Hashes { get; } = [];
 }
 
 /// <summary>

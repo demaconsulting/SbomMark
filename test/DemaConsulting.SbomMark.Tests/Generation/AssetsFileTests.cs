@@ -106,8 +106,7 @@ public class AssetsFileTests
         Assert.True(NuGetVersion.TryParse("1.0.0-Beta.01+abc", out var left));
         Assert.True(NuGetVersion.TryParse("1.0.0.0-beta.1", out var right));
         Assert.True(NuGetVersion.TryParse("1.0.0-beta.2", out var other));
-        IComparable<NuGetVersion> comparable = left;
-        Assert.Equal(0, comparable.CompareTo(right));
+        Assert.Equal(0, CompareThroughInterface(left, right));
         Assert.True(left.Equals(right));
         Assert.True(left.Equals((object)right));
         Assert.Equal(left.GetHashCode(), right.GetHashCode());
@@ -115,7 +114,7 @@ public class AssetsFileTests
         Assert.False(left.Equals(null));
         object unrelated = "1.0.0-beta.1";
         Assert.False(left.Equals(unrelated));
-        Assert.True(comparable.CompareTo(other) < 0);
+        Assert.True(CompareThroughInterface(left, other) < 0);
         Assert.True(left == right);
         Assert.True(left != other);
         Assert.True(left < other);
@@ -123,10 +122,21 @@ public class AssetsFileTests
         Assert.True(other > left);
         Assert.True(right >= left);
         Assert.False(left >= other);
-        Assert.False(left == null);
+        var equalsNull = left == null;
+        Assert.False(equalsNull);
         Assert.True(null < left);
-        Assert.True(null == (NuGetVersion?)null);
+        var nullsEqual = null == (NuGetVersion?)null;
+        Assert.True(nullsEqual);
     }
+
+    /// <summary>
+    ///     Compares two versions through the <see cref="IComparable{T}"/> interface.
+    /// </summary>
+    /// <param name="left">The version that is compared.</param>
+    /// <param name="right">The version that it is compared with.</param>
+    /// <returns>The result of <c>CompareTo</c>.</returns>
+    private static int CompareThroughInterface<T>(T left, T right)
+        where T : IComparable<T> => left.CompareTo(right);
 
     /// <summary>
     ///     Proves that the assets file reader reads libraries, targets, direct dependencies and package folders, and
@@ -148,7 +158,7 @@ public class AssetsFileTests
         Assert.True(diagnostics.IsEmpty);
         Assert.Equal(3, file.Version);
         Assert.Equal("DemaConsulting.Fixture.Tool", file.ProjectName);
-        Assert.Equal(new[] { "Microsoft.SourceLink.GitHub", "Polyfill", "SonarAnalyzer.CSharp" }, file.DirectPackages("net10.0").OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Equal(["Microsoft.SourceLink.GitHub", "Polyfill", "SonarAnalyzer.CSharp"], file.DirectPackages("net10.0").OrderBy(x => x, StringComparer.Ordinal));
         Assert.Equal(["Fixture.Core"], file.DirectProjects("net10.0"));
         var target = file.FindTarget("net10.0", null);
         Assert.NotNull(target);

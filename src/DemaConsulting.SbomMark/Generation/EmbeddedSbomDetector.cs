@@ -216,7 +216,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
         if (truncated)
         {
             state.Diagnostics.Add(
-                "SBM3029",
+                DiagnosticCatalog.DependencySbomNotMerged,
                 node.Id + " " + node.Version + " _manifest (the search for SBOM files was cut off at " +
                 MaxDiscoveredFiles.ToString(CultureInfo.InvariantCulture) + " files, " +
                 MaxDiscoveryDepth.ToString(CultureInfo.InvariantCulture) + " folder levels or " +
@@ -269,7 +269,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
         var label = node.Id + " " + node.Version + " " + location.Path;
         if (content == null)
         {
-            state.Diagnostics.Add("SBM3029", label + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB)");
+            state.Diagnostics.Add(DiagnosticCatalog.DependencySbomNotMerged, label + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB)");
             return null;
         }
 
@@ -286,14 +286,14 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // The document is data of a package: whatever is wrong with it, the run falls back to the other evidence
-            state.Diagnostics.Add("SBM3029", label + " (" + FirstLine(ex.Message) + ")");
+            state.Diagnostics.Add(DiagnosticCatalog.DependencySbomNotMerged, label + " (" + FirstLine(ex.Message) + ")");
             return null;
         }
 
         if (detected.Format.Family != location.Family || (location.Version != null && detected.Format.Version != location.Version))
         {
             state.Diagnostics.Add(
-                "SBM3029",
+                DiagnosticCatalog.DependencySbomNotMerged,
                 label + " (the document is " + detected.Format.Family + " " + detected.Format.Version + ", not " + location.Family + " " + (location.Version ?? "of this extension") + ")");
             return null;
         }

@@ -161,7 +161,7 @@ internal static class CheckCommand
         int depth)
     {
         var text = new StringBuilder();
-        text.Append(new string('#', depth)).Append(" SBOM check report\n\n");
+        text.Append('#', depth).Append(" SBOM check report\n\n");
         text.Append("- Input: ").Append(MarkdownText.CodeSpan(Path.GetFileName(input))).Append('\n');
         text.Append("- Profiles: ").Append(profiles.Count == 0 ? "none" : string.Join(", ", profiles.Select(p => MarkdownText.CodeSpan(p)))).Append('\n');
         text.Append("- License policy: ").Append(policy == null ? "none" : MarkdownText.CodeSpan(Path.GetFileName(policy))).Append("\n\n");

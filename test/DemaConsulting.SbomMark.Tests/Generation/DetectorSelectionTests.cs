@@ -193,7 +193,7 @@ public class DetectorSelectionTests
         // Assert: only the embedded SBOM detector, which merges after the dependencies are classified
         var detector = Assert.Single(selected);
         Assert.Equal("embedded-sbom", detector.Name);
-        Assert.IsAssignableFrom<IPostClassificationDetector>(detector);
+        Assert.IsType<IPostClassificationDetector>(detector, exactMatch: false);
         Assert.Empty(diagnostics.ToList());
     }
 

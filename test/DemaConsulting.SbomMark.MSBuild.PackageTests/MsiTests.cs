@@ -319,7 +319,7 @@ public class MsiTests
     /// <param name="arguments">More arguments, for example <c>-p:Name=Value</c>.</param>
     /// <returns>The result of <c>dotnet build</c>.</returns>
     private static DotnetResult Build(FixtureWorkspace workspace, params string[] arguments) =>
-        workspace.Dotnet(
+        FixtureWorkspace.Dotnet(
             workspace.Root,
             new Dictionary<string, string?>(),
             ["build", "Sample.wixproj", "--configuration", "Release", .. arguments]);

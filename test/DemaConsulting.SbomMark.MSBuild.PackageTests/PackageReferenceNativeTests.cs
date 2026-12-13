@@ -155,7 +155,7 @@ public class PackageReferenceNativeTests
     /// <param name="arguments">More arguments, for example <c>-p:Name=Value</c>.</param>
     /// <returns>The result of the build.</returns>
     private static DotnetResult Build(FixtureWorkspace workspace, params string[] arguments) =>
-        workspace.Dotnet(
+        FixtureWorkspace.Dotnet(
             workspace.Root,
             new Dictionary<string, string?>(),
             ["msbuild", "Native.vcxproj", "-t:Build", "-nodeReuse:false", "-p:NuGetPackageFolders=" + PackageFolder(workspace), .. arguments]);

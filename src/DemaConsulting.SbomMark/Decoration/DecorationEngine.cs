@@ -278,7 +278,7 @@ internal static class DecorationEngine
                      .Distinct(StringComparer.Ordinal))
         {
             errors.Add(DiagnosticCatalog.Create(
-                "SBM4009",
+                DiagnosticCatalog.InvalidDecorationValue,
                 $"an override uses the license {missing}, whose text neither the document nor a decoration component supplies",
                 sourceName));
         }

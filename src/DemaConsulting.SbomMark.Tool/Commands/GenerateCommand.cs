@@ -38,6 +38,11 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 internal static class GenerateCommand
 {
     /// <summary>
+    ///     The flags that apply only when the package is given with <c>--nupkg</c>.
+    /// </summary>
+    private static readonly string[] PackageOnlyFlags = ["--embed", "--embed-notices"];
+
+    /// <summary>
     ///     The name of the command as the user types it.
     /// </summary>
     internal const string Name = "generate";
@@ -229,7 +234,7 @@ internal static class GenerateCommand
             return;
         }
 
-        var packageFlag = new[] { "--embed", "--embed-notices" }.FirstOrDefault(context.HasFlag);
+        var packageFlag = PackageOnlyFlags.FirstOrDefault(context.HasFlag);
         if (packageFlag != null)
         {
             throw new ArgumentException($"{packageFlag} applies only with --nupkg");

@@ -124,7 +124,7 @@ internal sealed class DetectionState(
     /// <summary>
     ///     Gets the names of the detectors that ran so far, in any order.
     /// </summary>
-    public HashSet<string> Ran { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> Ran { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets or sets whether the <c>packages-config</c> detector read every file that was named, without a skipped

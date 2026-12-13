@@ -86,29 +86,29 @@ internal sealed class DependencyNode
     /// <summary>
     ///     Gets the assembly file names of a project reference.
     /// </summary>
-    public SortedSet<string> AssemblyNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public SortedSet<string> AssemblyNames { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     Gets the other names that identify a bundled project besides <see cref="Id"/>: its project file name and its
     ///     assembly name, which differ from the package id that the restore data records as the project name. A
     ///     published-project setting can name the project by any of them.
     /// </summary>
-    public SortedSet<string> Aliases { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public SortedSet<string> Aliases { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     Gets the target frameworks of the bindings that use the node.
     /// </summary>
-    public SortedSet<string> Frameworks { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public SortedSet<string> Frameworks { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     Gets the names of the detectors that found the node.
     /// </summary>
-    public SortedSet<string> Detectors { get; } = new(StringComparer.Ordinal);
+    public SortedSet<string> Detectors { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets the keys of the nodes that this node depends on.
     /// </summary>
-    public SortedSet<string> Children { get; } = new(StringComparer.Ordinal);
+    public SortedSet<string> Children { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets or sets whether the packaged project references the node directly.
@@ -534,7 +534,7 @@ internal static class DependencyClassifier
                     var folder = FolderOf(entry.Path);
                     if (!folderOwners.TryGetValue(folder, out var set))
                     {
-                        folderOwners[folder] = set = new HashSet<string>(StringComparer.Ordinal);
+                        folderOwners[folder] = set = [with(StringComparer.Ordinal)];
                     }
 
                     set.Add(chosen.Node.Key);

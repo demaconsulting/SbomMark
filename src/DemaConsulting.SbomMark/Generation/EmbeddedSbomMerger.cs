@@ -394,7 +394,7 @@ internal static class EmbeddedSbomMerger
             }
         }
 
-        foreach (var (algorithm, value) in copyHashes ? source.Hashes : new ContentHashes())
+        foreach (var (algorithm, value) in copyHashes ? source.Hashes : [])
         {
             if (existing.Hashes[algorithm] is not { } kept)
             {
