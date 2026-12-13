@@ -125,8 +125,10 @@ public class AssetsFileTests
         var equalsNull = left == null;
         Assert.False(equalsNull);
         Assert.True(null < left);
-        var nullsEqual = null == (NuGetVersion?)null;
-        Assert.True(nullsEqual);
+        NuGetVersion? absent = null;
+        NuGetVersion? alsoAbsent = null;
+        var absentEqual = absent == alsoAbsent;
+        Assert.True(absentEqual);
     }
 
     /// <summary>
