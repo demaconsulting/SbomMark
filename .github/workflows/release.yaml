@@ -109,13 +109,11 @@ jobs:
       - name: Publish to NuGet.org
         run: |-
           set -e
-          dotnet nuget push artifacts/*.nupkg \
-            --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
-            --source https://api.nuget.org/v3/index.json \
-            --skip-duplicate
-          # The symbol packages of all three packages are pushed to the symbol server of nuget.org as well
+          # The symbol packages of all three packages must be present: dotnet nuget push of a .nupkg pushes the .snupkg
+          # next to it to the symbol server of nuget.org as well, so no explicit push of the .snupkg files follows (it
+          # would only get a 409 Conflict for each of them)
           test "$(ls artifacts/*.snupkg | wc -l)" -eq 3
-          dotnet nuget push artifacts/*.snupkg \
+          dotnet nuget push artifacts/*.nupkg \
             --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate

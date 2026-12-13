@@ -94,9 +94,15 @@ is unattributed. This scenario is tested by the test of the same name.
 
 **PayloadOwnership_BundledToolNamedByPackageId_OwnsItsAssembliesUnderItsFileName**: The restore data names the bundled
 tool by its package id while the project file and the assemblies carry a shorter name, and the payload has the layout of
-a published tool (`tools/net10.0/any`: assembly, apphost, manifest, runtime configuration, documentation). The tool owns
-all of them, is a first-party component with the generic purl, the release version and the SHA-512 of its assembly, and
-nothing is unattributed (decision D51). This scenario is tested by the test of the same name.
+a published tool (`tools/net10.0/any`: assembly, apphost, manifest, runtime configuration, documentation, symbols). The
+tool owns all of them, and a bundled library owns its assembly, documentation and symbols, so no symbol file belongs to
+the subject; it is a first-party component with the generic purl, the release version and the SHA-512 of its assembly,
+and nothing is unattributed (decisions D51 and D53). This scenario is tested by the test of the same name.
+
+**PayloadOwnership_IdenticalCopiesInFrameworkFolders_AllFilesHaveTheSameHashSet**: The assemblies of a tool and of its
+bundled library ship in the folders of two target frameworks; every file entry of the model has the SHA-1, SHA-256 and
+SHA-512 of its bytes, so no copy is described more weakly than another (decision D53). This scenario is tested by the
+test of the same name.
 
 **PayloadOwnership_BundledToolWithCustomAssemblyName_IsFoundInItsProjectFile**: The project file next to the `obj`
 folder of the bound assets file sets another `AssemblyName`; the tool owns the files of that name. This scenario is

@@ -317,14 +317,15 @@ packages of one release agree with each other.
     repository of the subject, the release (subject) version, **no NuGet purl** but the generic purl
     `pkg:generic/{name}@{version}` (its key), so that it is uniquely identified, and the hashes of its assembly when it
     owns exactly one `.dll` [D51].
-- **Bundled project without a reference in the restore graph** [D47]: a package that ships the output of another
-  project (a tool under `tools/`) whose project reference only orders the build has no restore graph for it. An assets
-  file bound with `SbomAssetsBinding.Bundled` is the restore data of that project: the project is added as a project
-  node (its name and the restore version of the file) that the subject contains, with the assemblies `name.dll`,
-  `name.exe` and `name` and the files that sit next to the assemblies it owns (`.deps.json`, `.runtimeconfig.json`,
-  `.xml`), and the packages and projects that it references directly hang beneath it, not beneath the subject. The
-  rest of the file is read like any restore graph, so each package of it owns the shipped files that match its own
-  files by hash. The file does not add the project name to the subject's own assembly names.
+- **Bundled project without a reference in the restore graph** [D47]: a package that ships the output of another project
+  (a tool under `tools/`) whose project reference only orders the build has no restore graph for it. An assets file
+  bound with `SbomAssetsBinding.Bundled` is the restore data of that project: the project is added as a project node
+  (its name and the restore version of the file) that the subject contains, with the assemblies `name.dll`, `name.exe`
+  and `name` and the files that sit next to the assemblies it owns (`.deps.json`, `.runtimeconfig.json`,
+  `.runtimeconfig.dev.json`, `.xml`, `.pdb`, `.dll.config`, `.exe.config`), and the packages and projects that it
+  references directly hang beneath it, not beneath the subject. The rest of the file is read like any restore graph, so
+  each package of it owns the shipped files that match its own files by hash. The file does not add the project name to
+  the subject's own assembly names.
 - **Root documents** [D47]: a payload file without a folder that is not a binary (icon, readme, notices) is the
   subject's own and is never attributed to a dependency by hash.
 - **Unlisted project**: a project reference whose assembly is not in the payload is not listed as a component; its

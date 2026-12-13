@@ -119,4 +119,23 @@ internal sealed class HelpCommand
     ///     continue with its own option parser.
     /// </returns>
     public bool TryRun(string[] args, out int exitCode) => _cli.TryRun(args, out exitCode);
+
+    /// <summary>
+    ///     Renders the help card of a topic as text, so that the caller writes it through its own output (the
+    ///     silent flag and the log file of the context apply to it).
+    /// </summary>
+    /// <param name="topic">The topic name, which is the name of a command for the card of that command.</param>
+    /// <returns>The text of the card, or <see langword="null"/> when the topic is unknown.</returns>
+    /// <remarks>
+    ///     <c>sbommark check --help</c> uses this to print the card of <c>check</c>, the same text as
+    ///     <c>sbommark help check</c>, so that the two never differ. Every call builds its own helper because the
+    ///     writers of a helper are fixed when it is created.
+    /// </remarks>
+    internal static string? RenderTopic(string topic)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var exitCode = Create(output, error).TryRun(["help", topic], out var code) ? code : 1;
+        return exitCode == 0 ? output.ToString().TrimEnd() : null;
+    }
 }

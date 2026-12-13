@@ -232,6 +232,13 @@ internal static class Program
     /// <param name="context">The context for output.</param>
     private static void PrintHelp(Context context)
     {
+        // A command with its own help card prints that card; the usage of the whole tool would hide its options
+        if (context.Command != null && HelpCommand.RenderTopic(context.Command) is { } card)
+        {
+            context.WriteLine(card);
+            return;
+        }
+
         context.WriteLine($"Usage: {HelpCommand.ToolName} [options]");
         context.WriteLine($"       {HelpCommand.ToolName} generate --nupkg <file> [--assets <file>[;tfm=<tfm>]] [options]");
         context.WriteLine($"       {HelpCommand.ToolName} generate --folder <dir> --subject-name <name> --subject-version <version> [options]");

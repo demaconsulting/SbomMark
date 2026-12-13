@@ -309,7 +309,7 @@ The following command-line options are supported:
 | Option | Description |
 | ------------------------------------- | ------------------------------------------------------------ |
 | `-v`, `--version` | Display version information |
-| `-?`, `-h`, `--help` | Display help message |
+| `-?`, `-h`, `--help` | Display help message; after a command (`sbommark check --help`) the help of that command |
 | `--silent` | Suppress console output |
 | `--validate` | Run self-validation |
 | `--results <file>`, `--result <file>` | Write validation results to file (TRX or JUnit format) |
@@ -1250,6 +1250,43 @@ decoration file may also carry `files`, the payload patterns that move to the co
 files that a merged component ships (for example the assemblies of a wrapper that arrived from an input SBOM) belong to
 it and not to the subject.
 
+**Pitfalls of a migration.** Four things that cost time in repositories that migrated early:
+
+- **A comment in a project file cannot contain two hyphens.** XML forbids `--` inside a comment, so the comment
+  `<!-- verify with: sbommark check --profile ntia-2021 -->` makes MSBuild reject the whole project (`MSB4025`), not
+  only the comment. Write the option without its dashes, or keep the command line in the pipeline file or the
+  README, and when you comment out an element that holds `--`, delete it instead.
+- **The old property blocks can be deleted.** A block of `SBOMPackageName`, `SBOMPackageVersion`,
+  `SBOMPackageSupplier`, `SbomGeneration*` and `GenerateSBOM` properties (in a project file, a `Directory.Build.props`
+  or a template) has no replacement beyond the ones that step 2 names: delete the block as a whole. Keep only
+  `GenerateSBOM` set to `false` where a project must not get SBOMs.
+- **Two packages whose ids are prefixes of each other need exact names.** A repository that packs
+  `DemaConsulting.TextLint` and `DemaConsulting.TextLint.Tool` has the files `DemaConsulting.TextLint.1.2.3.nupkg` and
+  `DemaConsulting.TextLint.Tool.1.2.3.nupkg`, so the pattern `artifacts/DemaConsulting.TextLint.*.nupkg` selects both,
+  and a `verify`, a `check` or a FileAssert rule written for one fails or passes for the wrong package. Iterate over the
+  packages and let each one be checked as itself, or use the exact file name; where only a glob is possible, let a
+  digit follow the id, which only the version starts with:
+
+  ```bash
+  # Every package of the build, each checked as itself
+  for package in artifacts/*.nupkg; do
+    sbommark verify "$package"
+    sbommark check "$package" --profile bsi-tr-03183-2
+  done
+
+  # One package by its exact name, or by a glob that the other id cannot match
+  sbommark verify "artifacts/DemaConsulting.TextLint.$VERSION.nupkg"
+  ls artifacts/DemaConsulting.TextLint.[0-9]*.nupkg
+  ```
+
+  The pattern `artifacts/*.nupkg` does not select the `.snupkg` symbol packages, which carry no SBOMs.
+- **A product that is its own checker evidences itself with the new build.** When FileAssert is the product of the
+  repository, the FileAssert of the tool manifest (`.config/dotnet-tools.json`) is the previous release, and the
+  assertions about the freshly packed package must run with the one that was just built. Install the new tool from the
+  build output, for example `dotnet tool install DemaConsulting.FileAssert --version $VERSION --add-source artifacts
+  --tool-path .tools`, and run `.tools/fileassert` for the package that carries the SBOMs of SbomMark, so that the
+  evidence describes the artifact that is released and not its predecessor.
+
 **Warnings of the first pack.** The default conformance profile (`SbomMarkConformance`, `bsi-tr-03183-2`) prints a
 handful of warnings on the first pack of a project that used to build silently. They are findings about the SBOM, not
 about the migration, and none of them fails the pack. The expected ones, in the order that the log prints them:
@@ -1271,11 +1308,13 @@ about the migration, and none of them fails the pack. The expected ones, in the 
 - `SBM7214`: a component declares no license expression, often `NETStandard.Library` or `Microsoft.NETCore.Platforms` of
   a netstandard2.0 project. A decoration override with `license`, or nothing.
 
-The pack log and `check` can differ in the count of `SBM7213`. The pack evaluates the SBOM that it has just generated
-and trusts the provenance of its first-party components (`built-from-source`), which have no distribution of their own,
-so it leaves them out; `check` reads an SBOM from a file or a package, where a property cannot be trusted, and counts
-a first-party component that has a SHA-512 (a bundled internal project) as a component without a distribution URI. Both
-are correct for what they read; gate on `check` for a release, and treat the first-party entries as expected.
+The pack log and `check` can differ in the count of `SBM7213`, by design (decision D51). The pack evaluates the SBOM
+that it has just generated and trusts the provenance of its first-party components (`built-from-source`), which have no
+distribution of their own, so it leaves them out; `check` reads an SBOM from a file or a package, where a property
+cannot be trusted (any document can carry the property), and counts a first-party component that has a SHA-512 (a
+bundled internal project) as a component without a distribution URI. The two inputs differ, so the counts differ; both
+are correct for what they read. The difference is exactly the first-party components that the SBOM lists with a hash:
+gate on `check` for a release, and treat those entries as expected.
 
 `SBM3004` (a license of a shipped component that could not be resolved) is a generation warning, not a conformance
 finding; the same finding for a build-only or development component is the information `SBM3045`. A package
@@ -1318,7 +1357,8 @@ compiler warnings: the problems with the SBOM itself, such as an unresolved lice
 property that has no effect (`SBM5011`). It does **not** promote the conformance findings (`SBM7xxx`), so a repository
 that sets `TreatWarningsAsErrors` for its compiler, as the fleet repositories do, keeps packing with the default
 profile. A conformance finding is gated by the profile that you choose (`SbomMarkConformance`) and, in the pipeline, by
-`sbommark check --fail-on` (by default only findings of the severity error fail). `WarningsAsErrors` for single codes
+`sbommark check --fail-on` (by default any finding fails; `--fail-on error` fails only on findings of the severity
+error). `WarningsAsErrors` for single codes
 and `-warnaserror:SBM7207` on the command line still promote a conformance finding that you decide to gate;
 `WarningsNotAsErrors` and `NoWarn` name the codes that stay warnings or are not reported, in any letter case. If a
 generation warning is a known gap in a build that you cannot fix, list its code in `WarningsNotAsErrors`: the warning

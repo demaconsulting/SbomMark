@@ -223,6 +223,36 @@ public class LicenseResolverTests
     }
 
     /// <summary>
+    ///     Proves that the same package, reached by the graph more than once (the versions that several target frameworks
+    ///     restore, or an entry that is repeated), is one finding and not two: the count of the message is the number of
+    ///     distinct packages.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ReportUnresolved_SamePackageTwice_IsReportedOnce()
+    {
+        // Arrange: two components of one package id (two versions) and the same component recorded twice
+        var model = new SbomModel();
+        model.Components["pkg:open@1"] = new Component { Key = "pkg:open@1", Name = "Open.Lib" };
+        model.Components["pkg:open@2"] = new Component { Key = "pkg:open@2", Name = "open.lib" };
+        model.Components["pkg:other"] = new Component { Key = "pkg:other", Name = "Other.Lib" };
+        UnresolvedLicense[] unresolved =
+        [
+            new("pkg:open@1", "Open.Lib"),
+            new("pkg:open@2", "open.lib"),
+            new("pkg:open@1", "Open.Lib"),
+            new("pkg:other", "Other.Lib"),
+        ];
+
+        // Act
+        var diagnostic = Assert.Single(LicenseResolver.ReportUnresolved(model, unresolved));
+
+        // Assert
+        Assert.Equal("SBM3004", diagnostic.Code);
+        Assert.Contains("2 occurrence", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("Open.Lib, Other.Lib", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the license reference id depends on the text: another text gives another id.
     /// </summary>
     [Fact]

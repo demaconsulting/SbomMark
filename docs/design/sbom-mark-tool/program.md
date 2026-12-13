@@ -70,7 +70,8 @@ true, calls `PrintHelp` and returns; (4) if `context.Validate` is true, calls
 
 **PrintHelp**: Writes the usage synopsis (including the commands and `sbommark help [topic]`), the options
 table and the list of commands to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the
-help command.
+help command. When the arguments name a command (`sbommark check --help`), it writes the help card of that
+command instead, through `HelpCommand.RenderTopic`, so the text is the same as `sbommark help check`.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.

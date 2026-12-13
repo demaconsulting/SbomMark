@@ -64,7 +64,8 @@ component that now has a declared or a concluded license expression or that the 
 - *Parameters*: `SbomModel model` — whose relationships carry the final scopes; `IEnumerable<UnresolvedLicense>
   unresolved`.
 - *Returns*: The diagnostics: SBM3004 (warning) for a component that ships and SBM3045 (information) for one that does
-  not, aggregated by code.
+  not, aggregated by code. A package id that the graph reaches more than once (several versions, or a repeated entry)
+  is one finding per code (decision D53).
 
 A component ships when a contains relationship or a depends-on relationship with the runtime scope (or no scope) points
 at it, or nothing points at it; it does not ship when every relationship that points at it has the build or development

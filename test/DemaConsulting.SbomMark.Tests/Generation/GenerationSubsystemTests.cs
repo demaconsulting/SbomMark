@@ -249,6 +249,54 @@ public class GenerationSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a file-type NuGet license (<c>&lt;license type="file"&gt;licenses\LICENSE.txt</c>) of a
+    ///     build-only package is recorded by both formats as the same license reference with the same text: SPDX as the
+    ///     <c>LicenseRef</c> of the package, CycloneDX as a license object named after that reference with the text
+    ///     attached.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_FileLicense_RecordedInBothFormats()
+    {
+        // Arrange: an analyzer package that ships its license in a subfolder, named with a backslash as NuGet does
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        fixture.AddCachedPackage(
+            "SonarAnalyzer.CSharp",
+            "10.0.0",
+            "<authors>Analyzer Authors</authors><license type=\"file\">licenses\\LICENSE.txt</license><developmentDependency>true</developmentDependency>",
+            new Dictionary<string, byte[]>
+            {
+                ["analyzers/dotnet/cs/SonarAnalyzer.dll"] = PackageFixture.Binary("analyzer"),
+                ["licenses/LICENSE.txt"] = PackageFixture.Text("Analyzer License\r\n"),
+            });
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [Path.Join(Path.GetDirectoryName(Path.GetFullPath(assets))!, "packages")],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            IncludeBuildDependencies = true,
+        });
+        var id = Find(ModelOf(result), "SonarAnalyzer.CSharp").DeclaredLicense.ToString();
+
+        // Act: write both formats
+        var cycloneDx = Path.Join(fixture.Root, "out.cdx.json");
+        var spdx = Path.Join(fixture.Root, "out.spdx.json");
+        result.Document.Save(cycloneDx, SbomFormat.CycloneDx);
+        result.Document.Save(spdx, SbomFormat.Spdx);
+        var cdxLicense = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(cycloneDx))!["components"]!.AsArray()
+            .Single(c => (string?)c!["name"] == "SonarAnalyzer.CSharp")!["licenses"]!.AsArray().Single()!["license"]!;
+        var spdxPackage = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(spdx))!["packages"]!.AsArray()
+            .Single(p => (string?)p!["name"] == "SonarAnalyzer.CSharp")!;
+
+        // Assert: the same reference and the same text in both
+        Assert.StartsWith("LicenseRef-sbommark-SonarAnalyzer.CSharp-", id, StringComparison.Ordinal);
+        Assert.Equal(id, (string?)cdxLicense["name"]);
+        Assert.Equal("Analyzer License\n", (string?)cdxLicense["text"]!["content"]);
+        Assert.Equal(id, (string?)spdxPackage["licenseDeclared"]);
+    }
+
+    /// <summary>
     ///     Proves that a missing license file gives NOASSERTION and SBM3015.
     /// </summary>
     [Fact]

@@ -138,6 +138,10 @@ after final signing.
   `WarningsNotAsErrors` stopgap; the build scripts fail on a failed pack and stop stale MSBuild nodes first.
 - **D52** (**Approved (owner)**, 2026-12-13): The core library targets `net10.0;net11.0` only. `netstandard2.0` is
   dropped from the core (reverses the core target of D9); the MSBuild task stays `netstandard2.0`.
+- **D53** (**Accepted (orchestrator, owner-delegated)**, 2026-12-13): The rollout minors: a bundled project owns every
+  output named after its assembly (symbols included), `sbommark {command} --help` prints the help of that command,
+  SBM3004 and SBM3045 are reported once per package id, and the SBM7213 difference between the pack and `check` is
+  by design (D51) and documented.
 
 ## Decisions
 
@@ -1742,10 +1746,10 @@ after final signing.
      warnings of every other task of the project into errors.
   2. **Conformance findings are not promoted by it.** `SBM7xxx` judges the SBOM against a profile (D22). The gate of a
      finding is the profile setting (`SbomMarkConformance`, `none` turns the evaluation off) and, for the pipeline,
-     `sbommark check --fail-on` (default: only error-severity findings fail). A project that sets
-     `TreatWarningsAsErrors` for its compiler must not fail its pack on the default profile, which prints findings that
-     the project cannot always fix. `WarningsAsErrors` and `-warnaserror` still promote a named code, because MSBuild
-     applies them to every warning. The repository itself shows why: its self-hosted pack under
+     `sbommark check --fail-on` (default `warning`: any finding fails; `--fail-on error` fails only on errors). A
+     project that sets `TreatWarningsAsErrors` for its compiler must not fail its pack on the default profile, which
+     prints findings that the project cannot always fix. `WarningsAsErrors` and `-warnaserror` still promote a named
+     code, because MSBuild applies them to every warning. The repository itself shows why: its self-hosted pack under
      `TreatWarningsAsErrors` failed on the findings about its bundled dependencies.
   3. **The nuspec names the package when NuGet does not.** When no reported package exists and the project has a
      `NuspecFile`, the hook reads the `id` and the `version` of the nuspec (a literal, or a token such as `$version$`
@@ -1890,6 +1894,38 @@ after final signing.
 - **Consequences**: The core package is smaller and has one behavior on every target. A .NET Framework or .NET 8 project
   can no longer reference the core library as a package (it never had a consumer); it uses the tool or the MSBuild
   extension. A stable SbomMark core package still waits for a stable FileScope release (NU5104).
+
+### D53. Rollout minors: every output of a bundled project, command help, one SBM3004 per package, and the explained SBM7213 difference
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-13. It applies D48 and D51 and changes no scoping
+  of the BSI profile rules.
+- **Context**: The rollout of 0.1.0-beta.2 to the CI tools found small defects: the symbol file of a bundled project
+  belonged to the packaged project, `sbommark verify --help` printed the usage of the whole tool, and a package that was
+  reached twice counted twice in SBM3004.
+- **Decision**:
+  1. **A bundled project owns every output that is named after its assembly.** The files that describe an assembly and
+     sit next to it follow it (D48): the manifest (`.deps.json`), the runtime configuration (`.runtimeconfig.json` and
+     `.runtimeconfig.dev.json`), the documentation (`.xml`), the symbols (`.pdb`) and the configuration of the assembly
+     (`.dll.config`, `.exe.config`). The rule is the exact stem plus a known suffix, never a prefix of the stem, so a
+     sibling whose name starts with the same text (`Contoso.Docs` and `Contoso.Docs.Tool`) keeps its own files.
+  2. **A command has its own help.** `sbommark {command} --help` (or `-h`, `-?`) prints the help card of that command,
+     the text of `sbommark help {command}`, through the output of the context (silent flag and log file apply). Without
+     a command the usage of the tool is printed as before.
+  3. **SBM3004 and SBM3045 are one finding per package id.** The unresolved licenses that the engine recorded are
+     reported once for each code and package id, however often the graph reaches the package (the versions that several
+     target frameworks restore). A package that a project packs next to another package gets its own pack, and so its
+     own report.
+  4. **SBM7213 differs between the pack and `check` by design (D51), and the guide says why.** The pack evaluates the
+     model it generated and trusts the `built-from-source` provenance; `check` reads a document, where a property is
+     not trusted. Making the two equal would let any document exempt a component by a property, which D51 rejected.
+  5. **File-type licenses and per-framework hashes need no change.** CycloneDX records a file-type NuGet license as a
+     license object named after the `LicenseRef` of SPDX with the text attached, and every file entry carries the SHA-1,
+     SHA-256 and SHA-512 of its bytes, whatever the number of copies; tests pin both.
+- **Alternatives considered**: Claiming every file of the same folder that starts with the stem (rejected: it takes the
+  files of a sibling); a short usage per command in the code (rejected: a second text that can differ from the help
+  card); trusting the provenance of an embedded SBOM in `check` (rejected: see rule 4).
+- **Consequences**: A package of a tool that bundles its libraries attributes their symbol files to them. The help of a
+  command is as long as its card.
 
 ## Review Disposition
 

@@ -346,10 +346,20 @@ public class PayloadOwnershipTests
         var tool = Find(model, "DemaConsulting.Contoso.Docs.Tool");
         Assert.Equal("pkg:generic/DemaConsulting.Contoso.Docs.Tool@1.0.0-pilot", tool.Purl);
         Assert.Equal("1.0.0-pilot", tool.Version);
-        foreach (var file in new[] { "dll", "exe", "deps.json", "runtimeconfig.json" })
+        foreach (var file in new[] { "dll", "exe", "deps.json", "runtimeconfig.json", "xml", "pdb" })
         {
             Assert.True(ContainsFile(model, tool, "tools/net10.0/any/Contoso.Docs.Tool." + file), file);
         }
+
+        // The first-party library that the tool bundles owns every output of its own stem, the symbols included
+        var core = Find(model, "Contoso.Docs.Core");
+        foreach (var file in new[] { "dll", "xml", "pdb" })
+        {
+            Assert.True(ContainsFile(model, core, "tools/net10.0/any/Contoso.Docs.Core." + file), file);
+        }
+
+        Assert.False(ContainsFile(model, SubjectOf(model), "tools/net10.0/any/Contoso.Docs.Core.pdb"));
+        Assert.False(ContainsFile(model, SubjectOf(model), "tools/net10.0/any/Contoso.Docs.Tool.pdb"));
 
         Assert.NotNull(tool.Hashes[HashAlgorithmId.Sha512]);
         Assert.Contains(model.Relationships, r => r.From == SubjectOf(model).Key && r.Kind == RelationshipKind.Contains && r.To == tool.Key);
@@ -516,6 +526,43 @@ public class PayloadOwnershipTests
     }
 
     /// <summary>
+    ///     Proves that every file entry carries the same hash set, whatever the number of copies of its content: the
+    ///     identical assemblies of two target framework folders, their symbols and the files that nothing owns have the
+    ///     SHA-1, SHA-256 and SHA-512 of their bytes, so that no copy is described more weakly than the first.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_IdenticalCopiesInFrameworkFolders_AllFilesHaveTheSameHashSet()
+    {
+        // Arrange: the library assembly and the tool assembly ship in the folders of two frameworks
+        using var fixture = new PackageFixture();
+        var (package, ownAssets, toolAssets) = PackageBundlingAToolNamedByPackageId(fixture, "Contoso.Docs.Tool", secondFramework: true);
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            Timestamp = Timestamp,
+        });
+        var model = ModelOf(result);
+
+        // Assert: both copies exist, and every file has the three algorithms
+        Assert.Contains(model.Files.Values, f => f.Path == "tools/net10.0/any/Contoso.Docs.Core.dll");
+        Assert.Contains(model.Files.Values, f => f.Path == "tools/net11.0/any/Contoso.Docs.Core.dll");
+        Assert.All(model.Files.Values, f =>
+        {
+            Assert.NotNull(f.Hashes[HashAlgorithmId.Sha1]);
+            Assert.NotNull(f.Hashes[HashAlgorithmId.Sha256]);
+            Assert.NotNull(f.Hashes[HashAlgorithmId.Sha512]);
+        });
+    }
+
+    /// <summary>
     ///     Writes the package of a task package that bundles a tool the way the published layout of a .NET tool looks
     ///     (<c>tools/net10.0/any</c>: the assembly, the apphost, the manifest, the runtime configuration and the
     ///     documentation), where the restore data names the project by its package id.
@@ -556,7 +603,10 @@ public class PayloadOwnershipTests
             ["tools/net10.0/any/" + assemblyName + ".deps.json"] = PackageFixture.Text("{}"),
             ["tools/net10.0/any/" + assemblyName + ".runtimeconfig.json"] = PackageFixture.Text("{}"),
             ["tools/net10.0/any/" + assemblyName + ".xml"] = PackageFixture.Text("<doc />"),
+            ["tools/net10.0/any/" + assemblyName + ".pdb"] = PackageFixture.Text("tool-pdb"),
             ["tools/net10.0/any/Contoso.Docs.Core.dll"] = PackageFixture.Binary("core"),
+            ["tools/net10.0/any/Contoso.Docs.Core.pdb"] = PackageFixture.Text("core-pdb"),
+            ["tools/net10.0/any/Contoso.Docs.Core.xml"] = PackageFixture.Text("<core-doc />"),
         };
         if (secondFramework)
         {

@@ -116,6 +116,11 @@ scenario is tested by `Program_Main_WithHelpVerb_PrintsHelpIndex`.
 lists the `generate`, `report`, `check`, `verify` and `extract` commands, `--msbuild-diagnostics` and the `@<file>`
 response file syntax. This scenario is tested by `Program_Run_WithHelpFlag_ListsCommands`.
 
+**Program_Run_WithHelpFlagAfterCommand_DisplaysCommandHelp**: `Program.Run` is called with a context from each of
+`generate --help`, `report --help`, `check --help`, `verify --help` and `extract --help`; the output is the help of
+that command, with its own options (for example `--fail-on` for `check`), and not the usage of the whole tool, and the
+exit code is 0. This scenario is tested by `Program_Run_WithHelpFlagAfterCommand_DisplaysCommandHelp`.
+
 **Program_Run_Command_PrintsNoBanner**: `Program.Run` is called with a context from `["report", "missing-sbom.json"]`;
 the command ran and reported `error SBM1001:` on standard error, the exit code is 1, and nothing, no banner either, was
 written to standard output. This scenario is tested by `Program_Run_Command_PrintsNoBanner`.
