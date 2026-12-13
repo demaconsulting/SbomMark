@@ -291,7 +291,7 @@ public class SbomMarkTaskTests
     /// <summary>
     ///     Proves that a run in which generation ran and failed deletes the package and its symbol package when asked to
     ///     (decision D51), keeps them when not asked to, keeps a signed package, and that a failure before the tool starts
-    ///     (no host, a wrong input) leaves the package although the flag is set.
+    ///     (no host, a wrong input, a host that cannot be executed) leaves the package although the flag is set.
     /// </summary>
     [Fact]
     public void SbomMarkTask_Execute_FailureWithDeleteOnFailure_DeletesPackageUnlessSigned()
@@ -332,6 +332,14 @@ public class SbomMarkTaskTests
             var twoInputs = TaskFor(badInput, true);
             twoInputs.Msi = "Setup.msi";
 
+            // A host that exists but cannot be executed (a text file): the process never starts
+            var notExecutable = Path.Join(folder, "NotExecutable.1.0.0.nupkg");
+            WriteZip(notExecutable, "lib/a.dll");
+            var fakeHost = Path.Join(folder, OperatingSystem.IsWindows() ? "dotnet-fake.exe" : "dotnet-fake");
+            File.WriteAllText(fakeHost, "not an executable");
+            var cannotStart = TaskFor(notExecutable, true);
+            cannotStart.DotNetHostPath = fakeHost;
+
             // Act
             var results = new[]
             {
@@ -340,6 +348,7 @@ public class SbomMarkTaskTests
                 TaskFor(signed, true).Execute(),
                 withoutHost.Execute(),
                 twoInputs.Execute(),
+                cannotStart.Execute(),
             };
 
             // Assert: the tool ran and failed for the first three, so only the first package is deleted
@@ -352,6 +361,7 @@ public class SbomMarkTaskTests
             // Assert: SBM5004 and SBM5005 come before generation ran, so the packages stay
             Assert.True(File.Exists(noHost));
             Assert.True(File.Exists(badInput));
+            Assert.True(File.Exists(notExecutable));
             Assert.Contains(engine.Messages, m => m.Message!.Contains("was deleted from the pack output", StringComparison.Ordinal));
         }
         finally

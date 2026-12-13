@@ -63,6 +63,20 @@ sections:
                 tests:
                   - PayloadOwnership_FeedOfPackage_OnlyWebFeedIsRepositoryUrl
 
+              - id: SbomMarkCore-DependencyGraphStage-BundledProjectHash
+                title: >-
+                  The DependencyGraphStage class shall give a bundled first-party project that is not published the
+                  package URL pkg:generic/{name}@{version} and the SHA-512 of its assembly when the payload holds one
+                  .dll of it or several identical copies (one per target framework folder), and shall give it no
+                  component hash when the copies differ.
+                justification: |
+                  The hash of a component is the hash of its deployable form; a project whose assemblies differ per
+                  framework has no single one, so none is invented (decision D51).
+                tests:
+                  - PayloadOwnership_BundledInternalLibrary_HasGenericPurlAndHash
+                  - PayloadOwnership_BundledInternalLibraryInTwoFrameworkFolders_HasHashOfIdenticalCopies
+                  - PayloadOwnership_BundledInternalLibraryWithDifferentFrameworkCopies_HasNoHash
+
               - id: SbomMarkCore-DependencyGraphStage-DecoratedBinaries
                 title: >-
                   The DependencyGraphStage class shall not report a shipped binary as unattributed (SBM3016) when a

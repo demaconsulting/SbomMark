@@ -1817,9 +1817,11 @@ after final signing.
   2. **An internal project has a generic identity and the hash of its assembly.** A bundled or referenced first-party
      project that is not a published package gets the package URL `pkg:generic/{name}@{version}` (the version of the
      release, which is the subject's) and the key of that URL, in a package and in a folder; a published project keeps
-     `pkg:nuget`. The component carries the hashes of its assembly when it owns exactly one `.dll` (a tool built for two
-     frameworks owns two, so its files keep their hashes as file nodes only). SBM7213 (URI of the deployable form) does
-     not apply to such a project: it is not distributed on its own.
+     `pkg:nuget`. The component carries the hashes of its assembly when it owns exactly one `.dll`, or several that are
+     identical (a tool built for two frameworks that copies one library assembly into both folders); a library that is
+     built per framework owns different assemblies, so its files keep their hashes as file nodes only (amended after
+     the final pilot round). SBM7213 (URI of the deployable form) does not apply to such a project: it is not
+     distributed on its own, which only a generated model trusts, so `check` on a loaded SBOM still counts it.
   3. **SBM3004 is evaluated after the decoration for every component, the subject included.** The subject's unresolved
      license is recorded like that of any dependency. After the decoration a component is resolved when its declared or
      its concluded license is an expression, or when the decoration removed it; so a decoration `license` or
@@ -1833,6 +1835,8 @@ after final signing.
      `SbomMarkKeepPackageOnError=true` keeps it. A signed package is never deleted: it is a finished artifact and the
      failure (SBM5007) is that SbomMark refused to change it. A failure before the tool starts (SBM5001, SBM5002, and
      SBM5005 or SBM5004 from the task) leaves the package, which generation has not touched.
+  6. **SBM3004 says where the license is stated.** The message names the decoration files that were applied, or says
+     that a decoration file is the place when there are none (amended after the final pilot round).
 - **Alternatives considered**: Following `projectPath` to read the project file (rejected: untrusted input; the folder
   next to the `obj` folder is where the restore wrote it); taking the assembly name from the deployment manifest of the
   payload (rejected: it cannot tell which project a manifest belongs to); a `NuGet` purl for an internal project

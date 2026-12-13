@@ -965,6 +965,7 @@ reviews:
       - "docs/design/sbom-mark-core/generation/dependency-graph-stage.md"
       - "docs/verification/sbom-mark-core/generation/dependency-graph-stage.md"
       - "src/DemaConsulting.SbomMark/Generation/DependencyGraphStage.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PayloadOwnershipTests.cs"
 
   - id: SbomMarkCore-Generation-EmbeddedSbomDetector
     title: Review that SbomMarkCore Generation EmbeddedSbomDetector Implementation is Correct
@@ -1238,6 +1239,7 @@ reviews:
       - "test/**/Commands/GenerateCommandPackagesConfigTests.cs"
       - "test/**/Commands/GenerateCommandInputSbomTests.cs"
       - "test/**/Commands/GenerateCommandMsiTests.cs"
+      - "test/**/Commands/GenerateCommandMsiImageTests.cs"
       - "test/**/Commands/GenerationFixture.cs"
 
   - id: SbomMarkTool-Commands-ReportCommand

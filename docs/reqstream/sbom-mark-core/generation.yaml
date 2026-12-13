@@ -57,6 +57,7 @@ sections:
               - SbomMarkCore-GenerationEngine-Components
               - SbomMarkCore-DependencyGraphStage-SiblingVersion
               - SbomMarkCore-DependencyGraphStage-FeedQualifier
+              - SbomMarkCore-DependencyGraphStage-BundledProjectHash
             tests:
               - GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned
 

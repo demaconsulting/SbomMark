@@ -52,8 +52,10 @@ the subject declares and the decoration names that keep a build-only package in 
   SBM3004 for a component that ships and SBM3045 for one that does not, by the scope that the decoration left (decision
   D50); the subject is recorded the same way, and a component to which the decoration gave a declared or a concluded
   license expression is not reported (decision D51). `AddUnresolvedLicense` records one.
-- A bundled internal project gets the generic purl and the hashes of its single `.dll` (decision D51); `AddBinaryHashes`
-  copies them. A published-project setting names a project by its project name or any of its aliases.
+- A bundled internal project gets the generic purl and, when the payload holds one `.dll` of it or several identical
+  copies (the same assembly in the folder of each target framework of a tool), the hashes of that assembly (decision
+  D51); `AddBinaryHashes` copies them. Copies that differ give the component no hash, so SBM7208 stays. A
+  published-project setting names a project by its project name or any of its aliases.
 
 **RunPostClassificationDetectors** and **CombinePlugins**: Run the detectors that merge into the model (the embedded
 SBOMs, decision D32) with the components of the nodes and the operation that adds an edge once, and join the components

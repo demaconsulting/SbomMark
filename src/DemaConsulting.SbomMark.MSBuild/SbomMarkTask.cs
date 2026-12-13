@@ -56,6 +56,11 @@ public sealed class SbomMarkTask : ToolTask
         TimeSpan.FromSeconds(1));
 
     /// <summary>
+    ///     Gets whether the tool printed a line in the current run, which only a process that started can do.
+    /// </summary>
+    internal bool OutputSeen { get; private set; }
+
+    /// <summary>
     ///     Gets or sets the path of the tool assembly, <c>DemaConsulting.SbomMark.Tool.dll</c>.
     /// </summary>
     [Required]
@@ -247,8 +252,13 @@ public sealed class SbomMarkTask : ToolTask
         }
 
         // A promoted warning is an error although the tool succeeded, so it must fail the task
-        toolRan = true;
-        return base.Execute() && !Log.HasLoggedErrors;
+        OutputSeen = false;
+        var succeeded = base.Execute() && !Log.HasLoggedErrors;
+
+        // MSBuild reports exit code -1 when it could not start the process (MSB6003); a process that ran has printed a
+        // line or has its own exit code, so only a launch failure leaves both unset
+        toolRan = OutputSeen || ExitCode != -1;
+        return succeeded;
     }
 
     /// <summary>
@@ -409,6 +419,7 @@ public sealed class SbomMarkTask : ToolTask
     /// <param name="messageImportance">The importance of a line that is a plain message.</param>
     internal void RelayToolLine(string singleLine, MessageImportance messageImportance)
     {
+        OutputSeen = true;
         if (!TryLogToolError(singleLine))
         {
             // With TreatWarningsAsErrors the warning is logged as an error

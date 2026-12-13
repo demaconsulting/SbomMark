@@ -98,4 +98,3 @@ sections:
                   - PayloadOwnership_BundledToolNamedByPackageId_OwnsItsAssembliesUnderItsFileName
                   - PayloadOwnership_BundledToolWithCustomAssemblyName_IsFoundInItsProjectFile
                   - PayloadOwnership_BundledToolListedByProjectFileName_IsPublished
-                  - PayloadOwnership_BundledInternalLibrary_HasGenericPurlAndHash

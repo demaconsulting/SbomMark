@@ -438,8 +438,9 @@ internal sealed class DependencyGraphStage(
 
     /// <summary>
     ///     Gives a project component the hashes of its binary (decision D51): the hashes of the one <c>.dll</c> that the
-    ///     project owns in the payload. A project that ships several (one per target framework) has no single hash, so its
-    ///     binaries keep their hashes as files only.
+    ///     project owns in the payload, or of the identical copies of it (one per target framework folder). A project
+    ///     that ships different assemblies (one per target framework) has no single hash, so its binaries keep their
+    ///     hashes as files only.
     /// </summary>
     /// <param name="component">The component of the project.</param>
     /// <param name="node">The project node, whose payload files have been claimed.</param>
@@ -449,7 +450,11 @@ internal sealed class DependencyGraphStage(
             .Where(e => e.Content.IsBinary && e.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
                         node.Files.Contains(e.Path, StringComparer.OrdinalIgnoreCase))
             .ToList();
-        if (binaries.Count == 1)
+
+        // One binary, or the same binary under several target frameworks of the package (a tool that rolls forward
+        // copies the one assembly of a library into each framework folder), has one hash
+        if (binaries.Count > 0 &&
+            binaries.Select(b => b.Hashes[HashAlgorithmId.Sha512] ?? string.Empty).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
         {
             component.Hashes.AddMissing(binaries[0].Hashes);
         }

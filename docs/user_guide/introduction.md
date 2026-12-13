@@ -844,8 +844,19 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkReportIncludeBuildDependencies` (default: `false`): list build-time components in a separate section
 - `SbomMarkConformance` (default: `bsi-tr-03183-2`): the conformance profiles that are evaluated on the generated SBOM,
   separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` to turn the check off
-- `SbomMarkDecorationFile` (default: none): a decoration file, relative to the project folder, or several separated by
-  semicolons that are applied in order, such as a shared toolchain file and a product file (see *Decoration*)
+- `SbomMarkDecorationFile` (default: none): a decoration file, or several separated by semicolons that are applied in
+  order, such as a shared toolchain file and a product file (see *Decoration*). A relative path is relative to the
+  **project folder**, not to the file that sets the property: a file that several projects share, set in a
+  `Directory.Build.props`, needs `$(MSBuildThisFileDirectory)`:
+
+  ```xml
+  <!-- src/Directory.Build.props -->
+  <Project>
+    <PropertyGroup>
+      <SbomMarkDecorationFile>$(MSBuildThisFileDirectory)sbom-decoration.yaml</SbomMarkDecorationFile>
+    </PropertyGroup>
+  </Project>
+  ```
 - `SbomMarkVariableFile` (default: none): a JSON file, or several separated by semicolons, that give the `${name}`
   variables: a flat object or a VersionMark capture; a later file wins
 - `SbomMarkDecorationVariables` (default: none): the `${name}` variables of the decoration files, as `name=value`
@@ -870,8 +881,15 @@ package that is named after the project (otherwise the first). The same properti
 
 Projects of one repository that bundle each other (a tool that ships an internal library and a published library, for
 example) list the published ones in `SbomMarkPublishedProjects`: a bundled project that is published keeps its package
-identity in the SBOM of the tool, an internal one becomes a first-party component, and every shipped binary is recorded
-under the component that brought it.
+identity (`pkg:nuget/...`) in the SBOM of the tool, an internal one becomes a first-party component, and every shipped
+binary is recorded under the component that brought it. The list is not required for a valid SBOM. Without it a
+bundled first-party project is `pkg:generic/{name}@{release version}`, the pack still succeeds and `ntia-2021` is clean,
+but a vulnerability or inventory tool cannot match the component to the package on nuget.org, and the conformance
+profile prints `SBM7205` and `SBM7209` for it (it has no file name and no executable, archive or structured property).
+List the siblings that are published to get `pkg:nuget` and to avoid those two; the price is `SBM7208` for each of them
+(see step 3 of *From Microsoft.Sbom.Targets*). Leave the list out for a library that is never published. A library that
+merely references a published
+sibling gets its `pkg:nuget` purl from the nuspec of the sibling without the list; only a *bundled* project needs it.
 
 A package that ships the output of a project without a reference to its assembly (a task package that bundles a tool
 under `tools/`, with a project reference that only orders the build) has no restore graph for it. Name the restore data
@@ -1117,8 +1135,21 @@ bundled tool references, because the restore graph of the tool already holds the
 published as packages in `SbomMarkPublishedProjects`, so that they keep their package identity and the version of the
 package; a repository with more than one published project does this for every one of them, once, in a
 `Directory.Build.props`. A bundled project that is not listed is a first-party component with the package URL
-`pkg:generic/{name}@{version}` (the version of the release) and the SHA-512 of its assembly, so that every component has
-a unique identifier; it is not looked up in any feed. A list entry names a project by its project name (for a packable
+`pkg:generic/{name}@{version}` (the version of the release), so that every component has a unique identifier; it is not
+looked up in any feed. Without the list the pack still succeeds and `ntia-2021` passes, but the conformance profile
+prints `SBM7205` and `SBM7209` for each such component, and a vulnerability or inventory tool cannot match it to its
+package.
+
+*When a bundled first-party component has a SHA-512.* The hash of a component is the hash of its deployable form. An
+internal (unlisted) project has no package of its own, so its deployable form is its assembly: it gets the SHA-512 of
+that assembly when the payload holds one `.dll` of it, or only identical copies (the same assembly in the folder of
+each target framework of a tool). It gets none, and `SBM7208`, when the copies differ, as for a library that is built
+separately for each target framework, because no single hash describes it. A project that is listed in
+`SbomMarkPublishedProjects` is a package of this release whose deployable form is the `.nupkg` that is built
+separately, so it never gets the hash of its assembly and always shows `SBM7208`. The same holds for a published sibling
+that a package only references: its package is built separately, and the hash can only come from that package. This is
+the same in the MSBuild extension and in `sbommark generate`.
+A list entry names a project by its project name (for a packable
 project the package id, which is what the restore data calls it), by the name of its project file or by its assembly
 name. The restore of a CI build often runs before the version is known, so the assets files then say `0.0.0` for the
 projects of the repository; the entries of `SbomMarkPublishedProjects` give those projects the version of the release.
@@ -1191,31 +1222,55 @@ before the pack (exclude the files in the project, so that the extension sees th
 warning. The command needs everything that the extension knew: the `--assets` file of the project (for a `PackAsTool`
 project `obj/project.assets.json` with the shipped target framework, `;tfm=net10.0`), and every `SbomMark*` property of
 the project repeated as an option (`--supplier`, `--published-project`, `--decoration`, and the others in the section
-*Generate SBOMs*). A project that is not packed by MSBuild at all, such as a package that is staged by hand and has
-nothing to restore, uses the same command as its only step. Hand-staged packages with a `NuspecFile` project and no
-restore graph (a repackaged binary) get a cleaner result from the command line than from the extension, which adds the
-empty restore graph of the project; the extension works too, but needs `SbomMarkSupplier` and a license in the nuspec
-for the license of the subject, because the build cannot know them. Decorate a bundled binary that no package accounts
-for (`SBM3016`) with a decoration component, as in the section *A Repackaged Tool*; an override of a decoration file
-may also carry `files`, the payload patterns that move to the component that it matches, so that the files that a merged
-component ships (for example the assemblies of a wrapper that arrived from an input SBOM) belong to it and not to the
-subject.
+*Generate SBOMs*). For a tool package that bundles its libraries through project references, with a decoration file and
+the published siblings, the whole re-embedding step of a CI pipeline is one command:
+
+```bash
+sbommark generate --nupkg artifacts/Contoso.Tool.$VERSION.nupkg --embed \
+  --assets "src/Contoso.Tool/obj/project.assets.json;tfm=net10.0" \
+  --decoration src/sbom-decoration.yaml \
+  --published-project Contoso.Core --published-project Contoso.Core.Pdf \
+  --supplier "Contoso Ltd." --timestamp "$SOURCE_TIMESTAMP"
+```
+
+The version of a published project is the version of the package unless an entry says
+`--published-project Contoso.Core=1.2.3`; `--timestamp` gives the same time stamp as the pack, so that nothing but the
+content differs. Run `verify` after it. A project that is not packed by MSBuild at all, such as a package that is staged
+by hand and has nothing to restore, uses the same command as its only step. Hand-staged packages with a `NuspecFile`
+project and no restore graph (a repackaged binary) get a cleaner result from the command line than from the extension,
+which adds the empty restore graph of the project; the extension works too, but needs `SbomMarkSupplier` and a license
+in the nuspec for the license of the subject, because the build cannot know them. Decorate a bundled binary that no
+package accounts for (`SBM3016`) with a decoration component, as in the section *A Repackaged Tool*; an override of a
+decoration file may also carry `files`, the payload patterns that move to the component that it matches, so that the
+files that a merged component ships (for example the assemblies of a wrapper that arrived from an input SBOM) belong to
+it and not to the subject.
 
 **Warnings of the first pack.** The default conformance profile (`SbomMarkConformance`, `bsi-tr-03183-2`) prints a
 handful of warnings on the first pack of a project that used to build silently. They are findings about the SBOM, not
 about the migration, and none of them fails the pack. The expected ones, in the order that the log prints them:
 
-- `SBM7205`: a first-party project that the build compiled has no file name. Nothing to do; it has no package file.
-- `SBM7206`: a component does not say whether its dependencies and contents are complete. Nothing to do, or state it in
-  a decoration.
+- `SBM7205`: a first-party component (a project that the build compiled, or a bundled tool) has no file name. Nothing
+  to do; it has no package file. A published project that you list in `SbomMarkPublishedProjects` has one.
+- `SBM7206`: a component does not say whether its dependencies and contents are complete. Every tool pack shows it for
+  its native and bundled components. Nothing to do, or state it in a decoration.
 - `SBM7207`: a third-party component has no concluded license. `SbomMarkConcludeFromDeclared` copies the declared one.
-- `SBM7208`: a sibling project has no SHA-512 of its deployable form. `extract` adds the hash of the package.
-- `SBM7209`: a first-party project has no executable, archive or structured property. Nothing to do.
-- `SBM7212`: a component points at a source host but records no source repository. A decoration override, or nothing.
+- `SBM7208`: a component has no SHA-512 of its deployable form: a published sibling (bundled or referenced), or an
+  internal project whose copies differ (see step 3). `extract` adds the hash of the package for the subject.
+- `SBM7209`: a first-party component has no executable, archive or structured property. Nothing to do; list a
+  published project in `SbomMarkPublishedProjects` to avoid it.
+- `SBM7212`: a component points at a source host but records no source repository (often a source-only package such
+  as `Polyfill`, or a native runtime package). A decoration override with the repository, or nothing.
 - `SBM7213`: a package from a local or pre-release feed has no distribution URI. Nothing to do; a package from nuget.org
-  has one.
+  has one. `check` on the embedded SBOM also names the first-party components that have a hash (see below), which the
+  pack log does not.
 - `SBM7214`: a component declares no license expression, often `NETStandard.Library` or `Microsoft.NETCore.Platforms` of
   a netstandard2.0 project. A decoration override with `license`, or nothing.
+
+The pack log and `check` can differ in the count of `SBM7213`. The pack evaluates the SBOM that it has just generated
+and trusts the provenance of its first-party components (`built-from-source`), which have no distribution of their own,
+so it leaves them out; `check` reads an SBOM from a file or a package, where a property cannot be trusted, and counts
+a first-party component that has a SHA-512 (a bundled internal project) as a component without a distribution URI. Both
+are correct for what they read; gate on `check` for a release, and treat the first-party entries as expected.
 
 `SBM3004` (a license of a shipped component that could not be resolved) is a generation warning, not a conformance
 finding; the same finding for a build-only or development component is the information `SBM3045`. A package
@@ -1233,7 +1288,11 @@ the `Bundled` assets item of step 3, and any other binary needs a decoration com
 license of a shipped component that no rule could resolve (a package that names only a license link that SbomMark does
 not know, or a project that declares no license): state it in a decoration file, which is applied before the finding is
 reported, so a `license` or a `concluded-license` of an override resolves it, for a dependency and for the package
-itself:
+itself. The message of `SBM3004` names the decoration files that are in use, or says that a decoration file
+(`SbomMarkDecorationFile`, `--decoration`) is the place to state the license. A decoration file that a
+`Directory.Build.props` sets for several projects needs the absolute path
+`$(MSBuildThisFileDirectory)sbom-decoration.yaml` (see the property `SbomMarkDecorationFile`), because a relative path
+is relative to each project folder:
 
 ```yaml
 schema: sbommark-decoration/1

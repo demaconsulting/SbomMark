@@ -105,7 +105,3 @@ tested by the test of the same name.
 **PayloadOwnership_BundledToolListedByProjectFileName_IsPublished**: A published-project setting that names the tool by
 its project file name gives it the `pkg:nuget` identity of its package id. This scenario is tested by the test of the
 same name.
-
-**PayloadOwnership_BundledInternalLibrary_HasGenericPurlAndHash**: A bundled first-party library that is not published
-has the purl `pkg:generic/{name}@{version}`, the release version and the SHA-512 of its assembly. This scenario is
-tested by the test of the same name.
