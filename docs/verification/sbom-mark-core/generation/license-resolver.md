@@ -16,7 +16,8 @@ N/A - standard test environment.
 - All unit tests pass with zero failures.
 - An expression and a `licenses.nuget.org` URL are declared; an unknown URL, an invalid expression and a missing license
   are `NOASSERTION`.
-- The diagnostics of one run are exactly SBM1104 (invalid expression) and SBM3004 (unresolved).
+- The diagnostics of one run are exactly SBM1104 (invalid expression) and SBM3004 (unresolved); with reporting off an
+  unresolved license is only flagged, and the deferred report gives SBM3004 or SBM3045 by the scope in the model.
 - Different license texts get different identifiers.
 
 #### Test Scenarios
@@ -35,10 +36,19 @@ generator by `GenerationSubsystem_OpensourceOrgUrl_ConcludedNotDeclared`,
 `GenerationSubsystem_ConcludedLicense_OnlyWithBasis`, `GenerationSubsystem_LicenseFile_TextFromPackageFolder` and
 `GenerationSubsystem_LicenseFileMissing_WarnsSbm3015` (see *Generation Verification*).
 
-**LicenseResolver_Resolve_UnresolvedWhenNotShipped_IsInformationSbm3045**: A nuspec with an unknown license URL and one
-without license information are resolved for a component that does not ship: both are `NOASSERTION` and reported as
-the information SBM3045; the same nuspec for a component that ships is the warning SBM3004. This scenario is tested by
-the test of the same name (decision D50).
+**LicenseResolver_Resolve_Unresolved_FlaggedAndReportedOnlyWhenAsked**: An unknown license URL and a nuspec without
+license information are resolved: both are `NOASSERTION` and flagged `Unresolved`, a nuspec with a license is not. With
+reporting on, the three occurrences are one SBM3004 warning that counts two (the diagnostics aggregate by code); with
+reporting off the diagnostics stay empty. This scenario is tested by the test of the same name (decision D50).
+
+**LicenseResolver_ReportUnresolved_ScopeOfRelationshipsDecidesSeverity**: Unresolved licenses of a build-only, a
+development, a mixed (build and runtime), a contained and an unrelated component: the first two are the information
+SBM3045, the other three the warning SBM3004. This scenario is tested by the test of the same name (decision D50).
+
+**DecorationGeneration_Generate_UnresolvedLicense_SeverityFollowsDecoratedScope**: Two build-only packages whose nuspec
+names only the shared Microsoft license link are SBM3045 information and no warning; a decoration that promotes one to
+the runtime scope makes that one the warning SBM3004 and leaves the other information. This scenario is tested by the
+test of the same name in `Decoration/DecorationGenerationTests.cs`.
 
 **LicenseResolver_Resolve_DotNetFoundationUrls_ConcludedMit**: The license URLs of the `dotnet/standard` and
 `dotnet/runtime` repositories are concluded as MIT with the provenance of the table, and the shared Microsoft license

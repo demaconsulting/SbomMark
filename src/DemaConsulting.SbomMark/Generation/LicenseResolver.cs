@@ -30,7 +30,19 @@ namespace DemaConsulting.SbomMark.Generation;
 /// <param name="Declared">The declared (original) license.</param>
 /// <param name="Concluded">The concluded (distribution) license; NOASSERTION when no conclusion has a basis.</param>
 /// <param name="Provenance">The basis of the concluded license, or null.</param>
-internal sealed record LicenseResolution(LicenseValue Declared, LicenseValue Concluded, LicenseProvenance? Provenance);
+/// <param name="Unresolved">
+///     True when the nuspec names no license and no usable license URL (an unknown URL or no license information); the
+///     caller reports it when the resolver was told not to.
+/// </param>
+internal sealed record LicenseResolution(LicenseValue Declared, LicenseValue Concluded, LicenseProvenance? Provenance, bool Unresolved = false);
+
+/// <summary>
+///     A license that the resolver could not resolve for a component of the graph; reported after the decoration, when
+///     the final scope of the component is known (decision D50).
+/// </summary>
+/// <param name="ComponentKey">The key of the component in the model.</param>
+/// <param name="PackageId">The package id, for the message.</param>
+internal sealed record UnresolvedLicense(string ComponentKey, string PackageId);
 
 /// <summary>
 ///     Resolves the license of a package from its nuspec (decisions D5 and D23): an expression or a
@@ -42,7 +54,7 @@ internal sealed record LicenseResolution(LicenseValue Declared, LicenseValue Con
 ///     model and the findings to the diagnostics. Not thread-safe.
 /// </remarks>
 /// <param name="model">The model that receives the extracted license texts.</param>
-/// <param name="diagnostics">The diagnostics that receive SBM1104, SBM3004, SBM3005, SBM3015 and SBM3045.</param>
+/// <param name="diagnostics">The diagnostics that receive SBM1104, SBM3004, SBM3005 and SBM3015.</param>
 internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostics)
 {
     /// <summary>
@@ -78,9 +90,10 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     /// <param name="packageId">The package id, for the license reference and the messages.</param>
     /// <param name="readLicenseFile">Reads the text of a package-relative license file, or returns null.</param>
     /// <param name="concludeFromDeclared">True to copy the declared license to the concluded one (decision D23).</param>
-    /// <param name="ships">
-    ///     False for a build-only or development component, whose unresolved license is the information SBM3045 and not
-    ///     the warning SBM3004 (decision D50).
+    /// <param name="reportUnresolved">
+    ///     True to report an unresolved license as the warning SBM3004 (the default). False when the caller reports it
+    ///     after the decoration, as SBM3004 or SBM3045 by the final scope of the component (decision D50);
+    ///     <see cref="LicenseResolution.Unresolved"/> then tells that it is unresolved.
     /// </param>
     /// <returns>The resolved licenses.</returns>
     public LicenseResolution Resolve(
@@ -88,11 +101,12 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         string packageId,
         Func<string, string?> readLicenseFile,
         bool concludeFromDeclared,
-        bool ships = true)
+        bool reportUnresolved = true)
     {
         var declared = LicenseValue.NoAssertion;
         var concluded = LicenseValue.NoAssertion;
         LicenseProvenance? provenance = null;
+        var unresolved = false;
 
         if (nuspec is { LicenseType: "expression", License: { } expression })
         {
@@ -111,11 +125,16 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         }
         else if (nuspec?.LicenseUrl is { } url)
         {
-            (declared, concluded, provenance) = ResolveUrl(packageId, url, ships);
+            (declared, concluded, provenance, unresolved) = ResolveUrl(packageId, url);
         }
         else if (nuspec != null)
         {
-            ReportUnresolved(packageId, ships);
+            unresolved = true;
+        }
+
+        if (unresolved && reportUnresolved)
+        {
+            diagnostics.Add("SBM3004", packageId);
         }
 
         if (!concluded.IsExpression && declared.IsExpression && concludeFromDeclared)
@@ -124,7 +143,33 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
             provenance = LicenseProvenance.DeclaredCopy;
         }
 
-        return new LicenseResolution(declared, concluded, provenance);
+        return new LicenseResolution(declared, concluded, provenance, unresolved);
+    }
+
+    /// <summary>
+    ///     Reports the licenses that were left unresolved for the components of a finished (decorated) model: the warning
+    ///     SBM3004 for a component that ships and the information SBM3045 for one that does not (decision D50).
+    /// </summary>
+    /// <param name="model">The model after the decoration, whose relationships carry the final scopes.</param>
+    /// <param name="unresolved">The unresolved licenses that the engine recorded.</param>
+    /// <returns>The diagnostics, ordered by code.</returns>
+    /// <remarks>
+    ///     A component ships when it is contained, or some depends-on relationship that points at it has the runtime
+    ///     scope or none, or nothing points at it; it does not ship when every relationship that points at it has the
+    ///     build or development scope.
+    /// </remarks>
+    public static IReadOnlyList<SbomDiagnostic> ReportUnresolved(SbomModel model, IEnumerable<UnresolvedLicense> unresolved)
+    {
+        var list = new DiagnosticList();
+        foreach (var item in unresolved)
+        {
+            var incoming = model.Relationships.Where(r => r.To == item.ComponentKey).ToList();
+            var ships = incoming.Count == 0 ||
+                        incoming.Any(r => r.Kind != RelationshipKind.DependsOn || r.Scope is null or DependencyScope.Runtime);
+            list.Add(ships ? "SBM3004" : "SBM3045", item.PackageId);
+        }
+
+        return list.ToList();
     }
 
     /// <summary>
@@ -167,12 +212,10 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     /// </summary>
     /// <param name="packageId">The package id.</param>
     /// <param name="url">The URL.</param>
-    /// <param name="ships">False for a component that does not ship.</param>
-    /// <returns>The declared and concluded licenses and the provenance.</returns>
-    private (LicenseValue Declared, LicenseValue Concluded, LicenseProvenance? Provenance) ResolveUrl(
+    /// <returns>The declared and concluded licenses, the provenance, and whether the license is unresolved.</returns>
+    private (LicenseValue Declared, LicenseValue Concluded, LicenseProvenance? Provenance, bool Unresolved) ResolveUrl(
         string packageId,
-        string url,
-        bool ships)
+        string url)
     {
         var normalized = url.Trim();
         var scheme = normalized.IndexOf("://", StringComparison.Ordinal);
@@ -192,7 +235,7 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
             LicenseValue.TryParse(Uri.UnescapeDataString(normalized.Substring(nugetPrefix.Length)), out var declared, out _) &&
             declared.IsExpression)
         {
-            return (declared, LicenseValue.NoAssertion, null);
+            return (declared, LicenseValue.NoAssertion, null, false);
         }
 
         normalized = normalized.TrimEnd('/');
@@ -205,19 +248,9 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         if (UrlTable.TryGetValue(normalized, out var identifier))
         {
             diagnostics.Add("SBM3005", packageId + " (" + url + ")");
-            return (LicenseValue.NoAssertion, LicenseValue.Parse(identifier), LicenseProvenance.UrlTable);
+            return (LicenseValue.NoAssertion, LicenseValue.Parse(identifier), LicenseProvenance.UrlTable, false);
         }
 
-        ReportUnresolved(packageId, ships);
-        return (LicenseValue.NoAssertion, LicenseValue.NoAssertion, null);
+        return (LicenseValue.NoAssertion, LicenseValue.NoAssertion, null, true);
     }
-
-    /// <summary>
-    ///     Reports a license that could not be resolved: a warning for a component that ships, information for one that
-    ///     does not (decision D50).
-    /// </summary>
-    /// <param name="packageId">The package id.</param>
-    /// <param name="ships">False for a build-only or development component.</param>
-    private void ReportUnresolved(string packageId, bool ships) =>
-        diagnostics.Add(ships ? "SBM3004" : "SBM3045", packageId);
 }

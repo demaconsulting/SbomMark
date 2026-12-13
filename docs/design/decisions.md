@@ -1775,11 +1775,14 @@ after final signing.
   Microsoft .NET Library license link, which the URL table cannot map. The package is a build-time component and nothing
   of it ships, but SBM3004 was a warning, so every project with `TreatWarningsAsErrors` failed its pack on it (D49).
 - **Decision**:
-  1. The license resolver is told whether the component ships. The scope of the component decides: runtime scope ships;
-     build and development scope do not (whether or not the build dependencies are kept in the SBOM).
-  2. An unresolved license (an unknown URL or no license information) of a component that ships stays the warning
-     SBM3004. For a component that does not ship it is the information SBM3045. The declared and the concluded license
-     stay `NOASSERTION` in both cases: no license is concluded for terms that are not open source.
+  1. The license resolver flags an unresolved license (an unknown URL or no license information) and the dependency
+     graph stage records it with the key of the component; the generator reports it after the decoration, by the scope
+     that the model then gives the component. A component ships when a contains relationship or a runtime depends-on
+     relationship points at it, or nothing does; build and development scope do not ship, whether or not the build
+     dependencies are kept in the SBOM. A decoration that promotes a package to runtime makes its finding a warning.
+  2. An unresolved license of a component that ships stays the warning SBM3004. For a component that does not ship it is
+     the information SBM3045. The declared and the concluded license stay `NOASSERTION` in both cases: no license is
+     concluded for terms that are not open source. The subject of a package reports SBM3004 at once.
   3. The repository needs no `WarningsNotAsErrors` for SBM3004 any more: its self-hosted pack passes under
      `TreatWarningsAsErrors`.
   4. `build.ps1` fails on any failed pack or build step, and stops the MSBuild build servers before the self-hosted
