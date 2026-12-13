@@ -1831,8 +1831,8 @@ after final signing.
      `TreatWarningsAsErrors` promoted), it deletes the package that it was given and its `.snupkg` and `.symbols.nupkg`,
      with a message that says so, because a pipeline that ignores the exit code would publish a package without SBOMs.
      `SbomMarkKeepPackageOnError=true` keeps it. A signed package is never deleted: it is a finished artifact and the
-     failure (SBM5007) is that SbomMark refused to change it. A failure before the task runs (SBM5001, SBM5002) leaves
-     the package, which the hook has not touched.
+     failure (SBM5007) is that SbomMark refused to change it. A failure before the tool starts (SBM5001, SBM5002, and
+     SBM5005 or SBM5004 from the task) leaves the package, which generation has not touched.
 - **Alternatives considered**: Following `projectPath` to read the project file (rejected: untrusted input; the folder
   next to the `obj` folder is where the restore wrote it); taking the assembly name from the deployment manifest of the
   payload (rejected: it cannot tell which project a manifest belongs to); a `NuGet` purl for an internal project

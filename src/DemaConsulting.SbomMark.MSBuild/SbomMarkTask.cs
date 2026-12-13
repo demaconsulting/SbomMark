@@ -207,11 +207,14 @@ public sealed class SbomMarkTask : ToolTask
     protected override MessageImportance StandardErrorLoggingImportance => MessageImportance.Normal;
 
     /// <summary>
-    ///     Runs the tool, or reports that the <c>dotnet</c> host was not found (SBM5004).
+    ///     Runs the tool, or reports that the input is wrong (SBM5005) or that the <c>dotnet</c> host was not found
+    ///     (SBM5004).
     /// </summary>
+    /// <param name="toolRan"><see langword="true"/> when the tool was started, so that generation really ran.</param>
     /// <returns><see langword="true"/> when the tool succeeded.</returns>
-    private bool RunTool()
+    private bool RunTool(out bool toolRan)
     {
+        toolRan = false;
         var inputs = new[] { Package, Msi, PayloadFolder }.Count(input => !string.IsNullOrWhiteSpace(input));
         if (inputs != 1)
         {
@@ -244,17 +247,20 @@ public sealed class SbomMarkTask : ToolTask
         }
 
         // A promoted warning is an error although the tool succeeded, so it must fail the task
+        toolRan = true;
         return base.Execute() && !Log.HasLoggedErrors;
     }
 
     /// <summary>
-    ///     Runs the tool and, when it fails and <see cref="DeletePackageOnFailure"/> is set, deletes the package.
+    ///     Runs the tool and, when generation ran and failed and <see cref="DeletePackageOnFailure"/> is set, deletes the
+    ///     package. A failure before the tool started (a wrong input, a missing host) has not touched the package, which
+    ///     stays.
     /// </summary>
     /// <returns><see langword="true"/> when the tool succeeded.</returns>
     public override bool Execute()
     {
-        var succeeded = RunTool();
-        if (!succeeded && DeletePackageOnFailure)
+        var succeeded = RunTool(out var toolRan);
+        if (!succeeded && toolRan && DeletePackageOnFailure)
         {
             DeleteFailedPackage();
         }

@@ -221,8 +221,11 @@ public sealed class SbomGenerationOptions
     public IReadOnlyList<string> AssemblyNames { get; init; } = [];
 
     /// <summary>
-    ///     Gets the package ids of the projects that are published as packages in the same release. A bundled project
-    ///     reference with one of these ids keeps its real package identity; any other bundled project
+    ///     Gets the names of the projects that are published as packages in the same release. An entry is the package id,
+    ///     which is also the project name that the restore data records for a packable project, or an alias of a bundled
+    ///     project: the name of its project file or its assembly name (the restore data names a packable project by its
+    ///     package id, while its file and assembly carry another name). A bundled project reference with one of these
+    ///     names keeps its real package identity (the package id); any other bundled project
     ///     is a first-party component with a generic purl (<c>pkg:generic/{name}@{version}</c>) and no NuGet purl. An entry is an id, or <c>id=version</c> to name the version
     ///     that the project is built with: a project that is published in the same release is built with the version of
     ///     the package unless an entry says otherwise, because the version that a restore wrote into an assets file is

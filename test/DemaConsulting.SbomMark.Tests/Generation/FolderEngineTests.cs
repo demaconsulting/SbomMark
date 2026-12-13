@@ -97,6 +97,8 @@ public class FolderEngineTests
         // The project reference is a first-party component: the generic purl (decision D51), built from source, the version of the subject
         Assert.Equal("pkg:generic/Lib.Core@1.2.3", library.Purl);
         Assert.Equal("1.2.3", library.Version);
+        Assert.NotNull(library.Hashes[HashAlgorithmId.Sha512]);
+        Assert.Equal(library.Hashes[HashAlgorithmId.Sha256], model.Files["file:Lib.Core.dll"].Hashes[HashAlgorithmId.Sha256]);
         Assert.Equal(GenerationProperties.BuiltFromSource, library.Properties[GenerationProperties.Provenance]);
         Assert.Equal("Fixture Corp", library.Supplier!.Name);
     }

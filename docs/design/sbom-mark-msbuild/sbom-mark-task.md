@@ -99,8 +99,8 @@ package that it was given and its `.snupkg` and `.symbols.nupkg`, and logs a mes
 that ignores the exit code would publish a package without the SBOMs that the build promised. The targets set it unless
 the project sets `SbomMarkKeepPackageOnError` to `true`. A package with the signature entry `.signature.p7s` is kept: it
 is a finished artifact, and the failure (SBM5007) is that the tool refused to change it. A file that cannot be deleted
-is a message, not another error. A failure before the task runs (SBM5001, SBM5002) leaves the package, which the hook
-has not touched.
+is a message, not another error. A failure before the tool starts (SBM5001, SBM5002 from the targets, SBM5005 for a
+wrong input and SBM5004 for a missing host from the task) leaves the package, which generation has not touched.
 
 **SbomMarkTask.Cancel**: the `ToolTask` base class ends the tool process. The tool's own cleanup of its temporary file
 cannot run then, so the next run removes it (SBM5010), and the original package is intact in every case (decision D19).

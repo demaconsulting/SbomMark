@@ -53,8 +53,9 @@ the nuspec inside the package [D10], so there is no name or version member.
   *PackageFolderTrust Design*).
 - `AssemblyNames`: `IReadOnlyList<string>` — the output assembly names of the packaged project, so that its own binaries
   are not reported as unattributed (SBM3016).
-- `PublishedProjects`: `IReadOnlyList<string>` — the package ids of the projects published in the same release (decision
-  D28): a bundled project reference with one of these ids keeps its real `pkg:nuget` identity, and any other bundled
+- `PublishedProjects`: `IReadOnlyList<string>` — the names of the projects published in the same release (decision
+  D28): a package id or, for a bundled project, also the name of its project file or its assembly name (decision D51); a
+  bundled project reference with one of these names keeps its real `pkg:nuget` identity, and any other bundled
   project is a first-party component with a `pkg:generic` purl and no NuGet purl (decision D51). An entry is an id or
   `id=version`; without a version the project has the version of its restore data unless that is `0.0.0` (a restore that
   ran before the version was set), and then the version of the package (decision D47).

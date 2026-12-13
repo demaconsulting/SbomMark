@@ -468,12 +468,10 @@ internal sealed class DependencyGraphStage(
     private string? PublishedProjectVersion(DependencyNode node)
     {
         var listed = _published.TryGetValue(node.Id, out var named);
-        foreach (var alias in node.Aliases)
+        if (!listed && node.Aliases.FirstOrDefault(_published.ContainsKey) is { } alias)
         {
-            if (!listed && _published.TryGetValue(alias, out named))
-            {
-                listed = true;
-            }
+            listed = true;
+            named = _published[alias];
         }
 
         if (named != null)

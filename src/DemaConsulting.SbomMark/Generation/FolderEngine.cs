@@ -217,6 +217,7 @@ internal sealed class FolderEngine
         var unknown = _nodes.Values.Any(n => n.Role != ProjectRole.Unlisted && n.DependencyCompleteness == Completeness.Unknown);
         _subject.DependencyCompleteness = (read || listRead || graphRead) && (!listRan || listRead) && !unknown ? Completeness.Complete : Completeness.Unknown;
         _stage.Build(_subject, [], _owners, false);
+        AddProjectHashes();
         _stage.RunPostClassificationDetectors(detectors.OfType<IPostClassificationDetector>(), state);
         _stage.CombinePlugins(state);
 
@@ -512,6 +513,27 @@ internal sealed class FolderEngine
                 firstParty ? RelationshipKind.Contains : RelationshipKind.DependsOn,
                 firstParty ? null : DependencyScope.Runtime,
                 component.Key);
+        }
+    }
+
+    /// <summary>
+    ///     Gives each first-party project of the deps files the hashes of its assembly when it owns exactly one <c>.dll</c>,
+    ///     as the projects of a package get them (decision D51).
+    /// </summary>
+    private void AddProjectHashes()
+    {
+        var owned = _owners
+            .Where(o => o.Key.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
+                        o.Value.Properties.ContainsKey(GenerationProperties.Provenance))
+            .GroupBy(o => o.Value.Key, StringComparer.Ordinal);
+        foreach (var group in owned.Where(g => g.Count() == 1))
+        {
+            var path = group.Single().Key;
+            var file = _files.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase));
+            if (file.Hashes != null && _model.Components.TryGetValue(group.Key, out var component))
+            {
+                component.Hashes.AddMissing(file.Hashes);
+            }
         }
     }
 

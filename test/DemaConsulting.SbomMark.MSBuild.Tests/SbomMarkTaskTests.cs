@@ -289,13 +289,17 @@ public class SbomMarkTaskTests
     }
 
     /// <summary>
-    ///     Proves that a failed run deletes the package and its symbol package when asked to (decision D51), keeps them
-    ///     when not asked to, and keeps a signed package.
+    ///     Proves that a run in which generation ran and failed deletes the package and its symbol package when asked to
+    ///     (decision D51), keeps them when not asked to, keeps a signed package, and that a failure before the tool starts
+    ///     (no host, a wrong input) leaves the package although the flag is set.
     /// </summary>
     [Fact]
     public void SbomMarkTask_Execute_FailureWithDeleteOnFailure_DeletesPackageUnlessSigned()
     {
-        // Arrange: three packages in a folder: one to delete, one to keep because the flag is off, one signed
+        // Arrange: packages in a folder: one to delete, one to keep because the flag is off, one signed, and two that
+        // fail before the tool starts. The tool runs under a real dotnet host, which fails because the tool does not exist.
+        var host = new SbomMarkTask().ResolveHost();
+        Assert.NotNull(host);
         var folder = Path.Join(Path.GetTempPath(), $"sbommark-delete-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         try
@@ -308,26 +312,46 @@ public class SbomMarkTaskTests
             WriteZip(symbols, "lib/a.pdb");
             WriteZip(kept, "lib/a.dll");
             WriteZip(signed, "lib/a.dll", ".signature.p7s");
+            var noHost = Path.Join(folder, "NoHost.1.0.0.nupkg");
+            var badInput = Path.Join(folder, "BadInput.1.0.0.nupkg");
+            WriteZip(noHost, "lib/a.dll");
+            WriteZip(badInput, "lib/a.dll");
             var engine = new RecordingBuildEngine();
             SbomMarkTask TaskFor(string package, bool delete) => new()
             {
                 BuildEngine = engine,
-                ToolDllPath = "tool.dll",
+                ToolDllPath = Path.Join(folder, "missing-tool.dll"),
                 Package = package,
                 SettingsFile = "s.rsp",
                 DeletePackageOnFailure = delete,
-                GetEnvironmentVariable = _ => null,
+                DotNetHostPath = host,
+            };
+            var withoutHost = TaskFor(noHost, true);
+            withoutHost.DotNetHostPath = null;
+            withoutHost.GetEnvironmentVariable = _ => null;
+            var twoInputs = TaskFor(badInput, true);
+            twoInputs.Msi = "Setup.msi";
+
+            // Act
+            var results = new[]
+            {
+                TaskFor(plain, true).Execute(),
+                TaskFor(kept, false).Execute(),
+                TaskFor(signed, true).Execute(),
+                withoutHost.Execute(),
+                twoInputs.Execute(),
             };
 
-            // Act: every run fails with SBM5004 because no host is found
-            var results = new[] { TaskFor(plain, true).Execute(), TaskFor(kept, false).Execute(), TaskFor(signed, true).Execute() };
-
-            // Assert
+            // Assert: the tool ran and failed for the first three, so only the first package is deleted
             Assert.All(results, Assert.False);
             Assert.False(File.Exists(plain));
             Assert.False(File.Exists(symbols));
             Assert.True(File.Exists(kept));
             Assert.True(File.Exists(signed));
+
+            // Assert: SBM5004 and SBM5005 come before generation ran, so the packages stay
+            Assert.True(File.Exists(noHost));
+            Assert.True(File.Exists(badInput));
             Assert.Contains(engine.Messages, m => m.Message!.Contains("was deleted from the pack output", StringComparison.Ordinal));
         }
         finally
