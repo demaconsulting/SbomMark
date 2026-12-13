@@ -441,8 +441,26 @@ internal static class CycloneDxReader
             }
         }
 
-        // The tool list keeps name, version and vendor; the tool components are kept whole and restored for the tools
-        // that remain, and only the details of the legacy tools of CycloneDX 1.4 are reported
+        KeepToolComponents(metadata, model, bag);
+
+        if (!bag.IsEmpty)
+        {
+            model.Extensions = bag;
+        }
+    }
+
+    /// <summary>
+    ///     Keeps the tool components of the metadata whole and reports the details of the legacy tools.
+    /// </summary>
+    /// <remarks>
+    ///     The tool list keeps name, version and vendor; the tool components are restored for the tools that remain,
+    ///     and only the details of the legacy tools of CycloneDX 1.4 are reported.
+    /// </remarks>
+    /// <param name="metadata">The metadata.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="bag">The document bag.</param>
+    private static void KeepToolComponents(CdxMetadata metadata, SbomModel model, ExtensionBag bag)
+    {
         if (metadata.Tools?.Components is { Count: > 0 } toolComponents)
         {
             bag.Set("metadata/tools/components", BagJson.Serialize(toolComponents, CycloneDxJsonContext.Default.ListCdxComponent));
@@ -454,11 +472,6 @@ internal static class CycloneDxReader
         if (toolDetails > 0)
         {
             model.UnrestoredCategories.Add("tool details");
-        }
-
-        if (!bag.IsEmpty)
-        {
-            model.Extensions = bag;
         }
     }
 
@@ -787,13 +800,7 @@ internal static class CycloneDxReader
                         component.Supplier.Kind = value == "person" ? PartyKind.Person : PartyKind.Organization;
                         break;
                     case PropertyNames.ContainedBy:
-                        if (!_containedByHints.TryGetValue(component.Key, out var hints))
-                        {
-                            hints = [with(StringComparer.Ordinal)];
-                            _containedByHints[component.Key] = hints;
-                        }
-
-                        hints.Add(value);
+                        AddContainedByHint(component, value);
                         break;
                     case PropertyNames.LicenseProvenance:
                         component.ConcludedProvenance = FormatText.ParseProvenance(value);
@@ -802,22 +809,48 @@ internal static class CycloneDxReader
                         component.NoticeText = value;
                         break;
                     default:
-                        // Other properties are carried through; a repeated name keeps the first value
-                        if (property.Name == null || component.Properties.ContainsKey(property.Name))
-                        {
-                            _model.CountUnmapped("repeated properties");
-                            unmapped.Add(property);
-                        }
-                        else
-                        {
-                            component.Properties[property.Name] = value;
-                        }
-
+                        CarryThroughProperty(property, value, component, unmapped);
                         break;
                 }
             }
 
             return unmapped;
+        }
+
+        /// <summary>
+        ///     Records a hint that the component is contained by another component.
+        /// </summary>
+        /// <param name="component">The model component.</param>
+        /// <param name="value">The hint value.</param>
+        private void AddContainedByHint(ModelComponent component, string value)
+        {
+            if (!_containedByHints.TryGetValue(component.Key, out var hints))
+            {
+                hints = [with(StringComparer.Ordinal)];
+                _containedByHints[component.Key] = hints;
+            }
+
+            hints.Add(value);
+        }
+
+        /// <summary>
+        ///     Carries a property through to the component; a repeated name keeps the first value.
+        /// </summary>
+        /// <param name="property">The property.</param>
+        /// <param name="value">The value of the property.</param>
+        /// <param name="component">The model component.</param>
+        /// <param name="unmapped">The properties that the model cannot hold, to add a repeated or unnamed one to.</param>
+        private void CarryThroughProperty(CdxProperty property, string value, ModelComponent component, List<CdxProperty> unmapped)
+        {
+            if (property.Name == null || component.Properties.ContainsKey(property.Name))
+            {
+                _model.CountUnmapped("repeated properties");
+                unmapped.Add(property);
+            }
+            else
+            {
+                component.Properties[property.Name] = value;
+            }
         }
 
         /// <summary>
@@ -1039,13 +1072,7 @@ internal static class CycloneDxReader
         private ExtensionBag? KeepData(CdxComponent source, List<CdxProperty> properties, List<CdxExternalReference> references)
         {
             var bag = new ExtensionBag(FormatFamily.CycloneDx);
-            KeepJson(_model, bag, "pedigree", source.Pedigree is { } pedigree ? BagJson.Compact(pedigree) : null, false);
-            KeepJson(_model, bag, "evidence", source.Evidence is { } evidence ? BagJson.Compact(evidence) : null, false);
-            KeepJson(_model, bag, "releaseNotes", source.ReleaseNotes is { } notes ? BagJson.Compact(notes) : null, false);
-            KeepJson(_model, bag, "modelCard", source.ModelCard is { } card ? BagJson.Compact(card) : null, false);
-            KeepJson(_model, bag, "swid", source.Swid is { } swid ? BagJson.Compact(swid) : null, false);
-            KeepJson(_model, bag, FormatText.Signature, source.Signature is { } signature ? BagJson.Compact(signature) : null, false);
-            KeepJson(_model, bag, "data", source.Data is { Count: > 0 } data ? ArrayOf(data) : null, false);
+            KeepComponentObjects(source, bag);
             if (!string.IsNullOrEmpty(source.Publisher))
             {
                 bag.Set("publisher", BagJson.String(source.Publisher));
@@ -1081,6 +1108,24 @@ internal static class CycloneDxReader
             KeepReferences(_model, bag, "externalReferences", references, _is17);
             return bag.IsEmpty ? null : bag;
         }
+
+        /// <summary>
+        ///     Keeps the whole objects of a component that the model has no field for, other than the cryptographic
+        ///     properties.
+        /// </summary>
+        /// <param name="source">The CycloneDX component.</param>
+        /// <param name="bag">The bag to keep them in.</param>
+        private void KeepComponentObjects(CdxComponent source, ExtensionBag bag)
+        {
+            KeepJson(_model, bag, "pedigree", source.Pedigree is { } pedigree ? BagJson.Compact(pedigree) : null, false);
+            KeepJson(_model, bag, "evidence", source.Evidence is { } evidence ? BagJson.Compact(evidence) : null, false);
+            KeepJson(_model, bag, "releaseNotes", source.ReleaseNotes is { } notes ? BagJson.Compact(notes) : null, false);
+            KeepJson(_model, bag, "modelCard", source.ModelCard is { } card ? BagJson.Compact(card) : null, false);
+            KeepJson(_model, bag, "swid", source.Swid is { } swid ? BagJson.Compact(swid) : null, false);
+            KeepJson(_model, bag, FormatText.Signature, source.Signature is { } signature ? BagJson.Compact(signature) : null, false);
+            KeepJson(_model, bag, "data", source.Data is { Count: > 0 } data ? ArrayOf(data) : null, false);
+        }
+
         /// <summary>
         ///     Counts the component data that the model has no field for.
         /// </summary>

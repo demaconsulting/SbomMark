@@ -806,30 +806,7 @@ internal static class CycloneDxWriter
             var name = member.Key.Substring(prefix.Length);
             if (member.Key.StartsWith(toolsPrefix, StringComparison.Ordinal))
             {
-                var toolsMember = member.Key.Substring(toolsPrefix.Length);
-                if (toolsMember == "components" && metadata.Tools?.Components == null)
-                {
-                    continue;
-                }
-
-                metadata.Tools ??= new CdxTools();
-                if (toolsMember == "services")
-                {
-                    metadata.Tools.Services = BagJson.Element(member.Value).EnumerateArray().ToList();
-                }
-                else if (toolsMember == "components")
-                {
-                    // A tool that is still in the model gets its source component back
-                    var sources = BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxComponent) ?? [];
-                    metadata.Tools.Components = (metadata.Tools.Components ?? [])
-                        .Select(t => sources.Find(s => s.Name == t.Name && s.Version == t.Version) ?? t)
-                        .ToList();
-                }
-                else
-                {
-                    metadata.Tools.Extensions = BagJson.Merge([new KeyValuePair<string, string>(toolsMember, member.Value)], metadata.Tools.Extensions);
-                }
-
+                ApplyToolsMember(metadata, member.Key.Substring(toolsPrefix.Length), member.Value);
                 continue;
             }
 
@@ -839,15 +816,7 @@ internal static class CycloneDxWriter
                     metadata.Licenses = BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.ListCdxLicenseChoice);
                     break;
                 case "supplier":
-                    // The source entity replaces the written one while it still describes the subject supplier
-                    var source = BagJson.Deserialize(member.Value, CycloneDxJsonContext.Default.CdxOrganizationalEntity);
-                    var supplier = graph.Model.Subject?.Supplier;
-                    var read = supplier == null ? null : CycloneDxReader.ReadParty(source, supplier.Kind);
-                    if (read != null && read.Name == supplier!.Name && read.Url == supplier.Url && read.Email == supplier.Email)
-                    {
-                        metadata.Supplier = source;
-                    }
-
+                    ApplyMetadataSupplier(metadata, member.Value, graph);
                     break;
                 case "properties":
                     metadata.Properties = (metadata.Properties ?? [])
@@ -863,6 +832,56 @@ internal static class CycloneDxWriter
                     metadata.Extensions = BagJson.Merge([new KeyValuePair<string, string>(name, member.Value)], metadata.Extensions);
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    ///     Restores one <c>metadata/tools/</c> member of the document bag into the tools of the metadata.
+    /// </summary>
+    /// <param name="metadata">The metadata being written.</param>
+    /// <param name="toolsMember">The member name below <c>metadata/tools/</c>.</param>
+    /// <param name="value">The kept JSON of the member.</param>
+    private static void ApplyToolsMember(CdxMetadata metadata, string toolsMember, string value)
+    {
+        if (toolsMember == "components" && metadata.Tools?.Components == null)
+        {
+            return;
+        }
+
+        metadata.Tools ??= new CdxTools();
+        if (toolsMember == "services")
+        {
+            metadata.Tools.Services = BagJson.Element(value).EnumerateArray().ToList();
+        }
+        else if (toolsMember == "components")
+        {
+            // A tool that is still in the model gets its source component back
+            var sources = BagJson.Deserialize(value, CycloneDxJsonContext.Default.ListCdxComponent) ?? [];
+            metadata.Tools.Components = (metadata.Tools.Components ?? [])
+                .Select(t => sources.Find(s => s.Name == t.Name && s.Version == t.Version) ?? t)
+                .ToList();
+        }
+        else
+        {
+            metadata.Tools.Extensions = BagJson.Merge([new KeyValuePair<string, string>(toolsMember, value)], metadata.Tools.Extensions);
+        }
+    }
+
+    /// <summary>
+    ///     Restores the kept <c>metadata/supplier</c> entity while it still describes the subject supplier.
+    /// </summary>
+    /// <param name="metadata">The metadata being written.</param>
+    /// <param name="value">The kept JSON of the supplier.</param>
+    /// <param name="graph">The relationship index, which holds the model.</param>
+    private static void ApplyMetadataSupplier(CdxMetadata metadata, string value, Graph graph)
+    {
+        // The source entity replaces the written one while it still describes the subject supplier
+        var source = BagJson.Deserialize(value, CycloneDxJsonContext.Default.CdxOrganizationalEntity);
+        var supplier = graph.Model.Subject?.Supplier;
+        var read = supplier == null ? null : CycloneDxReader.ReadParty(source, supplier.Kind);
+        if (read != null && read.Name == supplier!.Name && read.Url == supplier.Url && read.Email == supplier.Email)
+        {
+            metadata.Supplier = source;
         }
     }
 

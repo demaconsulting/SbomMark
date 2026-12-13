@@ -167,8 +167,19 @@ internal static class SpdxReader
         }
 
         // The lifecycle and context lines that the SPDX writer emits; the rest is the comment
+        ReadCreationComment(creation.Comment, model);
+    }
+
+    /// <summary>
+    ///     Reads the creation comment: the lifecycle and context lines that the SPDX writer emits, and the rest as the
+    ///     comment.
+    /// </summary>
+    /// <param name="comment">The creation comment, or null.</param>
+    /// <param name="model">The model.</param>
+    private static void ReadCreationComment(string? comment, SbomModel model)
+    {
         var rest = new List<string>();
-        foreach (var line in (creation.Comment ?? string.Empty).Replace("\r\n", "\n").Split('\n'))
+        foreach (var line in (comment ?? string.Empty).Replace("\r\n", "\n").Split('\n'))
         {
             if (line.StartsWith("Lifecycle: ", StringComparison.Ordinal) &&
                 ParsePhase(line.Substring("Lifecycle: ".Length)) is { } phase)
@@ -683,42 +694,19 @@ internal static class SpdxReader
             // Relationships with the document: only DESCRIBES and DESCRIBED_BY are mapped
             if (from == DocumentId || to == DocumentId)
             {
-                if (type == "DESCRIBES" && from == DocumentId)
-                {
-                    AddDescribed(to);
-                }
-                else if (type == "DESCRIBED_BY" && to == DocumentId)
-                {
-                    AddDescribed(from);
-                }
-                else
-                {
-                    _model.CountUnmapped(FormatText.RelationshipTypes);
-                    KeepRelationship(relationship);
-                }
-
+                ReadDocumentRelationship(relationship);
                 return;
             }
 
             // NONE and NOASSERTION targets of DEPENDS_ON are completeness statements (decision D20)
             if (to is None or NoAssertion)
             {
-                if (type == DependsOn && TryResolve(from, out var subject))
-                {
-                    (to == None ? _knownEmpty : _noAssertion).Add(subject);
-                }
-                else if (type != DependsOn)
-                {
-                    _model.CountUnmapped(FormatText.RelationshipTypes);
-                    KeepRelationship(relationship);
-                }
-
+                ReadCompletenessStatement(relationship);
                 return;
             }
 
             // Elements of other documents are not in the model
-            if ((from?.StartsWith("DocumentRef-", StringComparison.Ordinal) ?? false) ||
-                (to?.StartsWith("DocumentRef-", StringComparison.Ordinal) ?? false))
+            if (IsExternalDocumentReference(from) || IsExternalDocumentReference(to))
             {
                 _model.CountUnmapped("external document relationships");
                 KeepRelationship(relationship);
@@ -750,6 +738,59 @@ internal static class SpdxReader
                 linked.Properties.TryAdd(Generation.GenerationProperties.Linkage, linkage);
             }
         }
+
+        /// <summary>
+        ///     Reads a relationship with the document: only DESCRIBES and DESCRIBED_BY are mapped.
+        /// </summary>
+        /// <param name="relationship">The relationship, which names the document as one of its elements.</param>
+        private void ReadDocumentRelationship(SpdxJsonRelationship relationship)
+        {
+            var from = relationship.SpdxElementId;
+            var to = relationship.RelatedSpdxElement;
+            var type = relationship.RelationshipType;
+            if (type == "DESCRIBES" && from == DocumentId)
+            {
+                AddDescribed(to);
+            }
+            else if (type == "DESCRIBED_BY" && to == DocumentId)
+            {
+                AddDescribed(from);
+            }
+            else
+            {
+                _model.CountUnmapped(FormatText.RelationshipTypes);
+                KeepRelationship(relationship);
+            }
+        }
+
+        /// <summary>
+        ///     Reads a relationship whose target is NONE or NOASSERTION: for DEPENDS_ON a completeness statement
+        ///     (decision D20), otherwise an unmapped relationship.
+        /// </summary>
+        /// <param name="relationship">The relationship.</param>
+        private void ReadCompletenessStatement(SpdxJsonRelationship relationship)
+        {
+            var from = relationship.SpdxElementId;
+            var to = relationship.RelatedSpdxElement;
+            var type = relationship.RelationshipType;
+            if (type == DependsOn && TryResolve(from, out var subject))
+            {
+                (to == None ? _knownEmpty : _noAssertion).Add(subject);
+            }
+            else if (type != DependsOn)
+            {
+                _model.CountUnmapped(FormatText.RelationshipTypes);
+                KeepRelationship(relationship);
+            }
+        }
+
+        /// <summary>
+        ///     Checks whether an SPDXID names an element of another document.
+        /// </summary>
+        /// <param name="reference">The SPDXID, or null.</param>
+        /// <returns>True for a <c>DocumentRef-</c> identifier.</returns>
+        private static bool IsExternalDocumentReference(string? reference) =>
+            reference?.StartsWith("DocumentRef-", StringComparison.Ordinal) ?? false;
 
         /// <summary>
         ///     Applies the file lists, the describes default and the completeness statements.
