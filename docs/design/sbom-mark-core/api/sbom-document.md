@@ -151,8 +151,8 @@ an `SbomNoticesOptions` and `MarkdownReporter.WriteThirdPartyNotices`.
 **Apply(SbomDecoration decoration)**: Applies a decoration to the document.
 
 - *Parameters*: `SbomDecoration decoration` — the parsed decoration.
-- *Returns*: the warnings of the decoration (SBM4007 for an override that matched nothing, SBM4008 for a glob that
-  matched no file); empty when there are none.
+- *Returns*: the findings of the decoration (the information SBM4007 for an override that matched nothing, the warning
+  SBM4008 for a glob that matched no file); empty when there are none.
 - *Preconditions*: `decoration` is not null.
 - *Postconditions*: The model holds the decoration in canonical order, and `Authors`, `Subject` and `Components` are
   rebuilt from it. A loaded document whose model changed is a revision at the next save (decision D21); applying a

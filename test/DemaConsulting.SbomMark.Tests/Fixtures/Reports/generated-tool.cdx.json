@@ -320,7 +320,7 @@
   "components": [
     {
       "type": "library",
-      "bom-ref": "component:Fixture.Core@1.2.3",
+      "bom-ref": "pkg:generic/Fixture.Core@1.2.3",
       "supplier": {
         "name": "DEMA Consulting"
       },
@@ -333,6 +333,20 @@
       "name": "Fixture.Core",
       "version": "1.2.3",
       "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-1",
+          "content": "ad376df1f82322959b531f12bd73d5d0ccb0dc87"
+        },
+        {
+          "alg": "SHA-256",
+          "content": "5ca25d2e55e83303a9f68c2f2decf51c259fa7a568f84581a37d4cf2de02de23"
+        },
+        {
+          "alg": "SHA-512",
+          "content": "a12cac67bd0213c2bd2ffcee7278d971c9c1975372eb598d53e118b7767fef9f98014377a24d5074eb5883a3a9d685384a07a3c1bf3b3894982dbe7d6557bcbb"
+        }
+      ],
       "licenses": [
         {
           "license": {
@@ -353,6 +367,7 @@
           }
         }
       ],
+      "purl": "pkg:generic/Fixture.Core@1.2.3",
       "externalReferences": [
         {
           "url": "https://github.com/demaconsulting/Fixture",
@@ -1031,7 +1046,7 @@
   ],
   "dependencies": [
     {
-      "ref": "component:Fixture.Core@1.2.3",
+      "ref": "pkg:generic/Fixture.Core@1.2.3",
       "dependsOn": [
         "pkg:nuget/antlr4.runtime.standard@4.13.1",
         "pkg:nuget/microsoft.extensions.filesystemglobbing@9.0.0",
@@ -1044,7 +1059,7 @@
     {
       "ref": "pkg:nuget/demaconsulting.fixture.tool@1.2.3",
       "dependsOn": [
-        "component:Fixture.Core@1.2.3",
+        "pkg:generic/Fixture.Core@1.2.3",
         "pkg:nuget/microsoft.sourcelink.github@10.0.100",
         "pkg:nuget/polyfill@11.4.5",
         "pkg:nuget/sonaranalyzer.csharp@10.0.0"
@@ -1076,7 +1091,7 @@
     {
       "aggregate": "complete",
       "dependencies": [
-        "component:Fixture.Core@1.2.3",
+        "pkg:generic/Fixture.Core@1.2.3",
         "pkg:nuget/antlr4.runtime.standard@4.13.1",
         "pkg:nuget/demaconsulting.fixture.tool@1.2.3",
         "pkg:nuget/microsoft.extensions.filesystemglobbing@9.0.0",
@@ -1089,7 +1104,7 @@
     {
       "aggregate": "unknown",
       "assemblies": [
-        "component:Fixture.Core@1.2.3",
+        "pkg:generic/Fixture.Core@1.2.3",
         "pkg:nuget/antlr4.runtime.standard@4.13.1",
         "pkg:nuget/microsoft.extensions.filesystemglobbing@9.0.0",
         "pkg:nuget/mono.cecil@0.11.6"

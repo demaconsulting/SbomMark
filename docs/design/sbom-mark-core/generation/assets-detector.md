@@ -38,6 +38,13 @@ a package that the framework lists, or, when the file has no direct information,
 on; a project that the restore data names, or that nothing else depends on. A project reference adds the names of its
 output assemblies to the own assemblies.
 
+The file of a bundled project (`Bundled`, decision D47) gets a node of the project, which owns `{name}.dll`,
+`{name}.exe` and the apphost under every name of `BundledProjectNames`: the project name of the restore data (the
+package id of a packable project), the name of its project file (`ProjectPath`) and the `AssemblyName` that the project
+file sets, which is read from the file of that name in the folder above the `obj` folder of the assets file (never from
+the recorded path, which is untrusted; only a plain `AssemblyName` element of a file of at most 1 MiB, with a name made
+of letters, digits, `.`, `_`, `-` and `+`). Those names are the aliases of the node (decision D51).
+
 The assets file is untrusted data (decision D46), so before a package entry is resolved `IsSafeEntry` checks it: the
 name must be a package id (ASCII letters and digits, `.`, `_` and `-`), the version a package version, and the path of
 the library, when it has one, exactly `id/version` (without regard to case, the version normalized), so it has no

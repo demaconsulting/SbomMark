@@ -226,7 +226,8 @@ attribution stay in the engine and work on the combined model.
    - another URL in the curated table is the concluded license, with the provenance `url-table` (reported as the
      information SBM3005);
    - an unknown URL gives `NOASSERTION` and is reported after the decoration, as SBM3004 for a component that ships and
-     as the information SBM3045 for one that does not (by the scope that the decoration left, decision D50);
+     as the information SBM3045 for one that does not (by the scope that the decoration left, decision D50), and not at
+     all for a component to which the decoration gave a license expression, the subject included (decision D51);
    - a license file is read, and its text is used with the identifier `LicenseRef-sbommark-{id}-{hash12}` (SBM3015
      when the file is missing);
    - for third-party packages, the concluded license is set only by a curated URL or by `ConcludeFromDeclared`
@@ -313,8 +314,9 @@ packages of one release agree with each other.
     projects of one release are built with one version (a CI restore runs before it is known) [D47]. The component
     also has the package file name and the archive classification, like any package.
   - Internal and never published: a first-party component with the supplier, manufacturer, license and source
-    repository of the subject, the release (subject) version, and **no NuGet purl**; its key is
-    `component:{name}@{version}`.
+    repository of the subject, the release (subject) version, **no NuGet purl** but the generic purl
+    `pkg:generic/{name}@{version}` (its key), so that it is uniquely identified, and the hashes of its assembly when it
+    owns exactly one `.dll` [D51].
 - **Bundled project without a reference in the restore graph** [D47]: a package that ships the output of another
   project (a tool under `tools/`) whose project reference only orders the build has no restore graph for it. An assets
   file bound with `SbomAssetsBinding.Bundled` is the restore data of that project: the project is added as a project
@@ -476,11 +478,11 @@ onward, the decoration, the conformance warnings, the canonical order and the id
 - *Payload*: every file of the folder is hashed (SHA-1, SHA-256 and SHA-512) and classified, in ordinal order of the
   relative path with `/` separators. Links are neither followed nor listed (SBM3020).
 - *Components*: the `*.deps.json` files of the folder give the packages and the runtime packs with their package
-  SHA-512, and the project references as first-party components without a NuGet purl [D28]. No package folder is read
-  for them, so licenses and suppliers stay NOASSERTION unless a decoration supplies them. The packages that a named
-  `packages.config` lists (the output folder of a native build or of an IAR project, an installer payload) come from
-  the detector `packages-config` with their metadata, edges and linkage, and unify with the deps components by package
-  URL [D33, D35, D41].
+  SHA-512, and the project references as first-party components with a generic purl and no NuGet purl [D28, D51]. No
+  package folder is read for them, so licenses and suppliers stay NOASSERTION unless a decoration supplies them. The
+  packages that a named `packages.config` lists (the output folder of a native build or of an IAR project, an installer
+  payload) come from the detector `packages-config` with their metadata, edges and linkage, and unify with the deps
+  components by package URL [D33, D35, D41].
 - *Attribution* [D6]: each file belongs to the component that contributes it, by its path in the folder or by a payload
   hash match with a package of a list; a binary that
   no component contains and that is not an assembly of the folder's own projects is SBM3016. A static library of a

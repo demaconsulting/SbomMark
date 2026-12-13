@@ -113,7 +113,7 @@ create them):
 - **SBM4004** (error): A decoration variable is not defined.
 - **SBM4005** (error): A decoration reference matches nothing.
 - **SBM4006** (error): A decoration entry is a duplicate or collides with an existing element.
-- **SBM4007** (warning): A decoration override matched no component.
+- **SBM4007** (info): A decoration override matched no component.
 - **SBM4008** (warning): A decoration file pattern matched no file.
 - **SBM4009** (error): A decoration value is invalid.
 - **SBM9001** (error): An internal error occurred.

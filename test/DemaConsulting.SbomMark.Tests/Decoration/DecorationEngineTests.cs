@@ -362,9 +362,11 @@ public class DecorationEngineTests
                 supplier: unknown
             """);
 
-        // Assert: both warnings, with the offending pattern named
+        // Assert: the unmatched override is information (a decoration shared by several projects matches in some only,
+        // decision D51) and the unmatched glob a warning, with the offending pattern named
         Assert.Equal(new[] { "SBM4007", "SBM4008" }, warnings.Select(w => w.Code).ToArray());
-        Assert.All(warnings, w => Assert.Equal(SbomSeverity.Warning, w.Severity));
+        Assert.Equal(SbomSeverity.Info, warnings[0].Severity);
+        Assert.Equal(SbomSeverity.Warning, warnings[1].Severity);
         Assert.Contains("WIN-X64/**", warnings[1].Message);
     }
 

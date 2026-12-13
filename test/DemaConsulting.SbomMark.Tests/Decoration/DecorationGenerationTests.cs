@@ -194,6 +194,54 @@ public class DecorationGenerationTests
     }
 
     /// <summary>
+    ///     Proves that the license of the subject is evaluated after the decoration like the license of any other component:
+    ///     a package without a license gives one SBM3004 (and SBM3010) without a decoration, and a decoration override that
+    ///     states the license gives neither (decision D51); a concluded license alone resolves SBM3004 but not SBM3010.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_SubjectLicenseFromDecoration_ResolvesSbm3004()
+    {
+        // Arrange: a package whose nuspec states no license
+        using var fixture = new PackageFixture();
+        var (_, assets) = ToolBundlingProjectReferences(fixture);
+        var package = fixture.WriteNupkg(
+            "unlicensed.1.0.0.nupkg",
+            PackageFixture.Nuspec("DemaConsulting.Fixture.Tool", "1.0.0", "<authors>DEMA Consulting</authors>"),
+            new Dictionary<string, byte[]> { ["tools/net10.0/any/DemaConsulting.Fixture.Tool.dll"] = PackageFixture.Binary("tool") },
+            "DemaConsulting.Fixture.Tool.nuspec");
+
+        // Act
+        var plain = SbomGenerator.Generate(OptionsWith(package, assets, null, includeBuild: true));
+        var declared = SbomGenerator.Generate(OptionsWith(package, assets, "overrides:\n  - match: { name: DemaConsulting.Fixture.Tool }\n    license: MIT\n", includeBuild: true));
+        var concluded = SbomGenerator.Generate(OptionsWith(package, assets, "overrides:\n  - match: { name: DemaConsulting.Fixture.Tool }\n    concluded-license: MIT\n", includeBuild: true));
+
+        // Assert: one SBM3004 for the subject, not two, and none once the decoration states the license
+        var warning = Assert.Single(plain.Diagnostics, d => d.Code == "SBM3004");
+        Assert.Contains("DemaConsulting.Fixture.Tool", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("1 occurrence", warning.Message, StringComparison.Ordinal);
+        Assert.Contains(plain.Diagnostics, d => d.Code == "SBM3010");
+        Assert.DoesNotContain(declared.Diagnostics, d => d.Code is "SBM3004" or "SBM3010");
+        Assert.DoesNotContain(concluded.Diagnostics, d => d.Code == "SBM3004");
+        Assert.Contains(concluded.Diagnostics, d => d.Code == "SBM3010");
+    }
+
+    /// <summary>
+    ///     Proves that an override that matches nothing is information, not a warning (decision D51): a decoration file
+    ///     that several projects share matches in some of them only.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_UnmatchedOverride_IsInformation()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var result = SbomGenerator.Generate(OptionsWith(package, assets, "overrides:\n  - match: { name: Absent.Package }\n    supplier: unknown\n", includeBuild: true));
+
+        // Assert
+        Assert.Equal(SbomSeverity.Info, Assert.Single(result.Diagnostics, d => d.Code == "SBM4007").Severity);
+    }
+
+    /// <summary>
     ///     Proves that an unresolved license is information (SBM3045) for build-only components and a warning (SBM3004) for
     ///     shipped ones, and that the scope the decoration leaves decides: a decoration that promotes a build-only package
     ///     to runtime makes its unresolved license a warning again (decision D50).

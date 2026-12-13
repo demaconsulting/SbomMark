@@ -89,7 +89,7 @@ internal sealed class AssetsDetector : IDetector
                     continue;
                 }
 
-                Ingest(state, file, folders, framework, target, subjectId, binding.Bundled ? file.ProjectName : null);
+                Ingest(state, file, folders, framework, target, subjectId, binding.Bundled ? file.ProjectName : null, binding.Path);
             }
         }
     }
@@ -107,6 +107,7 @@ internal sealed class AssetsDetector : IDetector
     ///     The name of the project that the file belongs to when the package bundles that project's output (the file
     ///     is bound with <see cref="SbomAssetsBinding.Bundled"/>), else null.
     /// </param>
+    /// <param name="assetsPath">The path of the assets file, from which a bundled project's own project file is found.</param>
     private void Ingest(
         DetectionState state,
         AssetsFile file,
@@ -114,7 +115,8 @@ internal sealed class AssetsDetector : IDetector
         string framework,
         IReadOnlyList<AssetsTargetEntry> entries,
         string subjectId,
-        string? bundledProject = null)
+        string? bundledProject = null,
+        string? assetsPath = null)
     {
         var usable = entries.Where(e => !string.Equals(e.Name, subjectId, StringComparison.OrdinalIgnoreCase)).ToList();
         var byName = new Dictionary<string, AssetsTargetEntry>(StringComparer.OrdinalIgnoreCase);
@@ -207,7 +209,7 @@ internal sealed class AssetsDetector : IDetector
 
         if (bundledProject != null && !string.Equals(bundledProject, subjectId, StringComparison.OrdinalIgnoreCase))
         {
-            AddBundledProject(state, file, framework, bundledProject, usable, directPackages, directProjects);
+            AddBundledProject(state, file, assetsPath, framework, bundledProject, usable, directPackages, directProjects);
         }
     }
 
@@ -243,6 +245,7 @@ internal sealed class AssetsDetector : IDetector
     /// </summary>
     /// <param name="state">The state of the run.</param>
     /// <param name="file">The assets file of the bundled project.</param>
+    /// <param name="assetsPath">The path of the assets file, or null.</param>
     /// <param name="framework">The target framework of the binding.</param>
     /// <param name="name">The project name.</param>
     /// <param name="entries">The entries of the bound target, without the subject.</param>
@@ -257,6 +260,7 @@ internal sealed class AssetsDetector : IDetector
     private void AddBundledProject(
         DetectionState state,
         AssetsFile file,
+        string? assetsPath,
         string framework,
         string name,
         IReadOnlyList<AssetsTargetEntry> entries,
@@ -280,9 +284,14 @@ internal sealed class AssetsDetector : IDetector
         node.Detectors.Add(Name);
         node.Frameworks.Add(framework);
         node.Direct = true;
-        node.AssemblyNames.Add(name + ".dll");
-        node.AssemblyNames.Add(name + ".exe");
-        node.AssemblyNames.Add(name);
+        foreach (var own in BundledProjectNames(file, assetsPath, name))
+        {
+            node.Aliases.Add(own);
+            node.AssemblyNames.Add(own + ".dll");
+            node.AssemblyNames.Add(own + ".exe");
+            node.AssemblyNames.Add(own);
+        }
+
         foreach (var entry in entries.Where(e => e.IsProject
                      ? directProjects.Contains(e.Name, StringComparer.OrdinalIgnoreCase)
                      : directPackages.Contains(e.Name, StringComparer.OrdinalIgnoreCase)))
@@ -290,6 +299,75 @@ internal sealed class AssetsDetector : IDetector
             node.Children.Add(NodeKey(entry.Name, entry.Version));
         }
     }
+
+    /// <summary>
+    ///     Gets the names under which a bundled project ships its own assemblies: the project name of the restore data,
+    ///     the name of its project file and its <c>AssemblyName</c>. The restore data names a packable project by its
+    ///     package id, which is not the assembly name (a project <c>Contoso.Tool.csproj</c> with the package id
+    ///     <c>Contoso.Platform.Tool</c> builds <c>Contoso.Tool.dll</c>).
+    /// </summary>
+    /// <param name="file">The assets file of the bundled project.</param>
+    /// <param name="assetsPath">The path of the assets file, or null.</param>
+    /// <param name="name">The project name of the restore data.</param>
+    /// <returns>The distinct names, the project name first.</returns>
+    /// <remarks>
+    ///     The assets file is untrusted, so the project file is not found through its recorded path: it is the file of that
+    ///     name in the folder above the <c>obj</c> folder of the assets file, which is where the restore wrote it. Only a
+    ///     plain <c>AssemblyName</c> element of a file of at most 1 MiB is read, and a name that is not a plain file name
+    ///     is ignored.
+    /// </remarks>
+    private static List<string> BundledProjectNames(AssetsFile file, string? assetsPath, string name)
+    {
+        var names = new List<string> { name };
+        var projectPath = file.ProjectPath;
+        if (projectPath == null || projectPath.Trim().Length == 0)
+        {
+            return names;
+        }
+
+        var projectFile = projectPath.Substring(projectPath.LastIndexOfAny(['/', '\\']) + 1);
+        var stem = Path.GetFileNameWithoutExtension(projectFile);
+        if (IsPlainName(stem) && !names.Contains(stem, StringComparer.OrdinalIgnoreCase))
+        {
+            names.Add(stem);
+        }
+
+        try
+        {
+            var objFolder = assetsPath == null ? null : Path.GetDirectoryName(Path.GetFullPath(assetsPath));
+            var projectFolder = objFolder == null ? null : Path.GetDirectoryName(objFolder);
+            if (projectFolder != null && IsPlainName(projectFile) && File.Exists(Path.Join(projectFolder, projectFile)))
+            {
+                var info = new FileInfo(Path.Join(projectFolder, projectFile));
+                if (info.Length <= 1024 * 1024)
+                {
+                    var match = System.Text.RegularExpressions.Regex.Match(
+                        File.ReadAllText(info.FullName),
+                        @"<AssemblyName>\s*([^<>$()\s]+)\s*</AssemblyName>",
+                        System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+                        TimeSpan.FromSeconds(1));
+                    if (match.Success && IsPlainName(match.Groups[1].Value) && !names.Contains(match.Groups[1].Value, StringComparer.OrdinalIgnoreCase))
+                    {
+                        names.Add(match.Groups[1].Value);
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            // The project file is only a second source of the name; the file name already gave one
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    ///     Checks that a text is a plain file name: letters, digits, dots, underscores, plus signs and hyphens.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>True when the text is not empty and has no other character.</returns>
+    private static bool IsPlainName(string text) =>
+        text.Length is > 0 and <= 200 && text.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or '+');
 
     /// <summary>
     ///     Checks the id, the version and the path of a package library of the untrusted assets file.

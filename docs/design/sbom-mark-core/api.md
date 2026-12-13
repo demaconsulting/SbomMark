@@ -408,7 +408,7 @@ The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 - **SBM4004**: undefined variable.
 - **SBM4005**: unknown reference.
 - **SBM4006**: duplicate, or a component that collides with an existing element.
-- **SBM4007** (warning): unmatched override.
+- **SBM4007** (info): unmatched override; a decoration file that several projects share matches in some only [D51].
 - **SBM4008** (warning): unmatched glob.
 - **SBM4009**: invalid value, including an invalid purl, or a `linkage` that is not `static`, `dynamic`,
   `embedded-source` or `none` *(PR 14c)*.

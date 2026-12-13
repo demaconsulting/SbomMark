@@ -27,7 +27,9 @@ parses and compares NuGet versions and version ranges for the engine's graph and
 **AssetsFile**: `sealed class` — the parsed file:
 
 - `Version`: `int` — the file format version, 3 or 4.
-- `ProjectName`: `string?` — `project.restore.projectName`.
+- `ProjectName`: `string?` — `project.restore.projectName`, which is the package id for a packable project.
+- `ProjectPath`: `string?` — `project.restore.projectPath`, whose file name is the name of the project file (decision
+  D51).
 - `PackageFolders`: `List<string>` — the package folders that hold the restored packages.
 - `Libraries`: `Dictionary<string, AssetsLibrary>` — by `name/version`, case-insensitive.
 - Private tables: the targets by raw key (`net10.0` or `net10.0/win-x64`), and the direct packages and direct project

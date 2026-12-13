@@ -63,6 +63,10 @@
     <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
     <SbomMarkRecordBuildTools Condition="'$(SbomMarkRecordBuildTools)' == ''">false</SbomMarkRecordBuildTools>
     <SbomMarkProjectAssets Condition="'$(SbomMarkProjectAssets)' == ''">true</SbomMarkProjectAssets>
+    <!-- A pack whose SbomMark task failed does not leave a package in the output folder, where a pipeline that ignores the
+         exit code would ship it (decision D51); SbomMarkKeepPackageOnError=true keeps it for inspection -->
+    <_SbomMarkDeleteOnFailure>true</_SbomMarkDeleteOnFailure>
+    <_SbomMarkDeleteOnFailure Condition="'$(SbomMarkKeepPackageOnError)' == 'true'">false</_SbomMarkDeleteOnFailure>
   </PropertyGroup>
 
   <!--
@@ -100,7 +104,8 @@
                   NoticesFile="%(_SbomMarkPackage.NoticesFile)"
                   TreatWarningsAsErrors="$([System.String]::Equals('$(TreatWarningsAsErrors)', 'true', System.StringComparison.OrdinalIgnoreCase))"
                   WarningsNotAsErrors="$(WarningsNotAsErrors)"
-                  NoWarn="$(NoWarn)" />
+                  NoWarn="$(NoWarn)"
+                  DeletePackageOnFailure="$(_SbomMarkDeleteOnFailure)" />
     <Touch Files="$(_SbomMarkStampFile)" AlwaysCreate="true" />
   </Target>
 

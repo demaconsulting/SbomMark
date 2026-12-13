@@ -54,7 +54,8 @@ to another; the revision digests are equal and the second application returns no
 `DecorationEngine_Apply_Twice_SameModel`.
 
 **DecorationEngine_Apply_NoMatch_WarnsSbm4007AndSbm4008**: A glob in the wrong case, another glob that matches nothing
-and an override for an absent package give SBM4007 and SBM4008 as warnings, and the message names the pattern. This
+and an override for an absent package give SBM4007 (information) and SBM4008 (warning), and the message names the
+pattern. This
 scenario is tested by `DecorationEngine_Apply_NoMatch_WarnsSbm4007AndSbm4008`.
 
 **DecorationEngine_Apply_Errors_LeaveModelUnchanged**: A collision (case variant of an existing NuGet purl), a purl

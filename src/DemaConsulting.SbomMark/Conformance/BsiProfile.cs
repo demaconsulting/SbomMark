@@ -60,7 +60,9 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         writer inherits, and are not examined; (4) the subject of a generated document, and the subject of an
 ///         SBOM that a package embeds and that was read from that package, is exempt from SBM7208 and
 ///         SBM7213, because its hash and address cannot exist before the package does, and a file cannot hold its
-///         own hash (decision D19: <c>extract</c> adds them to the sidecar files; decision D48); (5) the logical components of the guideline (3.2.2, which need only the creator,
+///         own hash (decision D19: <c>extract</c> adds them to the sidecar files; decision D48), and a first-party
+///         project that this build compiled is exempt from SBM7213 (its hash is the one of its assembly, and it is not
+///         distributed on its own; decision D51); (5) the logical components of the guideline (3.2.2, which need only the creator,
 ///         name, version, dependencies, licenses and identifiers) are not told apart from other components, so every
 ///         component is expected to carry the data of a deployable one. Stateless and thread-safe.
 ///     </para>
@@ -164,6 +166,7 @@ internal static class BsiProfile
             "SBM7213",
             AdditionalFields + " (URI of the deployable form of the component)",
             (model, component) => !IsExemptSubject(model, component) &&
+                                  !IsExemptProject(model, component) &&
                                   Sha512Of(component) != null &&
                                   RuleText.IsBlank(component.Distribution?.Url)),
         ConformanceRule.ForComponents(

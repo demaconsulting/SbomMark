@@ -341,9 +341,10 @@ sections:
         title: >-
           The library shall list a packable project reference that becomes a package dependency as a NuGet dependency
           component with the version actually built, and a bundled project reference as a contained, shipped component
-          with its dependencies, using the real package identity when the project is published in the same release and
-          a first-party component without a NuGet purl when it is not, and shall give each package a self-contained
-          SBOM in which the same component has the same purl and reference identifier as in the sibling SBOMs.
+          with its dependencies, using the real package identity when the project is published in the same release and a
+          first-party component with a generic purl and no NuGet purl when it is not, and shall give each package a
+          self-contained SBOM in which the same component has the same purl and reference identifier as in the sibling
+          SBOMs.
         tags: [system]
         justification: |
           A repository packs several packages from projects that reference each other, and Microsoft's tool treated
@@ -357,7 +358,7 @@ sections:
         tests:
           - SbomMarkCore_Generate_PackableProjectReference_NuGetDependencyWithBuiltVersion
           - SbomMarkCore_Generate_BundledPublishedProject_ContainedWithRealPurl
-          - SbomMarkCore_Generate_BundledInternalProject_FirstPartyNoPurl
+          - SbomMarkCore_Generate_BundledInternalProject_FirstPartyGenericPurl
           - SbomMarkCore_Generate_SiblingPackages_SameIdentityForSameComponent
           - SbomMarkCore_Generate_BundledDllWithOtherTfm_RecordsShippedTfm
           - SbomMarkCore_Generate_NoSelfReferenceAndNoZeroVersion

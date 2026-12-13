@@ -314,6 +314,190 @@ public class PayloadOwnershipTests
     }
 
     /// <summary>
+    ///     Proves the shape of a task package whose bundled tool is named by its package id in the restore data, while the
+    ///     project file and the assemblies carry the shorter name (project <c>Contoso.Docs.Tool.csproj</c> with the package
+    ///     id <c>DemaConsulting.Contoso.Docs.Tool</c> builds <c>Contoso.Docs.Tool.dll</c>): the tool still owns its
+    ///     assemblies under <c>tools/net10.0/any</c>, the apphost, the manifest and the runtime configuration, and it is a
+    ///     first-party component with the generic identity, the release version and the hash of its assembly.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledToolNamedByPackageId_OwnsItsAssembliesUnderItsFileName()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, ownAssets, toolAssets) = PackageBundlingAToolNamedByPackageId(fixture, "Contoso.Docs.Tool");
+
+        // Act: bound as the MSBuild hook binds it, with no published-project setting
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            Timestamp = Timestamp,
+        });
+        var model = ModelOf(result);
+
+        // Assert: nothing is unattributed, and the tool is a unique first-party component that contains its files
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3016" or "SBM3017");
+        var tool = Find(model, "DemaConsulting.Contoso.Docs.Tool");
+        Assert.Equal("pkg:generic/DemaConsulting.Contoso.Docs.Tool@1.0.0-pilot", tool.Purl);
+        Assert.Equal("1.0.0-pilot", tool.Version);
+        foreach (var file in new[] { "dll", "exe", "deps.json", "runtimeconfig.json" })
+        {
+            Assert.True(ContainsFile(model, tool, "tools/net10.0/any/Contoso.Docs.Tool." + file), file);
+        }
+
+        Assert.NotNull(tool.Hashes[HashAlgorithmId.Sha512]);
+        Assert.Contains(model.Relationships, r => r.From == SubjectOf(model).Key && r.Kind == RelationshipKind.Contains && r.To == tool.Key);
+    }
+
+    /// <summary>
+    ///     Proves that the assembly name that the project file of the bundled tool sets (an <c>AssemblyName</c> that is
+    ///     neither the package id nor the project file name) is found next to the <c>obj</c> folder of its assets file.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledToolWithCustomAssemblyName_IsFoundInItsProjectFile()
+    {
+        // Arrange: the project folder holds Contoso.Docs.Tool.csproj, which names the assembly Contoso.Docs.Cli
+        using var fixture = new PackageFixture();
+        var (package, ownAssets, toolAssets) = PackageBundlingAToolNamedByPackageId(fixture, "Contoso.Docs.Cli", writeProjectFile: true);
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            Timestamp = Timestamp,
+        });
+        var model = ModelOf(result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3016" or "SBM3017");
+        var tool = Find(model, "DemaConsulting.Contoso.Docs.Tool");
+        Assert.True(ContainsFile(model, tool, "tools/net10.0/any/Contoso.Docs.Cli.dll"));
+        Assert.True(ContainsFile(model, tool, "tools/net10.0/any/Contoso.Docs.Cli.exe"));
+    }
+
+    /// <summary>
+    ///     Proves that a published-project setting names the bundled tool by its project file name as well as by its
+    ///     package id, and gives it the package identity then.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledToolListedByProjectFileName_IsPublished()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, ownAssets, toolAssets) = PackageBundlingAToolNamedByPackageId(fixture, "Contoso.Docs.Tool");
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            PublishedProjects = ["Contoso.Docs.Tool"],
+            Timestamp = Timestamp,
+        });
+
+        // Assert: the package id is the identity, with the version of the release
+        Assert.Equal("pkg:nuget/DemaConsulting.Contoso.Docs.Tool@1.0.0-pilot", Find(ModelOf(result), "DemaConsulting.Contoso.Docs.Tool").Purl);
+    }
+
+    /// <summary>
+    ///     Proves that a bundled first-party library that is not a published package still gets a unique generic identity
+    ///     and the hash of its assembly, so that the minimum elements hold for it (decision D51).
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledInternalLibrary_HasGenericPurlAndHash()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, ownAssets, toolAssets) = PackageBundlingAToolNamedByPackageId(fixture, "Contoso.Docs.Tool");
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            Timestamp = Timestamp,
+        });
+        var core = Find(ModelOf(result), "Contoso.Docs.Core");
+
+        // Assert: the generic purl of the name and the release version, and the SHA-512 of the assembly
+        Assert.Equal("pkg:generic/Contoso.Docs.Core@1.0.0-pilot", core.Purl);
+        Assert.Equal("1.0.0-pilot", core.Version);
+        Assert.Equal(64, core.Hashes[HashAlgorithmId.Sha512]!.Length / 2);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+
+        // The compiled project is not distributed on its own, so its hash does not ask for a distribution URI (SBM7213)
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM7213" && d.Message.Contains("Contoso.Docs.Core", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Writes the package of a task package that bundles a tool the way the published layout of a .NET tool looks
+    ///     (<c>tools/net10.0/any</c>: the assembly, the apphost, the manifest, the runtime configuration and the
+    ///     documentation), where the restore data names the project by its package id.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <param name="assemblyName">The assembly name of the tool.</param>
+    /// <param name="writeProjectFile">True to write the project file of the tool, which sets the <c>AssemblyName</c>.</param>
+    /// <returns>The package, the assets file of the package and the assets file of the tool.</returns>
+    private static (string Package, string OwnAssets, string ToolAssets) PackageBundlingAToolNamedByPackageId(
+        PackageFixture fixture,
+        string assemblyName,
+        bool writeProjectFile = false)
+    {
+        var ownAssets = fixture.Assets("DemaConsulting.Contoso.Docs.MSBuild").ProjectVersion("0.0.0").Write("own.assets.json");
+        var projectFile = "Contoso.Docs.Tool.csproj";
+        var toolAssets = fixture.Assets("DemaConsulting.Contoso.Docs.Tool", "net10.0", "net11.0")
+            .ProjectVersion("0.0.0")
+            .ProjectFile("/src/Contoso.Docs.Tool/" + projectFile)
+            .Project("Contoso.Docs.Core", "0.0.0", ["Contoso.Docs.Core.dll"])
+            .Write(writeProjectFile ? "tool/obj/project.assets.json" : "tool.assets.json");
+        if (writeProjectFile)
+        {
+            File.WriteAllText(
+                Path.Join(fixture.Root, "tool", projectFile),
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><AssemblyName>" + assemblyName + "</AssemblyName></PropertyGroup></Project>");
+        }
+
+        var package = fixture.WriteNupkg(
+            "demaconsulting.contoso.docs.msbuild.1.0.0-pilot.nupkg",
+            PackageFixture.Nuspec("DemaConsulting.Contoso.Docs.MSBuild", "1.0.0-pilot", "<authors>Contoso Ltd.</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]>
+            {
+                ["build/DemaConsulting.Contoso.Docs.MSBuild.targets"] = PackageFixture.Text("<Project />"),
+                ["tasks/netstandard2.0/DemaConsulting.Contoso.Docs.MSBuild.dll"] = PackageFixture.Binary("task"),
+                ["tools/net10.0/any/" + assemblyName + ".dll"] = PackageFixture.Binary("tool"),
+                ["tools/net10.0/any/" + assemblyName + ".exe"] = PackageFixture.Binary("tool-exe"),
+                ["tools/net10.0/any/" + assemblyName + ".deps.json"] = PackageFixture.Text("{}"),
+                ["tools/net10.0/any/" + assemblyName + ".runtimeconfig.json"] = PackageFixture.Text("{}"),
+                ["tools/net10.0/any/" + assemblyName + ".xml"] = PackageFixture.Text("<doc />"),
+                ["tools/net10.0/any/Contoso.Docs.Core.dll"] = PackageFixture.Binary("core"),
+            },
+            "DemaConsulting.Contoso.Docs.MSBuild.nuspec");
+        return (package, ownAssets, toolAssets);
+    }
+
+    /// <summary>
     ///     Proves that a sibling project of the same release that the package references takes the version of the
     ///     dependency that its nuspec declares, with no published-project setting, and that the cross-check against the
     ///     nuspec (SBM3014) does not fire because the restore recorded the unset version (a restore that ran before the

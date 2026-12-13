@@ -132,8 +132,8 @@ public partial class DecorationAndConformanceTests
     }
 
     /// <summary>
-    ///     Proves that an invalid decoration file fails the pack with its <c>SBM40xx</c> code and leaves no SBOM in the
-    ///     package.
+    ///     Proves that an invalid decoration file fails the pack with its <c>SBM40xx</c> code and leaves no package without
+    ///     SBOMs in the output folder (decision D51).
     /// </summary>
     [Fact]
     public void SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode()
@@ -148,7 +148,7 @@ public partial class DecorationAndConformanceTests
         // Assert
         Assert.NotEqual(0, result.ExitCode);
         Assert.Matches(@"error SBM40\d\d", result.Output);
-        Assert.DoesNotContain(SbomJson.CycloneDxEntry, PackageTestHarness.EntryNames(workspace.OnlyPackage("SampleLib.*.nupkg")));
+        Assert.Empty(workspace.Packages("SampleLib.*.*pkg"));
     }
 
     /// <summary>

@@ -88,7 +88,7 @@ complete catalog.
 - SBM4005: unknown reference (error): a relationship end that names an id the file does not define, or a `purl:` or
   `subject` reference that matches nothing in the document.
 - SBM4006: duplicate, including a component id collision (error).
-- SBM4007: override that matches nothing (warning).
+- SBM4007: override that matches nothing (information: a file that several projects share matches in some only, D51).
 - SBM4008: glob that matches nothing (warning).
 - SBM4009: invalid value, including an invalid purl (error).
 - SBM4010: a variable file is missing, too large, not valid JSON or not of one of its two shapes (error).
@@ -269,4 +269,4 @@ The result in each format:
   components, `files` globs, overrides (including reclassification), and relationships. It also tells generation which
   packages a decoration names (`Names`). It sets the provenance
   `decoration` and the completeness, keeps the operation idempotent and atomic, and reports SBM4005 to SBM4009 (as
-  errors where the decoration cannot be applied) and the warnings SBM4007 and SBM4008.
+  errors where the decoration cannot be applied), the information SBM4007 and the warning SBM4008.

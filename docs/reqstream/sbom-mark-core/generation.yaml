@@ -93,6 +93,7 @@ sections:
               Design Decisions document).
             children:
               - SbomMarkCore-LicenseResolver-Rules
+              - SbomMarkCore-LicenseResolver-DeferredReport
               - SbomMarkCore-LicenseResolver-LicenseRefIdentity
             tests:
               - GenerationSubsystem_OpensourceOrgUrl_ConcludedNotDeclared

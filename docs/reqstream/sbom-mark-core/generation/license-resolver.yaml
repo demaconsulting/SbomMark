@@ -22,6 +22,21 @@ sections:
                   - LicenseResolver_Resolve_Rules_DeclaredConcludedAndUnresolved
                   - LicenseResolver_Resolve_DotNetFoundationUrls_ConcludedMit
 
+              - id: SbomMarkCore-LicenseResolver-DeferredReport
+                title: >-
+                  The LicenseResolver class shall report the licenses that no rule resolved after the decoration, for
+                  the subject as for every component: the warning SBM3004 for a component that ships, the information
+                  SBM3045 for one that does not, and nothing for a component to which the decoration gave a license
+                  expression.
+                justification: |
+                  Whether a license is a problem depends on the scope and on what the decoration states, which are known
+                  only after the decoration (decisions D50 and D51).
+                tests:
+                  - LicenseResolver_ReportUnresolved_ScopeOfRelationshipsDecidesSeverity
+                  - LicenseResolver_ReportUnresolved_LicenseFromDecoration_IsResolved
+                  - DecorationGeneration_Generate_UnresolvedLicense_SeverityFollowsDecoratedScope
+                  - DecorationGeneration_Generate_SubjectLicenseFromDecoration_ResolvesSbm3004
+
               - id: SbomMarkCore-LicenseResolver-LicenseRefIdentity
                 title: >-
                   The LicenseResolver class shall identify the license of a license file by a `LicenseRef-sbommark-`

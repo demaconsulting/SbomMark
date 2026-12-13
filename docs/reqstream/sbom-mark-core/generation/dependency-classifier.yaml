@@ -83,7 +83,8 @@ sections:
                   nearest to the packaged project in the dependency graph, then by the key; shall give a file that is
                   not a binary to a package only when the paths are the same or the package owns a binary in the same
                   folder; shall keep a development dependency out of the shipped scope and its SBOM unmerged; and shall
-                  give a project that a package bundles its own assemblies.
+                  give a project that a package bundles its own assemblies, under the project name, the name of its
+                  project file and its assembly name (decision D51).
                 justification: |
                   Two packages of one vendor, or a build extension that bundles a tool, ship byte-identical files;
                   attributing one to the wrong package made a build tool shipped and pulled its whole embedded tree
@@ -94,3 +95,7 @@ sections:
                   - PayloadOwnership_IdenticalDocuments_StayWithSubjectUnlessThePathMatches
                   - PayloadOwnership_RuntimeIdentifierPackagesWithIdenticalBytes_EachOwnsItsOwnPath
                   - PayloadOwnership_BundledProjectWithItsOwnAssemblies_OwnsThem
+                  - PayloadOwnership_BundledToolNamedByPackageId_OwnsItsAssembliesUnderItsFileName
+                  - PayloadOwnership_BundledToolWithCustomAssemblyName_IsFoundInItsProjectFile
+                  - PayloadOwnership_BundledToolListedByProjectFileName_IsPublished
+                  - PayloadOwnership_BundledInternalLibrary_HasGenericPurlAndHash

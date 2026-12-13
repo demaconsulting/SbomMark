@@ -50,7 +50,10 @@ the subject declares and the decoration names that keep a build-only package in 
 - A license that the resolver could not resolve for a component is not reported here: the stage records it
   (`UnresolvedLicenses`, the component key and the package id) and the generator reports it after the decoration, as
   SBM3004 for a component that ships and SBM3045 for one that does not, by the scope that the decoration left (decision
-  D50).
+  D50); the subject is recorded the same way, and a component to which the decoration gave a declared or a concluded
+  license expression is not reported (decision D51). `AddUnresolvedLicense` records one.
+- A bundled internal project gets the generic purl and the hashes of its single `.dll` (decision D51); `AddBinaryHashes`
+  copies them. A published-project setting names a project by its project name or any of its aliases.
 
 **RunPostClassificationDetectors** and **CombinePlugins**: Run the detectors that merge into the model (the embedded
 SBOMs, decision D32) with the components of the nodes and the operation that adds an edge once, and join the components

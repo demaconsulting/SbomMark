@@ -74,6 +74,17 @@ sections:
               The tool describes one artifact per run, so a call without an input or with several cannot be run.
             tests:
               - SbomMarkTask_Execute_NotExactlyOneInput_ErrorSbm5005
+          - id: SbomMarkMsbuild-SbomMarkTask-FailedPackage
+            title: >-
+              The SbomMarkTask class shall, when the tool fails and the project does not keep the package, delete the
+              package that it was given and its symbol package, except a signed package, and say so in the log.
+            justification: |
+              A pack that failed its SBOM generation and left its package in the output folder would be published by a
+              pipeline that ignores the exit code, without the SBOMs that the build promised (decision D51). A signed
+              package is a finished artifact whose refusal (SBM5007) did not change it.
+            tests:
+              - SbomMarkTask_Execute_FailureWithDeleteOnFailure_DeletesPackageUnlessSigned
+
           - id: SbomMarkMsbuild-SbomMarkTask-ToolLog
             title: >-
               The SbomMarkTask class shall log the coded output of the tool as MSBuild warnings and errors.

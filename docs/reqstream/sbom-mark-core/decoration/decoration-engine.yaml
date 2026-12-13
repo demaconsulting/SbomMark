@@ -58,10 +58,11 @@ sections:
 
               - id: SbomMarkCore-DecorationEngine-Unmatched
                 title: >-
-                  The DecorationEngine class shall warn with SBM4007 about an override that matches no component and
-                  with SBM4008 about a glob that matches no file.
+                  The DecorationEngine class shall report the information SBM4007 about an override that matches no
+                  component and warn with SBM4008 about a glob that matches no file.
                 justification: |
-                  An unmatched pattern is usually a stale or mistyped decoration.
+                  An unmatched glob is usually a stale or mistyped decoration, while an override that matches nothing is
+                  legitimate in a decoration file that several projects share (decision D51).
                 tests:
                   - DecorationEngine_Apply_NoMatch_WarnsSbm4007AndSbm4008
 

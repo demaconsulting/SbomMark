@@ -89,6 +89,13 @@ internal sealed class DependencyNode
     public SortedSet<string> AssemblyNames { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    ///     Gets the other names that identify a bundled project besides <see cref="Id"/>: its project file name and its
+    ///     assembly name, which differ from the package id that the restore data records as the project name. A
+    ///     published-project setting can name the project by any of them.
+    /// </summary>
+    public SortedSet<string> Aliases { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     ///     Gets the target frameworks of the bindings that use the node.
     /// </summary>
     public SortedSet<string> Frameworks { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -398,7 +405,9 @@ internal static class DependencyClassifier
             return ProjectRole.Unlisted;
         }
 
-        return publishedProjects.Contains(node.Id) ? ProjectRole.BundledPublished : ProjectRole.BundledInternal;
+        return publishedProjects.Contains(node.Id) || node.Aliases.Any(publishedProjects.Contains)
+            ? ProjectRole.BundledPublished
+            : ProjectRole.BundledInternal;
     }
 
     /// <summary>

@@ -19,7 +19,8 @@ developer mode); it is not linked to a requirement.
 
 - All unit tests pass with zero failures.
 - The packages of the deps file are NuGet components with their package SHA-512, the project reference is a first-party
-  component without a NuGet purl, and the application and the reference assemblies are not components.
+  component with a generic purl and the hashes of its assembly, and the application and the reference assemblies are not
+  components.
 - Each file is contained by the component that contributes it, including resources and runtime-specific assets, and
   every other file by the subject; every file has three hashes.
 - The subject depends on the libraries that the application lists, contains the project reference, and each library

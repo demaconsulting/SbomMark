@@ -209,6 +209,12 @@ untrusted self-signed root is the only error it may report). This scenario is te
 **SbomMarkMsbuild_Pack_SignedPackage_ErrorSbm5007**: A pack that runs on the signed package fails with `error SBM5007`
 and leaves the signed bytes. This scenario is tested by `SbomMarkMsbuild_Pack_SignedPackage_ErrorSbm5007`.
 
+**SbomMarkMsbuild_Pack_GenerationFails_DeletesPackageUnlessKept**: A project without a license packed with
+`TreatWarningsAsErrors` fails with `error SBM3004`, the log says that the package was deleted from the pack output, and
+the output folder holds no package and no symbol package; the same pack with `SbomMarkKeepPackageOnError=true` fails
+and keeps the package. This scenario is tested by `SbomMarkMsbuild_Pack_GenerationFails_DeletesPackageUnlessKept`
+(decision D51).
+
 **SbomMarkMsbuild_Pack_ConsumerNuspec_HasNoSbomMarkDependency**: The nuspec of the packed library does not mention
 SbomMark. This scenario is tested by `SbomMarkMsbuild_Pack_ConsumerNuspec_HasNoSbomMarkDependency`.
 
@@ -250,9 +256,9 @@ component is in neither SBOM. This scenario is tested by
 `SbomMarkDetectors=project-assets` embeds an SBOM whose dependencies record `sbommark:detector`; a pack with
 `SbomMarkDetectors=vendor-list` fails with SBM3024. These scenarios are tested by the two tests of the same names.
 
-**SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind**: The tool SBOM has `Sample.Core` without a purl,
-with its binary; `Sample.Lib` under `pkg:nuget/Sample.Lib@2.0.0`; and Newtonsoft.Json. This scenario is tested by
-`SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind`.
+**SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind**: The tool SBOM has `Sample.Core` under the generic
+purl `pkg:generic/Sample.Core@2.0.0`, with its binary; `Sample.Lib` under `pkg:nuget/Sample.Lib@2.0.0`; and
+Newtonsoft.Json. This scenario is tested by `SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind`.
 
 **SbomMarkMsbuild_Pack_ToolShaped_EveryShippedDllMapsToAComponent**: Every dll of the tool package is a file of the
 SBOM, the dlls of the two projects and of Newtonsoft.Json are under their own components, and generation reported no
@@ -320,7 +326,7 @@ default of the file. This scenario is tested by `SbomMarkMsbuild_Pack_Decoration
 SBOMs for the same package. This scenario is tested by `SbomMarkMsbuild_Pack_DecorationChanged_Regenerates`.
 
 **SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode**: A decoration file without the schema line fails the
-pack with an `SBM40xx` error, and the package has no embedded SBOM. This scenario is tested by
+pack with an `SBM40xx` error, and no package is left in the output folder (decision D51). This scenario is tested by
 `SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode`.
 
 **SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule**: By default the pack succeeds with BSI `SBM72xx` warnings,

@@ -247,6 +247,11 @@ internal sealed class PackageFixture : IDisposable
         private string _projectVersion = "1.0.0";
 
         /// <summary>
+        ///     The path of the project file that the restore recorded, or null for none.
+        /// </summary>
+        private string? _projectPath;
+
+        /// <summary>
         ///     Initializes a new instance of the <see cref="AssetsBuilder"/> class.
         /// </summary>
         /// <param name="fixture">The fixture.</param>
@@ -317,6 +322,18 @@ internal sealed class PackageFixture : IDisposable
         }
 
         /// <summary>
+        ///     Sets the project file that the restore recorded (<c>project.restore.projectPath</c>), whose name differs from
+        ///     the project name when the project is named by its package id.
+        /// </summary>
+        /// <param name="path">The path of the project file.</param>
+        /// <returns>This builder.</returns>
+        public AssetsBuilder ProjectFile(string path)
+        {
+            _projectPath = path;
+            return this;
+        }
+
+        /// <summary>
         ///     Writes the assets file.
         /// </summary>
         /// <param name="fileName">The file name inside the fixture folder.</param>
@@ -366,13 +383,30 @@ internal sealed class PackageFixture : IDisposable
                 ["project"] = new Dictionary<string, object>
                 {
                     ["version"] = _projectVersion,
-                    ["restore"] = new Dictionary<string, object> { ["projectName"] = _projectName, ["frameworks"] = restoreFrameworks },
+                    ["restore"] = RestoreSection(restoreFrameworks),
                     ["frameworks"] = projectFrameworks,
                 },
             };
             var path = Path.Join(_fixture.Root, fileName);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, JsonSerializer.Serialize(root));
             return path;
+        }
+
+        /// <summary>
+        ///     Creates the <c>project.restore</c> section.
+        /// </summary>
+        /// <param name="restoreFrameworks">The restore frameworks.</param>
+        /// <returns>The section.</returns>
+        private Dictionary<string, object> RestoreSection(Dictionary<string, object> restoreFrameworks)
+        {
+            var section = new Dictionary<string, object> { ["projectName"] = _projectName, ["frameworks"] = restoreFrameworks };
+            if (_projectPath != null)
+            {
+                section["projectPath"] = _projectPath;
+            }
+
+            return section;
         }
 
         /// <summary>

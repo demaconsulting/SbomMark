@@ -218,6 +218,34 @@ public class EmbeddingTests
     }
 
     /// <summary>
+    ///     Proves that a pack whose SBOM generation failed leaves no package without SBOMs in the output folder (decision
+    ///     D51), with a message that says so, and that <c>SbomMarkKeepPackageOnError</c> keeps the package.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_GenerationFails_DeletesPackageUnlessKept()
+    {
+        // Arrange: the sample declares no license, so SBM3004 is an error under TreatWarningsAsErrors
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        const string timestamp = "-p:SbomMarkTimestamp=2026-02-03T04:05:06Z";
+
+        // Act
+        var failed = workspace.Pack("SampleLib.csproj", "-p:SbomMarkConformance=none", "-p:TreatWarningsAsErrors=true", "-p:SbomMarkSupplier=Strict Corp", timestamp);
+        var packagesAfterFailure = workspace.Packages("*.*pkg");
+        var kept = workspace.Pack("SampleLib.csproj", "-p:SbomMarkConformance=none", "-p:TreatWarningsAsErrors=true", "-p:SbomMarkKeepPackageOnError=true", "-p:SbomMarkSupplier=Kept Corp", timestamp);
+
+        // Assert: the pack failed and deleted the package and its symbol package, and said so
+        Assert.NotEqual(0, failed.ExitCode);
+        Assert.Contains("error SBM3004", failed.Output, StringComparison.Ordinal);
+        Assert.Contains("deleted from the pack output", failed.Output, StringComparison.Ordinal);
+        Assert.Empty(packagesAfterFailure);
+
+        // Assert: with the property the package stays, for inspection
+        Assert.NotEqual(0, kept.ExitCode);
+        Assert.DoesNotContain("deleted from the pack output", kept.Output, StringComparison.Ordinal);
+        Assert.NotEmpty(workspace.Packages("*.nupkg"));
+    }
+
+    /// <summary>
     ///     Proves that <c>TreatWarningsAsErrors</c> does not promote the conformance findings (<c>SBM7xxx</c>), which the
     ///     profile setting and <c>sbommark check --fail-on</c> gate, while <c>WarningsAsErrors</c> still promotes a code
     ///     of them.
