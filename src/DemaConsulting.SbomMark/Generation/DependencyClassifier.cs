@@ -750,17 +750,23 @@ internal static class DependencyClassifier
 
     /// <summary>
     ///     Gets the paths of the files that describe a project's assembly and sit next to it: the dependency manifest
-    ///     (<c>.deps.json</c>), the runtime configuration (<c>.runtimeconfig.json</c>) and the documentation file
-    ///     (<c>.xml</c>), named after the assembly.
+    ///     (<c>.deps.json</c>), the runtime configuration (<c>.runtimeconfig.json</c> and <c>.runtimeconfig.dev.json</c>),
+    ///     the documentation file (<c>.xml</c>), the symbol file (<c>.pdb</c>) and the configuration file of the assembly
+    ///     (<c>.dll.config</c>, <c>.exe.config</c>), named after the assembly.
     /// </summary>
     /// <param name="assemblyPath">The payload path of the assembly or its apphost.</param>
     /// <returns>The candidate paths, which may not exist in the payload.</returns>
+    /// <remarks>
+    ///     Every output of a project is named after its assembly, so the exact stem plus a known suffix is the rule: a
+    ///     match of the stem alone would take the outputs of a sibling whose name starts with the same text
+    ///     (<c>Contoso.Docs</c> and <c>Contoso.Docs.Tool</c>).
+    /// </remarks>
     private static IEnumerable<string> SiblingDescriptions(string assemblyPath)
     {
         var leaf = LeafOf(assemblyPath);
         var stem = HasExtension(leaf, ".dll", ".exe") ? leaf.Substring(0, leaf.LastIndexOf('.')) : leaf;
         var folder = assemblyPath.Substring(0, assemblyPath.Length - leaf.Length);
-        foreach (var suffix in new[] { ".deps.json", ".runtimeconfig.json", ".xml" })
+        foreach (var suffix in new[] { ".deps.json", ".runtimeconfig.json", ".runtimeconfig.dev.json", ".xml", ".pdb", ".dll.config", ".exe.config" })
         {
             yield return folder + stem + suffix;
         }

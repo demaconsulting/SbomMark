@@ -75,7 +75,8 @@ packages whose linkage was inferred.
 For a project reference, a payload file with the file name of one of its assemblies (from the `compile` and `runtime`
 entries of the assets target, or, for a bundled project of an assets file bound with `Bundled`, `name.dll`, `name.exe`
 and `name`) that is a binary belongs to the project, together with the files next to it that are named after the
-assembly (`.deps.json`, `.runtimeconfig.json`, `.xml`). The role is `Packable` when its id is in the nuspec
+assembly (`.deps.json`, `.runtimeconfig.json`, `.runtimeconfig.dev.json`, `.xml`, `.pdb`, `.dll.config`, `.exe.config`;
+the exact stem plus the suffix, decision D53). The role is `Packable` when its id is in the nuspec
 dependencies, `Unlisted` when it has no payload file (it is then not recorded, and its dependencies are treated as
 direct dependencies of the subject), and otherwise `BundledPublished` when its id is in `publishedProjects` and
 `BundledInternal` when it is not (decision D28); a bundled project is also published when one of its aliases (the name
