@@ -502,6 +502,65 @@ public class FormatsSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a multi-line reason in a loaded CycloneDX document (line breaks, tabs, control characters and
+    ///     Unicode line separators) is one line in the model, so that the SPDX license comments and package comment and
+    ///     the CycloneDX property written from it read back as the same single-line reason (decision D54).
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_CycloneDxToSpdx_MultiLineReason_ReadsBackNormalizedInBothFormats()
+    {
+        // Arrange: a CycloneDX document whose reason property holds line breaks and control characters
+        const string expected = "Reviewed the license file; it is the MIT license.";
+        var (bytes, _) = WriteBytes(ReviewedModel(), FormatFamily.CycloneDx);
+        var text = Encoding.UTF8.GetString(bytes);
+        Assert.Contains(expected, text, StringComparison.Ordinal);
+        var multiLine = Encoding.UTF8.GetBytes(text.Replace(
+            expected,
+            "  Reviewed the license file;\\r\\n\\r\\n it is\\tthe\\u0007MIT\\u2028license.\\n ",
+            StringComparison.Ordinal));
+
+        // Act: read it, then write both formats from the model and read each back
+        var loaded = Read(multiLine);
+        var (spdx, _) = FormatsTestSupport.WriteSpdx(loaded);
+        var (cdx, _) = FormatsTestSupport.WriteCycloneDx(loaded);
+        var fromSpdx = Read(spdx).Components.Values.Single(c => c.Name == "Example.Library");
+        var fromCdx = Read(cdx).Components.Values.Single(c => c.Name == "Example.Library");
+
+        // Assert: one line in the model, in the SPDX comments and in both reads
+        Assert.Equal(expected, loaded.Components["pkg:nuget/example.library@2.1.0"].Properties["sbommark:licenseReason"]);
+        var package = SpdxPackage(spdx, "Example.Library");
+        var comments = Text(package, "licenseComments")!.Split('\n');
+        Assert.Equal(["Concluded license reviewed by the SBOM creator: " + expected, "sbommark:licenseProvenance=review"], comments);
+        Assert.Contains("sbommark:licenseReason=" + expected, Text(package, "comment"), StringComparison.Ordinal);
+        Assert.Equal(expected, fromSpdx.Properties["sbommark:licenseReason"]);
+        Assert.Equal(expected, fromCdx.Properties["sbommark:licenseReason"]);
+    }
+
+    /// <summary>
+    ///     Proves that a reason in a loaded SPDX document that holds a Unicode line separator and a control character
+    ///     is one line in the model (decision D54).
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_SpdxRead_ReasonWithSeparatorsAndControlCharacters_NormalizedToOneLine()
+    {
+        // Arrange: an SPDX document whose package comment line holds the reason with line separators
+        var (bytes, _) = WriteBytes(ReviewedModel(), FormatFamily.Spdx);
+        var text = Encoding.UTF8.GetString(bytes);
+        const string marker = "sbommark:licenseReason=Reviewed the license file; it is the MIT license.";
+        Assert.Contains(marker, text, StringComparison.Ordinal);
+        var edited = Encoding.UTF8.GetBytes(text.Replace(
+            marker,
+            "sbommark:licenseReason=Reviewed the\\u2028license\\u0007file; it is the MIT license. ",
+            StringComparison.Ordinal));
+
+        // Act
+        var component = Read(edited).Components.Values.Single(c => c.Name == "Example.Library");
+
+        // Assert
+        Assert.Equal("Reviewed the license file; it is the MIT license.", component.Properties["sbommark:licenseReason"]);
+    }
+
+    /// <summary>
     ///     Writes a model through the subsystem: canonical order, generated identity, writer and normalization.
     /// </summary>
     /// <param name="model">The model.</param>

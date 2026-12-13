@@ -79,7 +79,8 @@ public sealed class SbomLicenseConclusion
     public string License { get; init; } = string.Empty;
 
     /// <summary>
-    ///     Gets why the license was concluded (what was reviewed). Line breaks and runs of white space become one space.
+    ///     Gets why the license was concluded (what was reviewed). Line breaks, other control characters and runs of white
+    ///     space become one space, so a reason of nothing but those is a missing reason (SBM3048).
     /// </summary>
     public string Reason { get; init; } = string.Empty;
 }

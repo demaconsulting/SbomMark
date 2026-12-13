@@ -145,3 +145,14 @@ name (decision D54).
 scenario is read back: the sentence of the license comments is dropped and regenerated, the provenance and the reason
 come back, and writing the read model again gives the same package. This scenario is tested by the test of the same name
 in `Formats/FormatsSubsystemTests.cs`.
+
+**FormatsSubsystem_CycloneDxToSpdx_MultiLineReason_ReadsBackNormalizedInBothFormats**: A CycloneDX document whose
+`sbommark:licenseReason` holds line breaks, a tab, a control character, a Unicode line separator and padding is read;
+the model holds the reason on one line, the SPDX document written from it has the license comments of two lines (the
+sentence with the reason, and the provenance line) and one package comment line with the reason, and reading the SPDX
+and the CycloneDX documents written from the model gives the same one-line reason (decision D54). This scenario is
+tested by the test of the same name.
+
+**FormatsSubsystem_SpdxRead_ReasonWithSeparatorsAndControlCharacters_NormalizedToOneLine**: An SPDX document whose
+package comment line `sbommark:licenseReason=` holds a Unicode line separator, a control character and trailing white
+space is read, and the model holds the reason on one line. This scenario is tested by the test of the same name.

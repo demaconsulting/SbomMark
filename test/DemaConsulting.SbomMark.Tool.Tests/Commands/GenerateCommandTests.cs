@@ -549,7 +549,8 @@ public class GenerateCommandTests
 
     /// <summary>
     ///     Test that a malformed <c>--conclude-license</c> value (an unknown key, a part without a value separator, a
-    ///     repeated key) is an argument error and nothing is written.
+    ///     repeated key, or an empty part from a leading, trailing or doubled <c>&amp;</c>) is an argument error and
+    ///     nothing is written.
     /// </summary>
     /// <param name="value">The option value.</param>
     [Theory]
@@ -557,6 +558,10 @@ public class GenerateCommandTests
     [InlineData("id=Fixture.Dep&license")]
     [InlineData("id=Fixture.Dep&id=Other&license=MIT&reason=x")]
     [InlineData("Fixture.Dep")]
+    [InlineData("id=Fixture.Dep&&license=MIT&reason=r")]
+    [InlineData("id=Fixture.Dep&license=MIT&reason=r&")]
+    [InlineData("&id=Fixture.Dep&license=MIT&reason=r")]
+    [InlineData("")]
     public void GenerateCommand_Run_ConcludeLicenseMalformed_FailsWithArgumentError(string value)
     {
         // Arrange

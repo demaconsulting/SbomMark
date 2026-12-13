@@ -39,6 +39,11 @@ conclusion for one of them, whose reason holds extra white space and a line brea
 license `MIT`, the provenance `Reviewed` and the reason on one line, the other package is untouched, and there is no
 warning. This scenario is tested by the test of the same name (decision D54).
 
+**LicenseResolver_ApplyConclusions_ControlCharactersAndBreaks_ReasonOnOneLine**: A theory over reasons with LF, CR, runs
+of line breaks, tabs, control characters, the next line character and Unicode line and paragraph separators: each
+becomes a reason on one line with single spaces and no padding. This scenario is tested by the test of the same name
+(decision D54).
+
 **LicenseResolver_ApplyConclusions_IdCaseInsensitive_Applied**,
 **LicenseResolver_ApplyConclusions_VersionMatches_Applied** and
 **LicenseResolver_ApplyConclusions_VersionlessItem_CoversEveryResolvedVersion**: The package id `EXAMPLE.library`
@@ -71,9 +76,9 @@ of the same name.
 at several versions and with and without a version pass. This scenario is tested by the test of the same name.
 
 **LicenseResolver_ValidateConclusions_Invalid_ThrowsSbm3048**: A theory over a license that is not an expression,
-`NOASSERTION`, a missing license, a missing or blank reason, a `LicenseRef-` (alone and inside an expression), a missing
-package id and a version that is not a package version: each is one SBM3048 error whose message names the problem. This
-scenario is tested by the test of the same name.
+`NOASSERTION`, a missing license, a missing reason or one of white space and control characters only, a `LicenseRef-`
+(alone and inside an expression), a missing package id and a version that is not a package version: each is one SBM3048
+error whose message names the problem. This scenario is tested by the test of the same name.
 
 **LicenseResolver_ValidateConclusions_DuplicateIdAndVersion_ThrowsSbm3048** and
 **LicenseResolver_ValidateConclusions_SeveralInvalid_OneErrorEach**: The same id and version twice (also in another

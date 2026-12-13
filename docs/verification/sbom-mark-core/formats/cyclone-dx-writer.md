@@ -138,3 +138,8 @@ scenario is tested by the test of the same name (decision D54).
 scenario is read back: the component has the concluded license `MIT`, the provenance review and the reason property, and
 writing the read model again gives the same component. This scenario is tested by the test of the same name in
 `Formats/FormatsSubsystemTests.cs`.
+
+**FormatsSubsystem_CycloneDxToSpdx_MultiLineReason_ReadsBackNormalizedInBothFormats**: A CycloneDX document whose reason
+property holds line breaks and control characters is read with the reason on one line, and the SPDX and CycloneDX
+documents written from the model read back with that same reason (see *SpdxWriter Verification*). This scenario is
+tested by the test of the same name (decision D54).

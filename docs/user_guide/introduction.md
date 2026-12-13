@@ -980,7 +980,8 @@ file), state the result with an `SbomMarkConclude` item and the reason:
   can resolve more than one); with it, only that version, compared as a NuGet version (`16.3.0` equals `16.3.0.0`).
 - `License` (required): an SPDX license expression such as `MIT` or `Apache-2.0 OR MIT`. A `LicenseRef-` is refused,
   because it needs license text: use a decoration for that.
-- `Reason` (required, not empty): what you reviewed. Line breaks and runs of white space become one space.
+- `Reason` (required, not empty): what you reviewed. Line breaks, other control characters and runs of white space
+  become one space; a reason of nothing but those is missing (`SBM3048`).
 
 The component then has the concluded license with the provenance `review` (`sbommark:licenseProvenance`) and the reason
 (`sbommark:licenseReason`). In CycloneDX the license is `acknowledgement: concluded`; in SPDX it is `licenseConcluded`,

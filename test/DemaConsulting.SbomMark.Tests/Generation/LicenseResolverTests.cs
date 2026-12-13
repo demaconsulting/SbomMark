@@ -323,6 +323,29 @@ public class LicenseResolverTests
     }
 
     /// <summary>
+    ///     Proves that a reason with line breaks, tabs, control characters and Unicode line separators becomes one line
+    ///     with single spaces and no padding (decision D54).
+    /// </summary>
+    /// <param name="reason">The reason of the item.</param>
+    /// <param name="expected">The reason in the model.</param>
+    [Theory]
+    [InlineData("Line one\nline two", "Line one line two")]
+    [InlineData("Line one\rline two", "Line one line two")]
+    [InlineData("  \tChecked\u0007the\u0000license\u0001file\u0085.\u2028\u2029", "Checked the license file .")]
+    [InlineData("a\r\n\r\n\r\nb", "a b")]
+    public void LicenseResolver_ApplyConclusions_ControlCharactersAndBreaks_ReasonOnOneLine(string reason, string expected)
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "2.1.0"));
+
+        // Act
+        LicenseResolver.ApplyConclusions(model, [Conclusion("Example.Library", reason: reason)]);
+
+        // Assert
+        Assert.Equal(expected, model.Components["pkg:nuget/example.library@2.1.0"].Properties["sbommark:licenseReason"]);
+    }
+
+    /// <summary>
     ///     Proves that the package id is matched ignoring letter case.
     /// </summary>
     [Fact]
@@ -573,6 +596,7 @@ public class LicenseResolverTests
     [InlineData("Example.Library", null, "", "Reviewed.", "the License is missing")]
     [InlineData("Example.Library", null, "MIT", "", "the Reason is missing")]
     [InlineData("Example.Library", null, "MIT", "  \r\n ", "the Reason is missing")]
+    [InlineData("Example.Library", null, "MIT", "\u0007\u0000 \u2028\r\n", "the Reason is missing")]
     [InlineData("Example.Library", null, "LicenseRef-Contoso-Terms", "Reviewed.", "LicenseRef-")]
     [InlineData("Example.Library", null, "MIT AND LicenseRef-Contoso-Terms", "Reviewed.", "LicenseRef-")]
     [InlineData("", null, "MIT", "Reviewed.", "the package id is missing")]

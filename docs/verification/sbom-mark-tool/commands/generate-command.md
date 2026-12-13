@@ -250,8 +250,9 @@ encoded with `Uri.EscapeDataString`, reaches the document as `Checked a;b & c=d 
 is one space). This scenario is tested by the test of the same name.
 
 **GenerateCommand_Run_ConcludeLicenseMalformed_FailsWithArgumentError**: A theory over a value with an unknown key, a
-part without `=`, a repeated key and a value without any key: each throws an `ArgumentException` that names
-`--conclude-license`, and no output folder is created. This scenario is tested by the test of the same name.
+part without `=`, a repeated key, a value without any key, and an empty part (a doubled, leading or trailing `&`, or an
+empty value): each throws an `ArgumentException` that names `--conclude-license`, and no output folder is created. This
+scenario is tested by the test of the same name.
 
 **GenerateCommand_Run_ConcludeLicenseInvalidStaleUnused_ReportsCodes**: A conclusion with an invalid license and one
 without a reason exit with 1, print `error SBM3048:` with both problems and write nothing; a conclusion of a version

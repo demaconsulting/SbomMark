@@ -106,10 +106,13 @@ sections:
                 title: >-
                   The SpdxWriter class shall write a reviewed conclusion as the concluded license with the license
                   comments sentence that holds the reason and the provenance line review, and the reason as a package
-                  comment line, and a document that is read back shall carry the provenance and the reason again.
+                  comment line, and a document that is read back shall carry the provenance and the reason again, with
+                  a reason that a loaded document holds on several lines put on one line.
                 justification: |
                   SPDX 2.3 7.13 asks for an explanation in the license comments when the concluded license differs from
-                  the declared one (decision D54).
+                  the declared one, and the comments are line-based, so the reason is one line (decision D54).
                 tests:
                   - SpdxWriter_Write_ReviewedConclusion_ConcludedWithLicenseCommentsReason
                   - FormatsSubsystem_SpdxRoundTrip_ReviewedConclusion_KeepsReviewProvenanceAndReason
+                  - FormatsSubsystem_CycloneDxToSpdx_MultiLineReason_ReadsBackNormalizedInBothFormats
+                  - FormatsSubsystem_SpdxRead_ReasonWithSeparatorsAndControlCharacters_NormalizedToOneLine

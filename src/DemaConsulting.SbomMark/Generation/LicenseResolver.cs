@@ -158,7 +158,8 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     /// <exception cref="SbomException">
     ///     Thrown with one SBM3048 error per invalid conclusion: an entry that is null, without a package id, with a
     ///     version that is not a NuGet version, without a license, with a license that is not an SPDX expression or that
-    ///     names a <c>LicenseRef-</c>, without a reason, or that repeats the package id and version of another entry.
+    ///     names a <c>LicenseRef-</c>, without a reason (one that is empty once its white space and control characters are
+    ///     removed), or that repeats the package id and version of another entry.
     /// </exception>
     public static void ValidateConclusions(IReadOnlyList<SbomLicenseConclusion>? conclusions)
     {
@@ -250,7 +251,7 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
             }
 
             var license = LicenseValue.Parse(conclusion.License.Trim());
-            var reason = CollapseWhiteSpace(conclusion.Reason);
+            var reason = GenerationProperties.NormalizeLicenseReason(conclusion.Reason);
             foreach (var component in matched)
             {
                 component.ConcludedLicense = license;
@@ -371,7 +372,11 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
             return "'" + license + "' is not an SPDX license expression" + (error == null ? string.Empty : " (" + error + ")");
         }
 
-        return string.IsNullOrWhiteSpace(conclusion.Reason) ? "the Reason is missing" : null;
+        // A reason of nothing but white space and control characters is empty once it is on one line
+        return string.IsNullOrEmpty(conclusion.Reason) ||
+               GenerationProperties.NormalizeLicenseReason(conclusion.Reason).Length == 0
+            ? "the Reason is missing"
+            : null;
     }
 
     /// <summary>
@@ -396,14 +401,6 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         NuGetVersion.TryParse(componentVersion, out var left) && NuGetVersion.TryParse(conclusionVersion, out var right)
             ? left.Equals(right)
             : string.Equals(componentVersion, conclusionVersion, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    ///     Replaces every run of white space (line breaks included) with one space and trims the text.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <returns>The text on one line.</returns>
-    private static string CollapseWhiteSpace(string text) =>
-        string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>
     ///     Creates the license reference id of a license file text.

@@ -52,14 +52,16 @@ sections:
                   The LicenseResolver class shall apply a reviewed license conclusion to every NuGet component of the
                   package id (letter case ignored, the subject excepted) and, when a version is named, of that version
                   (compared as NuGet versions), setting the concluded license, the provenance review and the reason
-                  on one line, also when the license differs from the declared one and over a URL table conclusion or a
+                  on one line (every run of white space, line break and other control character becomes one space), also
+                  when the license differs from the declared one and over a URL table conclusion or a
                   declared copy, with a conclusion that names a version applied after one that does not.
                 justification: |
                   A reviewed conclusion is an explicit determination of a person, so it outranks the automatic
                   conclusions, and the reason is where the explanation that SPDX 7.13 asks for goes (decision D54).
                 tests:
                   - LicenseResolver_ApplyConclusions_Match_SetsConcludedWithReviewProvenanceAndReason
-                  - LicenseResolver_ApplyConclusions_IdCaseInsensitive_Applied
+                  - LicenseResolver_ApplyConclusions_ControlCharactersAndBreaks_ReasonOnOneLine                  -
+                    LicenseResolver_ApplyConclusions_IdCaseInsensitive_Applied
                   - LicenseResolver_ApplyConclusions_VersionMatches_Applied
                   - LicenseResolver_ApplyConclusions_VersionlessItem_CoversEveryResolvedVersion
                   - LicenseResolver_ApplyConclusions_DiffersFromDeclared_StillApplied
@@ -74,7 +76,8 @@ sections:
                   The LicenseResolver class shall leave a component unchanged and warn SBM3046 when the conclusion names
                   a version that no component of the package has, warn SBM3047 when no NuGet component has the package
                   id, and throw one SBM3048 error per conclusion without a package id, with a version that is not a
-                  NuGet version, without a license or a reason, with a license that is not an SPDX expression or names a
+                  NuGet version, without a license or a reason (blank once the white space and control characters are
+                  removed), with a license that is not an SPDX expression or names a
                   LicenseRef-, or that repeats the package id and version of another.
                 justification: |
                   A review that no longer applies or never applied must be visible, and an invalid one must not

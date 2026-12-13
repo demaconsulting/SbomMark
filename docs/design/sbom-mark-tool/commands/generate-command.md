@@ -72,7 +72,8 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   entry of `SbomGenerationOptions.LicenseConclusions`. Every value is percent-encoded (the MSBuild task uses
   `Uri.EscapeDataString`) and decoded with `Uri.UnescapeDataString`, so that a reason may hold `;`, `&`, `=` and `%`;
   the value is split at `&` and each part at its first `=`. A part with another key than `id`, `version`, `license` or
-  `reason`, a part without `=`, or a key twice is an `ArgumentException`; a missing key stays empty and the generator
+  `reason`, a part without `=`, an empty part (a leading, trailing or doubled `&`, or an empty value), or a key twice is
+  an `ArgumentException`; a missing key stays empty and the generator
   checks the values (SBM3048 for an invalid conclusion, which is printed with its code and exits 1 without writing a
   file; SBM3046 and SBM3047 are warnings);
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder, or no sidecar

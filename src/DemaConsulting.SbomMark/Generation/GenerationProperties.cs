@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text;
+
 namespace DemaConsulting.SbomMark.Generation;
 
 /// <summary>
@@ -60,6 +62,51 @@ internal static class GenerationProperties
 
     /// <summary>The reason of the reviewed license conclusion of a component (decision D54), on one line.</summary>
     public const string LicenseReason = "sbommark:licenseReason";
+
+    /// <summary>
+    ///     Puts a license reason on one line: every run of white space, line breaks and other control characters
+    ///     becomes one space, and the text is trimmed (decision D54). The result is empty when nothing else is left.
+    /// </summary>
+    /// <param name="reason">The reason, from a conclusion of the caller or a property of a loaded document.</param>
+    /// <returns>The reason on one line.</returns>
+    /// <remarks>
+    ///     Every place that fills <see cref="LicenseReason"/> uses this, so that the SPDX license comment and package
+    ///     comment, which are line-based, hold the same reason that the CycloneDX property does.
+    /// </remarks>
+    public static string NormalizeLicenseReason(string reason)
+    {
+        var text = new StringBuilder(reason.Length);
+        var pendingSpace = false;
+        foreach (var c in reason)
+        {
+            if (char.IsWhiteSpace(c) || char.IsControl(c))
+            {
+                pendingSpace = text.Length > 0;
+            }
+            else
+            {
+                if (pendingSpace)
+                {
+                    text.Append(' ');
+                    pendingSpace = false;
+                }
+
+                text.Append(c);
+            }
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>
+    ///     Gets the value of a loaded component property as the model holds it: the reason of a license conclusion on
+    ///     one line (see <see cref="NormalizeLicenseReason"/>), any other value as it is.
+    /// </summary>
+    /// <param name="name">The property name.</param>
+    /// <param name="value">The property value of the loaded document.</param>
+    /// <returns>The value for the model.</returns>
+    public static string NormalizeLoadedValue(string name, string value) =>
+        string.Equals(name, LicenseReason, StringComparison.Ordinal) ? NormalizeLicenseReason(value) : value;
 
     /// <summary>The nuspec version range of a dependency that the restore graph does not satisfy.</summary>
     public const string VersionRange = "sbommark:versionRange";

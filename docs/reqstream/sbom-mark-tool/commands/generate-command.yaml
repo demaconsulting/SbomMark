@@ -27,8 +27,8 @@ sections:
                 title: >-
                   The GenerateCommand class shall pass each `--conclude-license` value to the generator as a reviewed
                   license conclusion, decoding the percent-encoded package id, version, license and reason, so that a
-                  reason may hold `;`, `&`, `=` and `%`, and shall reject a value with an unknown or repeated key or a
-                  part without a value as an argument error.
+                  reason may hold `;`, `&`, `=` and `%`, and shall reject a value with an unknown or repeated key, a
+                  part without a value or an empty part (a leading, trailing or doubled `&`) as an argument error.
                 justification: |
                   The values are free text, so the encoding must be reversible, and a mistake in the option must be an
                   error and not a silent default (decision D54, see the Design Decisions document).

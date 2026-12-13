@@ -79,8 +79,9 @@ scope. A decoration that moves a component to the runtime scope therefore makes 
 - *Throws*: an `SbomException` with one SBM3048 error per invalid conclusion, naming the package id and the problem: an
   entry that is null, without a package id, with a version that is not a NuGet version, without a license, with a
   license that is not an SPDX expression (`LicenseValue.TryParse`; `NOASSERTION` and `NONE` are not expressions) or that
-  names a `LicenseRef-` (which needs license text; a decoration supplies it), without a reason (blank after
-  trimming), or whose lower-case package id and normalized version repeat those of another entry. The same id at
+  names a `LicenseRef-` (which needs license text; a decoration supplies it), without a reason (empty once every run of
+  white space and control characters is removed; a reason with line breaks is valid, see **ApplyConclusions**), or whose
+  lower-case package id and normalized version repeat those of another entry. The same id at
   different versions, or with and without a version, is allowed.
 
 **ApplyConclusions** (static): Applies the reviewed conclusions to a finished model (decision D54).
@@ -91,7 +92,9 @@ scope. A decoration that moves a component to the runtime scope therefore makes 
   ignoring letter case, except the subject. With a version it applies to the components whose version equals it as a
   NuGet version (`16.3.0` equals `16.3.0.0`); a conclusion with a version is applied after one without, so the specific
   one wins. Applying sets `ConcludedLicense`, `ConcludedProvenance = Reviewed` and the property
-  `sbommark:licenseReason` (the reason on one line: runs of white space, line breaks included, become one space),
+  `sbommark:licenseReason` (the reason on one line: every run of white space, line break and other control character
+  becomes one space, by `GenerationProperties.NormalizeLicenseReason`, which the readers also apply to the property of a
+  loaded document),
   whatever the engine concluded before (the license URL table, a declared copy, a merged document) and also when the
   license differs from the declared one. No component of the package id is SBM3047 (unused); components of the id but
   none of the version is SBM3046 (stale; the message names the resolved versions), and nothing is changed.

@@ -2018,7 +2018,14 @@ after final signing.
      `packages.config`).
   2. **Provenance and reason.** The component gets the concluded license with the provenance `review` (the new
      `LicenseProvenance.Reviewed`, which uses the existing `sbommark:licenseProvenance` mechanism in both formats) and
-     the reason in the property `sbommark:licenseReason` (one line, white space collapsed). In SPDX the reason is also
+     the reason in the property `sbommark:licenseReason` (one line: every run of white space, line break and other
+     control character becomes one space, and the text is trimmed). The one-line form is made by one helper,
+     `GenerationProperties.NormalizeLicenseReason`, wherever the property is filled: `ApplyConclusions` (so the item and
+     `--conclude-license` give the same value) and both readers (a CycloneDX property or an SPDX package comment line of
+     a loaded document), so that the line-based SPDX `licenseComments` and package comment hold the reason that the
+     CycloneDX property does and a round trip keeps it. A reason that is empty after this (white space and control
+     characters only) is a missing reason, `SBM3048`; a reason with line breaks is not rejected. In SPDX the reason is
+     also
      the sentence "Concluded license reviewed by the SBOM creator: {reason}" in `licenseComments`; in CycloneDX the
      license is `acknowledgement: concluded`. The value `declared-copy` stays "not independently reviewed".
   3. **Match.** The conclusion applies to the components whose package URL type is `nuget` and whose name equals the id,

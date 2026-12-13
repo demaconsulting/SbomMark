@@ -849,7 +849,7 @@ internal static class CycloneDxReader
             }
             else
             {
-                component.Properties[property.Name] = value;
+                component.Properties[property.Name] = Generation.GenerationProperties.NormalizeLoadedValue(property.Name, value);
             }
         }
 

@@ -423,12 +423,18 @@ internal static class GenerateCommand
     /// </summary>
     /// <param name="spec">The option value.</param>
     /// <returns>The conclusion; the generator checks the values (SBM3048).</returns>
-    /// <exception cref="ArgumentException">Thrown when a part is not <c>id=</c>, <c>version=</c>, <c>license=</c> or <c>reason=</c>, or a part is repeated.</exception>
+    /// <exception cref="ArgumentException">Thrown when a part is empty (a leading, trailing or doubled <c>&amp;</c>), is not <c>id=</c>, <c>version=</c>, <c>license=</c> or <c>reason=</c>, or is repeated.</exception>
     private static SbomLicenseConclusion ParseConclusion(string spec)
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var part in spec.Split('&').Where(p => p.Length > 0))
+        foreach (var part in spec.Split('&'))
         {
+            if (part.Length == 0)
+            {
+                throw new ArgumentException(
+                    $"--conclude-license value '{spec}' has an empty part; remove the leading, trailing or doubled '&' (encode a literal '&' as %26)");
+            }
+
             var split = part.IndexOf('=', StringComparison.Ordinal);
             var key = split < 0 ? string.Empty : part[..split];
             if (!ConclusionKeys.Contains(key, StringComparer.OrdinalIgnoreCase) ||
