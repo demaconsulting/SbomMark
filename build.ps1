@@ -140,17 +140,26 @@ function Get-SbomMarkProjectGraph {
 }
 
 # [PROJECT-SPECIFIC] The package tests consume the packed DemaConsulting.SbomMark.MSBuild package; pack it into test/packages and
-# expose that folder to the tests.
+# expose that folder to the tests. Returns exactly one [bool]: the output of every native command goes to the host, so
+# it cannot become part of the return value (an array is always true, which hid a failed pack).
 function Invoke-PackageBuild {
     param([switch]$NoBuild)
 
     Write-Host "Packing DemaConsulting.SbomMark.MSBuild..."
     $packagesDir = Join-Path $PSScriptRoot 'test/packages'
     Remove-Item (Join-Path $packagesDir 'DemaConsulting.SbomMark.MSBuild.*') -ErrorAction SilentlyContinue
+
+    # The self-hosted pack runs the task assembly that the build just produced. A reused MSBuild node or build server
+    # (started by an earlier build of another checkout or version) can still hold an older copy of that assembly and
+    # fail the pack with MSB4064, so the servers are stopped first (decision D50). SbomMarkTaskHost already keeps the
+    # tasks out of the reused nodes (decision D47); this covers the node that reads the assembly to inspect the task.
+    dotnet build-server shutdown | Out-Host
+
     $packArgs = @('--configuration', 'Release', '--output', $packagesDir)
     if ($NoBuild) { $packArgs += '--no-build' }
-    dotnet pack src/DemaConsulting.SbomMark.MSBuild/DemaConsulting.SbomMark.MSBuild.csproj @packArgs @PropertyArgs
+    dotnet pack src/DemaConsulting.SbomMark.MSBuild/DemaConsulting.SbomMark.MSBuild.csproj @packArgs @PropertyArgs | Out-Host
     $packed = $LASTEXITCODE -eq 0
+    if (-not $packed) { Write-Host "Error: dotnet pack failed with exit code $LASTEXITCODE." }
 
     # Expose the packages directory to the package tests
     $env:SBOMMARK_TEST_PACKAGES_DIR = $packagesDir
@@ -162,16 +171,16 @@ function Invoke-PackageBuild {
         $tool = Join-Path $PSScriptRoot 'src/DemaConsulting.SbomMark.Tool/bin/Release/net10.0/DemaConsulting.SbomMark.Tool.dll'
         foreach ($package in Get-ChildItem (Join-Path $packagesDir 'DemaConsulting.SbomMark.MSBuild.*.nupkg')) {
             Write-Host "Checking the SBOMs of $($package.Name)..."
-            dotnet $tool verify $package.FullName
+            dotnet $tool verify $package.FullName | Out-Host
             if ($LASTEXITCODE -ne 0) { return $false }
-            dotnet $tool check $package.FullName --profile ntia-2021
+            dotnet $tool check $package.FullName --profile ntia-2021 | Out-Host
             if ($LASTEXITCODE -ne 0) { return $false }
-            dotnet $tool check $package.FullName --profile bsi-tr-03183-2 --fail-on error
+            dotnet $tool check $package.FullName --profile bsi-tr-03183-2 --fail-on error | Out-Host
             if ($LASTEXITCODE -ne 0) { return $false }
         }
     }
 
-    return $packed
+    return [bool]$packed
 }
 
 # [PROJECT-SPECIFIC] The SBOM validators (-Validators). Pinned versions and SHA-256 values; the tools are cached in

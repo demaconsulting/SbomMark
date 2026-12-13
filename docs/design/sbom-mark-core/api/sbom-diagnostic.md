@@ -87,7 +87,7 @@ create them):
 - **SBM3001** (error): The assets file is missing or is not a supported version.
 - **SBM3002** (error): An assets file is not bound to a target framework, or the bound target is not in the file.
 - **SBM3003** (warning): Packages were not found in the local package folders.
-- **SBM3004** (warning): Licenses could not be resolved.
+- **SBM3004** (warning): Licenses could not be resolved (SBM3045, information, for components that do not ship).
 - **SBM3005** (info): Licenses were mapped from known URLs.
 - **SBM3006** (warning): The supplier is missing or repeats the assembly name or package id.
 - **SBM3007** (error): The payload source is missing or is not a readable archive.

@@ -213,8 +213,9 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3003</c> (warning): packages were not found in the local package folders, so
     ///         their license and supplier are unknown. Restore first, or add the folder to
     ///         <see cref="SbomGenerationOptions.PackageFolders"/>.</description></item>
-    ///         <item><description><c>SBM3004</c> (warning): licenses could not be resolved. Set them with a decoration
-    ///         override.</description></item>
+    ///         <item><description><c>SBM3004</c> (warning): licenses could not be resolved for a component that ships.
+    ///         Set them with a decoration override. For a build-only or development component the same finding is the
+    ///         information <c>SBM3045</c>.</description></item>
     ///         <item><description><c>SBM3005</c> (info): licenses were mapped from known license URLs.
     ///         </description></item>
     ///         <item><description><c>SBM3006</c> (warning): the supplier is missing or repeats the assembly name or
@@ -324,6 +325,9 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3044</c> (error, thrown): an entry of
     ///         <see cref="SbomGenerationOptions.PublishedProjects"/> has no id or names a version that is not a package
     ///         version (<c>id=version</c>); nothing is guessed.</description></item>
+    ///         <item><description><c>SBM3045</c> (info): the license of a build-only or development component could not
+    ///         be resolved; nothing of it ships. The same finding for a component that ships is <c>SBM3004</c>.
+    ///         </description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

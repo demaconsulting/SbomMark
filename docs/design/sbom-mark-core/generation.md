@@ -86,7 +86,8 @@ complete catalog.
   identifier is not in the file), SBM3007 (payload source missing), SBM3009 (invalid timestamp), SBM3011 (invalid
   namespace base, including a query or fragment), SBM3012 (unsafe or case-colliding payload path) and SBM3041 (an input
   SBOM or its role is not valid, or the file could not be read).
-- *Warnings*: SBM3003 (package not in the local package folders), SBM3004 (license unresolved), SBM3006 (supplier
+- *Warnings*: SBM3003 (package not in the local package folders), SBM3004 (license unresolved, for a component that
+  ships), SBM3006 (supplier
   missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010 (subject license not declared),
   SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text not found), SBM3016 (a shipped
   binary cannot be attributed to a component), SBM3017 (a component has no resolvable version), SBM3019 (a `*.deps.json`
@@ -96,7 +97,8 @@ complete catalog.
   SBM3030 (an SBOM of a dependency does not describe it), SBM3032 (the format reader warned while reading it), SBM3036
   (a `packages.config` file or the folder of its packages could not be used completely) and SBM3037 (the folder of a
   package holds another version than the file lists).
-- *Information*: SBM3005 (license mapped from a known URL), SBM3013 (build-only packages left out because
+- *Information*: SBM3005 (license mapped from a known URL), SBM3045 (license unresolved, for a build-only or
+  development component), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left
   out, counted), SBM3033 (reader information, or data of such an SBOM that is not merged), SBM3018 (package folders
   read with reduced file-access guarantees because their file system is not classified as local), SBM3038 (the
@@ -223,7 +225,8 @@ attribution stay in the engine and work on the combined model.
    - a `licenses.nuget.org/{expr}` URL is the declared license;
    - another URL in the curated table is the concluded license, with the provenance `url-table` (reported as the
      information SBM3005);
-   - an unknown URL gives `NOASSERTION` and SBM3004;
+   - an unknown URL gives `NOASSERTION` and is reported after the decoration, as SBM3004 for a component that ships and
+     as the information SBM3045 for one that does not (by the scope that the decoration left, decision D50);
    - a license file is read, and its text is used with the identifier `LicenseRef-sbommark-{id}-{hash12}` (SBM3015
      when the file is missing);
    - for third-party packages, the concluded license is set only by a curated URL or by `ConcludeFromDeclared`
@@ -509,8 +512,10 @@ The subsystem has nineteen units. Each has its own design document, which this s
   configuration of the build and not from the assets file. It reports SBM3019 and SBM3021.
 - **LicenseResolver** (see *LicenseResolver Design*): applies the license rules of step 5, including the curated URL
   table, the license file text, the content-hashed `LicenseRef` identifier and the concluded-license provenance. It
-  reports SBM1104, SBM3004, SBM3005 and SBM3015; the engine reports SBM3010. Severity is fixed: unresolved is always a
-  warning and mapped is always information.
+  reports SBM1104, SBM3005 and SBM3015 and, for the subject, SBM3004; the dependency graph stage hands the unresolved
+  licenses of the other components to the generator, which reports them after the decoration (see *LicenseResolver
+  Design*); the engine reports SBM3010. Severity is fixed per code: mapped is always information, and an unresolved
+  license is a warning (SBM3004) for a component that ships and information (SBM3045) for one that does not.
 - **DependencyClassifier** (see *DependencyClassifier Design*): applies the evidence rules of step 7 (flow,
   bundled-file hash match, compiled-in content files, else build-only), infers the linkage of a package that ships,
   decides the role of each project reference, and

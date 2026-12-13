@@ -91,6 +91,87 @@ public class LicenseResolverTests
     }
 
     /// <summary>
+    ///     Proves that an unresolved license (an unknown URL, or no license information) is flagged, stays NOASSERTION, and
+    ///     is reported as the warning SBM3004 only when the resolver is asked to: the diagnostics aggregate by code, so
+    ///     three occurrences are one diagnostic that counts two and one that counts one. A caller that reports later gets
+    ///     nothing in the diagnostics.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_Resolve_Unresolved_FlaggedAndReportedOnlyWhenAsked()
+    {
+        // Arrange
+        var reported = new DiagnosticList();
+        var deferred = new DiagnosticList();
+        var reporting = new LicenseResolver(new SbomModel(), reported);
+        var deferring = new LicenseResolver(new SbomModel(), deferred);
+        NuspecInfo Nuspec(string metadata)
+        {
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(PackageFixture.Nuspec("X", "1.0.0", metadata)));
+            return NuspecInfo.Parse(stream);
+        }
+
+        const string url = "<licenseUrl>http://go.microsoft.com/fwlink/?LinkId=329770</licenseUrl>";
+
+        // Act
+        var first = reporting.Resolve(Nuspec(url), "A", _ => null, false);
+        var second = reporting.Resolve(Nuspec(string.Empty), "B", _ => null, false);
+        var mapped = reporting.Resolve(Nuspec("<license type=\"expression\">MIT</license>"), "C", _ => null, false);
+        var later = deferring.Resolve(Nuspec(url), "D", _ => null, false, reportUnresolved: false);
+
+        // Assert
+        Assert.True(first.Unresolved);
+        Assert.True(second.Unresolved);
+        Assert.False(mapped.Unresolved);
+        Assert.Equal(LicenseValue.NoAssertion, first.Declared);
+        Assert.Equal(LicenseValue.NoAssertion, second.Concluded);
+        var diagnostic = Assert.Single(reported.ToList());
+        Assert.Equal("SBM3004", diagnostic.Code);
+        Assert.Equal(SbomSeverity.Warning, diagnostic.Severity);
+        Assert.Contains("2 occurrence", diagnostic.Message, StringComparison.Ordinal);
+        Assert.True(later.Unresolved);
+        Assert.True(deferred.IsEmpty);
+    }
+
+    /// <summary>
+    ///     Proves that the deferred report follows the scope in the model: a component that nothing but build or
+    ///     development relationships point at is the information SBM3045, any runtime or contains relationship, or none at
+    ///     all, makes it the warning SBM3004 (decision D50).
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ReportUnresolved_ScopeOfRelationshipsDecidesSeverity()
+    {
+        // Arrange: build-only, mixed (build and runtime), contained, and unrelated components
+        var model = new SbomModel();
+        model.Relationships.Add(new Relationship("root", RelationshipKind.DependsOn, DependencyScope.Build, "pkg:build"));
+        model.Relationships.Add(new Relationship("root", RelationshipKind.DependsOn, DependencyScope.Development, "pkg:dev"));
+        model.Relationships.Add(new Relationship("root", RelationshipKind.DependsOn, DependencyScope.Build, "pkg:mixed"));
+        model.Relationships.Add(new Relationship("root", RelationshipKind.DependsOn, DependencyScope.Runtime, "pkg:mixed"));
+        model.Relationships.Add(new Relationship("root", RelationshipKind.Contains, null, "pkg:contained"));
+        UnresolvedLicense[] unresolved =
+        [
+            new("pkg:build", "Build.Tool"),
+            new("pkg:dev", "Dev.Tool"),
+            new("pkg:mixed", "Mixed.Lib"),
+            new("pkg:contained", "Contained.Lib"),
+            new("pkg:none", "Unrelated.Lib"),
+        ];
+
+        // Act
+        var diagnostics = LicenseResolver.ReportUnresolved(model, unresolved);
+
+        // Assert
+        Assert.Equal(["SBM3004", "SBM3045"], diagnostics.Select(d => d.Code));
+        var warning = diagnostics.Single(d => d.Code == "SBM3004");
+        var info = diagnostics.Single(d => d.Code == "SBM3045");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Equal(SbomSeverity.Info, info.Severity);
+        Assert.Contains("3 occurrence", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("2 occurrence", info.Message, StringComparison.Ordinal);
+        Assert.Contains("Build.Tool", info.Message, StringComparison.Ordinal);
+        Assert.Contains("Mixed.Lib", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the license reference id depends on the text: another text gives another id.
     /// </summary>
     [Fact]

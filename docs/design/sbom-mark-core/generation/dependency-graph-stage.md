@@ -47,6 +47,10 @@ the subject declares and the decoration names that keep a build-only package in 
   decoration component or override moved it to a component (decision D48). A static
   library (decision D39) belongs to the subject when it lies in the `lib/` folder of a package; a folder does not report
   static libraries at all.
+- A license that the resolver could not resolve for a component is not reported here: the stage records it
+  (`UnresolvedLicenses`, the component key and the package id) and the generator reports it after the decoration, as
+  SBM3004 for a component that ships and SBM3045 for one that does not, by the scope that the decoration left (decision
+  D50).
 
 **RunPostClassificationDetectors** and **CombinePlugins**: Run the detectors that merge into the model (the embedded
 SBOMs, decision D32) with the components of the nodes and the operation that adds an edge once, and join the components
@@ -58,7 +62,7 @@ nor a version range (SBM3017).
 #### Error Handling
 
 The stage throws nothing of its own. Findings are diagnostics: SBM3016, SBM3017 and the findings of the classifier
-(SBM3013 and SBM3039).
+(SBM3013 and SBM3039); the unresolved licenses become SBM3004 or SBM3045 in the generator.
 
 #### Dependencies
 

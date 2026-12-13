@@ -108,7 +108,7 @@ public static class SbomGenerator
         try
         {
             var folder = !string.IsNullOrWhiteSpace(options.PayloadDirectory);
-            var (model, diagnostics, unattributed) = folder
+            var (model, diagnostics, unattributed, unresolvedLicenses) = folder
                 ? FolderEngine.Run(options)
                 : GenerationEngine.Run(options);
             var decorations = options.AllDecorations;
@@ -129,6 +129,16 @@ public static class SbomGenerator
             }
 
             diagnostics = [.. diagnostics.Where(d => !IsAfter(d, "SBM3016")), .. stray.ToList(), .. diagnostics.Where(d => IsAfter(d, "SBM3016"))];
+
+            // The licenses that no rule resolved: the warning SBM3004 for a component that ships, the information SBM3045 for
+            // one that does not, by the scope that the decoration left (decision D50)
+            foreach (var license in LicenseResolver.ReportUnresolved(model, unresolvedLicenses))
+            {
+                var at = diagnostics.ToList().FindIndex(d => IsAfter(d, license.Code));
+                var merged = diagnostics.ToList();
+                merged.Insert(at < 0 ? merged.Count : at, license);
+                diagnostics = merged;
+            }
 
             var document = new SbomDocument(model, []);
 

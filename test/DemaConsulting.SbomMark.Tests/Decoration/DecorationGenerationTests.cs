@@ -194,6 +194,45 @@ public class DecorationGenerationTests
     }
 
     /// <summary>
+    ///     Proves that an unresolved license is information (SBM3045) for build-only components and a warning (SBM3004) for
+    ///     shipped ones, and that the scope the decoration leaves decides: a decoration that promotes a build-only package
+    ///     to runtime makes its unresolved license a warning again (decision D50).
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_UnresolvedLicense_SeverityFollowsDecoratedScope()
+    {
+        // Arrange: two build-only packages whose nuspec names only the shared Microsoft license link
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        const string unresolved = "<authors>Fixture Authors</authors><licenseUrl>http://go.microsoft.com/fwlink/?LinkId=329770</licenseUrl>";
+        fixture.AddCachedPackage("Microsoft.SourceLink.GitHub", "10.0.100", unresolved, new Dictionary<string, byte[]> { ["build/Microsoft.SourceLink.GitHub.props"] = PackageFixture.Text("<Project />") });
+        fixture.AddCachedPackage("SonarAnalyzer.CSharp", "10.0.0", unresolved, new Dictionary<string, byte[]> { ["analyzers/dotnet/cs/SonarAnalyzer.dll"] = PackageFixture.Binary("sonar") });
+
+        // Act
+        var plain = SbomGenerator.Generate(OptionsWith(package, assets, null, includeBuild: true));
+        var promoted = SbomGenerator.Generate(OptionsWith(
+            package,
+            assets,
+            "overrides:\n  - match: { name: SonarAnalyzer.CSharp }\n    scope: runtime\n",
+            includeBuild: true));
+
+        // Assert: without the decoration both are information and nothing is a warning
+        Assert.DoesNotContain(plain.Diagnostics, d => d.Code == "SBM3004");
+        var info = Assert.Single(plain.Diagnostics, d => d.Code == "SBM3045");
+        Assert.Equal(SbomSeverity.Info, info.Severity);
+        Assert.Contains("SonarAnalyzer.CSharp", info.Message, StringComparison.Ordinal);
+        Assert.Contains("Microsoft.SourceLink.GitHub", info.Message, StringComparison.Ordinal);
+
+        // Assert: with the promotion the analyzer is the warning and the other package stays information
+        var warning = Assert.Single(promoted.Diagnostics, d => d.Code == "SBM3004");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("SonarAnalyzer.CSharp", warning.Message, StringComparison.Ordinal);
+        var rest = Assert.Single(promoted.Diagnostics, d => d.Code == "SBM3045");
+        Assert.Contains("Microsoft.SourceLink.GitHub", rest.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("SonarAnalyzer.CSharp", rest.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that, with build-only packages left out, an override that names one by purl keeps it and promotes it
     ///     to shipped, while the others stay out and are named in SBM3013.
     /// </summary>

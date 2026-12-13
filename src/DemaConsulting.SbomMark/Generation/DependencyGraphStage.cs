@@ -68,6 +68,12 @@ internal sealed class DependencyGraphStage(
     private readonly List<string> _unattributed = [];
 
     /// <summary>
+    ///     The licenses that no rule resolved, by component; the caller reports them after the decoration, when the
+    ///     final scope of each component is known (decision D50).
+    /// </summary>
+    private readonly List<UnresolvedLicense> _unresolvedLicenses = [];
+
+    /// <summary>
     ///     The relationships already added, to keep each edge once.
     /// </summary>
     private readonly HashSet<string> _edges = new(StringComparer.Ordinal);
@@ -98,6 +104,12 @@ internal sealed class DependencyGraphStage(
     ///     decoration has been applied; filled by <see cref="Build"/>.
     /// </summary>
     public IReadOnlyList<string> UnattributedBinaries => _unattributed;
+
+    /// <summary>
+    ///     Gets the licenses that could not be resolved, which the caller reports as SBM3004 or SBM3045 once the
+    ///     decoration has been applied; filled by <see cref="Build"/>.
+    /// </summary>
+    public IReadOnlyList<UnresolvedLicense> UnresolvedLicenses => _unresolvedLicenses;
 
     /// <summary>
     ///     Classifies the graph nodes against the payload (decision D6).
@@ -309,7 +321,14 @@ internal sealed class DependencyGraphStage(
                 nuspec,
                 node.Id,
                 path => PackageMetadataResolver.ReadFileText(directory, path, access),
-                options.ConcludeFromDeclared);
+                options.ConcludeFromDeclared,
+                reportUnresolved: false);
+            if (license.Unresolved)
+            {
+                // Reported after the decoration, by the final scope of the component (decision D50)
+                _unresolvedLicenses.Add(new UnresolvedLicense(component.Key, node.Id));
+            }
+
             component.DeclaredLicense = license.Declared;
             component.ConcludedLicense = license.Concluded;
             component.ConcludedProvenance = license.Provenance;

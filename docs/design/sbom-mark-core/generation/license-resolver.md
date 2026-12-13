@@ -8,12 +8,16 @@
 to decide whether a license is declared, concluded or unresolved, and to give it the right identifier, without network
 access.
 
-The unit is in `LicenseResolver.cs`, which also holds the record `LicenseResolution`.
+The unit is in `LicenseResolver.cs`, which also holds the records `LicenseResolution` and `UnresolvedLicense`.
 
 #### Data Model
 
 **LicenseResolution**: `sealed record` — `Declared` (the declared license), `Concluded` (the concluded license, or
-`NOASSERTION` when no conclusion has a basis) and `Provenance` (the basis of the concluded license, or null).
+`NOASSERTION` when no conclusion has a basis), `Provenance` (the basis of the concluded license, or null) and
+`Unresolved` (true when the nuspec names no license and no usable license URL).
+
+**UnresolvedLicense**: `sealed record` — `ComponentKey` and `PackageId` of a license that was left unresolved, which the
+caller reports after the decoration (decision D50).
 
 **LicenseResolver**: `sealed class` with a primary constructor `(SbomModel model, DiagnosticList diagnostics)`. One
 resolver serves one run: it adds the extracted license texts to `model.ExtractedLicenses` and the findings to the
@@ -31,7 +35,8 @@ source license).
 **Resolve**: Resolves the license of a package.
 
 - *Parameters*: `NuspecInfo? nuspec`; `string packageId`; `Func<string, string?> readLicenseFile` — reads the text of a
-  package-relative file; `bool concludeFromDeclared`.
+  package-relative file; `bool concludeFromDeclared`; `bool reportUnresolved` (default true; false when the caller
+  reports an unresolved license itself after the decoration, decision D50).
 - *Returns*: `LicenseResolution`.
 - *Preconditions*: None.
 - *Postconditions*: A license text that was read is in the model.
@@ -45,10 +50,23 @@ The rules are applied in this order:
    SBM3015.
 3. Otherwise the deprecated license URL is resolved: a `licenses.nuget.org/{expression}` URL is the declared license
    (NuGet's own encoding of an author-declared expression); a URL in the curated table is the concluded license with the
-   provenance `url-table`, reported as SBM3005 (information); any other URL is `NOASSERTION`, reported as SBM3004.
-4. A nuspec without any license information is `NOASSERTION`, reported as SBM3004.
-5. When `concludeFromDeclared` is true and nothing is concluded yet, the declared license is copied to the concluded
+   provenance `url-table`, reported as SBM3005 (information); any other URL is `NOASSERTION` and unresolved.
+4. A nuspec without any license information is `NOASSERTION` and unresolved.
+5. An unresolved license sets `LicenseResolution.Unresolved` and, when `reportUnresolved` is true, is reported as
+   SBM3004.
+6. When `concludeFromDeclared` is true and nothing is concluded yet, the declared license is copied to the concluded
    license with the provenance `declared-copy` (decision D23).
+
+**ReportUnresolved** (static): Reports the unresolved licenses of the components of a decorated model.
+
+- *Parameters*: `SbomModel model` — whose relationships carry the final scopes; `IEnumerable<UnresolvedLicense>
+  unresolved`.
+- *Returns*: The diagnostics: SBM3004 (warning) for a component that ships and SBM3045 (information) for one that does
+  not, aggregated by code.
+
+A component ships when a contains relationship or a depends-on relationship with the runtime scope (or no scope) points
+at it, or nothing points at it; it does not ship when every relationship that points at it has the build or development
+scope. A decoration that moves a component to the runtime scope therefore makes its finding a warning again.
 
 **LicenseRefId**: Creates the identifier `LicenseRef-sbommark-{sanitized id}-{hash12}` from the package id (characters
 other than ASCII letters, digits and `.` become `-`) and the first 12 hexadecimal digits of the SHA-256 of the UTF-8
@@ -56,9 +74,11 @@ text. The same text always gives the same identifier, and different texts never 
 
 #### Error Handling
 
-- Nothing throws for bad license data: an unresolved license is the warning SBM3004, a missing license file is the
+- Nothing throws for bad license data: an unresolved license is the warning SBM3004 (or the information SBM3045 for a
+  component that does not ship), a missing license file is the
   warning SBM3015, an invalid expression is the warning SBM1104, and the license value is `NOASSERTION`.
-- The severity is fixed by the catalog: unresolved is always a warning and mapped from a URL is always information.
+- The severity is fixed by the catalog: unresolved is a warning for a component that ships and information for one that
+  does not, and mapped from a URL is always information.
 - A `readLicenseFile` that throws propagates to the caller.
 
 #### Dependencies
