@@ -452,6 +452,36 @@ public class PayloadOwnershipTests
     }
 
     /// <summary>
+    ///     Proves that a bundled first-party library that the package ships in the folders of two target frameworks, as
+    ///     the identical assembly, has the hash of that assembly, because the hash of a component is not ambiguous when
+    ///     every copy is the same.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledInternalLibraryInTwoFrameworkFolders_HasHashOfIdenticalCopies()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, ownAssets, toolAssets) = PackageBundlingAToolNamedByPackageId(fixture, "Contoso.Docs.Tool", secondFramework: true);
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            Timestamp = Timestamp,
+        });
+
+        // Assert
+        var core = Find(ModelOf(result), "Contoso.Docs.Core");
+        Assert.NotNull(core.Hashes[HashAlgorithmId.Sha512]);
+    }
+
+    /// <summary>
     ///     Writes the package of a task package that bundles a tool the way the published layout of a .NET tool looks
     ///     (<c>tools/net10.0/any</c>: the assembly, the apphost, the manifest, the runtime configuration and the
     ///     documentation), where the restore data names the project by its package id.
@@ -459,11 +489,13 @@ public class PayloadOwnershipTests
     /// <param name="fixture">The fixture.</param>
     /// <param name="assemblyName">The assembly name of the tool.</param>
     /// <param name="writeProjectFile">True to write the project file of the tool, which sets the <c>AssemblyName</c>.</param>
+    /// <param name="secondFramework">True to ship the tool and the library again in the folder of <c>net11.0</c>.</param>
     /// <returns>The package, the assets file of the package and the assets file of the tool.</returns>
     private static (string Package, string OwnAssets, string ToolAssets) PackageBundlingAToolNamedByPackageId(
         PackageFixture fixture,
         string assemblyName,
-        bool writeProjectFile = false)
+        bool writeProjectFile = false,
+        bool secondFramework = false)
     {
         var ownAssets = fixture.Assets("DemaConsulting.Contoso.Docs.MSBuild").ProjectVersion("0.0.0").Write("own.assets.json");
         var projectFile = "Contoso.Docs.Tool.csproj";
@@ -479,20 +511,28 @@ public class PayloadOwnershipTests
                 "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><AssemblyName>" + assemblyName + "</AssemblyName></PropertyGroup></Project>");
         }
 
+        var files = new Dictionary<string, byte[]>
+        {
+            ["build/DemaConsulting.Contoso.Docs.MSBuild.targets"] = PackageFixture.Text("<Project />"),
+            ["tasks/netstandard2.0/DemaConsulting.Contoso.Docs.MSBuild.dll"] = PackageFixture.Binary("task"),
+            ["tools/net10.0/any/" + assemblyName + ".dll"] = PackageFixture.Binary("tool"),
+            ["tools/net10.0/any/" + assemblyName + ".exe"] = PackageFixture.Binary("tool-exe"),
+            ["tools/net10.0/any/" + assemblyName + ".deps.json"] = PackageFixture.Text("{}"),
+            ["tools/net10.0/any/" + assemblyName + ".runtimeconfig.json"] = PackageFixture.Text("{}"),
+            ["tools/net10.0/any/" + assemblyName + ".xml"] = PackageFixture.Text("<doc />"),
+            ["tools/net10.0/any/Contoso.Docs.Core.dll"] = PackageFixture.Binary("core"),
+        };
+        if (secondFramework)
+        {
+            // The same library assembly in the folder of a second target framework of the tool
+            files["tools/net11.0/any/" + assemblyName + ".dll"] = PackageFixture.Binary("tool");
+            files["tools/net11.0/any/Contoso.Docs.Core.dll"] = PackageFixture.Binary("core");
+        }
+
         var package = fixture.WriteNupkg(
             "demaconsulting.contoso.docs.msbuild.1.0.0-pilot.nupkg",
             PackageFixture.Nuspec("DemaConsulting.Contoso.Docs.MSBuild", "1.0.0-pilot", "<authors>Contoso Ltd.</authors><license type=\"expression\">MIT</license>"),
-            new Dictionary<string, byte[]>
-            {
-                ["build/DemaConsulting.Contoso.Docs.MSBuild.targets"] = PackageFixture.Text("<Project />"),
-                ["tasks/netstandard2.0/DemaConsulting.Contoso.Docs.MSBuild.dll"] = PackageFixture.Binary("task"),
-                ["tools/net10.0/any/" + assemblyName + ".dll"] = PackageFixture.Binary("tool"),
-                ["tools/net10.0/any/" + assemblyName + ".exe"] = PackageFixture.Binary("tool-exe"),
-                ["tools/net10.0/any/" + assemblyName + ".deps.json"] = PackageFixture.Text("{}"),
-                ["tools/net10.0/any/" + assemblyName + ".runtimeconfig.json"] = PackageFixture.Text("{}"),
-                ["tools/net10.0/any/" + assemblyName + ".xml"] = PackageFixture.Text("<doc />"),
-                ["tools/net10.0/any/Contoso.Docs.Core.dll"] = PackageFixture.Binary("core"),
-            },
+            files,
             "DemaConsulting.Contoso.Docs.MSBuild.nuspec");
         return (package, ownAssets, toolAssets);
     }

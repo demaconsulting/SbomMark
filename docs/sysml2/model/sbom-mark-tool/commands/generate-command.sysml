@@ -13,7 +13,7 @@ package SbomMarkTool_GenerateCommand {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark.Tool/Commands/GenerateCommand.cs", "src/DemaConsulting.SbomMark.Tool/Commands/MsiImage.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandEmbedTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandFolderTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandMsiTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerationFixture.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandEmbedTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandFolderTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandPackagesConfigTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandInputSbomTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandMsiTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandMsiImageTests.cs", "test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerationFixture.cs");
             designFiles = ("docs/design/sbom-mark-tool/commands/generate-command.md");
             verificationFiles = ("docs/verification/sbom-mark-tool/commands/generate-command.md");
             requirementFiles = ("docs/reqstream/sbom-mark-tool/commands/generate-command.yaml");

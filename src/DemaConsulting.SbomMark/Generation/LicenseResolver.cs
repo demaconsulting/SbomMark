@@ -158,7 +158,22 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     ///     scope or none, or nothing points at it; it does not ship when every relationship that points at it has the
     ///     build or development scope.
     /// </remarks>
-    public static IReadOnlyList<SbomDiagnostic> ReportUnresolved(SbomModel model, IEnumerable<UnresolvedLicense> unresolved)
+    public static IReadOnlyList<SbomDiagnostic> ReportUnresolved(SbomModel model, IEnumerable<UnresolvedLicense> unresolved) =>
+        ReportUnresolved(model, unresolved, []);
+
+    /// <summary>
+    ///     Reports the licenses that were left unresolved, as <see cref="ReportUnresolved(SbomModel, IEnumerable{UnresolvedLicense})"/>
+    ///     does, and tells where the license is stated: the warning SBM3004 names the decoration files in use, or says
+    ///     that a decoration file is the place when there are none.
+    /// </summary>
+    /// <param name="model">The model after the decoration, whose relationships carry the final scopes.</param>
+    /// <param name="unresolved">The unresolved licenses that the engine recorded.</param>
+    /// <param name="decorationFiles">The names of the decoration files that were applied; may be empty.</param>
+    /// <returns>The diagnostics, ordered by code.</returns>
+    public static IReadOnlyList<SbomDiagnostic> ReportUnresolved(
+        SbomModel model,
+        IEnumerable<UnresolvedLicense> unresolved,
+        IReadOnlyList<string> decorationFiles)
     {
         var list = new DiagnosticList();
         foreach (var item in unresolved)
@@ -177,7 +192,15 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
             list.Add(ships ? "SBM3004" : "SBM3045", item.PackageId);
         }
 
-        return list.ToList();
+        var hint = decorationFiles.Count == 0
+            ? " State the license in a decoration file (SbomMarkDecorationFile, or --decoration)."
+            : " State the license in an override of the decoration file in use: " + string.Join(", ", decorationFiles) + ".";
+        return
+        [
+            .. list.ToList().Select(d => d.Code == "SBM3004"
+                ? new SbomDiagnostic(d.Code, d.Severity, d.Message + hint, d.Location, d.Clause)
+                : d),
+        ];
     }
 
     /// <summary>

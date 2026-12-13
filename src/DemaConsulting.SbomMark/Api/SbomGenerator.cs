@@ -139,7 +139,7 @@ public static class SbomGenerator
                 diagnostics = [.. diagnostics.Where(d => d.Code != "SBM3010")];
             }
 
-            foreach (var license in LicenseResolver.ReportUnresolved(model, unresolvedLicenses))
+            foreach (var license in LicenseResolver.ReportUnresolved(model, unresolvedLicenses, [.. decorations.Select(d => d.SourceName)]))
             {
                 var at = diagnostics.ToList().FindIndex(d => IsAfter(d, license.Code));
                 var merged = diagnostics.ToList();

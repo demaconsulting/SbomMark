@@ -176,6 +176,28 @@ public class LicenseResolverTests
     }
 
     /// <summary>
+    ///     Proves that the warning SBM3004 says where the license is stated: the decoration files in use, or a decoration
+    ///     file when there are none.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ReportUnresolved_NamesDecorationFiles()
+    {
+        // Arrange
+        var model = new SbomModel();
+        model.Components["pkg:open"] = new Component { Key = "pkg:open", Name = "Open.Lib" };
+        UnresolvedLicense[] unresolved = [new("pkg:open", "Open.Lib")];
+
+        // Act
+        var plain = LicenseResolver.ReportUnresolved(model, unresolved, []).Single();
+        var decorated = LicenseResolver.ReportUnresolved(model, unresolved, ["shared/sbom-decoration.yaml", "product.yaml"]).Single();
+
+        // Assert
+        Assert.Contains("a decoration file (SbomMarkDecorationFile", plain.Message, StringComparison.Ordinal);
+        Assert.Contains("shared/sbom-decoration.yaml, product.yaml", decorated.Message, StringComparison.Ordinal);
+        Assert.Contains("Open.Lib", decorated.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a component that the decoration gave a license expression (declared or concluded), or removed, is
     ///     not reported any more, whatever its scope (decision D51), while one that is still unresolved is.
     /// </summary>

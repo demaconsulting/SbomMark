@@ -801,6 +801,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/DependencyClassifier.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/DependencyClassifierTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/LinkageTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PayloadOwnershipTests.cs"
 
   - id: SbomMarkCore-Generation-GenerationEngine
     title: Review that SbomMarkCore Generation GenerationEngine Implementation is Correct
@@ -1238,6 +1239,7 @@ reviews:
       - "test/**/Commands/GenerateCommandPackagesConfigTests.cs"
       - "test/**/Commands/GenerateCommandInputSbomTests.cs"
       - "test/**/Commands/GenerateCommandMsiTests.cs"
+      - "test/**/Commands/GenerateCommandMsiImageTests.cs"
       - "test/**/Commands/GenerationFixture.cs"
 
   - id: SbomMarkTool-Commands-ReportCommand
