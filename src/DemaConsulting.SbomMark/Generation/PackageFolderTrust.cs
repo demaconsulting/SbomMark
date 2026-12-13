@@ -34,8 +34,7 @@ namespace DemaConsulting.SbomMark.Generation;
 ///         folder of the user (<c>~/.nuget/packages</c>). A folder of the assets file is used only when it is the same
 ///         folder of the user (<c>~/.nuget/packages</c>). A folder of the assets file is used only when it is the same
 ///         folder as a trusted one (compared by its physical identity: a link, a junction, a short name or an alias
-///         such as <c>/var</c> and <c>/private/var</c> is the same folder as its target; <c>netstandard2.0</c> cannot
-///         resolve links and compares the full path with the long spelling), unless the caller opts in to trust the
+///         such as <c>/var</c> and <c>/private/var</c> is the same folder as its target), unless the caller opts in to trust the
 ///         assets file (SBM3021 otherwise).
 ///     </para>
 ///     <para>

@@ -1,6 +1,7 @@
 package SbomMarkMsbuild {
     public import SbomMarkMsbuild_SbomMarkTask::*;
     private import SoftwareItemMetadata::*;
+    private import OtsDependencies::*;
 
     doc
     /*
@@ -9,6 +10,7 @@ package SbomMarkMsbuild {
      * SDK-style with a packages.config, after Build) and runs the bundled sbommark tool out of process, which calls
      * SbomMarkCore through its public API. The three packages of this repository embed their own SBOMs with this
      * extension, built from the working tree (src/Directory.Build.props and src/Directory.Build.targets, decision D47).
+     * Its runtime OTS item is Polyfill, the source-only language support compiled into its netstandard2.0 task assembly.
      */
 
     part def SbomMarkMsbuildSystem {
@@ -22,5 +24,6 @@ package SbomMarkMsbuild {
         }
 
         part sbomMarkTask : SbomMarkTask;
+        part polyfill : Polyfill;
     }
 }

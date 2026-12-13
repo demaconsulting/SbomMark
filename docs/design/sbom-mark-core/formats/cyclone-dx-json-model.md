@@ -110,9 +110,7 @@ Nothing is handled locally.
 
 #### Dependencies
 
-- **System.Text.Json** — the serializer, its source generator and `JsonElement` (part of the framework on `net10.0` and
-  `net11.0`; the System.Text.Json package on `netstandard2.0`).
-- **Polyfill** — language support for the `netstandard2.0` build.
+- **System.Text.Json** — the serializer, its source generator and `JsonElement` (part of the framework).
 
 The unit uses no other unit and no third-party SBOM format library (decision D29).
 

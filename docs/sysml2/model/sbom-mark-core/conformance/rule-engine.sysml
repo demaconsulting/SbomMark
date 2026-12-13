@@ -21,7 +21,4 @@ package SbomMarkCore_RuleEngine {
     dependency RuleEngine to NtiaProfile;
     dependency RuleEngine to CisaProfile;
     dependency RuleEngine to BsiProfile;
-
-    // Argument guards on netstandard2.0
-    dependency RuleEngine to Polyfill;
 }

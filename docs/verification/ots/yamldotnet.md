@@ -12,7 +12,8 @@ tags and duplicate keys, so that the decoration reader can reject them.
 
 YamlDotNet ships as a package dependency of the core library, so it is verified by integration tests that use the
 parser the way the decoration reader does: through the parsing events. The tests in
-`test/OtsSoftwareTests/YamlDotNetTests.cs` run on `net481` (Windows only), `net10.0` and `net11.0` with the same
+`test/OtsSoftwareTests/YamlDotNetTests.cs` run on `net10.0` and `net11.0` (and on `net481` on Windows, the framework
+of the OTS test project that Polyfill needs) with the same
 package version as the core library. The decoration tests of the core library add usage evidence: they run the reader
 on every construct that the profile rejects.
 

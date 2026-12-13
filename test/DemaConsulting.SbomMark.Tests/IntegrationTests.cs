@@ -21,6 +21,7 @@
 
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
 using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
@@ -31,8 +32,15 @@ namespace DemaConsulting.SbomMark.Tests;
 ///     System tests of SbomMarkCore: the behavior of the library through its public API, on the corpus models and
 ///     on SBOMs written by other tools.
 /// </summary>
-public class IntegrationTests
+public partial class IntegrationTests
 {
+    /// <summary>
+    ///     Gets the expression that finds a reference to an extracted license (source generated).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"LicenseRef-[A-Za-z0-9.\-]+")]
+    private static partial Regex LicenseRef();
+
     /// <summary>
     ///     The foreign fixtures that the library loads and saves again.
     /// </summary>
@@ -578,7 +586,7 @@ public class IntegrationTests
     internal static IEnumerable<(string Name, SbomDocument Document)> CorpusDocuments() =>
         CorpusModels.Cases.Select(c => (c.Name, Document(c.Build())))
             .Concat(ForeignFixtures.Select(f =>
-                ("foreign-" + f.Substring(0, f.IndexOf('.')), SbomDocument.Load(Fixture("Foreign", f)))));
+                (string.Concat("foreign-", f.AsSpan(0, f.IndexOf('.'))), SbomDocument.Load(Fixture("Foreign", f)))));
 
     /// <summary>
     ///     Checks the SPDX 2.3 semantic rules that the official validator checks.
@@ -621,7 +629,7 @@ public class IntegrationTests
         var used = Array(root, "packages").Concat(files)
             .SelectMany(e => new[] { Text(e, "licenseDeclared"), Text(e, "licenseConcluded") })
             .Where(l => l != null)
-            .SelectMany(l => System.Text.RegularExpressions.Regex.Matches(l!, @"LicenseRef-[A-Za-z0-9.\-]+").Cast<System.Text.RegularExpressions.Match>())
+            .SelectMany(l => LicenseRef().Matches(l!))
             .Select(m => m.Value)
             .Distinct();
         Assert.All(used, r => Assert.False(string.IsNullOrEmpty(extracted.GetValueOrDefault(r)), $"{name}: {r} has no text"));

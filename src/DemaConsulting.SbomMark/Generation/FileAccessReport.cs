@@ -26,8 +26,7 @@ namespace DemaConsulting.SbomMark.Generation;
 ///     container), and reports them as one information diagnostic (SBM3018).
 /// </summary>
 /// <remarks>
-///     Thread-safe. The report is created by the generation engine and passed to <see cref="ConfinedFiles"/>; it stays
-///     empty on <c>netstandard2.0</c>, which has no scope to reduce.
+///     Thread-safe. The report is created by the generation engine and passed to <see cref="ConfinedFiles"/>.
 /// </remarks>
 internal sealed class FileAccessReport
 {

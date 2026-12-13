@@ -13,7 +13,4 @@ package SbomMarkCore_ContentHashes {
             requirementFiles = ("docs/reqstream/sbom-mark-core/model/content-hashes.yaml");
         }
     }
-
-    // Argument guards on netstandard2.0
-    dependency ContentHashes to Polyfill;
 }

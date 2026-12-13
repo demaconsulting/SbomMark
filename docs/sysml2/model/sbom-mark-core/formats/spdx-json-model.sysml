@@ -15,9 +15,6 @@ package SbomMarkCore_SpdxJsonModel {
         }
     }
 
-    // Language support on netstandard2.0
-    dependency SpdxJsonModel to Polyfill;
-
     // Uses the shared property names, conversions and helpers of the formats
     dependency SpdxJsonModel to FormatShared;
 }

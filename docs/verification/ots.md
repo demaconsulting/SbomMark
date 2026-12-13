@@ -8,10 +8,10 @@ used by the SbomMark.
 Each OTS item is verified according to its category:
 
 - **Runtime OTS items** ship in the packages and are verified by integration tests, one test file per item in the fixed
-  project `test/OtsSoftwareTests/`: Polyfill and YamlDotNet (the libraries of the core library) run on `net481`
-  (Windows only), `net10.0` and `net11.0`; FileScope (`net10.0` and `net11.0` only), HelpCards and TestResults (the
-  libraries of the tool) run on `net10.0` and `net11.0`. The tests of the units that use the items in the core library
-  and the tool give further evidence
+  project `test/OtsSoftwareTests/`: Polyfill (the library of the MSBuild task, which runs on .NET Framework in Visual
+  Studio) and YamlDotNet run on `net481` (Windows only), `net10.0` and `net11.0`; FileScope (`net10.0` and `net11.0`
+  only), HelpCards and TestResults run on `net10.0` and `net11.0`. The tests of the units that use the items in the core
+  library and the tool give further evidence
 - **OTS tools** never ship and are verified by the evidence they produce in CI: their own
   self-validation results (where the tool supports `--validate`), FileAssert assertions on the
   documents or logs they produce, or, for a test framework such as xUnit, the test run itself
@@ -20,7 +20,7 @@ Internal OTS design is out of scope; only integration and usage evidence is docu
 
 ## Runtime OTS Items
 
-- Polyfill (*polyfill.md*) — source-only language support for the `netstandard2.0` build
+- Polyfill (*polyfill.md*) — source-only language support for the `netstandard2.0` MSBuild task assembly
 - YamlDotNet (*yamldotnet.md*) — YAML parser of the decoration reader
 - FileScope (*filescope.md*) — confined file access for untrusted package paths on `net10.0` and `net11.0`
 - HelpCards (*help-cards.md*) — built-in help library

@@ -39,9 +39,6 @@ package SbomMarkCore_SpdxWriter {
     // Builds and serializes SbomMark's own SPDX JSON types
     dependency SpdxWriter to SpdxJsonModel;
 
-    // Argument guards on netstandard2.0
-    dependency SpdxWriter to Polyfill;
-
     // Uses the shared property names, conversions and helpers of the formats
     dependency SpdxWriter to FormatShared;
 }

@@ -8,7 +8,7 @@ a test-only package reference of `test/DemaConsulting.SbomMark.Tests` that never
 
 The writers must produce documents that are valid against the official schemas, on every target framework. A check
 that uses the writers' own types or assumptions would not be independent, so the tests apply the official schema files
-with a separate JSON Schema engine. NJsonSchema runs in process on `net481`, `net10.0` and `net11.0`, resolves the
+with a separate JSON Schema engine. NJsonSchema runs in process on `net10.0` and `net11.0`, resolves the
 relative references between schema files, and checks the string formats that the schemas declare. It is MIT-licensed
 and is not under a fee agreement or EULA, which decision D29 requires of every dependency, including test-only ones.
 

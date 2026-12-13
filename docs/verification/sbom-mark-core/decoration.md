@@ -12,7 +12,7 @@ one test checks that only the types of the Decoration namespace reference YamlDo
 
 ### Test Environment
 
-The tests run in the standard test environment of the core test project, on `net481` (Windows only), `net10.0` and
+The tests run in the standard test environment of the core test project, on `net10.0` and
 `net11.0`. The `DecorationSubsystem_YamlDotNet_ReferencedOnlyByDecoration` test reflects over the types of the compiled
 library: the base types, interfaces, fields, signatures and the member tokens of the compiled code (IL) of every type
 outside the Decoration namespace and the Conformance license policy are checked for YamlDotNet types.

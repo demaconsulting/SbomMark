@@ -139,7 +139,7 @@ internal static class RevisionDigest
         var negative = candidate.StartsWith('-');
         var e = candidate.IndexOf('E');
         var digits = candidate.Substring(negative ? 1 : 0, e - (negative ? 1 : 0)).Replace(".", string.Empty).TrimEnd('0');
-        var n = int.Parse(candidate.Substring(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture) + 1;
+        var n = int.Parse(candidate.AsSpan(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture) + 1;
         return Layout(digits, n, negative);
     }
 
@@ -156,7 +156,7 @@ internal static class RevisionDigest
         var e = body.IndexOfAny(['e', 'E']);
         if (e >= 0)
         {
-            exponent = int.Parse(body.Substring(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+            exponent = int.Parse(body.AsSpan(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
             body = body.Substring(0, e);
         }
 
@@ -192,7 +192,7 @@ internal static class RevisionDigest
         }
         else if (0 < n && n <= 21)
         {
-            result = digits.Substring(0, n) + "." + digits.Substring(n);
+            result = string.Concat(digits.AsSpan(0, n), ".", digits.AsSpan(n));
         }
         else if (-6 < n && n <= 0)
         {
@@ -202,7 +202,7 @@ internal static class RevisionDigest
         {
             var power = n - 1;
             var sign = power < 0 ? "-" : "+";
-            var mantissa = k == 1 ? digits : digits.Substring(0, 1) + "." + digits.Substring(1);
+            var mantissa = k == 1 ? digits : string.Concat(digits.AsSpan(0, 1), ".", digits.AsSpan(1));
             result = mantissa + "e" + sign + Math.Abs(power).ToString(CultureInfo.InvariantCulture);
         }
 

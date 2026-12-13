@@ -13,7 +13,4 @@ package SbomMarkCore_JsonOutput {
             requirementFiles = ("docs/reqstream/sbom-mark-core/formats/json-output.yaml");
         }
     }
-
-    // Argument guards on netstandard2.0
-    dependency JsonOutput to Polyfill;
 }

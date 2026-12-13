@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Tests.Generation;
 using static DemaConsulting.SbomMark.Tests.Reporting.ReportTestSupport;
 
@@ -27,8 +28,22 @@ namespace DemaConsulting.SbomMark.Tests.Reporting;
 ///     Unit tests of <c>MarkdownReporter</c> (and its helpers <c>ReportGraph</c> and <c>StandardLicenseTexts</c>)
 ///     through the public report methods of <see cref="SbomDocument"/>.
 /// </summary>
-public class MarkdownReporterTests
+public partial class MarkdownReporterTests
 {
+    /// <summary>
+    ///     Gets the expression that matches a code span (source generated).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex("`[^`]*`")]
+    private static partial Regex CodeSpan();
+
+    /// <summary>
+    ///     Gets the expression that matches the link of a license page (source generated).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex("<https://spdx\\.org/licenses/[^>]*>")]
+    private static partial Regex LicensePageLink();
+
     /// <summary>
     ///     The SPDX identifiers of the standard license texts that the notices embed.
     /// </summary>
@@ -279,8 +294,8 @@ public class MarkdownReporterTests
             }
 
             // The purl code spans and the links of the license pages are the only markup that the reporter writes
-            var text = System.Text.RegularExpressions.Regex.Replace(line, "`[^`]*`", string.Empty);
-            text = System.Text.RegularExpressions.Regex.Replace(text, "<https://spdx\\.org/licenses/[^>]*>", string.Empty);
+            var text = CodeSpan().Replace(line, string.Empty);
+            text = LicensePageLink().Replace(text, string.Empty);
             for (var i = 0; i < text.Length; i++)
             {
                 if (text[i] is '[' or ']' or '<' or '>' && (i == 0 || text[i - 1] != '\\'))

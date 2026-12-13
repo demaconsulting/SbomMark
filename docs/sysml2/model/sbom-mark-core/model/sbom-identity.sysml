@@ -19,7 +19,4 @@ package SbomMarkCore_SbomIdentity {
     // Reads the subject, artifact type and source identity, and formats UUID bytes as hexadecimal
     dependency SbomIdentity to SbomModel;
     dependency SbomIdentity to ContentHashes;
-
-    // Records and argument guards on netstandard2.0
-    dependency SbomIdentity to Polyfill;
 }

@@ -23,9 +23,7 @@ sections:
               agreement or EULA (decision D29).
             tags: [ots]
             tests:
-              - net481@SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
               - net10.0@SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
               - net11.0@SbomMarkCore_Save_CycloneDx_PassesOfficialSchema
-              - net481@SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules
               - net10.0@SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules
               - net11.0@SbomMarkCore_Save_Spdx_PassesSchemaAndSemanticRules

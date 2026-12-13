@@ -16,7 +16,7 @@ decompose system requirements, and OTS requirements are linked from the requirem
 Notes:
 
 - The scaffold requirement `SbomMarkCore-System-Package` (`netstandard2.0` and `net8.0` or later) is left as it is
-  until PR 3 revises it with the new target frameworks.
+  until PR 3 revises it with the new target frameworks (decision D52 later set `net10.0` and `net11.0`).
 - The scaffold requirement `SbomMarkMsbuild-System-Package` and the other MSBuild layout requirements (task assemblies
   in `tools/netstandard2.0/`) are left as they are until PR 6 revises them with the out-of-process tool.
 
@@ -33,7 +33,8 @@ Notes:
   stable bytes and the package-identity rule.
 - Readers for CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3. Unmapped data is counted and reported, not yet restored.
 - The first public API (`SbomDocument`, `ComponentInfo`, diagnostics), tracked by the public API analyzer.
-- Core targets `netstandard2.0`, `net10.0` and `net11.0`, with a `net481` test leg on Windows.
+- Core targets `net10.0` and `net11.0` (since decision D52; it began as `netstandard2.0`, `net10.0` and `net11.0` with a
+  `net481` test leg on Windows).
 - Validators in CI: `pyspdxtools`, the official CycloneDX 1.6 schema, and `sbomqs` as a downstream consumer.
 - Requirements introduced: Core formats and documents (write CycloneDX and SPDX, native formats, read foreign SBOMs,
   reject unsupported input, report dropped data, deterministic documents, package identity, BSI fields in the writers,

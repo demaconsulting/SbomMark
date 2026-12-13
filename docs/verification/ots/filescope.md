@@ -6,7 +6,7 @@ Requirements for this OTS item are defined in the FileScope OTS Software Require
 ### Required Functionality
 
 FileScope (`SbomMark-OTS-FileScope-Confinement`) shall confine the reads of untrusted package paths to the package
-folder on `net10.0` and `net11.0`: a legitimate file is read as before, and a symbolic link, a junction or a hard link
+folder: a legitimate file is read as before, and a symbolic link, a junction or a hard link
 that leads outside the folder is refused.
 
 ### Verification Approach
@@ -16,8 +16,8 @@ FileScope is a runtime dependency, so it is verified by integration tests in the
 `Scope` in the `within` link mode over a temporary root. The tests plant a link that leads outside the root and prove
 that the file is not read, while a legitimate file and a link that stays inside are. The same behavior is also proven
 through the core library, its only user, by the tests of the `ConfinedFiles` unit (see *ConfinedFiles Verification*),
-which build package folders on disk. All of them run in the `net10.0` and `net11.0` test runs; the `net481` run has no
-FileScope, and only the lexical tests of the core library apply to it. A symbolic link needs a privilege on Windows, so
+which build package folders on disk. All of them run in the `net10.0` and `net11.0` test runs; the `net481` run of the
+OTS test project has no FileScope. A symbolic link needs a privilege on Windows, so
 those tests skip where it is not held and run on Linux and on the Windows CI agents; in continuous integration they fail
 instead of skipping. The hard-link tests create the link with `mklink /H` or `ln` and run everywhere.
 

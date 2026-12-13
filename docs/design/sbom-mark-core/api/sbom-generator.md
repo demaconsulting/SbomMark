@@ -154,7 +154,6 @@ conformance warnings are added to the diagnostics.
 - **RuleEngine** — evaluates the conformance profiles (see *RuleEngine Design*).
 - **SbomDocument** — the wrapper of the generated model (see *SbomDocument Design*).
 - **SbomDiagnostic** — `SbomException`, the diagnostics and the catalog.
-- **Polyfill** (OTS) — the argument guards on `netstandard2.0`.
 
 #### Callers
 

@@ -33,7 +33,4 @@ package SbomMarkCore_FormatRegistry {
     dependency FormatRegistry to SbomModel;
     dependency FormatRegistry to SbomIdentity;
     dependency FormatRegistry to SbomDiagnostic;
-
-    // Argument guards on netstandard2.0
-    dependency FormatRegistry to Polyfill;
 }

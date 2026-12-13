@@ -418,7 +418,9 @@ N/A - not a safety-classified software item.
 ## Design Constraints
 
 - Platform: the task targets `netstandard2.0`, which loads in both the .NET Framework MSBuild of Visual Studio and the
-  .NET SDK MSBuild on Windows, Linux, and macOS. The bundled tool targets `net10.0`.
+  .NET SDK MSBuild on Windows, Linux, and macOS. Its source uses the Polyfill package for the modern language support
+  that `netstandard2.0` lacks (compiled into the task assembly, see *Polyfill* in the OTS design). The bundled tool
+  targets `net10.0`; the core library has targeted only `net10.0` and `net11.0` since decision D52.
 - Packaging: the task assembly is packed from the build output into `tasks/` (`BuildOutputTargetFolder`) and the tool is
   published and packed by the `PackSbomMarkTool` target. The package has a `.snupkg` with the portable symbols of
   the task assembly, the tool and the core library, at the paths of their assemblies (`PackSymbols` target); they are

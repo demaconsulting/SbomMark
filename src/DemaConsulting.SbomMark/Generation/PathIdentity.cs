@@ -27,25 +27,21 @@ namespace DemaConsulting.SbomMark.Generation;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         On <c>net10.0</c> and <c>net11.0</c> every existing segment of a path is resolved to its final target
+///         Every existing segment of a path is resolved to its final target
 ///         (<c>FileSystemInfo.ResolveLinkTarget</c>, followed through chains and through the parents of a
-///         target), and on Windows the result is expanded to its long, stored spelling (8.3 short names). On
-///         <c>netstandard2.0</c> a link cannot be resolved portably, so a path is canonical only as its full path with
-///         the long spelling, and containment refuses any link (a reparse point) below the boundary instead. The
+///         target), and on Windows the result is expanded to its long, stored spelling (8.3 short names). The
 ///         comparison follows <see cref="PackageFolderTrust.PathComparison"/>. Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class PathIdentity
 {
-#if NET10_0_OR_GREATER
     /// <summary>
     ///     The largest number of links that one resolution follows, which stops a cycle of links.
     /// </summary>
     private const int MaxLinks = 40;
-#endif
 
     /// <summary>
-    ///     Gets the canonical form of a path: the full path with every link resolved (<c>net10.0</c> and later) and
+    ///     Gets the canonical form of a path: the full path with every link resolved and
     ///     the long spelling of every segment (Windows).
     /// </summary>
     /// <param name="path">The path.</param>
@@ -54,12 +50,7 @@ internal static class PathIdentity
     {
         try
         {
-            var full = Trim(Path.GetFullPath(path));
-#if NET10_0_OR_GREATER
-            return Resolve(full, 0);
-#else
-            return LongName(full);
-#endif
+            return Resolve(Trim(Path.GetFullPath(path)), 0);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException or UnauthorizedAccessException)
         {
@@ -82,9 +73,7 @@ internal static class PathIdentity
     /// <param name="path">The full path.</param>
     /// <param name="boundary">The full path of the boundary.</param>
     /// <returns>
-    ///     True when the path is inside. On <c>net10.0</c> and later the resolved path must lie below the resolved
-    ///     boundary; on <c>netstandard2.0</c> the path must lie below the boundary as text and no segment below the
-    ///     boundary may be a link.
+    ///     True when the path is inside: the resolved path must lie below the resolved boundary.
     /// </returns>
     public static bool IsContained(string path, string boundary)
     {
@@ -93,11 +82,7 @@ internal static class PathIdentity
             return false;
         }
 
-#if NET10_0_OR_GREATER
         return Canonicalize(path) is { } resolved && Canonicalize(boundary) is { } root && IsBelow(resolved, root);
-#else
-        return !HasLinkBelow(path, boundary);
-#endif
     }
 
     /// <summary>
@@ -122,7 +107,6 @@ internal static class PathIdentity
             ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             : full;
 
-#if NET10_0_OR_GREATER
     /// <summary>
     ///     Resolves the links of a full path, segment by segment.
     /// </summary>
@@ -165,64 +149,6 @@ internal static class PathIdentity
         }
 
         return LongName(current);
-    }
-#endif
-
-    /// <summary>
-    ///     Checks whether any existing segment of a path below a boundary is a link (a reparse point: a symbolic link
-    ///     or a junction), whatever the target framework.
-    /// </summary>
-    /// <param name="path">The path, which must lie below the boundary as text.</param>
-    /// <param name="boundary">The boundary, whose own segments are not examined.</param>
-    /// <returns>True when a segment below the boundary is a link, or cannot be examined.</returns>
-    internal static bool HasLinkBelow(string path, string boundary)
-    {
-        var full = Trim(Path.GetFullPath(path));
-        var root = Trim(Path.GetFullPath(boundary));
-        if (!IsBelow(full, root))
-        {
-            return true;
-        }
-
-        var current = root;
-        foreach (var segment in full.Substring(root.Length).Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
-        {
-            current = Path.Join(current, segment);
-            if (IsLink(current))
-            {
-                return true;
-            }
-
-            if (!File.Exists(current) && !Directory.Exists(current))
-            {
-                // Nothing below a missing segment can be a link
-                return false;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    ///     Checks whether one existing file or folder is a link (a reparse point); a missing entry is not.
-    /// </summary>
-    /// <param name="path">The path of the entry.</param>
-    /// <returns>True for a symbolic link or a junction, and for an entry that cannot be examined.</returns>
-    internal static bool IsLink(string path)
-    {
-        try
-        {
-            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return false;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            // What cannot be examined cannot be trusted
-            return true;
-        }
     }
 
     /// <summary>

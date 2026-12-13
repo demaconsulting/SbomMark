@@ -35,7 +35,7 @@ internal static class TestSupport
     public const string CorpusDirVariable = "SBOMMARK_CORPUS_DIR";
 
     /// <summary>
-    ///     Gets the short name of the running target framework (for example <c>net481</c> or <c>net10.0</c>).
+    ///     Gets the short name of the running target framework (for example <c>net10.0</c> or <c>net11.0</c>).
     /// </summary>
     public static string TargetFramework
     {

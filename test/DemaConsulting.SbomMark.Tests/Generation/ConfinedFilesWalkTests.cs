@@ -25,8 +25,7 @@ namespace DemaConsulting.SbomMark.Tests.Generation;
 
 /// <summary>
 ///     Unit tests of <c>ConfinedFiles.FindFiles</c>, the bounded and confined recursive search that the embedded SBOM
-///     detector uses (decision D40). The tests run on every target, so the walk of <c>netstandard2.0</c> (the
-///     <c>net481</c> leg) is proved as well as the FileScope walk.
+///     detector uses (decision D40). The walk goes through FileScope.
 /// </summary>
 public class ConfinedFilesWalkTests
 {
@@ -202,11 +201,7 @@ public class ConfinedFilesWalkTests
             }
             else
             {
-#if NET10_0_OR_GREATER
                 Directory.CreateSymbolicLink(link, target);
-#else
-                failure = "symbolic links are not created on this target";
-#endif
             }
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or PlatformNotSupportedException)

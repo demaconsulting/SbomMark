@@ -42,8 +42,8 @@ four tests of the same names.
 **PackageFolderTrust_Select_ShortNameOfTrustedFolder_IsTrusted**: A link to a trusted folder (the alias of `/var` and
 `/private/var`, a junction) is the same folder, so it is selected with the trusted spelling and nothing is reported; a
 link to a folder that is not trusted is refused with SBM3021; and on Windows a short name of a trusted folder is the
-same folder as its long name (skipped where the volume has no short names). The link tests run on `net10.0` and
-`net11.0` (`netstandard2.0` cannot resolve a link), the short-name test on every target, and all are in
+same folder as its long name (skipped where the volume has no short names). All of them run on `net10.0` and
+`net11.0` and are in
 `PathIdentityTests`.
 
 **PackageFolderTrust_Select_InvalidPathValue_SkippedAndReported** and

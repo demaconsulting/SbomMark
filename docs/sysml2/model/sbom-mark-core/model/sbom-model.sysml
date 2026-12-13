@@ -19,7 +19,4 @@ package SbomMarkCore_SbomModel {
     // Components and files hold license values and content hashes
     dependency SbomModel to LicenseExpression;
     dependency SbomModel to ContentHashes;
-
-    // Records and argument guards on netstandard2.0
-    dependency SbomModel to Polyfill;
 }

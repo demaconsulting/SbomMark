@@ -19,7 +19,6 @@
 // SOFTWARE.
 
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace DemaConsulting.SbomMark.Generation;
 
@@ -33,7 +32,7 @@ namespace DemaConsulting.SbomMark.Generation;
 ///     short name, it takes no data from outside the process other than the path, and any failure gives the caller its
 ///     path back. The library is loaded from the system folder only. Stateless and thread-safe.
 /// </remarks>
-internal static class NativeMethods
+internal static partial class NativeMethods
 {
     /// <summary>
     ///     Expands the short names of a path on Windows.
@@ -49,20 +48,20 @@ internal static class NativeMethods
             return false;
         }
 
-        var buffer = new StringBuilder(Math.Max(path.Length + 1, 260));
-        var length = GetLongPathName(path, buffer, buffer.Capacity);
-        if (length > buffer.Capacity)
+        var buffer = new char[Math.Max(path.Length + 1, 260)];
+        var length = GetLongPathName(path, buffer, buffer.Length);
+        if (length > buffer.Length)
         {
-            buffer.Capacity = (int)length + 1;
-            length = GetLongPathName(path, buffer, buffer.Capacity);
+            buffer = new char[(int)length + 1];
+            length = GetLongPathName(path, buffer, buffer.Length);
         }
 
-        if (length == 0 || length > buffer.Capacity)
+        if (length == 0 || length > buffer.Length)
         {
             return false;
         }
 
-        longPath = buffer.ToString();
+        longPath = new string(buffer, 0, (int)length);
         return true;
     }
 
@@ -73,7 +72,7 @@ internal static class NativeMethods
     /// <param name="longPath">Receives the long path.</param>
     /// <param name="bufferLength">The capacity of the buffer, in characters.</param>
     /// <returns>The length of the long path, or 0 on failure.</returns>
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetLongPathNameW")]
+    [LibraryImport("kernel32.dll", EntryPoint = "GetLongPathNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern uint GetLongPathName(string shortPath, StringBuilder longPath, int bufferLength);
+    private static partial uint GetLongPathName(string shortPath, [Out] char[] longPath, int bufferLength);
 }

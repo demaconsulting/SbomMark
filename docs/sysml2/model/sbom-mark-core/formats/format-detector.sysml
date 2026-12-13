@@ -23,7 +23,4 @@ package SbomMarkCore_FormatDetector {
 
     // Accepts a version only when the registry has a reader for it
     dependency FormatDetector to FormatRegistry;
-
-    // Records and argument guards on netstandard2.0
-    dependency FormatDetector to Polyfill;
 }

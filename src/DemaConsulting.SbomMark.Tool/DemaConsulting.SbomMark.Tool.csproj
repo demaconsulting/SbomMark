@@ -57,12 +57,6 @@
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
-    <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
-  </ItemGroup>
-
-  <!-- Implicit Usings -->
-  <ItemGroup>
-    <Using Include="Polyfills" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

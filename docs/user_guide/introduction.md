@@ -17,6 +17,10 @@ them in NuGet packages and installers. It is delivered as three packages that sh
   during `dotnet pack`.
 - **DemaConsulting.SbomMark.Tool**: the command-line tool, `sbommark`.
 
+.NET 10 is needed on the build system to run the tool, but SbomMark builds SBOMs for essentially anything: .NET
+Framework applications, native programs, firmware, installers and more. The MSBuild extension runs the bundled tool,
+so the project that it packs can target any framework.
+
 SbomMark is in early development. The core library loads CycloneDX and SPDX SBOMs and saves them in either format (see
 *Core Library*); the MSBuild extension embeds the SBOMs of a project in its package during `dotnet pack` and describes
 WiX installers (see *MSBuild Extension*); the tool generates the SBOMs of a built package, a folder or an installer,
@@ -56,7 +60,8 @@ compliance evidence is generated automatically on every CI run.
 
 # Installation
 
-Install the tool globally using the .NET CLI:
+.NET 10 is needed on the build system to run the tool, but SbomMark builds SBOMs for essentially anything: .NET
+Framework applications, native programs, firmware, installers and more. Install the tool globally using the .NET CLI:
 
 ```bash
 dotnet tool install -g DemaConsulting.SbomMark.Tool
@@ -1509,8 +1514,8 @@ names what the SBOM lacks, and SbomMark never invents it.
 # Core Library
 
 The core library, package `DemaConsulting.SbomMark`, is the engine that the tool and the MSBuild extension share, and
-other tools can embed it. It targets `netstandard2.0`, `net10.0` and `net11.0`, so it also runs on .NET Framework.
-Add it to a project with the .NET CLI:
+other tools can embed it. It targets `net10.0` and `net11.0`, so the process that embeds it needs .NET 10 or later,
+while the SBOMs that it builds can describe any kind of software. Add it to a project with the .NET CLI:
 
 ```bash
 dotnet add package DemaConsulting.SbomMark

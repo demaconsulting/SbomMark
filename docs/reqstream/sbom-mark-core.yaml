@@ -12,14 +12,14 @@ sections:
     requirements:
       - id: SbomMarkCore-System-Package
         title: >-
-          SbomMarkCore shall be delivered as the DemaConsulting.SbomMark NuGet library for netstandard2.0, net10.0 and
-          net11.0.
+          SbomMarkCore shall be delivered as the DemaConsulting.SbomMark NuGet library for net10.0 and net11.0.
         tags: [system]
         justification: |
-          Tools that embed the engine include .NET Framework hosts, which the netstandard2.0 build serves, while the
-          net10.0 and net11.0 builds let current callers use the library without the compatibility layer. The MSBuild
-          extension runs the engine out of process, so it does not constrain the set. The target set is fixed by an
-          owner decision (decision D9, see the Design Decisions document).
+          The library is run by the tool that the MSBuild extension bundles, and by the callers that embed the engine on
+          a current .NET runtime; its source uses the current language and runtime features without a compatibility
+          layer. The MSBuild extension runs the engine out of process, so it does not constrain the set: its task
+          assembly stays netstandard2.0 and only launches the tool. The target set is fixed by an owner decision
+          (decisions D9 and D52, see the Design Decisions document).
         children:
           - SbomMarkCore-SbomMarkLibrary-Version
         tests:
@@ -183,19 +183,16 @@ sections:
           - windows@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
           - ubuntu@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
           - macos@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
-          - net481@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
           - net10.0@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
           - net11.0@SbomMarkCore_Generate_GoldenFile_MatchesOnAllPlatforms
           - windows@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
           - ubuntu@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
           - macos@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
-          - net481@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
           - net10.0@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
           - net11.0@SbomMarkCore_Save_GoldenModel_MatchesCommittedBytes
           - windows@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
           - ubuntu@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
           - macos@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
-          - net481@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
           - net10.0@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
           - net11.0@SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes
 
@@ -534,15 +531,12 @@ sections:
           - SbomMarkCore_SaveLoad_FilePath_RoundTripsContent
 
       - id: SbomMarkCore-System-TargetFrameworks
-        title: The library shall be usable from `netstandard2.0`, `net10.0` and `net11.0` consumers.
+        title: The library shall be usable from `net10.0` and `net11.0` consumers.
         tags: [system]
         justification: |
-          The library is embedded in other tools, including .NET Framework hosts. Fixed by an owner decision
-          (decision D9, see the Design Decisions document).
-        children:
-          - SbomMark-OTS-Polyfill-Compile
+          The library is embedded in tools that run on a current .NET runtime. Fixed by an owner decision
+          (decisions D9 and D52, see the Design Decisions document).
         tests:
-          - net481@SbomMarkCore_SaveLoad_Stream_RoundTripsContent
           - net10.0@SbomMarkCore_SaveLoad_Stream_RoundTripsContent
           - net11.0@SbomMarkCore_SaveLoad_Stream_RoundTripsContent
 

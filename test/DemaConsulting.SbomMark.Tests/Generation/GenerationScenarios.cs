@@ -190,7 +190,7 @@ internal static class GenerationScenarios
         };
         foreach (var pair in onnx.Concat(portAudio))
         {
-            payload["tools/net10.0/any/" + pair.Key.Substring(pair.Key.StartsWith("lib/", StringComparison.Ordinal) ? "lib/net8.0/".Length : 0)] = pair.Value;
+            payload[string.Concat("tools/net10.0/any/", pair.Key.AsSpan(pair.Key.StartsWith("lib/", StringComparison.Ordinal) ? "lib/net8.0/".Length : 0))] = pair.Value;
         }
 
         var package = fixture.WriteNupkg(

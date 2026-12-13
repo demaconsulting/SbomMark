@@ -18,9 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#if NET10_0_OR_GREATER
 using DemaConsulting.FileScope;
-#endif
 
 namespace DemaConsulting.SbomMark.Generation;
 
@@ -60,14 +58,12 @@ internal readonly record struct WalkLimits(int MaxDepth, int MaxFiles, int MaxVi
 /// </summary>
 /// <remarks>
 ///     Every call first applies the lexical check of <see cref="PackageMetadataResolver.ConfinedPath"/> against the
-///     package folder. On <c>net10.0</c> and <c>net11.0</c> the read then goes through a read-only FileScope
+///     package folder. The read then goes through a read-only FileScope
 ///     <c>Scope</c> in the <c>within</c> mode that is rooted at the trusted package cache folder and not at the package
 ///     folder, whose path came from the untrusted assets file: a link is followed only when its final target lies
 ///     inside the cache folder, a hard linked file and a mount crossing are refused, and the decision is made on the
 ///     opened file and not on the path text, so replacing the package folder with a link after it was checked cannot
-///     move the boundary. On <c>netstandard2.0</c> the lexical check applies and every link (a reparse point: a
-///     symbolic link or a junction, file or folder) on the way, in a listing or at the file, is refused or skipped,
-///     because a followed link could leave the cache folder.
+///     move the boundary.
 ///     A root that is refused only because its file system is not classified as local is opened again with the
 ///     reduced-guarantees option and recorded in the <see cref="FileAccessReport"/> (SBM3018); a link, an escape or a
 ///     hard link stays refused. A refusal is reported like a missing file (null, false or an empty list), so the
@@ -92,15 +88,10 @@ internal static class ConfinedFiles
             return false;
         }
 
-#if NET10_0_OR_GREATER
         using var scope = OpenScope(root, report);
         return scope != null &&
                scope.TryGetInfo(relative, out var info, out _) &&
                info.Kind == EntryKind.Folder;
-#else
-        return Directory.Exists(System.IO.Path.Join(root, relative)) &&
-               !PathIdentity.HasLinkBelow(System.IO.Path.Join(root, relative), root);
-#endif
     }
 
     /// <summary>
@@ -121,7 +112,6 @@ internal static class ConfinedFiles
             return null;
         }
 
-#if NET10_0_OR_GREATER
         using var scope = OpenScope(folder.Root, report);
         if (scope == null || !scope.TryOpenRead(relative, out var file, out _))
         {
@@ -132,18 +122,6 @@ internal static class ConfinedFiles
         {
             return read(file.Stream);
         }
-#else
-        // Only the lexical check protects here, so a link (a reparse point) is refused instead of followed: a file or
-        // a folder on the way that is a symbolic link or a junction could lead out of the cache folder
-        var path = System.IO.Path.Join(System.IO.Path.GetFullPath(folder.Root), relative);
-        if (!File.Exists(path) || PathIdentity.HasLinkBelow(path, folder.Root))
-        {
-            return null;
-        }
-
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return read(stream);
-#endif
     }
 
     /// <summary>
@@ -158,7 +136,6 @@ internal static class ConfinedFiles
     /// </remarks>
     public static IReadOnlyList<string> ListFiles(PackageFolder folder, FileAccessReport? report = null)
     {
-#if NET10_0_OR_GREATER
         using var scope = OpenScope(folder.Root, report);
         if (scope == null || !scope.TryList(folder.Relative, out var listing, out _))
         {
@@ -170,17 +147,6 @@ internal static class ConfinedFiles
             .Select(entry => entry.Name)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
-#else
-        var directory = folder.FullPath;
-        return !Directory.Exists(directory) || PathIdentity.HasLinkBelow(directory, folder.Root)
-            ? []
-            : new DirectoryInfo(directory)
-                .EnumerateFiles()
-                .Where(info => (info.Attributes & FileAttributes.ReparsePoint) == 0)
-                .Select(info => info.Name)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToList();
-#endif
     }
 
     /// <summary>
@@ -194,7 +160,6 @@ internal static class ConfinedFiles
     /// </remarks>
     public static IReadOnlyList<string> ListSubfolders(PackageFolder folder, FileAccessReport? report = null)
     {
-#if NET10_0_OR_GREATER
         using var scope = OpenScope(folder.Root, report);
         if (scope == null || !scope.TryList(folder.Relative, out var listing, out _))
         {
@@ -206,17 +171,6 @@ internal static class ConfinedFiles
             .Select(entry => entry.Name)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
-#else
-        var directory = folder.FullPath;
-        return !Directory.Exists(directory) || PathIdentity.HasLinkBelow(directory, folder.Root)
-            ? []
-            : new DirectoryInfo(directory)
-                .EnumerateDirectories()
-                .Where(info => (info.Attributes & FileAttributes.ReparsePoint) == 0)
-                .Select(info => info.Name)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToList();
-#endif
     }
 
     /// <summary>
@@ -234,7 +188,6 @@ internal static class ConfinedFiles
             return [];
         }
 
-#if NET10_0_OR_GREATER
         using var scope = OpenScope(root, report);
         if (scope == null || !scope.TryList(relative, out var listing, out _))
         {
@@ -246,17 +199,6 @@ internal static class ConfinedFiles
             .Select(entry => entry.Name)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
-#else
-        var directory = System.IO.Path.Join(System.IO.Path.GetFullPath(root), relative);
-        return !Directory.Exists(directory) || PathIdentity.HasLinkBelow(directory, root)
-            ? []
-            : new DirectoryInfo(directory)
-                .EnumerateDirectories()
-                .Where(info => (info.Attributes & FileAttributes.ReparsePoint) == 0)
-                .Select(info => info.Name)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToList();
-#endif
     }
 
     /// <summary>
@@ -281,10 +223,8 @@ internal static class ConfinedFiles
     /// <remarks>
     ///     The walk itself is bounded: it stops as soon as <see cref="WalkLimits.MaxFiles"/> matches are found, the depth is
     ///     exceeded or <see cref="WalkLimits.MaxVisited"/> entries were looked at, so a hostile package cannot force a full
-    ///     scan. On <c>net10.0</c> and <c>net11.0</c> a link is listed as a file, and reading it is decided by
-    ///     <see cref="ReadFile{T}"/>; a link to a folder is not followed. On <c>netstandard2.0</c> every link (a
-    ///     reparse point: a symbolic link or a junction) is skipped, file or folder, because only the lexical check
-    ///     applies there and a followed link could leave the package folder.
+    ///     scan. A link is listed as a file, and reading it is decided by
+    ///     <see cref="ReadFile{T}"/>; a link to a folder is not followed.
     /// </remarks>
     public static IReadOnlyList<string> FindFiles(
         PackageFolder folder,
@@ -303,7 +243,6 @@ internal static class ConfinedFiles
         }
 
         var prefix = wholeFolder ? string.Empty : relativeDirectory.Replace('\\', '/').Trim('/');
-#if NET10_0_OR_GREATER
         using var scope = OpenScope(folder.Root, report);
         if (scope == null)
         {
@@ -323,36 +262,6 @@ internal static class ConfinedFiles
             accept,
             limits,
             out truncated);
-#else
-        var directory = System.IO.Path.Join(System.IO.Path.GetFullPath(folder.Root), start);
-        if (!Directory.Exists(directory) || PathIdentity.HasLinkBelow(directory, folder.Root))
-        {
-            return [];
-        }
-
-        return Walk(
-            (location, limit) =>
-            {
-                try
-                {
-                    return new DirectoryInfo(location)
-                        .EnumerateFileSystemInfos()
-                        .Take(limit)
-                        .Where(info => (info.Attributes & FileAttributes.ReparsePoint) == 0)
-                        .Select(info => (info.Name, info is DirectoryInfo))
-                        .ToList();
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    return [];
-                }
-            },
-            directory,
-            prefix,
-            accept,
-            limits,
-            out truncated);
-#endif
     }
 
     /// <summary>
@@ -498,6 +407,7 @@ internal static class ConfinedFiles
             _found.Add(packageRelative);
         }
     }
+
     /// <summary>
     ///     Applies the lexical check against the package folder and gives the normalized path relative to the cache
     ///     folder that the scope is rooted at.
@@ -522,7 +432,7 @@ internal static class ConfinedFiles
         var full = PackageMetadataResolver.ConfinedPath(root, relativePath);
         return full == null ? null : System.IO.Path.GetRelativePath(System.IO.Path.GetFullPath(root), full);
     }
-#if NET10_0_OR_GREATER
+
     /// <summary>
     ///     Opens the read-only scope over a root folder in the <c>within</c> mode.
     /// </summary>
@@ -583,5 +493,4 @@ internal static class ConfinedFiles
     ///     can do. Null in production.
     /// </summary>
     internal static AsyncLocal<Func<ScopeOptions, Scope>?> ScopeFactory { get; } = new();
-#endif
 }

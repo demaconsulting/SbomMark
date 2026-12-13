@@ -133,8 +133,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The core library tests run on .NET 10 and .NET 11 (and on .NET Framework on Windows, which exercises the
-      # netstandard2.0 build)
+      # The core library tests run on .NET 10 and .NET 11; the OTS tests also run on .NET Framework on Windows (Polyfill
+      # of the netstandard2.0 task assembly)
       - name: Setup dotnet
         uses: actions/setup-dotnet@v6
         with:

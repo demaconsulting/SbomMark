@@ -344,7 +344,6 @@ public class FolderEngineTests
         Assert.Equal(ComponentKind.Framework, SubjectOf(ModelOf(chosen)).Kind);
     }
 
-#if NET
     /// <summary>
     ///     Proves that a link in the folder is neither followed nor listed, and is reported as SBM3020.
     /// </summary>
@@ -371,7 +370,6 @@ public class FolderEngineTests
         Assert.Contains(result.Diagnostics, d => d.Code == "SBM3020" && d.Message.Contains("link.txt", StringComparison.Ordinal));
         Assert.DoesNotContain(ModelOf(result).Files.Values, f => f.Path == "link.txt");
     }
-#endif
 
     /// <summary>
     ///     Proves that the administrative image of an installer gets the identity of an MSI (decision D8) and a creation

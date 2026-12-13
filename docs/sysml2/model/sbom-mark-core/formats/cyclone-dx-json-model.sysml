@@ -15,9 +15,6 @@ package SbomMarkCore_CycloneDxJsonModel {
         }
     }
 
-    // Language support on netstandard2.0
-    dependency CycloneDxJsonModel to Polyfill;
-
     // Uses the shared property names, conversions and helpers of the formats
     dependency CycloneDxJsonModel to FormatShared;
 }

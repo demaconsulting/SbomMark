@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Text;
+using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
@@ -34,8 +35,22 @@ namespace DemaConsulting.SbomMark.Tests.Generation;
 ///     output: a copy of the manifest of the package DemaConsulting.TestResults 1.5.0 (MIT, from the DEMA Consulting
 ///     repository TestResults) and a hand-written document of the same shape that adds a bundled component.
 /// </summary>
-public class EmbeddedSbomDetectorTests
+public partial class EmbeddedSbomDetectorTests
 {
+    /// <summary>
+    ///     Gets the expression that finds the version of the root package that has a swid reference (source generated).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex("\"versionInfo\": \"2.0.0\"(,\\s*\"externalRefs\": \\[\\s*\\{[^}]*pkg:swid)")]
+    private static partial Regex RootVersionWithSwid();
+
+    /// <summary>
+    ///     Gets the expression that finds the root package with its swid reference locator (source generated).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex("\"versionInfo\": \"2.0.0\"(,\\s*\"externalRefs\": \\[\\s*\\{[^}]*\"referenceLocator\": \")pkg:swid[^\"]*\"")]
+    private static partial Regex RootSwidLocator();
+
     /// <summary>
     ///     Gets the bytes of the generated consumer SBOM in one format.
     /// </summary>
@@ -267,10 +282,7 @@ public class EmbeddedSbomDetectorTests
         // Arrange: the hand-written manifest with the name and version of its root package changed
         var text = Encoding.UTF8.GetString(FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"));
         text = text.Replace("\"name\": \"Vendor.Lib\",\n      \"SPDXID\": \"SPDXRef-RootPackage\"", "\"name\": \"" + rootName + "\",\n      \"SPDXID\": \"SPDXRef-RootPackage\"");
-        text = System.Text.RegularExpressions.Regex.Replace(
-            text,
-            "\"versionInfo\": \"2.0.0\"(,\\s*\"externalRefs\": \\[\\s*\\{[^}]*pkg:swid)",
-            "\"versionInfo\": \"" + rootVersion + "\"$1");
+        text = RootVersionWithSwid().Replace(text, "\"versionInfo\": \"" + rootVersion + "\"$1");
         using var fixture = new PackageFixture();
         var (package, assets, vendorFolder) = Consumer(fixture);
         Place(vendorFolder, "_manifest/spdx_2.2/manifest.spdx.json", Encoding.UTF8.GetBytes(text));
@@ -299,10 +311,7 @@ public class EmbeddedSbomDetectorTests
     {
         // Arrange: the root has the placeholder version 1.0.0 and the package URL under test
         var text = Encoding.UTF8.GetString(FixtureFile("microsoft-vendor-lib-2.0.0.spdx.json"));
-        text = System.Text.RegularExpressions.Regex.Replace(
-            text,
-            "\"versionInfo\": \"2.0.0\"(,\\s*\"externalRefs\": \\[\\s*\\{[^}]*\"referenceLocator\": \")pkg:swid[^\"]*\"",
-            "\"versionInfo\": \"1.0.0\"$1" + locator + "\"");
+        text = RootSwidLocator().Replace(text, "\"versionInfo\": \"1.0.0\"$1" + locator + "\"");
         using var fixture = new PackageFixture();
         var (package, assets, vendorFolder) = Consumer(fixture);
         Place(vendorFolder, "_manifest/spdx_2.2/manifest.spdx.json", Encoding.UTF8.GetBytes(text));

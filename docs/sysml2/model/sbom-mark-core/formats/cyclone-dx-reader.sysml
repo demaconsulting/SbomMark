@@ -33,9 +33,6 @@ package SbomMarkCore_CycloneDxReader {
     // Deserializes SbomMark's own CycloneDX JSON types
     dependency CycloneDxReader to CycloneDxJsonModel;
 
-    // Argument guards on netstandard2.0
-    dependency CycloneDxReader to Polyfill;
-
     // Uses the shared property names, conversions and helpers of the formats
     dependency CycloneDxReader to FormatShared;
 }
