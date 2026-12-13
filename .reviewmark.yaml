@@ -801,7 +801,6 @@ reviews:
       - "src/DemaConsulting.SbomMark/Generation/DependencyClassifier.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/DependencyClassifierTests.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/LinkageTests.cs"
-      - "test/DemaConsulting.SbomMark.Tests/Generation/PayloadOwnershipTests.cs"
 
   - id: SbomMarkCore-Generation-GenerationEngine
     title: Review that SbomMarkCore Generation GenerationEngine Implementation is Correct
@@ -966,6 +965,7 @@ reviews:
       - "docs/design/sbom-mark-core/generation/dependency-graph-stage.md"
       - "docs/verification/sbom-mark-core/generation/dependency-graph-stage.md"
       - "src/DemaConsulting.SbomMark/Generation/DependencyGraphStage.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/PayloadOwnershipTests.cs"
 
   - id: SbomMarkCore-Generation-EmbeddedSbomDetector
     title: Review that SbomMarkCore Generation EmbeddedSbomDetector Implementation is Correct

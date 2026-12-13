@@ -14,7 +14,7 @@ package SbomMarkCore_DependencyGraphStage {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/DependencyGraphStage.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/GenerationIntegrationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/FolderGenerationTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PackagesConfigDetectorTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PayloadOwnershipTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/dependency-graph-stage.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/dependency-graph-stage.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/dependency-graph-stage.yaml");

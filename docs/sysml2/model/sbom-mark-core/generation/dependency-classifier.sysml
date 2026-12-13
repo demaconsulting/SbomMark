@@ -13,7 +13,7 @@ package SbomMarkCore_DependencyClassifier {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/DependencyClassifier.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/DependencyClassifierTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/LinkageTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/PayloadOwnershipTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/DependencyClassifierTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/LinkageTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/dependency-classifier.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/dependency-classifier.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/dependency-classifier.yaml");

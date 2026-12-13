@@ -482,6 +482,40 @@ public class PayloadOwnershipTests
     }
 
     /// <summary>
+    ///     Proves that a bundled first-party library whose assemblies differ between the target framework folders has no
+    ///     component hash, because no single hash describes it; SBM7208 stays for it.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledInternalLibraryWithDifferentFrameworkCopies_HasNoHash()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, ownAssets, toolAssets) = PackageBundlingAToolNamedByPackageId(
+            fixture,
+            "Contoso.Docs.Tool",
+            secondFramework: true,
+            differentCopies: true);
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            Timestamp = Timestamp,
+        });
+
+        // Assert: no hash on the component, and the conformance finding names it
+        var core = Find(ModelOf(result), "Contoso.Docs.Core");
+        Assert.Null(core.Hashes[HashAlgorithmId.Sha512]);
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM7208" && d.Message.Contains("Contoso.Docs.Core", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Writes the package of a task package that bundles a tool the way the published layout of a .NET tool looks
     ///     (<c>tools/net10.0/any</c>: the assembly, the apphost, the manifest, the runtime configuration and the
     ///     documentation), where the restore data names the project by its package id.
@@ -490,12 +524,14 @@ public class PayloadOwnershipTests
     /// <param name="assemblyName">The assembly name of the tool.</param>
     /// <param name="writeProjectFile">True to write the project file of the tool, which sets the <c>AssemblyName</c>.</param>
     /// <param name="secondFramework">True to ship the tool and the library again in the folder of <c>net11.0</c>.</param>
+    /// <param name="differentCopies">True to make the second copy of the library differ from the first (needs <paramref name="secondFramework"/>).</param>
     /// <returns>The package, the assets file of the package and the assets file of the tool.</returns>
     private static (string Package, string OwnAssets, string ToolAssets) PackageBundlingAToolNamedByPackageId(
         PackageFixture fixture,
         string assemblyName,
         bool writeProjectFile = false,
-        bool secondFramework = false)
+        bool secondFramework = false,
+        bool differentCopies = false)
     {
         var ownAssets = fixture.Assets("DemaConsulting.Contoso.Docs.MSBuild").ProjectVersion("0.0.0").Write("own.assets.json");
         var projectFile = "Contoso.Docs.Tool.csproj";
@@ -526,7 +562,7 @@ public class PayloadOwnershipTests
         {
             // The same library assembly in the folder of a second target framework of the tool
             files["tools/net11.0/any/" + assemblyName + ".dll"] = PackageFixture.Binary("tool");
-            files["tools/net11.0/any/Contoso.Docs.Core.dll"] = PackageFixture.Binary("core");
+            files["tools/net11.0/any/Contoso.Docs.Core.dll"] = PackageFixture.Binary(differentCopies ? "core-net11" : "core");
         }
 
         var package = fixture.WriteNupkg(
