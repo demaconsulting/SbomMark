@@ -222,7 +222,7 @@ public sealed class SbomNoticesOptions                                          
 The rules for the public API:
 
 - There are no optional parameters; options objects carry growth (analyzer rules RS0026 and RS0027).
-- `required` and `init` on `netstandard2.0` come from the Polyfill package.
+- `required` and `init` come from the framework.
 - The PublicApiAnalyzers rules RS0016, RS0017, RS0026, RS0027, RS0036 and RS0037 are errors. Everything stays in the
   Unshipped API file until 1.0 [D15].
 - Verify, report, check and extract are Core capabilities, so files and hashes never become public.

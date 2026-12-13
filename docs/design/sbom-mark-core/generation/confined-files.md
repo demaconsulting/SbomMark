@@ -55,30 +55,23 @@ The nuspec detector uses it to find the version folders of a package (decision D
 
 **FindFiles**: Finds the files below a folder of a package folder (`.` or an empty path is the package folder itself),
 recursively, whose name a predicate accepts, down to a maximum depth and at most a maximum count, as package-relative
-paths with `/` separators in ordinal order. The walk itself is bounded (one walk for both targets): it stops as soon as
+paths with `/` separators in ordinal order. The walk itself is bounded: it stops as soon as
 the maximum count of matches is found or a visit budget of entries is used up (the entries of a folder are read only up
 to the budget), and a folder below the depth limit is not entered; `truncated` tells the caller that a limit cut the
-search short, and the embedded SBOM detector reports it as SBM3029. On `net10.0` and `net11.0` the scope is opened once
-and a link to a folder is not followed; on `netstandard2.0` the lexical check applies and every reparse point (a
-symbolic link or a junction, file or folder) is skipped, and the search starts only at a folder that is none and is not
-below one. The embedded SBOM detector uses it for the globs of decision D40.
+search short, and the embedded SBOM detector reports it as SBM3029. The scope is opened once
+and a link to a folder is not followed. The embedded SBOM detector uses it for the globs of decision D40.
 
 #### Confined Reads
 
-- **Pre-check, every target**: the lexical check `PackageMetadataResolver.ConfinedPath` rejects an empty path, control
+- **Pre-check**: the lexical check `PackageMetadataResolver.ConfinedPath` rejects an empty path, control
   characters, a rooted path, a drive letter and any path that is not strictly inside the folder after normalization.
-- **`net10.0` and `net11.0`** (`#if NET10_0_OR_GREATER`): the read then goes through a FileScope `Scope` rooted at the
+- **Scope**: the read then goes through a FileScope `Scope` rooted at the
   trusted package cache folder, not at the package folder, created per call with the `within` link mode and `ReadOnly`.
   The package folder path comes from the untrusted assets file, so a scope rooted at it could be moved by replacing the
   folder with a link between two reads. A link is followed only when its final target lies under the cache folder; a
   hard-linked file, a mount crossing and a path outside the root are refused, and the decision is made on the opened
-  file and not on the path text, so a link swapped in after the check cannot redirect the read.
-- **`netstandard2.0`**: the target has no FileScope, so the pre-check is joined by a refusal of every link (a reparse
-  point: a symbolic link or a junction, file or folder) on the way (decision D46): `ReadFile` returns null for a file
-  or a folder below the root that is a link, the listings skip a link and give nothing for a folder that is, or lies
-  below, one, and `DirectoryExists` is false for such a folder. The check and the open are close together; the threat
-  addressed is a malicious path, not an attacker who races the build, and a link that stays inside the folder is refused
-  here although `net10.0` and `net11.0` follow it.
+  file and not on the path text, so a link swapped in after the check cannot redirect the read (decision D52 removed
+  the `netstandard2.0` fallback that refused every link).
 
 A refusal for a link, an escape or a hard link is reported like a missing file, so the existing diagnostics apply: the
 engine reports SBM3003 for a package folder that is refused, the classifier leaves a payload file unattributed

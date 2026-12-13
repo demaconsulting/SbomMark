@@ -19,7 +19,7 @@ package SbomMarkCore {
      * Conformance, and Reporting), all implemented, and one top-level unit, SbomMarkLibrary, which reports the
      * version of the library. It reads and writes CycloneDX and SPDX documents, generates the SBOM of a NuGet
      * package or of a folder, decorates and checks documents, embeds, verifies and extracts SBOMs of a package, and
-     * renders the dependency report and notices. Its runtime OTS items are YamlDotNet, Polyfill and FileScope.
+     * renders the dependency report and notices. Its runtime OTS items are YamlDotNet and FileScope.
      */
 
     part def SbomMarkCoreSystem {
@@ -43,7 +43,6 @@ package SbomMarkCore {
         part conformance : ConformanceSubsystem;
         part reporting : ReportingSubsystem;
         part yamlDotNet : YamlDotNet;
-        part polyfill : Polyfill;
         part fileScope : FileScope;
     }
 }

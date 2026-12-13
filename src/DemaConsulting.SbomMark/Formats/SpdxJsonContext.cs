@@ -35,8 +35,8 @@ namespace DemaConsulting.SbomMark.Formats;
 ///         that the types do not declare are kept in their <c>Extensions</c>.
 ///     </para>
 ///     <para>
-///         Source generation keeps the serializer free of reflection, so the same code runs on every target framework,
-///         including <c>netstandard2.0</c> with the System.Text.Json package. <see cref="Default"/> is immutable and
+///         Source generation keeps the serializer free of reflection, so the same code runs on every target framework.
+///         <see cref="Default"/> is immutable and
 ///         thread-safe.
 ///     </para>
 /// </remarks>

@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
+
 namespace DemaConsulting.SbomMark.Generation;
 
 /// <summary>
@@ -28,7 +30,7 @@ namespace DemaConsulting.SbomMark.Generation;
 ///     It builds the graph nodes with the package metadata of the trusted package folders; the engine classifies them
 ///     (decision D6) and turns them into components. Every node records this detector as its provenance. Stateless.
 /// </remarks>
-internal sealed class AssetsDetector : IDetector
+internal sealed partial class AssetsDetector : IDetector
 {
     /// <inheritdoc />
     public string Name => GenerationProperties.ProjectAssetsDetector;
@@ -447,19 +449,23 @@ internal sealed class AssetsDetector : IDetector
                 return null;
             }
 
-            var match = System.Text.RegularExpressions.Regex.Match(
-                File.ReadAllText(info.FullName),
-                @"<AssemblyName>\s*([^<>\s]+)\s*</AssemblyName>",
-                System.Text.RegularExpressions.RegexOptions.CultureInvariant,
-                TimeSpan.FromSeconds(1));
+            var match = AssemblyNamePattern().Match(File.ReadAllText(info.FullName));
             return match.Success && IsPlainName(match.Groups[1].Value) ? match.Groups[1].Value : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Text.RegularExpressions.RegexMatchTimeoutException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or RegexMatchTimeoutException)
         {
             // The project file is only a second source of the name; the file name already gave one
             return null;
         }
     }
+
+    /// <summary>
+    ///     Gets the expression that finds the assembly name in a project file (source generated).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"<AssemblyName>\s*([^<>\s]+)\s*</AssemblyName>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex AssemblyNamePattern();
+
     /// <summary>
     ///     Checks that a text is a plain file name: letters, digits, dots, underscores, plus signs and hyphens.
     /// </summary>

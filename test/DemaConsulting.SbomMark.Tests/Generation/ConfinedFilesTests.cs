@@ -19,17 +19,15 @@
 // SOFTWARE.
 
 using System.Diagnostics;
-#if NET10_0_OR_GREATER
 using DemaConsulting.FileScope;
-#endif
 using DemaConsulting.SbomMark.Generation;
 
 namespace DemaConsulting.SbomMark.Tests.Generation;
 
 /// <summary>
 ///     Unit tests of <c>ConfinedFiles</c>, which reads the files of a package folder whose names come from untrusted
-///     data. The lexical tests run on every target framework. The link tests run on <c>net10.0</c> and <c>net11.0</c>,
-///     where FileScope confines the reads, and are skipped on a developer machine that cannot create the link (a
+///     data. The lexical tests and the link tests run on <c>net10.0</c> and <c>net11.0</c>,
+///     where FileScope confines the reads, and the link tests are skipped on a developer machine that cannot create the link (a
 ///     symbolic link needs a privilege on Windows); in continuous integration they fail instead of skipping.
 /// </summary>
 public class ConfinedFilesTests
@@ -94,7 +92,6 @@ public class ConfinedFilesTests
         Assert.Empty(ConfinedFiles.ListDirectories(fixture.Packages, Path.Join(fixture.Root, "packages")));
     }
 
-#if NET10_0_OR_GREATER
     /// <summary>
     ///     Proves that a symbolic link whose target stays inside the package folder is followed, as before.
     /// </summary>
@@ -593,5 +590,4 @@ public class ConfinedFilesTests
             SkipOrFail("The hard-link tool is not available: " + ex.Message);
         }
     }
-#endif
 }

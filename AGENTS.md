@@ -15,16 +15,18 @@
   extension and the tool use only the public API of the core library (no `InternalsVisibleTo`);
   `Microsoft.CodeAnalysis.PublicApiAnalyzers` tracks it in `src/DemaConsulting.SbomMark/PublicAPI.Shipped.txt` and
   `PublicAPI.Unshipped.txt`
-- **dotnet**: core library `netstandard2.0`, `net10.0`, and `net11.0`; MSBuild task
+- **dotnet**: core library `net10.0` and `net11.0` (decision D52); MSBuild task
   `netstandard2.0` (MSBuild 17.8 or later); tool `net10.0` and `net11.0` (`RollForward` `LatestMajor`), so tool
-  users need .NET 10 or later
+  users need .NET 10 or later to run it, while SbomMark builds SBOMs for essentially anything (.NET Framework, native
+  programs, firmware, installers)
 - **tests**: xUnit v3 on Microsoft.Testing.Platform (`global.json` `test.runner`): `test/DemaConsulting.SbomMark.Tests/`
-  (`net481` on Windows, `net10.0` and `net11.0`), `test/DemaConsulting.SbomMark.MSBuild.Tests/` and
+  (`net10.0` and `net11.0`), `test/DemaConsulting.SbomMark.MSBuild.Tests/` and
   `test/DemaConsulting.SbomMark.Tool.Tests/` (`net10.0` and `net11.0`), and
   `test/DemaConsulting.SbomMark.MSBuild.PackageTests/` (`net10.0`), which packs the sample projects under `Fixtures/`
   against the packed MSBuild extension (`build.ps1` packs it into `test/packages/` first), and `test/OtsSoftwareTests/`
-  (`net481` on Windows, `net10.0` and `net11.0`), the integration tests of Polyfill, the runtime OTS item of the core
-  library; in the tool tests, `IntegrationTests.cs` holds the system tests, `{Subsystem}/{Subsystem}SubsystemTests.cs`
+  (`net481` on Windows, `net10.0` and `net11.0`), the integration tests of the runtime OTS items (Polyfill, the OTS
+  item of the `netstandard2.0` MSBuild task, runs on `net481`); in the tool tests, `IntegrationTests.cs` holds the
+  system tests, `{Subsystem}/{Subsystem}SubsystemTests.cs`
   the subsystem tests, and `{Subsystem}/{Unit}Tests.cs` and `ProgramTests.cs` the unit tests
 - **naming**: project, assembly, and root namespace names match the package IDs (`DemaConsulting.SbomMark`,
   `DemaConsulting.SbomMark.MSBuild`, `DemaConsulting.SbomMark.Tool`; test projects add `.Tests`); systems

@@ -91,7 +91,6 @@ public class PathIdentityTests
         Assert.False(PathIdentity.Same(folder, Path.Join(folder, "missing")));
     }
 
-#if NET10_0_OR_GREATER
     /// <summary>
     ///     Proves that a link, and a folder below a link, is the same folder as its target where links can be resolved,
     ///     and that the trust boundary takes it as the trusted folder (the alias of <c>/var</c> and <c>/private/var</c>
@@ -136,7 +135,6 @@ public class PathIdentityTests
         Assert.Empty(selected);
         Assert.Equal(["SBM3021"], diagnostics.ToList().Select(d => d.Code));
     }
-#endif
 
     /// <summary>
     ///     Proves that an 8.3 short name of a folder is the same folder as its long name (Windows).

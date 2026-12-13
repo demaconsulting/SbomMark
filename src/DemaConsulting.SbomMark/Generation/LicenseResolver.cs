@@ -218,7 +218,7 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     {
         var sanitized = new string(packageId.Select(c => char.IsLetterOrDigit(c) && c < 128 || c == '.' ? c : '-').ToArray());
         var hash = ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(text)));
-        return "LicenseRef-sbommark-" + sanitized + "-" + hash.Substring(0, 12);
+        return string.Concat("LicenseRef-sbommark-", sanitized, "-", hash.AsSpan(0, 12));
     }
 
     /// <summary>
@@ -267,7 +267,7 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         // NuGet's own encoding of an author-declared expression is a declaration
         const string nugetPrefix = "licenses.nuget.org/";
         if (normalized.StartsWith(nugetPrefix, StringComparison.OrdinalIgnoreCase) &&
-            LicenseValue.TryParse(Uri.UnescapeDataString(normalized.Substring(nugetPrefix.Length)), out var declared, out _) &&
+            LicenseValue.TryParse(Uri.UnescapeDataString(normalized.AsSpan(nugetPrefix.Length)), out var declared, out _) &&
             declared.IsExpression)
         {
             return (declared, LicenseValue.NoAssertion, null, false);

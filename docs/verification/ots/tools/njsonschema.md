@@ -12,7 +12,7 @@ report every violation.
 ### Verification Approach
 
 NJsonSchema is verified by the core library system tests that use it, which run in the CI build job on every target
-framework of the core library tests (`net481` on Windows, `net10.0` and `net11.0` on Windows, Linux and macOS). The
+framework of the core library tests (`net10.0` and `net11.0` on Windows, Linux and macOS). The
 tests validate the output of every corpus document against the vendored official schemas and expect no violation, and
 each test also validates a negative control that the schema must reject, so a validator that accepts everything fails
 the test. The schemas are loaded with a reference resolver that refuses URL references, so a passing run shows that
@@ -26,7 +26,7 @@ the references are resolved offline from the vendored files. The TRX results of 
 `bom-1.6.schema.json`, with `spdx.schema.json` and `jsf-0.82.schema.json` resolved from the vendored files; then a copy
 of the full-package output with an unknown component type is validated.
 
-**Expected**: No violation for the corpus documents, and at least one violation for the negative control, on `net481`,
+**Expected**: No violation for the corpus documents, and at least one violation for the negative control, on
 `net10.0` and `net11.0`.
 
 **Requirement coverage**: `SbomMark-OTS-NJsonSchema-Validate`.
@@ -36,7 +36,7 @@ of the full-package output with an unknown component type is validated.
 **Scenario**: The SPDX output of every corpus model and every re-saved foreign fixture is validated against the SPDX 2.3
 `spdx-schema.json`; then a copy of the full-package output without `spdxVersion` is validated.
 
-**Expected**: No violation for the corpus documents, and at least one violation for the negative control, on `net481`,
+**Expected**: No violation for the corpus documents, and at least one violation for the negative control, on
 `net10.0` and `net11.0`.
 
 **Requirement coverage**: `SbomMark-OTS-NJsonSchema-Validate`.

@@ -107,7 +107,6 @@ internal static class LinkSupport
     /// <param name="isFolder">True for a link to a folder.</param>
     private static void CreateUnixLink(string link, string target, bool isFolder)
     {
-#if NET
         try
         {
             if (isFolder)
@@ -123,9 +122,6 @@ internal static class LinkSupport
         {
             SkipOrFail("The platform cannot create a symbolic link here: " + ex.Message);
         }
-#else
-        SkipOrFail("A symbolic link needs a newer runtime: " + link + " -> " + target + (isFolder ? " (folder)" : " (file)"));
-#endif
     }
 
     /// <summary>

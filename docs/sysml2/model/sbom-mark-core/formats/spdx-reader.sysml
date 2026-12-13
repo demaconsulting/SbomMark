@@ -39,9 +39,6 @@ package SbomMarkCore_SpdxReader {
     // Deserializes SbomMark's own SPDX JSON types
     dependency SpdxReader to SpdxJsonModel;
 
-    // Argument guards on netstandard2.0
-    dependency SpdxReader to Polyfill;
-
     // Uses the shared property names, conversions and helpers of the formats
     dependency SpdxReader to FormatShared;
 }

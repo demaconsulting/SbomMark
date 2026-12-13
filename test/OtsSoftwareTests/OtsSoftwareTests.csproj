@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <!-- Build Configuration -->
-    <!-- net481 (Windows only) runs the Polyfill source on .NET Framework, where the core library's netstandard2.0
-         build runs -->
+    <!-- net481 (Windows only) runs the Polyfill source on .NET Framework, where the netstandard2.0 MSBuild task runs in
+         the MSBuild of Visual Studio -->
     <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net481;net10.0;net11.0</TargetFrameworks>
     <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0;net11.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
@@ -21,7 +21,7 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
 
-    <!-- Polyfill Configuration (as in the core library) -->
+    <!-- Polyfill Configuration (as in the MSBuild task) -->
     <PolyArgumentExceptions>true</PolyArgumentExceptions>
   </PropertyGroup>
 
@@ -65,8 +65,7 @@
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
-  <!-- OTS Software Under Test: the confinement library of the core library, which has it on net10.0 and net11.0 only
-       (the same version as the core library) -->
+  <!-- OTS Software Under Test: the confinement library of the core library (the same version as the core library) -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net11.0'">
     <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.4" />
   </ItemGroup>

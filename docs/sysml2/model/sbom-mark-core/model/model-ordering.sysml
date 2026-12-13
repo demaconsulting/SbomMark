@@ -19,7 +19,4 @@ package SbomMarkCore_ModelOrdering {
     // Canonicalizes the model and its purls
     dependency ModelOrdering to SbomModel;
     dependency ModelOrdering to PackageUrl;
-
-    // Records and argument guards on netstandard2.0
-    dependency ModelOrdering to Polyfill;
 }

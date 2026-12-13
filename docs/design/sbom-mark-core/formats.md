@@ -33,7 +33,7 @@ The Formats subsystem is internal. It provides:
   Conformance, so that the BSI rules check what is written.
 
 It consumes the Model subsystem (the model types, `SbomIdentity`, `ModelOrdering` and the extension bag),
-System.Text.Json (part of the framework on `net10.0` and `net11.0`, a package on `netstandard2.0`), and the
+System.Text.Json (part of the framework), and the
 diagnostic catalog of the Api subsystem (`DiagnosticCatalog`, `DiagnosticList` and `SbomException`, see *Api
 Design*). The caller is `SbomDocument` (load and save); Packaging (embedding and verification) and
 Conformance (the projection) are designed callers.
@@ -71,7 +71,7 @@ SpdxWriter, SpdxReader, CycloneDxJsonModel and SpdxJsonModel) depend on.
   `dataLicense` to `CC0-1.0`. The declaration order of the model types is the output order, the default JavaScript
   encoder escapes non-ASCII and HTML-sensitive characters, and `JsonOutput` normalizes the line endings (experiment E8).
   The output is byte-identical to the output of the CycloneDX library implementation that the models replaced; golden
-  files generated with that implementation pin the bytes and diagnostics on `net481`, `net10.0` and `net11.0` [D29].
+  files generated with that implementation pin the bytes and diagnostics on `net10.0` and `net11.0` [D29].
   The schema validity of the output is checked in the tests with the official schemas, and `pyspdxtools` is the SPDX
   validity gate in CI.
 - **Adapters and registry**: `FormatRegistry` lists one adapter per serialization: `CycloneDxJsonFormat` (reads

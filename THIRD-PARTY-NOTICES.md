@@ -11,22 +11,22 @@ generates its third-party notices from its own SBOMs.
 
 | Component | Shipped in | License | Copyright |
 | --- | --- | --- | --- |
-| Polyfill | every package that contains the core library | MIT | `Copyright (c) Simon Cropp` |
+| Polyfill | the MSBuild extension package (compiled into its task assembly) | MIT | `Copyright (c) Simon Cropp` |
 | YamlDotNet | the core library (package dependency) | MIT | `Copyright (c) Antoine Aubry and contributors` |
 | FileScope | the tool package, and the core library package as a dependency | MIT | `Copyright (c) DEMA Consulting` |
 | SPDX License List (identifiers only) | every package that contains the core library | CC-BY-3.0 | The SPDX project |
 
-Polyfill is source code compiled into the core library assembly rather than a separate assembly. FileScope is the DEMA
+Polyfill is source code compiled into the task assembly of the MSBuild extension rather than a separate assembly.
+FileScope is the DEMA
 Consulting library that confines the reads of untrusted package paths: the tool package carries its assembly, and the
-`net10.0` and `net11.0` builds of the core library package depend on it.
+core library package depends on it.
 
 The packages redistribute no third-party assemblies of their own, apart from the FileScope assembly that the tool
 package carries. SbomMark reads and writes CycloneDX and SPDX through its own JSON types. The `DemaConsulting.SbomMark`
-package depends on the YamlDotNet package (MIT), which reads the decoration file and the license policy file, and the
-`net10.0` and `net11.0` builds also depend on FileScope (MIT); NuGet restores both for the consumer as package
-dependencies with their own licenses and copyright notices, listed in the table above. The `netstandard2.0` build also
-depends on the Microsoft System.Text.Json package (MIT), which NuGet restores for the consumer as a package dependency
-with its own license; the other builds use the System.Text.Json of the .NET runtime.
+package depends on the YamlDotNet package (MIT), which reads the decoration file and the license policy file, and on
+FileScope (MIT); NuGet restores both for the consumer as package
+dependencies with their own licenses and copyright notices, listed in the table above. The core library uses the
+System.Text.Json of the .NET runtime.
 
 ## MIT License
 

@@ -346,7 +346,7 @@ internal sealed class AssetsFile
         var slash = key.IndexOf('/');
         return slash < 0
             ? NormalizeFramework(key)
-            : NormalizeFramework(key.Substring(0, slash)) + key.Substring(slash);
+            : string.Concat(NormalizeFramework(key[..slash]), key.AsSpan(slash));
     }
 
     /// <summary>

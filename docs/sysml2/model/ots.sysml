@@ -14,7 +14,7 @@ package OtsDependencies {
     }
 
     part def Polyfill {
-        doc /* OTS: Polyfill, source-only language support compiled into the netstandard2.0 assembly of SbomMarkCore. */
+        doc /* OTS: Polyfill, source-only language support compiled into the netstandard2.0 assembly of the SbomMarkMsbuild task. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/polyfill.md");
@@ -24,7 +24,7 @@ package OtsDependencies {
     }
 
     part def FileScope {
-        doc /* OTS: DemaConsulting.FileScope, confined file access for the untrusted paths of package folders on net10.0 and net11.0. */
+        doc /* OTS: DemaConsulting.FileScope, confined file access for the untrusted paths of package folders. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/filescope.md");

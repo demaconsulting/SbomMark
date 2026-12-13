@@ -29,8 +29,22 @@ namespace DemaConsulting.SbomMark.Tests;
 ///     project, shown on the landing page of <c>api/api.md</c>) compiling and working: the test runs the same calls on
 ///     fixture files.
 /// </summary>
-public class ApiReferenceExampleTests
+public partial class ApiReferenceExampleTests
 {
+    /// <summary>
+    ///     Gets the expression that matches a run of white space (source generated).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhiteSpace();
+
+    /// <summary>
+    ///     Gets the expression that matches a documented diagnostic code with its severity (source generated).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"SBM(\d{4}) \((error|warning|info)[,)]")]
+    private static partial Regex DocumentedCode();
+
     /// <summary>
     ///     Proves that the calls of the landing-page example compile against the public API and work together:
     ///     generate the SBOM of a package, embed it, verify it, then load, check and list an SBOM.
@@ -96,11 +110,10 @@ public class ApiReferenceExampleTests
         Assert.True(File.Exists(xmlPath), $"The documentation file {xmlPath} is next to the assembly");
         var member = XDocument.Load(xmlPath).Descendants("member")
             .Single(m => (string?)m.Attribute("name") == "P:DemaConsulting.SbomMark.SbomDiagnostic.Code");
-        var text = Regex.Replace(member.Value, @"\s+", " ");
+        var text = WhiteSpace().Replace(member.Value, " ");
 
         // Act: the codes with their documented severities
-        var documented = Regex.Matches(text, @"SBM(\d{4}) \((error|warning|info)[,)]")
-            .Cast<Match>()
+        var documented = DocumentedCode().Matches(text)
             .GroupBy(m => "SBM" + m.Groups[1].Value)
             .ToDictionary(g => g.Key, g => g.Select(m => m.Groups[2].Value).ToList());
 

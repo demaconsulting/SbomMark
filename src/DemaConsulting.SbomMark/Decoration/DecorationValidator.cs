@@ -34,7 +34,7 @@ namespace DemaConsulting.SbomMark.Decoration;
 ///     thread-safe: each validation uses its own instance.
 /// </remarks>
 /// <param name="errors">The error collector.</param>
-internal sealed class DecorationValidator(DecorationErrors errors)
+internal sealed partial class DecorationValidator(DecorationErrors errors)
 {
     // The names of the keys that several entries share, and the path suffix of the match of an override
     private const string VersionKey = "version";
@@ -711,20 +711,25 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// <summary>
     ///     The CPE 2.3 formatted string: part, five attributes, the language tag (or a logical value), four attributes.
     /// </summary>
-    private static readonly Regex Cpe23Pattern = new(
+    private const string Cpe23Text =
         @"^cpe:2\.3:[aho\*\-]" +
         "(?::" + CpeAttribute + "){5}" +
         @"(?::(?:[a-zA-Z]{2,3}(?:-(?:[a-zA-Z]{2}|[0-9]{3}))?|[\*\-]))" +
-        "(?::" + CpeAttribute + "){4}\\z",
-        RegexOptions.CultureInvariant,
-        TimeSpan.FromSeconds(1));
+        "(?::" + CpeAttribute + "){4}\\z";
+
+    /// <summary>
+    ///     Gets the expression of the CPE 2.3 formatted string (source generated).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(Cpe23Text, RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Cpe23Pattern();
 
     /// <summary>
     ///     Checks that a text is a CPE 2.3 formatted string, attribute by attribute.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <returns>True when the text is a CPE 2.3 formatted string.</returns>
-    internal static bool IsCpe23(string text) => Cpe23Pattern.IsMatch(text);
+    internal static bool IsCpe23(string text) => Cpe23Pattern().IsMatch(text);
 
     /// <summary>
     ///     Reads a package URL and canonicalizes it per type (decision D27).

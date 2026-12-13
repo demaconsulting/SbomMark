@@ -15,15 +15,12 @@ sections:
             requirements:
               - id: SbomMarkCore-ConfinedFiles-Reads
                 title: >-
-                  The ConfinedFiles class shall read a file of a package folder only from inside that folder, shall
-                  not, on net10.0 and net11.0, read a file that a symbolic link, a junction or a hard link makes
-                  appear inside it, and shall not, on netstandard2.0, read, list or enter a file or folder that is a
-                  link (a reparse point) on the way.
+                  The ConfinedFiles class shall read a file of a package folder only from inside that folder, and shall
+                  not read a file that a symbolic link, a junction or a hard link makes appear inside it.
                 justification: |
                   License file paths come from package metadata, which is not trusted, so a path that leaves the
                   package folder must not read other files. A lexical check cannot see a link inside the folder, so
-                  the targets that have FileScope use it as well as the lexical check, and the target that has none
-                  refuses every link (decisions D12 and D46).
+                  FileScope confines the reads as well as the lexical check (decisions D12, D46 and D52).
                 children:
                   - SbomMark-OTS-FileScope-Confinement
                 tests:
@@ -52,9 +49,8 @@ sections:
               - id: SbomMarkCore-ConfinedFiles-Identity
                 title: >-
                   The ConfinedFiles unit shall decide whether a folder path is the same folder as another and whether
-                  it lies inside a boundary by the physical identity of the paths, resolving every link on net10.0 and
-                  net11.0 and refusing every link below the boundary on netstandard2.0, and shall expand a Windows
-                  short name to its long name.
+                  it lies inside a boundary by the physical identity of the paths, resolving every link, and shall
+                  expand a Windows short name to its long name.
                 justification: |
                   A link, a junction or an alias can make a path that lies outside a boundary look inside it by its
                   text, and make two spellings of one folder look like two (decision D46).
@@ -69,8 +65,8 @@ sections:
                   The ConfinedFiles class shall list the folders directly inside a folder of a root, and find the files
                   below a folder of a package folder recursively by a predicate, within a depth and a count limit, in
                   ordinal order and as package-relative paths, stop the walk itself at the limits (the matches, the
-                  depth and a budget of visited entries) and report that a limit cut it short, skip every link below the
-                  searched folder on netstandard2.0, and give nothing for a path that leaves the root or the package
+                  depth and a budget of visited entries) and report that a limit cut it short, not follow a link to a
+                  folder below the searched folder, and give nothing for a path that leaves the root or the package
                   folder.
                 justification: |
                   The nuspec detector looks for the version folders of a package and the embedded SBOM detector looks

@@ -33,9 +33,6 @@ package SbomMarkCore_CycloneDxWriter {
     // Builds and serializes SbomMark's own CycloneDX JSON types
     dependency CycloneDxWriter to CycloneDxJsonModel;
 
-    // Argument guards on netstandard2.0
-    dependency CycloneDxWriter to Polyfill;
-
     // Uses the shared property names, conversions and helpers of the formats
     dependency CycloneDxWriter to FormatShared;
 }

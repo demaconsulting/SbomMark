@@ -109,7 +109,7 @@ This document covers the verification design for the following software items:
 - **LintMark** — Markdown lint and auto-fix tool
 - **NJsonSchema** — JSON Schema engine that validates the written SBOMs in process against the official schemas
 - **Pandoc** — Markdown-to-HTML conversion tool
-- **Polyfill** — source-only language support for the `netstandard2.0` build
+- **Polyfill** — source-only language support for the `netstandard2.0` MSBuild task assembly
 - **PythonJsonSchema** — the Python `jsonschema` package, which applies the official CycloneDX 1.6 schema
 - **ReqStream** — requirements traceability tool
 - **ReviewMark** — file review enforcement tool
@@ -128,11 +128,11 @@ This document covers the verification design for the following software items:
 - **YamlLint** — YAML lint and auto-fix tool
 
 The runtime OTS libraries are verified by integration tests in the fixed project `test/OtsSoftwareTests/`, one test file
-per item: Polyfill, YamlDotNet and FileScope (the libraries of the core library; Polyfill also has a `net481` leg on
-Windows) and HelpCards and TestResults (the libraries of the tool). The SBOM validators (SpdxTools, PythonJsonSchema and
-Sbomqs) are verified by the evidence of their CI run: FileAssert checks the logs that `build.ps1 -Validators` writes,
-including the rejection of negative controls. NJsonSchema is verified by the core library schema system tests that use
-it, which contain negative controls, on every target framework.
+per item: Polyfill (the library of the MSBuild task, with a `net481` leg on Windows), YamlDotNet and FileScope (the
+libraries of the core library) and HelpCards and TestResults (the libraries of the tool). The SBOM validators
+(SpdxTools, PythonJsonSchema and Sbomqs) are verified by the evidence of their CI run: FileAssert checks the logs that
+`build.ps1 -Validators` writes, including the rejection of negative controls. NJsonSchema is verified by the core
+library schema system tests that use it, which contain negative controls, on every target framework.
 
 The licenses of the package dependencies (`Quality-DependencyLicenses`) are verified by the `licenses` check of
 `lint.ps1`, which runs in the CI merge gate. It reads the license metadata of the restored packages: every package

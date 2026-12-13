@@ -63,18 +63,18 @@ document.
 
 The package `DemaConsulting.SbomMark` contains the public API, the neutral model, the format adapters, the generator and
 the reporter, the decoration, the packaging and the conformance checks. Its target frameworks are
-`netstandard2.0`, `net10.0` and `net11.0` [D9]. The Core tests run on `net10.0` and `net11.0` and, on Windows, also on
-`net481`, which exercises the `netstandard2.0` build at run time.
+`net10.0` and `net11.0` [D52, which reverses the `netstandard2.0` target of D9]. The Core tests run on `net10.0` and
+`net11.0`.
 
-- **Core on `netstandard2.0`**: the `netstandard2.0` build references the System.Text.Json package, which brings
-  eight compatibility packages (the consumers' cost of `netstandard2.0`); every build references the YamlDotNet
-  package, which reads the license policy file. SbomMark's own CycloneDX and SPDX JSON types replace third-party SBOM
-  format libraries [D29].
-  Language features such as `required`, `init`, records, the nullable attributes and the argument guards come from
-  the Polyfill package at compile time.
-- **MSBuild stays out of process**: SbomMarkMsbuild runs the bundled tool as a separate process. Loading
-  System.Text.Json and YamlDotNet into the .NET Framework MSBuild of Visual Studio is the
-  version conflict to avoid (Microsoft ships separate `net472` binaries for the same reason).
+- **Core on `net10.0` and `net11.0`**: System.Text.Json is part of the framework and every build references the
+  YamlDotNet and FileScope packages (YamlDotNet reads the license policy file). SbomMark's own CycloneDX and SPDX JSON
+  types replace third-party SBOM format libraries [D29]. The framework supplies the language features and argument
+  guards, so the core uses no polyfill package; the source-only package stays in the `netstandard2.0` MSBuild task.
+- **MSBuild stays out of process**: SbomMarkMsbuild runs the bundled tool as a separate process, so the core never
+  needs a `netstandard2.0` build. Loading System.Text.Json and YamlDotNet into the .NET Framework MSBuild of Visual
+  Studio is the version conflict to avoid (Microsoft ships separate `net472` binaries for the same reason). The tool
+  needs .NET 10 on the build system, and it builds SBOMs for essentially anything (.NET Framework, native programs,
+  firmware, installers).
 - **Guardrails**: SbomMarkTool and SbomMarkMsbuild use only the public API of SbomMarkCore. `InternalsVisibleTo` names
   only the Core test project. The public API analyzers are active, and the API is preview (everything stays
   Unshipped) until 1.0 [D15].
@@ -89,7 +89,8 @@ the reporter, the decoration, the packaging and the conformance checks. Its targ
   checks that they were generated from the package's own SBOM.
 - **Interim notices**: until the generated notices replace it in PR 6, a hand-written, version-free
   `THIRD-PARTY-NOTICES.md` at the repository root is packed at the root of all three packages. It names the Polyfill
-  source and the SPDX License List identifiers that the core library embeds, and the libraries that the Tool package
+  source that the MSBuild task assembly embeds and the SPDX License List identifiers that the core library embeds, and
+  the libraries that the Tool package
   redistributes; the exact versions are in the SBOM embedded in each package. `_manifest/notices/` stays reserved for
   the generated notices.
 
@@ -257,15 +258,12 @@ integration of each off-the-shelf (OTS) item; System.Text.Json is a .NET platfor
 
 - **System.Text.Json** (.NET platform library, MIT): the serializer and source generator of the Formats JSON
   types, which read CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3 and write CycloneDX 1.6 and SPDX 2.3 [D29]. It is part
-  of the framework on `net10.0` and `net11.0`; the `netstandard2.0` build references the System.Text.Json package
-  at a fixed version, because its escaping is part of the byte-identical output.
+  of the framework.
 - **YamlDotNet**: used by Decoration and by the Conformance license policy, with the node model with marks under the
   strict parsing profile [D3]; it is a package dependency of the library and listed in the third-party notices.
-- **Polyfill**: used by the whole library at compile time. It provides modern language support and argument guards on
-  `netstandard2.0`; its source is compiled into the assembly, and it is not a package dependency of the library.
-- **FileScope** (`DemaConsulting.FileScope`): used on `net10.0` and `net11.0` only, by the `ConfinedFiles` unit of the
+- **FileScope** (`DemaConsulting.FileScope`): used by the `ConfinedFiles` unit of the
   Generation subsystem, to confine the reads of untrusted package paths to the package cache folder [D12]. It is a
-  package dependency of those two builds and listed in the third-party notices; no FileScope type is public.
+  package dependency of the library and listed in the third-party notices; no FileScope type is public.
 
 The Tool and MSBuild systems have their own OTS items (DemaConsulting.TestResults, DemaConsulting.HelpCards and the
 Microsoft.Build packages for the task, compile-only); they are described in their system documents.
@@ -324,8 +322,7 @@ See the subsystem documents for the detail of each step.
 
 ## Design Constraints
 
-- **Platform**: the library targets `netstandard2.0`, `net10.0` and `net11.0` [D9] and must run on Windows, Linux and
-  macOS and in the .NET Framework MSBuild host.
+- **Platform**: the library targets `net10.0` and `net11.0` [D52] and must run on Windows, Linux and macOS.
 - **Offline**: no network access in generation or in any other operation; the schemas are embedded.
 - **Determinism**: identical inputs and timestamp give byte-identical output (see *Deterministic output* in the
   *Architecture* section).
@@ -334,7 +331,7 @@ See the subsystem documents for the detail of each step.
   until 1.0 [D15].
 - **Security**: untrusted input is the package payload, SBOM files and the decoration file. Package paths are
   validated (SBM3012), the files of a package folder that untrusted paths name are read through a read-only FileScope
-  scope on `net10.0` and `net11.0` (with the lexical check as the pre-check and the `netstandard2.0` fallback) [D12],
+  scope (with the lexical check as the pre-check) [D12],
   XML DTD processing is prohibited, YAML uses a strict profile without anchors, aliases or tags,
   and the package is replaced atomically.
 - **Format facts**: SbomMark's own JSON types bound the formats (CycloneDX 1.6 write, SPDX 2.3 write) [D29]. JSON

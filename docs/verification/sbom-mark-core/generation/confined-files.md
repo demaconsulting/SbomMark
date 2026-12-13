@@ -10,11 +10,11 @@ not read. The lexical rules are also verified by the `PackageMetadataResolver` t
 Verification*). Nothing is mocked, except that the file system classification, which no real folder of a test machine
 can produce, is forced through the internal test seam `ConfinedFiles.ScopeFactory`.
 
-The link tests of `ConfinedFilesTests` run on `net10.0` and `net11.0`, where FileScope confines the reads; the link
-tests of `UntrustedPackageDataTests` and `PathIdentityTests` run on every target framework, because `netstandard2.0`
-refuses links too (decision D46). They skip on a developer machine that cannot create the link (a symbolic link needs a
-privilege on Windows; a junction does not); in continuous integration they fail instead of skipping. FileScope itself is
-verified by integration tests in `OtsSoftwareTests` (see *FileScope Verification*), which also lists these scenarios.
+The link tests of `ConfinedFilesTests`, `UntrustedPackageDataTests` and `PathIdentityTests` run on `net10.0` and
+`net11.0`, where FileScope confines the reads and folder identity resolves links (decisions D46 and D52). They skip on a
+developer machine that cannot create the link (a symbolic link needs a privilege on Windows; a junction does not); in
+continuous integration they fail instead of skipping. FileScope itself is verified by integration tests in
+`OtsSoftwareTests` (see *FileScope Verification*), which also lists these scenarios.
 
 #### Test Environment
 
@@ -55,9 +55,9 @@ replaced by a link after it was resolved is not read. These scenarios are tested
 `ConfinedFiles_ReadFile_PackageFolderReplacedByLinkAfterResolve_Refused` and
 `ConfinedFiles_ReadFile_FolderJunctionEscapesFolder_Refused`.
 
-**Links on every target (decision D46)**: A junction (a symbolic link where junctions do not exist) in the package
+**Links (decision D46)**: A junction (a symbolic link where junctions do not exist) in the package
 folder that leads outside is not entered, listed or searched, a real file next to it is still read, and a symbolic link
-to a file that leads outside is not read as a license or notice text, on every target framework including `net481` (the
+to a file that leads outside is not read as a license or notice text (the
 file-link test is skipped where the account cannot create a symbolic link, and fails in continuous integration). These
 scenarios are tested by `ConfinedFiles_Links_OutOfPackageFolder_NeverRead` and
 `ConfinedFiles_FileLink_OutOfPackageFolder_NeverRead` (class `UntrustedPackageDataTests`).
@@ -113,7 +113,7 @@ itself; the files at the root are found without a leading separator, and the cou
 is tested by `ConfinedFiles_FindFiles_WholePackageFolder_RootFilesAndLimits`.
 
 **ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed**: A junction (a symbolic link where junctions do not exist)
-below the searched folder that points outside the package folder is not followed, on every target including `net481`;
+below the searched folder that points outside the package folder is not followed;
 the test is skipped where a link cannot be created, and fails in continuous integration. This scenario is tested by
 `ConfinedFiles_FindFiles_FolderLinkBelowFolder_NotFollowed`.
 

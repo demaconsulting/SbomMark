@@ -1,5 +1,6 @@
 package SbomMarkMsbuild_SbomMarkTask {
     private import SoftwareItemMetadata::*;
+    private import OtsDependencies::*;
 
     part def SbomMarkTask {
         doc /* The MSBuild tasks of the extension: SbomMarkWriteSettings writes the settings file of the tool, and SbomMarkTask runs the bundled sbommark tool out of process for one package, one installer or the output folder of one project (after Build, with the packages.config files that list its packages). Neither references the core library. */
@@ -12,4 +13,7 @@ package SbomMarkMsbuild_SbomMarkTask {
             requirementFiles = ("docs/reqstream/sbom-mark-msbuild/sbom-mark-task.yaml");
         }
     }
+
+    // Language support and argument guards on netstandard2.0
+    dependency SbomMarkTask to Polyfill;
 }

@@ -42,9 +42,6 @@ package SbomMarkCore_SbomDocument {
     // Apply: the decoration engine changes the model
     dependency SbomDocument to DecorationEngine;
 
-    // Argument guards on netstandard2.0
-    dependency SbomDocument to Polyfill;
-
     // Check: evaluates the profiles and the license policy
     dependency SbomDocument to RuleEngine;
     dependency SbomDocument to LicensePolicy;

@@ -55,19 +55,23 @@ SbomMark provides:
 
 ## Installation
 
-The command-line tool requires the .NET 10 SDK or later. Install it globally using the .NET CLI:
+.NET 10 is needed on the build system to run the tool, but SbomMark builds SBOMs for essentially anything: .NET
+Framework applications, native programs, firmware, installers and more. The command-line tool requires the .NET 10 SDK
+or later. Install it globally using the .NET CLI:
 
 ```bash
 dotnet tool install -g DemaConsulting.SbomMark.Tool
 ```
 
-The MSBuild extension is a development dependency: reference it from the project whose package needs SBOMs.
+The MSBuild extension is a development dependency: reference it from the project whose package needs SBOMs. It runs the
+bundled tool, so the build system needs .NET 10 or later, while the project can target anything, including .NET
+Framework.
 
 ```bash
 dotnet add package DemaConsulting.SbomMark.MSBuild
 ```
 
-The core library targets `netstandard2.0`, `net10.0` and `net11.0`, so it also runs on .NET Framework:
+The core library targets `net10.0` and `net11.0`:
 
 ```bash
 dotnet add package DemaConsulting.SbomMark

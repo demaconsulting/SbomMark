@@ -22,8 +22,8 @@
 namespace OtsSoftwareTests;
 
 /// <summary>
-///     Integration tests proving the Polyfill features that SbomMarkCore uses: language support for required and
-///     init-only members and records, compiled for target frameworks whose reference assemblies lack it.
+///     Integration tests proving the Polyfill features that the SbomMarkMsbuild task assembly uses: language support for
+///     required and init-only members and records, compiled for target frameworks whose reference assemblies lack it.
 /// </summary>
 public class PolyfillTests
 {

@@ -273,7 +273,7 @@ internal sealed class LicensePolicy
         else if (license is LicenseIdExpression { Id: { } deprecated } && deprecated.EndsWith('+'))
         {
             // A deprecated identifier such as GPL-2.0+ is the listed identifier, and it means the same as its -or-later form
-            candidates.Add(deprecated.Substring(0, deprecated.Length - 1) + "-or-later");
+            candidates.Add(string.Concat(deprecated.AsSpan(0, deprecated.Length - 1), "-or-later"));
         }
 
         return candidates.Any(candidate => list.Contains(candidate, StringComparer.OrdinalIgnoreCase));

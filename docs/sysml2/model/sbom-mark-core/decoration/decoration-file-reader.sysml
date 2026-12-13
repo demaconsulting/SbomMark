@@ -28,7 +28,4 @@ package SbomMarkCore_DecorationFileReader {
 
     // Coded diagnostics with fixed severity
     dependency DecorationFileReader to SbomDiagnostic;
-
-    // Argument guards on netstandard2.0
-    dependency DecorationFileReader to Polyfill;
 }

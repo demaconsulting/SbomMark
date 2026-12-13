@@ -22,14 +22,13 @@ link inside the folder that leads outside it; FileScope decides on the file that
 
 ### Integration Pattern
 
-The core library references `DemaConsulting.FileScope` with a conditional `PackageReference` for `net10.0` and
-`net11.0` only, because the package targets nothing older. The pinned version is a prerelease, so a stable SbomMark
-package cannot ship before FileScope has a stable release (NuGet warning NU5104; see the roadmap). The `netstandard2.0`
-build does not reference it and keeps the lexical confinement. The MSBuild extension needs nothing more: its task runs
-the bundled `net10.0` or `net11.0` tool out of process (decision D9), and the tool carries FileScope.
+The core library references `DemaConsulting.FileScope` with a `PackageReference`. The pinned version is a prerelease, so
+a stable SbomMark package cannot ship before FileScope has a stable release (NuGet warning NU5104; see the roadmap).
+The MSBuild extension needs nothing more: its task runs the bundled `net10.0` or `net11.0` tool out of process
+(decision D9), and the tool carries FileScope.
 
-The internal helper `ConfinedFiles` is the only code that calls FileScope, behind `#if NET10_0_OR_GREATER`. It applies
-`ConfinedPath` first, as a pre-check that works on every target, and then reads through a short-lived scope rooted at
+The internal helper `ConfinedFiles` is the only code that calls FileScope. It applies
+`ConfinedPath` first, as a lexical pre-check, and then reads through a short-lived scope rooted at
 the trusted package cache folder (not at the package folder, whose path came from the untrusted assets file). A refusal
 for a link, an escape or a hard link, and a root that FileScope cannot use, give the same result as a missing file
 (null, false or an empty list), so the existing diagnostics apply: SBM3003 when the package folder is refused, SBM3016
@@ -37,7 +36,7 @@ when a payload file cannot be attributed, SBM3015 and SBM3010 when a license can
 SBM3018 (information), for a root that is refused only because of its file system classification (see *Known Gaps*).
 No type of FileScope appears in the public API of the core library. The integration tests of the package are in the
 fixed OTS test project (`test/OtsSoftwareTests/FileScopeTests.cs`), which references the package at the same version
-(for `net10.0` and `net11.0` only) and calls the scope directly.
+(for `net10.0` and `net11.0`, its `net481` leg having none) and calls the scope directly.
 
 The payload of the `.nupkg` is read in memory from the zip archive and is never extracted to disk, so the entry paths
 of decision D12 need no scope; they stay under the lexical rules (SBM3012).

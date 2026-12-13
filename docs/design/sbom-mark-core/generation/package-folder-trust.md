@@ -18,11 +18,10 @@ to any local folder.
 a folder path, used by this unit and by `PackagesFolderLocator` and `ConfinedFiles`. `Canonicalize(path)` gives the full
 path without a trailing separator with every existing segment resolved to its final target (`FileSystemInfo
 .ResolveLinkTarget`, followed through chains and through the parents of a target, at most 40 links, `null` when a
-link cannot be resolved) and, on Windows, a short name expanded to its long name (`GetLongPathName`); on
-`netstandard2.0` it is the full path with the long spelling only. `Same(a, b)` compares two canonical forms with
-`PathComparison`. `IsContained(path, boundary)` is true when the path is the boundary or below it as text and, on
-`net10.0` and `net11.0`, its resolved path is below the resolved boundary; on `netstandard2.0` no segment below the
-boundary may be a link (a reparse point). `HasLinkBelow` and `IsLink` are the link test of every target.
+link cannot be resolved) and, on Windows, a short name expanded to its long name (`GetLongPathNameW`, called through a
+`LibraryImport`, because no managed API of .NET 10 expands a short name). `Same(a, b)` compares two canonical forms with
+`PathComparison`. `IsContained(path, boundary)` is true when the path is the boundary or below it as text and its
+resolved path is below the resolved boundary.
 
 `PackageFolderTrust` is a `static class`; it is stateless and thread-safe. It exposes the comparison rule of paths
 (`PathComparison` and `PathComparer`: ordinal ignoring the letter case on Windows only, whose file systems are
@@ -50,9 +49,8 @@ case-insensitive, and ordinal elsewhere, so that the check can refuse a folder b
 
 A folder of the assets file is kept only when it is the same folder as a trusted one, and then the trusted spelling is
 used. The comparison is by physical identity (decision D46, `PathIdentity.Canonicalize`): the full path with every link
-resolved on `net10.0` and `net11.0` (a link, a junction, and an alias such as `/var` and `/private/var` is the same
-folder as its target) and the long spelling of a Windows short name; on `netstandard2.0`, which cannot resolve a link,
-the full path with the long spelling. The letter case is ignored except on Linux and macOS. A folder whose identity
+resolved (a link, a junction, and an alias such as `/var` and `/private/var` is the same folder as its target) and the
+long spelling of a Windows short name. The letter case is ignored except on Linux and macOS. A folder whose identity
 cannot be established is compared by its path text, which can refuse a folder but never trusts another one. A subfolder
 or a parent of a trusted folder is not trusted. Any other folder is skipped and reported once per run as the warning
 SBM3021, which names it; the packages that it would have held are then not found (SBM3003). A value that is not a usable

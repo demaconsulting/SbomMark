@@ -29,7 +29,4 @@ package SbomMarkCore_DecorationEngine {
 
     // Coded warnings and errors
     dependency DecorationEngine to SbomDiagnostic;
-
-    // Argument guards on netstandard2.0
-    dependency DecorationEngine to Polyfill;
 }

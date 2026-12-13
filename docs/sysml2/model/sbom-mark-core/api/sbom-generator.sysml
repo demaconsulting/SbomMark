@@ -31,7 +31,4 @@ package SbomMarkCore_SbomGenerator {
     // Wraps the generated model in a document, and reports coded diagnostics
     dependency SbomGenerator to SbomDocument;
     dependency SbomGenerator to SbomDiagnostic;
-
-    // Argument guards on netstandard2.0
-    dependency SbomGenerator to Polyfill;
 }

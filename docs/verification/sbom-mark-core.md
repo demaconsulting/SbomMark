@@ -55,8 +55,7 @@ and checks its target frameworks, its dependencies, its third-party notices, its
 
 - **Operating systems**: the system tests and the FileAssert package check run in the CI build job on Windows, Linux
   and macOS.
-- **Target frameworks**: the system tests run on .NET Framework 4.8.1 (`net481`, Windows only, which exercises the
-  `netstandard2.0` build of the library and of System.Text.Json), .NET 10 (`net10.0`) and .NET 11 (`net11.0`).
+- **Target frameworks**: the system tests run on .NET 10 (`net10.0`) and .NET 11 (`net11.0`).
 - **Validators**: `build.ps1 -Validators` runs in the Ubuntu build job after Python is set up. It installs the pinned
   validators into `.validators/` (gitignored), verifies the downloaded sbomqs archive and schema files against pinned
   SHA-256 values, writes its logs to `artifacts/validators/`, and FileAssert (tag `validators`) checks them.
@@ -88,10 +87,9 @@ and checks its target frameworks, its dependencies, its third-party notices, its
   identical inputs and matches its committed golden files on every operating system and target framework.
 - The dependency report and the third-party notices of the tool scenario match their golden files, and the options of
   the report list what they promise and no more.
-- The package holds `DemaConsulting.SbomMark.dll` under `lib/` for `netstandard2.0`, `net10.0` and `net11.0` and for
-  no other target framework, depends on YamlDotNet for every target framework and on System.Text.Json only for
-  `netstandard2.0` (no SBOM format library,
-  not on Polyfill), and holds
+- The package holds `DemaConsulting.SbomMark.dll` under `lib/` for `net10.0` and `net11.0` and for
+  no other target framework, depends on YamlDotNet and FileScope for every target framework (no SBOM format library,
+  not on Polyfill or System.Text.Json), and holds
   `THIRD-PARTY-NOTICES.md`, its readme and an SPDX SBOM under `_manifest/`.
 - Generation evaluates the BSI profile on the generated SBOM and reports each failed rule once, as a warning.
 - Checking an SBOM against the BSI profile reports an SPDX 2.3 document by format only (SBM7210), the NTIA profile
@@ -183,7 +181,7 @@ framework. This scenario is tested by `SbomMarkCore_Save_GoldenModel_MatchesComm
 
 **SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes**: Every corpus model and every foreign fixture is saved in
 both formats, and the bytes and the load and save diagnostics (code, severity and message) match the committed files
-in `Fixtures/Golden/Corpus` exactly; the test runs on Windows, Linux and macOS and on `net481`, `net10.0` and
+in `Fixtures/Golden/Corpus` exactly; the test runs on Windows, Linux and macOS and on `net10.0` and
 `net11.0`. This scenario is tested by `SbomMarkCore_Save_CorpusDocuments_MatchCommittedBytes`.
 
 **SbomMarkCore_Save_GeneratedPackageModel_IdentityFromArtifactAndPackage**: The generated full-package document is saved
@@ -219,7 +217,7 @@ protected signature of an exported type of the library comes from the library or
 tested by `SbomMarkCore_PublicApi_AllExportedTypes_ReferenceNoThirdPartyTypes`.
 
 **SbomMarkCore_SaveLoad_Stream_RoundTripsContent**: The full-package document is saved to a stream in each format and
-loaded back, and the format, the subject and the component purls come back; the test runs on `net481`, `net10.0` and
+loaded back, and the format, the subject and the component purls come back; the test runs on `net10.0` and
 `net11.0`. This scenario is tested by `SbomMarkCore_SaveLoad_Stream_RoundTripsContent`.
 
 **SbomMarkCore_SaveLoad_FilePath_RoundTripsContent**: The full-package document is saved to a temporary file as SPDX

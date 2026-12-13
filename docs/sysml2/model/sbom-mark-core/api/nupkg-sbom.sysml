@@ -27,7 +27,4 @@ package SbomMarkCore_NupkgSbom {
     // Embeds and checks documents, and reports coded diagnostics
     dependency NupkgSbom to SbomDocument;
     dependency NupkgSbom to SbomDiagnostic;
-
-    // Argument guards on netstandard2.0
-    dependency NupkgSbom to Polyfill;
 }

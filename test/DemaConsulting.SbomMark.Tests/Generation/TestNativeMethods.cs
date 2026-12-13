@@ -19,7 +19,6 @@
 // SOFTWARE.
 
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace DemaConsulting.SbomMark.Tests.Generation;
 
@@ -27,7 +26,7 @@ namespace DemaConsulting.SbomMark.Tests.Generation;
 ///     The one unmanaged call of the tests: the short (8.3) name of a Windows path, which the tests of the expansion of
 ///     short names need to build their input. It is called only on Windows.
 /// </summary>
-internal static class TestNativeMethods
+internal static partial class TestNativeMethods
 {
     /// <summary>
     ///     Gets the 8.3 short path of an existing path (Windows only).
@@ -41,9 +40,9 @@ internal static class TestNativeMethods
             return path;
         }
 
-        var buffer = new StringBuilder(520);
-        var length = GetShortPathName(path, buffer, buffer.Capacity);
-        return length == 0 || length > buffer.Capacity ? path : buffer.ToString();
+        var buffer = new char[520];
+        var length = GetShortPathName(path, buffer, buffer.Length);
+        return length == 0 || length > buffer.Length ? path : new string(buffer, 0, (int)length);
     }
 
     /// <summary>
@@ -53,7 +52,7 @@ internal static class TestNativeMethods
     /// <param name="shortPath">Receives the short path.</param>
     /// <param name="bufferLength">The capacity of the buffer.</param>
     /// <returns>The length, or 0 on failure.</returns>
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetShortPathNameW")]
+    [LibraryImport("kernel32.dll", EntryPoint = "GetShortPathNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern uint GetShortPathName(string longPath, StringBuilder shortPath, int bufferLength);
+    private static partial uint GetShortPathName(string longPath, [Out] char[] shortPath, int bufferLength);
 }

@@ -29,6 +29,8 @@ sections:
           against by the consumer, and netstandard2.0 loads in both the .NET Framework MSBuild of Visual Studio and
           the .NET SDK MSBuild. The tool, with the core library and its dependencies, is bundled and run out of
           process, so none of those assemblies is loaded into MSBuild.
+        children:
+          - SbomMark-OTS-Polyfill-Compile
         tests:
           - SbomMarkMsbuild_Package_Layout
           - SbomMarkMsbuild_Package_LayoutEntries_AreThoseOfTheFinalLayout

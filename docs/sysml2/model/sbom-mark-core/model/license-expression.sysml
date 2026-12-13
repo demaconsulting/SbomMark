@@ -17,7 +17,4 @@ package SbomMarkCore_LicenseExpression {
 
     // Identifiers are validated and canonicalized against the embedded list
     dependency LicenseExpression to SpdxLicenseList;
-
-    // Argument guards on netstandard2.0
-    dependency LicenseExpression to Polyfill;
 }

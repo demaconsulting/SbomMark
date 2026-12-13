@@ -36,8 +36,8 @@ reviews (design soundness; standards fidelity).
 - **D8** (**Approved (owner)**, details Revised): SBOM identity (CycloneDX `serialNumber`, SPDX namespace). UUIDv5 over
   the artifact type and the package identity including the version; the format is excluded; DEMA sets its own namespace
   base.
-- **D9** (**Approved (owner)**): Core target frameworks. `netstandard2.0;net10.0;net11.0`; MSBuild still runs out of
-  process.
+- **D9** (**Approved (owner)**, amended by D52): Core target frameworks. Originally `netstandard2.0;net10.0;net11.0`;
+  since D52 the core targets `net10.0;net11.0` only. MSBuild still runs the tool out of process.
 - **D10** (Revised): `Microsoft.Sbom.Targets` properties. The identity comes from the produced nuspec; both spellings
   of the properties (`SbomGeneration*` and the dead `SBOMPackage*`) are accepted, the dead names with a warning, and
   only cross-checked; the supplier properties are honored.
@@ -136,6 +136,8 @@ after final signing.
 - **D50** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12): An unresolved license of a build-only or
   development component is the information SBM3045, not the warning SBM3004, so the repository needs no
   `WarningsNotAsErrors` stopgap; the build scripts fail on a failed pack and stop stale MSBuild nodes first.
+- **D52** (**Approved (owner)**, 2026-12-13): The core library targets `net10.0;net11.0` only. `netstandard2.0` is
+  dropped from the core (reverses the core target of D9); the MSBuild task stays `netstandard2.0`.
 
 ## Decisions
 
@@ -330,6 +332,10 @@ after final signing.
   System.Runtime.CompilerServices.Unsafe, System.Threading.Tasks.Extensions, System.IO.Pipelines), all under the MIT
   license; protobuf-net, Humanizer.Core and JsonSchema.Net and its siblings are gone. The target frameworks and the
   out-of-process MSBuild rationale are unchanged.
+- **Amended by D52 (2026-12-13)**: The core library no longer targets `netstandard2.0`; it targets `net10.0;net11.0`
+  only. The `netstandard2.0` build, its Polyfill language support, its `System.Text.Json` package reference, its
+  lexical-only confinement and the `net481` test leg of the core are gone. The MSBuild task assembly stays
+  `netstandard2.0` and still runs the tool out of process.
 
 ### D10. `Microsoft.Sbom.Targets` migration properties
 
@@ -380,12 +386,13 @@ after final signing.
   D25).
 - **Amended (owner request, 2026-12-09), confined reads of untrusted paths**: the paths of package files that come from
   untrusted data (the package path and file names of the assets file, the nuspec, the license file, the notice file)
-  are read through FileScope (`DemaConsulting.FileScope`, MIT) on `net10.0` and `net11.0`, its only target frameworks.
+  are read through FileScope (`DemaConsulting.FileScope`, MIT) on every target of the core library (since D52 `net10.0`
+  and `net11.0`; FileScope targets nothing older).
   - *How*: a read-only `Scope` rooted at the trusted package cache folder (not at the package folder, whose path came
     from the untrusted assets file), in the `within` mode, so a symbolic link, a junction or a hard link that leads
     outside the cache is refused, and the decision is made on the opened file, so swapping the package folder for a
-    link after it was checked cannot move the boundary. The lexical `ConfinedPath` check stays as the pre-check on
-    every target, keeps each path inside its package folder, and is the whole protection on `netstandard2.0`.
+    link after it was checked cannot move the boundary. The lexical `ConfinedPath` check stays as the pre-check, and
+    keeps each path inside its package folder.
   - *MSBuild*: generation driven by MSBuild runs in the bundled `net10.0` or `net11.0` tool, out of process (D9), so
     FileScope applies there; the `netstandard2.0` task assembly only launches the tool.
   - *Refusals* are reported like a missing file, so the existing diagnostics apply (SBM3003, SBM3015, SBM3016) for
@@ -1529,16 +1536,15 @@ after final signing.
      nuspec, the `packages.config` file and a license or notice text (4 MiB each), `nuget.config` and
      `.nupkg.metadata`. A file above its limit is refused like malformed data (SBM3001, SBM3036, no nuspec, no text). An
      input or output failure on the assets file is SBM3001, never an exception.
-  2. **Physical identity.** One helper decides containment and equality of folders by their physical identity. On
-     `net10.0` and `net11.0` every segment is resolved to its final target (through chains and through the parents of a
-     target) and on Windows a short name is expanded to its long name; on `netstandard2.0`, which cannot resolve a link,
-     a path is its full path with the long name, and containment refuses any link (a reparse point) below the boundary.
+  2. **Physical identity.** One helper decides containment and equality of folders by their physical identity. Every
+     segment is resolved to its final target (through chains and through the parents of a
+     target) and on Windows a short name is expanded to its long name (amended by D52: the `netstandard2.0` build, which
+     could not resolve a link and refused any link below the boundary, no longer exists).
      The packages folder that a `packages.config` file finds must be inside the repository by identity (SBM3021
      otherwise), and the package folders of the assets file are the same folder as a trusted one when they have the same
      identity, so `/var` and `/private/var`, a junction and a short name no longer make a trusted folder look untrusted.
-  3. **Links on `netstandard2.0`.** Every link on the way to a file or in a listing is refused or skipped on that
-     target, file or folder, as the walk already did; the `net10.0` and `net11.0` targets keep the confinement of
-     FileScope.
+  3. **Links.** The confinement of FileScope refuses a link that leaves the cache folder (D52 removed the
+     `netstandard2.0` rule that refused every link).
   4. **Assets entries.** The id of a package library must be a package id, its version a package version, and its path,
      when it has one, exactly `id/version` (any case, the version normalized); anything else keeps the dependency in the
      graph without package metadata and is reported as SBM3003. The nuspec of the folder, when it names an id or a
@@ -1556,8 +1562,7 @@ after final signing.
 - **Consequences**: A trusted folder on a case-insensitive volume or behind a link is now found; a repository whose
   `packages` folder is a link to another place is refused where it was used before (SBM3021, with the remedy of naming
   the folder). A package whose nuspec does not match its folder is reported instead of silently attributed. Windows
-  short names are expanded only when the volume has them. A link inside a package folder is refused on `netstandard2.0`
-  even when it stays inside the folder.
+  short names are expanded only when the volume has them.
 
 ### D47. SbomMark embeds its own SBOMs (self-hosting), bundled projects are attributed, and the task can run in a task host
 
@@ -1847,6 +1852,45 @@ after final signing.
   feed. A consumer that matched `component:{name}@{version}` keys of an internal project sees the URL key. A pack that
   fails no longer leaves a package to inspect unless the property says so.
 
+### D52. The core library targets `net10.0;net11.0` only
+
+- **Status**: **Approved (owner)**, 2026-12-13. It reverses the core target of D9 and simplifies D12, D29 and D46.
+- **Context**: D9 gave the core `netstandard2.0` so that a .NET Framework or in-process MSBuild consumer could use the
+  library. Nothing uses it that way: the MSBuild task stays `netstandard2.0`, so that the .NET Framework MSBuild of
+  Visual Studio can load it, but it does not use the core library in process: it runs the `net10.0` or `net11.0` tool
+  out of process (D9, D47). There is no downstream consumer of a `netstandard2.0` core, and the target held back
+  language and runtime features (it needed Polyfill, a lexical-only confinement fallback, a second link rule and a
+  `net481` test leg).
+- **Decision**:
+  1. **Targets.** `DemaConsulting.SbomMark` targets `net10.0;net11.0`. The MSBuild task assembly stays
+     `netstandard2.0` (not changed); the tool stays `net10.0;net11.0`.
+  2. **One code path.** The `#if NET10_0_OR_GREATER` branches are removed: every read of untrusted package data goes
+     through FileScope (D12), and folder identity resolves links everywhere (D46). The `netstandard2.0` link-refusal
+     walk and its helpers are removed. The lexical `ConfinedPath` check stays as the pre-check on the untrusted relative
+     path, which FileScope does not replace (it normalizes the path and rejects rooted paths and control characters
+     before the scope sees them). The Windows `GetLongPathNameW` call stays, because no managed API of .NET 10 expands
+     an 8.3 short name; it is now a `LibraryImport`.
+  3. **Dependencies.** The core no longer references Polyfill (the framework has every language support type it needs)
+     or `System.Text.Json` as a package (it is part of the framework). The package dependency groups are `net10.0` and
+     `net11.0`, each with FileScope and YamlDotNet. Polyfill stays where `netstandard2.0` is still compiled, the MSBuild
+     task; the tool and the test projects no longer reference it.
+  4. **Tests.** The core test project drops its `net481` leg (it existed only to run the `netstandard2.0` build); the
+     tests that proved the `netstandard2.0` fallbacks are removed or run on the one path, and their requirement links
+     stay on the tests of that path. The OTS test project keeps its `net481` leg for Polyfill alone, because the task
+     assembly that uses Polyfill runs on .NET Framework in Visual Studio.
+  5. **Modern APIs.** The analyzer suggestions that needed `#if` before are adopted: source-generated regular
+     expressions (the regex source generator suggestion), span-based `Substring` and `Concat` (CA1845, CA1846),
+     `Regex.Count` (CA1875) and `LibraryImport` for the native call (the interop source generator suggestion).
+  6. **Documentation.** .NET 10 is needed on the build system to run the tool, but SbomMark builds SBOMs for
+     essentially anything: .NET Framework and native programs, firmware, installers and more. The README and the user
+     guide say so.
+- **Alternatives considered**: Keeping `netstandard2.0` for a possible .NET Framework API consumer (rejected: none
+  exists, and a consumer can still run the `sbommark` tool); loading the core in the task process (rejected, as in D9:
+  System.Text.Json 10 in Visual Studio's MSBuild is the conflict to avoid).
+- **Consequences**: The core package is smaller and has one behavior on every target. A .NET Framework or .NET 8 project
+  can no longer reference the core library as a package (it never had a consumer); it uses the tool or the MSBuild
+  extension. A stable SbomMark core package still waits for a stable FileScope release (NU5104).
+
 ## Review Disposition
 
 Every finding of the two independent design reviews was accepted or modified, with the reason given. No finding was
@@ -1879,7 +1923,7 @@ rejected. Each entry lists the finding, its disposition and where it was address
     used for revisions and no-op detection (D21). Fragments and queries are rejected.
 - **D9**: approval for .NET 10-only consumers, or multi-target; keep out of process.
   - Disposition: Superseded by the owner
-  - How: `netstandard2.0;net10.0;net11.0`, still out of process
+  - How: `netstandard2.0;net10.0;net11.0`, still out of process (the core target is `net10.0;net11.0` since D52)
 - **D10** (the reviewer disagreed): identity from the produced nuspec; diagnose conflicts.
   - Disposition: Accepted
   - How: D10

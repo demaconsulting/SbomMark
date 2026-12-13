@@ -16,7 +16,4 @@ package SbomMarkCore_LicensePolicy {
 
     // The policy file is read with the YamlDotNet node model
     dependency LicensePolicy to YamlDotNet;
-
-    // Argument guards on netstandard2.0
-    dependency LicensePolicy to Polyfill;
 }

@@ -3,8 +3,7 @@
   <PropertyGroup>
     <!-- Build Configuration -->
     <OutputType>Exe</OutputType>
-    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net481;net10.0;net11.0</TargetFrameworks>
-    <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -18,11 +17,13 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
+
+    <!-- The LibraryImport source generator of TestNativeMethods (GetShortPathNameW) emits unsafe code -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- Implicit Usings -->
   <ItemGroup>
-    <Using Include="Polyfills" />
     <Using Include="Xunit" />
   </ItemGroup>
 
@@ -51,11 +52,6 @@
        1.6 and SPDX 2.3 JSON schemas vendored under Fixtures/Schemas (test only, never shipped) -->
   <ItemGroup>
     <PackageReference Include="NJsonSchema" Version="11.6.2" />
-  </ItemGroup>
-
-  <!-- ZipArchive lives in System.IO.Compression, which .NET Framework does not reference by default -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net481'">
-    <Reference Include="System.IO.Compression" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->
