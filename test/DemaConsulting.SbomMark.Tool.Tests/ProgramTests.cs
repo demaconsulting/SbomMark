@@ -93,6 +93,45 @@ public class ProgramTests
     }
 
     /// <summary>
+    ///     Test that Run with the help flag after a command displays the help of that command and not the usage of the
+    ///     whole tool.
+    /// </summary>
+    /// <param name="command">The command.</param>
+    /// <param name="option">An option that only that command has.</param>
+    [Theory]
+    [InlineData("generate", "--nupkg")]
+    [InlineData("report", "--notices")]
+    [InlineData("check", "--fail-on")]
+    [InlineData("verify", "--sbom")]
+    [InlineData("extract", "--format")]
+    public void Program_Run_WithHelpFlagAfterCommand_DisplaysCommandHelp(string command, string option)
+    {
+        // Arrange: capture the output of a command followed by the help flag
+        var originalOut = Console.Out;
+        try
+        {
+            using var outWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            using var context = Context.Create([command, "--help"]);
+
+            // Act: execute the operation being tested
+            Program.Run(context);
+
+            // Assert: the options of the command are listed, and the usage of the tool (its option list) is not
+            var output = outWriter.ToString();
+            Assert.Contains($"{HelpCommand.ToolName} {command}", output);
+            Assert.Contains(option, output);
+            Assert.DoesNotContain("Options:\n  -v, --version", output.ReplaceLineEndings("\n"));
+            Assert.DoesNotContain("--msbuild-diagnostics      Print diagnostics", output);
+            Assert.Equal(0, context.ExitCode);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
     ///     Test that Run with validate flag runs validation.
     /// </summary>
     [Fact]

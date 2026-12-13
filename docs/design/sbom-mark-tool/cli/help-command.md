@@ -59,6 +59,14 @@ building the catalog.
 
 **Create**: Creates a help command that writes to the given writers; used by tests.
 
+**RenderTopic**: Renders the help card of a topic to text so that a caller can write it through its own output.
+
+- *Parameters*: `string topic` — the topic, such as a command name.
+- *Returns*: `string?` — the card text, or `null` when the topic is unknown.
+- *Preconditions*: None.
+- *Postconditions*: Nothing was written to the console; the silent flag and the log file of a `Context` apply
+  to the text that the caller writes.
+
 #### Error Handling
 
 `TryRun` does not throw for user input; the library writes errors to the error writer and sets the
@@ -79,4 +87,5 @@ parsing the options a second time just for help.
 #### Callers
 
 - **Program** — `Program.Main` calls `HelpCommand.Default.TryRun` before `Context.Create`, and
-  `Program.PrintHelp` ends the usage text with `HelpCommand.Default.Footer`.
+  `Program.PrintHelp` ends the usage text with `HelpCommand.Default.Footer` and prints the card of a command
+  through `HelpCommand.RenderTopic` for `sbommark <command> --help`.
