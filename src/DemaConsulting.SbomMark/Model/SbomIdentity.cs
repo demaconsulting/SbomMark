@@ -236,42 +236,86 @@ internal sealed record SbomIdentity(string? SerialNumber, int CycloneDxVersion, 
 
         if (target.Family == FormatFamily.CycloneDx)
         {
-            if (sameFamily)
-            {
-                // The serial number stays; a revision increments the version (an absent version means 1)
-                var current = source.CycloneDxVersion ?? 1;
-                return new SbomIdentity(source.SerialNumber, revised ? current + 1 : current, string.Empty, revised);
-            }
-
-            var basis = source.SpdxNamespace ?? seed;
-            var plain = source.SpdxNamespace != null ? "sbommark-source/1\n" + source.SpdxNamespace : seed;
-            var seedText = modified ? RevisionName(basis, currentDigest) : plain;
-            return new SbomIdentity("urn:uuid:" + Uuid5.Create(Namespace, seedText), 1, string.Empty);
+            return CycloneDxIdentityFor(source, sameFamily, revised, modified, seed, currentDigest);
         }
 
         if (sameFamily && source.SpdxNamespace is { Length: > 0 } sourceNamespace)
         {
-            if (!revised)
-            {
-                return new SbomIdentity(null, 1, sourceNamespace);
-            }
-
-            var revisionUuid = Uuid5.Create(Namespace, RevisionName(sourceNamespace, currentDigest));
-            return new SbomIdentity(null, 1, SpdxNamespaceFor(model.NamespaceBase, name, version, revisionUuid), true);
+            return SameFamilySpdxIdentityFor(model, sourceNamespace, name, version, revised, currentDigest);
         }
 
         // A CycloneDX source keeps its serial UUID in the derived namespace; a modified one gets a new UUID.
-        // A serial that is not a well-formed urn:uuid is treated as absent, so the deterministic fallback applies.
-        const string urnPrefix = "urn:uuid:";
-        var serialUuid = source.SerialNumber != null &&
-                         source.SerialNumber.StartsWith(urnPrefix, StringComparison.OrdinalIgnoreCase) &&
-                         Guid.TryParseExact(source.SerialNumber.Substring(urnPrefix.Length), "D", out _)
-            ? source.SerialNumber.Substring(urnPrefix.Length).ToLowerInvariant()
-            : null;
+        var serialUuid = SerialUuidOf(source.SerialNumber);
         var uuid = modified
             ? Uuid5.Create(Namespace, RevisionName(serialUuid ?? seed, currentDigest))
             : serialUuid ?? Uuid5.Create(Namespace, seed);
         return new SbomIdentity(null, 1, SpdxNamespaceFor(model.NamespaceBase, name, version, uuid), revised);
+    }
+
+    /// <summary>
+    ///     Derives the identity of a loaded model that is saved as CycloneDX.
+    /// </summary>
+    /// <param name="source">The identity read from the source document.</param>
+    /// <param name="sameFamily">True when the source is CycloneDX too.</param>
+    /// <param name="revised">True when the save is a revision of a same-family source.</param>
+    /// <param name="modified">True when the model changed since it was loaded.</param>
+    /// <param name="seed">The fallback seed for sources without the identifier that the rule needs.</param>
+    /// <param name="currentDigest">The revision digest of the model now.</param>
+    /// <returns>The identity.</returns>
+    private static SbomIdentity CycloneDxIdentityFor(
+        SourceIdentity source, bool sameFamily, bool revised, bool modified, string seed, string currentDigest)
+    {
+        if (sameFamily)
+        {
+            // The serial number stays; a revision increments the version (an absent version means 1)
+            var current = source.CycloneDxVersion ?? 1;
+            return new SbomIdentity(source.SerialNumber, revised ? current + 1 : current, string.Empty, revised);
+        }
+
+        var basis = source.SpdxNamespace ?? seed;
+        var plain = source.SpdxNamespace != null ? "sbommark-source/1\n" + source.SpdxNamespace : seed;
+        var seedText = modified ? RevisionName(basis, currentDigest) : plain;
+        return new SbomIdentity("urn:uuid:" + Uuid5.Create(Namespace, seedText), 1, string.Empty);
+    }
+
+    /// <summary>
+    ///     Derives the identity of a loaded SPDX model that is saved as SPDX and has a source namespace.
+    /// </summary>
+    /// <param name="model">The loaded, canonical model.</param>
+    /// <param name="sourceNamespace">The namespace of the source document.</param>
+    /// <param name="name">The subject name.</param>
+    /// <param name="version">The subject version, or null.</param>
+    /// <param name="revised">True when the save is a revision of the source.</param>
+    /// <param name="currentDigest">The revision digest of the model now.</param>
+    /// <returns>The identity.</returns>
+    private static SbomIdentity SameFamilySpdxIdentityFor(
+        SbomModel model, string sourceNamespace, string name, string? version, bool revised, string currentDigest)
+    {
+        if (!revised)
+        {
+            return new SbomIdentity(null, 1, sourceNamespace);
+        }
+
+        var revisionUuid = Uuid5.Create(Namespace, RevisionName(sourceNamespace, currentDigest));
+        return new SbomIdentity(null, 1, SpdxNamespaceFor(model.NamespaceBase, name, version, revisionUuid), true);
+    }
+
+    /// <summary>
+    ///     Gets the UUID of a CycloneDX serial number.
+    /// </summary>
+    /// <param name="serialNumber">The serial number, or null.</param>
+    /// <returns>The lowercase UUID, or null when the serial number is absent or not a well-formed <c>urn:uuid:</c>.</returns>
+    /// <remarks>
+    ///     A serial that is not a well-formed urn:uuid is treated as absent, so the deterministic fallback applies.
+    /// </remarks>
+    private static string? SerialUuidOf(string? serialNumber)
+    {
+        const string urnPrefix = "urn:uuid:";
+        return serialNumber != null &&
+               serialNumber.StartsWith(urnPrefix, StringComparison.OrdinalIgnoreCase) &&
+               Guid.TryParseExact(serialNumber.Substring(urnPrefix.Length), "D", out _)
+            ? serialNumber.Substring(urnPrefix.Length).ToLowerInvariant()
+            : null;
     }
 
     /// <summary>

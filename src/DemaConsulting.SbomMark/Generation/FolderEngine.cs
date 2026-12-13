@@ -144,14 +144,7 @@ internal sealed class FolderEngine
         }
 
         _subject = CreateSubject(name!, version!, kind);
-        if (_options.InstallerEvidence == SbomInstallerEvidence.FallbackFolder)
-        {
-            _diagnostics.Add("SBM3022", name!);
-        }
-        else if (_options.InstallerEvidence == SbomInstallerEvidence.PayloadFolder)
-        {
-            _diagnostics.Add("SBM3023", name!);
-        }
+        ReportInstallerEvidence(name!);
         _model.Components[_subject.Key] = _subject;
         _model.DescribedKeys.Add(_subject.Key);
         _ownNames.Add(name!);
@@ -179,26 +172,10 @@ internal sealed class FolderEngine
         }
 
         ThrowIfErrors();
-
-        // A single-file bundle keeps its deps file inside the executable, where nothing reads it (decision D45)
-        if (_bundles.Count > 0 && _options.Assets.Count == 0)
-        {
-            foreach (var bundle in _bundles)
-            {
-                _diagnostics.Add("SBM3043", null, 1, bundle);
-            }
-        }
-
-        // A folder without a deps file (a single-file bundle, the output of a native project) has only the restore graph
-        // to say what it ships, and its payload files cannot show it: a package that the project references directly and
-        // does not mark as a development dependency ships, like an entry of a packages.config (decisions D35 and D45)
+        ReportBundles();
         if (!read)
         {
-            foreach (var node in _nodes.Values.Where(n => !n.IsProject && n.Direct && n.Detectors.Contains(GenerationProperties.ProjectAssetsDetector)))
-            {
-                node.DevelopmentDependency = node.Metadata?.Nuspec?.DevelopmentDependency == true;
-                node.ShipsByDeclaration = !node.DevelopmentDependency;
-            }
+            MarkRestoreGraphDependencies();
         }
 
         var payload = new PayloadContent();
@@ -207,15 +184,7 @@ internal sealed class FolderEngine
         // The packages that the deps files list as the direct dependencies of the application ship with it, so they
         // are the declared dependencies of the folder for the restore graph
         _stage.Classify(payload, _declaredIds);
-
-        // The dependencies are complete when a source of them was read (the deps files, the restore graph of an assets
-        // file, or the packages that a list names), a list that was named was read whole, and every package could be
-        // read; a package that the options leave out of the output still counts
-        var listRan = state.Ran.Contains(GenerationProperties.PackagesConfigDetector);
-        var listRead = state.ListEvidenceComplete == true;
-        var graphRead = state.FirstAssets != null;
-        var unknown = _nodes.Values.Any(n => n.Role != ProjectRole.Unlisted && n.DependencyCompleteness == Completeness.Unknown);
-        _subject.DependencyCompleteness = (read || listRead || graphRead) && (!listRan || listRead) && !unknown ? Completeness.Complete : Completeness.Unknown;
+        _subject.DependencyCompleteness = DependencyCompletenessOf(read, state);
         _stage.Build(_subject, [], _owners, false);
         AddProjectHashes();
         _stage.RunPostClassificationDetectors(detectors.OfType<IPostClassificationDetector>(), state);
@@ -229,6 +198,70 @@ internal sealed class FolderEngine
         _model.Timestamp = timestamp;
         _stage.ReportUnresolvedVersions();
         _access.Report(_diagnostics);
+    }
+
+    /// <summary>
+    ///     Reports the installer evidence of the folder when it is not the installed bytes of an MSI.
+    /// </summary>
+    /// <param name="name">The subject name.</param>
+    private void ReportInstallerEvidence(string name)
+    {
+        if (_options.InstallerEvidence == SbomInstallerEvidence.FallbackFolder)
+        {
+            _diagnostics.Add("SBM3022", name);
+        }
+        else if (_options.InstallerEvidence == SbomInstallerEvidence.PayloadFolder)
+        {
+            _diagnostics.Add("SBM3023", name);
+        }
+    }
+
+    /// <summary>
+    ///     Reports the single-file bundles that were found when no assets file stands in for their deps files.
+    /// </summary>
+    private void ReportBundles()
+    {
+        // A single-file bundle keeps its deps file inside the executable, where nothing reads it (decision D45)
+        if (_bundles.Count > 0 && _options.Assets.Count == 0)
+        {
+            foreach (var bundle in _bundles)
+            {
+                _diagnostics.Add("SBM3043", null, 1, bundle);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Marks the packages that the restore graph references directly as shipping, for a folder without a deps file.
+    /// </summary>
+    private void MarkRestoreGraphDependencies()
+    {
+        // A folder without a deps file (a single-file bundle, the output of a native project) has only the restore graph
+        // to say what it ships, and its payload files cannot show it: a package that the project references directly and
+        // does not mark as a development dependency ships, like an entry of a packages.config (decisions D35 and D45)
+        foreach (var node in _nodes.Values.Where(n => !n.IsProject && n.Direct && n.Detectors.Contains(GenerationProperties.ProjectAssetsDetector)))
+        {
+            node.DevelopmentDependency = node.Metadata?.Nuspec?.DevelopmentDependency == true;
+            node.ShipsByDeclaration = !node.DevelopmentDependency;
+        }
+    }
+
+    /// <summary>
+    ///     Decides whether the dependencies of the folder are complete.
+    /// </summary>
+    /// <param name="read">True when at least one deps file was read.</param>
+    /// <param name="state">The detection state.</param>
+    /// <returns>Complete when the evidence of the dependencies is complete; otherwise unknown.</returns>
+    private Completeness DependencyCompletenessOf(bool read, DetectionState state)
+    {
+        // The dependencies are complete when a source of them was read (the deps files, the restore graph of an assets
+        // file, or the packages that a list names), a list that was named was read whole, and every package could be
+        // read; a package that the options leave out of the output still counts
+        var listRan = state.Ran.Contains(GenerationProperties.PackagesConfigDetector);
+        var listRead = state.ListEvidenceComplete == true;
+        var graphRead = state.FirstAssets != null;
+        var unknown = _nodes.Values.Any(n => n.Role != ProjectRole.Unlisted && n.DependencyCompleteness == Completeness.Unknown);
+        return (read || listRead || graphRead) && (!listRan || listRead) && !unknown ? Completeness.Complete : Completeness.Unknown;
     }
 
     /// <summary>
@@ -470,6 +503,27 @@ internal sealed class FolderEngine
 
         // The entry of the application itself is the subject, not a component
         var application = deps.Entries.FirstOrDefault(e => IsProject(e) && IsApplication(e, deps));
+        var components = AddDepsComponents(deps, application, prefix);
+        AddDepsEdges(deps, application, components);
+
+        // The direct dependencies are those of the application, or the libraries that nothing else depends on
+        var directNames = application != null
+            ? application.Dependencies
+            : deps.Entries.Select(e => e.Library.Name)
+                .Except(deps.Entries.SelectMany(e => e.Dependencies), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        AddDirectDependencies(application != null, directNames, components);
+    }
+
+    /// <summary>
+    ///     Creates the components of the entries of one <c>*.deps.json</c> file and records which of them owns each file.
+    /// </summary>
+    /// <param name="deps">The parsed file.</param>
+    /// <param name="application">The entry of the application itself, or null.</param>
+    /// <param name="prefix">The folder-relative folder of the file, with a trailing slash, or empty.</param>
+    /// <returns>The components, keyed by library name.</returns>
+    private Dictionary<string, Component> AddDepsComponents(DepsFile deps, DepsEntry? application, string prefix)
+    {
         var components = new Dictionary<string, Component>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in deps.Entries.Where(e => e != application && IsComponent(e)))
         {
@@ -486,6 +540,17 @@ internal sealed class FolderEngine
             }
         }
 
+        return components;
+    }
+
+    /// <summary>
+    ///     Records the runtime dependencies between the components of one <c>*.deps.json</c> file.
+    /// </summary>
+    /// <param name="deps">The parsed file.</param>
+    /// <param name="application">The entry of the application itself, or null.</param>
+    /// <param name="components">The components, keyed by library name.</param>
+    private void AddDepsEdges(DepsFile deps, DepsEntry? application, Dictionary<string, Component> components)
+    {
         foreach (var entry in deps.Entries.Where(e => components.ContainsKey(e.Library.Name) && e != application))
         {
             var from = components[entry.Library.Name];
@@ -494,17 +559,20 @@ internal sealed class FolderEngine
                 _stage.AddEdge(from.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, components[dependency].Key);
             }
         }
+    }
 
-        // The direct dependencies are those of the application, or the libraries that nothing else depends on
-        var directNames = application != null
-            ? application.Dependencies
-            : deps.Entries.Select(e => e.Library.Name)
-                .Except(deps.Entries.SelectMany(e => e.Dependencies), StringComparer.OrdinalIgnoreCase)
-                .ToList();
+    /// <summary>
+    ///     Records the direct dependencies of the subject: the first-party projects it contains and the packages it depends on.
+    /// </summary>
+    /// <param name="hasApplication">True when the deps file has an entry for the application itself.</param>
+    /// <param name="directNames">The library names of the direct dependencies.</param>
+    /// <param name="components">The components, keyed by library name.</param>
+    private void AddDirectDependencies(bool hasApplication, IEnumerable<string> directNames, Dictionary<string, Component> components)
+    {
         foreach (var component in directNames.Where(components.ContainsKey).Select(n => components[n]))
         {
             var firstParty = component.Properties.ContainsKey(GenerationProperties.Provenance);
-            if (application != null && !firstParty)
+            if (hasApplication && !firstParty)
             {
                 _declaredIds.Add(component.Name);
             }

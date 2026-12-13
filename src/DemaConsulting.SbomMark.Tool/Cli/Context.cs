@@ -224,33 +224,45 @@ internal sealed class Context : IDisposable
             }
             else if (argument.StartsWith('@'))
             {
-                var path = argument[1..];
-                if (path.Length == 0)
-                {
-                    throw new ArgumentException("@ requires a response file name");
-                }
-
-                if (depth >= MaxResponseFileDepth)
-                {
-                    throw new ArgumentException($"Response file '{path}' is nested more than {MaxResponseFileDepth} levels deep");
-                }
-
-                var fullPath = Path.GetFullPath(path, baseDirectory ?? Directory.GetCurrentDirectory());
-                if (!File.Exists(fullPath))
-                {
-                    throw new ArgumentException($"Response file '{path}' was not found");
-                }
-
-                var lines = File.ReadAllLines(fullPath)
-                    .Select(line => line.Trim())
-                    .Where(line => line.Length > 0 && !line.StartsWith('#'));
-                ExpandInto(lines, Path.GetDirectoryName(fullPath), depth + 1, result);
+                ExpandResponseFile(argument[1..], baseDirectory, depth, result);
             }
             else
             {
                 result.Add(argument);
             }
         }
+    }
+
+    /// <summary>
+    ///     Appends the arguments of one response file to a list, expanding the response files among them.
+    /// </summary>
+    /// <param name="path">The path of the response file, without the leading <c>@</c>.</param>
+    /// <param name="baseDirectory">The folder that a relative path is relative to, or null for the current folder.</param>
+    /// <param name="depth">The nesting level of the argument that names the file, 0 for the command line.</param>
+    /// <param name="result">The list that receives the arguments.</param>
+    /// <exception cref="ArgumentException">Thrown when the file name is empty, the file is missing, or it nests too deeply.</exception>
+    private static void ExpandResponseFile(string path, string? baseDirectory, int depth, List<string> result)
+    {
+        if (path.Length == 0)
+        {
+            throw new ArgumentException("@ requires a response file name");
+        }
+
+        if (depth >= MaxResponseFileDepth)
+        {
+            throw new ArgumentException($"Response file '{path}' is nested more than {MaxResponseFileDepth} levels deep");
+        }
+
+        var fullPath = Path.GetFullPath(path, baseDirectory ?? Directory.GetCurrentDirectory());
+        if (!File.Exists(fullPath))
+        {
+            throw new ArgumentException($"Response file '{path}' was not found");
+        }
+
+        var lines = File.ReadAllLines(fullPath)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !line.StartsWith('#'));
+        ExpandInto(lines, Path.GetDirectoryName(fullPath), depth + 1, result);
     }
 
     /// <summary>
