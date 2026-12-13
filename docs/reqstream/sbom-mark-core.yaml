@@ -613,6 +613,24 @@ sections:
           - SbomMarkCore_Generate_ThirdPartyWithoutConcluded_WarnsSbm7207Once
           - SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown
 
+      - id: SbomMarkCore-System-ConformanceDeliveryScope
+        title: >-
+          The library shall evaluate the component-level conformance rules of every profile for the components that
+          ship only, by default, at generation and in a check of a CycloneDX or SPDX document alike, report the number
+          of skipped components in one information, keep them in the SBOM, and evaluate every listed component when the
+          caller opts in.
+        tags: [system]
+        justification: |
+          The minimum-elements profiles describe the delivered software, so build tools that an SBOM lists (CycloneDX
+          `scope: excluded`, SPDX `BUILD_TOOL_OF` and the development relationship types) must not give conformance
+          warnings; a strict reading of BSI TR-03183-2 5.2.2 needs the opt-in (decision D54, see the Design Decisions
+          document).
+        children:
+          - SbomMarkCore-Conformance-DeliveryScope
+          - SbomMarkCore-SbomDocument-CheckIncludeExcluded
+        tests:
+          - SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault
+
       - id: SbomMarkCore-System-CheckProfiles
         title: >-
           The library shall check an SBOM against the named profiles `ntia-2021`, `cisa-2025` and `bsi-tr-03183-2`,

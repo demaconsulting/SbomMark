@@ -62,6 +62,19 @@ sections:
                 tests:
                   - SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown
 
+              - id: SbomMarkCore-SbomGenerator-ConformanceIncludeExcluded
+                title: >-
+                  The SbomGenerator class shall evaluate the component rules of the conformance profiles for the
+                  components that ship only, report the skipped components in one SBM7307 information with the
+                  diagnostics of the run, and evaluate every listed component when
+                  `SbomGenerationOptions.ConformanceIncludeExcluded` is true, while the skipped components stay in the
+                  SBOM.
+                justification: |
+                  Build tools that the SBOM lists must not give conformance warnings in the build that produces it, and
+                  a strict audit needs an opt-in (decision D54, see the Design Decisions document).
+                tests:
+                  - SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault
+
               - id: SbomMarkCore-SbomGenerator-Detectors
                 title: >-
                   The SbomGenerator class shall take the detector selection and the detector plugins of the options

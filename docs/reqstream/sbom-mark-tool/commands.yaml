@@ -205,6 +205,21 @@ sections:
             tests:
               - CommandsSubsystem_Report_Options_GroupAndDependenciesChangeReport
 
+          - id: SbomMarkTool-Commands-ConformanceScope
+            title: >-
+              The Commands subsystem shall leave the components that do not ship out of the conformance rules of the
+              generate and check commands by default, say so with one SBM7307 information, and evaluate them when
+              `--conformance-include-excluded` (generate) or `--include-excluded` (check) is given.
+            justification: |
+              The command line must give the same decision as the MSBuild extension and the library for the same SBOM,
+              and a strict audit needs a switch (decision D54, see the Design Decisions document).
+            children:
+              - SbomMarkTool-CheckCommand-IncludeExcluded
+              - SbomMarkTool-CheckCommand-SkippedInfo
+              - SbomMarkTool-GenerateCommand-ConformanceIncludeExcluded
+            tests:
+              - CommandsSubsystem_Generate_ConformanceIncludeExcluded_EvaluatesBuildOnlyPackage
+
           - id: SbomMarkTool-Commands-Diagnostics
             title: >-
               The Commands subsystem shall report every diagnostic of an SBOM operation with its code and severity.

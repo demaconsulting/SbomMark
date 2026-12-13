@@ -75,7 +75,7 @@ namespace DemaConsulting.SbomMark;
 ///         <item><description>7xxx, conformance findings of <see cref="SbomDocument.Check"/> and of the profiles in
 ///         <see cref="SbomGenerationOptions.ConformanceProfiles"/>: SBM70xx NTIA 2021, SBM71xx CISA 2025 draft,
 ///         SBM72xx BSI TR-03183-2, SBM73xx license policy. SBM7305 (invalid license policy file) and SBM7306
-///         (unknown profile name) are thrown. Each message names the number of affected components and examples; the
+///         (unknown profile name) are thrown; SBM7307 is information. Each message names the number of affected components and examples; the
 ///         BSI findings carry the clause in <see cref="Clause"/>.</description></item>
 ///         <item><description>9xxx: SBM9001, an internal error, thrown.</description></item>
 ///     </list>
@@ -496,6 +496,10 @@ public sealed class SbomDiagnostic
     ///         </description></item>
     ///         <item><description><c>SBM7306</c> (error, thrown): the conformance profile name is not known (the message
     ///         lists the known names).</description></item>
+    ///         <item><description><c>SBM7307</c> (info): the component rules did not evaluate components that
+    ///         do not ship (build and development dependencies, CycloneDX <c>scope: excluded</c>); the message gives the
+    ///         count and up to five names. Set <see cref="SbomCheckOptions.IncludeExcluded"/> or
+    ///         <see cref="SbomGenerationOptions.ConformanceIncludeExcluded"/> to evaluate them.</description></item>
     ///     </list>
     ///     <para>
     ///         9xxx:

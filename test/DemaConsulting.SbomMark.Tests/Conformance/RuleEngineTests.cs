@@ -21,6 +21,7 @@
 
 using DemaConsulting.SbomMark.Conformance;
 using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
 
 namespace DemaConsulting.SbomMark.Tests.Conformance;
 
@@ -105,6 +106,181 @@ public class RuleEngineTests
         Assert.Contains("bsi-tr-03183-2", diagnostic.Message, StringComparison.Ordinal);
         Assert.Equal("SBM7306", Assert.Single(empty.Diagnostics).Code);
         Assert.Empty(none);
+    }
+
+    /// <summary>
+    ///     Adds a build-only component that fails one rule of each profile (no supplier, no license, no creator).
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="id">The package id.</param>
+    /// <param name="scope">The scope of the depends-on relationship from the subject.</param>
+    /// <returns>The component.</returns>
+    private static Component AddDefectiveScoped(SbomModel model, string id, DependencyScope scope) =>
+        ConformanceFixtures.AddScoped(model, id, c =>
+        {
+            c.Supplier = null;
+            c.Manufacturer = null;
+            c.DeclaredLicense = LicenseValue.NoAssertion;
+            c.ConcludedLicense = LicenseValue.NoAssertion;
+            c.ConcludedProvenance = null;
+        }, scope);
+
+    /// <summary>
+    ///     Proves that the component rules of every profile skip a component that does not ship and report one
+    ///     information for it, and that the strict option evaluates it.
+    /// </summary>
+    /// <param name="profile">The profile name.</param>
+    /// <param name="code">The code of one rule of the profile that the component fails.</param>
+    [Theory]
+    [InlineData(ConformanceFixtures.Ntia, "SBM7001")]
+    [InlineData(ConformanceFixtures.Cisa, "SBM7102")]
+    [InlineData(ConformanceFixtures.Bsi, "SBM7203")]
+    public void RuleEngine_Evaluate_BuildOnlyComponent_SkippedByComponentRulesOfEveryProfile(string profile, string code)
+    {
+        // Arrange: a build-only analyzer that fails a rule of each profile
+        var model = ConformanceFixtures.ConformantModel();
+        AddDefectiveScoped(model, "Analyzer.One", DependencyScope.Build);
+
+        // Act
+        var skipped = RuleEngine.Evaluate(model, [profile], int.MaxValue);
+        var strict = RuleEngine.Evaluate(model, [profile], int.MaxValue, includeExcluded: true);
+
+        // Assert: skipped by default, with the information; evaluated with the strict option, without it
+        Assert.Equal(["SBM7307"], skipped.Select(f => f.Code));
+        Assert.Contains(strict, f => f.Code == code && f.Message.Contains("Analyzer.One", StringComparison.Ordinal));
+        Assert.DoesNotContain(strict, f => f.Code == "SBM7307");
+    }
+
+    /// <summary>
+    ///     Proves that the strict option reports no SBM7307 and evaluates every listed component.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_Evaluate_IncludeExcluded_EvaluatesBuildOnlyComponent()
+    {
+        // Arrange: two build-only components with defects
+        var model = ConformanceFixtures.ConformantModel();
+        AddDefectiveScoped(model, "Analyzer.One", DependencyScope.Build);
+        AddDefectiveScoped(model, "Analyzer.Two", DependencyScope.Development);
+
+        // Act
+        var findings = RuleEngine.Evaluate(model, RuleEngine.ProfileNames, int.MaxValue, includeExcluded: true);
+
+        // Assert: both are named by the rules, and nothing was skipped
+        Assert.DoesNotContain(findings, f => f.Code == "SBM7307");
+        var supplier = Assert.Single(findings, f => f.Code == "SBM7001");
+        Assert.Contains("2 affected (Analyzer.One, Analyzer.Two)", supplier.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the information gives the count and at most five names, in order, and is not a warning.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_Evaluate_Skipped_OneInfoWithCountAndNames()
+    {
+        // Arrange: seven build-only components and a document that otherwise conforms
+        var model = ConformanceFixtures.ConformantModel();
+        for (var i = 1; i <= 7; i++)
+        {
+            AddDefectiveScoped(model, $"Analyzer.{i:D2}", i % 2 == 0 ? DependencyScope.Development : DependencyScope.Build);
+        }
+
+        // Act: a check lists every name of a rule, but the information names five
+        var findings = RuleEngine.Evaluate(model, RuleEngine.ProfileNames, int.MaxValue);
+
+        // Assert: nothing but one information
+        var information = Assert.Single(findings);
+        Assert.Equal("SBM7307", information.Code);
+        Assert.Equal(SbomSeverity.Info, information.Severity);
+        Assert.Contains("7 skipped (Analyzer.01, Analyzer.02, Analyzer.03, Analyzer.04, Analyzer.05, and 2 more)", information.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a model in which every component ships gives no information.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_Evaluate_NothingSkipped_NoInfo()
+    {
+        // Arrange: the conformant model, whose dependency is a runtime dependency
+        var model = ConformanceFixtures.ConformantModel();
+
+        // Act
+        var findings = RuleEngine.Evaluate(model, RuleEngine.ProfileNames, int.MaxValue);
+
+        // Assert
+        Assert.Empty(findings);
+    }
+
+    /// <summary>
+    ///     Proves that the rules about the document as a whole are not affected by the scope of delivery.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_Evaluate_DocumentRules_UnaffectedByScope()
+    {
+        // Arrange: a document without timestamp, and a build-only component
+        var model = ConformanceFixtures.ConformantModel();
+        model.Timestamp = null;
+        AddDefectiveScoped(model, "Analyzer.One", DependencyScope.Build);
+
+        // Act
+        var skipped = RuleEngine.Evaluate(model, [ConformanceFixtures.Ntia, ConformanceFixtures.Bsi], int.MaxValue);
+        var strict = RuleEngine.Evaluate(model, [ConformanceFixtures.Ntia, ConformanceFixtures.Bsi], int.MaxValue, includeExcluded: true);
+
+        // Assert: the timestamp rules report in both modes
+        Assert.Equal(["SBM7007", "SBM7202", "SBM7307"], skipped.Select(f => f.Code));
+        Assert.Equal(["SBM7001", "SBM7007", "SBM7202", "SBM7203", "SBM7207", "SBM7214"], strict.Select(f => f.Code));
+    }
+
+    /// <summary>
+    ///     Proves that a component that anything contains, that a runtime relationship also reaches, or that nothing
+    ///     reaches ships, and that the subject is never skipped.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_Evaluate_ContainedMixedScopeOrUnreachedComponent_NotSkipped()
+    {
+        // Arrange: a component with a build edge that the subject also contains, one with a build and a runtime edge
+        // from different sources, one that nothing reaches, and a subject with a build edge to it
+        var model = ConformanceFixtures.ConformantModel();
+        var good = model.Components.Values.Single(c => c.Name == "Good.Dependency");
+        var contained = AddDefectiveScoped(model, "Contained.One", DependencyScope.Build);
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, contained.Key));
+        var mixed = AddDefectiveScoped(model, "Mixed.One", DependencyScope.Build);
+        CorpusModels.Depend(model, good.Key, mixed.Key, DependencyScope.Runtime);
+        ConformanceFixtures.AddDefective(model, c => c.Supplier = null, linked: false);
+        model.Subject.Supplier = null;
+        var tool = ConformanceFixtures.AddDependency(model, "Tool.One", _ => { }, linked: false, hash: true);
+        CorpusModels.Depend(model, tool.Key, model.Subject.Key, DependencyScope.Build);
+
+        // Act
+        var findings = RuleEngine.Evaluate(model, [ConformanceFixtures.Ntia], int.MaxValue);
+
+        // Assert: all four are evaluated, and nothing is skipped
+        Assert.DoesNotContain(findings, f => f.Code == "SBM7307");
+        var supplier = Assert.Single(findings, f => f.Code == "SBM7001");
+        Assert.Contains("Contained.One", supplier.Message, StringComparison.Ordinal);
+        Assert.Contains("Mixed.One", supplier.Message, StringComparison.Ordinal);
+        Assert.Contains(ConformanceFixtures.DefectName, supplier.Message, StringComparison.Ordinal);
+        Assert.Contains("4 affected", supplier.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an SPDX document that BSI evaluates only for its format has nothing skipped and no information,
+    ///     while the NTIA profile of the same document skips the build tool.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_Evaluate_SpdxBsi_FormatRuleOnly_NoInfo()
+    {
+        // Arrange: a document with a build-only component saved as SPDX and loaded
+        var model = ConformanceFixtures.ConformantModel();
+        AddDefectiveScoped(model, "Analyzer.One", DependencyScope.Build);
+        var loaded = TestSupport.Load(TestSupport.Save(TestSupport.Document(model), SbomFormat.Spdx).Bytes);
+
+        // Act
+        var bsi = loaded.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Bsi] });
+        var ntia = loaded.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia] });
+
+        // Assert: only the format finding for BSI; the information for NTIA
+        Assert.Equal(["SBM7210"], bsi.Select(f => f.Code));
+        Assert.Equal(["SBM7307"], ntia.Select(f => f.Code));
     }
 
     /// <summary>

@@ -53,7 +53,9 @@ The command is stateless: a static class with no fields. Its input is the `Conte
 - `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
-  command prints);
+  command prints), and the flag `--conformance-include-excluded` (`SbomGenerationOptions.ConformanceIncludeExcluded`,
+  decision D54: by default the conformance rules skip the components that do not ship and one SBM7307 information says
+  how many);
 - `--decoration <file>`, `--variable-file <json>` and `--variable <name>=<value>` (all repeatable; decisions D37 and
   D43). The variables are those of the `--variable-file` files in order (`SbomDecoration.LoadVariables`, a later file
   wins), over which every `--variable` wins; each `--decoration` file is loaded with

@@ -474,6 +474,22 @@ sections:
           - SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile
           - SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails
 
+      - id: SbomMarkMsbuild-System-ConformanceIncludeExcluded
+        title: >-
+          SbomMarkMsbuild shall not report conformance findings for the build-only packages of the project (the
+          components that do not ship) by default, shall say so with one information, shall keep them in the SBOMs, and
+          shall report them when the SbomMarkConformanceIncludeExcluded property is true.
+        tags: [system]
+        justification: |
+          Analyzers and the SbomMark package itself are recorded as excluded and do not ship, so a warning about their
+          supplier or license is noise in the build of the project; a strict audit sets the property (decision D54,
+          see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ConformanceIncludeExcluded
+        tests:
+          - SbomMarkMsbuild_Pack_BuildOnlyPackage_ConformanceSkipsItByDefault
+          - SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage
+
       - id: SbomMarkMsbuild-System-GenerateForMsi
         title: >-
           For WiX projects, SbomMarkMsbuild shall write CycloneDX and SPDX SBOMs next to the MSI whose file hashes are

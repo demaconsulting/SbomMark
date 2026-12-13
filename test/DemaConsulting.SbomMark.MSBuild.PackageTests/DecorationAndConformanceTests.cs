@@ -176,6 +176,50 @@ public partial class DecorationAndConformanceTests
     }
 
     /// <summary>
+    ///     Proves that the build-only package (the SbomMark package itself, a <c>PrivateAssets</c> reference of the
+    ///     sample) is not evaluated by the conformance rules by default: no warning names it, one SBM7307 information
+    ///     does, and the SBOM still lists it as excluded (decision D54).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_BuildOnlyPackage_ConformanceSkipsItByDefault()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+
+        // Act: normal verbosity shows the information
+        var result = workspace.Pack("SampleLib.csproj", "-v:n").Succeeded();
+
+        // Assert: the rules still run for the shipped components, but not for the build-only package
+        var warnings = ConformanceWarning().Matches(result.Output).Select(m => m.Groups["message"].Value).ToList();
+        Assert.NotEmpty(warnings);
+        Assert.DoesNotContain(warnings, w => w.Contains(PackageTestHarness.PackageId, StringComparison.Ordinal));
+        Assert.Matches(@"info SBM7307: .*\b" + Regex.Escape(PackageTestHarness.PackageId) + @"\b", result.Output);
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
+        var buildTool = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId);
+        Assert.NotNull(buildTool);
+        Assert.Equal("excluded", SbomJson.Text(buildTool.Value, "scope"));
+    }
+
+    /// <summary>
+    ///     Proves that <c>SbomMarkConformanceIncludeExcluded=true</c> evaluates the build-only package: a warning names
+    ///     it and there is no SBM7307 information.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj", "-v:n", "-p:SbomMarkConformanceIncludeExcluded=true").Succeeded();
+
+        // Assert
+        var warnings = ConformanceWarning().Matches(result.Output).Select(m => m.Groups["message"].Value).ToList();
+        Assert.Contains(warnings, w => w.Contains(PackageTestHarness.PackageId, StringComparison.Ordinal));
+        Assert.DoesNotContain("SBM7307", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that <c>SbomMarkConformance=none</c> turns the conformance warnings off without changing the SBOMs.
     /// </summary>
     [Fact]

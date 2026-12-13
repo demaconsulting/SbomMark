@@ -247,6 +247,50 @@ internal static class ConformanceFixtures
         ["SBM7006", "SBM7007", "SBM7103", "SBM7104", "SBM7201", "SBM7202", "SBM7210", "SBM7211", "SBM7216"];
 
     /// <summary>
+    ///     Gets the codes of the rules of a profile that examine components one by one and have a fixture whose
+    ///     component is reached by a relationship, so the scope of delivery applies to them.
+    /// </summary>
+    /// <param name="profile">The profile name.</param>
+    /// <returns>The codes.</returns>
+    public static IEnumerable<string> ScopedComponentCodes(string profile) =>
+        Defects.Where(d => d.Value.Profile == profile && !DocumentRules.Contains(d.Key) && d.Key != "SBM7005")
+            .Select(d => d.Key);
+
+    /// <summary>
+    ///     Asserts that the component with the defect of a rule is evaluated while it ships, is skipped (with one
+    ///     SBM7307 information that names it) when only a relationship of the given scope reaches it, and is evaluated
+    ///     again with the strict option.
+    /// </summary>
+    /// <param name="code">The code of the rule.</param>
+    /// <param name="scope">The scope that makes the component not ship.</param>
+    public static void AssertSkippedWhenNotShipped(string code, DependencyScope scope)
+    {
+        var (profile, apply) = Defects[code];
+
+        // The component with the defect ships: the rule reports it
+        var shipped = ConformantModel();
+        apply(shipped);
+        Xunit.Assert.Equal(code, Xunit.Assert.Single(Check(shipped, profile)).Code);
+
+        // The same component reached only by a build or development relationship is skipped
+        var model = ConformantModel();
+        var before = model.Components.Keys.ToHashSet(StringComparer.Ordinal);
+        apply(model);
+        var added = model.Components.Keys.Except(before, StringComparer.Ordinal).Single();
+        model.Relationships.RemoveAll(r => r.To == added);
+        CorpusModels.Depend(model, model.Subject!.Key, added, scope);
+        var findings = Check(model, profile);
+        var information = Xunit.Assert.Single(findings);
+        Xunit.Assert.Equal("SBM7307", information.Code);
+        Xunit.Assert.Equal(SbomSeverity.Info, information.Severity);
+        Xunit.Assert.Contains("1 skipped", information.Message, StringComparison.Ordinal);
+
+        // The strict option evaluates it again, and there is nothing to report as skipped
+        var strict = Xunit.Assert.Single(CheckStrict(model, profile));
+        Xunit.Assert.Equal(code, strict.Code);
+    }
+
+    /// <summary>
     ///     Evaluates profiles over a model through the public API.
     /// </summary>
     /// <param name="model">The model.</param>
@@ -254,6 +298,31 @@ internal static class ConformanceFixtures
     /// <returns>The findings.</returns>
     public static IReadOnlyList<SbomDiagnostic> Check(SbomModel model, params string[] profiles) =>
         TestSupport.Document(model).Check(new SbomCheckOptions { Profiles = profiles });
+
+    /// <summary>
+    ///     Evaluates profiles over a model through the public API, including the components that do not ship.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="profiles">The profile names.</param>
+    /// <returns>The findings.</returns>
+    public static IReadOnlyList<SbomDiagnostic> CheckStrict(SbomModel model, params string[] profiles) =>
+        TestSupport.Document(model).Check(new SbomCheckOptions { Profiles = profiles, IncludeExcluded = true });
+
+    /// <summary>
+    ///     Adds a component that only a relationship of the given scope reaches, so that it does not ship when the scope
+    ///     is build or development.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="id">The package id.</param>
+    /// <param name="defect">The change to apply after the component is complete.</param>
+    /// <param name="scope">The scope of the one depends-on relationship from the subject.</param>
+    /// <returns>The component.</returns>
+    public static ModelComponent AddScoped(SbomModel model, string id, Action<ModelComponent> defect, DependencyScope scope)
+    {
+        var component = AddDependency(model, id, defect, false, true);
+        CorpusModels.Depend(model, model.Subject!.Key, component.Key, scope);
+        return component;
+    }
 
     /// <summary>
     ///     Sets every field of a component that the three profiles require.

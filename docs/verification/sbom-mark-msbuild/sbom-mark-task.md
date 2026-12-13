@@ -122,6 +122,12 @@ decoration file and each variable map to `--conformance`, `--decoration` and `--
 is dropped. This scenario is tested by
 `SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions`.
 
+**SbomMarkWriteSettings_BuildArguments_ConformanceIncludeExcluded_AddsFlagOnlyWhenTrue**: The
+`ConformanceIncludeExcluded` parameter with the values `true` and `TRUE` adds `--conformance-include-excluded` right
+after `--conformance`, and `false`, an empty value and null add nothing; changing the value changes the content of the
+settings file, which is the input of the incremental build. This scenario is tested by the test of the same name (a
+theory).
+
 **SbomMarkWriteSettings_BuildArguments_SeveralDecorationAndVariableFiles_RepeatedInOrder**: A list of two decoration
 files and a list of variable files with an empty entry become one `--decoration` and one `--variable-file` per file, in
 order, before the `--variable` options. This scenario is tested by

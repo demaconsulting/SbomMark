@@ -37,11 +37,12 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         Interpretations (the model keeps an absent completeness statement and an <c>unknown</c> one as the same
 ///         state): the dependency-relationship rule (SBM7005) flags a component that no relationship includes, except
 ///         the subject; the known-unknowns rule (SBM7008) flags a component that lists no dependency and does not
-///         state that its dependencies are complete (known empty) or incomplete; the supplier rule (SBM7001) and the
-///         known-unknowns rule do not apply to a build-only component (every relationship that reaches it has the scope
-///         build or development and nothing contains it), because the minimum elements describe the software that is
-///         delivered and the maker of a build tool that an SBOM of another tool lists is not known (decision D48).
-///         Stateless and thread-safe.
+///         state that its dependencies are complete (known empty) or incomplete. The component rules examine the
+///         components that ship only: a build-only component (every relationship that reaches it has the scope build
+///         or development and nothing contains it) is skipped by the rule engine, because the minimum elements
+///         describe the software that is delivered and the maker of a build tool that an SBOM of another tool lists
+///         is not known (decisions D48 and D54; the strict option of the engine examines it as well). Stateless and
+///         thread-safe.
 ///     </para>
 /// </remarks>
 internal static class NtiaProfile
@@ -54,8 +55,7 @@ internal static class NtiaProfile
         ConformanceRule.ForComponents(
             "SBM7001",
             "NTIA 2021, Data Fields: Supplier Name",
-            (model, component) => (component.Supplier == null || RuleText.IsBlank(component.Supplier.Name)) &&
-                                  !RuleText.IsBuildOnly(model, component)),
+            (_, component) => component.Supplier == null || RuleText.IsBlank(component.Supplier.Name)),
         ConformanceRule.ForComponents(
             "SBM7002",
             "NTIA 2021, Data Fields: Component Name",
@@ -84,7 +84,6 @@ internal static class NtiaProfile
             "SBM7008",
             "NTIA 2021, Data Fields: Dependency Relationship (known unknowns)",
             (model, component) => component.DependencyCompleteness == Completeness.Unknown &&
-                                  !RuleText.IsBuildOnly(model, component) &&
                                   !model.Relationships.Any(r => r.Kind == RelationshipKind.DependsOn && r.From == component.Key)),
     ];
 
@@ -119,20 +118,38 @@ internal static class RuleText
         party != null && (!IsBlank(party.Email) || !IsBlank(party.Url));
 
     /// <summary>
-    ///     Checks whether a component is a tool of the build rather than a part of the delivered software: it is not the
-    ///     subject, it is the target of depends-on relationships, all of them with the scope build or development, and
-    ///     nothing contains it (decision D48).
+    ///     Gets the keys of the components that do not ship, in one pass over the relationships: a component is a tool
+    ///     of the build rather than a part of the delivered software when it is not the subject, it is the target of
+    ///     depends-on relationships, all of them with the scope build or development, and nothing contains it
+    ///     (decisions D48 and D54). A component that nothing reaches, that anything contains, or that any runtime or
+    ///     unscoped relationship reaches ships.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="component">The component.</param>
-    /// <returns>True for a build-only component.</returns>
-    public static bool IsBuildOnly(SbomModel model, Component component)
+    /// <returns>The keys of the components that do not ship; empty when every component ships.</returns>
+    public static IReadOnlySet<string> NotShipped(SbomModel model)
     {
-        var incoming = model.Relationships.Where(r => r.To == component.Key && r.From != component.Key).ToList();
-        return !ReferenceEquals(component, model.Subject) &&
-               incoming.Count > 0 &&
-               incoming.All(r => r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Build or DependencyScope.Development);
+        // A component is kept as a candidate until a relationship proves that it ships
+        var candidates = new HashSet<string>(StringComparer.Ordinal);
+        var shipped = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var relationship in model.Relationships.Where(r => r.From != r.To))
+        {
+            if (relationship.Kind == RelationshipKind.DependsOn &&
+                relationship.Scope is DependencyScope.Build or DependencyScope.Development)
+            {
+                candidates.Add(relationship.To);
+            }
+            else
+            {
+                shipped.Add(relationship.To);
+            }
+        }
+
+        candidates.ExceptWith(shipped);
+        candidates.RemoveWhere(key => !model.Components.TryGetValue(key, out var component) ||
+                                      ReferenceEquals(component, model.Subject));
+        return candidates;
     }
+
 
     /// <summary>
     ///     Checks whether a component is the subject of a document that cannot carry the hash of its own deployable

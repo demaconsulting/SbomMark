@@ -265,6 +265,12 @@ dependency, is saved as CycloneDX, loaded and checked against the NTIA profile; 
 has SBM7001, naming the dependency and citing the NTIA clause. This scenario is tested by
 `SbomMarkCore_Check_NtiaMissingSupplier_Finding`.
 
+**SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault**: Generating the SBOM of a tool with build-only
+analyzers under all three profiles keeps the analyzers in both formats (`scope: excluded` in CycloneDX) but names none
+of them in a warning, reports them in one SBM7307 information, and names them in SBM7207 when
+`ConformanceIncludeExcluded` is set. This scenario is tested by the test of the same name; the check of a loaded
+document is covered by the Conformance subsystem scenarios.
+
 **SbomMarkCore_Check_DeniedLicense_Error**: An MIT package with a GPL-3.0-only dependency is saved as CycloneDX, loaded
 and checked against a policy that denies GPL-3.0-only; the only finding is the error SBM7301, naming
 `Gpl.Dependency (GPL-3.0-only)`. This scenario is tested by `SbomMarkCore_Check_DeniedLicense_Error`.

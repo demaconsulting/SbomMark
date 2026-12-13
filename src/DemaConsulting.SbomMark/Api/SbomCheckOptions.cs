@@ -56,6 +56,19 @@ public sealed class SbomCheckOptions
     }
 
     /// <summary>
+    ///     Gets whether the component rules of the profiles also evaluate the components that do not ship. The default
+    ///     is false: a component does not ship when it is not the subject and every relationship that reaches it is a
+    ///     depends-on relationship with the scope build or development (CycloneDX <c>scope: excluded</c>, SPDX
+    ///     <c>BUILD_TOOL_OF</c>, <c>DEV_TOOL_OF</c>, <c>DEV_DEPENDENCY_OF</c>, <c>TEST_DEPENDENCY_OF</c> and
+    ///     <c>TEST_TOOL_OF</c>), because the profiles describe the software that is delivered (for BSI TR-03183-2 the
+    ///     scope of delivery of 5.1 and 8.1.11). Such components stay in the document, and one SBM7307 information
+    ///     gives the count and up to five names. Set true to evaluate every listed component, as a strict reading of
+    ///     BSI TR-03183-2 5.2.2 ("each component included in an SBOM") or a consumer who reads every component would.
+    ///     The document-level rules and the license policy are not affected.
+    /// </summary>
+    public bool IncludeExcluded { get; init; }
+
+    /// <summary>
     ///     Gets the path of a license policy file (YAML, schema <c>sbommark-license-policy/1</c>), or null for no
     ///     license policy. A missing or invalid file throws SBM7305. The keys are <c>schema</c> (required),
     ///     <c>allow</c> and <c>deny</c> (lists of SPDX license identifiers, each a single identifier, a <c>+</c>

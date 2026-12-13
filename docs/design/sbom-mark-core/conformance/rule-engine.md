@@ -18,10 +18,24 @@ helpers `RuleText` that the profiles share.
 - `Clause`: `string` — the clause of the specification behind the rule.
 - `DocumentLevel`: `bool` — whether the rule is about the document as a whole. Such a rule returns at most one entry,
   which is empty or a short detail.
-- `Evaluate(SbomModel)`: `IReadOnlyList<string>` — the names of the failing components, or the one detail.
+- `ComponentLevel`: `bool` — the opposite: the rule examines the components one by one, so the scope of delivery applies
+  to it (decision D54).
+- `Evaluate(SbomModel, IReadOnlySet<string> skipKeys)`: `IReadOnlyList<string>` — the names of the failing components,
+  or the one detail. A component rule does not examine a component whose key is in `skipKeys`; a document rule ignores
+  the set.
 
 `ForComponents` creates a rule from a predicate over a component, and `ForDocument` creates a rule from a function that
 returns null when the document passes. A component is named by its name, or by its key when the name is empty.
+
+**RuleText.NotShipped** (internal static): the keys of the components that do not ship, computed in one pass over the
+relationships. A component does not ship when it is not the subject, at least one relationship reaches it, and every
+relationship that reaches it is a `DependsOn` relationship with the scope build or development. A component that
+anything contains, that a runtime or unscoped relationship reaches (this includes the SPDX `BUILD_DEPENDENCY_OF`, a
+compile-scope dependency that ships), that has mixed scopes, or that nothing reaches ships. Because the model keeps the
+scope on the relationships, the definition gives the same answer for a generated model and for one loaded from CycloneDX
+(`scope: excluded`) or SPDX (`BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF`, `TEST_TOOL_OF`).
+The limitation: a CycloneDX component with `scope: excluded` that no `dependencies` entry reaches has no relationship,
+so it is not recognized.
 
 **RuleEngine** (internal static, thread-safe):
 
@@ -39,16 +53,22 @@ returns null when the document passes. A component is named by its name, or by i
 
 **Evaluate**: Evaluates profiles over a model.
 
-- *Parameters*: `SbomModel model`, `IEnumerable<string> profiles`, `int maxExamples`.
-- *Returns*: one diagnostic per failed rule, ordered by code.
+- *Parameters*: `SbomModel model`, `IEnumerable<string> profiles`, `int maxExamples`, `bool includeExcluded` (default
+  false).
+- *Returns*: one diagnostic per failed rule, and one SBM7307 information when components were skipped, ordered by code.
 - *Preconditions*: The model and the names are not null.
 - *Postconditions*: The model is not modified.
 
 For each normalized profile the engine takes the rules of the profile (the BSI rules of a model from SPDX are only the
-format rule) and evaluates each over the model; a rule with failures becomes one diagnostic through `Aggregate`.
+format rule) and evaluates each over the model; a rule with failures becomes one diagnostic through `Aggregate`. Unless
+`includeExcluded` is true, the engine first computes `RuleText.NotShipped` once and passes the set to every rule, so
+every component-level rule of every profile skips the components that do not ship, and the document-level rules are not
+affected (decision D54). When at least one evaluated rule is component-level and the set is not empty, the engine adds
+one SBM7307 information with the count and at most five names in order (`{n} skipped ({names}, and {m} more)`); a BSI
+check of an SPDX document evaluates only the format rule, so it skips nothing and adds nothing.
 
-**EvaluateForGeneration**: Calls `Evaluate` with `GenerationExamples`; it is the hook that the generation pipeline
-calls once the model is complete.
+**EvaluateForGeneration**: Calls `Evaluate` with `GenerationExamples` and the `includeExcluded` flag; it is the hook
+that the generation pipeline calls once the model is complete.
 
 **Aggregate**: Creates the diagnostic of one rule or code.
 

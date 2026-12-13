@@ -25,6 +25,10 @@ N/A - standard test environment of the core test project.
 - An `OR` license expression with one allowed license passes the policy, and an `AND` expression with a license that is
   not allowed fails it.
 - An SPDX 2.3 document gets SBM7210 and no other BSI finding, while the NTIA profile still evaluates its content.
+- By default every profile skips a component that does not ship, in generation and in a check, with one SBM7307
+  information; a CycloneDX `scope: excluded` component and an SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`,
+  `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF` component give the same decision, `BUILD_DEPENDENCY_OF` ships, and the strict
+  option evaluates every listed component.
 
 ### Test Scenarios
 
@@ -50,3 +54,19 @@ This scenario is tested by `ConformanceSubsystem_OrExpressionOneAllowed_Passes`.
 **ConformanceSubsystem_Spdx23_BsiFormatFindingOnly_NtiaEvaluated**: The conformant sample is saved as SPDX and loaded;
 the BSI profile reports SBM7210 only, and the NTIA profile reports nothing. This scenario is tested by
 `ConformanceSubsystem_Spdx23_BsiFormatFindingOnly_NtiaEvaluated`.
+
+**ConformanceSubsystem_DeliveryScope_EveryProfile_SkipsExcludedByDefault**: A model with a build-only analyzer that
+fails a rule of each profile is evaluated with all three profiles, as generation and as a check of the document; by
+default the only finding is SBM7307, and with the strict option SBM7001, SBM7102, SBM7203, SBM7207 and SBM7214 name the
+analyzer and there is no SBM7307. This scenario is tested by the test of the same name.
+
+**ConformanceSubsystem_DeliveryScope_CycloneDxExcludedAndSpdxBuildToolOf_SameDecision**: The model is saved as CycloneDX
+and as SPDX with a build and a development scope, and the SPDX text is rewritten with each of `BUILD_TOOL_OF`,
+`DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF`, `TEST_TOOL_OF` and `BUILD_DEPENDENCY_OF`; every document that
+the first five describe skips the analyzer by default (only SBM7307) and reports it when strict (SBM7001 and SBM7102),
+and the document with `BUILD_DEPENDENCY_OF` evaluates it in both modes. This scenario is tested by the test of the same
+name.
+
+**ConformanceSubsystem_DeliveryScope_IncludeExcluded_EvaluatesAll**: A loaded CycloneDX document with a build-only
+analyzer has only information findings by default, and SBM7001 and SBM7203 name the analyzer with the strict option.
+This scenario is tested by the test of the same name.

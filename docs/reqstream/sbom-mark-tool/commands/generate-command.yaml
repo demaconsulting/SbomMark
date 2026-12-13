@@ -13,6 +13,16 @@ sections:
         sections:
           - title: GenerateCommand Unit Requirements
             requirements:
+              - id: SbomMarkTool-GenerateCommand-ConformanceIncludeExcluded
+                title: >-
+                  The GenerateCommand class shall pass `--conformance-include-excluded` to the generator, so that the
+                  conformance rules also evaluate the components that do not ship, and shall not pass it by default.
+                justification: |
+                  The strict evaluation of every listed component is an opt-in (decision D54, see the Design Decisions
+                  document).
+                tests:
+                  - CommandsSubsystem_Generate_ConformanceIncludeExcluded_EvaluatesBuildOnlyPackage
+
               - id: SbomMarkTool-GenerateCommand-Generate
                 title: >-
                   The GenerateCommand class shall write one SBOM file per requested format, named after the package

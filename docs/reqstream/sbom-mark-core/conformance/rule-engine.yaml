@@ -34,3 +34,34 @@ sections:
                   component (decision D22, see the Design Decisions document).
                 tests:
                   - RuleEngine_Evaluate_TwelveFailures_OneDiagnosticWithCountAndExamples
+
+              - id: SbomMarkCore-RuleEngine-DeliveryScope
+                title: >-
+                  The RuleEngine class shall, by default, leave the components that do not ship out of every
+                  component-level rule of every profile (a component that is not the subject and that only
+                  depends-on relationships of the scope build or development reach, and that nothing contains), leave
+                  the document-level rules and the SBOM unchanged, and evaluate every listed component when the caller
+                  includes excluded components.
+                justification: |
+                  The profiles describe the software that is delivered (BSI TR-03183-2 5.1 and 8.1.11), so a build tool
+                  that the SBOM lists must not give conformance warnings, while a strict reading of BSI 5.2.2 ("each
+                  component included in an SBOM") needs the opt-in. One mechanism of the engine replaces the
+                  rule-specific exemption of decision D48 (decision D54, see the Design Decisions document).
+                tests:
+                  - RuleEngine_Evaluate_BuildOnlyComponent_SkippedByComponentRulesOfEveryProfile
+                  - RuleEngine_Evaluate_IncludeExcluded_EvaluatesBuildOnlyComponent
+                  - RuleEngine_Evaluate_DocumentRules_UnaffectedByScope
+                  - RuleEngine_Evaluate_ContainedMixedScopeOrUnreachedComponent_NotSkipped
+
+              - id: SbomMarkCore-RuleEngine-SkippedReport
+                title: >-
+                  The RuleEngine class shall report the components that the delivery scope skipped as one SBM7307
+                  information with their count and at most five names, and shall report nothing when none was skipped,
+                  when the caller includes excluded components, or when no evaluated rule examines components.
+                justification: |
+                  A skipped component must stay visible in every run, so that the default cannot hide a finding without
+                  the user knowing (decision D54). Information never fails a gate.
+                tests:
+                  - RuleEngine_Evaluate_Skipped_OneInfoWithCountAndNames
+                  - RuleEngine_Evaluate_NothingSkipped_NoInfo
+                  - RuleEngine_Evaluate_SpdxBsi_FormatRuleOnly_NoInfo

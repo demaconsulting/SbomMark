@@ -38,7 +38,7 @@ internal sealed class ConformanceRule
     /// <summary>
     ///     The function that finds the failures.
     /// </summary>
-    private readonly Func<SbomModel, IReadOnlyList<string>> _evaluate;
+    private readonly Func<SbomModel, IReadOnlySet<string>, IReadOnlyList<string>> _evaluate;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ConformanceRule"/> class.
@@ -46,12 +46,15 @@ internal sealed class ConformanceRule
     /// <param name="code">The catalog code of the rule.</param>
     /// <param name="clause">The clause of the specification behind the rule.</param>
     /// <param name="documentLevel">Whether the rule is about the document as a whole.</param>
-    /// <param name="evaluate">The function that returns the names of the failing elements.</param>
+    /// <param name="evaluate">
+    ///     The function that returns the names of the failing elements, given the model and the keys of the components
+    ///     that it must not examine.
+    /// </param>
     public ConformanceRule(
         string code,
         string clause,
         bool documentLevel,
-        Func<SbomModel, IReadOnlyList<string>> evaluate)
+        Func<SbomModel, IReadOnlySet<string>, IReadOnlyList<string>> evaluate)
     {
         Code = code;
         Clause = clause;
@@ -75,11 +78,22 @@ internal sealed class ConformanceRule
     public bool DocumentLevel { get; }
 
     /// <summary>
+    ///     Gets whether the rule examines the components of the model one by one, so that the scope of delivery
+    ///     applies to it (decision D54); false for a rule about the document as a whole.
+    /// </summary>
+    public bool ComponentLevel => !DocumentLevel;
+
+    /// <summary>
     ///     Evaluates the rule over a model.
     /// </summary>
     /// <param name="model">The model; it is not modified.</param>
+    /// <param name="skipKeys">
+    ///     The keys of the components that a component-level rule does not examine, because they do not ship (BSI
+    ///     TR-03183-2 5.1 and 8.1.11: the guideline describes the scope of delivery); a document-level rule ignores
+    ///     them. May be empty.
+    /// </param>
     /// <returns>The names of the failing elements; empty when the rule passes.</returns>
-    public IReadOnlyList<string> Evaluate(SbomModel model) => _evaluate(model);
+    public IReadOnlyList<string> Evaluate(SbomModel model, IReadOnlySet<string> skipKeys) => _evaluate(model, skipKeys);
 
     /// <summary>
     ///     Creates a rule over the components of a model.
@@ -89,8 +103,8 @@ internal sealed class ConformanceRule
     /// <param name="fails">The predicate that is true for a failing component; it also receives the model.</param>
     /// <returns>The rule.</returns>
     public static ConformanceRule ForComponents(string code, string clause, Func<SbomModel, Component, bool> fails) =>
-        new(code, clause, false, model => model.Components.Values
-            .Where(component => fails(model, component))
+        new(code, clause, false, (model, skipKeys) => model.Components.Values
+            .Where(component => !skipKeys.Contains(component.Key) && fails(model, component))
             .Select(Describe)
             .ToList());
 
@@ -104,7 +118,7 @@ internal sealed class ConformanceRule
     /// </param>
     /// <returns>The rule.</returns>
     public static ConformanceRule ForDocument(string code, string clause, Func<SbomModel, string?> detail) =>
-        new(code, clause, true, model => detail(model) is { } text ? [text] : []);
+        new(code, clause, true, (model, _) => detail(model) is { } text ? [text] : []);
 
     /// <summary>
     ///     Gets the name that identifies a component in a finding: its name, or its key when it has no name.

@@ -146,6 +146,17 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
               - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved
 
+          - id: SbomMarkMsbuild-SbomMarkTask-ConformanceIncludeExcluded
+            title: >-
+              The SbomMarkWriteSettings class shall pass `--conformance-include-excluded` to the tool only when the
+              `ConformanceIncludeExcluded` parameter is true, in the pack, the installer and the packages.config
+              calls alike, and a changed value shall change the settings file.
+            justification: |
+              The strict evaluation of the components that do not ship is an opt-in of the project (decision D54, see
+              the Design Decisions document), and the settings file is the input of the incremental build.
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_ConformanceIncludeExcluded_AddsFlagOnlyWhenTrue
+
           - id: SbomMarkMsbuild-SbomMarkTask-SettingsIncremental
             title: >-
               The SbomMarkWriteSettings class shall rewrite the settings file only when its content changes.

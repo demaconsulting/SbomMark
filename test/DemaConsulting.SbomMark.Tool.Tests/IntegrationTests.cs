@@ -943,6 +943,35 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the built tool's check command skips a build-only component by default (exit code 0, one
+    ///     information) and evaluates it with <c>--include-excluded</c> (exit code 1), for CycloneDX and SPDX.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Check_IncludeExcluded_EvaluatesBuildOnlyComponents()
+    {
+        // Arrange: a CycloneDX and an SPDX document, each with a build-only analyzer that has no supplier
+        using var fixtures = new Commands.CheckFixtures();
+        var cyclonedx = fixtures.WriteWithExcludedAnalyzer();
+        var spdx = fixtures.WriteSpdxWithBuildTool();
+
+        // Act: check both without and with the flag
+        foreach (var sbom in new[] { cyclonedx, spdx })
+        {
+            var byDefault = Runner.Run(out var defaultOutput, "dotnet", _dllPath, "check", sbom, "--profile", "ntia-2021");
+            var strict = Runner.Run(out var strictOutput, "dotnet", _dllPath, "check", sbom, "--profile", "ntia-2021", "--include-excluded");
+
+            // Assert: skipped with the information by default; named by the supplier rule with the flag
+            Assert.Equal(0, byDefault);
+            Assert.Contains("info SBM7307:", defaultOutput);
+            Assert.DoesNotContain("SBM7001", defaultOutput);
+            Assert.Equal(1, strict);
+            Assert.Contains("warning SBM7001:", strictOutput);
+            Assert.Contains("Analyzer.One", strictOutput);
+            Assert.DoesNotContain("SBM7307", strictOutput);
+        }
+    }
+
+    /// <summary>
     ///     Test that the generate command writes the SBOMs of a folder, named after the subject and its version.
     /// </summary>
     [Fact]

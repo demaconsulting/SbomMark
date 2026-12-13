@@ -21,6 +21,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using DemaConsulting.SbomMark.Tool.Cli;
 
 namespace DemaConsulting.SbomMark.Tool.Tests.Commands;
@@ -261,6 +262,33 @@ internal sealed record GenerationFixture(string Package, string Assets, string P
             """);
 
         return new GenerationFixture(package, assets, packages);
+    }
+
+    /// <summary>
+    ///     Adds a build-only analyzer package to the restore result: Fixture.Analyzer is a direct package reference that
+    ///     the nuspec does not declare and that holds only an analyzer, so the SBOM records it as excluded.
+    /// </summary>
+    /// <returns>The fixture.</returns>
+    public GenerationFixture WithBuildOnlyAnalyzer()
+    {
+        WritePackageFolder(PackagesFolder, "Fixture.Analyzer", "4.0.0", "MIT", "Fixture Analyzer Author");
+        var root = JsonNode.Parse(File.ReadAllText(Assets))!;
+        root["targets"]!["net10.0"]!["Fixture.Analyzer/4.0.0"] = new JsonObject { ["type"] = "package" };
+        root["libraries"]!["Fixture.Analyzer/4.0.0"] = new JsonObject
+        {
+            ["sha512"] = "CCCC",
+            ["type"] = "package",
+            ["path"] = "fixture.analyzer/4.0.0",
+            ["files"] = new JsonArray("fixture.analyzer.nuspec", "analyzers/dotnet/cs/Fixture.Analyzer.dll"),
+        };
+        root["projectFileDependencyGroups"]!["net10.0"]!.AsArray().Add("Fixture.Analyzer >= 4.0.0");
+        root["project"]!["frameworks"]!["net10.0"]!["dependencies"]!["Fixture.Analyzer"] = new JsonObject
+        {
+            ["target"] = "Package",
+            ["version"] = "[4.0.0, )",
+        };
+        File.WriteAllText(Assets, root.ToJsonString(), new UTF8Encoding(false));
+        return this;
     }
 
     /// <summary>

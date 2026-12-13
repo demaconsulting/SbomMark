@@ -127,7 +127,8 @@ internal static class GenerateCommand
             RandomIdentity = context.HasFlag("--random-identity"),
             Decorations = decorations,
             InputSboms = [.. context.GetOptions("--input-sbom").Select(ParseInputSbom)],
-            ConformanceProfiles = ParseConformance(context.GetOption("--conformance"))
+            ConformanceProfiles = ParseConformance(context.GetOption("--conformance")),
+            ConformanceIncludeExcluded = context.HasFlag("--conformance-include-excluded")
         };
         var outputFolder = context.GetOption("--output") ?? (embed ? null : ".");
 

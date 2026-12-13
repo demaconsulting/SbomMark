@@ -14,7 +14,7 @@ package SbomMarkCore_SbomDocument {
     private import SbomMarkCore_LicensePolicy::*;
 
     part def SbomDocument {
-        doc /* The public SBOM document: loads CycloneDX or SPDX detected from the content, exposes the read-only view, saves either format with coded diagnostics, applies a decoration, and checks the document against conformance profiles and a license policy. */
+        doc /* The public SBOM document: loads CycloneDX or SPDX detected from the content, exposes the read-only view, saves either format with coded diagnostics, applies a decoration, and checks the document against conformance profiles (skipping the components that do not ship unless the caller includes them) and a license policy. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Api/SbomDocument.cs", "src/DemaConsulting.SbomMark/Api/SbomCheckOptions.cs");

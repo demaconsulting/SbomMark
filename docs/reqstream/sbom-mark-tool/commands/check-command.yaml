@@ -71,6 +71,32 @@ sections:
                   - CheckCommand_BuildReport_HostileNames_StayInsideCodeSpans
                   - CheckCommand_Run_HostileSbomMetadata_ReportCannotInjectMarkdown
 
+              - id: SbomMarkTool-CheckCommand-IncludeExcluded
+                title: >-
+                  The CheckCommand class shall, by default, not evaluate the components that do not ship (CycloneDX
+                  `scope: excluded` and the SPDX build and development relationship types), and shall evaluate them
+                  when `--include-excluded` is given, for CycloneDX and SPDX documents alike.
+                justification: |
+                  The check of a document must give the same decision as the generation of the SBOM, and an audit that
+                  wants every listed component evaluated needs a flag (decision D54, see the Design Decisions
+                  document).
+                tests:
+                  - CheckCommand_Run_Default_PrintsSkippedInfoAndNoFindings
+                  - CheckCommand_Run_IncludeExcludedFlag_EvaluatesBuildOnlyComponents
+                  - CheckCommand_Run_SpdxBuildToolOf_SkippedByDefaultEvaluatedWithFlag
+
+              - id: SbomMarkTool-CheckCommand-SkippedInfo
+                title: >-
+                  The CheckCommand class shall print the SBM7307 information as a line of its own, count only warnings
+                  and errors in its summary (`No findings.` when there are none), and list the information in the
+                  report without counting it.
+                justification: |
+                  Information is not a finding: a document whose only line is the skipped-components information must
+                  pass the gate and read as clean (decision D54).
+                tests:
+                  - CheckCommand_Run_SkippedInfoWithWarnings_SummaryCountsWarningsOnly
+                  - CheckCommand_BuildReport_OnlyInformation_NoFindingsAndInformationRow
+
               - id: SbomMarkTool-CheckCommand-FailOn
                 title: >-
                   The CheckCommand class shall exit with code 1 when a finding reaches the severity of --fail-on

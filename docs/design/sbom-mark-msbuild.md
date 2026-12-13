@@ -337,6 +337,11 @@ the nuspec of the consumer.
   warning with its `SBM7xxx` code, which does not fail the build unless the project promotes the code with
   `WarningsAsErrors` or `-warnaserror` (`TreatWarningsAsErrors` does not promote conformance findings, decision D49;
   `sbommark check --fail-on` is the gate of a pipeline). An unknown profile name fails the pack with SBM7306.
+- `SbomMarkConformanceIncludeExcluded` (decision D54): `false`; the component rules of the profiles skip the components
+  that do not ship (the build-only packages that the SBOM records as `scope: excluded`) and one information `SBM7307`
+  (a build message, not a warning) gives their count; `true` evaluates every listed component, as a strict reading of
+  BSI TR-03183-2 5.2.2 does. It is passed to the tool as `--conformance-include-excluded` in the pack, installer and
+  packages.config calls alike.
 - `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6), or a list of files
   separated by semicolons that are applied in order, so that a shared toolchain file and a product file combine
   (decision D37). Every file is an input of the incremental build, and an invalid file, or a component id that two files
@@ -377,7 +382,8 @@ The installer properties (PR 10, see *WiX Installer Hook*):
   defines `SbomMarkSbomDirectory` for the WiX source, so that the installer carries them.
 - `SbomMarkMsiSubjectKind`: `application`. `SbomMarkFormats`, `SbomMarkSupplier`, `SbomMarkAuthor*`,
   `SbomMarkManufacturerUrl`, `SbomMarkTimestamp`, `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity`,
-  `SbomMarkIncludeBuildDependencies`, `SbomMarkConcludeFromDeclared`, `SbomMarkConformance` and the decoration
+  `SbomMarkIncludeBuildDependencies`, `SbomMarkConcludeFromDeclared`, `SbomMarkConformance`,
+  `SbomMarkConformanceIncludeExcluded` and the decoration
   properties apply to installers as they do to packages.
 - `SbomMarkMsiAssetsFile` (PR 15, decision D45): none; the `project.assets.json` of the project that the payload was
   published from (relative to the WiX project), whose restore graph is added to the SBOMs next to the MSI and in the

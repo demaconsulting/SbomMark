@@ -46,6 +46,25 @@ public class NtiaProfileTests
         ConformanceFixtures.AssertDefectReported(code);
 
     /// <summary>
+    ///     Gets the codes of the NTIA rules about components that a relationship reaches.
+    /// </summary>
+    public static TheoryData<string> ScopedCodes { get; } = [.. ConformanceFixtures.ScopedComponentCodes(ConformanceFixtures.Ntia)];
+
+    /// <summary>
+    ///     Proves that every component rule skips a component that does not ship by default (build and development
+    ///     scope alike) and evaluates it with the strict option.
+    /// </summary>
+    /// <param name="code">The code of the rule.</param>
+    [Theory]
+    [MemberData(nameof(ScopedCodes))]
+    public void NtiaProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict(string code)
+    {
+        // Act / Assert: both scopes that do not ship
+        ConformanceFixtures.AssertSkippedWhenNotShipped(code, DependencyScope.Build);
+        ConformanceFixtures.AssertSkippedWhenNotShipped(code, DependencyScope.Development);
+    }
+
+    /// <summary>
     ///     Proves that the profile has exactly the eight rules SBM7001 to SBM7008, each with a fixture pair.
     /// </summary>
     [Fact]
@@ -76,11 +95,12 @@ public class NtiaProfileTests
     }
 
     /// <summary>
-    ///     Proves that a component that only build or development relationships reach is exempt from the supplier and
-    ///     known-unknowns rules, and that the same component as a runtime dependency is not.
+    ///     Proves that a component that only build or development relationships reach is skipped by the component
+    ///     rules by default and reported with one SBM7307 information, and that the same component as a runtime
+    ///     dependency is evaluated.
     /// </summary>
     [Fact]
-    public void NtiaProfile_BuildOnlyComponent_NoSupplierOrCompletenessRequired()
+    public void NtiaProfile_BuildOnlyComponent_SkippedByDefault()
     {
         // Arrange: an analyzer from the SBOM of another tool, with no supplier and unknown dependencies, as a build tool
         // and as a runtime dependency
@@ -91,19 +111,43 @@ public class NtiaProfileTests
         }
 
         var buildOnly = ConformanceFixtures.ConformantModel();
-        var analyzer = ConformanceFixtures.AddDependency(buildOnly, "Analyzer.One", Anonymous, false, true);
-        CorpusModels.Depend(buildOnly, buildOnly.Subject!.Key, analyzer.Key, DependencyScope.Build);
+        ConformanceFixtures.AddScoped(buildOnly, "Analyzer.One", Anonymous, DependencyScope.Build);
         var shipped = ConformanceFixtures.ConformantModel();
-        var runtime = ConformanceFixtures.AddDependency(shipped, "Analyzer.One", Anonymous, false, true);
-        CorpusModels.Depend(shipped, shipped.Subject!.Key, runtime.Key, DependencyScope.Runtime);
+        ConformanceFixtures.AddScoped(shipped, "Analyzer.One", Anonymous, DependencyScope.Runtime);
 
         // Act
         var buildFindings = ConformanceFixtures.Check(buildOnly, ConformanceFixtures.Ntia);
         var runtimeFindings = ConformanceFixtures.Check(shipped, ConformanceFixtures.Ntia);
 
-        // Assert: nothing for the build tool, both rules for the shipped component
-        Assert.Empty(buildFindings);
+        // Assert: only the information for the build tool, both rules for the shipped component
+        var information = Assert.Single(buildFindings);
+        Assert.Equal("SBM7307", information.Code);
+        Assert.Equal(SbomSeverity.Info, information.Severity);
+        Assert.Contains("Analyzer.One", information.Message, StringComparison.Ordinal);
         Assert.Equal(["SBM7001", "SBM7008"], runtimeFindings.Select(f => f.Code).ToList());
+    }
+
+    /// <summary>
+    ///     Proves that the strict option evaluates the build-only component with the supplier and known-unknowns rules
+    ///     (the rule-specific exemption of decision D48 is replaced by the engine-level skip of decision D54).
+    /// </summary>
+    [Fact]
+    public void NtiaProfile_BuildOnlyComponent_StrictReportsSupplier()
+    {
+        // Arrange: a build-only analyzer with no supplier and unknown dependencies
+        var model = ConformanceFixtures.ConformantModel();
+        ConformanceFixtures.AddScoped(model, "Analyzer.One", c =>
+        {
+            c.Supplier = null;
+            c.DependencyCompleteness = Completeness.Unknown;
+        }, DependencyScope.Development);
+
+        // Act
+        var findings = ConformanceFixtures.CheckStrict(model, ConformanceFixtures.Ntia);
+
+        // Assert: both rules report it and there is no skip information
+        Assert.Equal(["SBM7001", "SBM7008"], findings.Select(f => f.Code).ToList());
+        Assert.All(findings, f => Assert.Contains("Analyzer.One", f.Message, StringComparison.Ordinal));
     }
 
     /// <summary>

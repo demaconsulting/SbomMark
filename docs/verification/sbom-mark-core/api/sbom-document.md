@@ -30,6 +30,8 @@ that write files use unique names in the temporary folder and delete them afterw
 - Checking a document returns the findings of the named profiles and the license policy ordered by code, with the
   clauses, and leaves the document unmodified; no options check nothing; an unknown profile is SBM7306 and a missing
   policy file SBM7305.
+- A check skips the components that do not ship by default, with one SBM7307 information, and evaluates them with
+  `IncludeExcluded`.
 
 #### Test Scenarios
 
@@ -107,3 +109,11 @@ throws `ArgumentNullException`. This scenario is tested by
 options throw `ArgumentNullException`, the profile `nope` throws an `SbomException` with SBM7306, and a missing policy
 file throws one with SBM7305. This scenario is tested by
 `SbomDocument_Check_NoOptionsUnknownProfileMissingPolicy_EmptyOrRejected`.
+
+**SbomDocument_Check_Default_SkipsBuildOnlyAndReportsSbm7307**: A loaded CycloneDX document whose only defect (no
+supplier) is on a build-only analyzer, checked with the NTIA profile, gives only the SBM7307 information, which counts
+`1 skipped (Analyzer.One)`. This scenario is tested by the test of the same name.
+
+**SbomDocument_Check_IncludeExcluded_EvaluatesBuildOnlyComponents**: The same document checked with
+`IncludeExcluded = true` gives only the SBM7001 warning naming the analyzer. This scenario is tested by the test of the
+same name.

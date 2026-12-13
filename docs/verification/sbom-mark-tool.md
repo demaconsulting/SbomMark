@@ -175,6 +175,12 @@ folder and checked against the BSI profile with the built tool; the deficient on
 the guideline clause, and the conformant one exits with 0 and prints `No findings.`. This scenario is tested by
 `SbomMarkTool_Check_BsiFailing_ExitsOne`.
 
+**SbomMarkTool_Check_IncludeExcluded_EvaluatesBuildOnlyComponents**: A CycloneDX document with a `scope: excluded`
+analyzer and an SPDX document with a `BUILD_TOOL_OF` analyzer, both without a supplier, are checked against the NTIA
+profile with the built tool: by default each exits with 0 and prints `info SBM7307:` and no SBM7001; with
+`--include-excluded` each exits with 1 and prints `warning SBM7001:` naming the analyzer and no SBM7307. This scenario
+is tested by `SbomMarkTool_Check_IncludeExcluded_EvaluatesBuildOnlyComponents`.
+
 **SbomMarkTool_Verify_Tampered_ExitsOne**: A package that embeds its SBOMs (written with the built tool's own
 `generate --embed` code path) is verified with the built tool, which exits with 0 and prints that the package matches;
 after an entry is added to the package, it exits with 1 and prints SBM6003. This scenario is tested by

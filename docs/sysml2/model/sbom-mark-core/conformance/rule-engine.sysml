@@ -6,7 +6,7 @@ package SbomMarkCore_RuleEngine {
     private import SbomMarkCore_BsiProfile::*;
 
     part def RuleEngine {
-        doc /* Evaluates conformance profiles over a model and aggregates the findings into one diagnostic per failed rule. */
+        doc /* Evaluates conformance profiles over a model and aggregates the findings into one diagnostic per failed rule; its component-level rules skip the components that do not ship unless the caller includes excluded components, and one information reports the skipped ones. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Conformance/RuleEngine.cs", "src/DemaConsulting.SbomMark/Conformance/ConformanceRule.cs");

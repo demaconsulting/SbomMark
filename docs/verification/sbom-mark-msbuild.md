@@ -341,6 +341,15 @@ scenario is tested by `SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatPro
 **SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails**: An unknown profile fails the pack with SBM7306. This scenario
 is tested by `SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails`.
 
+**SbomMarkMsbuild_Pack_BuildOnlyPackage_ConformanceSkipsItByDefault**: The `Direct` fixture, whose build-only package is
+the SbomMark MSBuild package itself (a `PrivateAssets` reference), is packed at normal verbosity; no conformance
+warning names the package, one `info SBM7307:` line does, and the embedded CycloneDX SBOM still lists it with
+`scope: excluded`. This scenario is tested by `SbomMarkMsbuild_Pack_BuildOnlyPackage_ConformanceSkipsItByDefault`.
+
+**SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage**: The same pack with
+`-p:SbomMarkConformanceIncludeExcluded=true` has a conformance warning that names the package and no SBM7307. This
+scenario is tested by `SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage`.
+
 **SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall**: Windows only. The `Wix` project, an installer for a
 payload of a deps file, a package, a runtime pack and loose files, is built with a fixed timestamp. The test makes its
 own administrative image of the MSI and hashes every extracted file except the copy of the MSI. The CycloneDX and SPDX

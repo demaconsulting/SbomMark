@@ -25,6 +25,9 @@ The tests belong to the `Sequential` collection, because they replace the consol
   folder.
 - A missing or second input, an unknown profile, an invalid policy, a missing file or package and an invalid `--fail-on`
   each exit with 1 and the reason.
+- A CycloneDX `scope: excluded` component and an SPDX `BUILD_TOOL_OF` component are skipped by default (one `info
+  SBM7307` line, `No findings.` and exit code 0) and evaluated with `--include-excluded` (a warning and exit code 1);
+  the summary counts warnings and errors only, and the report lists the information without counting it.
 
 #### Test Scenarios
 
@@ -36,6 +39,28 @@ to standard error. This scenario is tested by `CheckCommand_Run_ConformantSbom_N
 default profile; the output holds `warning SBM7201:` with its clause, `warning SBM7203:` and the summary, standard error
 holds `Check failed:`, and the exit code is 1. This scenario is tested by
 `CheckCommand_Run_DeficientSbom_PrintsFindingsWithClausesAndExitsOne`.
+
+**CheckCommand_Run_Default_PrintsSkippedInfoAndNoFindings**: A CycloneDX document whose only defects are on a component
+with `scope: excluded` is checked with the NTIA profile; the output has `info SBM7307:` with `1 skipped
+(Analyzer.One)` and `No findings.`, there is no warning, standard error is empty, and the exit code is 0. This scenario
+is tested by the test of the same name.
+
+**CheckCommand_Run_IncludeExcludedFlag_EvaluatesBuildOnlyComponents**: The same document with `--include-excluded` and
+`--report` prints `warning SBM7001:` naming `Analyzer.One`, no SBM7307, `1 finding(s): 0 error(s), 1 warning(s).` and
+`Check failed:` on standard error, exits with 1, and the report says `Components that do not ship: evaluated`. This
+scenario is tested by the test of the same name.
+
+**CheckCommand_Run_SpdxBuildToolOf_SkippedByDefaultEvaluatedWithFlag**: An SPDX 2.3 document with a `BUILD_TOOL_OF`
+analyzer is skipped by default (`info SBM7307:`, no SBM7001) and reported with the flag. This scenario is tested by the
+test of the same name.
+
+**CheckCommand_Run_SkippedInfoWithWarnings_SummaryCountsWarningsOnly**: With warnings and the skipped information, the
+information is one line of its own and the summary counts the warning lines only. This scenario is tested by the test
+of the same name.
+
+**CheckCommand_BuildReport_OnlyInformation_NoFindingsAndInformationRow**: The report of a check whose only finding is
+the SBM7307 information says `No findings.` and then lists the information row. This scenario is tested by the test of
+the same name.
 
 **CheckCommand_Run_FailOnError_WarningsPassErrorsFail**: The deficient sample with `--fail-on error` prints its
 warnings and exits with 0; a conformant sample with a GPL dependency, a policy that denies GPL-3.0-only and

@@ -338,6 +338,17 @@ public sealed class SbomGenerationOptions
     ];
 
     /// <summary>
+    ///     Gets whether the component rules of <see cref="ConformanceProfiles"/> also evaluate the components that do not
+    ///     ship. The default is false: a component does not ship when it is not the subject and every relationship that
+    ///     reaches it is a depends-on relationship with the scope build or development (the packages that the SBOM
+    ///     records as CycloneDX <c>scope: excluded</c> or SPDX <c>BUILD_TOOL_OF</c>, <c>DEV_DEPENDENCY_OF</c> and the
+    ///     like), so analyzers and other build tools do not give conformance warnings, and one SBM7307 information
+    ///     gives the count and up to five names. They stay in the SBOM either way. Set true to evaluate every listed
+    ///     component (see <see cref="SbomCheckOptions.IncludeExcluded"/>).
+    /// </summary>
+    public bool ConformanceIncludeExcluded { get; init; }
+
+    /// <summary>
     ///     Gets the names of the conformance profiles that are evaluated on the generated SBOM, whose failed rules are
     ///     returned as warnings, one per rule. The default is <c>bsi-tr-03183-2</c>, so a generated SBOM usually comes
     ///     back with several SBM72xx warnings (for example for components that have no hash or distribution URI); set

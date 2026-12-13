@@ -50,6 +50,26 @@ sections:
             tests:
               - ConformanceSubsystem_ManyFailures_OneDiagnosticPerRule
 
+          - id: SbomMarkCore-Conformance-DeliveryScope
+            title: >-
+              The Conformance subsystem shall evaluate the component-level rules of every profile for the components
+              that ship only, whether the model was generated or loaded from CycloneDX or SPDX, report the skipped
+              components in one SBM7307 information, and evaluate every listed component on request.
+            justification: |
+              The profiles describe the delivered software and a build tool that an SBOM lists must give the same
+              result at pack time and in a check of the document, whatever its format (decision D54, see the Design
+              Decisions document).
+            children:
+              - SbomMarkCore-RuleEngine-DeliveryScope
+              - SbomMarkCore-RuleEngine-SkippedReport
+              - SbomMarkCore-NtiaProfile-DeliveryScope
+              - SbomMarkCore-CisaProfile-DeliveryScope
+              - SbomMarkCore-BsiProfile-DeliveryScope
+            tests:
+              - ConformanceSubsystem_DeliveryScope_EveryProfile_SkipsExcludedByDefault
+              - ConformanceSubsystem_DeliveryScope_CycloneDxExcludedAndSpdxBuildToolOf_SameDecision
+              - ConformanceSubsystem_DeliveryScope_IncludeExcluded_EvaluatesAll
+
           - id: SbomMarkCore-Conformance-LicensePolicy
             title: >-
               The Conformance subsystem shall evaluate licenses over the SPDX expression tree (`OR`: any branch;

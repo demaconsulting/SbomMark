@@ -22,19 +22,24 @@ The unit is a static class and holds no state. `Name` is `check` and `DefaultPro
 - *Postconditions*: The findings are on standard output; the exit code of the context is 1 when a finding reached the
   severity of `--fail-on`, or when the check could not run.
 
-The method reads the one input and the options `--profile`, `--policy`, `--report` and `--fail-on` before any work.
+The method reads the one input and the options `--profile`, `--policy`, `--report`, `--fail-on` and the flag
+`--include-excluded` before any work.
 It loads the input: a file with `SbomDocument.Load`, or for a `.nupkg` the first of the `.cdx.json`, the `.spdx.json`
-and any other `.json` entry of the `_manifest/` folder. It builds the `SbomCheckOptions`, calls `Check`, and prints
-`Context.FormatDiagnostic` of each finding, then `No findings.` or `{n} finding(s): {e} error(s), {w} warning(s).`.
+and any other `.json` entry of the `_manifest/` folder. It builds the `SbomCheckOptions` (`IncludeExcluded` from the
+flag), calls `Check`, and prints `Context.FormatDiagnostic` of each finding (the SBM7307 information as an `info` line
+among them), then `No findings.` or `{n} finding(s): {e} error(s), {w} warning(s).`; the summary counts only warnings
+and errors, so a document whose only finding is the information reads `No findings.`.
 With `--report` it writes the Markdown report. Finally it counts the findings at or above the `--fail-on` severity and,
 when there are any, writes `Check failed: {n} finding(s) at or above {severity}.` with `WriteError`, which sets the exit
-code.
+code; the information never reaches that severity.
 
 The findings go to standard output even when they are errors, because they are the result of the command and not a
 failure of it; only the final line and the failures below go to standard error.
 
-**BuildReport**: Builds the Markdown report: a title at the heading depth of `--depth`, the input name, the profiles and
-the policy, then `No findings.` or a table of severity, code, finding and clause. Pipes and line breaks in a cell are
+**BuildReport**: Builds the Markdown report: a title at the heading depth of `--depth`, the input name, the profiles, a
+line `Components that do not ship: evaluated` when `--include-excluded` was given, and the policy, then `No findings.`
+when there is no warning and no error, and a table of severity, code, finding and clause when there is any finding
+(including the SBM7307 information). Pipes and line breaks in a cell are
 escaped, the text has LF line endings, and the file is written as UTF-8 without a byte order mark.
 
 #### Error Handling

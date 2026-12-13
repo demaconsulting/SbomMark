@@ -90,10 +90,10 @@ write the dependency report and the notices of the package, with `--report-group
 
 **Folders.** `--folder <dir>` describes a folder of files instead of a package, such as the output of `dotnet publish`
 ([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named
-`<name>.<version>.cdx.json` and `.spdx.json`. Every file is hashed, and the components (packages and project references)
-come from the `*.deps.json` files in it; a deps file records no license or supplier, so add them with `--decoration`.
-`--assets <file>` adds the restore graph of the project that the folder was published from (`tfm=` if the file has
-several targets). A single-file publish needs it for its dependencies (`SBM3043`).
+`<name>.<version>.cdx.json` and `.spdx.json`. Every file is hashed; the components come from its `*.deps.json` files,
+which record no license or supplier (add them with `--decoration`).
+`--assets <file>` adds the restore graph of the project that the folder was published from. A single-file publish needs
+it for its dependencies (`SBM3043`).
 `--embed`, `--expected-name` and `--expected-version` do not apply to a folder.
 
 **Installers.** `--msi <file>` describes a Windows Installer package from its administrative image; see the topic `msi`.
@@ -108,8 +108,7 @@ release. `--build-dependencies include|exclude` (default `include`) records or l
 development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
 concluded license. `--assembly-name <name>` (repeatable) names an output assembly that is not the package id (no
 `SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets`, `packages-config`, `nuspec`
-and `embedded-sbom`; those with evidence run by default, so `nuspec` replaces `project-assets` without `--assets`;
-an unknown name is `SBM3024`.
+and `embedded-sbom`; those with evidence run by default; an unknown name is `SBM3024`.
 
 **Package folders.** Package files are read only from `--package-folder
 <folder>` (repeatable; MSBuild passes them), `NUGET_PACKAGES` and
@@ -123,8 +122,9 @@ merges another tool's SBOM (topic `input-sbom`).
 
 **Conformance.** `--conformance <profiles>|none` names the profiles that are
 evaluated on the generated SBOM, separated by `;` or `,` (default
-`bsi-tr-03183-2`). Each failed rule is printed as one warning with the number
-of affected components; `none` prints no conformance warning.
+`bsi-tr-03183-2`). Each failed rule is one warning with the count of affected components; `none` prints none.
+Components that do not ship (build or development dependencies) are skipped and counted in one `SBM7307`
+information; `--conformance-include-excluded` evaluates them too.
 
 **Identity.** `--timestamp` sets the creation time, and
 `--deterministic-timestamp` takes the value of NuGet's

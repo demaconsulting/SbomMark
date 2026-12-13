@@ -14,8 +14,9 @@ property, so that an empty property needs no special case:
 
 - `SettingsFile` (required) and the settings `Formats`, `Supplier`, `Author`, `AuthorUrl`, `AuthorEmail`,
   `ManufacturerUrl`, `SubjectKind`, `Timestamp`, `DeterministicTimestamp`, `NamespaceBase`, `RandomIdentity`,
-  `IncludeBuildDependencies`, `ConcludeFromDeclared`, `PublishedProjects`, `Detectors`, `EmbedNotices` and
-  `NoticesDepth`;
+  `IncludeBuildDependencies`, `ConcludeFromDeclared`, `Conformance`, `ConformanceIncludeExcluded` (the flag
+  `--conformance-include-excluded`, written only when it is `true`, in all three calls of the targets: pack, installer
+  and packages.config; decision D54), `PublishedProjects`, `Detectors`, `EmbedNotices` and `NoticesDepth`;
 - the decoration settings `DecorationFile` and `VariableFile` (lists separated by semicolons of full paths),
   `DecorationVariables` and `DecorationVariableItems`, and the items `InputSboms` (the `SbomMarkInputSbom` items with
   their `Role` and `Scope` metadata);

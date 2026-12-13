@@ -47,6 +47,12 @@ default profile and with `--conformance none`; the first prints `warning SBM72xx
 rule, and the second prints none. This scenario is tested by
 `CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule`.
 
+**CommandsSubsystem_Generate_ConformanceIncludeExcluded_EvaluatesBuildOnlyPackage**: `generate` is run on the fixture
+package whose restore graph also holds a build-only analyzer (`Fixture.Analyzer`), by default and with
+`--conformance-include-excluded`. By default one `info SBM7307:` line names the analyzer and no `warning SBM72xx` line
+does; with the flag there is no SBM7307 and a `warning SBM72xx` line names it; the written CycloneDX SBOM lists the
+analyzer in both runs. This scenario is tested by the test of the same name.
+
 **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run through `Program.Main` on
 the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that has a signature entry
 exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested by

@@ -182,6 +182,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? Conformance { get; set; }
 
     /// <summary>
+    ///     Gets or sets whether the component rules of the conformance profiles also evaluate the components that do not
+    ///     ship (<c>SbomMarkConformanceIncludeExcluded</c>); anything but <c>true</c> leaves them out (decision D54).
+    /// </summary>
+    public string? ConformanceIncludeExcluded { get; set; }
+
+    /// <summary>
     ///     Gets or sets the paths of the decoration files, separated by semicolons; they are applied in this order.
     /// </summary>
     public string? DecorationFile { get; set; }
@@ -353,6 +359,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         Add(arguments, "--deterministic-timestamp", DeterministicTimestamp);
         Add(arguments, "--namespace-base", NamespaceBase);
         Add(arguments, "--conformance", Conformance);
+        AddFlag(arguments, "--conformance-include-excluded", IsTrue(ConformanceIncludeExcluded));
         foreach (var file in Split(DecorationFile))
         {
             Add(arguments, "--decoration", file);

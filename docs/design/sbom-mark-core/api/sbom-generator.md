@@ -132,8 +132,9 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
 The method calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the
 decoration with `DecorationEngine.ApplyAll` for `Decoration` and `Decorations` (step 11 of the pipeline, before the
 model is canonicalized), wraps the model in an `SbomDocument` with no load diagnostics, and evaluates
-`ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration`; the decoration warnings and the
-conformance warnings are added to the diagnostics.
+`ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`,
+decision D54: by default the components that do not ship are skipped and one SBM7307 information reports them); the
+decoration warnings and the conformance warnings are added to the diagnostics.
 
 #### Error Handling
 

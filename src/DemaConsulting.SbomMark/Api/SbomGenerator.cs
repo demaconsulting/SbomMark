@@ -150,7 +150,10 @@ public static class SbomGenerator
             var document = new SbomDocument(model, []);
 
             // The conformance findings of the finished (decorated) model: one warning per failed rule (decision D22)
-            var conformance = RuleEngine.EvaluateForGeneration(document.Model, options.ConformanceProfiles);
+            var conformance = RuleEngine.EvaluateForGeneration(
+                document.Model,
+                options.ConformanceProfiles,
+                options.ConformanceIncludeExcluded);
             return new SbomGenerationResult(document, [.. diagnostics, .. conformance]);
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))

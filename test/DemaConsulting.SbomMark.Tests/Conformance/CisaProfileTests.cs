@@ -45,6 +45,25 @@ public class CisaProfileTests
         ConformanceFixtures.AssertDefectReported(code);
 
     /// <summary>
+    ///     Gets the codes of the CISA rules about components that a relationship reaches.
+    /// </summary>
+    public static TheoryData<string> ScopedCodes { get; } = [.. ConformanceFixtures.ScopedComponentCodes(ConformanceFixtures.Cisa)];
+
+    /// <summary>
+    ///     Proves that every component rule skips a component that does not ship by default (build and development
+    ///     scope alike) and evaluates it with the strict option.
+    /// </summary>
+    /// <param name="code">The code of the rule.</param>
+    [Theory]
+    [MemberData(nameof(ScopedCodes))]
+    public void CisaProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict(string code)
+    {
+        // Act / Assert: both scopes that do not ship
+        ConformanceFixtures.AssertSkippedWhenNotShipped(code, DependencyScope.Build);
+        ConformanceFixtures.AssertSkippedWhenNotShipped(code, DependencyScope.Development);
+    }
+
+    /// <summary>
     ///     Proves that the profile has exactly the four rules SBM7101 to SBM7104, each with a fixture pair.
     /// </summary>
     [Fact]

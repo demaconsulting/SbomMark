@@ -35,7 +35,9 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 ///         A thin caller of <see cref="SbomDocument.Check(SbomCheckOptions)"/>: it loads the SBOM (a file, or the
 ///         SBOM embedded in a <c>.nupkg</c>), builds the options from the <see cref="Context"/>, prints one line per
 ///         finding and optionally writes a Markdown report. Without <c>--profile</c> and <c>--policy</c> it checks
-///         the <c>bsi-tr-03183-2</c> profile.
+///         the <c>bsi-tr-03183-2</c> profile. The component rules examine the components that ship only, and an
+///         SBM7307 information reports the skipped ones; <c>--include-excluded</c> evaluates them as well (decision
+///         D54). The summary counts warnings and errors, not information.
 ///     </para>
 ///     <para>
 ///         The exit code follows decision D18: 0 when no finding reaches the severity of <c>--fail-on</c>
@@ -82,6 +84,7 @@ internal static class CheckCommand
         var input = context.Arguments[0];
         var failOn = ParseFailOn(context.GetOption("--fail-on"));
         var policy = context.GetOption("--policy");
+        var includeExcluded = context.HasFlag("--include-excluded");
         var profiles = ParseProfiles(context.GetOptions("--profile"));
         if (profiles.Count == 0 && policy == null)
         {
@@ -100,7 +103,12 @@ internal static class CheckCommand
                 return;
             }
 
-            findings = document.Check(new SbomCheckOptions { Profiles = profiles, LicensePolicyPath = policy });
+            findings = document.Check(new SbomCheckOptions
+            {
+                Profiles = profiles,
+                LicensePolicyPath = policy,
+                IncludeExcluded = includeExcluded,
+            });
         }
         catch (SbomException ex)
         {
@@ -120,15 +128,20 @@ internal static class CheckCommand
 
         var errors = findings.Count(f => f.Severity == SbomSeverity.Error);
         var warnings = findings.Count(f => f.Severity == SbomSeverity.Warning);
-        context.WriteLine(findings.Count == 0
+
+        // The summary counts warnings and errors only; an information such as SBM7307 is not a finding that fails
+        context.WriteLine(errors + warnings == 0
             ? "No findings."
-            : string.Format(CultureInfo.InvariantCulture, "{0} finding(s): {1} error(s), {2} warning(s).", findings.Count, errors, warnings));
+            : string.Format(CultureInfo.InvariantCulture, "{0} finding(s): {1} error(s), {2} warning(s).", errors + warnings, errors, warnings));
 
         var report = context.GetOption("--report");
         if (report != null)
         {
             PathHelpers.CreateParentDirectory(report);
-            File.WriteAllText(report, BuildReport(input, profiles, policy, findings, context.HeadingDepth), new UTF8Encoding(false));
+            File.WriteAllText(
+                report,
+                BuildReport(input, profiles, policy, findings, context.HeadingDepth, includeExcluded),
+                new UTF8Encoding(false));
             context.WriteLine($"Wrote {report}");
         }
 
@@ -152,22 +165,37 @@ internal static class CheckCommand
     /// <param name="policy">The license policy file, or null.</param>
     /// <param name="findings">The findings.</param>
     /// <param name="depth">The heading depth of the title.</param>
+    /// <param name="includeExcluded">Whether the components that do not ship were evaluated.</param>
     /// <returns>The Markdown text, with LF line endings.</returns>
     internal static string BuildReport(
         string input,
         IReadOnlyList<string> profiles,
         string? policy,
         IReadOnlyList<SbomDiagnostic> findings,
-        int depth)
+        int depth,
+        bool includeExcluded = false)
     {
         var text = new StringBuilder();
         text.Append('#', depth).Append(" SBOM check report\n\n");
         text.Append("- Input: ").Append(MarkdownText.CodeSpan(Path.GetFileName(input))).Append('\n');
         text.Append("- Profiles: ").Append(profiles.Count == 0 ? "none" : string.Join(", ", profiles.Select(p => MarkdownText.CodeSpan(p)))).Append('\n');
-        text.Append("- License policy: ").Append(policy == null ? "none" : MarkdownText.CodeSpan(Path.GetFileName(policy))).Append("\n\n");
-        if (findings.Count == 0)
+        if (includeExcluded)
         {
-            return text.Append("No findings.\n").ToString();
+            text.Append("- Components that do not ship: evaluated\n");
+        }
+
+        text.Append("- License policy: ").Append(policy == null ? "none" : MarkdownText.CodeSpan(Path.GetFileName(policy))).Append("\n\n");
+
+        // Only warnings and errors are findings; an information (SBM7307) is listed but does not count
+        if (findings.All(f => f.Severity == SbomSeverity.Info))
+        {
+            text.Append("No findings.\n");
+            if (findings.Count == 0)
+            {
+                return text.ToString();
+            }
+
+            text.Append('\n');
         }
 
         text.Append("| Severity | Code | Finding | Clause |\n| --- | --- | --- | --- |\n");

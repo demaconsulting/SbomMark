@@ -34,6 +34,12 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         fails for every component does not flood the build log (decision D22). The model is not modified.
 ///     </para>
 ///     <para>
+///         The component-level rules of every profile examine the components that ship only (decision D54): a
+///         component that does not ship (<see cref="RuleText.NotShipped"/>) is skipped, and one SBM7307 information
+///         reports how many were skipped, unless the caller includes excluded components. The document-level rules are
+///         not affected.
+///     </para>
+///     <para>
 ///         Stateless and thread-safe.
 ///     </para>
 /// </remarks>
@@ -100,24 +106,45 @@ internal static class RuleEngine
     /// <param name="model">The model; it is not modified.</param>
     /// <param name="profiles">The profile names, which <see cref="NormalizeProfiles"/> accepts.</param>
     /// <param name="maxExamples">The maximum number of element names in one diagnostic.</param>
-    /// <returns>One diagnostic per failed rule, ordered by code; empty when every rule passes.</returns>
+    /// <param name="includeExcluded">
+    ///     False (the default) to skip the components that do not ship in the component-level rules, and to report the
+    ///     number skipped in one SBM7307 information; true to evaluate every listed component (decision D54).
+    /// </param>
+    /// <returns>
+    ///     One diagnostic per failed rule, and SBM7307 when components were skipped, ordered by code; empty when every
+    ///     rule passes and nothing was skipped.
+    /// </returns>
     /// <exception cref="SbomException">Thrown with SBM7306 when a profile is not known.</exception>
-    public static IReadOnlyList<SbomDiagnostic> Evaluate(SbomModel model, IEnumerable<string> profiles, int maxExamples)
+    public static IReadOnlyList<SbomDiagnostic> Evaluate(
+        SbomModel model,
+        IEnumerable<string> profiles,
+        int maxExamples,
+        bool includeExcluded = false)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(profiles);
 
+        // The scope of delivery is computed once and applies to every component-level rule of every profile
+        var skipKeys = includeExcluded ? new HashSet<string>(StringComparer.Ordinal) : RuleText.NotShipped(model);
         var diagnostics = new List<SbomDiagnostic>();
+        var componentRules = false;
         foreach (var profile in NormalizeProfiles(profiles))
         {
             foreach (var rule in RulesOf(profile, model))
             {
-                var failures = rule.Evaluate(model);
+                componentRules |= rule.ComponentLevel;
+                var failures = rule.Evaluate(model, skipKeys);
                 if (failures.Count > 0)
                 {
                     diagnostics.Add(Aggregate(rule.Code, rule.Clause, rule.DocumentLevel, failures, maxExamples));
                 }
             }
+        }
+
+        // Make the skip visible: one information with the count and the first names (decision D54)
+        if (componentRules && skipKeys.Count > 0)
+        {
+            diagnostics.Add(DescribeSkipped(model, skipKeys));
         }
 
         return diagnostics.OrderBy(d => d.Code, StringComparer.Ordinal).ToList();
@@ -129,10 +156,14 @@ internal static class RuleEngine
     /// </summary>
     /// <param name="model">The model; it is not modified.</param>
     /// <param name="profiles">The profile names; an empty list means no conformance check.</param>
+    /// <param name="includeExcluded">True to evaluate the components that do not ship as well.</param>
     /// <returns>One warning per failed rule, with the count and up to five example names.</returns>
     /// <exception cref="SbomException">Thrown with SBM7306 when a profile is not known.</exception>
-    public static IReadOnlyList<SbomDiagnostic> EvaluateForGeneration(SbomModel model, IEnumerable<string> profiles) =>
-        Evaluate(model, profiles, GenerationExamples);
+    public static IReadOnlyList<SbomDiagnostic> EvaluateForGeneration(
+        SbomModel model,
+        IEnumerable<string> profiles,
+        bool includeExcluded = false) =>
+        Evaluate(model, profiles, GenerationExamples, includeExcluded);
 
     /// <summary>
     ///     Aggregates the failures of one rule or code into one diagnostic.
@@ -163,6 +194,31 @@ internal static class RuleEngine
         var examples = string.Join(", ", listed) + (more > 0 ? string.Format(CultureInfo.InvariantCulture, ", and {0} more", more) : string.Empty);
         var text = string.Format(CultureInfo.InvariantCulture, "{0} affected ({1})", failures.Count, examples);
         return DiagnosticCatalog.Create(code, text, null, clause);
+    }
+
+    /// <summary>
+    ///     Creates the SBM7307 information about the components that the component rules did not evaluate.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="skipKeys">The keys of the skipped components; not empty.</param>
+    /// <returns>The information, with the count and up to <see cref="GenerationExamples"/> names.</returns>
+    private static SbomDiagnostic DescribeSkipped(SbomModel model, IReadOnlySet<string> skipKeys)
+    {
+        var names = skipKeys
+            .Select(key => ConformanceRule.Describe(model.Components[key]))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        var listed = string.Join(", ", names.Take(GenerationExamples));
+        var more = names.Count - GenerationExamples;
+        var detail = string.Format(
+            CultureInfo.InvariantCulture,
+            "{0} skipped ({1}{2}); they are build or development dependencies that stay in the SBOM, and the option " +
+            "to include excluded components evaluates them",
+            skipKeys.Count,
+            listed,
+            more > 0 ? string.Format(CultureInfo.InvariantCulture, ", and {0} more", more) : string.Empty);
+        return DiagnosticCatalog.Create("SBM7307", detail, null, null);
     }
 
     /// <summary>

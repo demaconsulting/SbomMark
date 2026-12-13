@@ -22,6 +22,7 @@ N/A - standard test environment.
 - A conformant document saved as CycloneDX and loaded passes the NTIA, CISA and BSI profiles.
 - An SPDX 2.3 document gets SBM7210 and no other BSI finding; CycloneDX 1.5 gets SBM7210 and CycloneDX 1.6 does not.
 - Vulnerability data in a loaded CycloneDX document gives SBM7211 with its count.
+- A component that does not ship is skipped by the component rules by default and evaluated with the strict option.
 - The subject of a generated document without a hash is exempt from SBM7208, and the subject of a loaded document is
   not.
 - A project that the build compiled is not reported by SBM7215 for its missing package URL in a generated model, a
@@ -35,6 +36,11 @@ N/A - standard test environment.
 **BsiProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule**: For each of the sixteen codes, the conformant
 sample passes and the sample with the defect reports only that code. This scenario is tested by
 `BsiProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule`.
+
+**BsiProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict**: For each component rule (SBM7203 to
+SBM7209 and SBM7212 to SBM7215), the component with the defect is reported while it ships, skipped with one SBM7307
+information when only a build relationship (and then only a development relationship) reaches it, and reported again
+with the strict option (decision D54). This scenario is tested by the test of the same name (a theory over the codes).
 
 **BsiProfile_Rule_DeficientSample_CitesClause**: For each code the finding carries the clause of the guideline that the
 rule documents (for example `BSI TR-03183-2 v2.1.0, 5.2.2 (Distribution licenses)` for SBM7207). This scenario is tested

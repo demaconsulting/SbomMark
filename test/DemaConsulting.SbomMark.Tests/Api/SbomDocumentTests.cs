@@ -21,6 +21,8 @@
 
 using System.Text;
 using System.Text.Json;
+using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Conformance;
 using DemaConsulting.SbomMark.Tests.Corpus;
 using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
 
@@ -351,5 +353,56 @@ public class SbomDocumentTests
         var missing = Assert.Throws<SbomException>(() =>
             document.Check(new SbomCheckOptions { LicensePolicyPath = Path.Join(Path.GetTempPath(), "missing-policy.yaml") }));
         Assert.Equal("SBM7305", Assert.Single(missing.Diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Gets a loaded CycloneDX document with a build-only analyzer that has no supplier.
+    /// </summary>
+    /// <returns>The document.</returns>
+    private static SbomDocument DocumentWithBuildOnlyAnalyzer()
+    {
+        var model = ConformanceFixtures.ConformantModel();
+        ConformanceFixtures.AddScoped(model, "Analyzer.One", c => c.Supplier = null, DependencyScope.Build);
+        return Load(Save(Document(model), SbomFormat.CycloneDx).Bytes);
+    }
+
+    /// <summary>
+    ///     Proves that a check skips a component that does not ship by default, reports one SBM7307 information with
+    ///     the count and the name, and that the information is the only finding.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Check_Default_SkipsBuildOnlyAndReportsSbm7307()
+    {
+        // Arrange: a loaded document whose only defect is on a build-only component
+        var document = DocumentWithBuildOnlyAnalyzer();
+
+        // Act
+        var findings = document.Check(new SbomCheckOptions { Profiles = ["ntia-2021"] });
+
+        // Assert
+        var information = Assert.Single(findings);
+        Assert.Equal("SBM7307", information.Code);
+        Assert.Equal(SbomSeverity.Info, information.Severity);
+        Assert.Contains("1 skipped (Analyzer.One)", information.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the strict option evaluates the build-only component, so its defect is reported and nothing is
+    ///     skipped.
+    /// </summary>
+    [Fact]
+    public void SbomDocument_Check_IncludeExcluded_EvaluatesBuildOnlyComponents()
+    {
+        // Arrange
+        var document = DocumentWithBuildOnlyAnalyzer();
+
+        // Act
+        var findings = document.Check(new SbomCheckOptions { Profiles = ["ntia-2021"], IncludeExcluded = true });
+
+        // Assert
+        var finding = Assert.Single(findings);
+        Assert.Equal("SBM7001", finding.Code);
+        Assert.Equal(SbomSeverity.Warning, finding.Severity);
+        Assert.Contains("Analyzer.One", finding.Message, StringComparison.Ordinal);
     }
 }

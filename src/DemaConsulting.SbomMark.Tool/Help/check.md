@@ -51,8 +51,17 @@ examples:
 | `--policy <file>` | A license policy file; see below. |
 | `--report <file>` | Also write the findings as a Markdown table. |
 | `--fail-on <severity>` | `warning` (the default) fails on any finding; `error` fails only on errors. |
+| `--include-excluded` | Also evaluate the components that do not ship (see below). |
 
 Without `--profile` and `--policy` the tool checks `bsi-tr-03183-2`.
+
+**Scope of delivery.** The component rules of every profile evaluate the components that ship. A component does not
+ship when it is not the subject and every relationship that reaches it is a build or development dependency: CycloneDX
+`scope: excluded`, or SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or
+`TEST_TOOL_OF`. Such a component stays in the SBOM and is not evaluated; one `SBM7307` information gives the count and
+up to five names. BSI TR-03183-2 describes the scope of delivery (5.1, 8.1.11), but 5.2.2 reads "each component
+included in an SBOM", so use `--include-excluded` for an audit that wants every listed component evaluated. The
+information does not count in the summary and does not fail the run; "No findings." means no warning and no error.
 
 **Profiles.** `ntia-2021` holds the NTIA 2021 minimum elements, with known unknowns (SBM7001 to SBM7008).
 `cisa-2025` holds the four elements that the CISA 2025 draft adds: hash, license, tool name and generation context

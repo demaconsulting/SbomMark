@@ -167,4 +167,114 @@ public class ConformanceSubsystemTests
         Assert.Equal(["SBM7210"], bsi.Select(f => f.Code));
         Assert.Empty(ntia);
     }
+
+    /// <summary>
+    ///     Gets a model with a runtime dependency and a build-only analyzer that fails the NTIA supplier rule, the CISA
+    ///     license rule and the BSI creator rule.
+    /// </summary>
+    /// <param name="scope">The scope of the relationship that reaches the analyzer.</param>
+    /// <returns>The model.</returns>
+    private static SbomModel ModelWithAnalyzer(DependencyScope scope)
+    {
+        var model = ConformanceFixtures.ConformantModel();
+        ConformanceFixtures.AddScoped(model, "Analyzer.One", c =>
+        {
+            c.Supplier = null;
+            c.Manufacturer = null;
+            c.DeclaredLicense = LicenseValue.NoAssertion;
+            c.ConcludedLicense = LicenseValue.NoAssertion;
+            c.ConcludedProvenance = null;
+        }, scope);
+        return model;
+    }
+
+    /// <summary>
+    ///     Proves that every profile skips the component that does not ship by default, in generation and in a check,
+    ///     and evaluates it with the strict option.
+    /// </summary>
+    [Fact]
+    public void ConformanceSubsystem_DeliveryScope_EveryProfile_SkipsExcludedByDefault()
+    {
+        // Arrange: a model with a build-only analyzer that fails a rule of each profile
+        var model = ModelWithAnalyzer(DependencyScope.Build);
+
+        // Act: generation-time evaluation (default and strict) and a check of the document (default and strict)
+        var generation = RuleEngine.EvaluateForGeneration(model, RuleEngine.ProfileNames);
+        var generationStrict = RuleEngine.EvaluateForGeneration(model, RuleEngine.ProfileNames, includeExcluded: true);
+        var check = Document(model).Check(new SbomCheckOptions { Profiles = RuleEngine.ProfileNames });
+        var checkStrict = Document(model).Check(new SbomCheckOptions { Profiles = RuleEngine.ProfileNames, IncludeExcluded = true });
+
+        // Assert: by default one information; strict names the analyzer in a rule of each profile
+        Assert.Equal(["SBM7307"], generation.Select(f => f.Code));
+        Assert.Equal(["SBM7307"], check.Select(f => f.Code));
+        foreach (var findings in new[] { generationStrict, checkStrict })
+        {
+            Assert.Equal(["SBM7001", "SBM7102", "SBM7203", "SBM7207", "SBM7214"], findings.Select(f => f.Code));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a CycloneDX document with <c>scope: excluded</c> and SPDX documents with each of the build and
+    ///     development relationship types give the same decision, and that a relationship that ships does not.
+    /// </summary>
+    [Fact]
+    public void ConformanceSubsystem_DeliveryScope_CycloneDxExcludedAndSpdxBuildToolOf_SameDecision()
+    {
+        // Arrange: the model saved as CycloneDX and as SPDX, once with a build and once with a development scope
+        var documents = new List<(string Name, SbomDocument Document, bool Skipped)>();
+        foreach (var scope in new[] { DependencyScope.Build, DependencyScope.Development })
+        {
+            var model = ModelWithAnalyzer(scope);
+            documents.Add(($"cyclonedx-{scope}", Load(Save(Document(model), SbomFormat.CycloneDx).Bytes), true));
+            var spdx = System.Text.Encoding.UTF8.GetString(Save(Document(model), SbomFormat.Spdx).Bytes);
+            var type = scope == DependencyScope.Build ? "BUILD_TOOL_OF" : "DEV_DEPENDENCY_OF";
+            Assert.Contains(type, spdx, StringComparison.Ordinal);
+
+            // Every relationship type that the SPDX specification gives for a tool or a dependency of the build
+            foreach (var other in new[] { "BUILD_TOOL_OF", "DEV_TOOL_OF", "DEV_DEPENDENCY_OF", "TEST_DEPENDENCY_OF", "TEST_TOOL_OF" })
+            {
+                documents.Add(($"spdx-{other}", Load(System.Text.Encoding.UTF8.GetBytes(spdx.Replace(type, other, StringComparison.Ordinal))), true));
+            }
+
+            // BUILD_DEPENDENCY_OF is a compile-scope dependency that ships
+            documents.Add(($"spdx-BUILD_DEPENDENCY_OF-{scope}", Load(System.Text.Encoding.UTF8.GetBytes(spdx.Replace(type, "BUILD_DEPENDENCY_OF", StringComparison.Ordinal))), false));
+        }
+
+        // Act / Assert: the same profiles that apply to the format give the same decision
+        foreach (var (name, document, skipped) in documents)
+        {
+            var codes = document.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia, ConformanceFixtures.Cisa] })
+                .Select(f => f.Code).ToList();
+            var strict = document.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia, ConformanceFixtures.Cisa], IncludeExcluded = true })
+                .Select(f => f.Code).ToList();
+            Assert.True(skipped == codes.SequenceEqual(["SBM7307"]), $"{name}: {string.Join(", ", codes)}");
+            Assert.True(strict.SequenceEqual(["SBM7001", "SBM7102"]), $"{name} strict: {string.Join(", ", strict)}");
+        }
+
+        // The BSI profile of the CycloneDX documents skips the analyzer as well
+        var cyclone = documents.First(d => d.Name.StartsWith("cyclonedx", StringComparison.Ordinal)).Document;
+        Assert.Equal(["SBM7307"], cyclone.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Bsi] }).Select(f => f.Code));
+    }
+
+    /// <summary>
+    ///     Proves that the strict option evaluates every listed component of every profile, so a document that has only
+    ///     build-only defects is clean by default and fails when strict.
+    /// </summary>
+    [Fact]
+    public void ConformanceSubsystem_DeliveryScope_IncludeExcluded_EvaluatesAll()
+    {
+        // Arrange: a loaded CycloneDX document with a build-only analyzer
+        var document = Load(Save(Document(ModelWithAnalyzer(DependencyScope.Build)), SbomFormat.CycloneDx).Bytes);
+
+        // Act
+        var byDefault = document.Check(new SbomCheckOptions { Profiles = RuleEngine.ProfileNames });
+        var strict = document.Check(new SbomCheckOptions { Profiles = RuleEngine.ProfileNames, IncludeExcluded = true });
+
+        // Assert: by default only information, and no warning; strict names the analyzer
+        Assert.All(byDefault, f => Assert.Equal(SbomSeverity.Info, f.Severity));
+        Assert.Contains(byDefault, f => f.Code == "SBM7307" && f.Message.Contains("Analyzer.One", StringComparison.Ordinal));
+        Assert.DoesNotContain(strict, f => f.Code == "SBM7307");
+        Assert.Contains(strict, f => f.Code == "SBM7001" && f.Message.Contains("Analyzer.One", StringComparison.Ordinal));
+        Assert.Contains(strict, f => f.Code == "SBM7203" && f.Message.Contains("Analyzer.One", StringComparison.Ordinal));
+    }
 }

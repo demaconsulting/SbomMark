@@ -467,6 +467,50 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves that a build-only package stays in both SBOM formats, that the conformance rules skip it by default
+    ///     and say so in one SBM7307 information, and that the strict option evaluates it (decision D54).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault()
+    {
+        // Arrange: a tool that has build-only analyzers
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        SbomGenerationOptions With(bool includeExcluded) => new()
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+            ConformanceProfiles = ["bsi-tr-03183-2", "ntia-2021", "cisa-2025"],
+            ConformanceIncludeExcluded = includeExcluded,
+        };
+
+        // Act
+        var byDefault = SbomGenerator.Generate(With(false));
+        var strict = SbomGenerator.Generate(With(true));
+        var (cdx, _) = TestSupport.Save(byDefault.Document, SbomFormat.CycloneDx);
+        var (spdx, _) = TestSupport.Save(byDefault.Document, SbomFormat.Spdx);
+
+        // Assert: both formats still list the analyzer, as excluded in CycloneDX
+        var cdxJson = System.Text.Json.JsonElement.Parse(cdx);
+        Assert.Contains(TestSupport.Array(cdxJson, "components"), c => TestSupport.Text(c, "name") == "SonarAnalyzer.CSharp" && TestSupport.Text(c, "scope") == "excluded");
+        Assert.Contains(TestSupport.Array(System.Text.Json.JsonElement.Parse(spdx), "packages"), p => TestSupport.Text(p, "name") == "SonarAnalyzer.CSharp");
+
+        // The build-only packages are not named by any warning, and one information says how many were skipped
+        var warnings = byDefault.Diagnostics.Where(d => d.Severity == SbomSeverity.Warning && d.Code.StartsWith("SBM7", StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(warnings, d => d.Message.Contains("SonarAnalyzer.CSharp", StringComparison.Ordinal));
+        Assert.DoesNotContain(warnings, d => d.Message.Contains("Microsoft.SourceLink.GitHub", StringComparison.Ordinal));
+        var information = Assert.Single(byDefault.Diagnostics, d => d.Code == "SBM7307");
+        Assert.Equal(SbomSeverity.Info, information.Severity);
+        Assert.Contains("SonarAnalyzer.CSharp", information.Message, StringComparison.Ordinal);
+
+        // The strict option evaluates them and has no information
+        Assert.DoesNotContain(strict.Diagnostics, d => d.Code == "SBM7307");
+        Assert.Contains(strict.Diagnostics, d => d.Code == "SBM7207" && d.Message.Contains("Microsoft.SourceLink.GitHub", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that excluding build dependencies omits them and reports SBM3013.
     /// </summary>
     [Fact]

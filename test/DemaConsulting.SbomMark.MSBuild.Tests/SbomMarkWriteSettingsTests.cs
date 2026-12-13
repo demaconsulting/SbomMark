@@ -57,6 +57,32 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that the include-excluded property of the conformance rules maps to its flag only when it is true, and
+    ///     that a changed value changes the settings content, which is the input of the incremental build.
+    /// </summary>
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("TRUE", true)]
+    [InlineData("false", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void SbomMarkWriteSettings_BuildArguments_ConformanceIncludeExcluded_AddsFlagOnlyWhenTrue(string? value, bool expected)
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings { Conformance = "ntia-2021", ConformanceIncludeExcluded = value };
+
+        // Act
+        var arguments = task.BuildArguments();
+        var content = task.BuildContent(null);
+        task.ConformanceIncludeExcluded = expected ? "false" : "true";
+        var changed = task.BuildContent(null);
+
+        // Assert: the flag follows the conformance option, and the content differs between the two values
+        Assert.Equal(expected ? ["--conformance", "ntia-2021", "--conformance-include-excluded"] : ["--conformance", "ntia-2021"], arguments);
+        Assert.NotEqual(content, changed);
+    }
+
+    /// <summary>
     ///     Proves that several decoration files and several variable files map to repeated options in their order, and
     ///     that the variable files come before the single variables (decision D37).
     /// </summary>

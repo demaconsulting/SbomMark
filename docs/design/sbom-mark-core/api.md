@@ -128,6 +128,7 @@ public sealed class SbomGenerationOptions                                       
     public string? NamespaceBase { get; init; }
     public bool RandomIdentity { get; init; }             // [D8]
     // public IReadOnlyList<string> ConformanceProfiles { get; init; } = ["bsi-tr-03183-2"];   // PR 8 [D22]
+    // public bool ConformanceIncludeExcluded { get; init; }                                   // D54, default false
     public SbomDecoration? Decoration { get; init; }      // PR 7: applied as step 11 of the pipeline
     public IReadOnlyList<SbomDecoration> Decorations { get; init; } = [];   // PR 14c: applied in order after Decoration [D37, D43]
     public IReadOnlyList<SbomInputSbom> InputSboms { get; init; } = [];     // PR 14c: SBOMs of other tools, with a role [D38, D43]
@@ -194,6 +195,7 @@ public sealed class SbomCheckOptions                                            
 {
     public IReadOnlyList<string> Profiles { get; init; } = [];
     public string? LicensePolicyPath { get; init; }
+    public bool IncludeExcluded { get; init; }                                      // D54: also evaluate components that do not ship
 }
 
 public enum SbomReportGrouping { None = 0, License = 1, Supplier = 2 }
@@ -457,7 +459,8 @@ The conformance codes (7xxx, severity per rule):
   guideline (PR 8).
 - **SBM73xx** (PR 8), license policy: 7301 (error) denied license; 7302 (error) license not on the allow list; 7303
   (error) and 7304 (warning) no license assertion, as the policy's `noassertion` setting says; 7305 (error) the policy
-  file is missing or invalid; 7306 (error) the profile name is not known. Every rule finding of the SBM70xx to SBM72xx
+  file is missing or invalid; 7306 (error) the profile name is not known; 7307 (info) the component rules skipped
+  components that do not ship (D54). Every rule finding of the SBM70xx to SBM72xx
   ranges is a warning.
 
 The internal code (9xxx):

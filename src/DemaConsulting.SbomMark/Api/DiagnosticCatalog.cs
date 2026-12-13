@@ -189,7 +189,7 @@ internal static class DiagnosticCatalog
             ["SBM4008"] = (SbomSeverity.Warning, "A decoration file pattern matched no file"),
             ["SBM4009"] = (SbomSeverity.Error, "A decoration value is invalid"),
             ["SBM4010"] = (SbomSeverity.Error, "A variable file is missing or not valid"),
-            // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy (73xx).
+            // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy and conformance scope (73xx).
             // Every rule finding is a warning; the license policy findings that a policy forbids are errors.
             ["SBM7001"] = (SbomSeverity.Warning, "Components have no supplier"),
             ["SBM7002"] = (SbomSeverity.Warning, "Components have no name"),
@@ -228,6 +228,7 @@ internal static class DiagnosticCatalog
             ["SBM7304"] = (SbomSeverity.Warning, "Components have no license assertion"),
             ["SBM7305"] = (SbomSeverity.Error, "The license policy file is missing or invalid"),
             ["SBM7306"] = (SbomSeverity.Error, "The conformance profile is not known"),
+            ["SBM7307"] = (SbomSeverity.Info, "Conformance rules did not evaluate components that do not ship"),
 
             // MSBuild and packaging (5xxx)
             ["SBM5001"] = (SbomSeverity.Error, "The pack produced no .nupkg package"),

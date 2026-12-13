@@ -89,7 +89,7 @@ holds only the Markdown. A command prints no banner.
 **check**: evaluates profiles and policy (PR 8).
 
 - *Synopsis*: `sbommark check <sbom|nupkg> [--profile ntia-2021|cisa-2025|bsi-tr-03183-2]... [--policy <file>]
-  [--report <md>] [--fail-on error|warning]`.
+  [--report <md>] [--fail-on error|warning] [--include-excluded]`.
 - *Input*: an SBOM file, or a `.nupkg` whose embedded CycloneDX SBOM is checked (the CycloneDX SBOM is the one that
   BSI TR-03183-2 applies to).
 - *Profiles*: `--profile` repeats, and one value may hold several names separated by `;` or `,`. Without `--profile`
@@ -99,6 +99,9 @@ holds only the Markdown. A command prints no banner.
   which is `warning` by default, so that any finding fails the run; `--fail-on error` fails only on errors (a denied
   license, for example). It also exits with 1, with the diagnostic, when the input cannot be loaded, a profile name is
   unknown (SBM7306) or the policy file is invalid (SBM7305).
+- *Scope of delivery*: the component rules skip the components that do not ship (CycloneDX `scope: excluded`, SPDX
+  `BUILD_TOOL_OF` and the development relationship types) and one `info SBM7307` line says how many; the summary and the
+  exit code count warnings and errors only. `--include-excluded` evaluates every listed component (decision D54).
 
 ### Design
 

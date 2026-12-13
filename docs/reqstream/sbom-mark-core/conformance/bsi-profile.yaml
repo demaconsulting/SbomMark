@@ -49,3 +49,15 @@ sections:
                 tests:
                   - BsiProfile_Spdx23_ReportsFormatFindingOnly
                   - BsiProfile_CycloneDxVersion_BeforeOnePointSix_ReportsFormatFinding
+
+              - id: SbomMarkCore-BsiProfile-DeliveryScope
+                title: >-
+                  The BsiProfile component rules (SBM7203 to SBM7209 and SBM7212 to SBM7215) shall examine the
+                  components in the scope of delivery (BSI TR-03183-2 5.1 and 8.1.11) and not a component that does not
+                  ship, unless the caller includes excluded components for a strict reading of 5.2.2.
+                justification: |
+                  BSI describes the scope of delivery, but 5.2.2 reads "each component included in an SBOM" and defines
+                  no exemption for build tools, so the default is an interpretation and the strict mode is the
+                  alternative (decision D54, see the Design Decisions document).
+                tests:
+                  - BsiProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict

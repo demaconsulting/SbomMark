@@ -264,6 +264,37 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate skips a build-only package in the conformance rules by default, says so with one
+    ///     SBM7307 information, and evaluates it with <c>--conformance-include-excluded</c>; the package stays in the
+    ///     SBOM either way.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_ConformanceIncludeExcluded_EvaluatesBuildOnlyPackage()
+    {
+        // Arrange: the fixture package with a build-only analyzer in the restore result
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path).WithBuildOnlyAnalyzer();
+
+        // Act: generate with the default, and with the strict flag
+        var byDefault = InProcessTool.Run(out var defaultOutput, out _, fixture.GenerateArguments(folder.Combine("out")));
+        var strict = InProcessTool.Run(out var strictOutput, out _, fixture.GenerateArguments(folder.Combine("out-strict"), "--conformance-include-excluded"));
+
+        // Assert: skipped by default with the information, named by a warning when strict; the SBOM lists it both times
+        Assert.Equal(0, byDefault);
+        Assert.Equal(0, strict);
+        var lines = defaultOutput.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        Assert.Single(lines, l => l.StartsWith("info SBM7307:", StringComparison.Ordinal) && l.Contains("Fixture.Analyzer", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.StartsWith("warning SBM72", StringComparison.Ordinal) && l.Contains("Fixture.Analyzer", StringComparison.Ordinal));
+        Assert.DoesNotContain("SBM7307", strictOutput, StringComparison.Ordinal);
+        Assert.Contains(strictOutput.Split('\n'), l => l.StartsWith("warning SBM72", StringComparison.Ordinal) && l.Contains("Fixture.Analyzer", StringComparison.Ordinal));
+        foreach (var output in new[] { "out", "out-strict" })
+        {
+            var document = SbomDocument.Load(Path.Join(folder.Combine(output), GenerationFixture.BaseName + ".cdx.json"));
+            Assert.Contains(document.Components, c => c.Name == "Fixture.Analyzer");
+        }
+    }
+
+    /// <summary>
     ///     Test that generate prints the aggregated BSI conformance findings as warnings, one line per failed rule, and
     ///     that --conformance none prints none.
     /// </summary>

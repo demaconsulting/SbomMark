@@ -25,6 +25,8 @@ N/A - standard test environment. The fixture is created in a unique temporary fo
 - A decoration of the options is applied to the document, and a colliding decoration is rejected with SBM4006.
 - The conformance profiles are evaluated on the finished document, none for an empty list, and an unknown profile is
   rejected with SBM7306.
+- The component rules skip a build-only package by default, which stays in both SBOM formats, with one SBM7307
+  information, and evaluate it when `ConformanceIncludeExcluded` is true.
 
 #### Test Scenarios
 
@@ -53,6 +55,12 @@ SBM4006. These scenarios are tested by the two tests of the same names.
 **SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown**: No profile gives no conformance finding, the NTIA
 profile gives only its findings, and an unknown profile is rejected with SBM7306. This scenario is tested by
 `SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown`.
+
+**SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault**: A tool whose restore graph has build-only
+analyzers is generated with all three profiles. By default both formats list `SonarAnalyzer.CSharp` (CycloneDX
+`scope: excluded`), no warning names the analyzers, and one SBM7307 information names `SonarAnalyzer.CSharp`; with
+`ConformanceIncludeExcluded` there is no SBM7307 and SBM7207 names `Microsoft.SourceLink.GitHub`. This scenario is
+tested by the test of the same name.
 
 **GenerationSubsystem_Plugin_AddsComponentsEdgesAndProvenance**,
 **GenerationSubsystem_Detectors_Folder_IgnoredWithSbm3028** and **GenerationSubsystem_Detectors_Folder_PluginRuns**: The

@@ -551,6 +551,19 @@ sections:
           - SbomMarkTool_Check_FailOn_ThresholdSetsExitCode
           - SbomMarkTool_Check_BsiFailing_ExitsOne
 
+      - id: SbomMarkTool-System-CheckIncludeExcluded
+        title: >-
+          The tool shall not evaluate the components that do not ship in the conformance rules of the check command
+          by default, for CycloneDX and SPDX documents, and shall evaluate them with `--include-excluded`.
+        tags: [system]
+        justification: |
+          A build tool that an SBOM lists must give the same decision in a check of the document as at generation
+          (decision D54, see the Design Decisions document), and a strict audit needs the opt-in.
+        children:
+          - SbomMarkTool-Commands-ConformanceScope
+        tests:
+          - SbomMarkTool_Check_IncludeExcluded_EvaluatesBuildOnlyComponents
+
       - id: SbomMarkTool-System-Verify
         title: >-
           The tool shall exit with 1 on any discrepancy between the payload of a package and its embedded SBOM when the

@@ -29,9 +29,10 @@ the license policy file.
 
 - *Type*: In-process .NET instance method of the public API.
 - *Role*: Provider.
-- *Contract*: Accepts an `SbomCheckOptions` with `Profiles` (a list of profile names, matched in any letter case) and
-  `LicensePolicyPath`, and returns one diagnostic per failed rule, ordered by code. It backs
-  `sbommark check <sbom|nupkg> [--profile ...] [--policy <file>] [--report <md>] [--fail-on error|warning]`.
+- *Contract*: Accepts an `SbomCheckOptions` with `Profiles` (a list of profile names, matched in any letter case),
+  `LicensePolicyPath` and `IncludeExcluded` (default false), and returns one diagnostic per failed rule, ordered by
+  code, and one SBM7307 information when components that do not ship were skipped. It backs
+  `sbommark check <sbom|nupkg> [--profile ...] [--policy <file>] [--report <md>] [--fail-on error|warning] [--include-excluded]`.
 - *Constraints*: Does not modify the document. An unknown profile name is SBM7306 and an invalid or missing policy file
   is SBM7305, both errors that the call throws as an `SbomException`. A check lists every failing component by name.
   Every rule finding has the fixed severity *warning* and the license policy findings that a policy forbids are
@@ -43,7 +44,8 @@ the license policy file.
 - *Role*: Provider.
 - *Contract*: Evaluates the profiles of `SbomGenerationOptions.ConformanceProfiles` (default `bsi-tr-03183-2`; the
   MSBuild property `SbomMarkConformance` takes a `;`-separated list or `none`) over the model and returns the aggregated
-  findings, which are warnings.
+  findings, which are warnings, and the SBM7307 information. `SbomGenerationOptions.ConformanceIncludeExcluded` (MSBuild
+  property `SbomMarkConformanceIncludeExcluded`, default false) also evaluates the components that do not ship.
 - *Constraints*: See *Aggregation*.
 
 **Diagnostic codes**: Each rule reports a code from its profile's range. The Api subsystem's Diagnostic Catalog holds
@@ -53,6 +55,7 @@ the complete catalog.
 - SBM7101 to SBM7104: CISA 2025.
 - SBM7201 to SBM7216: BSI TR-03183-2.
 - SBM7301 to SBM7306: license policy and options (see *License policy*).
+- SBM7307: information that the component rules skipped components that do not ship (see *Delivery scope*).
 
 ### Design
 
@@ -69,10 +72,30 @@ A profile that applies to CycloneDX only reports a format finding for input in a
 Every rule carries the clause of its specification. Interpretations of a specification are flagged in the rule
 documentation of the profile.
 
+#### Delivery scope
+
+By default every component-level rule of every profile examines the components that ship only (decision D54). A
+component does not ship when it is not the subject and every relationship that reaches it is a depends-on relationship
+with the scope build or development; in the formats this is CycloneDX `scope: excluded` on a component that a
+`dependencies` entry reaches, and SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` and
+`TEST_TOOL_OF`. A component that anything contains, that a runtime or unscoped relationship reaches, or that nothing
+reaches ships. The model keeps the scope on the relationships, so a generated model and a loaded CycloneDX or SPDX
+document give the same decision. The rule engine computes the set once (`RuleText.NotShipped`) and the component rules
+skip it; the document-level rules, the license policy and the SBOM itself are not affected, and the rule codes are
+unchanged. One SBM7307 information reports the number of skipped components and up to five names, so the default cannot
+hide a finding silently. `SbomCheckOptions.IncludeExcluded`, `SbomGenerationOptions.ConformanceIncludeExcluded`,
+`check --include-excluded`, `generate --conformance-include-excluded` and the MSBuild property
+`SbomMarkConformanceIncludeExcluded` evaluate every listed component instead. The default is an interpretation: BSI
+TR-03183-2 describes the scope of delivery (5.1, 8.1.11) but 5.2.2 reads "each component included in an SBOM". This
+replaces the rule-specific exemption of build-only components in SBM7001 and SBM7008 (decision D48). A CycloneDX
+component with `scope: excluded` that no dependency entry reaches has no relationship, so it is evaluated; a model field
+for the scope would close that gap.
+
 #### Severities
 
 The catalog fixes one severity per code (D13). Every rule finding is a *warning*, because generation reports them as
-warnings (D22) and a consumer escalates them with `WarningsAsErrors` or `--fail-on warning`. The license policy
+warnings (D22) and a consumer escalates them with `WarningsAsErrors` or `--fail-on warning`. SBM7307 is the one
+information of the range: it never fails a gate and is not counted as a finding. The license policy
 findings that a policy can forbid are *errors*: SBM7301 (denied license), SBM7302 (license not on the allow list) and
 SBM7303 (a license of NOASSERTION that the policy treats as an error). SBM7304 is the same finding as a warning, so the
 `noassertion` setting of the policy chooses between two codes. SBM7305 (the policy file) and SBM7306 (the profile name)
