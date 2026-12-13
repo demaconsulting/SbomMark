@@ -75,11 +75,14 @@ documentation of the profile.
 #### Delivery scope
 
 By default every component-level rule of every profile examines the components that ship only (decision D54). A
-component does not ship when it is not the subject and every relationship that reaches it is a depends-on relationship
-with the scope build or development; in the formats this is CycloneDX `scope: excluded` on a component that a
-`dependencies` entry reaches, and SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` and
-`TEST_TOOL_OF`. A component that anything contains, that a runtime or unscoped relationship reaches, or that nothing
-reaches ships. The model keeps the scope on the relationships, so a generated model and a loaded CycloneDX or SPDX
+component does not ship when it is not the subject and the delivered roots do not reach it: the traversal starts at the
+described components and at every component that no relationship reaches, and follows the contains relationships and
+the depends-on relationships with a runtime or no scope, from the dependent to the dependency. In the formats the
+excluded scopes are CycloneDX `scope: excluded` on a component that a `dependencies` entry reaches, and SPDX
+`BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` and `TEST_TOOL_OF`. So a component that only
+build or development relationships reach does not ship, and neither does one that only a component that does not ship
+reaches (a runtime dependency of a build tool); a component that any runtime path from a root reaches, or that nothing
+reaches, ships. The model keeps the scope on the relationships, so a generated model and a loaded CycloneDX or SPDX
 document give the same decision. The rule engine computes the set once (`RuleText.NotShipped`) and the component rules
 skip it; the document-level rules, the license policy and the SBOM itself are not affected, and the rule codes are
 unchanged. One SBM7307 information reports the number of skipped components and up to five names, so the default cannot

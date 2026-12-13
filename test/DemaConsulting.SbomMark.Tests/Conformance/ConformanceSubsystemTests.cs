@@ -257,6 +257,39 @@ public class ConformanceSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a runtime dependency that only a build tool reaches is skipped in the same way at pack time and
+    ///     in a check of a CycloneDX or SPDX document, and is evaluated again with the strict option.
+    /// </summary>
+    [Fact]
+    public void ConformanceSubsystem_DeliveryScope_RuntimeDependencyOfBuildTool_SameDecisionInBothFormats()
+    {
+        // Arrange: subject -> tool (build) -> library (runtime), generated, saved as CycloneDX and as SPDX, and loaded
+        var model = ConformanceFixtures.ConformantModel();
+        var tool = ConformanceFixtures.AddScoped(model, "Build.Tool", c => c.Supplier = null, DependencyScope.Build);
+        var library = ConformanceFixtures.AddDependency(model, "Tool.Library", c => c.Supplier = null, linked: false, hash: true);
+        CorpusModels.Depend(model, tool.Key, library.Key, DependencyScope.Runtime);
+        var documents = new[]
+        {
+            ("generated", Document(model)),
+            ("cyclonedx", Load(Save(Document(model), SbomFormat.CycloneDx).Bytes)),
+            ("spdx", Load(Save(Document(model), SbomFormat.Spdx).Bytes)),
+        };
+
+        // Act / Assert: the same decision everywhere, and both are evaluated when strict
+        Assert.Equal(["SBM7307"], RuleEngine.EvaluateForGeneration(model, [ConformanceFixtures.Ntia]).Select(f => f.Code));
+        foreach (var (name, document) in documents)
+        {
+            var findings = document.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia] });
+            var information = Assert.Single(findings);
+            Assert.True(information.Code == "SBM7307" &&
+                        information.Message.Contains("2 skipped (Build.Tool, Tool.Library)", StringComparison.Ordinal),
+                $"{name}: {information.Code} {information.Message}");
+            var strict = Assert.Single(document.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Ntia], IncludeExcluded = true }));
+            Assert.True(strict.Code == "SBM7001" && strict.Message.Contains("2 affected", StringComparison.Ordinal), $"{name} strict");
+        }
+    }
+
+    /// <summary>
     ///     Proves that the strict option evaluates every listed component of every profile, so a document that has only
     ///     build-only defects is clean by default and fails when strict.
     /// </summary>

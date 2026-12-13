@@ -55,10 +55,13 @@ examples:
 
 Without `--profile` and `--policy` the tool checks `bsi-tr-03183-2`.
 
-**Scope of delivery.** The component rules of every profile evaluate the components that ship. A component does not
-ship when it is not the subject and every relationship that reaches it is a build or development dependency: CycloneDX
-`scope: excluded`, or SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or
-`TEST_TOOL_OF`. Such a component stays in the SBOM and is not evaluated; one `SBM7307` information gives the count and
+**Scope of delivery.** The component rules of every profile evaluate the components that ship. The scope of delivery
+is what the subject reaches through runtime, unscoped and contains relationships; a component that is not the subject
+does not ship when only build or development dependencies reach it (CycloneDX `scope: excluded`, or SPDX
+`BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF`), or only a component that
+does not ship reaches it (a library that only a build tool needs). A component that any runtime path from the subject
+reaches ships, and so does one that no relationship reaches. Such a component stays in the SBOM and is not evaluated;
+one `SBM7307` information gives the count and
 up to five names. BSI TR-03183-2 describes the scope of delivery (5.1, 8.1.11), but 5.2.2 reads "each component
 included in an SBOM", so use `--include-excluded` for an audit that wants every listed component evaluated. The
 information does not count in the summary and does not fail the run; "No findings." means no warning and no error.

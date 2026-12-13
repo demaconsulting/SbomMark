@@ -38,8 +38,9 @@ sections:
               - id: SbomMarkCore-RuleEngine-DeliveryScope
                 title: >-
                   The RuleEngine class shall, by default, leave the components that do not ship out of every
-                  component-level rule of every profile (a component that is not the subject and that only
-                  depends-on relationships of the scope build or development reach, and that nothing contains), leave
+                  component-level rule of every profile (a component that is not the subject and that the delivered
+                  roots do not reach through runtime, unscoped and contains relationships, as a build tool and what
+                  only that tool depends on), leave
                   the document-level rules and the SBOM unchanged, and evaluate every listed component when the caller
                   includes excluded components.
                 justification: |
@@ -52,6 +53,13 @@ sections:
                   - RuleEngine_Evaluate_IncludeExcluded_EvaluatesBuildOnlyComponent
                   - RuleEngine_Evaluate_DocumentRules_UnaffectedByScope
                   - RuleEngine_Evaluate_ContainedMixedScopeOrUnreachedComponent_NotSkipped
+                  - RuleEngine_Evaluate_RuntimeDependencyOfBuildTool_SkippedAndStrictEvaluates
+                  - RuleEngine_Evaluate_DiamondWithOneRuntimePath_LibraryShips
+                  - RuleEngine_NotShipped_SubjectReachedOnlyByBuildEdges_NeverSkipped
+                  - RuleEngine_NotShipped_Cycles_TerminateWithCorrectResult
+                  - RuleEngine_NotShipped_FlatDocumentWithoutRelationships_NothingSkipped
+                  - RuleEngine_NotShipped_ContainedByShippedOrBuildTool_FollowsTheContainer
+                  - ConformanceSubsystem_DeliveryScope_RuntimeDependencyOfBuildTool_SameDecisionInBothFormats
 
               - id: SbomMarkCore-RuleEngine-SkippedReport
                 title: >-

@@ -38,11 +38,11 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         state): the dependency-relationship rule (SBM7005) flags a component that no relationship includes, except
 ///         the subject; the known-unknowns rule (SBM7008) flags a component that lists no dependency and does not
 ///         state that its dependencies are complete (known empty) or incomplete. The component rules examine the
-///         components that ship only: a build-only component (every relationship that reaches it has the scope build
-///         or development and nothing contains it) is skipped by the rule engine, because the minimum elements
-///         describe the software that is delivered and the maker of a build tool that an SBOM of another tool lists
-///         is not known (decisions D48 and D54; the strict option of the engine examines it as well). Stateless and
-///         thread-safe.
+///         components that ship only: a component outside the scope of delivery (the delivered roots reach it by no
+///         runtime or contains path, for example a build tool and what only that tool depends on) is skipped by the
+///         rule engine, because the minimum elements describe the software that is delivered and the maker of a build
+///         tool that an SBOM of another tool lists is not known (decisions D48 and D54; the strict option of the
+///         engine examines it as well). Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class NtiaProfile
@@ -118,36 +118,66 @@ internal static class RuleText
         party != null && (!IsBlank(party.Email) || !IsBlank(party.Url));
 
     /// <summary>
-    ///     Gets the keys of the components that do not ship, in one pass over the relationships: a component is a tool
-    ///     of the build rather than a part of the delivered software when it is not the subject, it is the target of
-    ///     depends-on relationships, all of them with the scope build or development, and nothing contains it
-    ///     (decisions D48 and D54). A component that nothing reaches, that anything contains, or that any runtime or
-    ///     unscoped relationship reaches ships.
+    ///     Gets the keys of the components that do not ship: the scope of delivery is the reachability from the
+    ///     delivered roots (decisions D48 and D54), computed in one pass. The roots are the described components
+    ///     (the subject first) and every component that no relationship reaches (so that a flat document without
+    ///     relationships skips nothing). From a shipped component the traversal follows the depends-on relationships
+    ///     whose scope is runtime or unscoped, and the contains relationships, from the dependent to the dependency
+    ///     and from the container to the contained (the readers normalize the direction of every SPDX relationship
+    ///     type that way). A depends-on relationship with the scope build or development is not followed, so a
+    ///     component that only such a relationship reaches does not ship, and neither does one that only a component
+    ///     that does not ship reaches (a runtime dependency of a build tool). A component reached by any runtime path
+    ///     from a root ships, whatever other paths reach it. Terminates on cycles.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The keys of the components that do not ship; empty when every component ships.</returns>
     public static IReadOnlySet<string> NotShipped(SbomModel model)
     {
-        // A component is kept as a candidate until a relationship proves that it ships
-        var candidates = new HashSet<string>(StringComparer.Ordinal);
-        var shipped = new HashSet<string>(StringComparer.Ordinal);
+        // Index the edges that carry delivery, and note the components that any relationship reaches
+        var followed = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var reached = new HashSet<string>(StringComparer.Ordinal);
         foreach (var relationship in model.Relationships.Where(r => r.From != r.To))
         {
+            reached.Add(relationship.To);
             if (relationship.Kind == RelationshipKind.DependsOn &&
                 relationship.Scope is DependencyScope.Build or DependencyScope.Development)
             {
-                candidates.Add(relationship.To);
+                continue;
             }
-            else
+
+            if (!followed.TryGetValue(relationship.From, out var targets))
             {
-                shipped.Add(relationship.To);
+                followed[relationship.From] = targets = [];
+            }
+
+            targets.Add(relationship.To);
+        }
+
+        // Start at the roots: the described components and the components that nothing reaches
+        var shipped = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<string>();
+        var roots = model.Components.Keys.Where(key => !reached.Contains(key))
+            .Concat(model.DescribedKeys.Where(model.Components.ContainsKey));
+        foreach (var key in roots.Where(shipped.Add))
+        {
+            pending.Push(key);
+        }
+
+        // Follow the runtime and contains edges; the visited set ends a cycle
+        while (pending.Count > 0)
+        {
+            if (!followed.TryGetValue(pending.Pop(), out var targets))
+            {
+                continue;
+            }
+
+            foreach (var target in targets.Where(shipped.Add))
+            {
+                pending.Push(target);
             }
         }
 
-        candidates.ExceptWith(shipped);
-        candidates.RemoveWhere(key => !model.Components.TryGetValue(key, out var component) ||
-                                      ReferenceEquals(component, model.Subject));
-        return candidates;
+        return new HashSet<string>(model.Components.Keys.Where(key => !shipped.Contains(key)), StringComparer.Ordinal);
     }
 
 

@@ -753,12 +753,17 @@ only, and "No findings." means that there is none of them.
 ## Scope of Delivery
 
 The component rules of every profile (`ntia-2021`, `cisa-2025` and `bsi-tr-03183-2`) evaluate the components that
-**ship**. A component does not ship when it is not the subject and every relationship that reaches it is a build or
-development dependency: in CycloneDX a component with `scope: excluded` that a `dependencies` entry reaches, and in SPDX
-a component that `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF` names.
-Analyzers, SourceLink and the SbomMark extension itself are such components. A component that anything contains, that
-any runtime or unscoped relationship reaches (`BUILD_DEPENDENCY_OF` is a runtime dependency) or that nothing reaches
-ships, and so does one of mixed scope (`SBM2008`). The rules that concern the document as a whole are not affected.
+**ship**. The scope of delivery is what the subject reaches: the traversal starts at the subject (and at every
+component that no relationship reaches, so a flat document without relationships skips nothing) and follows the runtime
+and unscoped dependencies and the contains relationships, from the dependent to the dependency. A component does not
+ship when it is not the subject and the traversal does not reach it, which is the case when only build or development
+dependencies reach it (in CycloneDX a component with `scope: excluded` that a `dependencies` entry reaches, and in SPDX
+a component that `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF` names), or
+when only a component that does not ship reaches it: a library that only a build tool needs at run time is not shipped
+either. Analyzers, SourceLink and the SbomMark extension itself, with what only they need, are such components. A
+component that any runtime or unscoped path from the subject reaches (`BUILD_DEPENDENCY_OF` is a runtime dependency)
+ships, so does one of mixed scope (`SBM2008`), and so does one that nothing reaches. The rules that concern the document
+as a whole are not affected.
 
 Such a component stays in the SBOM, unchanged, and is only left out of the component rules, so its missing license or
 hash is not reported. The skip is visible: one information `SBM7307` gives the number of skipped components and up to

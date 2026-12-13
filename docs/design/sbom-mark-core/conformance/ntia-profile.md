@@ -25,8 +25,9 @@ model, so that the rule engine can evaluate them.
   that is, it states neither that it has no dependencies (complete) nor that its list is incomplete.
 
 The component rules (SBM7001 to SBM7005 and SBM7008) examine the components that ship only: the rule engine skips a
-build-only component (every relationship that reaches it has the scope build or development, and nothing contains it)
-for every profile, unless the caller includes excluded components, so the profile holds no exemption of its own
+component outside the scope of delivery (the delivered roots reach it by no runtime or contains path, as a build tool
+and what only that tool depends on) for every profile, unless the caller includes excluded components, so the profile
+holds no exemption of its own
 (decision D54 replaced the rule-specific exemption of decision D48 in SBM7001 and SBM7008).
 
 The model holds an absent completeness statement and an `unknown` one as the same state, so SBM7008 flags both. Files

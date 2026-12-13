@@ -263,6 +263,157 @@ public class RuleEngineTests
     }
 
     /// <summary>
+    ///     Builds a conformant model with a build tool that the subject reaches by a build edge, and a library that
+    ///     only the build tool needs at run time; both lack a supplier.
+    /// </summary>
+    /// <param name="tool">The build tool.</param>
+    /// <param name="library">The library of the build tool.</param>
+    /// <returns>The model.</returns>
+    private static SbomModel WithBuildToolLibrary(out Component tool, out Component library)
+    {
+        var model = ConformanceFixtures.ConformantModel();
+        tool = AddDefectiveScoped(model, "Build.Tool", DependencyScope.Build);
+        library = ConformanceFixtures.AddDependency(model, "Tool.Library", c => c.Supplier = null, linked: false, hash: true);
+        CorpusModels.Depend(model, tool.Key, library.Key, DependencyScope.Runtime);
+        return model;
+    }
+
+    /// <summary>
+    ///     Proves that a runtime dependency that only a build tool reaches does not ship, so the component rules skip
+    ///     both and the strict option evaluates both.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_Evaluate_RuntimeDependencyOfBuildTool_SkippedAndStrictEvaluates()
+    {
+        // Arrange: subject -> tool (build), tool -> library (runtime)
+        var model = WithBuildToolLibrary(out var tool, out var library);
+
+        // Act
+        var skipped = RuleEngine.Evaluate(model, [ConformanceFixtures.Ntia], int.MaxValue);
+        var strict = RuleEngine.Evaluate(model, [ConformanceFixtures.Ntia], int.MaxValue, includeExcluded: true);
+
+        // Assert: both are skipped by default; strict evaluates both and reports no information
+        var information = Assert.Single(skipped);
+        Assert.Equal("SBM7307", information.Code);
+        Assert.Contains("2 skipped (Build.Tool, Tool.Library)", information.Message, StringComparison.Ordinal);
+        Assert.Equal([tool.Key, library.Key], RuleText.NotShipped(model).Order(StringComparer.Ordinal));
+        var supplier = Assert.Single(strict);
+        Assert.Equal("SBM7001", supplier.Code);
+        Assert.Contains("2 affected (Build.Tool, Tool.Library)", supplier.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a component that one runtime path also reaches ships although a build tool needs it as well.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_Evaluate_DiamondWithOneRuntimePath_LibraryShips()
+    {
+        // Arrange: subject -> tool (build) -> library, and subject -> middle (runtime) -> library
+        var model = WithBuildToolLibrary(out var tool, out var library);
+        var middle = ConformanceFixtures.AddDependency(model, "Middle.One", _ => { }, linked: true, hash: true);
+        CorpusModels.Depend(model, middle.Key, library.Key, DependencyScope.Runtime);
+
+        // Act
+        var findings = RuleEngine.Evaluate(model, [ConformanceFixtures.Ntia], int.MaxValue);
+
+        // Assert: only the tool is skipped, and the library without a supplier is reported
+        Assert.Equal([tool.Key], RuleText.NotShipped(model));
+        var supplier = Assert.Single(findings, f => f.Code == "SBM7001");
+        Assert.Contains("1 affected (Tool.Library)", supplier.Message, StringComparison.Ordinal);
+        Assert.Contains("1 skipped (Build.Tool)", Assert.Single(findings, f => f.Code == "SBM7307").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the subject is never skipped, whatever reaches it, and that its own defects are evaluated.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_NotShipped_SubjectReachedOnlyByBuildEdges_NeverSkipped()
+    {
+        // Arrange: a tool and a library reach the subject by build edges, the subject reaches itself, and it lacks a
+        // supplier
+        var model = WithBuildToolLibrary(out _, out var library);
+        var subject = model.Subject!;
+        CorpusModels.Depend(model, library.Key, subject.Key, DependencyScope.Build);
+        CorpusModels.Depend(model, subject.Key, subject.Key, DependencyScope.Build);
+        subject.Supplier = null;
+
+        // Act
+        var findings = RuleEngine.Evaluate(model, [ConformanceFixtures.Ntia], int.MaxValue);
+
+        // Assert: the subject is not in the set and the rule reports it
+        Assert.DoesNotContain(subject.Key, RuleText.NotShipped(model));
+        Assert.Contains("Demo.Good", Assert.Single(findings, f => f.Code == "SBM7001").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the traversal ends on cycles, whether the cycle is reached by a runtime path or only through a
+    ///     build tool, and gives the right result for both.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_NotShipped_Cycles_TerminateWithCorrectResult()
+    {
+        // Arrange: a cycle that the subject reaches (and that leads back to it), and a cycle that only the build tool reaches
+        var model = ConformanceFixtures.ConformantModel();
+        var shippedOne = ConformanceFixtures.AddDependency(model, "Shipped.One", _ => { }, linked: true, hash: true);
+        var shippedTwo = ConformanceFixtures.AddDependency(model, "Shipped.Two", _ => { }, linked: false, hash: true);
+        CorpusModels.Depend(model, shippedOne.Key, shippedTwo.Key, DependencyScope.Runtime);
+        CorpusModels.Depend(model, shippedTwo.Key, shippedOne.Key, DependencyScope.Runtime);
+        CorpusModels.Depend(model, shippedTwo.Key, model.Subject!.Key, DependencyScope.Runtime);
+        var tool = AddDefectiveScoped(model, "Build.Tool", DependencyScope.Build);
+        var cycleOne = ConformanceFixtures.AddDependency(model, "Cycle.One", _ => { }, linked: false, hash: true);
+        var cycleTwo = ConformanceFixtures.AddDependency(model, "Cycle.Two", _ => { }, linked: false, hash: true);
+        CorpusModels.Depend(model, tool.Key, cycleOne.Key, DependencyScope.Runtime);
+        CorpusModels.Depend(model, cycleOne.Key, cycleTwo.Key, DependencyScope.Runtime);
+        CorpusModels.Depend(model, cycleTwo.Key, cycleOne.Key, DependencyScope.Runtime);
+        CorpusModels.Depend(model, cycleTwo.Key, tool.Key, DependencyScope.Runtime);
+
+        // Act
+        var notShipped = RuleText.NotShipped(model);
+
+        // Assert: the tool and the cycle behind it do not ship; the cycle of the subject does
+        Assert.Equal([tool.Key, cycleOne.Key, cycleTwo.Key], notShipped.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a document without relationships skips nothing, because every component is a root.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_NotShipped_FlatDocumentWithoutRelationships_NothingSkipped()
+    {
+        // Arrange: a subject and two more components, with no relationship at all
+        var model = CorpusModels.NewGenerated("Demo.Flat", "1.0.0");
+        CorpusModels.AddPackage(model, "Flat.One", "1.0.0", "Flat Supplier");
+        CorpusModels.AddPackage(model, "Flat.Two", "1.0.0", "Flat Supplier");
+
+        // Act
+        var findings = RuleEngine.Evaluate(model, [ConformanceFixtures.Ntia], int.MaxValue);
+
+        // Assert: nothing is skipped and the components are evaluated
+        Assert.Empty(RuleText.NotShipped(model));
+        Assert.DoesNotContain(findings, f => f.Code == "SBM7307");
+        Assert.Contains("2 affected (Flat.One, Flat.Two)", Assert.Single(findings, f => f.Code == "SBM7005").Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a component ships when a component that ships contains it, and does not when only a component
+    ///     that does not ship contains it.
+    /// </summary>
+    [Fact]
+    public void RuleEngine_NotShipped_ContainedByShippedOrBuildTool_FollowsTheContainer()
+    {
+        // Arrange: the subject contains one component, and a build tool contains another
+        var model = ConformanceFixtures.ConformantModel();
+        var part = ConformanceFixtures.AddDependency(model, "Part.One", _ => { }, linked: false, hash: true);
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, part.Key));
+        var tool = AddDefectiveScoped(model, "Build.Tool", DependencyScope.Build);
+        var inner = ConformanceFixtures.AddDependency(model, "Tool.Inner", _ => { }, linked: false, hash: true);
+        model.Relationships.Add(new Relationship(tool.Key, RelationshipKind.Contains, null, inner.Key));
+
+        // Act / Assert
+        Assert.Equal([tool.Key, inner.Key], RuleText.NotShipped(model).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that an SPDX document that BSI evaluates only for its format has nothing skipped and no information,
     ///     while the NTIA profile of the same document skips the build tool.
     /// </summary>
