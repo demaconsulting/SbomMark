@@ -104,7 +104,10 @@ internal static class Uuid5
         var bytes = new byte[16];
         for (var i = 0; i < 16; i++)
         {
-            bytes[i] = SpanText.ParseByte(hex.AsSpan(2 * i, 2), System.Globalization.NumberStyles.HexNumber);
+            bytes[i] = byte.Parse(
+                hex.Substring(2 * i, 2),
+                System.Globalization.NumberStyles.HexNumber,
+                System.Globalization.CultureInfo.InvariantCulture);
         }
 
         return bytes;

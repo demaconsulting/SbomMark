@@ -20,7 +20,6 @@
 
 
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
@@ -32,20 +31,8 @@ namespace DemaConsulting.SbomMark.Tests.Formats;
 /// <summary>
 ///     Unit tests for the <see cref="CycloneDxWriter"/> class.
 /// </summary>
-public partial class CycloneDxWriterTests
+public class CycloneDxWriterTests
 {
-    /// <summary>
-    ///     Matches the name of the signature member of a CycloneDX document.
-    /// </summary>
-#if NET7_0_OR_GREATER
-    [GeneratedRegex("\"signature\"")]
-    private static partial Regex SignatureMember();
-#else
-    private static readonly Regex SignatureMemberInstance = new("\"signature\"");
-
-    private static Regex SignatureMember() => SignatureMemberInstance;
-#endif
-
     /// <summary>
     ///     Proves the document-level mapping: CycloneDX 1.6, the identity, the timestamp, the lifecycle, the tools, the
     ///     creator organization, the generation context and the subject with its supplier.
@@ -383,7 +370,7 @@ public partial class CycloneDxWriterTests
         var revisedJson = CycloneDxWriter.Write(model, Identity with { IsRevision = true }, diagnostics);
 
         // Assert: the signatures are kept, then removed with one warning for the two of them
-        Assert.Equal(2, SignatureMember().Count(keptJson));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(keptJson, "\"signature\"").Count);
         Assert.DoesNotContain("\"signature\"", revisedJson, StringComparison.Ordinal);
         var warning = Assert.Single(diagnostics.ToList());
         Assert.Equal("SBM2017", warning.Code);

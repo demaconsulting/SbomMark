@@ -37,9 +37,9 @@ internal sealed class PluginDetector(ISbomDetector plugin, string name) : IDetec
         var context = new SbomDetectionContext
         {
             Options = state.Options,
-            SubjectName = state.SubjectId,
-            SubjectVersion = state.SubjectVersion,
-            SubjectPurl = state.SubjectPurl,
+            SubjectName = state.Subject.Id,
+            SubjectVersion = state.Subject.Version,
+            SubjectPurl = state.Subject.Purl,
         };
 
         SbomDetection? detection;

@@ -100,13 +100,11 @@ public class EmbeddedSbomMergerTests
         /// <returns>The number of components that were left out.</returns>
         public int Merge(EmbeddedSbomKind kind = EmbeddedSbomKind.SbomMarkCycloneDx, params string[]? declared) =>
             EmbeddedSbomMerger.Merge(
-                Model,
+                new MergeTarget(Model, Diagnostics, (from, kindOf, scope, to) => Edges.Add(from + " -> " + kindOf + " " + scope + " -> " + to)),
                 Dependency,
                 new EmbeddedSbom(Referenced, kind, "_manifest/x.json", "root", "CycloneDX 1.6", "2026-01-02T03:04:05Z"),
                 declared == null || declared.Length == 0 ? null : new HashSet<string>(declared, StringComparer.OrdinalIgnoreCase),
-                "pkg:nuget/Dep.Pkg@1.0.0",
-                Diagnostics,
-                (from, kindOf, scope, to) => Edges.Add(from + " -> " + kindOf + " " + scope + " -> " + to));
+                "pkg:nuget/Dep.Pkg@1.0.0");
 
         /// <summary>
         ///     Gets a component of the run by package URL.
@@ -381,13 +379,11 @@ public class EmbeddedSbomMergerTests
 
         // Act: merge the second SBOM into the model of the first run
         EmbeddedSbomMerger.Merge(
-            fixture.Model,
+            new MergeTarget(fixture.Model, fixture.Diagnostics, (_, _, _, _) => { }),
             fixture.Dependency,
             new EmbeddedSbom(second.Referenced, EmbeddedSbomKind.SbomMarkSpdx, "p", "root", "SPDX 2.3", null),
             null,
-            "pkg:nuget/Other.Dep@2.0.0",
-            fixture.Diagnostics,
-            (_, _, _, _) => { });
+            "pkg:nuget/Other.Dep@2.0.0");
 
         // Assert: MIT is kept, the conflict is recorded, and both sources are recorded in order
         var merged = fixture.Get("pkg:nuget/New.Pkg@1.0.0");

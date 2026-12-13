@@ -21,7 +21,6 @@
 
 using System.Reflection;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
 using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
@@ -32,20 +31,8 @@ namespace DemaConsulting.SbomMark.Tests;
 ///     System tests of SbomMarkCore: the behavior of the library through its public API, on the corpus models and
 ///     on SBOMs written by other tools.
 /// </summary>
-public partial class IntegrationTests
+public class IntegrationTests
 {
-    /// <summary>
-    ///     Matches a license reference identifier in a license expression.
-    /// </summary>
-#if NET7_0_OR_GREATER
-    [GeneratedRegex(@"LicenseRef-[A-Za-z0-9.\-]+")]
-    private static partial Regex LicenseRefId();
-#else
-    private static readonly Regex LicenseRefIdInstance = new(@"LicenseRef-[A-Za-z0-9.\-]+");
-
-    private static Regex LicenseRefId() => LicenseRefIdInstance;
-#endif
-
     /// <summary>
     ///     The foreign fixtures that the library loads and saves again.
     /// </summary>
@@ -591,7 +578,7 @@ public partial class IntegrationTests
     internal static IEnumerable<(string Name, SbomDocument Document)> CorpusDocuments() =>
         CorpusModels.Cases.Select(c => (c.Name, Document(c.Build())))
             .Concat(ForeignFixtures.Select(f =>
-                (SpanText.Concat("foreign-", f.AsSpan(0, f.IndexOf('.'))), SbomDocument.Load(Fixture("Foreign", f)))));
+                ("foreign-" + f.Substring(0, f.IndexOf('.')), SbomDocument.Load(Fixture("Foreign", f)))));
 
     /// <summary>
     ///     Checks the SPDX 2.3 semantic rules that the official validator checks.
@@ -634,7 +621,7 @@ public partial class IntegrationTests
         var used = Array(root, "packages").Concat(files)
             .SelectMany(e => new[] { Text(e, "licenseDeclared"), Text(e, "licenseConcluded") })
             .Where(l => l != null)
-            .SelectMany(l => LicenseRefId().Matches(l!).Cast<System.Text.RegularExpressions.Match>())
+            .SelectMany(l => System.Text.RegularExpressions.Regex.Matches(l!, @"LicenseRef-[A-Za-z0-9.\-]+").Cast<System.Text.RegularExpressions.Match>())
             .Select(m => m.Value)
             .Distinct();
         Assert.All(used, r => Assert.False(string.IsNullOrEmpty(extracted.GetValueOrDefault(r)), $"{name}: {r} has no text"));

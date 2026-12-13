@@ -82,7 +82,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
     /// <inheritdoc />
     public void Detect(DetectionState state)
     {
-        if (state.Model is not { } model || state.AddEdge is not { } addEdge)
+        if (state.MergeTarget is not { } target)
         {
             throw new InvalidOperationException("The detector runs after the classification, with the model of the run.");
         }
@@ -95,7 +95,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
                 continue;
             }
 
-            Merge(state, model, addEdge, input);
+            Merge(state, target, input);
         }
     }
 
@@ -178,11 +178,12 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
     ///     Reads one input SBOM and merges it.
     /// </summary>
     /// <param name="state">The state of the run.</param>
-    /// <param name="model">The model of the run.</param>
-    /// <param name="addEdge">Adds a relationship to the model once.</param>
+    /// <param name="destination">The model of the run, its diagnostics and the operation that adds a relationship once.</param>
     /// <param name="input">The entry.</param>
-    private static void Merge(DetectionState state, SbomModel model, Action<string, RelationshipKind, DependencyScope?, string> addEdge, SbomInputSbom input)
+    private static void Merge(DetectionState state, MergeTarget destination, SbomInputSbom input)
     {
+        var model = destination.Model;
+        var addEdge = destination.AddEdge;
         var path = GenerationEngine.Clean(input.Path);
         if (path == null)
         {
@@ -233,7 +234,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
             }
         }
 
-        var excluded = EmbeddedSbomMerger.Merge(model, target, sbom, null, name, state.Diagnostics, addEdge, settings);
+        var excluded = EmbeddedSbomMerger.Merge(destination, target, sbom, null, name, settings);
         if (role is Role.StaticLink or Role.DynamicLink)
         {
             // A person declared how the library is linked, which outranks anything that was inferred (decision D43)

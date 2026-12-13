@@ -161,7 +161,7 @@ internal sealed class FolderEngine
         // The detectors that name packages (decision D33): the packages that a named packages.config lists, and the
         // evidence of the plugins; the detectors that merge into the model run after the classification
         var detectors = DetectorSelection.Select(_options, _diagnostics, folder: true);
-        var state = new DetectionState(_options, _diagnostics, _access, _nodes, _ownNames, name!, version!, _subject.Purl!)
+        var state = new DetectionState(_options, _diagnostics, _access, _nodes, _ownNames, new SubjectIdentity(name!, version!, _subject.Purl!))
         {
             InferTargetFramework = true,
         };

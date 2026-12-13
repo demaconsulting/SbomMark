@@ -120,7 +120,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
     /// <inheritdoc />
     public void Detect(DetectionState state)
     {
-        if (state.Model is not { } model || state.NodeComponents is not { } components || state.AddEdge is not { } addEdge)
+        if (state.MergeTarget is not { } target || state.NodeComponents is not { } components)
         {
             throw new InvalidOperationException("The detector runs after the classification, with the model of the run.");
         }
@@ -145,13 +145,11 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
             // The package URL without the qualifiers: the feed of the restore (a local path, for example) is not part of it
             var sourcePurl = "pkg:nuget/" + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
             var excluded = EmbeddedSbomMerger.Merge(
-                model,
+                target,
                 dependency,
                 sbom,
                 node.Metadata!.Nuspec?.Dependencies.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase),
-                sourcePurl,
-                state.Diagnostics,
-                addEdge);
+                sourcePurl);
             state.Diagnostics.Add("SBM3031", null, excluded, node.Id);
         }
     }
@@ -208,9 +206,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
             "_manifest",
             name => name.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase) ||
                     name.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase),
-            MaxDiscoveryDepth,
-            MaxDiscoveredFiles,
-            MaxDiscoveryVisited,
+            new WalkLimits(MaxDiscoveryDepth, MaxDiscoveredFiles, MaxDiscoveryVisited),
             out var truncated,
             state.Access);
         if (truncated)

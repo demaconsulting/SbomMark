@@ -37,88 +37,116 @@ internal sealed class AssetsDetector : IDetector
     public void Detect(DetectionState state)
     {
         var options = state.Options;
-        var diagnostics = state.Diagnostics;
-        var subjectId = state.SubjectId;
         var trusted = PackageFolderTrust.TrustedFolders(options.PackageFolders);
         var reportedFolders = new HashSet<string>(PackageFolderTrust.PathComparer);
         foreach (var binding in options.Assets.Where(b => b.TargetFrameworks.Count > 0 || state.InferTargetFramework))
         {
-            var file = AssetsFile.Read(binding.Path, diagnostics);
-            if (file == null)
+            DetectBinding(state, binding, trusted, reportedFolders);
+        }
+    }
+
+    /// <summary>
+    ///     Adds the targets of one assets file binding to the graph.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="binding">The binding of the assets file.</param>
+    /// <param name="trusted">The package folders of the NuGet configuration that may be read.</param>
+    /// <param name="reportedFolders">The package folders of assets files that were refused and reported already.</param>
+    private void DetectBinding(
+        DetectionState state,
+        SbomAssetsBinding binding,
+        IReadOnlyList<string> trusted,
+        HashSet<string> reportedFolders)
+    {
+        var options = state.Options;
+        var diagnostics = state.Diagnostics;
+        var file = AssetsFile.Read(binding.Path, diagnostics);
+        if (file == null)
+        {
+            return;
+        }
+
+        var frameworks = FrameworksOf(binding, file, diagnostics);
+        if (frameworks == null)
+        {
+            return;
+        }
+
+        state.FirstAssets ??= binding.Bundled ? null : file;
+        if (file.ProjectName is { Length: > 0 } projectName && !binding.Bundled)
+        {
+            state.OwnNames.Add(projectName);
+        }
+
+        // Only the package folders of the NuGet configuration are read; the others of the file are refused (SBM3021)
+        var folders = PackageFolderTrust.Select(
+            file.PackageFolders,
+            trusted,
+            options.TrustAssetsPackageFolders,
+            reportedFolders,
+            diagnostics);
+
+        foreach (var framework in frameworks)
+        {
+            var entries = file.FindTarget(framework, binding.RuntimeIdentifier);
+            if (entries == null)
             {
+                diagnostics.Add("SBM3002", binding.Path + " (no target " + framework +
+                                                                       (string.IsNullOrEmpty(binding.RuntimeIdentifier) ? string.Empty : "/" + binding.RuntimeIdentifier) + ")");
                 continue;
             }
 
-            // A folder or an installer has no package whose frameworks name the binding (decision D45): a file with
-            // one target needs none, so that the property of a WiX project is just the file
-            var frameworks = binding.TargetFrameworks;
-            if (frameworks.Count == 0)
-            {
-                var single = file.SingleFramework(binding.RuntimeIdentifier);
-                if (single == null)
-                {
-                    diagnostics.Add("SBM3002", binding.Path + " (no target framework is named and the file does not have exactly one" +
-                                               (string.IsNullOrEmpty(binding.RuntimeIdentifier) ? string.Empty : " for " + binding.RuntimeIdentifier) + ")");
-                    continue;
-                }
-
-                frameworks = [single];
-            }
-
-            state.FirstAssets ??= binding.Bundled ? null : file;
-            if (file.ProjectName is { Length: > 0 } projectName && !binding.Bundled)
-            {
-                state.OwnNames.Add(projectName);
-            }
-
-            // Only the package folders of the NuGet configuration are read; the others of the file are refused (SBM3021)
-            var folders = PackageFolderTrust.Select(
-                file.PackageFolders,
-                trusted,
-                options.TrustAssetsPackageFolders,
-                reportedFolders,
-                diagnostics);
-
-            foreach (var framework in frameworks)
-            {
-                var target = file.FindTarget(framework, binding.RuntimeIdentifier);
-                if (target == null)
-                {
-                    diagnostics.Add("SBM3002", binding.Path + " (no target " + framework +
-                                               (string.IsNullOrEmpty(binding.RuntimeIdentifier) ? string.Empty : "/" + binding.RuntimeIdentifier) + ")");
-                    continue;
-                }
-
-                Ingest(state, file, folders, framework, target, subjectId, binding.Bundled ? file.ProjectName : null, binding.Path);
-            }
+            Ingest(state, new BoundTarget(file, binding.Path, framework, entries), folders, binding.Bundled ? file.ProjectName : null);
         }
+    }
+
+    /// <summary>
+    ///     Gets the target frameworks to read for a binding.
+    /// </summary>
+    /// <param name="binding">The binding of the assets file.</param>
+    /// <param name="file">The assets file.</param>
+    /// <param name="diagnostics">Receives SBM3002 when the binding names no framework and the file has no single one.</param>
+    /// <returns>The frameworks, or null when none can be chosen.</returns>
+    /// <remarks>
+    ///     A folder or an installer has no package whose frameworks name the binding (decision D45): a file with one
+    ///     target needs none, so that the property of a WiX project is just the file.
+    /// </remarks>
+    private static IReadOnlyList<string>? FrameworksOf(SbomAssetsBinding binding, AssetsFile file, DiagnosticList diagnostics)
+    {
+        if (binding.TargetFrameworks.Count > 0)
+        {
+            return binding.TargetFrameworks;
+        }
+
+        var single = file.SingleFramework(binding.RuntimeIdentifier);
+        if (single == null)
+        {
+            diagnostics.Add("SBM3002", binding.Path + " (no target framework is named and the file does not have exactly one" +
+                                                                   (string.IsNullOrEmpty(binding.RuntimeIdentifier) ? string.Empty : " for " + binding.RuntimeIdentifier) + ")");
+            return null;
+        }
+
+        return [single];
     }
 
     /// <summary>
     ///     Adds one bound target to the graph.
     /// </summary>
     /// <param name="state">The state of the run.</param>
-    /// <param name="file">The assets file.</param>
+    /// <param name="target">The bound target.</param>
     /// <param name="packageFolders">The package folders of the file that may be read.</param>
-    /// <param name="framework">The target framework.</param>
-    /// <param name="entries">The entries of the target.</param>
-    /// <param name="subjectId">The package id of the subject, whose own entry is skipped.</param>
     /// <param name="bundledProject">
     ///     The name of the project that the file belongs to when the package bundles that project's output (the file
     ///     is bound with <see cref="SbomAssetsBinding.Bundled"/>), else null.
     /// </param>
-    /// <param name="assetsPath">The path of the assets file, from which a bundled project's own project file is found.</param>
     private void Ingest(
         DetectionState state,
-        AssetsFile file,
+        BoundTarget target,
         IReadOnlyList<string> packageFolders,
-        string framework,
-        IReadOnlyList<AssetsTargetEntry> entries,
-        string subjectId,
-        string? bundledProject = null,
-        string? assetsPath = null)
+        string? bundledProject)
     {
-        var usable = entries.Where(e => !string.Equals(e.Name, subjectId, StringComparison.OrdinalIgnoreCase)).ToList();
+        var subjectId = state.SubjectId;
+        var usable = target.Entries.Where(e => !string.Equals(e.Name, subjectId, StringComparison.OrdinalIgnoreCase)).ToList();
         var byName = new Dictionary<string, AssetsTargetEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in usable)
         {
@@ -126,79 +154,14 @@ internal sealed class AssetsDetector : IDetector
         }
 
         var referenced = new HashSet<string>(usable.SelectMany(e => e.Dependencies.Keys), StringComparer.OrdinalIgnoreCase);
-        var directPackages = file.DirectPackages(framework);
-        var directProjects = file.DirectProjects(framework);
+        var directPackages = target.File.DirectPackages(target.Framework);
+        var directProjects = target.File.DirectProjects(target.Framework);
         var noDirectInfo = directPackages.Count == 0 && directProjects.Count == 0;
 
         foreach (var entry in usable)
         {
-            var key = NodeKey(entry.Name, entry.Version);
-            if (!state.Nodes.TryGetValue(key, out var node))
-            {
-                var library = file.Libraries.TryGetValue(entry.Name + "/" + entry.Version, out var found)
-                    ? found
-                    : new AssetsLibrary(entry.Name, entry.Version, entry.IsProject, null, null, []);
-                node = new DependencyNode
-                {
-                    Key = key,
-                    Id = entry.Name,
-                    Version = NuGetVersion.Normalize(entry.Version),
-                    Library = library,
-                };
-                if (!entry.IsProject)
-                {
-                    if (!IsSafeEntry(library))
-                    {
-                        // The id, version and path come from the assets file, which is untrusted: a name that is not a
-                        // package id and version, or a path that is not exactly the folder of that package, could make
-                        // the run read and attribute another package folder
-                        state.Diagnostics.Add("SBM3003", entry.Name + " (the id, version or path in the assets file is not valid)");
-                    }
-                    else
-                    {
-                        node.Metadata = PackageMetadataResolver.Resolve(packageFolders, library, state.Access);
-                        if (node.Metadata == null)
-                        {
-                            state.Diagnostics.Add("SBM3003", entry.Name);
-                        }
-                        else if (!NuspecMatches(node.Metadata.Nuspec, library))
-                        {
-                            state.Diagnostics.Add("SBM3003", entry.Name + " (the nuspec of the package folder names another package or version)");
-                            node.Metadata = null;
-                        }
-                    }
-                }
-
-                state.Nodes[key] = node;
-            }
-
-            node.Detectors.Add(Name);
-            node.CompilesContent |= entry.CompilesContent;
-            node.Frameworks.Add(framework);
-            foreach (var assembly in entry.AssemblyFiles)
-            {
-                var assemblyFile = assembly.Substring(assembly.LastIndexOfAny(['/', '\\']) + 1);
-                node.AssemblyNames.Add(assemblyFile);
-
-                // A bundled project reference names its real output assemblies in its restore entry, so a custom
-                // AssemblyName of the referenced project is its own binary too
-                if (entry.IsProject)
-                {
-                    state.OwnNames.Add(Path.GetFileNameWithoutExtension(assemblyFile));
-                }
-            }
-
-            if (entry.IsProject)
-            {
-                state.OwnNames.Add(entry.Name);
-            }
-
-            foreach (var child in entry.Dependencies.Keys
-                         .Select(dependencyId => byName.TryGetValue(dependencyId, out var found) ? found : null)
-                         .OfType<AssetsTargetEntry>())
-            {
-                node.Children.Add(NodeKey(child.Name, child.Version));
-            }
+            var node = GetOrCreateNode(state, target.File, packageFolders, entry);
+            RecordEntry(state, node, entry, target.Framework, byName);
 
             // The packaged project references a package directly when its framework lists it, and a project when its
             // restore data does or when nothing else depends on it; the graph of a bundled project hangs beneath that
@@ -209,7 +172,132 @@ internal sealed class AssetsDetector : IDetector
 
         if (bundledProject != null && !string.Equals(bundledProject, subjectId, StringComparison.OrdinalIgnoreCase))
         {
-            AddBundledProject(state, file, assetsPath, framework, bundledProject, usable, directPackages, directProjects);
+            AddBundledProject(state, target with { Entries = usable }, bundledProject, directPackages, directProjects);
+        }
+    }
+
+    /// <summary>
+    ///     Gets the graph node of an entry of the target, and creates it with the metadata of its package folder when
+    ///     no earlier target recorded it.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="file">The assets file.</param>
+    /// <param name="packageFolders">The package folders of the file that may be read.</param>
+    /// <param name="entry">The entry of the target.</param>
+    /// <returns>The node, which is recorded in the graph.</returns>
+    private static DependencyNode GetOrCreateNode(
+        DetectionState state,
+        AssetsFile file,
+        IReadOnlyList<string> packageFolders,
+        AssetsTargetEntry entry)
+    {
+        var key = NodeKey(entry.Name, entry.Version);
+        if (state.Nodes.TryGetValue(key, out var existing))
+        {
+            return existing;
+        }
+
+        var library = file.Libraries.TryGetValue(entry.Name + "/" + entry.Version, out var found)
+            ? found
+            : new AssetsLibrary(entry.Name, entry.Version, entry.IsProject, null, null, []);
+        var node = new DependencyNode
+        {
+            Key = key,
+            Id = entry.Name,
+            Version = NuGetVersion.Normalize(entry.Version),
+            Library = library,
+        };
+        if (!entry.IsProject)
+        {
+            node.Metadata = ResolveMetadata(state, packageFolders, library, entry.Name);
+        }
+
+        state.Nodes[key] = node;
+        return node;
+    }
+
+    /// <summary>
+    ///     Reads the metadata of the package folder of a library, and reports SBM3003 when the entry or the folder is
+    ///     not usable.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="packageFolders">The package folders of the file that may be read.</param>
+    /// <param name="library">The library of the entry.</param>
+    /// <param name="name">The package id of the entry, for the report.</param>
+    /// <returns>The metadata, or null when there is none to use.</returns>
+    private static PackageMetadata? ResolveMetadata(
+        DetectionState state,
+        IReadOnlyList<string> packageFolders,
+        AssetsLibrary library,
+        string name)
+    {
+        if (!IsSafeEntry(library))
+        {
+            // The id, version and path come from the assets file, which is untrusted: a name that is not a package id
+            // and version, or a path that is not exactly the folder of that package, could make the run read and
+            // attribute another package folder
+            state.Diagnostics.Add("SBM3003", name + " (the id, version or path in the assets file is not valid)");
+            return null;
+        }
+
+        var metadata = PackageMetadataResolver.Resolve(packageFolders, library, state.Access);
+        if (metadata == null)
+        {
+            state.Diagnostics.Add("SBM3003", name);
+            return null;
+        }
+
+        if (!NuspecMatches(metadata.Nuspec, library))
+        {
+            state.Diagnostics.Add("SBM3003", name + " (the nuspec of the package folder names another package or version)");
+            return null;
+        }
+
+        return metadata;
+    }
+
+    /// <summary>
+    ///     Records what one entry of the target adds to its node: the detector, the framework, the assemblies, the
+    ///     names of the project's own assemblies and the children.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="node">The node of the entry.</param>
+    /// <param name="entry">The entry of the target.</param>
+    /// <param name="framework">The target framework.</param>
+    /// <param name="byName">The entries of the target by name.</param>
+    private void RecordEntry(
+        DetectionState state,
+        DependencyNode node,
+        AssetsTargetEntry entry,
+        string framework,
+        Dictionary<string, AssetsTargetEntry> byName)
+    {
+        node.Detectors.Add(Name);
+        node.CompilesContent |= entry.CompilesContent;
+        node.Frameworks.Add(framework);
+        foreach (var assembly in entry.AssemblyFiles)
+        {
+            var assemblyFile = assembly.Substring(assembly.LastIndexOfAny(['/', '\\']) + 1);
+            node.AssemblyNames.Add(assemblyFile);
+
+            // A bundled project reference names its real output assemblies in its restore entry, so a custom
+            // AssemblyName of the referenced project is its own binary too
+            if (entry.IsProject)
+            {
+                state.OwnNames.Add(Path.GetFileNameWithoutExtension(assemblyFile));
+            }
+        }
+
+        if (entry.IsProject)
+        {
+            state.OwnNames.Add(entry.Name);
+        }
+
+        foreach (var child in entry.Dependencies.Keys
+                     .Select(dependencyId => byName.TryGetValue(dependencyId, out var found) ? found : null)
+                     .OfType<AssetsTargetEntry>())
+        {
+            node.Children.Add(NodeKey(child.Name, child.Version));
         }
     }
 
@@ -244,11 +332,8 @@ internal sealed class AssetsDetector : IDetector
     ///     it owns the assemblies of its own name, and the direct dependencies of its restore graph hang beneath it.
     /// </summary>
     /// <param name="state">The state of the run.</param>
-    /// <param name="file">The assets file of the bundled project.</param>
-    /// <param name="assetsPath">The path of the assets file, or null.</param>
-    /// <param name="framework">The target framework of the binding.</param>
+    /// <param name="target">The bound target of the bundled project, with the entries without the subject.</param>
     /// <param name="name">The project name.</param>
-    /// <param name="entries">The entries of the bound target, without the subject.</param>
     /// <param name="directPackages">The packages that the project references directly.</param>
     /// <param name="directProjects">The projects that the project references directly.</param>
     /// <remarks>
@@ -259,14 +344,12 @@ internal sealed class AssetsDetector : IDetector
     /// </remarks>
     private void AddBundledProject(
         DetectionState state,
-        AssetsFile file,
-        string? assetsPath,
-        string framework,
+        BoundTarget target,
         string name,
-        IReadOnlyList<AssetsTargetEntry> entries,
         IReadOnlyList<string> directPackages,
         IReadOnlyList<string> directProjects)
     {
+        var file = target.File;
         var version = file.ProjectVersion is { Length: > 0 } text && NuGetVersion.TryParse(text, out _) ? text : "0.0.0";
         var key = NodeKey(name, version);
         if (!state.Nodes.TryGetValue(key, out var node))
@@ -282,9 +365,9 @@ internal sealed class AssetsDetector : IDetector
         }
 
         node.Detectors.Add(Name);
-        node.Frameworks.Add(framework);
+        node.Frameworks.Add(target.Framework);
         node.Direct = true;
-        foreach (var own in BundledProjectNames(file, assetsPath, name))
+        foreach (var own in BundledProjectNames(file, target.AssetsPath, name))
         {
             node.Aliases.Add(own);
             node.AssemblyNames.Add(own + ".dll");
@@ -292,7 +375,7 @@ internal sealed class AssetsDetector : IDetector
             node.AssemblyNames.Add(own);
         }
 
-        foreach (var entry in entries.Where(e => e.IsProject
+        foreach (var entry in target.Entries.Where(e => e.IsProject
                      ? directProjects.Contains(e.Name, StringComparer.OrdinalIgnoreCase)
                      : directPackages.Contains(e.Name, StringComparer.OrdinalIgnoreCase)))
         {
@@ -332,35 +415,51 @@ internal sealed class AssetsDetector : IDetector
             names.Add(stem);
         }
 
-        try
+        var declared = AssemblyNameOfProject(assetsPath, projectFile);
+        if (declared != null && !names.Contains(declared, StringComparer.OrdinalIgnoreCase))
         {
-            var objFolder = assetsPath == null ? null : Path.GetDirectoryName(Path.GetFullPath(assetsPath));
-            var projectFolder = objFolder == null ? null : Path.GetDirectoryName(objFolder);
-            if (projectFolder != null && IsPlainName(projectFile) && File.Exists(Path.Join(projectFolder, projectFile)))
-            {
-                var info = new FileInfo(Path.Join(projectFolder, projectFile));
-                if (info.Length <= 1024 * 1024)
-                {
-                    var match = System.Text.RegularExpressions.Regex.Match(
-                        File.ReadAllText(info.FullName),
-                        @"<AssemblyName>\s*([^<>$()\s]+)\s*</AssemblyName>",
-                        System.Text.RegularExpressions.RegexOptions.CultureInvariant,
-                        TimeSpan.FromSeconds(1));
-                    if (match.Success && IsPlainName(match.Groups[1].Value) && !names.Contains(match.Groups[1].Value, StringComparer.OrdinalIgnoreCase))
-                    {
-                        names.Add(match.Groups[1].Value);
-                    }
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Text.RegularExpressions.RegexMatchTimeoutException)
-        {
-            // The project file is only a second source of the name; the file name already gave one
+            names.Add(declared);
         }
 
         return names;
     }
 
+    /// <summary>
+    ///     Reads the plain <c>AssemblyName</c> element of the project file of a bundled project.
+    /// </summary>
+    /// <param name="assetsPath">The path of the assets file, or null.</param>
+    /// <param name="projectFile">The file name of the project file.</param>
+    /// <returns>The name, or null when the project file is not found, too large, has none or an unusable one.</returns>
+    private static string? AssemblyNameOfProject(string? assetsPath, string projectFile)
+    {
+        try
+        {
+            var objFolder = assetsPath == null ? null : Path.GetDirectoryName(Path.GetFullPath(assetsPath));
+            var projectFolder = objFolder == null ? null : Path.GetDirectoryName(objFolder);
+            if (projectFolder == null || !IsPlainName(projectFile) || !File.Exists(Path.Join(projectFolder, projectFile)))
+            {
+                return null;
+            }
+
+            var info = new FileInfo(Path.Join(projectFolder, projectFile));
+            if (info.Length > 1024 * 1024)
+            {
+                return null;
+            }
+
+            var match = System.Text.RegularExpressions.Regex.Match(
+                File.ReadAllText(info.FullName),
+                @"<AssemblyName>\s*([^<>\s]+)\s*</AssemblyName>",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+                TimeSpan.FromSeconds(1));
+            return match.Success && IsPlainName(match.Groups[1].Value) ? match.Groups[1].Value : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            // The project file is only a second source of the name; the file name already gave one
+            return null;
+        }
+    }
     /// <summary>
     ///     Checks that a text is a plain file name: letters, digits, dots, underscores, plus signs and hyphens.
     /// </summary>
@@ -445,4 +544,17 @@ internal sealed class AssetsDetector : IDetector
     /// <returns>The lowercase id and normalized version.</returns>
     private static string NodeKey(string id, string version) =>
         id.ToLowerInvariant() + "/" + NuGetVersion.Normalize(version).ToLowerInvariant();
+
+    /// <summary>
+    ///     One target of an assets file that is bound to the run.
+    /// </summary>
+    /// <param name="File">The assets file.</param>
+    /// <param name="AssetsPath">The path of the assets file, from which a bundled project's own project file is found.</param>
+    /// <param name="Framework">The target framework.</param>
+    /// <param name="Entries">The entries of the target.</param>
+    private sealed record BoundTarget(
+        AssetsFile File,
+        string? AssetsPath,
+        string Framework,
+        IReadOnlyList<AssetsTargetEntry> Entries);
 }

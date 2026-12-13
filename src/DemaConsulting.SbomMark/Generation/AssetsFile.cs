@@ -20,7 +20,6 @@
 
 using System.Globalization;
 using System.Text.Json;
-using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Generation;
 
@@ -347,7 +346,7 @@ internal sealed class AssetsFile
         var slash = key.IndexOf('/');
         return slash < 0
             ? NormalizeFramework(key)
-            : SpanText.Concat(NormalizeFramework(key.Substring(0, slash)), key.AsSpan(slash));
+            : NormalizeFramework(key.Substring(0, slash)) + key.Substring(slash);
     }
 
     /// <summary>

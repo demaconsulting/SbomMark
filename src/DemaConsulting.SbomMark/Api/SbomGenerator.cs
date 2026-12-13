@@ -111,7 +111,7 @@ public static class SbomGenerator
             var (model, diagnostics, unattributed, unresolvedLicenses) = folder
                 ? FolderEngine.Run(options)
                 : GenerationEngine.Run(options);
-            var decorations = options.AllDecorations;
+            var decorations = options.GetAllDecorations();
             var attributed = new HashSet<string>(StringComparer.Ordinal);
             if (decorations.Count > 0)
             {

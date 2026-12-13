@@ -244,9 +244,7 @@ internal sealed class GenerationEngine
             _access,
             _nodes,
             _ownNames,
-            nuspec.Id,
-            NuGetVersion.Normalize(nuspec.Version),
-            SubjectPackageUrl(nuspec).ToString())
+            new SubjectIdentity(nuspec.Id, NuGetVersion.Normalize(nuspec.Version), SubjectPackageUrl(nuspec).ToString()))
         {
             Nuspec = nuspec,
         };

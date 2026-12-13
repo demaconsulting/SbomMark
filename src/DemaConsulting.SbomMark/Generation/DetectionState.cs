@@ -35,18 +35,14 @@ namespace DemaConsulting.SbomMark.Generation;
 /// <param name="access">The package folders that the run read with reduced file-access guarantees.</param>
 /// <param name="nodes">The restore graph by node key.</param>
 /// <param name="ownNames">The names of the project's own assemblies.</param>
-/// <param name="subjectId">The package id of the subject, which is the id of its nuspec.</param>
-/// <param name="subjectVersion">The normalized version of the subject.</param>
-/// <param name="subjectPurl">The canonical package URL of the subject.</param>
+/// <param name="subject">The package identity of the subject.</param>
 internal sealed class DetectionState(
     SbomGenerationOptions options,
     DiagnosticList diagnostics,
     FileAccessReport access,
     SortedDictionary<string, DependencyNode> nodes,
     HashSet<string> ownNames,
-    string subjectId,
-    string subjectVersion,
-    string subjectPurl)
+    SubjectIdentity subject)
 {
     /// <summary>
     ///     Gets the options of the run.
@@ -74,19 +70,14 @@ internal sealed class DetectionState(
     public HashSet<string> OwnNames { get; } = ownNames;
 
     /// <summary>
+    ///     Gets the package identity of the subject.
+    /// </summary>
+    public SubjectIdentity Subject { get; } = subject;
+
+    /// <summary>
     ///     Gets the package id of the subject.
     /// </summary>
-    public string SubjectId { get; } = subjectId;
-
-    /// <summary>
-    ///     Gets the normalized version of the subject.
-    /// </summary>
-    public string SubjectVersion { get; } = subjectVersion;
-
-    /// <summary>
-    ///     Gets the canonical package URL of the subject.
-    /// </summary>
-    public string SubjectPurl { get; } = subjectPurl;
+    public string SubjectId => Subject.Id;
 
     /// <summary>
     ///     Gets whether an assets file may be bound without a target framework: a folder or an installer has no
@@ -122,6 +113,13 @@ internal sealed class DetectionState(
     public Action<string, RelationshipKind, DependencyScope?, string>? AddEdge { get; set; }
 
     /// <summary>
+    ///     Gets where the detectors that run after the classification write: the model of the run, the diagnostics and the
+    ///     operation that adds a relationship once; null while the other detectors run.
+    /// </summary>
+    public MergeTarget? MergeTarget =>
+        Model is { } model && AddEdge is { } addEdge ? new MergeTarget(model, Diagnostics, addEdge) : null;
+
+    /// <summary>
     ///     Gets the names of the detectors that ran so far, in any order.
     /// </summary>
     public HashSet<string> Ran { get; } = [with(StringComparer.Ordinal)];
@@ -138,3 +136,11 @@ internal sealed class DetectionState(
     /// </summary>
     public List<(string Detector, SbomDetection Detection)> Detections { get; } = [];
 }
+
+/// <summary>
+///     The package identity of the subject of a run: the package that the SBOM describes.
+/// </summary>
+/// <param name="Id">The package id of the subject, which is the id of its nuspec.</param>
+/// <param name="Version">The normalized version of the subject.</param>
+/// <param name="Purl">The canonical package URL of the subject.</param>
+internal sealed record SubjectIdentity(string Id, string Version, string Purl);

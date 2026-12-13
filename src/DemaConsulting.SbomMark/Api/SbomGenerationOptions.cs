@@ -331,7 +331,7 @@ public sealed class SbomGenerationOptions
     ///     Gets the decorations of the run in the order in which they are applied: <see cref="Decoration"/> first, then
     ///     <see cref="Decorations"/>.
     /// </summary>
-    internal IReadOnlyList<SbomDecoration> AllDecorations =>
+    internal IReadOnlyList<SbomDecoration> GetAllDecorations() =>
     [
         .. Decoration == null ? [] : new[] { Decoration },
         .. (Decorations ?? []).Where(d => d != null),

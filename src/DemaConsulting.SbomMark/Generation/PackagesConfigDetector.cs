@@ -603,7 +603,7 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
         private List<string> ListFiles(PackageFolder folder, string id, out bool truncated)
         {
             // One bounded walk of the whole package folder, so the limits hold at every level, the root included
-            var files = ConfinedFiles.FindFiles(folder, ".", _ => true, MaxDepth, maxFiles, maxFiles * (MaxVisited / MaxFiles), out truncated, state.Access)
+            var files = ConfinedFiles.FindFiles(folder, ".", _ => true, new WalkLimits(MaxDepth, maxFiles, maxFiles * (MaxVisited / MaxFiles)), out truncated, state.Access)
                 .Where(IsContent)
                 .ToList();
             if (truncated)

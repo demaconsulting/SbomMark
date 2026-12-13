@@ -13,9 +13,7 @@ decides whether a document was modified and derives the revised SPDX namespace.
 
 The unit is in `SbomIdentity.cs`, which also holds the static helper `Uuid5` that creates name-based (version 5) and
 random (version 4) UUIDs as RFC 9562 text, and in `RevisionDigest.cs`, which holds the canonical projection of a model
-and its RFC 8785 serialization. The file `SpanText.cs` holds a small internal helper that joins and parses slices
-of text with the span-based overloads where the target framework has them (.NET 9 and later) and with a copy of the slice where it has not
-(.NET Standard 2.0); the license, assets and identity code share it.
+and its RFC 8785 serialization.
 
 #### Data Model
 

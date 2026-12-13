@@ -133,16 +133,18 @@ internal sealed class DependencyGraphStage(
     {
         _payload = payload;
         _published = ParsePublishedProjects(options.PublishedProjects, diagnostics);
+        var decorations = options.GetAllDecorations();
         DependencyClassifier.Classify(
             nodes,
             payload,
             declaredIds,
             new HashSet<string>(_published.Keys, StringComparer.OrdinalIgnoreCase),
-            options.IncludeBuildDependencies,
+            new BuildOnlyPolicy(
+                options.IncludeBuildDependencies,
+                decorations.Count == 0
+                    ? null
+                    : node => decorations.Any(d => DecorationEngine.Names(d.Data, node.Id, node.Version))),
             diagnostics,
-            options.AllDecorations.Count == 0
-                ? null
-                : node => options.AllDecorations.Any(d => DecorationEngine.Names(d.Data, node.Id, node.Version)),
             access);
     }
 

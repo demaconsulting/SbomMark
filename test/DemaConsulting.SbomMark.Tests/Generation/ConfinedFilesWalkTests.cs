@@ -61,12 +61,12 @@ public class ConfinedFilesWalkTests
         var folder = PackageFolder.Of(Path.Join(fixture.Packages, "inside", "1.0.0"));
 
         // Act
-        var all = ConfinedFiles.FindFiles(folder, "_manifest", Accept, 4, 10, 100, out var allCut);
-        var shallow = ConfinedFiles.FindFiles(folder, "_manifest", Accept, 1, 10, 100, out var shallowCut);
-        var counted = ConfinedFiles.FindFiles(folder, "_manifest", Accept, 4, 2, 100, out var countedCut);
-        var exact = ConfinedFiles.FindFiles(folder, "_manifest", Accept, 4, 3, 100, out var exactCut);
-        var absent = ConfinedFiles.FindFiles(folder, "absent", Accept, 4, 10, 100, out var absentCut);
-        var escaping = ConfinedFiles.FindFiles(folder, "../x", Accept, 4, 10, 100, out var escapingCut);
+        var all = ConfinedFiles.FindFiles(folder, "_manifest", Accept, new WalkLimits(4, 10, 100), out var allCut);
+        var shallow = ConfinedFiles.FindFiles(folder, "_manifest", Accept, new WalkLimits(1, 10, 100), out var shallowCut);
+        var counted = ConfinedFiles.FindFiles(folder, "_manifest", Accept, new WalkLimits(4, 2, 100), out var countedCut);
+        var exact = ConfinedFiles.FindFiles(folder, "_manifest", Accept, new WalkLimits(4, 3, 100), out var exactCut);
+        var absent = ConfinedFiles.FindFiles(folder, "absent", Accept, new WalkLimits(4, 10, 100), out var absentCut);
+        var escaping = ConfinedFiles.FindFiles(folder, "../x", Accept, new WalkLimits(4, 10, 100), out var escapingCut);
 
         // Assert
         Assert.Equal(["_manifest/a/deep/er/three.spdx.json", "_manifest/a/one.spdx.json", "_manifest/b/two.spdx.json"], all);
@@ -105,9 +105,9 @@ public class ConfinedFilesWalkTests
         var folder = PackageFolder.Of(Path.Join(fixture.Packages, "inside", "1.0.0"));
 
         // Act
-        var all = ConfinedFiles.FindFiles(folder, ".", _ => true, 4, 100, 1000, out var allCut);
-        var empty = ConfinedFiles.FindFiles(folder, string.Empty, name => name == "a.txt", 4, 100, 1000, out _);
-        var counted = ConfinedFiles.FindFiles(folder, ".", _ => true, 4, 2, 1000, out var countedCut);
+        var all = ConfinedFiles.FindFiles(folder, ".", _ => true, new WalkLimits(4, 100, 1000), out var allCut);
+        var empty = ConfinedFiles.FindFiles(folder, string.Empty, name => name == "a.txt", new WalkLimits(4, 100, 1000), out _);
+        var counted = ConfinedFiles.FindFiles(folder, ".", _ => true, new WalkLimits(4, 2, 1000), out var countedCut);
 
         // Assert: the nuspec and the metadata at the root are files of the folder too
         Assert.Contains("a.txt", all);
@@ -140,8 +140,8 @@ public class ConfinedFilesWalkTests
         var folder = PackageFolder.Of(Path.Join(fixture.Packages, "inside", "1.0.0"));
 
         // Act
-        var budget = ConfinedFiles.FindFiles(folder, "_manifest", Accept, 4, 1000, 50, out var budgetCut);
-        var depth = ConfinedFiles.FindFiles(folder, "_manifest/deep", Accept, 4, 1000, 1000, out var depthCut);
+        var budget = ConfinedFiles.FindFiles(folder, "_manifest", Accept, new WalkLimits(4, 1000, 50), out var budgetCut);
+        var depth = ConfinedFiles.FindFiles(folder, "_manifest/deep", Accept, new WalkLimits(4, 1000, 1000), out var depthCut);
 
         // Assert: at most the budget of entries was looked at, so at most that many files were found
         Assert.True(budgetCut);
@@ -171,7 +171,7 @@ public class ConfinedFilesWalkTests
         CreateFolderLink(Path.Join(directory, "_manifest", "linked"), outside);
 
         // Act
-        var found = ConfinedFiles.FindFiles(PackageFolder.Of(directory), "_manifest", Accept, 4, 10, 100, out _);
+        var found = ConfinedFiles.FindFiles(PackageFolder.Of(directory), "_manifest", Accept, new WalkLimits(4, 10, 100), out _);
 
         // Assert
         Assert.Equal(["_manifest/own.spdx.json"], found);
