@@ -34,6 +34,26 @@ namespace DemaConsulting.SbomMark.Tool.SelfTest;
 internal static class Validation
 {
     /// <summary>
+    ///     The option that silences the output of a command that a test runs.
+    /// </summary>
+    private const string SilentOption = "--silent";
+
+    /// <summary>
+    ///     The name of the CycloneDX document that the fixture package generates.
+    /// </summary>
+    private const string FixtureCycloneDxName = "Fixture.Lib.1.0.0.cdx.json";
+
+    /// <summary>
+    ///     The name of the SPDX document that the fixture package generates.
+    /// </summary>
+    private const string FixtureSpdxName = "Fixture.Lib.1.0.0.spdx.json";
+
+    /// <summary>
+    ///     The names of the two documents that the fixture package generates.
+    /// </summary>
+    private static readonly string[] FixtureDocumentNames = [FixtureCycloneDxName, FixtureSpdxName];
+
+    /// <summary>
     ///     Runs self-validation tests and optionally writes results to a file.
     /// </summary>
     /// <param name="context">The context containing command line arguments and program state.</param>
@@ -188,7 +208,7 @@ internal static class Validation
             // Build command line arguments
             var args = new List<string>
             {
-                "--silent",
+                SilentOption,
                 "--log", logFile,
                 "--version"
             };
@@ -260,7 +280,7 @@ internal static class Validation
             // Build command line arguments
             var args = new List<string>
             {
-                "--silent",
+                SilentOption,
                 "--log", logFile,
                 "--help"
             };
@@ -331,8 +351,8 @@ internal static class Validation
                 return $"Exit code {exitCode}";
             }
 
-            var cyclonedx = SbomDocument.Load(Path.Join(output, "Fixture.Lib.1.0.0.cdx.json"));
-            var spdx = SbomDocument.Load(Path.Join(output, "Fixture.Lib.1.0.0.spdx.json"));
+            var cyclonedx = SbomDocument.Load(Path.Join(output, FixtureCycloneDxName));
+            var spdx = SbomDocument.Load(Path.Join(output, FixtureSpdxName));
             return cyclonedx.Format == SbomFormat.CycloneDx && spdx.Format == SbomFormat.Spdx &&
                    cyclonedx.Subject?.Name == "Fixture.Lib" && spdx.Subject?.Name == "Fixture.Lib"
                 ? null
@@ -356,7 +376,7 @@ internal static class Validation
                 return "Generation failed";
             }
 
-            var differing = new[] { "Fixture.Lib.1.0.0.cdx.json", "Fixture.Lib.1.0.0.spdx.json" }
+            var differing = FixtureDocumentNames
                 .FirstOrDefault(name => !File.ReadAllBytes(Path.Join(first, name)).SequenceEqual(File.ReadAllBytes(Path.Join(second, name))));
             return differing == null ? null : $"{differing} differs between two runs";
         });
@@ -377,7 +397,7 @@ internal static class Validation
             if (exitCode == 0)
             {
                 exitCode = RunProgram(
-                    "--silent", "report", Path.Join(output, "Fixture.Lib.1.0.0.cdx.json"), "--output", report, "--depth", "2");
+                    SilentOption, "report", Path.Join(output, FixtureCycloneDxName), "--output", report, "--depth", "2");
             }
 
             if (exitCode != 0)
@@ -436,10 +456,9 @@ internal static class Validation
                 return "Embedding or extraction failed";
             }
 
-            using var sha512 = System.Security.Cryptography.SHA512.Create();
-            var hash = Convert.ToHexString(sha512.ComputeHash(File.ReadAllBytes(fixture.Package))).ToLowerInvariant();
-            var sidecar = File.ReadAllText(Path.Join(sidecars, "Fixture.Lib.1.0.0.cdx.json"));
-            return sidecar.Contains(hash, StringComparison.Ordinal) && File.Exists(Path.Join(sidecars, "Fixture.Lib.1.0.0.spdx.json"))
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA512.HashData(File.ReadAllBytes(fixture.Package))).ToLowerInvariant();
+            var sidecar = File.ReadAllText(Path.Join(sidecars, FixtureCycloneDxName));
+            return sidecar.Contains(hash, StringComparison.Ordinal) && File.Exists(Path.Join(sidecars, FixtureSpdxName))
                 ? null
                 : "The sidecar does not carry the SHA-512 of the package";
         });
@@ -495,7 +514,7 @@ internal static class Validation
     /// <returns>The exit code of the run.</returns>
     private static int RunProgram(params string[] args)
     {
-        using var testContext = Context.Create([.. args, "--silent"]);
+        using var testContext = Context.Create([.. args, SilentOption]);
         Program.Run(testContext);
         return testContext.ExitCode;
     }

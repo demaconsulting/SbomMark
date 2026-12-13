@@ -76,44 +76,36 @@ internal static class EmbeddedSbomMerger
     /// <summary>
     ///     Merges an SBOM beneath the dependency that carried it.
     /// </summary>
-    /// <param name="model">The model of the run.</param>
+    /// <param name="target">The model of the run, the diagnostics (SBM3025 and SBM3027) and the operation that adds an edge.</param>
     /// <param name="dependency">The component of the dependency, which is the root of the SBOM.</param>
     /// <param name="sbom">The SBOM, which describes the dependency.</param>
     /// <param name="declaredIds">The package ids that the nuspec of the dependency declares, or null when unknown.</param>
     /// <param name="sourcePurl">The package URL of the dependency, without qualifiers, which names the source SBOM.</param>
-    /// <param name="diagnostics">Receives SBM3025 and SBM3027.</param>
-    /// <param name="addEdge">Adds a relationship to the model once (from, kind, scope, to).</param>
     /// <returns>The number of components of the SBOM that are build-only and were left out.</returns>
     public static int Merge(
-        SbomModel model,
+        MergeTarget target,
         Component dependency,
         EmbeddedSbom sbom,
         ISet<string>? declaredIds,
-        string sourcePurl,
-        DiagnosticList diagnostics,
-        Action<string, RelationshipKind, DependencyScope?, string> addEdge) =>
-        Merge(model, dependency, sbom, declaredIds, sourcePurl, diagnostics, addEdge, MergeSettings.Embedded);
+        string sourcePurl) =>
+        Merge(target, dependency, sbom, declaredIds, sourcePurl, MergeSettings.Embedded);
 
     /// <summary>
     ///     Merges an SBOM beneath a component that is its root, with the settings of the caller (decisions D32 and D38).
     /// </summary>
-    /// <param name="model">The model of the run.</param>
+    /// <param name="target">The model of the run, the diagnostics (SBM3025 and SBM3027) and the operation that adds an edge.</param>
     /// <param name="dependency">The component of the root of the SBOM: a dependency, a part of the subject, or the subject.</param>
     /// <param name="sbom">The SBOM, which describes the root.</param>
     /// <param name="declaredIds">The package ids that the nuspec of the dependency declares, or null when unknown.</param>
     /// <param name="sourcePurl">The label of the source: the package URL of the dependency, or the file name of an input SBOM.</param>
-    /// <param name="diagnostics">Receives SBM3025 and SBM3027.</param>
-    /// <param name="addEdge">Adds a relationship to the model once (from, kind, scope, to).</param>
     /// <param name="settings">What differs between an embedded SBOM and an input SBOM.</param>
     /// <returns>The number of components of the SBOM that are build-only and were left out.</returns>
     public static int Merge(
-        SbomModel model,
+        MergeTarget target,
         Component dependency,
         EmbeddedSbom sbom,
         ISet<string>? declaredIds,
         string sourcePurl,
-        DiagnosticList diagnostics,
-        Action<string, RelationshipKind, DependencyScope?, string> addEdge,
         MergeSettings settings)
     {
         var source = sourcePurl + " (" + sbom.Format + (sbom.Created == null ? string.Empty : ", " + sbom.Created) + ")";
@@ -122,10 +114,10 @@ internal static class EmbeddedSbomMerger
         keyOf[sbom.RootKey] = dependency.Key;
 
         // The root of an SBOM of the subject is the subject: the edges of the subject are then followed
-        var subjectKey = settings.RootIsSubject ? null : model.Subject?.Key;
+        var subjectKey = settings.RootIsSubject ? null : target.Model.Subject?.Key;
         var outgoing = FollowedEdges(sbom, dependency, subjectKey, declaredIds, keyOf);
         var reached = Reach(sbom.RootKey, outgoing);
-        var context = new Context(model, dependency, referenced, sourcePurl, diagnostics, settings);
+        var context = new Context(target, dependency, referenced, sourcePurl, settings);
 
         // The root is the dependency itself: the model's data wins and gaps are filled
         Enhance(context, dependency, referenced.Components[sbom.RootKey], settings.CopyRootHashes);
@@ -134,36 +126,67 @@ internal static class EmbeddedSbomMerger
         var map = new Dictionary<string, string>(StringComparer.Ordinal) { [sbom.RootKey] = dependency.Key };
         foreach (var key in reached.Where(k => k != sbom.RootKey).OrderBy(k => keyOf[k], StringComparer.Ordinal))
         {
-            var component = referenced.Components[key];
             var identity = keyOf[key];
 
             // The dependency listed again (Microsoft.Sbom.Targets lists the package among its own dependencies) is the
             // dependency, and the subject is the generated package: the SBOM cannot change either, and no edge reaches
             // the subject (see FollowedEdges)
-            if (identity == dependency.Key || identity == subjectKey)
+            if (identity == dependency.Key ||
+                (identity != subjectKey && MergeComponent(context, referenced.Components[key], identity, source)))
             {
-                if (identity == dependency.Key)
-                {
-                    map[key] = identity;
-                }
-
-                continue;
-            }
-
-            if (model.Components.TryGetValue(identity, out var existing))
-            {
-                Enhance(context, existing, component, true);
-                AddProvenance(existing, source, settings.DetectorName);
-                map[key] = identity;
-            }
-            else if (Create(context, component, identity) is { } created)
-            {
-                model.Components[identity] = created;
-                AddProvenance(created, source, settings.DetectorName);
                 map[key] = identity;
             }
         }
 
+        AddEdges(target, outgoing, keyOf, map, settings.InnerScope);
+
+        // The build-only components: the ones that the root does not reach, without the dependency itself
+        return referenced.Components.Keys.Count(k => !reached.Contains(k) && keyOf[k] != dependency.Key && keyOf[k] != subjectKey);
+    }
+
+    /// <summary>
+    ///     Merges one component of the SBOM into the model: it enhances the component of the model that has the same
+    ///     identity, or adds a new component.
+    /// </summary>
+    /// <param name="context">The context of the merge.</param>
+    /// <param name="component">The component of the SBOM.</param>
+    /// <param name="identity">The identity of the component.</param>
+    /// <param name="source">The source of the SBOM, for the provenance.</param>
+    /// <returns>True when the model has a component for it afterwards.</returns>
+    private static bool MergeComponent(Context context, Component component, string identity, string source)
+    {
+        if (context.Model.Components.TryGetValue(identity, out var existing))
+        {
+            Enhance(context, existing, component, true);
+            AddProvenance(existing, source, context.Settings.DetectorName);
+            return true;
+        }
+
+        if (Create(context, component, identity) is not { } created)
+        {
+            return false;
+        }
+
+        context.Model.Components[identity] = created;
+        AddProvenance(created, source, context.Settings.DetectorName);
+        return true;
+    }
+
+    /// <summary>
+    ///     Adds the edges that the SBOM brings, between the components that it contributed.
+    /// </summary>
+    /// <param name="target">Receives the edges.</param>
+    /// <param name="outgoing">The followed edges of the SBOM by source key.</param>
+    /// <param name="keyOf">The identity of each component of the SBOM by key.</param>
+    /// <param name="map">The key in the model of each component of the SBOM that the model has.</param>
+    /// <param name="innerScope">The scope of the dependency edges.</param>
+    private static void AddEdges(
+        MergeTarget target,
+        Dictionary<string, List<Relationship>> outgoing,
+        Dictionary<string, string> keyOf,
+        Dictionary<string, string> map,
+        DependencyScope innerScope)
+    {
         foreach (var (from, edges) in outgoing.OrderBy(o => keyOf[o.Key], StringComparer.Ordinal))
         {
             if (!map.TryGetValue(from, out var fromKey))
@@ -171,15 +194,12 @@ internal static class EmbeddedSbomMerger
                 continue;
             }
 
-            foreach (var edge in edges.Where(e => map.TryGetValue(e.To, out var target) && target != fromKey))
+            foreach (var edge in edges.Where(e => map.TryGetValue(e.To, out var to) && to != fromKey))
             {
-                DependencyScope? scope = edge.Kind == RelationshipKind.Contains ? null : settings.InnerScope;
-                addEdge(fromKey, edge.Kind, scope, map[edge.To]);
+                DependencyScope? scope = edge.Kind == RelationshipKind.Contains ? null : innerScope;
+                target.AddEdge(fromKey, edge.Kind, scope, map[edge.To]);
             }
         }
-
-        // The build-only components: the ones that the root does not reach, without the dependency itself
-        return referenced.Components.Keys.Count(k => !reached.Contains(k) && keyOf[k] != dependency.Key && keyOf[k] != subjectKey);
     }
 
     /// <summary>
@@ -394,7 +414,7 @@ internal static class EmbeddedSbomMerger
             }
         }
 
-        foreach (var (algorithm, value) in copyHashes ? source.Hashes : new ContentHashes())
+        foreach (var (algorithm, value) in copyHashes ? source.Hashes : [])
         {
             if (existing.Hashes[algorithm] is not { } kept)
             {
@@ -576,20 +596,41 @@ internal static class EmbeddedSbomMerger
     /// <summary>
     ///     The merge in progress.
     /// </summary>
-    /// <param name="Model">The model of the run.</param>
+    /// <param name="Target">The model of the run, its diagnostics and the operation that adds an edge.</param>
     /// <param name="Dependency">The dependency that carried the SBOM.</param>
     /// <param name="Referenced">The model of the SBOM.</param>
     /// <param name="SourcePurl">The package URL of the dependency, without qualifiers.</param>
-    /// <param name="Diagnostics">The diagnostics of the run.</param>
     /// <param name="Settings">What differs between an embedded SBOM and an input SBOM.</param>
     private sealed record Context(
-        SbomModel Model,
+        MergeTarget Target,
         Component Dependency,
         SbomModel Referenced,
         string SourcePurl,
-        DiagnosticList Diagnostics,
-        MergeSettings Settings);
+        MergeSettings Settings)
+    {
+        /// <summary>
+        ///     Gets the model of the run.
+        /// </summary>
+        public SbomModel Model => Target.Model;
+
+        /// <summary>
+        ///     Gets the diagnostics of the run.
+        /// </summary>
+        public DiagnosticList Diagnostics => Target.Diagnostics;
+    }
 }
+
+/// <summary>
+///     Where a merge writes: the model of the run, the diagnostics that receive what the merge reports, and the operation
+///     that adds a relationship to the model once. The detectors that run after the classification share it.
+/// </summary>
+/// <param name="Model">The model of the run.</param>
+/// <param name="Diagnostics">The diagnostics of the run.</param>
+/// <param name="AddEdge">Adds a relationship to the model once (from, kind, scope, to).</param>
+internal sealed record MergeTarget(
+    SbomModel Model,
+    DiagnosticList Diagnostics,
+    Action<string, RelationshipKind, DependencyScope?, string> AddEdge);
 
 /// <summary>
 ///     What differs between the merge of an SBOM that a dependency carries and the merge of an SBOM that the caller names

@@ -53,11 +53,11 @@ public class ConsumptionTests
         var certificate = CreateCertificate(workspace, out var fingerprint);
 
         // Act: sign, then verify
-        workspace.Dotnet(
+        FixtureWorkspace.Dotnet(
             workspace.Root,
             new Dictionary<string, string?>(),
             ["nuget", "sign", package, "--certificate-path", certificate, "--certificate-password", CertificatePassword]).Succeeded();
-        var verify = workspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), ["nuget", "verify", "--all", package]);
+        var verify = FixtureWorkspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), ["nuget", "verify", "--all", package]);
 
         // Assert: the package has a signature and still the SBOMs
         var entries = PackageTestHarness.EntryNames(package);
@@ -89,7 +89,7 @@ public class ConsumptionTests
         workspace.Pack("SampleLib.csproj", FixedTimestamp).Succeeded();
         var package = workspace.OnlyPackage("SampleLib.*.nupkg");
         var certificate = CreateCertificate(workspace, out _);
-        workspace.Dotnet(
+        FixtureWorkspace.Dotnet(
             workspace.Root,
             new Dictionary<string, string?>(),
             ["nuget", "sign", package, "--certificate-path", certificate, "--certificate-password", CertificatePassword]).Succeeded();
@@ -120,7 +120,7 @@ public class ConsumptionTests
         File.WriteAllText(project, File.ReadAllText(project).Replace("Version=\"1.0.0\"", $"Version=\"{version}\"", StringComparison.Ordinal));
 
         // Act: restore and build the consumer
-        consumer.Dotnet(consumer.Root, new Dictionary<string, string?>(), ["build", "Consumer.csproj", "--configuration", "Release"]).Succeeded();
+        FixtureWorkspace.Dotnet(consumer.Root, new Dictionary<string, string?>(), ["build", "Consumer.csproj", "--configuration", "Release"]).Succeeded();
 
         // Assert: the consumer got the library, and the package folder of NuGet holds the SBOMs next to it
         var installed = Path.Join(PackageTestHarness.SharedPackageCache, "SampleLib".ToLowerInvariant(), version.ToLowerInvariant());

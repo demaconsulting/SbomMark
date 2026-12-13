@@ -433,7 +433,7 @@ public class InputSbomDetectorTests
         Assert.Null(InputSbomDetector.ParseRole(" Build-Tool ", null, out role, out scope));
         Assert.Equal(InputSbomDetector.Role.BuildTool, role);
         Assert.Equal(DependencyScope.Build, scope);
-        Assert.Null(InputSbomDetector.ParseRole("DEPENDS-ON", "Development", out role, out scope));
+        Assert.Null(InputSbomDetector.ParseRole("DEPENDS-ON", "Development", out _, out scope));
         Assert.Equal(DependencyScope.Development, scope);
         Assert.Null(InputSbomDetector.ParseRole("dynamic-link", "runtime", out role, out scope));
         Assert.Equal(InputSbomDetector.Role.DynamicLink, role);

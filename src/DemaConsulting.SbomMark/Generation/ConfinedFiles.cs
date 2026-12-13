@@ -46,6 +46,15 @@ internal readonly record struct PackageFolder(string Root, string Relative)
 }
 
 /// <summary>
+///     The limits that bound the walk of a package folder (<see cref="ConfinedFiles.FindFiles"/>), so that a hostile package
+///     cannot force a full scan.
+/// </summary>
+/// <param name="MaxDepth">The deepest level of sub-folders that is searched (0 is the folder itself).</param>
+/// <param name="MaxFiles">The largest number of files that is returned.</param>
+/// <param name="MaxVisited">The largest number of entries (files and folders) that the walk looks at.</param>
+internal readonly record struct WalkLimits(int MaxDepth, int MaxFiles, int MaxVisited);
+
+/// <summary>
 ///     Reads the files of a package folder whose names come from untrusted data (decision D12): the package path and
 ///     the file names of the assets file, the nuspec, the license file and the notice file.
 /// </summary>
@@ -259,9 +268,7 @@ internal static class ConfinedFiles
     ///     package folder itself.
     /// </param>
     /// <param name="accept">Accepts a file name.</param>
-    /// <param name="maxDepth">The deepest level of sub-folders that is searched (0 is the folder itself).</param>
-    /// <param name="maxFiles">The largest number of files that is returned.</param>
-    /// <param name="maxVisited">The largest number of entries (files and folders) that the walk looks at.</param>
+    /// <param name="limits">The depth, the number of files and the number of entries that bound the walk.</param>
     /// <param name="truncated">
     ///     Receives true when a limit cut the search short: more folder levels, more matching files or more entries than
     ///     the limits allow.
@@ -272,8 +279,8 @@ internal static class ConfinedFiles
     ///     outside the package folder or refused.
     /// </returns>
     /// <remarks>
-    ///     The walk itself is bounded: it stops as soon as <paramref name="maxFiles"/> matches are found, the depth is
-    ///     exceeded or <paramref name="maxVisited"/> entries were looked at, so a hostile package cannot force a full
+    ///     The walk itself is bounded: it stops as soon as <see cref="WalkLimits.MaxFiles"/> matches are found, the depth is
+    ///     exceeded or <see cref="WalkLimits.MaxVisited"/> entries were looked at, so a hostile package cannot force a full
     ///     scan. On <c>net10.0</c> and <c>net11.0</c> a link is listed as a file, and reading it is decided by
     ///     <see cref="ReadFile{T}"/>; a link to a folder is not followed. On <c>netstandard2.0</c> every link (a
     ///     reparse point: a symbolic link or a junction) is skipped, file or folder, because only the lexical check
@@ -283,9 +290,7 @@ internal static class ConfinedFiles
         PackageFolder folder,
         string relativeDirectory,
         Func<string, bool> accept,
-        int maxDepth,
-        int maxFiles,
-        int maxVisited,
+        WalkLimits limits,
         out bool truncated,
         FileAccessReport? report = null)
     {
@@ -316,9 +321,7 @@ internal static class ConfinedFiles
             start,
             prefix,
             accept,
-            maxDepth,
-            maxFiles,
-            maxVisited,
+            limits,
             out truncated);
 #else
         var directory = System.IO.Path.Join(System.IO.Path.GetFullPath(folder.Root), start);
@@ -347,9 +350,7 @@ internal static class ConfinedFiles
             directory,
             prefix,
             accept,
-            maxDepth,
-            maxFiles,
-            maxVisited,
+            limits,
             out truncated);
 #endif
     }
@@ -361,9 +362,7 @@ internal static class ConfinedFiles
     /// <param name="start">The location to start at.</param>
     /// <param name="prefix">The package-relative path of the start.</param>
     /// <param name="accept">Accepts a file name.</param>
-    /// <param name="maxDepth">The deepest level of sub-folders.</param>
-    /// <param name="maxFiles">The largest number of files.</param>
-    /// <param name="maxVisited">The largest number of entries that are looked at.</param>
+    /// <param name="limits">The depth, the number of files and the number of entries that bound the walk.</param>
     /// <param name="truncated">Receives true when a limit cut the walk short.</param>
     /// <returns>The package-relative paths of the matches in ordinal order.</returns>
     private static List<string> Walk(
@@ -371,63 +370,134 @@ internal static class ConfinedFiles
         string start,
         string prefix,
         Func<string, bool> accept,
-        int maxDepth,
-        int maxFiles,
-        int maxVisited,
+        WalkLimits limits,
         out bool truncated)
     {
-        var found = new List<string>();
-        var visited = 0;
-        var cut = false;
-        var deeper = false;
-        void Descend(string location, string packageRelative, int depth)
+        var walk = new TreeWalk(list, accept, limits);
+        var found = walk.Run(start, prefix);
+        truncated = walk.Truncated;
+        return found;
+    }
+
+    /// <summary>
+    ///     The state of one bounded walk of a folder tree: the matches found, the entries looked at and whether a limit
+    ///     cut the walk short.
+    /// </summary>
+    /// <param name="list">Lists the entries (name, is folder) of a location, at most the given number of them.</param>
+    /// <param name="accept">Accepts a file name.</param>
+    /// <param name="limits">The depth, the number of files and the number of entries that bound the walk.</param>
+    private sealed class TreeWalk(
+        Func<string, int, IReadOnlyList<(string Name, bool IsFolder)>> list,
+        Func<string, bool> accept,
+        WalkLimits limits)
+    {
+        /// <summary>
+        ///     The package-relative paths of the matches.
+        /// </summary>
+        private readonly List<string> _found = [];
+
+        /// <summary>
+        ///     The number of entries that were looked at.
+        /// </summary>
+        private int _visited;
+
+        /// <summary>
+        ///     Whether the number of files or of entries cut the walk short.
+        /// </summary>
+        private bool _cut;
+
+        /// <summary>
+        ///     Whether a folder below the depth limit was not searched.
+        /// </summary>
+        private bool _deeper;
+
+        /// <summary>
+        ///     Gets whether a limit cut the walk short.
+        /// </summary>
+        public bool Truncated => _cut || _deeper;
+
+        /// <summary>
+        ///     Walks the tree.
+        /// </summary>
+        /// <param name="start">The location to start at.</param>
+        /// <param name="prefix">The package-relative path of the start.</param>
+        /// <returns>The package-relative paths of the matches in ordinal order.</returns>
+        public List<string> Run(string start, string prefix)
+        {
+            Descend(start, prefix, 0);
+            _found.Sort(StringComparer.Ordinal);
+            return _found;
+        }
+
+        /// <summary>
+        ///     Walks one folder, then the folders below it.
+        /// </summary>
+        /// <param name="location">The location of the folder.</param>
+        /// <param name="packageRelative">The package-relative path of the folder.</param>
+        /// <param name="depth">The level of the folder below the start.</param>
+        private void Descend(string location, string packageRelative, int depth)
         {
             // One entry more than the budget shows that the folder is larger than the walk may look at
-            var entries = list(location, maxVisited - visited + 1);
+            var entries = list(location, limits.MaxVisited - _visited + 1);
             foreach (var (name, isFolder) in entries.OrderBy(entry => entry.Name, StringComparer.Ordinal))
             {
-                if (cut)
+                if (_cut)
                 {
                     return;
                 }
 
-                if (++visited > maxVisited)
+                if (++_visited > limits.MaxVisited)
                 {
-                    cut = true;
+                    _cut = true;
                     return;
                 }
 
+                var relative = packageRelative.Length == 0 ? name : packageRelative + "/" + name;
                 if (isFolder)
                 {
-                    if (depth < maxDepth)
-                    {
-                        Descend(System.IO.Path.Join(location, name), packageRelative.Length == 0 ? name : packageRelative + "/" + name, depth + 1);
-                    }
-                    else
-                    {
-                        // A folder below the depth limit is not searched, but its siblings are
-                        deeper = true;
-                    }
+                    VisitFolder(System.IO.Path.Join(location, name), relative, depth);
                 }
                 else if (accept(name))
                 {
-                    if (found.Count >= maxFiles)
-                    {
-                        cut = true;
-                        return;
-                    }
-
-                    found.Add(packageRelative.Length == 0 ? name : packageRelative + "/" + name);
+                    AddMatch(relative);
                 }
             }
         }
 
-        Descend(start, prefix, 0);
-        truncated = cut || deeper;
-        found.Sort(StringComparer.Ordinal);
-        return found;
-    }
+        /// <summary>
+        ///     Walks a folder below the current one when the depth limit allows it.
+        /// </summary>
+        /// <param name="location">The location of the folder.</param>
+        /// <param name="packageRelative">The package-relative path of the folder.</param>
+        /// <param name="depth">The level of the folder that holds it.</param>
+        private void VisitFolder(string location, string packageRelative, int depth)
+        {
+            if (depth < limits.MaxDepth)
+            {
+                Descend(location, packageRelative, depth + 1);
+            }
+            else
+            {
+                // A folder below the depth limit is not searched, but its siblings are
+                _deeper = true;
+            }
+        }
 
+        /// <summary>
+        ///     Records a match, or cuts the walk short when the number of files is reached.
+        /// </summary>
+        /// <param name="packageRelative">The package-relative path of the file.</param>
+        private void AddMatch(string packageRelative)
+        {
+            if (_found.Count >= limits.MaxFiles)
+            {
+                _cut = true;
+                return;
+            }
+
+            _found.Add(packageRelative);
+        }
+    }
     /// <summary>
     ///     Applies the lexical check against the package folder and gives the normalized path relative to the cache
     ///     folder that the scope is rooted at.

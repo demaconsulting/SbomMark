@@ -82,7 +82,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
     /// <inheritdoc />
     public void Detect(DetectionState state)
     {
-        if (state.Model is not { } model || state.AddEdge is not { } addEdge)
+        if (state.MergeTarget is not { } target)
         {
             throw new InvalidOperationException("The detector runs after the classification, with the model of the run.");
         }
@@ -91,11 +91,11 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         {
             if (input == null)
             {
-                state.Diagnostics.Add("SBM3041", "an input SBOM entry is null");
+                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, "an input SBOM entry is null");
                 continue;
             }
 
-            Merge(state, model, addEdge, input);
+            Merge(state, target, input);
         }
     }
 
@@ -178,22 +178,23 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
     ///     Reads one input SBOM and merges it.
     /// </summary>
     /// <param name="state">The state of the run.</param>
-    /// <param name="model">The model of the run.</param>
-    /// <param name="addEdge">Adds a relationship to the model once.</param>
+    /// <param name="destination">The model of the run, its diagnostics and the operation that adds a relationship once.</param>
     /// <param name="input">The entry.</param>
-    private static void Merge(DetectionState state, SbomModel model, Action<string, RelationshipKind, DependencyScope?, string> addEdge, SbomInputSbom input)
+    private static void Merge(DetectionState state, MergeTarget destination, SbomInputSbom input)
     {
+        var model = destination.Model;
+        var addEdge = destination.AddEdge;
         var path = GenerationEngine.Clean(input.Path);
         if (path == null)
         {
-            state.Diagnostics.Add("SBM3041", "an input SBOM entry has no path");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, "an input SBOM entry has no path");
             return;
         }
 
         var name = System.IO.Path.GetFileName(path);
         if (ParseRole(input.Role, input.Scope, out var role, out var scope) is { } invalid)
         {
-            state.Diagnostics.Add("SBM3041", path + " (" + invalid + ")");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (" + invalid + ")");
             return;
         }
 
@@ -207,7 +208,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         var root = sbom.Model.Components[sbom.RootKey];
         var rootLabel = root.Name + (root.Version == null ? string.Empty : " " + root.Version);
         var before = model.Components.Count;
-        Component target;
+        Component? target;
         MergeSettings settings;
         if (role == Role.Subject)
         {
@@ -216,20 +217,12 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         }
         else
         {
-            var identity = EmbeddedSbomMerger.IdentityOf(root);
-            if (identity == subject.Key)
+            target = ResolveRootComponent(state, model, path, root, rootLabel);
+            if (target == null)
             {
-                state.Diagnostics.Add("SBM3041", path + " (its root " + rootLabel + " is the subject; use the role subject)");
                 return;
             }
 
-            if (GenerationEngine.Clean(root.Name) == null && !PackageUrl.TryParse(root.Purl, out _))
-            {
-                state.Diagnostics.Add("SBM3041", path + " (its root has no name)");
-                return;
-            }
-
-            target = FindOrCreateRoot(model, root, identity);
             settings = new MergeSettings(GenerationProperties.InputSbomDetector, "input SBOM", false, true, scope ?? DependencyScope.Runtime);
             if (role == Role.Contained)
             {
@@ -241,7 +234,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
             }
         }
 
-        var excluded = EmbeddedSbomMerger.Merge(model, target, sbom, null, name, state.Diagnostics, addEdge, settings);
+        var excluded = EmbeddedSbomMerger.Merge(destination, target, sbom, null, name, settings);
         if (role is Role.StaticLink or Role.DynamicLink)
         {
             // A person declared how the library is linked, which outranks anything that was inferred (decision D43)
@@ -254,6 +247,35 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
             name + " (root " + rootLabel + " as " + RoleName(role) + "; " +
             (model.Components.Count - before).ToString(CultureInfo.InvariantCulture) + " components added, " +
             excluded.ToString(CultureInfo.InvariantCulture) + " build-only left out)");
+    }
+
+    /// <summary>
+    ///     Checks the root of an SBOM that is merged as a dependency or a contained item, and finds or adds its
+    ///     component.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="model">The model of the run.</param>
+    /// <param name="path">The path of the file, for messages.</param>
+    /// <param name="root">The root of the SBOM.</param>
+    /// <param name="rootLabel">The name and version of the root, for messages.</param>
+    /// <returns>The component, or null when the root cannot be used (SBM3041).</returns>
+    private static Component? ResolveRootComponent(DetectionState state, SbomModel model, string path, Component root, string rootLabel)
+    {
+        var subject = model.Subject ?? throw new InvalidOperationException("The model of the run has no subject.");
+        var identity = EmbeddedSbomMerger.IdentityOf(root);
+        if (identity == subject.Key)
+        {
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (its root " + rootLabel + " is the subject; use the role subject)");
+            return null;
+        }
+
+        if (GenerationEngine.Clean(root.Name) == null && !PackageUrl.TryParse(root.Purl, out _))
+        {
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (its root has no name)");
+            return null;
+        }
+
+        return FindOrCreateRoot(model, root, identity);
     }
 
     /// <summary>
@@ -317,7 +339,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         {
             if (!File.Exists(path))
             {
-                state.Diagnostics.Add("SBM3041", path + " (the file does not exist)");
+                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (the file does not exist)");
                 return null;
             }
 
@@ -334,7 +356,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
 
             if (buffer.Length > MaxBytes)
             {
-                state.Diagnostics.Add("SBM3041", path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB)");
+                state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (larger than " + (MaxBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB)");
                 return null;
             }
 
@@ -342,7 +364,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            state.Diagnostics.Add("SBM3041", path + " (" + FirstLine(ex.Message) + ")");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (" + FirstLine(ex.Message) + ")");
             return null;
         }
 
@@ -359,14 +381,14 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // The document is data that the caller supplied: whatever is wrong with it, the entry cannot be used
-            state.Diagnostics.Add("SBM3041", path + " (" + FirstLine(ex.Message) + ")");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (" + FirstLine(ex.Message) + ")");
             return null;
         }
 
         var roots = model.DescribedKeys.Where(model.Components.ContainsKey).Distinct(StringComparer.Ordinal).ToList();
         if (roots.Count != 1)
         {
-            state.Diagnostics.Add("SBM3041", path + " (" + (roots.Count == 0 ? "the SBOM describes no component" : "the SBOM describes several components") + ")");
+            state.Diagnostics.Add(DiagnosticCatalog.InvalidInputSbom, path + " (" + (roots.Count == 0 ? "the SBOM describes no component" : "the SBOM describes several components") + ")");
             return null;
         }
 

@@ -59,8 +59,8 @@ public class BsiProfileTests
     /// <summary>
     ///     Gets the codes of the BSI rules.
     /// </summary>
-    public static TheoryData<string> Codes { get; } = new(
-        ConformanceFixtures.Defects.Where(d => d.Value.Profile == ConformanceFixtures.Bsi).Select(d => d.Key));
+    public static TheoryData<string> Codes { get; } =
+        [.. ConformanceFixtures.Defects.Where(d => d.Value.Profile == ConformanceFixtures.Bsi).Select(d => d.Key)];
 
     /// <summary>
     ///     Proves that the conformant sample passes the rule and the sample with one defect fails exactly that rule,

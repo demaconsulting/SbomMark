@@ -67,7 +67,7 @@ internal static class PackagesFolderLocator
                 return full;
             }
 
-            diagnostics.Add("SBM3036", explicitFolder + " (the packages folder does not exist)");
+            diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, explicitFolder + " (the packages folder does not exist)");
             return null;
         }
 
@@ -191,20 +191,7 @@ internal static class PackagesFolderLocator
                     continue;
                 }
 
-                // Macros and environment variables are not expanded: such a value is not used
-                if (value.Length == 0 || value.IndexOfAny(['$', '%', '~']) >= 0)
-                {
-                    return null;
-                }
-
-                try
-                {
-                    return Path.IsPathRooted(value) ? Path.GetFullPath(value) : Path.GetFullPath(Path.Join(current, value));
-                }
-                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-                {
-                    return null;
-                }
+                return ResolveRepositoryValue(current, value);
             }
         }
 
@@ -212,11 +199,35 @@ internal static class PackagesFolderLocator
     }
 
     /// <summary>
+    ///     Resolves the value of <c>repositoryPath</c> to a full path.
+    /// </summary>
+    /// <param name="folder">The folder of the <c>nuget.config</c> file that sets the value, which a relative value is based on.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>The full path, or null when the value is cleared, uses macros or environment variables, or is not a path.</returns>
+    private static string? ResolveRepositoryValue(string folder, string value)
+    {
+        // Macros and environment variables are not expanded: such a value is not used
+        if (value.Length == 0 || value.IndexOfAny(['$', '%', '~']) >= 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Path.IsPathRooted(value) ? Path.GetFullPath(value) : Path.GetFullPath(Path.Join(folder, value));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     ///     Lists the <c>nuget.config</c> files of a folder; the name is matched without regard to case.
     /// </summary>
     /// <param name="folder">The folder.</param>
     /// <returns>The paths in ordinal order.</returns>
-    private static IEnumerable<string> ConfigFiles(string folder)
+    private static List<string> ConfigFiles(string folder)
     {
         try
         {

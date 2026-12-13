@@ -127,7 +127,7 @@ internal static class SpdxReader
         context.Finish(document.Packages?.Count == 1 && (document.Files?.Count ?? 0) == 0);
 
         // Document-level data that the model has no field for
-        model.CountUnmapped("annotations", document.Annotations?.Count ?? 0);
+        model.CountUnmapped(FormatText.Annotations, document.Annotations?.Count ?? 0);
         model.CountUnmapped("snippets", document.Snippets?.Count ?? 0);
         model.CountUnmapped("external document references", document.ExternalDocumentRefs?.Count ?? 0);
         model.CountUnmapped("reviews", document.Revieweds?.Count ?? 0);
@@ -167,8 +167,19 @@ internal static class SpdxReader
         }
 
         // The lifecycle and context lines that the SPDX writer emits; the rest is the comment
+        ReadCreationComment(creation.Comment, model);
+    }
+
+    /// <summary>
+    ///     Reads the creation comment: the lifecycle and context lines that the SPDX writer emits, and the rest as the
+    ///     comment.
+    /// </summary>
+    /// <param name="comment">The creation comment, or null.</param>
+    /// <param name="model">The model.</param>
+    private static void ReadCreationComment(string? comment, SbomModel model)
+    {
         var rest = new List<string>();
-        foreach (var line in (creation.Comment ?? string.Empty).Replace("\r\n", "\n").Split('\n'))
+        foreach (var line in (comment ?? string.Empty).Replace("\r\n", "\n").Split('\n'))
         {
             if (line.StartsWith("Lifecycle: ", StringComparison.Ordinal) &&
                 ParsePhase(line.Substring("Lifecycle: ".Length)) is { } phase)
@@ -236,7 +247,7 @@ internal static class SpdxReader
     private static void KeepDocument(SpdxJsonDocument document, SbomModel model)
     {
         var bag = new ExtensionBag(FormatFamily.Spdx);
-        KeepList(bag, "annotations", document.Annotations);
+        KeepList(bag, FormatText.Annotations, document.Annotations);
         KeepList(bag, "externalDocumentRefs", document.ExternalDocumentRefs);
         KeepList(bag, "revieweds", document.Revieweds);
         KeepList(bag, "snippets", document.Snippets);
@@ -313,7 +324,7 @@ internal static class SpdxReader
         rest = rest.Trim();
         string? email = null;
         var open = rest.LastIndexOf('(');
-        if (rest.EndsWith(")", StringComparison.Ordinal) && open >= 0)
+        if (rest.EndsWith(')') && open >= 0)
         {
             email = ModelOrdering.Clean(rest.Substring(open + 1, rest.Length - open - 2));
             rest = rest.Substring(0, open).Trim();
@@ -341,7 +352,7 @@ internal static class SpdxReader
     /// <param name="text">The phase name.</param>
     /// <returns>The phase, or null when unknown.</returns>
     private static ModelLifecyclePhase? ParsePhase(string text) =>
-        Enum.GetValues(typeof(ModelLifecyclePhase)).Cast<ModelLifecyclePhase>()
+        Enum.GetValues<ModelLifecyclePhase>()
             .Where(p => SpdxWriter.PhaseText(p) == text)
             .Select(p => (ModelLifecyclePhase?)p)
             .FirstOrDefault();
@@ -369,12 +380,12 @@ internal static class SpdxReader
         /// <summary>
         ///     The components that have <c>DEPENDS_ON NONE</c>.
         /// </summary>
-        private readonly HashSet<string> _knownEmpty = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _knownEmpty = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The components that have <c>DEPENDS_ON NOASSERTION</c>.
         /// </summary>
-        private readonly HashSet<string> _noAssertion = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _noAssertion = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The package file lists, applied once every file is known.
@@ -480,7 +491,7 @@ internal static class SpdxReader
             }
 
             // Package data that the model has no field for
-            _model.CountUnmapped("annotations", source.Annotations?.Count ?? 0);
+            _model.CountUnmapped(FormatText.Annotations, source.Annotations?.Count ?? 0);
             _model.CountUnmapped(
                 "license information from files",
                 (source.LicenseInfoFromFiles ?? []).Count(l => l is not (NoAssertion or None)));
@@ -544,7 +555,7 @@ internal static class SpdxReader
         private static ExtensionBag? KeepFile(SpdxJsonFile source, List<SpdxJsonChecksum> checksums)
         {
             var bag = new ExtensionBag(FormatFamily.Spdx);
-            KeepList(bag, "annotations", source.Annotations);
+            KeepList(bag, FormatText.Annotations, source.Annotations);
             KeepText(bag, "comment", source.Comment);
             KeepTexts(bag, "fileContributors", source.FileContributors);
             KeepTexts(bag, "attributionTexts", source.AttributionTexts);
@@ -576,7 +587,7 @@ internal static class SpdxReader
             string? licenseComments)
         {
             var bag = new ExtensionBag(FormatFamily.Spdx);
-            KeepList(bag, "annotations", source.Annotations);
+            KeepList(bag, FormatText.Annotations, source.Annotations);
             KeepValue(bag, "builtDate", source.BuiltDate);
             KeepValue(bag, "releaseDate", source.ReleaseDate);
             KeepValue(bag, "validUntilDate", source.ValidUntilDate);
@@ -683,42 +694,19 @@ internal static class SpdxReader
             // Relationships with the document: only DESCRIBES and DESCRIBED_BY are mapped
             if (from == DocumentId || to == DocumentId)
             {
-                if (type == "DESCRIBES" && from == DocumentId)
-                {
-                    AddDescribed(to);
-                }
-                else if (type == "DESCRIBED_BY" && to == DocumentId)
-                {
-                    AddDescribed(from);
-                }
-                else
-                {
-                    _model.CountUnmapped(FormatText.RelationshipTypes);
-                    KeepRelationship(relationship);
-                }
-
+                ReadDocumentRelationship(relationship);
                 return;
             }
 
             // NONE and NOASSERTION targets of DEPENDS_ON are completeness statements (decision D20)
             if (to is None or NoAssertion)
             {
-                if (type == DependsOn && TryResolve(from, out var subject))
-                {
-                    (to == None ? _knownEmpty : _noAssertion).Add(subject);
-                }
-                else if (type != DependsOn)
-                {
-                    _model.CountUnmapped(FormatText.RelationshipTypes);
-                    KeepRelationship(relationship);
-                }
-
+                ReadCompletenessStatement(relationship);
                 return;
             }
 
             // Elements of other documents are not in the model
-            if ((from?.StartsWith("DocumentRef-", StringComparison.Ordinal) ?? false) ||
-                (to?.StartsWith("DocumentRef-", StringComparison.Ordinal) ?? false))
+            if (IsExternalDocumentReference(from) || IsExternalDocumentReference(to))
             {
                 _model.CountUnmapped("external document relationships");
                 KeepRelationship(relationship);
@@ -750,6 +738,59 @@ internal static class SpdxReader
                 linked.Properties.TryAdd(Generation.GenerationProperties.Linkage, linkage);
             }
         }
+
+        /// <summary>
+        ///     Reads a relationship with the document: only DESCRIBES and DESCRIBED_BY are mapped.
+        /// </summary>
+        /// <param name="relationship">The relationship, which names the document as one of its elements.</param>
+        private void ReadDocumentRelationship(SpdxJsonRelationship relationship)
+        {
+            var from = relationship.SpdxElementId;
+            var to = relationship.RelatedSpdxElement;
+            var type = relationship.RelationshipType;
+            if (type == "DESCRIBES" && from == DocumentId)
+            {
+                AddDescribed(to);
+            }
+            else if (type == "DESCRIBED_BY" && to == DocumentId)
+            {
+                AddDescribed(from);
+            }
+            else
+            {
+                _model.CountUnmapped(FormatText.RelationshipTypes);
+                KeepRelationship(relationship);
+            }
+        }
+
+        /// <summary>
+        ///     Reads a relationship whose target is NONE or NOASSERTION: for DEPENDS_ON a completeness statement
+        ///     (decision D20), otherwise an unmapped relationship.
+        /// </summary>
+        /// <param name="relationship">The relationship.</param>
+        private void ReadCompletenessStatement(SpdxJsonRelationship relationship)
+        {
+            var from = relationship.SpdxElementId;
+            var to = relationship.RelatedSpdxElement;
+            var type = relationship.RelationshipType;
+            if (type == DependsOn && TryResolve(from, out var subject))
+            {
+                (to == None ? _knownEmpty : _noAssertion).Add(subject);
+            }
+            else if (type != DependsOn)
+            {
+                _model.CountUnmapped(FormatText.RelationshipTypes);
+                KeepRelationship(relationship);
+            }
+        }
+
+        /// <summary>
+        ///     Checks whether an SPDXID names an element of another document.
+        /// </summary>
+        /// <param name="reference">The SPDXID, or null.</param>
+        /// <returns>True for a <c>DocumentRef-</c> identifier.</returns>
+        private static bool IsExternalDocumentReference(string? reference) =>
+            reference?.StartsWith("DocumentRef-", StringComparison.Ordinal) ?? false;
 
         /// <summary>
         ///     Applies the file lists, the describes default and the completeness statements.
@@ -909,7 +950,7 @@ internal static class SpdxReader
                     component.SourceRepository = value;
                     break;
                 case PropertyNames.Kind:
-                    component.Kind = Enum.GetValues(typeof(ComponentKind)).Cast<ComponentKind>()
+                    component.Kind = Enum.GetValues<ComponentKind>()
                         .Where(k => SpdxWriter.KindText(k) == value)
                         .DefaultIfEmpty(component.Kind)
                         .First();

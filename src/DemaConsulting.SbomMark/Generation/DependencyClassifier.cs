@@ -86,29 +86,29 @@ internal sealed class DependencyNode
     /// <summary>
     ///     Gets the assembly file names of a project reference.
     /// </summary>
-    public SortedSet<string> AssemblyNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public SortedSet<string> AssemblyNames { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     Gets the other names that identify a bundled project besides <see cref="Id"/>: its project file name and its
     ///     assembly name, which differ from the package id that the restore data records as the project name. A
     ///     published-project setting can name the project by any of them.
     /// </summary>
-    public SortedSet<string> Aliases { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public SortedSet<string> Aliases { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     Gets the target frameworks of the bindings that use the node.
     /// </summary>
-    public SortedSet<string> Frameworks { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public SortedSet<string> Frameworks { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     Gets the names of the detectors that found the node.
     /// </summary>
-    public SortedSet<string> Detectors { get; } = new(StringComparer.Ordinal);
+    public SortedSet<string> Detectors { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets the keys of the nodes that this node depends on.
     /// </summary>
-    public SortedSet<string> Children { get; } = new(StringComparer.Ordinal);
+    public SortedSet<string> Children { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets or sets whether the packaged project references the node directly.
@@ -194,6 +194,25 @@ internal sealed class DependencyNode
 }
 
 /// <summary>
+///     Which build-only packages stay in the SBOM: all of them when the caller asks for build dependencies, else only the
+///     packages that a decoration names, so that the decoration can reclassify them.
+/// </summary>
+/// <param name="IncludeBuildDependencies">True to record every build-only package.</param>
+/// <param name="KeepBuildOnly">
+///     A predicate for the build-only packages that stay in the SBOM although <paramref name="IncludeBuildDependencies"/>
+///     is false (the packages that a decoration names), or null for none.
+/// </param>
+internal sealed record BuildOnlyPolicy(bool IncludeBuildDependencies, Func<DependencyNode, bool>? KeepBuildOnly = null)
+{
+    /// <summary>
+    ///     Checks whether a build-only package stays in the SBOM.
+    /// </summary>
+    /// <param name="node">The package node.</param>
+    /// <returns>True when the package is recorded.</returns>
+    public bool Keeps(DependencyNode node) => IncludeBuildDependencies || KeepBuildOnly?.Invoke(node) == true;
+}
+
+/// <summary>
 ///     Classifies every dependency of the packaged project from evidence (decision D6) and attributes the payload
 ///     files to the dependencies that contain them.
 /// </summary>
@@ -214,21 +233,16 @@ internal static class DependencyClassifier
     /// <param name="payload">The payload of the package.</param>
     /// <param name="declaredIds">The package ids that the nuspec declares as dependencies.</param>
     /// <param name="publishedProjects">The package ids published in the same release.</param>
-    /// <param name="includeBuildDependencies">True to record build-only packages.</param>
+    /// <param name="policy">Which build-only packages stay in the SBOM.</param>
     /// <param name="diagnostics">The diagnostics that receive SBM3013.</param>
-    /// <param name="keepBuildOnly">
-    ///     A predicate for the build-only packages that stay in the SBOM although <paramref name="includeBuildDependencies"/>
-    ///     is false (the packages that a decoration names), or null for none.
-    /// </param>
     /// <param name="access">The report of the run that records a folder read with reduced guarantees, or null.</param>
     public static void Classify(
         SortedDictionary<string, DependencyNode> nodes,
         PayloadContent payload,
         ISet<string> declaredIds,
         ISet<string> publishedProjects,
-        bool includeBuildDependencies,
+        BuildOnlyPolicy policy,
         DiagnosticList diagnostics,
-        Func<DependencyNode, bool>? keepBuildOnly = null,
         FileAccessReport? access = null)
     {
         var declared = DeclaredReach(nodes, declaredIds);
@@ -242,26 +256,10 @@ internal static class DependencyClassifier
             {
                 node.Role = RoleOf(node, declaredIds, publishedProjects);
                 node.Included = node.Role != ProjectRole.Unlisted;
-                continue;
-            }
-
-            node.Embedded = node.CompilesContent;
-            if (declared.Contains(node.Key) || node.Files.Count > 0 || node.Embedded)
-            {
-                node.Scope = DependencyScope.Runtime;
-                InferLinkage(node, inferred);
             }
             else
             {
-                // A package that its own evidence marks as a development dependency is development, whatever it holds
-                node.Scope = node.DevelopmentDependency || !IsBuildTool(node) ? DependencyScope.Development : DependencyScope.Build;
-
-                // A package that a decoration names stays in the SBOM, so that the decoration can reclassify it
-                node.Included = includeBuildDependencies || keepBuildOnly?.Invoke(node) == true;
-                if (!node.Included)
-                {
-                    excluded.Add(node.Id);
-                }
+                ClassifyPackage(node, declared, policy, excluded, inferred);
             }
         }
 
@@ -274,6 +272,41 @@ internal static class DependencyClassifier
         foreach (var id in inferred.OrderBy(i => i, StringComparer.OrdinalIgnoreCase))
         {
             diagnostics.Add("SBM3039", null, 1, id);
+        }
+    }
+
+    /// <summary>
+    ///     Classifies one package: it ships (runtime) when the nuspec reaches it, the payload holds a file of it or it
+    ///     compiles content files; every other package is build-only.
+    /// </summary>
+    /// <param name="node">The package node.</param>
+    /// <param name="declared">The keys of the nodes that the nuspec reaches.</param>
+    /// <param name="policy">Which build-only packages stay in the SBOM.</param>
+    /// <param name="excluded">Receives the id of a build-only package that is left out.</param>
+    /// <param name="inferred">Receives the id of a package whose linkage was inferred.</param>
+    private static void ClassifyPackage(
+        DependencyNode node,
+        HashSet<string> declared,
+        BuildOnlyPolicy policy,
+        List<string> excluded,
+        List<string> inferred)
+    {
+        node.Embedded = node.CompilesContent;
+        if (declared.Contains(node.Key) || node.Files.Count > 0 || node.Embedded)
+        {
+            node.Scope = DependencyScope.Runtime;
+            InferLinkage(node, inferred);
+            return;
+        }
+
+        // A package that its own evidence marks as a development dependency is development, whatever it holds
+        node.Scope = node.DevelopmentDependency || !IsBuildTool(node) ? DependencyScope.Development : DependencyScope.Build;
+
+        // A package that a decoration names stays in the SBOM, so that the decoration can reclassify it
+        node.Included = policy.Keeps(node);
+        if (!node.Included)
+        {
+            excluded.Add(node.Id);
         }
     }
 
@@ -456,15 +489,43 @@ internal static class DependencyClassifier
         var byLeaf = payload.Entries
             .GroupBy(e => LeafOf(e.Path), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        var claimed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        ClaimProjectFiles(nodes, payload, byLeaf, claimed);
+
+        var candidates = FindOwnerCandidates(nodes, byLeaf, claimed, access);
+        if (candidates.Count == 0)
+        {
+            return;
+        }
+
+        AssignPackageFiles(nodes, payload, candidates, declared, claimed);
+    }
+
+    /// <summary>
+    ///     Assigns the payload binaries of the assemblies of each project to the project, with the files that describe
+    ///     them.
+    /// </summary>
+    /// <param name="nodes">The nodes.</param>
+    /// <param name="payload">The payload.</param>
+    /// <param name="byLeaf">The payload entries by file name.</param>
+    /// <param name="claimed">The payload paths that are claimed; receives the paths that the projects claim.</param>
+    /// <remarks>
+    ///     A project's assemblies are payload binaries with the same file name, and the files that describe them sit next
+    ///     to them: the dependency manifest, the runtime configuration and the documentation file.
+    /// </remarks>
+    private static void ClaimProjectFiles(
+        SortedDictionary<string, DependencyNode> nodes,
+        PayloadContent payload,
+        Dictionary<string, List<PayloadEntry>> byLeaf,
+        HashSet<string> claimed)
+    {
         var byPath = new Dictionary<string, PayloadEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in payload.Entries)
         {
             byPath.TryAdd(entry.Path, entry);
         }
-        var claimed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // A project's assemblies are payload binaries with the same file name, and the files that describe them sit
-        // next to them: the dependency manifest, the runtime configuration and the documentation file
         foreach (var node in nodes.Values.Where(n => n.IsProject))
         {
             foreach (var name in node.AssemblyNames.Where(byLeaf.ContainsKey))
@@ -479,8 +540,22 @@ internal static class DependencyClassifier
                 }
             }
         }
+    }
 
-        // A package file that is byte-identical to a payload file is a candidate for owning it (decision D48)
+    /// <summary>
+    ///     Finds the packages that could own a payload file: those with a file that is byte-identical to it (decision D48).
+    /// </summary>
+    /// <param name="nodes">The nodes.</param>
+    /// <param name="byLeaf">The payload entries by file name.</param>
+    /// <param name="claimed">The payload paths that a project claimed already.</param>
+    /// <param name="access">The report of the run that records a folder read with reduced guarantees, or null.</param>
+    /// <returns>The candidates, each with the package-relative path of its file, by payload path.</returns>
+    private static Dictionary<string, List<(DependencyNode Node, string File)>> FindOwnerCandidates(
+        SortedDictionary<string, DependencyNode> nodes,
+        Dictionary<string, List<PayloadEntry>> byLeaf,
+        HashSet<string> claimed,
+        FileAccessReport? access)
+    {
         var candidates = new Dictionary<string, List<(DependencyNode Node, string File)>>(StringComparer.OrdinalIgnoreCase);
         foreach (var node in nodes.Values.Where(n => !n.IsProject && n.Metadata != null))
         {
@@ -505,16 +580,30 @@ internal static class DependencyClassifier
             }
         }
 
-        if (candidates.Count == 0)
-        {
-            return;
-        }
+        return candidates;
+    }
 
+    /// <summary>
+    ///     Gives each payload file with candidates to the package that owns it.
+    /// </summary>
+    /// <param name="nodes">The nodes.</param>
+    /// <param name="payload">The payload.</param>
+    /// <param name="candidates">The candidates by payload path.</param>
+    /// <param name="declared">The keys of the nodes that the nuspec reaches.</param>
+    /// <param name="claimed">The payload paths that are claimed; receives the paths that the packages claim.</param>
+    /// <remarks>
+    ///     Binaries first: they have the evidence of the path and of the graph; a file beside an owned binary follows
+    ///     its owner, and any other file is the owner's only when the path of the package says so.
+    /// </remarks>
+    private static void AssignPackageFiles(
+        SortedDictionary<string, DependencyNode> nodes,
+        PayloadContent payload,
+        Dictionary<string, List<(DependencyNode Node, string File)>> candidates,
+        HashSet<string> declared,
+        HashSet<string> claimed)
+    {
         var distance = DistanceFromSubject(nodes);
         var folderOwners = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-
-        // Binaries first: they have the evidence of the path and of the graph; a file beside an owned binary follows
-        // its owner, and any other file is the owner's only when the path of the package says so
         foreach (var binaryPass in new[] { true, false })
         {
             foreach (var entry in payload.Entries.Where(e => candidates.ContainsKey(e.Path) &&
@@ -531,16 +620,26 @@ internal static class DependencyClassifier
                 chosen.Node.MatchedFiles.Add(chosen.File);
                 if (binaryPass)
                 {
-                    var folder = FolderOf(entry.Path);
-                    if (!folderOwners.TryGetValue(folder, out var set))
-                    {
-                        folderOwners[folder] = set = new HashSet<string>(StringComparer.Ordinal);
-                    }
-
-                    set.Add(chosen.Node.Key);
+                    RecordBinaryOwner(folderOwners, FolderOf(entry.Path), chosen.Node.Key);
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Records that a package owns a binary in a payload folder.
+    /// </summary>
+    /// <param name="folderOwners">The keys of the packages that own a binary, by payload folder.</param>
+    /// <param name="folder">The payload folder.</param>
+    /// <param name="ownerKey">The key of the package.</param>
+    private static void RecordBinaryOwner(Dictionary<string, HashSet<string>> folderOwners, string folder, string ownerKey)
+    {
+        if (!folderOwners.TryGetValue(folder, out var set))
+        {
+            folderOwners[folder] = set = [with(StringComparer.Ordinal)];
+        }
+
+        set.Add(ownerKey);
     }
 
     /// <summary>

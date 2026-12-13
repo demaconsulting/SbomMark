@@ -787,8 +787,8 @@ public class EmbeddedSbomDetectorTests
         // Assert
         Assert.Contains(ModelOf(result).Components.Values, c => c.Name == "Native.Zlib");
         var warnings = result.Diagnostics.Where(d => d.Code == "SBM3029").ToList();
-        Assert.Single(warnings);
-        Assert.Contains("2 occurrence", warnings[0].Message, StringComparison.Ordinal);
+        var warning = Assert.Single(warnings);
+        Assert.Contains("2 occurrence", warning.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -453,7 +453,7 @@ public class ConfinedFilesTests
     ///     No real folder of a test machine can be on such a file system, so this is the seam of the classification.
     /// </summary>
     /// <returns>The scope of the override; dispose it to restore the creation of real scopes.</returns>
-    private static IDisposable ForceClassificationRefusal()
+    private static Reset ForceClassificationRefusal()
     {
         ConfinedFiles.ScopeFactory.Value = options => options.AcceptReducedGuarantees
             ? Scope.Create(options)

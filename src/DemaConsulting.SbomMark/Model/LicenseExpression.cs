@@ -331,14 +331,14 @@ internal abstract class LicenseExpression
 
             // Some deprecated identifiers of the list themselves end in "+" (for example GPL-2.0+); the complete
             // token is checked first so that such an identifier is not read as its base identifier plus "or later"
-            if (word.EndsWith("+", StringComparison.Ordinal) &&
+            if (word.EndsWith('+') &&
                 SpdxLicenseList.TryGetLicense(word, out var deprecated, out _))
             {
                 return new LicenseIdExpression(deprecated!, false);
             }
 
             // A listed license identifier, optionally followed by "+" (or later)
-            var orLater = word.EndsWith("+", StringComparison.Ordinal) && word.Length > 1;
+            var orLater = word.EndsWith('+') && word.Length > 1;
             var id = orLater ? word.Substring(0, word.Length - 1) : word;
             if (SpdxLicenseList.TryGetLicense(id, out var canonical, out _))
             {

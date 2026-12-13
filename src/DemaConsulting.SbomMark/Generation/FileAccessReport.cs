@@ -34,7 +34,7 @@ internal sealed class FileAccessReport
     /// <summary>
     ///     The folders in ordinal order.
     /// </summary>
-    private readonly SortedSet<string> _roots = new(StringComparer.Ordinal);
+    private readonly SortedSet<string> _roots = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Records a folder that was read with reduced guarantees.

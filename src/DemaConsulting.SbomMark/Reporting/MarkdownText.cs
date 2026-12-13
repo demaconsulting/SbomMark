@@ -215,7 +215,7 @@ internal static class MarkdownText
         for (var i = 0; i < text.Length; i++)
         {
             var character = text[i];
-            if (Escaped.IndexOf(character) >= 0 || NeedsEscape(text, i, orderedMarker))
+            if (Escaped.Contains(character) || NeedsEscape(text, i, orderedMarker))
             {
                 result.Append('\\');
             }

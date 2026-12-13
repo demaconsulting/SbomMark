@@ -135,11 +135,12 @@ internal sealed class ContentHashes : IEnumerable<KeyValuePair<HashAlgorithmId, 
         }
 
         // Record the digests as lowercase hexadecimal text
-        var hashes = new ContentHashes();
-        hashes.Add(HashAlgorithmId.Sha1, ToHex(sha1.GetHashAndReset()));
-        hashes.Add(HashAlgorithmId.Sha256, ToHex(sha256.GetHashAndReset()));
-        hashes.Add(HashAlgorithmId.Sha512, ToHex(sha512.GetHashAndReset()));
-        return hashes;
+        return new ContentHashes
+        {
+            { HashAlgorithmId.Sha1, ToHex(sha1.GetHashAndReset()) },
+            { HashAlgorithmId.Sha256, ToHex(sha256.GetHashAndReset()) },
+            { HashAlgorithmId.Sha512, ToHex(sha512.GetHashAndReset()) },
+        };
     }
 
     /// <summary>

@@ -58,6 +58,11 @@ internal sealed record UnresolvedLicense(string ComponentKey, string PackageId);
 internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostics)
 {
     /// <summary>
+    ///     The file name suffixes that a license URL may carry after the license identifier.
+    /// </summary>
+    private static readonly string[] UrlSuffixes = [".html", ".txt"];
+
+    /// <summary>
     ///     The curated table of license URLs, by normalized URL (scheme, <c>www.</c> and a trailing slash,
     ///     <c>.html</c> or <c>.txt</c> removed).
     /// </summary>
@@ -212,8 +217,7 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     internal static string LicenseRefId(string packageId, string text)
     {
         var sanitized = new string(packageId.Select(c => char.IsLetterOrDigit(c) && c < 128 || c == '.' ? c : '-').ToArray());
-        using var sha = SHA256.Create();
-        var hash = ContentHashes.ToHex(sha.ComputeHash(Encoding.UTF8.GetBytes(text)));
+        var hash = ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(text)));
         return "LicenseRef-sbommark-" + sanitized + "-" + hash.Substring(0, 12);
     }
 
@@ -270,7 +274,7 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         }
 
         normalized = normalized.TrimEnd('/');
-        var suffix = Array.Find(new[] { ".html", ".txt" }, s => normalized.EndsWith(s, StringComparison.OrdinalIgnoreCase));
+        var suffix = Array.Find(UrlSuffixes, s => normalized.EndsWith(s, StringComparison.OrdinalIgnoreCase));
         if (suffix != null)
         {
             normalized = normalized.Substring(0, normalized.Length - suffix.Length);

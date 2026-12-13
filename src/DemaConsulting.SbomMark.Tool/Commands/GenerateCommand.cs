@@ -38,6 +38,11 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 internal static class GenerateCommand
 {
     /// <summary>
+    ///     The flags that apply only when the package is given with <c>--nupkg</c>.
+    /// </summary>
+    private static readonly string[] PackageOnlyFlags = ["--embed", "--embed-notices"];
+
+    /// <summary>
     ///     The name of the command as the user types it.
     /// </summary>
     internal const string Name = "generate";
@@ -185,6 +190,26 @@ internal static class GenerateCommand
     /// <exception cref="ArgumentException">Thrown when the options do not name exactly one input or do not fit it.</exception>
     private static void CheckInputOptions(Context context, string? nupkg, string? folder, string? msi)
     {
+        CheckInputChoice(context, nupkg, folder, msi);
+        CheckMisplacedOptions(context, nupkg, folder, msi);
+        if (nupkg != null)
+        {
+            return;
+        }
+
+        CheckSubjectOptions(context, msi);
+    }
+
+    /// <summary>
+    ///     Checks that exactly one input is named and that <c>--packages-dir</c> comes with <c>--packages-config</c>.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <param name="nupkg">The value of <c>--nupkg</c>, or null.</param>
+    /// <param name="folder">The value of <c>--folder</c>, or null.</param>
+    /// <param name="msi">The value of <c>--msi</c>, or null.</param>
+    /// <exception cref="ArgumentException">Thrown when the options do not name exactly one input.</exception>
+    private static void CheckInputChoice(Context context, string? nupkg, string? folder, string? msi)
+    {
         var inputs = new[] { nupkg, folder, msi }.Count(input => input != null);
         if (inputs == 0)
         {
@@ -200,7 +225,18 @@ internal static class GenerateCommand
         {
             throw new ArgumentException("--packages-dir requires --packages-config <file>");
         }
+    }
 
+    /// <summary>
+    ///     Checks that no option that belongs to another kind of input is given.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <param name="nupkg">The value of <c>--nupkg</c>, or null.</param>
+    /// <param name="folder">The value of <c>--folder</c>, or null.</param>
+    /// <param name="msi">The value of <c>--msi</c>, or null.</param>
+    /// <exception cref="ArgumentException">Thrown when an option does not fit the input.</exception>
+    private static void CheckMisplacedOptions(Context context, string? nupkg, string? folder, string? msi)
+    {
         // The options of the other kind of input would be ignored silently, so they are errors; --detector is not one of
         // them: a named detector that cannot apply to the input is ignored and the generator warns with SBM3028
         // (decision D31). --packages-config and --packages-dir are evidence, which every input accepts (decision D33),
@@ -223,13 +259,17 @@ internal static class GenerateCommand
         {
             throw new ArgumentException("--msi-payload applies only with --folder");
         }
+    }
 
-        if (nupkg != null)
-        {
-            return;
-        }
-
-        var packageFlag = new[] { "--embed", "--embed-notices" }.FirstOrDefault(context.HasFlag);
+    /// <summary>
+    ///     Checks the options of a folder or an MSI: no package-only flag, and a subject.
+    /// </summary>
+    /// <param name="context">The context that holds the options.</param>
+    /// <param name="msi">The value of <c>--msi</c>, or null.</param>
+    /// <exception cref="ArgumentException">Thrown when a package-only flag is given or the subject is incomplete.</exception>
+    private static void CheckSubjectOptions(Context context, string? msi)
+    {
+        var packageFlag = PackageOnlyFlags.FirstOrDefault(context.HasFlag);
         if (packageFlag != null)
         {
             throw new ArgumentException($"{packageFlag} applies only with --nupkg");

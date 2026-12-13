@@ -57,9 +57,14 @@ internal sealed class DependencyGraphStage(
     HashSet<string> ownNames)
 {
     /// <summary>
+    ///     The start of the package URL of a NuGet package.
+    /// </summary>
+    private const string NuGetPurlPrefix = "pkg:nuget/";
+
+    /// <summary>
     ///     The components by node key.
     /// </summary>
-    private readonly Dictionary<string, Component> _components = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Component> _components = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The payload binaries that nothing attributed (SBM3016), in payload order; the caller reports them after the
@@ -76,7 +81,7 @@ internal sealed class DependencyGraphStage(
     /// <summary>
     ///     The relationships already added, to keep each edge once.
     /// </summary>
-    private readonly HashSet<string> _edges = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _edges = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The payload of the subject.
@@ -87,7 +92,7 @@ internal sealed class DependencyGraphStage(
     ///     The projects that are published in the same release, by id, each with the version that its entry names, or
     ///     null when the entry names none.
     /// </summary>
-    private Dictionary<string, string?> _published = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string?> _published = [with(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     ///     The subject component.
@@ -128,16 +133,18 @@ internal sealed class DependencyGraphStage(
     {
         _payload = payload;
         _published = ParsePublishedProjects(options.PublishedProjects, diagnostics);
+        var decorations = options.GetAllDecorations();
         DependencyClassifier.Classify(
             nodes,
             payload,
             declaredIds,
             new HashSet<string>(_published.Keys, StringComparer.OrdinalIgnoreCase),
-            options.IncludeBuildDependencies,
+            new BuildOnlyPolicy(
+                options.IncludeBuildDependencies,
+                decorations.Count == 0
+                    ? null
+                    : node => decorations.Any(d => DecorationEngine.Names(d.Data, node.Id, node.Version))),
             diagnostics,
-            options.AllDecorations.Count == 0
-                ? null
-                : node => options.AllDecorations.Any(d => DecorationEngine.Names(d.Data, node.Id, node.Version)),
             access);
     }
 
@@ -273,7 +280,7 @@ internal sealed class DependencyGraphStage(
     private Component CreatePackageComponent(DependencyNode node)
     {
         var nuspec = node.Metadata?.Nuspec;
-        var purlText = "pkg:nuget/" + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
+        var purlText = NuGetPurlPrefix + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
         // The feed is a qualifier only when it is a web address that is not nuget.org: a local folder, a file URI or a
         // UNC share would write a path of the build machine into a shipped SBOM, and credentials of a feed never belong
         // in it (decision D48)
@@ -368,7 +375,7 @@ internal sealed class DependencyGraphStage(
     /// <returns>The component.</returns>
     private static Component CreateUnresolvedComponent(DependencyNode node)
     {
-        var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(node.Id));
+        var purl = PackageUrl.Parse(NuGetPurlPrefix + Uri.EscapeDataString(node.Id));
         var component = new Component
         {
             Key = purl.Key,
@@ -417,7 +424,7 @@ internal sealed class DependencyGraphStage(
         }
         else
         {
-            var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(node.Id) +
+            var purl = PackageUrl.Parse(NuGetPurlPrefix + Uri.EscapeDataString(node.Id) +
                                         (version == null ? string.Empty : "@" + Uri.EscapeDataString(NuGetVersion.Normalize(version))));
             component.Key = purl.Key;
             component.Purl = purl.ToString();
@@ -542,7 +549,7 @@ internal sealed class DependencyGraphStage(
     /// <returns>The component, with unknown completeness and its version range.</returns>
     private Component CreateUnmatchedComponent(NuspecDependency dependency)
     {
-        var purl = PackageUrl.Parse("pkg:nuget/" + Uri.EscapeDataString(dependency.Id));
+        var purl = PackageUrl.Parse(NuGetPurlPrefix + Uri.EscapeDataString(dependency.Id));
         var component = new Component
         {
             Key = purl.Key,
@@ -566,7 +573,25 @@ internal sealed class DependencyGraphStage(
     /// <param name="fileOwners">The owners of payload files that other evidence than the graph gave, or null.</param>
     private void AddRelationships(List<Component> unmatched, IReadOnlyDictionary<string, Component>? fileOwners)
     {
-        // Payload files: each belongs to the dependency that contains it, else to the subject
+        AddPayloadFiles(BuildFileOwners(fileOwners));
+        AddSubjectRelationships(unmatched);
+        AddNodeDependencies();
+
+        // A recorded component that nothing reaches (its only parents were left out) hangs off the subject
+        var reached = new HashSet<string>(model.Relationships.Select(r => r.To), StringComparer.Ordinal);
+        foreach (var node in nodes.Values.Where(n => n.Included && !reached.Contains(_components[n.Key].Key)))
+        {
+            LinkFromSubject(node);
+        }
+    }
+
+    /// <summary>
+    ///     Maps each payload file to the component that contains it.
+    /// </summary>
+    /// <param name="fileOwners">The owners of payload files that other evidence than the graph gave, or null.</param>
+    /// <returns>The owners by file path; the files of the included dependencies override the given owners.</returns>
+    private Dictionary<string, Component> BuildFileOwners(IReadOnlyDictionary<string, Component>? fileOwners)
+    {
         var owner = new Dictionary<string, Component>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in fileOwners ?? new Dictionary<string, Component>())
         {
@@ -581,6 +606,15 @@ internal sealed class DependencyGraphStage(
             }
         }
 
+        return owner;
+    }
+
+    /// <summary>
+    ///     Records the payload files and the contains relationship from the owner of each to the file.
+    /// </summary>
+    /// <param name="owner">The owners by file path; a file without an owner belongs to the subject.</param>
+    private void AddPayloadFiles(Dictionary<string, Component> owner)
+    {
         foreach (var entry in _payload.Entries)
         {
             var file = new FileEntry { Key = "file:" + entry.Path, Path = entry.Path };
@@ -592,7 +626,15 @@ internal sealed class DependencyGraphStage(
             var container = owner.TryGetValue(entry.Path, out var found) ? found : _subject;
             AddEdge(container.Key, RelationshipKind.Contains, null, file.Key);
         }
+    }
 
+    /// <summary>
+    ///     Adds the relationships from the subject to its direct dependencies, contained projects, and unmatched
+    ///     declared dependencies.
+    /// </summary>
+    /// <param name="unmatched">The components of the unmatched declared dependencies.</param>
+    private void AddSubjectRelationships(List<Component> unmatched)
+    {
         // The subject's direct dependencies, looking through projects that are not listed
         var direct = new List<DependencyNode>();
         var visited = new HashSet<string>(StringComparer.Ordinal);
@@ -615,21 +657,19 @@ internal sealed class DependencyGraphStage(
         {
             AddEdge(_subject.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, component.Key);
         }
+    }
 
-        // Dependencies between the recorded components
+    /// <summary>
+    ///     Adds the depends-on relationships between the recorded components.
+    /// </summary>
+    private void AddNodeDependencies()
+    {
         foreach (var node in nodes.Values.Where(n => n.Included))
         {
             foreach (var child in ExpandChildren(node))
             {
                 AddEdge(_components[node.Key].Key, RelationshipKind.DependsOn, child.Scope, _components[child.Key].Key);
             }
-        }
-
-        // A recorded component that nothing reaches (its only parents were left out) hangs off the subject
-        var reached = new HashSet<string>(model.Relationships.Select(r => r.To), StringComparer.Ordinal);
-        foreach (var node in nodes.Values.Where(n => n.Included && !reached.Contains(_components[n.Key].Key)))
-        {
-            LinkFromSubject(node);
         }
     }
 
@@ -664,7 +704,7 @@ internal sealed class DependencyGraphStage(
     /// </summary>
     /// <param name="node">The node.</param>
     /// <returns>The recorded children.</returns>
-    private IEnumerable<DependencyNode> ExpandChildren(DependencyNode node)
+    private List<DependencyNode> ExpandChildren(DependencyNode node)
     {
         var result = new List<DependencyNode>();
         var visited = new HashSet<string>(StringComparer.Ordinal) { node.Key };

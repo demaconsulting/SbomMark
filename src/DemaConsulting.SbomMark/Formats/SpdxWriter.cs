@@ -74,6 +74,13 @@ internal static class SpdxWriter
     private const string DependsOn = "DEPENDS_ON";
 
     /// <summary>
+    ///     The state of the file lists that the package writes consult and extend.
+    /// </summary>
+    /// <param name="DroppedFiles">The keys of the files that could not be written.</param>
+    /// <param name="Analyzed">The keys of the packages written with <c>filesAnalyzed: true</c>, extended in place.</param>
+    private readonly record struct FileListState(HashSet<string> DroppedFiles, HashSet<string> Analyzed);
+
+    /// <summary>
     ///     The start of every sentence of the license comment that records the provenance of a concluded license.
     /// </summary>
     internal const string ProvenanceSentencePrefix = "Concluded license ";
@@ -113,8 +120,9 @@ internal static class SpdxWriter
 
         // Packages, with their file lists and verification codes
         var analyzed = new HashSet<string>(StringComparer.Ordinal);
+        var fileState = new FileListState(droppedFiles, analyzed);
         var packages = model.Components.Values
-            .Select(c => WritePackage(model, c, ids, droppedFiles, analyzed, usedRefs, diagnostics, restore))
+            .Select(c => WritePackage(model, c, ids, fileState, usedRefs, diagnostics, restore))
             .ToList();
 
         var document = new SpdxJsonDocument
@@ -290,7 +298,7 @@ internal static class SpdxWriter
         {
             switch (member.Key)
             {
-                case "annotations":
+                case FormatText.Annotations:
                     target.Annotations = BagJson.Element(member.Value).EnumerateArray().ToList();
                     break;
                 case "comment":
@@ -331,8 +339,7 @@ internal static class SpdxWriter
     /// <param name="model">The model.</param>
     /// <param name="component">The component.</param>
     /// <param name="ids">The SPDXIDs.</param>
-    /// <param name="droppedFiles">The files that could not be written.</param>
-    /// <param name="analyzed">The packages written with <c>filesAnalyzed: true</c>, extended in place.</param>
+    /// <param name="fileState">The files that could not be written, and the packages written with files analyzed.</param>
     /// <param name="usedRefs">The license references used, extended in place.</param>
     /// <param name="diagnostics">The diagnostics.</param>
     /// <param name="restore">True when the extension bag of the package is restored.</param>
@@ -341,12 +348,13 @@ internal static class SpdxWriter
         SbomModel model,
         Model.Component component,
         Dictionary<string, string> ids,
-        HashSet<string> droppedFiles,
-        HashSet<string> analyzed,
+        FileListState fileState,
         SortedSet<string> usedRefs,
         DiagnosticList diagnostics,
         bool restore)
     {
+        var droppedFiles = fileState.DroppedFiles;
+        var analyzed = fileState.Analyzed;
         var comment = new SortedSet<string>(StringComparer.Ordinal);
         var package = new SpdxJsonPackage
         {
@@ -442,7 +450,7 @@ internal static class SpdxWriter
         {
             switch (member.Key)
             {
-                case "annotations":
+                case FormatText.Annotations:
                     target.Annotations = BagJson.Element(member.Value).EnumerateArray().ToList();
                     break;
                 case "builtDate":
@@ -463,12 +471,7 @@ internal static class SpdxWriter
 
                     break;
                 case "attributionTexts":
-                    var texts = BagJson.ReadStrings(member.Value);
-                    if (component.NoticeText != null && string.Equals(string.Join("\n\n", texts), component.NoticeText, StringComparison.Ordinal))
-                    {
-                        target.AttributionTexts = texts;
-                    }
-
+                    RestoreAttributionTexts(target, component, member.Value);
                     break;
                 case "summary":
                     target.Summary = BagJson.ReadString(member.Value);
@@ -477,11 +480,7 @@ internal static class SpdxWriter
                     target.SourceInfo = BagJson.ReadString(member.Value);
                     break;
                 case "comment":
-                    foreach (var line in (BagJson.ReadString(member.Value) ?? string.Empty).Split('\n'))
-                    {
-                        comment.Add(line);
-                    }
-
+                    AddCommentLines(comment, member.Value);
                     break;
                 case "licenseComments":
                     target.LicenseComments = target.LicenseComments == null
@@ -516,6 +515,34 @@ internal static class SpdxWriter
     }
 
     /// <summary>
+    ///     Restores the original attribution texts when the model's notice text is still their join.
+    /// </summary>
+    /// <param name="target">The SPDX package being written.</param>
+    /// <param name="component">The component.</param>
+    /// <param name="value">The kept JSON array of the attribution texts.</param>
+    private static void RestoreAttributionTexts(SpdxJsonPackage target, Model.Component component, string value)
+    {
+        var texts = BagJson.ReadStrings(value);
+        if (component.NoticeText != null && string.Equals(string.Join("\n\n", texts), component.NoticeText, StringComparison.Ordinal))
+        {
+            target.AttributionTexts = texts;
+        }
+    }
+
+    /// <summary>
+    ///     Adds the lines of a kept comment to the comment lines.
+    /// </summary>
+    /// <param name="comment">The comment lines, extended in place.</param>
+    /// <param name="value">The kept JSON string of the comment.</param>
+    private static void AddCommentLines(SortedSet<string> comment, string value)
+    {
+        foreach (var line in (BagJson.ReadString(value) ?? string.Empty).Split('\n'))
+        {
+            comment.Add(line);
+        }
+    }
+
+    /// <summary>
     ///     Restores the document-level members of the document bag into the document (decision D21).
     /// </summary>
     /// <param name="document">The document being written.</param>
@@ -532,7 +559,7 @@ internal static class SpdxWriter
         {
             switch (member.Key)
             {
-                case "annotations":
+                case FormatText.Annotations:
                     document.Annotations = BagJson.Element(member.Value).EnumerateArray().ToList();
                     break;
                 case "externalDocumentRefs":
@@ -590,31 +617,59 @@ internal static class SpdxWriter
                 continue;
             }
 
-            // The type of a loaded relationship is kept while it still describes the edge (decision D21); otherwise
-            // development and build dependencies are written from the dependency's side (decision D6). The linkage
-            // property of the target is the single source of the type of a runtime dependency (decision D36): a
-            // decoration is applied after the load and changes only that property, so a loaded STATIC_LINK or
-            // DYNAMIC_LINK type is never restored over it, and a link type that the property no longer states is
-            // written as a plain dependency
-            var linkage = LinkageOf(model, r);
-            var linkType = SpdxRelationshipTypes.DefaultType(r.Kind, r.Scope, linkage);
-            string type;
-            bool reversed;
-            if (restore && r.SourceType != null && !SpdxRelationshipTypes.IsLink(r.SourceType) &&
-                !SpdxRelationshipTypes.IsLink(linkType) && SpdxRelationshipTypes.Describes(r.SourceType, r.Kind, r.Scope, out reversed))
-            {
-                type = r.SourceType;
-            }
-            else
-            {
-                type = linkType;
-                reversed = r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Development or DependencyScope.Build;
-            }
-
+            var type = ResolveRelationshipType(model, r, restore, out var reversed);
             result.Add(reversed ? Edge(ids[r.To], type, ids[r.From], r.Comment) : Edge(ids[r.From], type, ids[r.To], r.Comment));
         }
 
-        // Completeness (decision D20): known-empty is DEPENDS_ON NONE, unknown or incomplete is DEPENDS_ON NOASSERTION
+        AddCompletenessStatements(result, model, ids);
+
+        if (restore && model.Extensions != null && model.Extensions.Members.TryGetValue("relationships", out var residual))
+        {
+            AddRestoredRelationships(result, residual, ids, droppedFiles, diagnostics);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Resolves the SPDX relationship type of an edge and whether it is written from the target's side.
+    /// </summary>
+    /// <remarks>
+    ///     The type of a loaded relationship is kept while it still describes the edge (decision D21); otherwise
+    ///     development and build dependencies are written from the dependency's side (decision D6). The linkage
+    ///     property of the target is the single source of the type of a runtime dependency (decision D36): a
+    ///     decoration is applied after the load and changes only that property, so a loaded STATIC_LINK or
+    ///     DYNAMIC_LINK type is never restored over it, and a link type that the property no longer states is
+    ///     written as a plain dependency.
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="r">The relationship.</param>
+    /// <param name="restore">True when the extension bags are restored.</param>
+    /// <param name="reversed">True when the edge is written from the target to the source.</param>
+    /// <returns>The SPDX relationship type.</returns>
+    private static string ResolveRelationshipType(SbomModel model, Relationship r, bool restore, out bool reversed)
+    {
+        var linkage = LinkageOf(model, r);
+        var linkType = SpdxRelationshipTypes.DefaultType(r.Kind, r.Scope, linkage);
+        if (restore && r.SourceType != null && !SpdxRelationshipTypes.IsLink(r.SourceType) &&
+            !SpdxRelationshipTypes.IsLink(linkType) && SpdxRelationshipTypes.Describes(r.SourceType, r.Kind, r.Scope, out reversed))
+        {
+            return r.SourceType;
+        }
+
+        reversed = r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Development or DependencyScope.Build;
+        return linkType;
+    }
+
+    /// <summary>
+    ///     Adds the completeness statements: known-empty is DEPENDS_ON NONE, unknown or incomplete is DEPENDS_ON
+    ///     NOASSERTION (decision D20).
+    /// </summary>
+    /// <param name="result">The relationships, extended in place.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="ids">The SPDXIDs.</param>
+    private static void AddCompletenessStatements(List<SpdxJsonRelationship> result, SbomModel model, Dictionary<string, string> ids)
+    {
         foreach (var component in model.Components.Values)
         {
             var hasDependencies = model.Relationships.Exists(r =>
@@ -628,13 +683,6 @@ internal static class SpdxWriter
                 result.Add(Edge(ids[component.Key], DependsOn, NoAssertion, null));
             }
         }
-
-        if (restore && model.Extensions != null && model.Extensions.Members.TryGetValue("relationships", out var residual))
-        {
-            AddRestoredRelationships(result, residual, ids, droppedFiles, diagnostics);
-        }
-
-        return result;
     }
 
     /// <summary>
@@ -997,8 +1045,7 @@ internal static class SpdxWriter
     {
         var text = string.Concat(sha1Values.OrderBy(v => v, StringComparer.Ordinal));
 #pragma warning disable CA5350, S4790 // SPDX 2.3 clause 7.9 defines the verification code with SHA-1; not used for security
-        using var sha1 = SHA1.Create();
-        return ContentHashes.ToHex(sha1.ComputeHash(Encoding.ASCII.GetBytes(text)));
+        return ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA1, Encoding.ASCII.GetBytes(text)));
 #pragma warning restore CA5350, S4790
     }
 
@@ -1009,8 +1056,7 @@ internal static class SpdxWriter
     /// <returns>Eight lowercase hexadecimal digits.</returns>
     private static string Hash8(string key)
     {
-        using var sha256 = SHA256.Create();
-        return ContentHashes.ToHex(sha256.ComputeHash(Encoding.UTF8.GetBytes(key))).Substring(0, 8);
+        return ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(key))).Substring(0, 8);
     }
 
     /// <summary>

@@ -166,22 +166,7 @@ internal static class SpdxLicenseList
             }
 
             // The kind and the deprecated flag must be exact values, so a damaged row cannot change the accepted set
-            var table = fields[0] switch
-            {
-                "license" => data.Licenses,
-                "exception" => data.Exceptions,
-                _ => throw new InvalidOperationException($"The embedded resource {ResourceName} has an unknown kind '{fields[0]}'."),
-            };
-            var deprecated = fields[2] switch
-            {
-                "true" => true,
-                "false" => false,
-                _ => throw new InvalidOperationException($"The embedded resource {ResourceName} has an invalid deprecated flag for '{fields[1]}'."),
-            };
-            if (!table.TryAdd(fields[1], (fields[1], deprecated)))
-            {
-                throw new InvalidOperationException($"The embedded resource {ResourceName} lists '{fields[1]}' twice.");
-            }
+            AddRow(data, fields);
         }
 
         if (!hasVersion)
@@ -190,6 +175,35 @@ internal static class SpdxLicenseList
         }
 
         return data;
+    }
+
+    /// <summary>
+    ///     Adds one validated license or exception row to the list.
+    /// </summary>
+    /// <param name="data">The list that receives the row.</param>
+    /// <param name="fields">The three tab-separated fields of the row: kind, identifier and deprecated flag.</param>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when the kind is unknown, the deprecated flag is not <c>true</c> or <c>false</c>, or the identifier is a
+    ///     duplicate.
+    /// </exception>
+    private static void AddRow(ListData data, string[] fields)
+    {
+        var table = fields[0] switch
+        {
+            "license" => data.Licenses,
+            "exception" => data.Exceptions,
+            _ => throw new InvalidOperationException($"The embedded resource {ResourceName} has an unknown kind '{fields[0]}'."),
+        };
+        var deprecated = fields[2] switch
+        {
+            "true" => true,
+            "false" => false,
+            _ => throw new InvalidOperationException($"The embedded resource {ResourceName} has an invalid deprecated flag for '{fields[1]}'."),
+        };
+        if (!table.TryAdd(fields[1], (fields[1], deprecated)))
+        {
+            throw new InvalidOperationException($"The embedded resource {ResourceName} lists '{fields[1]}' twice.");
+        }
     }
 
     /// <summary>
@@ -206,12 +220,12 @@ internal static class SpdxLicenseList
         ///     Gets the license identifiers, keyed case-insensitively.
         /// </summary>
         public Dictionary<string, (string Id, bool Deprecated)> Licenses { get; } =
-            new(StringComparer.OrdinalIgnoreCase);
+            [with(StringComparer.OrdinalIgnoreCase)];
 
         /// <summary>
         ///     Gets the exception identifiers, keyed case-insensitively.
         /// </summary>
         public Dictionary<string, (string Id, bool Deprecated)> Exceptions { get; } =
-            new(StringComparer.OrdinalIgnoreCase);
+            [with(StringComparer.OrdinalIgnoreCase)];
     }
 }

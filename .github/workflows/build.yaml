@@ -394,9 +394,39 @@ jobs:
         with:
           category: "/language:csharp"
           output: artifacts
-          # Upload to GitHub code scanning in addition to the SARIF artifact. Dependabot runs only get a
-          # read-only token (the upload would fail with HTTP 403), so skip the upload for them.
-          upload: ${{ github.actor == 'dependabot[bot]' && 'never' || 'always' }}
+          # The SARIF file is uploaded by the steps below, after the test-only fixture is filtered out.
+          upload: never
+
+      # CodeQL's paths-ignore does not apply to compiled C#, so the results for the Windows Installer test
+      # fixture (test-only P/Invoke that authors an MSI; cs/unmanaged-code and cs/call-to-unmanaged-code) are
+      # removed from a copy of the SARIF file before it is uploaded to code scanning. The artifact keeps the
+      # complete file. Only this one file is filtered, and every query still runs on all other code.
+      - name: Filter CodeQL results for code scanning
+        if: ${{ github.actor != 'dependabot[bot]' }}
+        shell: pwsh
+        run: |
+          $fixture = 'test/DemaConsulting.SbomMark.Tool.Tests/Commands/GenerateCommandMsiImageTests.cs'
+          New-Item -ItemType Directory -Force -Path filtered | Out-Null
+          foreach ($file in Get-ChildItem artifacts -Filter *.sarif) {
+            $sarif = Get-Content $file.FullName -Raw | ConvertFrom-Json -Depth 100
+            foreach ($run in $sarif.runs) {
+              $kept = @($run.results | Where-Object {
+                -not ($_.locations | Where-Object { $_.physicalLocation.artifactLocation.uri -eq $fixture })
+              })
+              Write-Host "$($file.Name): $(@($run.results).Count - $kept.Count) result(s) for the MSI fixture removed"
+              $run.results = $kept
+            }
+            $sarif | ConvertTo-Json -Depth 100 -Compress | Set-Content (Join-Path filtered $file.Name) -Encoding utf8
+          }
+
+      # Dependabot runs only get a read-only token (the upload would fail with HTTP 403), so skip the upload
+      # for them.
+      - name: Upload CodeQL results to code scanning
+        if: ${{ github.actor != 'dependabot[bot]' }}
+        uses: github/codeql-action/upload-sarif@v4.39.5
+        with:
+          sarif_file: filtered
+          category: "/language:csharp"
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
@@ -695,13 +725,19 @@ jobs:
           --results artifacts/sonarmark-self-validation.trx
 
       # Findings in build outputs (source-generator code under obj/ and anything under bin/) are not
-      # authored code, so they are excluded from the report.
+      # authored code, so they are excluded from the report. So is the Windows Installer fixture of the tool
+      # tests: it authors an MSI with the installer's own API, so its P/Invoke declarations and calls are
+      # test-only unmanaged code (CodeQL cs/unmanaged-code and cs/call-to-unmanaged-code). The same file is
+      # filtered from the upload to code scanning (see the CodeQL job). The production P/Invoke of the library
+      # and the intentional catch-all handlers stay in the report; they are dismissed in code scanning with
+      # their reasons.
       - name: Generate CodeQL Quality Report with SarifMark
         run: >
           dotnet sarifmark
           --sarif artifacts/csharp.sarif
           --exclude "**/obj/**"
           --exclude "**/bin/**"
+          --exclude "**/Commands/GenerateCommandMsiImageTests.cs"
           --report docs/code_quality/generated/codeql-quality.md
           --heading "SbomMark CodeQL Analysis"
           --depth 1

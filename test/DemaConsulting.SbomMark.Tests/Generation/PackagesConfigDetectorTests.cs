@@ -838,10 +838,8 @@ public class PackagesConfigDetectorTests
             diagnostics,
             new FileAccessReport(),
             nodes,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            AppId,
-            "1.4.0",
-            "pkg:nuget/" + AppId + "@1.4.0");
+            [with(StringComparer.OrdinalIgnoreCase)],
+            new SubjectIdentity(AppId, "1.4.0", "pkg:nuget/" + AppId + "@1.4.0"));
         new PackagesConfigDetector(maxFiles).Detect(state);
         return (nodes.Values.Single(), diagnostics);
     }

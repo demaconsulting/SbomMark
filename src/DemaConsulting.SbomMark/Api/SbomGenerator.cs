@@ -111,7 +111,7 @@ public static class SbomGenerator
             var (model, diagnostics, unattributed, unresolvedLicenses) = folder
                 ? FolderEngine.Run(options)
                 : GenerationEngine.Run(options);
-            var decorations = options.AllDecorations;
+            var decorations = options.GetAllDecorations();
             var attributed = new HashSet<string>(StringComparer.Ordinal);
             if (decorations.Count > 0)
             {
@@ -155,7 +155,7 @@ public static class SbomGenerator
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))
         {
-            throw DiagnosticCatalog.Exception("SBM9001", ex.Message, null, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InternalError, ex.Message, null, ex);
         }
     }
 

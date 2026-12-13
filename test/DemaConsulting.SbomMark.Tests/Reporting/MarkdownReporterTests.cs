@@ -30,6 +30,11 @@ namespace DemaConsulting.SbomMark.Tests.Reporting;
 public class MarkdownReporterTests
 {
     /// <summary>
+    ///     The SPDX identifiers of the standard license texts that the notices embed.
+    /// </summary>
+    private static readonly string[] StandardLicenseIds = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"];
+
+    /// <summary>
     ///     Proves that grouping by license splits a section into one table per license expression, in order.
     /// </summary>
     [Fact]
@@ -206,7 +211,7 @@ public class MarkdownReporterTests
     public void StandardLicenseTexts_Find_CommonLicenses_TextWithoutCopyrightPlaceholder()
     {
         // Act / Assert
-        foreach (var text in new[] { "MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC" }.Select(Reporting_StandardLicenseTexts))
+        foreach (var text in StandardLicenseIds.Select(Reporting_StandardLicenseTexts))
         {
             Assert.NotNull(text);
             Assert.DoesNotContain("<year>", text, StringComparison.Ordinal);

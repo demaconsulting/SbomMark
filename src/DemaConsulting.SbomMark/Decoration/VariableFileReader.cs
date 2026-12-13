@@ -64,7 +64,7 @@ internal static class VariableFileReader
         {
             if (!File.Exists(path))
             {
-                throw DiagnosticCatalog.Exception("SBM4010", "the file was not found", path, null);
+                throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidVariableFile, "the file was not found", path, null);
             }
 
             // Read at most one byte more than the limit, so that a file that grows after it was opened cannot exhaust
@@ -74,7 +74,7 @@ internal static class VariableFileReader
             if (bytes.Length > MaxBytes)
             {
                 throw DiagnosticCatalog.Exception(
-                    "SBM4010",
+                    DiagnosticCatalog.InvalidVariableFile,
                     "the file is larger than " + (MaxBytes / 1024).ToString(CultureInfo.InvariantCulture) + " KiB",
                     path,
                     null);
@@ -84,7 +84,7 @@ internal static class VariableFileReader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            throw DiagnosticCatalog.Exception("SBM4010", ex.Message, path, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidVariableFile, ex.Message, path, ex);
         }
         return Parse(text, path);
     }
@@ -124,7 +124,7 @@ internal static class VariableFileReader
         }
         catch (JsonException ex)
         {
-            throw DiagnosticCatalog.Exception("SBM4010", "not valid JSON: " + FirstLine(ex.Message), source, ex);
+            throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidVariableFile, "not valid JSON: " + FirstLine(ex.Message), source, ex);
         }
 
         using (document)
@@ -132,7 +132,7 @@ internal static class VariableFileReader
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                throw DiagnosticCatalog.Exception("SBM4010", "the top level must be an object", source, null);
+                throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidVariableFile, "the top level must be an object", source, null);
             }
 
             var members = root;
@@ -150,7 +150,7 @@ internal static class VariableFileReader
                 if (!DecorationFileReader.IsVariableName(member.Name))
                 {
                     throw DiagnosticCatalog.Exception(
-                        "SBM4010",
+                        DiagnosticCatalog.InvalidVariableFile,
                         "'" + member.Name + "' is not a valid variable name (letters, digits, '.', '_' and '-')",
                         source,
                         null);
@@ -159,7 +159,7 @@ internal static class VariableFileReader
                 if (member.Value.ValueKind != JsonValueKind.String)
                 {
                     throw DiagnosticCatalog.Exception(
-                        "SBM4010",
+                        DiagnosticCatalog.InvalidVariableFile,
                         "the value of '" + member.Name + "' must be a string" + (capture ? " (a version)" : string.Empty),
                         source,
                         null);
@@ -167,7 +167,7 @@ internal static class VariableFileReader
 
                 if (result.ContainsKey(member.Name))
                 {
-                    throw DiagnosticCatalog.Exception("SBM4010", "'" + member.Name + "' appears twice", source, null);
+                    throw DiagnosticCatalog.Exception(DiagnosticCatalog.InvalidVariableFile, "'" + member.Name + "' appears twice", source, null);
                 }
 
                 result[member.Name] = member.Value.GetString()!;

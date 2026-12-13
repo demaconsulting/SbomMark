@@ -50,7 +50,7 @@ internal sealed class ExtensionBag(FormatFamily family)
     /// <summary>
     ///     Gets the members by name in ordinal order; each value is compact JSON text.
     /// </summary>
-    public SortedDictionary<string, string> Members { get; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, string> Members { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets whether the bag holds no member.

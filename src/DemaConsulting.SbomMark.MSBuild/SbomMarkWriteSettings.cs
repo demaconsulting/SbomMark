@@ -434,7 +434,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
             var value = item.GetMetadata(name)?.Trim();
             if (!string.IsNullOrEmpty(value))
             {
-                builder.Append(";").Append(key).Append('=').Append(value);
+                builder.Append(';').Append(key).Append('=').Append(value);
             }
         }
 

@@ -55,7 +55,7 @@ public class PackageFolderTrustTests
             [fixture.Packages + Path.DirectorySeparatorChar, Path.Join(fixture.Packages, "..", "packages")],
             trusted,
             false,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            [with(StringComparer.OrdinalIgnoreCase)],
             diagnostics);
 
         // Assert: both spellings are the trusted folder, and nothing is reported

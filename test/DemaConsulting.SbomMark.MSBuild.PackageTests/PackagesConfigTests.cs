@@ -34,6 +34,11 @@ namespace DemaConsulting.SbomMark.MSBuild.PackageTests;
 public class PackagesConfigTests
 {
     /// <summary>
+    ///     The files of the native project that the test reads back.
+    /// </summary>
+    private static readonly string[] NativeProjectFiles = ["Native.vcxproj", "packages.config"];
+
+    /// <summary>
     ///     The SBOM timestamp that the tests fix, so that the SBOM bytes do not depend on the clock.
     /// </summary>
     private const string FixedTimestamp = "-p:SbomMarkTimestamp=2026-01-02T03:04:05Z";
@@ -451,7 +456,7 @@ public class PackagesConfigTests
     /// <param name="arguments">More arguments, for example <c>-p:Name=Value</c>.</param>
     /// <returns>The result of the build.</returns>
     private static DotnetResult Build(FixtureWorkspace workspace, params string[] arguments) =>
-        workspace.Dotnet(
+        FixtureWorkspace.Dotnet(
             workspace.Root,
             new Dictionary<string, string?>(),
             ["msbuild", "Native.vcxproj", "-t:Build", "-nodeReuse:false", .. arguments]);
@@ -469,7 +474,7 @@ public class PackagesConfigTests
             // The stub and packages.config name the version of the package under test
             var package = PackageTestHarness.FindPackage(PackageTestHarness.ResolvePackagesDir())!;
             var version = Path.GetFileNameWithoutExtension(package)[(PackageTestHarness.PackageId.Length + 1)..];
-            foreach (var path in new[] { "Native.vcxproj", "packages.config" }.Select(workspace.PathOf))
+            foreach (var path in NativeProjectFiles.Select(workspace.PathOf))
             {
                 File.WriteAllText(path, File.ReadAllText(path).Replace(PackageTestHarness.PackageId + ".0.0.0", PackageTestHarness.PackageId + "." + version, StringComparison.Ordinal)
                     .Replace("id=\"" + PackageTestHarness.PackageId + "\" version=\"0.0.0\"", "id=\"" + PackageTestHarness.PackageId + "\" version=\"" + version + "\"", StringComparison.Ordinal));

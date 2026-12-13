@@ -160,17 +160,17 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
         /// <summary>
         ///     The nodes by package id (listed first, then walked), without regard to case.
         /// </summary>
-        private readonly Dictionary<string, DependencyNode> _byId = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, DependencyNode> _byId = [with(StringComparer.OrdinalIgnoreCase)];
 
         /// <summary>
         ///     The folder of the packages and the framework that each node that the detector read belongs to, by node key.
         /// </summary>
-        private readonly Dictionary<string, (string? Folder, List<string?> Frameworks)> _origin = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (string? Folder, List<string?> Frameworks)> _origin = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The keys of the nodes that were put in the queue, so that each is read once.
         /// </summary>
-        private readonly HashSet<string> _queued = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _queued = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The nodes that the detector created and whose dependencies are still to be read, in order.
@@ -180,17 +180,17 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
         /// <summary>
         ///     The names of the folders inside a folder of packages, by folder.
         /// </summary>
-        private readonly Dictionary<string, IReadOnlyList<string>> _folderNames = new(PackageFolderTrust.PathComparer);
+        private readonly Dictionary<string, IReadOnlyList<string>> _folderNames = [with(PackageFolderTrust.PathComparer)];
 
         /// <summary>
         ///     The keys of the nodes that this run created.
         /// </summary>
-        private readonly HashSet<string> _created = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _created = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The keys of the nodes that an entry of a file has been seen for.
         /// </summary>
-        private readonly HashSet<string> _listed = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _listed = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Reads one file and records its entries as nodes.
@@ -210,7 +210,7 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
             var folder = PackagesFolderLocator.Locate(path, state.Options.PackagesDirectory, state.Diagnostics);
             if (folder == null && file.Entries.Count > 0 && GenerationEngine.Clean(state.Options.PackagesDirectory) == null)
             {
-                state.Diagnostics.Add("SBM3036", path + " (no folder of packages was found; name it with the packages directory option)");
+                state.Diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, path + " (no folder of packages was found; name it with the packages directory option)");
             }
 
             // Direct: the entries that a person installed, else every entry of the file (decision D35)
@@ -245,14 +245,13 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
         {
             var version = NuGetVersion.Normalize(entry.Version);
             var key = NodeKey(entry.Id, version);
-            if (!state.Nodes.ContainsKey(key))
+            if (!state.Nodes.TryGetValue(key, out var existing))
             {
                 var node = Create(entry.Id, entry.Version, version, folder == null ? null : FindFolder(folder, entry.Id, entry.Version, version), listed: true);
                 state.Nodes[key] = node;
                 _created.Add(key);
+                existing = node;
             }
-
-            var existing = state.Nodes[key];
 
             // The dependencies of the package are read whichever detector made the node, and for every framework that
             // an entry lists it for
@@ -410,23 +409,7 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
 
             foreach (var dependency in dependencies.Where(d => PackagesConfigFile.IsPackageId(d.Id)))
             {
-                if (_byId.TryGetValue(dependency.Id, out var child))
-                {
-                    if (NuGetVersion.TryParse(child.Version, out var present) && !NuGetVersion.Satisfies(dependency.Range, present))
-                    {
-                        state.Diagnostics.Add("SBM3014", dependency.Id + " " + child.Version + " (" + node.Id + " needs " + dependency.Range + ")");
-                    }
-                }
-                else
-                {
-                    child = FindInstalled(folder, frameworks, dependency);
-                    if (child == null)
-                    {
-                        child = Unresolved(dependency);
-                        complete = false;
-                    }
-                }
-
+                var child = ResolveChild(node, folder, frameworks, dependency, ref complete);
                 node.Children.Add(child.Key);
             }
 
@@ -434,6 +417,38 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
             {
                 node.DependencyCompleteness = Completeness.Unknown;
             }
+        }
+
+        /// <summary>
+        ///     Resolves a dependency of a node to a node: one that is recorded already, an installed package, or an
+        ///     unresolved one.
+        /// </summary>
+        /// <param name="node">The dependent node.</param>
+        /// <param name="folder">The folder of the packages of the dependent, or null.</param>
+        /// <param name="frameworks">The frameworks of the dependent's entries, which its dependencies inherit.</param>
+        /// <param name="dependency">The dependency.</param>
+        /// <param name="complete">Set to false when the dependency is unresolved and was not recorded before.</param>
+        /// <returns>The node of the dependency.</returns>
+        private DependencyNode ResolveChild(DependencyNode node, string? folder, List<string?> frameworks, NuspecDependency dependency, ref bool complete)
+        {
+            if (_byId.TryGetValue(dependency.Id, out var child))
+            {
+                if (NuGetVersion.TryParse(child.Version, out var present) && !NuGetVersion.Satisfies(dependency.Range, present))
+                {
+                    state.Diagnostics.Add("SBM3014", dependency.Id + " " + child.Version + " (" + node.Id + " needs " + dependency.Range + ")");
+                }
+
+                return child;
+            }
+
+            child = FindInstalled(folder, frameworks, dependency);
+            if (child == null)
+            {
+                child = Unresolved(dependency);
+                complete = false;
+            }
+
+            return child;
         }
 
         /// <summary>
@@ -454,23 +469,7 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
             (string Name, NuGetVersion Version, PackageMetadata? Metadata)? best = null;
             foreach (var name in Names(folder))
             {
-                NuGetVersion? version = null;
-                PackageMetadata? metadata = null;
-                if (string.Equals(name, dependency.Id, StringComparison.OrdinalIgnoreCase))
-                {
-                    metadata = Metadata(folder, dependency.Id, string.Empty, name);
-                    if (metadata?.Nuspec is { Version.Length: > 0 } nuspec && NuGetVersion.TryParse(nuspec.Version, out var parsed))
-                    {
-                        version = parsed;
-                    }
-                }
-                else if (name.Length > dependency.Id.Length + 1 &&
-                         name.StartsWith(dependency.Id + ".", StringComparison.OrdinalIgnoreCase) &&
-                         NuGetVersion.TryParse(name.Substring(dependency.Id.Length + 1), out var parsed))
-                {
-                    version = parsed;
-                }
-
+                var version = CandidateVersion(folder, dependency, name, out var metadata);
                 if (version != null && NuGetVersion.Satisfies(dependency.Range, version) && (best == null || version.CompareTo(best.Value.Version) < 0))
                 {
                     best = (name, version, metadata);
@@ -499,6 +498,33 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
             node.Detectors.Add(detector);
             _byId.TryAdd(dependency.Id, node);
             return node;
+        }
+
+        /// <summary>
+        ///     Gets the version that a folder of packages holds for a dependency: the version in the name of the
+        ///     <c>{id}.{version}</c> folder, or the version that the nuspec of the <c>{id}</c> folder declares.
+        /// </summary>
+        /// <param name="folder">The folder of the packages.</param>
+        /// <param name="dependency">The dependency.</param>
+        /// <param name="name">The name of a subfolder.</param>
+        /// <param name="metadata">Receives the metadata of the <c>{id}</c> folder that was read, else null.</param>
+        /// <returns>The version, or null when the subfolder is not a folder of the dependency or has no usable version.</returns>
+        private NuGetVersion? CandidateVersion(string folder, NuspecDependency dependency, string name, out PackageMetadata? metadata)
+        {
+            metadata = null;
+            if (string.Equals(name, dependency.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                metadata = Metadata(folder, dependency.Id, string.Empty, name);
+                return metadata?.Nuspec is { Version.Length: > 0 } nuspec && NuGetVersion.TryParse(nuspec.Version, out var declared)
+                    ? declared
+                    : null;
+            }
+
+            return name.Length > dependency.Id.Length + 1 &&
+                   name.StartsWith(dependency.Id + ".", StringComparison.OrdinalIgnoreCase) &&
+                   NuGetVersion.TryParse(name.Substring(dependency.Id.Length + 1), out var parsed)
+                ? parsed
+                : null;
         }
 
         /// <summary>
@@ -577,12 +603,12 @@ internal sealed class PackagesConfigDetector(int maxFiles = PackagesConfigDetect
         private List<string> ListFiles(PackageFolder folder, string id, out bool truncated)
         {
             // One bounded walk of the whole package folder, so the limits hold at every level, the root included
-            var files = ConfinedFiles.FindFiles(folder, ".", _ => true, MaxDepth, maxFiles, maxFiles * (MaxVisited / MaxFiles), out truncated, state.Access)
+            var files = ConfinedFiles.FindFiles(folder, ".", _ => true, new WalkLimits(MaxDepth, maxFiles, maxFiles * (MaxVisited / MaxFiles)), out truncated, state.Access)
                 .Where(IsContent)
                 .ToList();
             if (truncated)
             {
-                state.Diagnostics.Add("SBM3036", id + " (the list of the files of the package was cut off at " + maxFiles + " files or " + MaxDepth + " folder levels)");
+                state.Diagnostics.Add(DiagnosticCatalog.PackagesConfigIncomplete, id + " (the list of the files of the package was cut off at " + maxFiles + " files or " + MaxDepth + " folder levels)");
             }
 
             files.Sort(StringComparer.Ordinal);

@@ -97,12 +97,12 @@ internal sealed class SbomModel
     /// <summary>
     ///     Gets the components, by key in ordinal order.
     /// </summary>
-    public SortedDictionary<string, Component> Components { get; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, Component> Components { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets the files, by key in ordinal order.
     /// </summary>
-    public SortedDictionary<string, FileEntry> Files { get; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, FileEntry> Files { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets the contains and depends-on relationships.
@@ -112,7 +112,7 @@ internal sealed class SbomModel
     /// <summary>
     ///     Gets the licenses that are not on the SPDX License List, by <c>LicenseRef-</c> id.
     /// </summary>
-    public SortedDictionary<string, ExtractedLicense> ExtractedLicenses { get; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, ExtractedLicense> ExtractedLicenses { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets the counts of source data that the model cannot represent, by category.
@@ -122,7 +122,7 @@ internal sealed class SbomModel
     ///     writers report each non-empty category on a save in the other format family. In the same family only the
     ///     categories in <see cref="UnrestoredCategories"/> are reported, because the extension bags restore the rest.
     /// </remarks>
-    public SortedDictionary<string, int> UnmappedCounts { get; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, int> UnmappedCounts { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets or sets the document-level data of a loaded source that the model has no field for, or null (decision
@@ -134,7 +134,7 @@ internal sealed class SbomModel
     ///     Gets the categories of <see cref="UnmappedCounts"/> whose data is kept nowhere, so that a save in the same
     ///     format family reports them too, while it reports no category whose data the extension bags restore.
     /// </summary>
-    public SortedSet<string> UnrestoredCategories { get; } = new(StringComparer.Ordinal);
+    public SortedSet<string> UnrestoredCategories { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets or sets the revision digest of the model as it was loaded, or null for a generated model. A model is

@@ -50,10 +50,10 @@ public class GenerationIntegrationTests
         Assert.Equal("Fixture.Lib", document.Subject?.Name);
         Assert.Equal("1.0.0", document.Subject?.Version);
         Assert.Contains(document.Subject!.DependsOn, d => d.Name == "Declared.Pkg");
-        var cdxJson = System.Text.Json.JsonDocument.Parse(cdx).RootElement;
+        var cdxJson = System.Text.Json.JsonElement.Parse(cdx);
         Assert.Equal("Fixture.Lib", cdxJson.GetProperty("metadata").GetProperty("component").GetProperty("name").GetString());
         Assert.Contains("lib/net10.0/Fixture.Lib.dll", Encoding.UTF8.GetString(cdx), StringComparison.Ordinal);
-        var spdxJson = System.Text.Json.JsonDocument.Parse(spdx).RootElement;
+        var spdxJson = System.Text.Json.JsonElement.Parse(spdx);
         Assert.Contains(TestSupport.Array(spdxJson, "files"), f => TestSupport.Text(f, "fileName") == "./lib/net10.0/Fixture.Lib.dll");
         Assert.Contains(TestSupport.Array(spdxJson, "packages"), p => TestSupport.Text(p, "name") == "Declared.Pkg");
     }
@@ -404,11 +404,11 @@ public class GenerationIntegrationTests
 
         // Assert: build scope in the model, excluded in CycloneDX and BUILD_TOOL_OF in SPDX
         Assert.Equal([DependencyScope.Build], Scopes(model, Find(model, "Analyzer.Pkg")));
-        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var cdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes);
         var component = TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Analyzer.Pkg");
         Assert.Equal("excluded", TestSupport.Text(component, "scope"));
         Assert.Equal(["build"], TestSupport.Properties(component, "sbommark:dependencyScope"));
-        var spdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes).RootElement;
+        var spdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes);
         Assert.Single(TestSupport.Array(spdx, "relationships"), r => TestSupport.Text(r, "relationshipType") == "BUILD_TOOL_OF");
     }
 
@@ -786,7 +786,7 @@ public class GenerationIntegrationTests
         // Assert: the component has one identity in both documents and both formats
         Assert.Equal(first.Components.Single(c => c.Name == "Mono.Cecil").Purl, second.Components.Single(c => c.Name == "Mono.Cecil").Purl);
         string BomRef(SbomDocument document) => TestSupport.Text(
-            TestSupport.AllCdxComponents(System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement).First(c => TestSupport.Text(c, "name") == "Mono.Cecil"),
+            TestSupport.AllCdxComponents(System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes)).First(c => TestSupport.Text(c, "name") == "Mono.Cecil"),
             "bom-ref")!;
         Assert.Equal(BomRef(first), BomRef(second));
     }
@@ -917,8 +917,8 @@ public class GenerationIntegrationTests
         using var fixture = new PackageFixture();
         var (package, assets) = DeclaredDependencies(fixture);
         var document = SbomGenerator.Generate(Options(package, assets)).Document;
-        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
-        var spdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes).RootElement;
+        var cdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes);
+        var spdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes);
 
         // Assert: CycloneDX has an empty dependsOn for the leaf, and SPDX says DEPENDS_ON NONE
         var leafRef = TestSupport.Text(TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Declared.Transitive"), "bom-ref");
@@ -944,8 +944,8 @@ public class GenerationIntegrationTests
 
         // Act
         var document = SbomGenerator.Generate(Options(package, assets)).Document;
-        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
-        var spdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes).RootElement;
+        var cdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes);
+        var spdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes);
 
         // Assert: CycloneDX has an unknown aggregate for the dependency, SPDX DEPENDS_ON NOASSERTION
         var missingRef = TestSupport.Text(TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Missing.Pkg"), "bom-ref");
@@ -1008,7 +1008,7 @@ public class GenerationIntegrationTests
         using var fixture = new PackageFixture();
         var (package, assets) = DeclaredDependencies(fixture);
         var document = SbomGenerator.Generate(Options(package, assets)).Document;
-        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var cdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes);
 
         // Assert: the SBOM creator, and the properties and references of a dependency component
         var creator = cdx.GetProperty("metadata").GetProperty("manufacturer");
@@ -1058,7 +1058,7 @@ public class GenerationIntegrationTests
             Timestamp = Timestamp,
             ConcludeFromDeclared = true,
         }).Document;
-        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var cdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes);
 
         // Assert: the provenance is written with the concluded license
         var component = TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Declared.Pkg");
@@ -1192,8 +1192,8 @@ public class GenerationIntegrationTests
     private static (string Serial, string Namespace) Identity(SbomGenerationOptions options)
     {
         var document = SbomGenerator.Generate(options).Document;
-        var cdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
-        var spdx = System.Text.Json.JsonDocument.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes).RootElement;
+        var cdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.CycloneDx).Bytes);
+        var spdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(document, SbomFormat.Spdx).Bytes);
         return (TestSupport.Text(cdx, "serialNumber")!, TestSupport.Text(spdx, "documentNamespace")!);
     }
 

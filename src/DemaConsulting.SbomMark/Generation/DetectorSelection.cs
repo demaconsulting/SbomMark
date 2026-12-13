@@ -70,41 +70,8 @@ internal static class DetectorSelection
     public static IReadOnlyList<IDetector> Select(SbomGenerationOptions options, DiagnosticList diagnostics, bool folder = false)
     {
         var standard = StandardDetectors();
-        var plugins = new List<IDetector>();
         var known = new HashSet<string>(StandardNames, StringComparer.OrdinalIgnoreCase);
-        foreach (var plugin in options.DetectorPlugins ?? [])
-        {
-            if (plugin == null)
-            {
-                diagnostics.Add("SBM3024", "a detector plugin is null");
-                continue;
-            }
-
-            string? name;
-            try
-            {
-                name = plugin.Name;
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                // The name of a plugin comes from foreign code; only a failure of the process itself is not caught
-                diagnostics.Add("SBM3026", plugin.GetType().Name + ": " + ex.Message);
-                continue;
-            }
-
-            if (!IsValidName(name))
-            {
-                diagnostics.Add("SBM3024", "the detector name '" + name + "' is not valid");
-            }
-            else if (!known.Add(name))
-            {
-                diagnostics.Add("SBM3024", "the detector name '" + name + "' is used twice or belongs to a standard detector");
-            }
-            else
-            {
-                plugins.Add(new PluginDetector(plugin, name));
-            }
-        }
+        var plugins = SelectPlugins(options, diagnostics, known);
 
         var requested = (options.Detectors ?? [])
             .Select(GenerationEngine.Clean)
@@ -113,59 +80,17 @@ internal static class DetectorSelection
             .ToList();
         if (requested.Count == 0)
         {
-            // The standard detectors whose evidence exists (decision D34): the restore graph needs an assets file, the
-            // packages.config detector a file that is named, and the nuspec detector is the fallback of a package that
-            // has no assets file. A folder has no nuspec; its restore graph is the evidence of an assets file that is
-            // named (decision D45), and it reads embedded SBOMs only for the packages that a graph or a list names.
-            var hasAssets = options.Assets.Count > 0;
-            var hasPackagesConfig = options.PackagesConfigs.Count > 0;
-            var hasInputSboms = (options.InputSboms ?? []).Count > 0;
-            if (!folder && !hasAssets)
-            {
-                diagnostics.Add("SBM3034", GenerationProperties.ProjectAssetsDetector + ": no assets file was supplied");
-            }
-
-            return
-            [
-                .. standard.Where(d => d switch
-                {
-                    AssetsDetector => hasAssets,
-                    PackagesConfigDetector => hasPackagesConfig,
-                    NuspecDetector => !folder && !hasAssets,
-                    EmbeddedSbomDetector => !folder || hasPackagesConfig || hasAssets,
-                    InputSbomDetector => hasInputSboms,
-                    _ => true,
-                }),
-                .. plugins,
-            ];
+            return [.. SelectDefaultStandard(standard, options, diagnostics, folder), .. plugins];
         }
 
         foreach (var name in requested.Where(r => !known.Contains(r)))
         {
-            diagnostics.Add("SBM3024", "the detector '" + name + "' is not known; the standard detectors are " + string.Join(", ", StandardNames));
+            diagnostics.Add(DiagnosticCatalog.InvalidDetectorName, "the detector '" + name + "' is not known; the standard detectors are " + string.Join(", ", StandardNames));
         }
 
         var selected = new HashSet<string>(requested, StringComparer.OrdinalIgnoreCase);
         var chosen = standard.Where(d => selected.Contains(d.Name)).ToList();
-
-        // A detector that is named but cannot apply is ignored, and the run says so (the restore graph of a package is
-        // not one of them: without an assets file it is the error SBM3001)
-        foreach (var detector in chosen.ToList())
-        {
-            var reason = detector switch
-            {
-                AssetsDetector when folder && options.Assets.Count == 0 => "no assets file was named",
-                NuspecDetector when folder => "it reads the nuspec of a package",
-                PackagesConfigDetector when options.PackagesConfigs.Count == 0 => "no packages.config file was named",
-                InputSbomDetector when (options.InputSboms ?? []).Count == 0 => "no input SBOM was named",
-                _ => null,
-            };
-            if (reason != null)
-            {
-                diagnostics.Add("SBM3028", detector.Name + ": " + reason);
-                chosen.Remove(detector);
-            }
-        }
+        RemoveInapplicable(chosen, options, diagnostics, folder);
 
         // An SBOM that the caller names is evidence that must not vanish silently: a list that leaves its detector out
         // says so
@@ -184,5 +109,117 @@ internal static class DetectorSelection
         }
 
         return [.. chosen, .. plugins.Where(d => selected.Contains(d.Name))];
+    }
+
+    /// <summary>
+    ///     Wraps the plugins whose names can be used, in the order of the options.
+    /// </summary>
+    /// <param name="options">The options of the run.</param>
+    /// <param name="diagnostics">Receives SBM3024 for a name that cannot be used and SBM3026 for a name that cannot be read.</param>
+    /// <param name="known">The names in use; receives the names of the accepted plugins.</param>
+    /// <returns>The accepted plugins.</returns>
+    private static List<IDetector> SelectPlugins(SbomGenerationOptions options, DiagnosticList diagnostics, HashSet<string> known)
+    {
+        var plugins = new List<IDetector>();
+        foreach (var plugin in options.DetectorPlugins ?? [])
+        {
+            if (plugin == null)
+            {
+                diagnostics.Add(DiagnosticCatalog.InvalidDetectorName, "a detector plugin is null");
+                continue;
+            }
+
+            string? name;
+            try
+            {
+                name = plugin.Name;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // The name of a plugin comes from foreign code; only a failure of the process itself is not caught
+                diagnostics.Add("SBM3026", plugin.GetType().Name + ": " + ex.Message);
+                continue;
+            }
+
+            if (!IsValidName(name))
+            {
+                diagnostics.Add(DiagnosticCatalog.InvalidDetectorName, "the detector name '" + name + "' is not valid");
+            }
+            else if (!known.Add(name))
+            {
+                diagnostics.Add(DiagnosticCatalog.InvalidDetectorName, "the detector name '" + name + "' is used twice or belongs to a standard detector");
+            }
+            else
+            {
+                plugins.Add(new PluginDetector(plugin, name));
+            }
+        }
+
+        return plugins;
+    }
+
+    /// <summary>
+    ///     Selects the standard detectors whose evidence exists, for a run that names no detectors.
+    /// </summary>
+    /// <param name="standard">The standard detectors.</param>
+    /// <param name="options">The options of the run.</param>
+    /// <param name="diagnostics">Receives SBM3034 for the skipped assets detector.</param>
+    /// <param name="folder">True when the subject is a folder or an installer image.</param>
+    /// <returns>The detectors that apply, in their order of precedence.</returns>
+    private static List<IDetector> SelectDefaultStandard(IReadOnlyList<IDetector> standard, SbomGenerationOptions options, DiagnosticList diagnostics, bool folder)
+    {
+        // The standard detectors whose evidence exists (decision D34): the restore graph needs an assets file, the
+        // packages.config detector a file that is named, and the nuspec detector is the fallback of a package that
+        // has no assets file. A folder has no nuspec; its restore graph is the evidence of an assets file that is
+        // named (decision D45), and it reads embedded SBOMs only for the packages that a graph or a list names.
+        var hasAssets = options.Assets.Count > 0;
+        var hasPackagesConfig = options.PackagesConfigs.Count > 0;
+        var hasInputSboms = (options.InputSboms ?? []).Count > 0;
+        if (!folder && !hasAssets)
+        {
+            diagnostics.Add("SBM3034", GenerationProperties.ProjectAssetsDetector + ": no assets file was supplied");
+        }
+
+        return
+        [
+            .. standard.Where(d => d switch
+            {
+                AssetsDetector => hasAssets,
+                PackagesConfigDetector => hasPackagesConfig,
+                NuspecDetector => !folder && !hasAssets,
+                EmbeddedSbomDetector => !folder || hasPackagesConfig || hasAssets,
+                InputSbomDetector => hasInputSboms,
+                _ => true,
+            }),
+        ];
+    }
+
+    /// <summary>
+    ///     Removes the named detectors that cannot apply, and says so with SBM3028.
+    /// </summary>
+    /// <param name="chosen">The named standard detectors; the detectors that cannot apply are removed.</param>
+    /// <param name="options">The options of the run.</param>
+    /// <param name="diagnostics">Receives SBM3028 for each removed detector.</param>
+    /// <param name="folder">True when the subject is a folder or an installer image.</param>
+    private static void RemoveInapplicable(List<IDetector> chosen, SbomGenerationOptions options, DiagnosticList diagnostics, bool folder)
+    {
+        // A detector that is named but cannot apply is ignored, and the run says so (the restore graph of a package is
+        // not one of them: without an assets file it is the error SBM3001)
+        foreach (var detector in chosen.ToList())
+        {
+            var reason = detector switch
+            {
+                AssetsDetector when folder && options.Assets.Count == 0 => "no assets file was named",
+                NuspecDetector when folder => "it reads the nuspec of a package",
+                PackagesConfigDetector when options.PackagesConfigs.Count == 0 => "no packages.config file was named",
+                InputSbomDetector when (options.InputSboms ?? []).Count == 0 => "no input SBOM was named",
+                _ => null,
+            };
+            if (reason != null)
+            {
+                diagnostics.Add("SBM3028", detector.Name + ": " + reason);
+                chosen.Remove(detector);
+            }
+        }
     }
 }

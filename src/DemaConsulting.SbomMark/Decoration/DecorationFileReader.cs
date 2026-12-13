@@ -75,12 +75,12 @@ internal static class DecorationFileReader
         if (root is YamlScalarNode { IsPlain: true, Value.Length: 0 })
         {
             // An explicit empty document ("---" alone) is read as an empty plain scalar
-            throw errors.Single("SBM4001", root, "the document is empty");
+            throw errors.Single(DiagnosticCatalog.DecorationFileUnreadable, root, "the document is empty");
         }
 
         if (root is not YamlMappingNode map)
         {
-            throw errors.Single("SBM4009", root, "the file must contain a mapping at its top level");
+            throw errors.Single(DiagnosticCatalog.InvalidDecorationValue, root, "the file must contain a mapping at its top level");
         }
 
         CheckSchema(map, errors);
@@ -120,7 +120,7 @@ internal static class DecorationFileReader
         }
         catch (YamlException ex)
         {
-            throw errors.Single("SBM4001", (int)ex.Start.Line, (int)ex.Start.Column, ex.Message);
+            throw errors.Single(DiagnosticCatalog.DecorationFileUnreadable, (int)ex.Start.Line, (int)ex.Start.Column, ex.Message);
         }
 
         var cursor = new EventCursor(events);
@@ -128,20 +128,20 @@ internal static class DecorationFileReader
         cursor.Next(); // document start, or the end of an empty stream
         if (cursor.Current is not DocumentStart)
         {
-            throw errors.Single("SBM4001", 1, 1, "the file is empty");
+            throw errors.Single(DiagnosticCatalog.DecorationFileUnreadable, 1, 1, "the file is empty");
         }
 
         cursor.Next();
         if (cursor.Current is DocumentEnd empty)
         {
             // An explicit empty document ("---" alone)
-            throw errors.Single("SBM4001", (int)empty.Start.Line, (int)empty.Start.Column, "the document is empty");
+            throw errors.Single(DiagnosticCatalog.DecorationFileUnreadable, (int)empty.Start.Line, (int)empty.Start.Column, "the document is empty");
         }
         var root = BuildNode(cursor, errors);
         cursor.Next(); // document end
         if (cursor.Current is DocumentStart extra)
         {
-            errors.Add("SBM4003", (int)extra.Start.Line, (int)extra.Start.Column, "a second YAML document is not allowed");
+            errors.Add(DiagnosticCatalog.DecorationUnknownKey, (int)extra.Start.Line, (int)extra.Start.Column, "a second YAML document is not allowed");
         }
 
         return root;
@@ -187,7 +187,7 @@ internal static class DecorationFileReader
                 return sequence;
 
             case AnchorAlias alias:
-                errors.Add("SBM4003", (int)alias.Start.Line, (int)alias.Start.Column, "an alias is not allowed");
+                errors.Add(DiagnosticCatalog.DecorationUnknownKey, (int)alias.Start.Line, (int)alias.Start.Column, "an alias is not allowed");
                 cursor.Next();
                 return new YamlScalarNode { Line = (int)alias.Start.Line, Column = (int)alias.Start.Column };
 
@@ -213,15 +213,15 @@ internal static class DecorationFileReader
             var value = BuildNode(cursor, errors);
             if (key is not YamlScalarNode scalarKey)
             {
-                errors.Add("SBM4003", key.Line, key.Column, "a complex mapping key is not allowed");
+                errors.Add(DiagnosticCatalog.DecorationUnknownKey, key.Line, key.Column, "a complex mapping key is not allowed");
             }
             else if (scalarKey.IsPlain && scalarKey.Value == "<<")
             {
-                errors.Add("SBM4003", key.Line, key.Column, "a merge key (<<) is not allowed");
+                errors.Add(DiagnosticCatalog.DecorationUnknownKey, key.Line, key.Column, "a merge key (<<) is not allowed");
             }
             else if (!seen.Add(scalarKey.Value))
             {
-                errors.Add("SBM4003", key.Line, key.Column, $"the key '{scalarKey.Value}' is a duplicate");
+                errors.Add(DiagnosticCatalog.DecorationUnknownKey, key.Line, key.Column, $"the key '{scalarKey.Value}' is a duplicate");
             }
             else
             {
@@ -244,12 +244,12 @@ internal static class DecorationFileReader
     {
         if (!anchor.IsEmpty)
         {
-            errors.Add("SBM4003", (int)node.Start.Line, (int)node.Start.Column, "an anchor is not allowed");
+            errors.Add(DiagnosticCatalog.DecorationUnknownKey, (int)node.Start.Line, (int)node.Start.Column, "an anchor is not allowed");
         }
 
         if (!tag.IsEmpty)
         {
-            errors.Add("SBM4003", (int)node.Start.Line, (int)node.Start.Column, "a tag is not allowed");
+            errors.Add(DiagnosticCatalog.DecorationUnknownKey, (int)node.Start.Line, (int)node.Start.Column, "a tag is not allowed");
         }
     }
 
@@ -298,7 +298,7 @@ internal static class DecorationFileReader
                 {
                     if (!IsVariableName(key.Value))
                     {
-                        errors.Add("SBM4009", key.Line, key.Column, $"'{key.Value}' is not a valid variable name");
+                        errors.Add(DiagnosticCatalog.InvalidDecorationValue, key.Line, key.Column, $"'{key.Value}' is not a valid variable name");
                     }
                     else if (value is YamlScalarNode scalar)
                     {
@@ -306,13 +306,13 @@ internal static class DecorationFileReader
                     }
                     else
                     {
-                        errors.Add("SBM4009", value.Line, value.Column, $"the variable '{key.Value}' must be a string");
+                        errors.Add(DiagnosticCatalog.InvalidDecorationValue, value.Line, value.Column, $"the variable '{key.Value}' must be a string");
                     }
                 }
 
                 break;
             case var other:
-                errors.Add("SBM4009", other.Line, other.Column, "'variables' must be a mapping");
+                errors.Add(DiagnosticCatalog.InvalidDecorationValue, other.Line, other.Column, "'variables' must be a mapping");
                 break;
         }
 
@@ -396,7 +396,7 @@ internal static class DecorationFileReader
                 var end = text.IndexOf('}', i + 2);
                 if (end < 0)
                 {
-                    errors.Add("SBM4009", scalar.Line, scalar.Column, "a variable reference is not closed; write $${ for a literal ${");
+                    errors.Add(DiagnosticCatalog.InvalidDecorationValue, scalar.Line, scalar.Column, "a variable reference is not closed; write $${ for a literal ${");
                     return text;
                 }
 

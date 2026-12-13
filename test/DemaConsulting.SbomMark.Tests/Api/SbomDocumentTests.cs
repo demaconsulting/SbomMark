@@ -112,7 +112,7 @@ public class SbomDocumentTests
         document.Save(stream, SbomFormat.Spdx);
 
         // Assert: SPDX 2.3 in the stream, which stays open
-        var root = JsonDocument.Parse(stream.ToArray()).RootElement;
+        var root = JsonElement.Parse(stream.ToArray());
         Assert.Equal("SPDX-2.3", Text(root, "spdxVersion"));
         Assert.True(stream.CanWrite);
     }
@@ -132,7 +132,7 @@ public class SbomDocumentTests
             document.Save(path, SbomFormat.CycloneDx);
 
             // Assert: the file holds CycloneDX 1.6
-            Assert.Equal("1.6", Text(JsonDocument.Parse(File.ReadAllBytes(path)).RootElement, "specVersion"));
+            Assert.Equal("1.6", Text(JsonElement.Parse(File.ReadAllBytes(path)), "specVersion"));
         }
         finally
         {
@@ -188,7 +188,7 @@ public class SbomDocumentTests
         var document = Load(Encoding.UTF8.GetBytes(text));
 
         // Act: save it as CycloneDX
-        var root = JsonDocument.Parse(Save(document, SbomFormat.CycloneDx).Bytes).RootElement;
+        var root = JsonElement.Parse(Save(document, SbomFormat.CycloneDx).Bytes);
 
         // Assert: Zeta Org is the metadata manufacturer (the BSI SBOM creator) and the first author
         Assert.Equal("Zeta Org", Text(root.GetProperty("metadata").GetProperty("manufacturer"), "name"));

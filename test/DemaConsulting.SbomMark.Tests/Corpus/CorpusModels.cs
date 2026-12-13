@@ -262,7 +262,7 @@ internal static class CorpusModels
         model.ExtractedLicenses["LicenseRef-EveryField"].SeeAlso.Add("https://every-field.example.com/license");
 
         // One component of every kind, each with a runtime dependency edge from the subject
-        foreach (var kind in Enum.GetValues(typeof(ComponentKind)).Cast<ComponentKind>())
+        foreach (var kind in Enum.GetValues<ComponentKind>())
         {
             var component = AddPackage(model, "Kind." + kind, "1.0.0", "Kind Supplier");
             component.Kind = kind;
@@ -272,7 +272,7 @@ internal static class CorpusModels
         // A component with every hash algorithm except BLAKE3, a CPE 2.2, a concluded expression with its provenance
         // and a distribution reference without an address (its hashes become component hashes)
         var hashed = AddPackage(model, "Every.Hash", "2.0.0", "Hash Supplier");
-        foreach (var algorithm in Enum.GetValues(typeof(HashAlgorithmId)).Cast<HashAlgorithmId>()
+        foreach (var algorithm in Enum.GetValues<HashAlgorithmId>()
                      .Where(a => a != HashAlgorithmId.Blake3))
         {
             // BLAKE3 is left out: the CycloneDX 1.6 schema allows at most 128 hexadecimal digits and pyspdxtools
@@ -311,7 +311,7 @@ internal static class CorpusModels
         bundled.ConcludedProvenance = LicenseProvenance.Source;
         bundled.ContentCompleteness = Completeness.Unknown;
         model.Relationships.Add(new Relationship(subject.Key, RelationshipKind.Contains, null, bundled.Key, "bundled"));
-        foreach (var fileKind in Enum.GetValues(typeof(FileKind)).Cast<FileKind>())
+        foreach (var fileKind in Enum.GetValues<FileKind>())
         {
             var file = AddFile(model, bundled.Key, "content/" + fileKind + ".bin", "every-file-" + fileKind, fileKind, fileKind == FileKind.Binary);
             file.Copyright = "Copyright File Authors";
@@ -475,8 +475,7 @@ internal static class CorpusModels
     /// <returns>The lowercase hexadecimal digest.</returns>
     public static string Digest(string seed, int bytes)
     {
-        using var sha512 = System.Security.Cryptography.SHA512.Create();
-        var hash = sha512.ComputeHash(System.Text.Encoding.UTF8.GetBytes(seed));
+        var hash = System.Security.Cryptography.CryptographicOperations.HashData(System.Security.Cryptography.HashAlgorithmName.SHA512, System.Text.Encoding.UTF8.GetBytes(seed));
         return ContentHashes.ToHex(hash.Take(bytes).ToArray());
     }
 }

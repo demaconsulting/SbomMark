@@ -72,9 +72,11 @@ public class ContentHashesTests
     public void ContentHashes_Enumerate_AnyInsertOrder_CanonicalAlgorithmOrderLowercase()
     {
         // Arrange: hashes added in reverse order with uppercase digits
-        var hashes = new ContentHashes();
-        hashes.Add(HashAlgorithmId.Sha512, new string('A', 128));
-        hashes.Add(HashAlgorithmId.Sha1, new string('B', 40));
+        var hashes = new ContentHashes
+        {
+            { HashAlgorithmId.Sha512, new string('A', 128) },
+            { HashAlgorithmId.Sha1, new string('B', 40) },
+        };
 
         // Act: enumerate the hashes
         var entries = hashes.ToList();

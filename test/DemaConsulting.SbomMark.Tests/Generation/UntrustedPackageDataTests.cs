@@ -170,7 +170,7 @@ public class UntrustedPackageDataTests
         Assert.Null(PackageMetadataResolver.ReadFileText(folder, "linked/secret.txt"));
         Assert.Equal("inside", PackageMetadataResolver.ReadFileText(folder, "real/ok.txt"));
         Assert.DoesNotContain("linked", ConfinedFiles.ListSubfolders(folder));
-        Assert.Empty(ConfinedFiles.FindFiles(folder, "linked", _ => true, 4, 100, 1000, out _));
+        Assert.Empty(ConfinedFiles.FindFiles(folder, "linked", _ => true, new WalkLimits(4, 100, 1000), out _));
         Assert.False(ConfinedFiles.DirectoryExists(Path.Join(fixture.Packages, "evil"), "1.0.0/linked"));
     }
 

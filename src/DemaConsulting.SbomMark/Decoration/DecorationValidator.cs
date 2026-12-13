@@ -36,6 +36,19 @@ namespace DemaConsulting.SbomMark.Decoration;
 /// <param name="errors">The error collector.</param>
 internal sealed class DecorationValidator(DecorationErrors errors)
 {
+    // The names of the keys that several entries share, and the path suffix of the match of an override
+    private const string VersionKey = "version";
+    private const string SupplierKey = "supplier";
+    private const string ManufacturerKey = "manufacturer";
+    private const string LicenseKey = "license";
+    private const string ConcludedLicenseKey = "concluded-license";
+    private const string DependenciesCompleteKey = "dependencies-complete";
+    private const string FilesKey = "files";
+    private const string LinkageKey = "linkage";
+    private const string ScopeKey = "scope";
+    private const string MatchKey = "match";
+    private const string MatchPath = ".match";
+
     /// <summary>
     ///     The kind names of the schema.
     /// </summary>
@@ -65,26 +78,26 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// </summary>
     private static readonly string[] ComponentKeys =
     [
-        "id", "name", "version", "kind", "supplier", "manufacturer", "originator", "license", "concluded-license",
+        "id", "name", VersionKey, "kind", SupplierKey, ManufacturerKey, "originator", LicenseKey, ConcludedLicenseKey,
         "license-text", "copyright", "description", "homepage", "download", "source", "purl", "cpe", "hashes",
-        "filename", "dependencies-complete", "linkage", "files",
+        "filename", DependenciesCompleteKey, LinkageKey, FilesKey,
     ];
 
     /// <summary>
     ///     The keys of an override entry.
     /// </summary>
     private static readonly string[] OverrideKeys =
-        ["match", "supplier", "manufacturer", "license", "concluded-license", "dependencies-complete", "scope", "linkage", "files"];
+        [MatchKey, SupplierKey, ManufacturerKey, LicenseKey, ConcludedLicenseKey, DependenciesCompleteKey, ScopeKey, LinkageKey, FilesKey];
 
     /// <summary>
     ///     The keys of a relationship entry.
     /// </summary>
-    private static readonly string[] RelationshipKeys = ["from", "type", "scope", "to", "comment"];
+    private static readonly string[] RelationshipKeys = ["from", "type", ScopeKey, "to", "comment"];
 
     /// <summary>
     ///     The ids of the components of the file.
     /// </summary>
-    private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ids = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Validates the root mapping.
@@ -131,7 +144,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     {
         foreach (var key in map.Entries.Select(e => e.Key).Where(k => !allowed.Contains(k.Value, StringComparer.Ordinal)))
         {
-            errors.Add("SBM4003", key, $"unknown key '{key.Value}' in {where}");
+            errors.Add(DiagnosticCatalog.DecorationUnknownKey, key, $"unknown key '{key.Value}' in {where}");
         }
     }
 
@@ -141,7 +154,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// <param name="node">The node, or null when the key is absent.</param>
     /// <param name="name">The key name.</param>
     /// <returns>The items; empty when the key is absent or not a sequence (which is reported).</returns>
-    private IEnumerable<YamlNode> Items(YamlNode? node, string name)
+    private List<YamlNode> Items(YamlNode? node, string name)
     {
         switch (node)
         {
@@ -150,7 +163,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             case YamlSequenceNode sequence:
                 return sequence.Items;
             default:
-                errors.Add("SBM4009", node, $"'{name}' must be a list");
+                errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"'{name}' must be a list");
                 return [];
         }
     }
@@ -174,10 +187,10 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         {
             Id = String(map, "id", where, required: true) ?? string.Empty,
             Name = String(map, "name", where, required: true) ?? string.Empty,
-            Version = String(map, "version", where),
+            Version = String(map, VersionKey, where),
             Kind = ReadKind(map, where),
-            Supplier = ReadSupplier(map.Find("supplier"), where + ".supplier", allowUnknown: true),
-            Manufacturer = ReadParty(map.Find("manufacturer"), where + ".manufacturer"),
+            Supplier = ReadSupplier(map.Find(SupplierKey), where + ".supplier", allowUnknown: true),
+            Manufacturer = ReadParty(map.Find(ManufacturerKey), where + ".manufacturer"),
             Originator = ReadParty(map.Find("originator"), where + ".originator"),
             Copyright = String(map, "copyright", where),
             Description = String(map, "description", where),
@@ -187,12 +200,12 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             Purl = Purl(map.Find("purl"), where + ".purl"),
             Cpe = Cpe(map, where),
             FileName = String(map, "filename", where),
-            DependenciesComplete = Bool(map, "dependencies-complete", where),
+            DependenciesComplete = Bool(map, DependenciesCompleteKey, where),
             Linkage = ReadLinkage(map, where),
         };
         CheckId(map, component.Id, where);
         ReadHashes(map.Find("hashes"), component, where + ".hashes");
-        ReadFiles(map.Find("files"), component, where + ".files");
+        ReadFiles(map.Find(FilesKey), component, where + ".files");
         ReadLicenses(map, component, where);
         return component;
     }
@@ -213,7 +226,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         var node = map.Find("id")!;
         if (!id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-') || id == "subject")
         {
-            errors.Add("SBM4009", node, $"{where}.id '{id}' must use only a-z, 0-9 and '-', and 'subject' is reserved");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where}.id '{id}' must use only a-z, 0-9 and '-', and 'subject' is reserved");
         }
         else if (!_ids.Add(id))
         {
@@ -229,8 +242,8 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// <param name="where">The location, for messages.</param>
     private void ReadLicenses(YamlMappingNode map, DecoratedComponent component, string where)
     {
-        component.License = License(map, "license", where);
-        component.ConcludedLicense = License(map, "concluded-license", where);
+        component.License = License(map, LicenseKey, where);
+        component.ConcludedLicense = License(map, ConcludedLicenseKey, where);
         component.LicenseText = String(map, "license-text", where);
 
         var references = new[] { component.License, component.ConcludedLicense }
@@ -241,11 +254,11 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         var textNode = map.Find("license-text");
         if (references.Count > 0 && component.LicenseText == null)
         {
-            errors.Add("SBM4009", map, $"{where}.license-text is required with the license {string.Join(", ", references)}");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map, $"{where}.license-text is required with the license {string.Join(", ", references)}");
         }
         else if (component.LicenseText != null && references.Count != 1)
         {
-            errors.Add("SBM4009", textNode!, $"{where}.license-text needs exactly one LicenseRef- license in license or concluded-license");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, textNode!, $"{where}.license-text needs exactly one LicenseRef- license in license or concluded-license");
         }
     }
 
@@ -268,7 +281,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             return kind;
         }
 
-        errors.Add("SBM4009", map.Find("kind")!, $"{where}.kind '{text}' is not one of {string.Join(", ", Kinds.Keys)}");
+        errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find("kind")!, $"{where}.kind '{text}' is not one of {string.Join(", ", Kinds.Keys)}");
         return ComponentKind.Library;
     }
 
@@ -306,7 +319,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             }
             else
             {
-                errors.Add("SBM4009", map.Find(key)!, $"{where}.{key} is not a valid hexadecimal {key} hash");
+                errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(key)!, $"{where}.{key} is not a valid hexadecimal {key} hash");
             }
         }
     }
@@ -332,11 +345,11 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         {
             if (item is not YamlScalarNode scalar)
             {
-                errors.Add("SBM4009", item, $"{where} entries must be strings");
+                errors.Add(DiagnosticCatalog.InvalidDecorationValue, item, $"{where} entries must be strings");
             }
-            else if (scalar.Value.Length == 0 || scalar.Value.Contains('\\') || scalar.Value.StartsWith("/", StringComparison.Ordinal))
+            else if (scalar.Value.Length == 0 || scalar.Value.Contains('\\') || scalar.Value.StartsWith('/'))
             {
-                errors.Add("SBM4009", scalar, $"{where} entry '{scalar.Value}' must be a relative glob with '/' separators");
+                errors.Add(DiagnosticCatalog.InvalidDecorationValue, scalar, $"{where} entry '{scalar.Value}' must be a relative glob with '/' separators");
             }
             else
             {
@@ -362,19 +375,19 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         CheckKeys(map, OverrideKeys, where);
         var result = new DecorationOverride
         {
-            Supplier = ReadSupplier(map.Find("supplier"), where + ".supplier", allowUnknown: true),
-            Manufacturer = ReadParty(map.Find("manufacturer"), where + ".manufacturer"),
-            License = License(map, "license", where),
-            ConcludedLicense = License(map, "concluded-license", where),
-            DependenciesComplete = Bool(map, "dependencies-complete", where),
+            Supplier = ReadSupplier(map.Find(SupplierKey), where + ".supplier", allowUnknown: true),
+            Manufacturer = ReadParty(map.Find(ManufacturerKey), where + ".manufacturer"),
+            License = License(map, LicenseKey, where),
+            ConcludedLicense = License(map, ConcludedLicenseKey, where),
+            DependenciesComplete = Bool(map, DependenciesCompleteKey, where),
             Scope = ReadScope(map, where),
             Linkage = ReadLinkage(map, where),
         };
         ReadMatch(map, result, where);
-        ReadFiles(map.Find("files"), result.Files, where + ".files");
-        if (map.Entries.All(e => e.Key.Value == "match"))
+        ReadFiles(map.Find(FilesKey), result.Files, where + ".files");
+        if (map.Entries.All(e => e.Key.Value == MatchKey))
         {
-            errors.Add("SBM4009", node, $"{where} changes nothing: give at least one value to set");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where} changes nothing: give at least one value to set");
         }
 
         return result;
@@ -388,27 +401,27 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// <param name="where">The location, for messages.</param>
     private void ReadMatch(YamlMappingNode map, DecorationOverride target, string where)
     {
-        var matchNode = map.Find("match");
+        var matchNode = map.Find(MatchKey);
         if (matchNode == null)
         {
-            errors.Add("SBM4009", map, $"{where}.match is required");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map, $"{where}.match is required");
             return;
         }
 
-        if (!AsMapping(matchNode, where + ".match", out var match))
+        if (!AsMapping(matchNode, where + MatchPath, out var match))
         {
             return;
         }
 
-        CheckKeys(match, ["purl", "name", "version"], where + ".match");
+        CheckKeys(match, ["purl", "name", VersionKey], where + MatchPath);
         target.MatchPurl = Purl(match.Find("purl"), where + ".match.purl");
-        target.MatchName = String(match, "name", where + ".match");
-        target.MatchVersion = String(match, "version", where + ".match");
+        target.MatchName = String(match, "name", where + MatchPath);
+        target.MatchVersion = String(match, VersionKey, where + MatchPath);
         var byPurl = match.Find("purl") != null;
         var byName = match.Find("name") != null;
-        if (byPurl == byName || (byPurl && match.Find("version") != null))
+        if (byPurl == byName || (byPurl && match.Find(VersionKey) != null))
         {
-            errors.Add("SBM4009", matchNode, $"{where}.match must be either a purl or a name with an optional version");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, matchNode, $"{where}.match must be either a purl or a name with an optional version");
         }
     }
 
@@ -420,7 +433,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// <returns>The scope, or null.</returns>
     private DependencyScope? ReadScope(YamlMappingNode map, string where)
     {
-        var text = String(map, "scope", where);
+        var text = String(map, ScopeKey, where);
         return text switch
         {
             null => null,
@@ -439,13 +452,13 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// <returns><c>static</c>, <c>dynamic</c>, <c>embedded-source</c>, <c>none</c>, or null when the key is absent or invalid.</returns>
     private string? ReadLinkage(YamlMappingNode map, string where)
     {
-        var text = String(map, "linkage", where);
+        var text = String(map, LinkageKey, where);
         if (text is null or "static" or "dynamic" or "embedded-source" or "none")
         {
             return text;
         }
 
-        errors.Add("SBM4009", map.Find("linkage")!, $"{where}.linkage '{text}' is not one of static, dynamic, embedded-source, none");
+        errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(LinkageKey)!, $"{where}.linkage '{text}' is not one of static, dynamic, embedded-source, none");
         return null;
     }
 
@@ -458,7 +471,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// <returns>Always null.</returns>
     private DependencyScope? ScopeError(YamlMappingNode map, string where, string text)
     {
-        errors.Add("SBM4009", map.Find("scope")!, $"{where}.scope '{text}' is not one of runtime, development, build");
+        errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(ScopeKey)!, $"{where}.scope '{text}' is not one of runtime, development, build");
         return null;
     }
 
@@ -491,7 +504,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         };
         if (kind == RelationshipKind.Contains && scope != null)
         {
-            errors.Add("SBM4009", map.Find("scope")!, $"{where}.scope applies only to depends-on");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(ScopeKey)!, $"{where}.scope applies only to depends-on");
         }
 
         if (from == null || to == null || kind == null)
@@ -506,7 +519,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
 
         if (from.Equals(to))
         {
-            errors.Add("SBM4009", node, $"{where} relates an element to itself");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where} relates an element to itself");
         }
 
         return new DecorationRelationship(from, kind.Value, scope, to, comment);
@@ -521,7 +534,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
     /// <returns>Always null.</returns>
     private RelationshipKind? KindError(YamlMappingNode map, string where, string text)
     {
-        errors.Add("SBM4009", map.Find("type")!, $"{where}.type '{text}' is not one of contains, depends-on");
+        errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find("type")!, $"{where}.type '{text}' is not one of contains, depends-on");
         return null;
     }
 
@@ -577,7 +590,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
                 return new DecorationSupplier(null);
             }
 
-            errors.Add("SBM4009", scalar, $"{where} must be a party (organization or person) or 'unknown'");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, scalar, $"{where} must be a party (organization or person) or 'unknown'");
             return null;
         }
 
@@ -603,14 +616,14 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         var person = String(map, "person", where);
         if ((organization == null) == (person == null))
         {
-            errors.Add("SBM4009", node, $"{where} must name exactly one of organization and person");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where} must name exactly one of organization and person");
             return null;
         }
 
         var email = String(map, "email", where);
         if (email != null && !email.Contains('@'))
         {
-            errors.Add("SBM4009", map.Find("email")!, $"{where}.email is not an email address");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find("email")!, $"{where}.email is not an email address");
         }
 
         return new DecorationParty(
@@ -635,7 +648,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         {
             if (required)
             {
-                errors.Add("SBM4009", map, $"{where}.{key} is required");
+                errors.Add(DiagnosticCatalog.InvalidDecorationValue, map, $"{where}.{key} is required");
             }
 
             return null;
@@ -643,7 +656,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
 
         if (node is not YamlScalarNode scalar || scalar.Value.Trim().Length == 0)
         {
-            errors.Add("SBM4009", node, $"{where}.{key} must be a non-empty string");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where}.{key} must be a non-empty string");
             return null;
         }
 
@@ -662,7 +675,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         var text = String(map, key, where);
         if (text != null && (text.Any(char.IsWhiteSpace) || !Uri.TryCreate(text, UriKind.Absolute, out _)))
         {
-            errors.Add("SBM4009", map.Find(key)!, $"{where}.{key} is not an absolute address");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(key)!, $"{where}.{key} is not an absolute address");
             return null;
         }
 
@@ -680,7 +693,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
         var text = String(map, "cpe", where);
         if (text != null && !IsCpe23(text))
         {
-            errors.Add("SBM4009", map.Find("cpe")!, $"{where}.cpe must be a CPE 2.3 formatted string (cpe:2.3:part:vendor:product:version:update:edition:language:sw_edition:target_sw:target_hw:other)");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find("cpe")!, $"{where}.cpe must be a CPE 2.3 formatted string (cpe:2.3:part:vendor:product:version:update:edition:language:sw_edition:target_sw:target_hw:other)");
             return null;
         }
 
@@ -729,7 +742,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
 
         if (node is not YamlScalarNode scalar)
         {
-            errors.Add("SBM4009", node, $"{where} must be a string");
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where} must be a string");
             return null;
         }
 
@@ -738,7 +751,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             return purl!.ToString();
         }
 
-        errors.Add("SBM4009", scalar, $"{where} '{text ?? scalar.Value}' is not a valid package URL");
+        errors.Add(DiagnosticCatalog.InvalidDecorationValue, scalar, $"{where} '{text ?? scalar.Value}' is not a valid package URL");
         return null;
     }
 
@@ -762,7 +775,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             return value;
         }
 
-        errors.Add("SBM4009", map.Find(key)!, $"{where}.{key} is not a valid SPDX license expression: {problem}");
+        errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(key)!, $"{where}.{key} is not a valid SPDX license expression: {problem}");
         return null;
     }
 
@@ -785,7 +798,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             case YamlScalarNode { IsPlain: true, Value: "false" }:
                 return false;
             default:
-                errors.Add("SBM4009", node, $"{where}.{key} must be true or false");
+                errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where}.{key} must be true or false");
                 return null;
         }
     }
@@ -805,7 +818,7 @@ internal sealed class DecorationValidator(DecorationErrors errors)
             return true;
         }
 
-        errors.Add("SBM4009", node, $"{where} must be a mapping");
+        errors.Add(DiagnosticCatalog.InvalidDecorationValue, node, $"{where} must be a mapping");
         map = null!;
         return false;
     }

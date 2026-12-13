@@ -290,13 +290,22 @@ internal static class NupkgVerifier
         {
             first.TryGetValue(path, out var firstHashes);
             second.TryGetValue(path, out var secondHashes);
-            if ((firstHashes == null) != (secondHashes == null) ||
-                (firstHashes != null && secondHashes != null && !Matches(firstHashes, secondHashes)))
+            if (HashesDiffer(firstHashes, secondHashes))
             {
                 findings.Add("SBM6005", "files", 1, path);
             }
         }
     }
+
+    /// <summary>
+    ///     Checks whether the two SBOMs disagree about a payload file: only one of them lists it, or both list it with
+    ///     different hashes.
+    /// </summary>
+    /// <param name="first">The hashes of the file in the first SBOM, or null when it does not list the file.</param>
+    /// <param name="second">The hashes of the file in the second SBOM, or null when it does not list the file.</param>
+    /// <returns>True when the SBOMs disagree.</returns>
+    private static bool HashesDiffer(ContentHashes? first, ContentHashes? second) =>
+        first is null || second is null ? !(first is null && second is null) : !Matches(first, second);
 
     /// <summary>
     ///     Gets the payload files that an SBOM lists.

@@ -64,49 +64,61 @@ internal sealed class NuspecDetector : IDetector
                 continue;
             }
 
-            var lowest = LowestPresent(folders, dependency.Id, dependency.Range, state.Access);
-            var metadata = lowest == null ? null : ReadMetadata(state, dependency.Id, lowest.Value);
-            if (lowest == null || metadata == null)
-            {
-                state.Diagnostics.Add(
-                    "SBM3003",
-                    dependency.Id + (dependency.Range?.Trim() is { Length: > 0 } range ? " " + range : string.Empty));
-                continue;
-            }
-
-            var version = NuGetVersion.Normalize(lowest.Value.Directory);
-            var id = metadata.Nuspec is { Id.Length: > 0 } declared && string.Equals(declared.Id, dependency.Id, StringComparison.OrdinalIgnoreCase)
-                ? declared.Id
-                : dependency.Id;
-            var key = id.ToLowerInvariant() + "/" + version.ToLowerInvariant();
-            if (!state.Nodes.TryGetValue(key, out var node))
-            {
-                node = new DependencyNode
-                {
-                    Key = key,
-                    Id = id,
-                    Version = version,
-                    Library = new AssetsLibrary(
-                        id,
-                        lowest.Value.Directory,
-                        false,
-                        ReadPackageHash(state, metadata, id, lowest.Value.Directory),
-                        FolderPath(id, lowest.Value.Directory),
-                        []),
-                    Metadata = metadata,
-                    DependencyCompleteness = Completeness.Unknown,
-                };
-                state.Nodes[key] = node;
-            }
-
-            node.Direct = true;
-            node.Detectors.Add(Name);
+            AddDeclaredDependency(state, folders, dependency);
         }
 
         if (state.FirstAssets == null && !state.Ran.Contains(GenerationProperties.PackagesConfigDetector))
         {
             state.Diagnostics.Add("SBM3035", nuspec.Id);
         }
+    }
+
+    /// <summary>
+    ///     Adds a declared dependency as a direct dependency, or reports it when no trusted folder holds an applicable
+    ///     version.
+    /// </summary>
+    /// <param name="state">The state of the run.</param>
+    /// <param name="folders">The trusted package folders, in order.</param>
+    /// <param name="dependency">The declared dependency.</param>
+    private void AddDeclaredDependency(DetectionState state, IReadOnlyList<string> folders, NuspecDependency dependency)
+    {
+        var lowest = LowestPresent(folders, dependency.Id, dependency.Range, state.Access);
+        var metadata = lowest == null ? null : ReadMetadata(state, dependency.Id, lowest.Value);
+        if (lowest == null || metadata == null)
+        {
+            state.Diagnostics.Add(
+                "SBM3003",
+                dependency.Id + (dependency.Range?.Trim() is { Length: > 0 } range ? " " + range : string.Empty));
+            return;
+        }
+
+        var version = NuGetVersion.Normalize(lowest.Value.Directory);
+        var id = metadata.Nuspec is { Id.Length: > 0 } declared && string.Equals(declared.Id, dependency.Id, StringComparison.OrdinalIgnoreCase)
+            ? declared.Id
+            : dependency.Id;
+        var key = id.ToLowerInvariant() + "/" + version.ToLowerInvariant();
+        if (!state.Nodes.TryGetValue(key, out var node))
+        {
+            node = new DependencyNode
+            {
+                Key = key,
+                Id = id,
+                Version = version,
+                Library = new AssetsLibrary(
+                    id,
+                    lowest.Value.Directory,
+                    false,
+                    ReadPackageHash(state, metadata, id, lowest.Value.Directory),
+                    FolderPath(id, lowest.Value.Directory),
+                    []),
+                Metadata = metadata,
+                DependencyCompleteness = Completeness.Unknown,
+            };
+            state.Nodes[key] = node;
+        }
+
+        node.Direct = true;
+        node.Detectors.Add(Name);
     }
 
     /// <summary>

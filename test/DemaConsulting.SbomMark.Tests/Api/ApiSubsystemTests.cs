@@ -180,8 +180,8 @@ public class ApiSubsystemTests
 
         // Assert: only the requested format
         var files = Directory.GetFiles(output);
-        Assert.Single(files);
-        Assert.EndsWith(".cdx.json", files[0], StringComparison.Ordinal);
+        var file = Assert.Single(files);
+        Assert.EndsWith(".cdx.json", file, StringComparison.Ordinal);
     }
 
     /// <summary>
