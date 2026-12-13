@@ -233,12 +233,12 @@ public class LicenseResolverTests
         // Arrange: two components of one package id (two versions) and the same component recorded twice
         var model = new SbomModel();
         model.Components["pkg:open@1"] = new Component { Key = "pkg:open@1", Name = "Open.Lib" };
-        model.Components["pkg:open@2"] = new Component { Key = "pkg:open@2", Name = "Open.Lib" };
+        model.Components["pkg:open@2"] = new Component { Key = "pkg:open@2", Name = "open.lib" };
         model.Components["pkg:other"] = new Component { Key = "pkg:other", Name = "Other.Lib" };
         UnresolvedLicense[] unresolved =
         [
             new("pkg:open@1", "Open.Lib"),
-            new("pkg:open@2", "Open.Lib"),
+            new("pkg:open@2", "open.lib"),
             new("pkg:open@1", "Open.Lib"),
             new("pkg:other", "Other.Lib"),
         ];

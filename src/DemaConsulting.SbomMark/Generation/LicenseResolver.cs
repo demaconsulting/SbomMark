@@ -181,7 +181,8 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         IReadOnlyList<string> decorationFiles)
     {
         var list = new DiagnosticList();
-        var reported = new HashSet<string>(StringComparer.Ordinal);
+        // Package ids are case-insensitive in NuGet, so the same id in another letter case is the same package
+        var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in unresolved)
         {
             // A component that the decoration gave a license expression is resolved, and one that it removed is not reported
