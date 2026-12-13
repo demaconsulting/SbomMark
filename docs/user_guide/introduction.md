@@ -121,7 +121,13 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
 - `--assembly-name <name>` (repeatable) names an output assembly of the packaged project when its `AssemblyName`
   differs from the package id, so that its binary is not reported as unattributed (`SBM3016`); the MSBuild extension
   passes the `AssemblyName` of the project
-- `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`
+- `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`, which copies the declared
+  license of third-party packages to the concluded license: a policy assertion, not a review (see *Reviewed License
+  Conclusions*)
+- `--conclude-license "id=<id>[&version=<v>]&license=<spdx>&reason=<text>"` (repeatable) records the license that a
+  person concluded for one package after reviewing it (see *Reviewed License Conclusions*). Percent-encode every value
+  (`;`, `&`, `=` and `%` in a reason become `%3B`, `%26`, `%3D` and `%25`) and quote the argument, because `&` ends a
+  shell command
 - `--decoration <file>` (repeatable, applied in order) applies decoration files to the generated SBOMs, and
   `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give their `${name}` variables, the file
   from a flat JSON object or a VersionMark capture (see *Decoration* below and
@@ -130,7 +136,8 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
   manifest of vendored code (see *Vendored Code, Toolchains and Variables*)
 - `--conformance <profiles>|none` (default `bsi-tr-03183-2`) names the profiles that are evaluated on the generated
   SBOM; each failed rule is printed as one warning with the number of affected components (see
-  *Checking an SBOM*)
+  *Checking an SBOM*). The component rules skip the components that do not ship, and one information `SBM7307` counts
+  them; `--conformance-include-excluded` evaluates them as well
 - `--timestamp`, `--deterministic-timestamp`, `--namespace-base` and `--random-identity` control the identity of the
   document; the same inputs and the same time stamp give identical files
 - `--embed` embeds the SBOMs into the package instead of writing files (add `--output` to also write byte copies), and
@@ -735,11 +742,39 @@ sbommark check MyLibrary.1.0.0.nupkg --profile bsi-tr-03183-2 --profile ntia-202
 | `--policy <file>` | A license policy file (YAML) |
 | `--report <file>` | Also write the findings as a Markdown table, at the heading depth of `--depth` |
 | `--fail-on <severity>` | `warning` (default) fails on any finding; `error` fails only on errors |
+| `--include-excluded` | Also evaluate the components that do not ship (see *Scope of Delivery*) |
 
 With only `--policy`, no profile is checked. The tool prints one line per finding, as `severity CODE: message [clause]`,
 then a summary, and exits with 0 when no finding reaches the severity of `--fail-on`, and with 1 otherwise. It also
 exits with 1, with the reason, when the input cannot be loaded, a profile name is unknown (SBM7306) or the policy file
-is invalid (SBM7305).
+is invalid (SBM7305). The information `SBM7307` is listed but is not a finding: the summary counts warnings and errors
+only, and "No findings." means that there is none of them.
+
+## Scope of Delivery
+
+The component rules of every profile (`ntia-2021`, `cisa-2025` and `bsi-tr-03183-2`) evaluate the components that
+**ship**. A component does not ship when it is not the subject and every relationship that reaches it is a build or
+development dependency: in CycloneDX a component with `scope: excluded` that a `dependencies` entry reaches, and in SPDX
+a component that `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF` names.
+Analyzers, SourceLink and the SbomMark extension itself are such components. A component that anything contains, that
+any runtime or unscoped relationship reaches (`BUILD_DEPENDENCY_OF` is a runtime dependency) or that nothing reaches
+ships, and so does one of mixed scope (`SBM2008`). The rules that concern the document as a whole are not affected.
+
+Such a component stays in the SBOM, unchanged, and is only left out of the component rules, so its missing license or
+hash is not reported. The skip is visible: one information `SBM7307` gives the number of skipped components and up to
+five names, in the build log of the pack, in the output and the report of `check`, and in the result of the API. A
+check of an SPDX 2.x document against `bsi-tr-03183-2` applies only the format rule, so it skips nothing and prints no
+`SBM7307`. The same rule applies at pack time and in `check`, in both formats.
+
+BSI TR-03183-2 v2.1.0 asks for the dependencies of "each component included in the scope of delivery" (5.1) and defines
+that scope as the parts that are delivered with the product (8.1.11). Its 5.2.2, however, says "for each component
+included in an SBOM", and the guideline defines no exemption for `scope: excluded` or `BUILD_TOOL_OF`. Skipping the
+components that do not ship is therefore an interpretation of the scope of delivery (decision D54). To evaluate every
+listed component, for a conformance audit or for a consumer that reads the whole SBOM, use `check --include-excluded`,
+`generate --conformance-include-excluded` or the property `SbomMarkConformanceIncludeExcluded`.
+
+Known gap: the scope belongs to the relationships of the SBOM, so a CycloneDX component with `scope: excluded` that no
+`dependencies` entry reaches is not recognized and is evaluated like a shipped component.
 
 ## Profiles
 
@@ -758,7 +793,8 @@ Each profile is a set of rules, and each rule has a code and cites the clause of
   only: an SPDX 2.x document gets SBM7210, because BSI requires SPDX 3.0.1 or later. A rule that fails for many
   components gives one finding with the number of components and their names. The rules flag information that is
   missing; SbomMark does not invent it, so a third-party package has no distribution license until a decoration, the
-  license table or the opt-in `SbomMarkConcludeFromDeclared` provides it.
+  license table, a reviewed `SbomMarkConclude` item or the opt-in `SbomMarkConcludeFromDeclared` provides it. The
+  component rules evaluate the components that ship (see *Scope of Delivery*).
 
 All rule findings are warnings. Use `--fail-on warning` (the default) to gate a pipeline on them.
 
@@ -836,7 +872,9 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkIncludeBuildDependencies` (default: `true`): `false` leaves build-time and development-only packages out of
   the SBOM
 - `SbomMarkConcludeFromDeclared` (default: `false`): copy the declared license of third-party packages to the concluded
-  license
+  license, for every package and without a review: a policy assertion ("we redistribute our dependencies under their
+  declared licenses"), not an independent review. The license of a single package that a person reviewed is an
+  `SbomMarkConclude` item (see *Reviewed License Conclusions*)
 - `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity` (default: SPDX default, `false`): the identity of the documents
 - `SbomMarkSidecarDirectory` (default: none; for a project that is not SDK-style see *Visual C++ and Other Non-SDK
   Projects*): write byte copies of the embedded SBOMs to this folder
@@ -849,6 +887,9 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkReportIncludeBuildDependencies` (default: `false`): list build-time components in a separate section
 - `SbomMarkConformance` (default: `bsi-tr-03183-2`): the conformance profiles that are evaluated on the generated SBOM,
   separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` to turn the check off
+- `SbomMarkConformanceIncludeExcluded` (default: `false`): `true` also evaluates the components that do not ship (build
+  and development dependencies); by default the component rules skip them and one information `SBM7307` counts them
+  (see *Scope of Delivery*)
 - `SbomMarkDecorationFile` (default: none): a decoration file, or several separated by semicolons that are applied in
   order, such as a shared toolchain file and a product file (see *Decoration*). A relative path is relative to the
   **project folder**, not to the file that sets the property: a file that several projects share, set in a
@@ -871,6 +912,8 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   `Include` is the file, relative to the project folder, `Role` the role of its root (`contained` by default) and
   `Scope` the scope of a dependency role (see
   *Vendored Code, Toolchains and Variables*)
+- `SbomMarkConclude` items (default: none): the reviewed license conclusion of one package (see
+  *Reviewed License Conclusions*); `Include` is the package id, the metadata are `Version`, `License` and `Reason`
 
 Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components; the
 build still succeeds, unless the project promotes a code with `WarningsAsErrors` or `-warnaserror`; the property
@@ -909,6 +952,71 @@ of that project, with the target framework that the package ships, and mark it a
 The tool, the libraries that it references and the packages of both then become components of the package, each with
 the files that it ships; list the published ones in `SbomMarkPublishedProjects`. The project that the file belongs to
 must have been restored before the pack.
+
+## Reviewed License Conclusions
+
+BSI TR-03183-2 asks for the distribution license of every shipped component (`SBM7207`), which SPDX calls the concluded
+license and CycloneDX `acknowledgement: concluded`: the license that the SBOM creator has concluded after analyzing the
+package. SbomMark never invents it. When you have reviewed a package (its nuspec license expression and its license
+file), state the result with an `SbomMarkConclude` item and the reason:
+
+```xml
+<ItemGroup>
+  <SbomMarkConclude Include="Example.Library" Version="2.1.0" License="MIT"
+                    Reason="Reviewed the license file of the package; it is the MIT license." />
+</ItemGroup>
+```
+
+- `Include`: the package id; letter case is ignored.
+- `Version` (optional): without it the item covers every resolved version of the package (several target frameworks
+  can resolve more than one); with it, only that version, compared as a NuGet version (`16.3.0` equals `16.3.0.0`).
+- `License` (required): an SPDX license expression such as `MIT` or `Apache-2.0 OR MIT`. A `LicenseRef-` is refused,
+  because it needs license text: use a decoration for that.
+- `Reason` (required, not empty): what you reviewed. Line breaks and runs of white space become one space.
+
+The component then has the concluded license with the provenance `review` (`sbommark:licenseProvenance`) and the reason
+(`sbommark:licenseReason`). In CycloneDX the license is `acknowledgement: concluded`; in SPDX it is `licenseConcluded`,
+and the reason is the sentence "Concluded license reviewed by the SBOM creator: ..." in `licenseComments`, which is
+where SPDX 2.3 (7.13) says that an explanation SHOULD be given when the concluded license differs from the declared
+one. The conclusion is applied even when it differs from the declared license: a review may find that the declared
+license is wrong, and the reason says why. The item applies to the NuGet components of the SBOM except the package
+itself, in a package, a folder or an installer, and the same item is available to the tool as
+`--conclude-license "id=Example.Library&version=2.1.0&license=MIT&reason=Reviewed%20the%20license%20file"` and to the
+library as `SbomGenerationOptions.LicenseConclusions` (a list of `SbomLicenseConclusion`).
+
+The conclusion of a component comes from the first source of this list that has one:
+
+1. a decoration (`concluded-license`, see *Decoration*), which also removes the reason of a reviewed conclusion that it
+   replaces;
+2. an `SbomMarkConclude` item;
+3. the license table of SbomMark (for a license URL that it knows);
+4. `SbomMarkConcludeFromDeclared`, the copy of the declared license;
+5. none: `NOASSERTION`, which is `SBM7207` for a component that ships.
+
+Choose between the two ways to conclude with the evidence in mind. `SbomMarkConcludeFromDeclared` says that you
+redistribute all your dependencies under their declared licenses: that is a policy that you assert for the whole
+project, and the provenance `declared-copy` records that nobody reviewed the package. A reviewed item says that a
+person looked at this package, and keeps the reason. Do not conclude a license that you have not reviewed, in
+particular for a package that names only a license URL or none, for a `LicenseRef` without text, for conflicting
+notices or for embedded third-party code; keep a dual license (`A OR B`) as it is unless a choice was made.
+
+The checks are strict, because a stale review misleads:
+
+- `SBM3046` (warning): the item names a version that the dependency graph does not resolve (the message lists the
+  resolved ones). The item is not applied, and the package has to be reviewed again at its new version.
+- `SBM3047` (warning): the package is not in the dependency graph, for example after it was removed. Under
+  `TreatWarningsAsErrors` both warnings fail the pack like the other generation warnings; `NoWarn` and
+  `WarningsNotAsErrors` work for single codes. A `Directory.Build.props` that lists reviews for several projects gives
+  `SBM3047` in each project that does not use a package, so list the items in the project that uses it.
+- `SBM3048` (error): the item has no package id, no `License` or no `Reason`, the license is not an SPDX expression or
+  is a `LicenseRef-`, the version is not a package version, or the same package id and version is listed twice. The pack
+  fails before anything is generated.
+
+Because a reviewed conclusion resolves the license, it also resolves `SBM3004` for a package with a license URL or no
+license information. The items are part of the settings of the generation, so changing one regenerates the SBOMs. Do not
+put a condition on `TargetFramework` on an item of a multi-targeted project: the outer build, in which the pack runs,
+does not see it; an item without `Version` covers every framework. The usual escaping rules of MSBuild apply to the
+attribute values.
 
 ## WiX Installers
 
@@ -1295,7 +1403,11 @@ about the migration, and none of them fails the pack. The expected ones, in the 
   to do; it has no package file. A published project that you list in `SbomMarkPublishedProjects` has one.
 - `SBM7206`: a component does not say whether its dependencies and contents are complete. Every tool pack shows it for
   its native and bundled components. Nothing to do, or state it in a decoration.
-- `SBM7207`: a third-party component has no concluded license. `SbomMarkConcludeFromDeclared` copies the declared one.
+- `SBM7207`: a third-party component that ships has no concluded (distribution) license. Review the package (its nuspec
+  license expression and its license file) and state the result with an `SbomMarkConclude` item and a reason (see
+  *Reviewed License Conclusions*); the SBOM then records the provenance `review`. `SbomMarkConcludeFromDeclared` copies
+  the declared license of every package at once: a policy assertion that you redistribute your dependencies under their
+  declared licenses, and not an independent review, so use it only when that is the policy that you mean.
 - `SBM7208`: a component has no SHA-512 of its deployable form: a published sibling (bundled or referenced), or an
   internal project whose copies differ (see step 3). `extract` adds the hash of the package for the subject.
 - `SBM7209`: a first-party component has no executable, archive or structured property. Nothing to do; list a
@@ -1305,8 +1417,13 @@ about the migration, and none of them fails the pack. The expected ones, in the 
 - `SBM7213`: a package from a local or pre-release feed has no distribution URI. Nothing to do; a package from nuget.org
   has one. `check` on the embedded SBOM also names the first-party components that have a hash (see below), which the
   pack log does not.
-- `SBM7214`: a component declares no license expression, often `NETStandard.Library` or `Microsoft.NETCore.Platforms` of
-  a netstandard2.0 project. A decoration override with `license`, or nothing.
+- `SBM7214`: a component that ships declares no license expression, for example a package that names only a license
+  link that SbomMark does not know. A decoration override with `license`, or nothing. A build-time component such as
+  `Microsoft.NETCore.Platforms` of a netstandard2.0 project does not ship, so it is not in this list by default.
+- `SBM7307` (information, not a warning): the number of components that were not evaluated because they do not ship,
+  such as analyzers, SourceLink and the SbomMark extension, with up to five names. They are in the SBOM, only the
+  component rules skip them (see *Scope of Delivery*); set `SbomMarkConformanceIncludeExcluded` to `true` to evaluate
+  them as well, and expect the `SBM72xx` lists to grow by them.
 
 The pack log and `check` can differ in the count of `SBM7213`, by design (decision D51). The pack evaluates the SBOM
 that it has just generated and trusts the provenance of its first-party components (`built-from-source`), which have no
@@ -1353,7 +1470,8 @@ project is expected: it is the information `SBM4007`, not a warning. A glob of `
 warning `SBM4008`.
 
 `TreatWarningsAsErrors` set to `true` makes the generation and packaging warnings of SbomMark errors, as it does for
-compiler warnings: the problems with the SBOM itself, such as an unresolved license (`SBM3004`), a stale restore or a
+compiler warnings: the problems with the SBOM itself, such as an unresolved license (`SBM3004`), a stale or unused
+reviewed license conclusion (`SBM3046`, `SBM3047`), a stale restore or a
 property that has no effect (`SBM5011`). It does **not** promote the conformance findings (`SBM7xxx`), so a repository
 that sets `TreatWarningsAsErrors` for its compiler, as the fleet repositories do, keeps packing with the default
 profile. A conformance finding is gated by the profile that you choose (`SbomMarkConformance`) and, in the pipeline, by
@@ -1802,6 +1920,36 @@ foreach (var finding in findings)
 An unknown profile name throws an `SbomException` with SBM7306, and a policy file that is missing or invalid one with
 SBM7305. The profiles and the policy file are described under *Checking an SBOM*.
 
+The component rules evaluate the components that ship; a document that has components that do not ship (build and
+development dependencies) also gets one information `SBM7307` with their number, so an empty result means no finding
+and no skipped component. Set `SbomCheckOptions.IncludeExcluded` to `true` to evaluate every listed component (see
+*Scope of Delivery*); `SbomGenerationOptions.ConformanceIncludeExcluded` does the same for the profiles that are
+evaluated on a generated SBOM.
+
+## Reviewed Conclusions in the Library
+
+`SbomGenerationOptions.LicenseConclusions` takes `SbomLicenseConclusion` objects (`PackageId`, optional `Version`,
+`License` and `Reason`), the equivalent of the `SbomMarkConclude` item (see *Reviewed License Conclusions*, which also
+gives the precedence and the diagnostics). An invalid entry makes `SbomGenerator.Generate` throw an `SbomException` with
+`SBM3048` before anything is generated; `SBM3046` and `SBM3047` are returned as warnings.
+
+```csharp
+var result = SbomGenerator.Generate(new SbomGenerationOptions
+{
+    PackagePath = "bin/Release/Contoso.Widgets.1.0.0.nupkg",
+    LicenseConclusions =
+    [
+        new SbomLicenseConclusion
+        {
+            PackageId = "Example.Library",
+            Version = "2.1.0",
+            License = "MIT",
+            Reason = "Reviewed the license file of the package; it is the MIT license.",
+        },
+    ],
+});
+```
+
 ## Formats
 
 - **Read**: CycloneDX 1.4 to 1.7 JSON, and SPDX 2.2 and 2.3 JSON.
@@ -1830,7 +1978,8 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
 `Clause`. Its text form is `CODE: message`, followed by the location in parentheses. A load that fails throws an
 `SbomException` whose `Diagnostics` hold the error. The codes reported today:
 
-- **SBM7001 to SBM7306**: conformance and license policy findings, returned by `SbomDocument.Check` (see below).
+- **SBM7001 to SBM7307**: conformance and license policy findings, returned by `SbomDocument.Check` (see below). The
+  information `SBM7307` says that the component rules skipped components that do not ship.
 - **SBM1001 to SBM1004** (errors, thrown by `Load`): the file was not found, the input is not valid JSON, the input is
   not an SBOM, or the format or version is not supported.
 - **SBM1101, SBM1102 and SBM1104** (warnings, in `LoadDiagnostics`): dangling references were dropped, duplicate
@@ -1853,6 +2002,9 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
   or names a version that is not a package version, for example `My.Lib=latest`.
 - **SBM3045** (information): the license of a build-only or development component could not be resolved. Nothing of such
   a component ships, so it is not the warning `SBM3004`, which stays for components that ship.
+- **SBM3046 to SBM3048** (reviewed license conclusions): the warnings that a conclusion names a version that the graph
+  does not resolve (`SBM3046`, not applied) or a package that is not in it (`SBM3047`), and the error, thrown by
+  `SbomGenerator.Generate` before anything is generated, that a conclusion is not valid (`SBM3048`).
 - **SBM9001** (error): an internal error.
 
 **Unmapped data is restored in the same format**: data of a loaded SBOM that has no place in SbomMark's model (for

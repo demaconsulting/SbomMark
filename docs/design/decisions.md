@@ -129,7 +129,8 @@ after final signing.
   development dependency never owns one; the path of the package file and the graph decide among the others), no SBOM
   of a development dependency is merged, the version of a sibling project comes from the nuspec, a feed never reaches a
   package URL unless it is a web address, `files` in decoration overrides and no SBM3016 for decorated binaries, the
-  embedded SBOM exemption of the hash rules, and the NTIA rules for build-only components.
+  embedded SBOM exemption of the hash rules, and the NTIA rules for build-only components (the rule-specific NTIA
+  exemption is replaced by the general scope of delivery of D54).
 - **D49** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12, pilot findings): `TreatWarningsAsErrors` applies to
   the SbomMark warnings, which the tasks and the targets make errors themselves; the package of a `NuspecFile` project
   is found through the nuspec when the NuGet of the SDK reports another name.
@@ -142,6 +143,11 @@ after final signing.
   output named after its assembly (symbols included), `sbommark {command} --help` prints the help of that command,
   SBM3004 and SBM3045 are reported once per package id, and the SBM7213 difference between the pack and `check` is
   by design (D51) and documented.
+- **D54** (**Accepted (orchestrator, owner-delegated)**, 2026-12-13): The component rules of every conformance profile
+  evaluate the components that ship by default, with a strict opt-in and one `SBM7307` information that counts the
+  skipped ones; and a project states reviewed per-package license conclusions with `SbomMarkConclude` items (provenance
+  `review`, a required reason, `SBM3046` to `SBM3048`), which rank below a decoration and above the license table and
+  `SbomMarkConcludeFromDeclared`.
 
 ## Decisions
 
@@ -1703,7 +1709,10 @@ after final signing.
      is never exempt. The NTIA rules SBM7001 (supplier) and SBM7008 (known unknowns) do not apply to a build-only
      component, one that only depends-on relationships with the scope build or development reach and nothing contains:
      the minimum elements describe the software that is delivered, and the maker of a build tool that another SBOM lists
-     is not known (the supplier is not invented from the authors, which would be a guess).
+     is not known (the supplier is not invented from the authors, which would be a guess). *Amended by D54:* the
+     rule-specific exemption of SBM7001 and SBM7008 is removed; the scope of delivery that D54 applies to the component
+     rules of every profile replaces it, with the same definition of a build-only component and without a second
+     mechanism.
   8. **Build tools of the subject are edges with a scope, not runtime edges.** The graph of D6 keeps them as depends-on
      relationships with the scope build or development (CycloneDX `scope: excluded` with the property
      `sbommark:dependencyScope`, SPDX `BUILD_TOOL_OF` or `DEV_DEPENDENCY_OF`). That is the intent of D6 and is
@@ -1926,6 +1935,133 @@ after final signing.
   card); trusting the provenance of an embedded SBOM in `check` (rejected: see rule 4).
 - **Consequences**: A package of a tool that bundles its libraries attributes their symbol files to them. The help of a
   command is as long as its card.
+
+### D54. Conformance rules evaluate what ships by default, and reviewed license conclusions in the project
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-13. It refines D6, D22, D23 and D48 (it amends item
+  7 of D48) and applies D32, D49 and D50.
+- **Context**: Two findings of the rollout fit together. (1) Build-only packages (analyzers, SourceLink, the SbomMark
+  MSBuild extension) are recorded as CycloneDX `scope: excluded` or SPDX `BUILD_TOOL_OF` (D6) and do not ship, yet the
+  component rules of the profiles (SBM7206, SBM7207, SBM7212 and the others of BSI, SBM7001 to SBM7005 and SBM7008 of
+  NTIA, SBM71xx of CISA) fired for them, so the first pack of every project listed packages that are not part of the
+  delivered software. (2) The only ways to give a shipped dependency the distribution (concluded) license that BSI asks
+  for (SBM7207) were a decoration file and `SbomMarkConcludeFromDeclared`, which copies the declared license of every
+  package without any review (option 2 of D23).
+- **Decision 1, the scope of delivery**:
+  1. **Default.** The component-level rules of every profile (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`) evaluate only
+     the components that ship. Document-level rules are not affected. Rule codes and clauses do not change, and the
+     components that do not ship stay in the SBOM unchanged.
+  2. **Not shipped, one definition.** A component does not ship when it is not the subject, at least one relationship
+     reaches it, and every relationship that reaches it is a depends-on relationship with the scope build or
+     development. In CycloneDX this is `scope: excluded` (with the property `sbommark:dependencyScope` `build` or
+     `development`) on a component that an entry of `dependencies` reaches; in SPDX it is `BUILD_TOOL_OF`,
+     `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF`. A component that anything contains,
+     that any runtime or unscoped relationship reaches (`BUILD_DEPENDENCY_OF` stays runtime) or that nothing reaches
+     ships; a component of mixed scope (SBM2008) ships. This is the build-only test of D48 and the ship test of D50,
+     computed in one pass (`RuleText.NotShipped`), so the pack of a generated model and `check` of a loaded model give
+     the same answer in both formats.
+  3. **Visible.** When a profile with component rules ran and at least one component was skipped, one information
+     `SBM7307` gives the count and up to five names. It reaches the build log, the `check` output and report and the
+     result of the API; it does not count as a finding (the summary of `check` counts warnings and errors, and "No
+     findings." means none of those). An SPDX 2.x document checked against BSI applies only the format rule, so nothing
+     is skipped and no line is added.
+  4. **Strict opt-in.** `SbomMarkConformanceIncludeExcluded` (default `false`), `--conformance-include-excluded` of
+     `generate`, `--include-excluded` of `check`, `SbomGenerationOptions.ConformanceIncludeExcluded` and
+     `SbomCheckOptions.IncludeExcluded` evaluate every listed component and give no `SBM7307`.
+  5. **D48 amended.** The rule-specific `!IsBuildOnly` terms of SBM7001 and SBM7008 are removed: by default the
+     general skip contains every component they exempted, and in strict mode the user asked for every component, so
+     one mechanism replaces two.
+  6. **Known gap.** The model keeps the scope on relationships, never on a component. A CycloneDX component with
+     `scope: excluded` that no `dependencies` entry reaches has no relationship in the model, is not recognized as not
+     shipped and is evaluated. Fixing it needs a model field and changes of the reader, the writers and the revision
+     digest; it is recorded as a follow-up and not part of D54. The strict mode is not affected.
+- **Rationale and sources (scope)**: BSI TR-03183-2 v2.1.0 (20 August 2025): 5.1 requires the recursive resolution of
+  dependencies "for each component included in the scope of delivery ... at least up to and including the first
+  component that is outside the scope of delivery"; 8.1.11 defines the scope of delivery as "all parts of software ...
+  that are delivered with the software product", and parts that have to be acquired or obtained separately are not
+  included; 8.4.3 classifies build SBOMs. **The caveat that makes the opt-in necessary:** 5.2.2 says "For each
+  component included in an SBOM" the listed fields MUST be provided, and BSI defines no exemption for CycloneDX
+  `scope: excluded` or SPDX `BUILD_TOOL_OF`. A strict reading, which a conformance audit or a consumer that reads every
+  listed component may take, therefore applies the component rules to every listed component. The default is an
+  interpretation (5.1 and 8.1.11 describe what is delivered), not a statement of the guideline; SbomMark makes it
+  visible in every run through `SBM7307` and keeps the strict reading one option away. CycloneDX 1.6 defines
+  `scope: excluded` as a component used for "test and other non-runtime purposes" that is "not reachable within a call
+  graph at runtime"; SPDX 2.3 11.1 defines `BUILD_TOOL_OF` as "used when SPDXRef-A is used to build SPDXRef-B"; the NTIA
+  2021 minimum elements and the CISA 2025 draft describe the components of the delivered target. Industry practice is
+  split, which is why both modes exist: an online BSI checker (<https://shipmark.eu/tools/sbom-checker/>) does not count
+  components marked `scope: excluded` ("not shipped, such as development tools"; its page, checked on 2026-12-13);
+  CycloneDX for .NET records development dependencies as `scope: excluded` by default (its README, checked on
+  2026-12-13); sbomqs checks every component of a BSI v2.1 SBOM without a scope guard, the CycloneDX generator for
+  Node.js (its `--required-only` option) can restrict the output to required components, and
+  Dependency-Track treats the scope as metadata. **Not re-verified:** the sbomqs, Node.js generator and
+  Dependency-Track statements and the CycloneDX and SPDX wording above come from the research summary of 2026-12-13
+  (an internal research note); verify them before they are quoted outside this document.
+- **Decision 2, reviewed license conclusions**:
+  1. **Item.** `SbomMarkConclude` items of the project: `Include` is the package id (letter case ignored), the
+     metadata are `Version` (optional), `License` (required, an SPDX license expression) and `Reason` (required, not
+     empty). The core API is `SbomLicenseConclusion` (`PackageId`, `Version`, `License`, `Reason`) in
+     `SbomGenerationOptions.LicenseConclusions`; the tool takes the repeatable `--conclude-license
+     "id=<id>[&version=<v>]&license=<expr>&reason=<text>"` with every value percent-encoded (a reason holds `;`, so the
+     `;key=value` form of `--input-sbom` cannot carry it). The MSBuild task writes one such argument per item into the
+     settings file, so a changed item regenerates the SBOMs, in all three call sites of the targets (pack, MSI and
+     `packages.config`).
+  2. **Provenance and reason.** The component gets the concluded license with the provenance `review` (the new
+     `LicenseProvenance.Reviewed`, which uses the existing `sbommark:licenseProvenance` mechanism in both formats) and
+     the reason in the property `sbommark:licenseReason` (one line, white space collapsed). In SPDX the reason is also
+     the sentence "Concluded license reviewed by the SBOM creator: {reason}" in `licenseComments`; in CycloneDX the
+     license is `acknowledgement: concluded`. The value `declared-copy` stays "not independently reviewed".
+  3. **Match.** The conclusion applies to the components whose package URL type is `nuget` and whose name equals the id,
+     except the subject, in the finished model of any engine (packages, folders, installers and merged SBOMs). Without
+     `Version` it covers every resolved version; with it only that version, compared as a NuGet version (`16.3.0`
+     equals `16.3.0.0`), and a version-specific item wins over a versionless one. It is applied even when the license
+     differs from the declared one: that is the purpose of a review, and the reason holds the explanation.
+  4. **Diagnostics.** `SBM3046` (warning): the item names a version that the graph does not resolve; it is not applied
+     and the message names the resolved versions. `SBM3047` (warning): the package is not in the graph. `SBM3048`
+     (error, thrown before anything is generated): no package id, no license, a license that is not an SPDX expression
+     or is a `LicenseRef-` (which needs license text; use a decoration `license-text`), no reason, a version that is not
+     a package version, or a repeated package id and version. Under `TreatWarningsAsErrors`, D49 promotes SBM3046 and
+     SBM3047 to errors, as it does the other generation warnings.
+  5. **Order of application.** After the engine and before the decoration, as a static step of `LicenseResolver`
+     (no new software item). The precedence of the concluded license is therefore **decoration, then `SbomMarkConclude`
+     item, then the license URL table (D5), then `SbomMarkConcludeFromDeclared` (D23), then none**; a decoration that
+     sets or removes `concluded-license` replaces the reviewed conclusion and removes its reason, and a decoration
+     that sets another property leaves it alone. The first-party subject keeps its own conclusion. SBM3004 is
+     evaluated after the decoration (D51), so a reviewed conclusion resolves it.
+  6. **`SbomMarkConcludeFromDeclared` stays** and is documented as a policy assertion ("we redistribute our
+     dependencies under their declared licenses"), not as an independent review; the reviewed item is the
+     recommendation for BSI SBM7207.
+- **Rationale and sources (conclusions)**: SPDX 2.3 7.13 defines the concluded license as "the license the SPDX Document
+  creator has concluded as governing the package", reached by analyzing the license information in the package and
+  "other objective information, e.g., COPYING file, together with the results from any scanning tools, to arrive at a
+  reasonably objective conclusion"; when it differs from the declared license an explanation SHOULD be given in the
+  Comments on License field (`licenseComments`), which is why the reason is mandatory and written there. 7.15 defines
+  the declared license as "the licenses that have been declared by the authors of the package". CycloneDX 1.6
+  `licenses[].acknowledgement` is `declared` (the intent of the authors) or `concluded` (verified after analysis). BSI
+  TR-03183-2 v2.1.0 maps the distribution license (5.2.2) to SPDX `hasConcludedLicense` and CycloneDX
+  `acknowledgement: concluded` (Appendix, Table 9) and the original license (5.2.4) to the declared one, so SBM7207 is
+  correct for a shipped component, and a copy of the declared license without a review does not say more than the
+  declared license. Practice: Syft and the ScanCode SPDX writer leave `licenseConcluded` as `NOASSERTION`, and the
+  Microsoft `sbom-tool` fills licenses from ClearlyDefined (research summary, not re-verified). The policy that the
+  research finds defensible, and that the item supports: conclude per package after a review of the license evidence
+  of that package (the nuspec expression and the license file), record the reason, and never conclude automatically for
+  a URL-only or missing license, a `LicenseRef` without text, conflicting notices or embedded third-party code; keep a
+  dual license (`A OR B`) unless a choice was made.
+- **Alternatives considered**: A separate field `sbommark:concludedBy` for the provenance (rejected: the reader, the
+  writers, the revision digest and `FormatShared` already carry the provenance in both formats, a second mechanism would
+  duplicate each of them); applying the items inside `DependencyGraphStage` (rejected: it would miss merged and folder
+  components and the order against the decoration); a silent unused conclusion (rejected: a stale or dead review is a
+  real problem of the SBOM, hence SBM3046 and SBM3047); `;`-separated metadata like `--input-sbom` (rejected: a reason
+  holds semicolons); keeping the D48 exemption of SBM7001 and SBM7008 in strict mode (rejected: strict would no longer
+  mean every component, and two mechanisms would overlap); a profile switch instead of a scope filter (rejected: the
+  rule codes and the clauses stay the same and the skip is visible); dropping the components that do not ship from the
+  SBOM (rejected, D6: the information is kept).
+- **Consequences**: The first pack of a project prints fewer SBM72xx warnings, because the build-only packages leave
+  their lists, and one `SBM7307` information instead; a log parser that looked for a build-only package in an SBM72xx
+  list finds it under strict mode only. A project reaches a clean BSI output for the shipped components by reviewing
+  them, not by copying; a copy stays available as a policy. A stale or unused review is a warning, and an error under
+  `TreatWarningsAsErrors`; a `Directory.Build.props` that lists reviews for several projects gives SBM3047 in a
+  project that does not use a package (list the items per project, or use `NoWarn`). The items must not be conditioned
+  on `TargetFramework`, which the outer build of a multi-targeted project does not see.
 
 ## Review Disposition
 
