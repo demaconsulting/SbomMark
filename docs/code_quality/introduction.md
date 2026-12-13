@@ -19,6 +19,10 @@ This code quality report covers:
 - Technical debt assessment
 - Code coverage and duplication metrics
 
+The CodeQL section leaves out build outputs and the Windows Installer fixture of the tool tests, which authors an MSI
+with the installer's own API and is test-only unmanaged code. The production unmanaged call and the intentional
+catch-all handlers stay in the report; code scanning dismisses them with their reasons.
+
 ## Analysis Source
 
 This report contains quality analysis results captured at the time this version of SbomMark was built.

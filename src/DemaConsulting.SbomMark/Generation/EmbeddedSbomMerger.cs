@@ -131,11 +131,8 @@ internal static class EmbeddedSbomMerger
             // The dependency listed again (Microsoft.Sbom.Targets lists the package among its own dependencies) is the
             // dependency, and the subject is the generated package: the SBOM cannot change either, and no edge reaches
             // the subject (see FollowedEdges)
-            if (identity == dependency.Key)
-            {
-                map[key] = identity;
-            }
-            else if (identity != subjectKey && MergeComponent(context, referenced.Components[key], identity, source))
+            if (identity == dependency.Key ||
+                (identity != subjectKey && MergeComponent(context, referenced.Components[key], identity, source)))
             {
                 map[key] = identity;
             }

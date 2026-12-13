@@ -407,7 +407,7 @@ internal static class ConfinedFiles
         private bool _cut;
 
         /// <summary>
-        ///     Whether a folder below the depth limit was left unsearched.
+        ///     Whether a folder below the depth limit was not searched.
         /// </summary>
         private bool _deeper;
 
