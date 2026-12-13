@@ -181,6 +181,7 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         IReadOnlyList<string> decorationFiles)
     {
         var list = new DiagnosticList();
+        var reported = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in unresolved)
         {
             // A component that the decoration gave a license expression is resolved, and one that it removed is not reported
@@ -194,7 +195,14 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
             var incoming = model.Relationships.Where(r => r.To == item.ComponentKey).ToList();
             var ships = incoming.Count == 0 ||
                         incoming.Any(r => r.Kind != RelationshipKind.DependsOn || r.Scope is null or DependencyScope.Runtime);
-            list.Add(ships ? "SBM3004" : "SBM3045", item.PackageId);
+            var code = ships ? "SBM3004" : "SBM3045";
+
+            // One finding per code and package id: the same package that the graph reaches twice (the versions of
+            // several target frameworks, or an entry that a second detector repeats) is one finding, not two
+            if (reported.Add(code + "|" + item.PackageId))
+            {
+                list.Add(code, item.PackageId);
+            }
         }
 
         var hint = decorationFiles.Count == 0

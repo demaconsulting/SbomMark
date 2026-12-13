@@ -55,6 +55,14 @@ license expression, one with a concluded license expression, and one that the de
 while the one that is still unresolved is the warning SBM3004. This scenario is tested by the test of the same name
 (decision D51).
 
+**LicenseResolver_ReportUnresolved_SamePackageTwice_IsReportedOnce**: Two components of one package id and one
+component that is recorded twice are one finding of the warning SBM3004, so the message counts two occurrences for two
+distinct packages. This scenario is tested by the test of the same name (decision D53).
+
+**GenerationSubsystem_FileLicense_RecordedInBothFormats**: A file-type NuGet license of a build-only package is the
+`LicenseRef` of SPDX and, in CycloneDX, a license object of the same name with the license text attached. This scenario
+is tested by the test of the same name in `Generation/GenerationSubsystemTests.cs` (decision D53).
+
 **DecorationGeneration_Generate_SubjectLicenseFromDecoration_ResolvesSbm3004**: A package without a license gives one
 SBM3004 for the subject and the warning SBM3010; a decoration override that states the license gives neither, and one
 that states only the concluded license resolves SBM3004 and leaves SBM3010. This scenario is tested by the test of the
