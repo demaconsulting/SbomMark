@@ -329,15 +329,22 @@ public sealed class SbomDiagnostic
     ///         be resolved; nothing of it ships. The same finding for a component that ships is <c>SBM3004</c>.
     ///         </description></item>
     ///         <item><description><c>SBM3046</c> (warning): a reviewed license conclusion
-    ///         (<see cref="SbomGenerationOptions.LicenseConclusions"/>) names a version that the dependency graph does not
-    ///         resolve. The conclusion is stale (the package changed since the review) and was not applied.
+    ///         (<see cref="SbomGenerationOptions.LicenseConclusions"/>) names a version, or a version range, that the
+    ///         dependency graph does not resolve. The conclusion is stale (the package changed since the review) and was not
+    ///         applied.
     ///         </description></item>
     ///         <item><description><c>SBM3047</c> (warning): a reviewed license conclusion names a package that is not in the
     ///         dependency graph, so the conclusion is unused.</description></item>
     ///         <item><description><c>SBM3048</c> (error, thrown): a reviewed license conclusion has no package id, no
-    ///         license, a license that is not an SPDX expression or is a <c>LicenseRef-</c>, no reason, or repeats another
-    ///         conclusion of the same package id and version; the message names it. Nothing is generated.
+    ///         license, a license that is not an SPDX expression or is a <c>LicenseRef-</c>, a declared license that is not
+    ///         an SPDX expression, a version that is neither a version nor a version range, no reason, repeats another
+    ///         conclusion of the same package id and version, or has a version range that overlaps another one of the
+    ///         package; the message names it. Nothing is generated.
     ///         </description></item>
+    ///         <item><description><c>SBM3049</c> (warning): a reviewed license conclusion names a declared license
+    ///         (<see cref="SbomLicenseConclusion.Declared"/>) that the package no longer declares, so the review is stale
+    ///         ("declared license changed since review: was X, now Y") and the conclusion was not applied to that
+    ///         component.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):

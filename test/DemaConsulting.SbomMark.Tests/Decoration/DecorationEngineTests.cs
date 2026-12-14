@@ -261,6 +261,7 @@ public class DecorationEngineTests
         component.ConcludedLicense = LicenseValue.Parse("MIT");
         component.ConcludedProvenance = LicenseProvenance.Reviewed;
         component.Properties["sbommark:licenseReason"] = "Reviewed the license file.";
+        component.Properties["sbommark:licenseReviewedDeclared"] = "Apache-2.0";
 
         // Act
         var warnings = Apply(model, """
@@ -273,6 +274,7 @@ public class DecorationEngineTests
         Assert.Empty(warnings);
         Assert.Equal(("Apache-2.0", LicenseProvenance.Decoration), (component.ConcludedLicense.ToString(), component.ConcludedProvenance.Value));
         Assert.False(component.Properties.ContainsKey("sbommark:licenseReason"));
+        Assert.False(component.Properties.ContainsKey("sbommark:licenseReviewedDeclared"));
     }
 
     /// <summary>

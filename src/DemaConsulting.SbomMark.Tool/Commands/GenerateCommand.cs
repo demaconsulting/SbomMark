@@ -55,7 +55,7 @@ internal static class GenerateCommand
     /// <summary>
     ///     The keys of a <c>--conclude-license</c> value.
     /// </summary>
-    private static readonly string[] ConclusionKeys = ["id", "version", "license", "reason"];
+    private static readonly string[] ConclusionKeys = ["id", "version", "declared", "license", "reason"];
 
     /// <summary>
     ///     Runs the command.
@@ -418,12 +418,13 @@ internal static class GenerateCommand
 
     /// <summary>
     ///     Parses the value of <c>--conclude-license</c>:
-    ///     <c>id=&lt;id&gt;[&amp;version=&lt;version&gt;]&amp;license=&lt;expression&gt;&amp;reason=&lt;text&gt;</c>, in which every
-    ///     value is percent-encoded, so that free text may hold <c>;</c>, <c>&amp;</c>, <c>=</c> and <c>%</c> (decision D54).
+    ///     <c>id=&lt;id&gt;[&amp;version=&lt;version or range&gt;][&amp;declared=&lt;expression&gt;]&amp;license=&lt;expression&gt;&amp;reason=&lt;text&gt;</c>,
+    ///     in which every value is percent-encoded, so that free text may hold <c>;</c>, <c>&amp;</c>, <c>=</c> and
+    ///     <c>%</c> (decisions D54 and D55).
     /// </summary>
     /// <param name="spec">The option value.</param>
     /// <returns>The conclusion; the generator checks the values (SBM3048).</returns>
-    /// <exception cref="ArgumentException">Thrown when a part is empty (a leading, trailing or doubled <c>&amp;</c>), is not <c>id=</c>, <c>version=</c>, <c>license=</c> or <c>reason=</c>, or is repeated.</exception>
+    /// <exception cref="ArgumentException">Thrown when a part is empty (a leading, trailing or doubled <c>&amp;</c>), is not <c>id=</c>, <c>version=</c>, <c>declared=</c>, <c>license=</c> or <c>reason=</c>, or is repeated.</exception>
     private static SbomLicenseConclusion ParseConclusion(string spec)
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -441,7 +442,7 @@ internal static class GenerateCommand
                 !values.TryAdd(key, Uri.UnescapeDataString(part[(split + 1)..])))
             {
                 throw new ArgumentException(
-                    $"--conclude-license part '{part}' must be id=, version=, license= or reason=, each at most once, with a percent-encoded value");
+                    $"--conclude-license part '{part}' must be id=, version=, declared=, license= or reason=, each at most once, with a percent-encoded value");
             }
         }
 
@@ -449,6 +450,7 @@ internal static class GenerateCommand
         {
             PackageId = values.GetValueOrDefault("id", string.Empty),
             Version = values.GetValueOrDefault("version"),
+            Declared = values.GetValueOrDefault("declared"),
             License = values.GetValueOrDefault("license", string.Empty),
             Reason = values.GetValueOrDefault("reason", string.Empty),
         };

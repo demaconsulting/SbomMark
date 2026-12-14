@@ -238,6 +238,8 @@ DemaConsulting.SbomMark.SbomGenerationOptions.ConformanceIncludeExcluded.init ->
 DemaConsulting.SbomMark.SbomGenerationOptions.LicenseConclusions.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomLicenseConclusion!>!
 DemaConsulting.SbomMark.SbomGenerationOptions.LicenseConclusions.init -> void
 DemaConsulting.SbomMark.SbomLicenseConclusion
+DemaConsulting.SbomMark.SbomLicenseConclusion.Declared.get -> string?
+DemaConsulting.SbomMark.SbomLicenseConclusion.Declared.init -> void
 DemaConsulting.SbomMark.SbomLicenseConclusion.License.get -> string!
 DemaConsulting.SbomMark.SbomLicenseConclusion.License.init -> void
 DemaConsulting.SbomMark.SbomLicenseConclusion.PackageId.get -> string!

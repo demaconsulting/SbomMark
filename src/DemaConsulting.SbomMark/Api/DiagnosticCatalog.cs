@@ -182,9 +182,10 @@ internal static class DiagnosticCatalog
             ["SBM3043"] = (SbomSeverity.Info, "A single-file bundle holds its dependency manifest inside the executable, which is not read; name the project.assets.json of the project to list its dependencies"),
             ["SBM3044"] = (SbomSeverity.Error, "An entry of the published projects has no id, or names a version that is not a package version"),
             ["SBM3045"] = (SbomSeverity.Info, "Licenses of build-only or development components could not be resolved"),
-            ["SBM3046"] = (SbomSeverity.Warning, "A reviewed license conclusion names a version that the dependency graph does not resolve, and was not applied"),
+            ["SBM3046"] = (SbomSeverity.Warning, "A reviewed license conclusion names a version or version range that the dependency graph does not resolve, and was not applied"),
             ["SBM3047"] = (SbomSeverity.Warning, "A reviewed license conclusion names a package that is not in the dependency graph"),
             ["SBM3048"] = (SbomSeverity.Error, "A reviewed license conclusion is not valid"),
+            ["SBM3049"] = (SbomSeverity.Warning, "A reviewed license conclusion was not applied"),
 
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
