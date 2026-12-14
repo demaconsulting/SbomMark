@@ -921,7 +921,8 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
   `Scope` the scope of a dependency role (see
   *Vendored Code, Toolchains and Variables*)
 - `SbomMarkConclude` items (default: none): the reviewed license conclusion of one package (see
-  *Reviewed License Conclusions*); `Include` is the package id, the metadata are `Version`, `License` and `Reason`
+  *Reviewed License Conclusions*); `Include` is the package id, the metadata are `Version` (a version or a NuGet version
+  range; a bare version means exactly that version), `Declared`, `License` and `Reason`
 
 Each failed conformance rule is one build warning with its `SBM7xxx` code, naming the number of affected components; the
 build still succeeds, unless the project promotes a code with `WarningsAsErrors` or `-warnaserror`; the property
@@ -970,28 +971,80 @@ file), state the result with an `SbomMarkConclude` item and the reason:
 
 ```xml
 <ItemGroup>
-  <SbomMarkConclude Include="Example.Library" Version="2.1.0" License="MIT"
-                    Reason="Reviewed the license file of the package; it is the MIT license." />
+  <SbomMarkConclude Include="YamlDotNet" Version="[18.0.0, 19.0.0)" Declared="MIT"
+                    License="MIT" Reason="nuspec MIT expression and LICENSE file (MIT text) reviewed 2026-12-13" />
 </ItemGroup>
 ```
 
+This is the recommended pattern: the review covers a major-version range, and the `Declared` guard makes it end by
+itself if the package changes the license it declares. The attributes are:
+
 - `Include`: the package id; letter case is ignored.
-- `Version` (optional): without it the item covers every resolved version of the package (several target frameworks
-  can resolve more than one); with it, only that version, compared as a NuGet version (`16.3.0` equals `16.3.0.0`).
+- `Version` (optional): which versions were reviewed. Without it the item covers every resolved version of the package
+  (several target frameworks can resolve more than one). With it, the item covers the versions that it names, in NuGet
+  version-range notation (see *Version Ranges* below). **A bare version means exactly that version.**
+- `Declared` (optional): the SPDX expression that the package declared when you reviewed it (see *The Declared
+  Guard* below). Without it, the item does not look at what the package declares.
 - `License` (required): an SPDX license expression such as `MIT` or `Apache-2.0 OR MIT`. A `LicenseRef-` is refused,
-  because it needs license text: use a decoration for that.
+  because it needs license text: use a decoration for that. It is independent of `Declared`: a review may conclude
+  `Apache-2.0 AND BSD-3-Clause` for a package that declares `Apache-2.0`.
 - `Reason` (required, not empty): what you reviewed. Line breaks, other control characters and runs of white space
   become one space; a reason of nothing but those is missing (`SBM3048`).
 
-The component then has the concluded license with the provenance `review` (`sbommark:licenseProvenance`) and the reason
-(`sbommark:licenseReason`). In CycloneDX the license is `acknowledgement: concluded`; in SPDX it is `licenseConcluded`,
-and the reason is the sentence "Concluded license reviewed by the SBOM creator: ..." in `licenseComments`, which is
-where SPDX 2.3 (7.13) says that an explanation SHOULD be given when the concluded license differs from the declared
-one. The conclusion is applied even when it differs from the declared license: a review may find that the declared
-license is wrong, and the reason says why. The item applies to the NuGet components of the SBOM except the package
-itself, in a package, a folder or an installer, and the same item is available to the tool as
-`--conclude-license "id=Example.Library&version=2.1.0&license=MIT&reason=Reviewed%20the%20license%20file"` and to the
-library as `SbomGenerationOptions.LicenseConclusions` (a list of `SbomLicenseConclusion`).
+The component then has the concluded license with the provenance `review` (`sbommark:licenseProvenance`), the reason
+(`sbommark:licenseReason`) and, when the item has `Declared`, the declared license that was reviewed
+(`sbommark:licenseReviewedDeclared`), so that an auditor sees what the review was based on. In CycloneDX the license is
+`acknowledgement: concluded` and the properties are component properties; in SPDX it is `licenseConcluded`, the reason
+is the sentence "Concluded license reviewed by the SBOM creator: ..." in `licenseComments`, which is where SPDX 2.3
+(7.13) says that an explanation SHOULD be given when the concluded license differs from the declared one, and the
+properties are lines of the package `comment`. The conclusion is applied even when it differs from the declared license:
+a review may find that the declared license is wrong, and the reason says why. The item applies to the NuGet components
+of the SBOM except the package itself, in a package, a folder or an installer, and the same item is available to the
+tool as
+`--conclude-license "id=Example.Library&version=%5B2.0.0%2C%203.0.0%29&declared=MIT&license=MIT&reason=Reviewed%20the%20license%20file"`
+(every value percent-encoded) and to the library as `SbomGenerationOptions.LicenseConclusions` (a list of
+`SbomLicenseConclusion`).
+
+### Version Ranges
+
+A license usually changes with a major version, so a review of a major-version range stays valid across the routine
+updates that a dependency bot makes, and ends when the next major version arrives and has to be reviewed again.
+`Version` accepts NuGet's version-range notation:
+
+| `Version` | Versions covered |
+| --- | --- |
+| `[1.0.0, 2.0.0)` | 1.0.0 up to, but not including, 2.0.0 |
+| `[1.0,)` | 1.0 and every later version |
+| `(,2.0]` | every version up to and including 2.0 |
+| `[1.2.3]` | exactly 1.2.3 |
+| `1.2.3` | exactly 1.2.3 (a bare version) |
+
+> **A bare version means exactly that version.** This deliberately differs from NuGet, where `1.2.3` in a version
+> range means "1.2.3 or higher". A review of one version must not silently extend to every later one; write
+> `[1.2.3,)` for "or higher".
+
+Versions are compared as NuGet compares them: `1.0` equals `1.0.0`, build metadata is ignored, and a pre-release sorts
+before its release, so `2.0.0-beta` is inside `[1.0.0, 2.0.0)`. To leave the pre-releases of the next major version out,
+end the range with its lowest pre-release: `[1.0.0, 2.0.0-0)`. The syntax is checked strictly, and a mistake is
+`SBM3048` and not a guess: a floating `*`, a range without a bound (`(,)`), an inclusive bracket next to a missing bound
+(`[,2.0]`), a lower bound above the upper bound, a range that holds no version, text after the closing bracket, and
+more than two bounds are errors. Two ranges of one package must not share a version, because the winner would depend on
+the order of the items; an exact version inside a range is allowed and wins, and a range wins over an item without
+`Version`.
+
+### The Declared Guard
+
+Licenses do change in minor versions too (the license changes of Elasticsearch 7.11 and Terraform 1.6 are well-known
+examples), and a range that covers them would conclude a license that nobody reviewed. `Declared` closes that gap: the
+item is applied to a component only when the license that the package declares in its metadata, before any
+decoration, is the same SPDX expression as `Declared`. The comparison ignores white space, the letter case of license
+identifiers and operators, and redundant parentheses (`(MIT)` equals `mit`); it does not ignore the order of the
+operands (`MIT OR Apache-2.0` differs from `Apache-2.0 OR MIT`), because when in doubt two licenses are different. If
+the declared license differs, or the package declares no license expression, the item is **not** applied to that
+component and `SBM3049` says what changed ("declared license changed since review: was X, now Y"); the package then
+has to be reviewed again. The other components of a range, whose declared license is still the reviewed one, are
+concluded. `Declared` may name a `LicenseRef-` that a package with a license file declares (the identifier holds the
+hash of the license text, so a changed text is a change).
 
 The conclusion of a component comes from the first source of this list that has one:
 
@@ -1011,15 +1064,32 @@ notices or for embedded third-party code; keep a dual license (`A OR B`) as it i
 
 The checks are strict, because a stale review misleads:
 
-- `SBM3046` (warning): the item names a version that the dependency graph does not resolve (the message lists the
-  resolved ones). The item is not applied, and the package has to be reviewed again at its new version.
-- `SBM3047` (warning): the package is not in the dependency graph, for example after it was removed. Under
-  `TreatWarningsAsErrors` both warnings fail the pack like the other generation warnings; `NoWarn` and
-  `WarningsNotAsErrors` work for single codes. A `Directory.Build.props` that lists reviews for several projects gives
-  `SBM3047` in each project that does not use a package, so list the items in the project that uses it.
+- `SBM3046` (warning): the item names a version or a version range that the dependency graph does not resolve (the
+  message lists the resolved ones, and says "outside the reviewed version range" for a range). The item is not applied,
+  and the package has to be reviewed again at its new version.
+- `SBM3047` (warning): the package is not in the dependency graph, for example after it was removed. A
+  `Directory.Build.props` that lists reviews for several projects gives `SBM3047` in each project that does not use a
+  package, so list the items in the project that uses it.
 - `SBM3048` (error): the item has no package id, no `License` or no `Reason`, the license is not an SPDX expression or
-  is a `LicenseRef-`, the version is not a package version, or the same package id and version is listed twice. The pack
-  fails before anything is generated.
+  is a `LicenseRef-`, `Declared` is not an SPDX expression, `Version` is neither a package version nor a valid version
+  range, the same package id and version (range) is listed twice, or two version ranges of one package overlap. The
+  pack fails before anything is generated.
+- `SBM3049` (warning): the package no longer declares the license in `Declared`, so the item was not applied to that
+  component (see *The Declared Guard*).
+
+Under `TreatWarningsAsErrors` the warnings `SBM3046`, `SBM3047` and `SBM3049` fail the pack like the other generation
+warnings (see *From Microsoft.Sbom.Targets*); `NoWarn` and `WarningsNotAsErrors` work for single codes. In a repository
+where Dependabot or another bot bumps packages, a stale review should be a visible warning in the pull request, not a
+failed bump, so we recommend keeping the two codes that a bump can cause as warnings:
+
+```xml
+<PropertyGroup>
+  <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>
+</PropertyGroup>
+```
+
+This is a recommendation, not a default: without it the build stays strict, and a repository that wants every review to
+be current at every build keeps that. A reviewer must then read the warnings of the pull request.
 
 Because a reviewed conclusion resolves the license, it also resolves `SBM3004` for a package with a license URL or no
 license information. The items are part of the settings of the generation, so changing one regenerates the SBOMs. Do not
@@ -1480,7 +1550,7 @@ warning `SBM4008`.
 
 `TreatWarningsAsErrors` set to `true` makes the generation and packaging warnings of SbomMark errors, as it does for
 compiler warnings: the problems with the SBOM itself, such as an unresolved license (`SBM3004`), a stale or unused
-reviewed license conclusion (`SBM3046`, `SBM3047`), a stale restore or a
+reviewed license conclusion (`SBM3046`, `SBM3047`, `SBM3049`), a stale restore or a
 property that has no effect (`SBM5011`). It does **not** promote the conformance findings (`SBM7xxx`), so a repository
 that sets `TreatWarningsAsErrors` for its compiler, as the fleet repositories do, keeps packing with the default
 profile. A conformance finding is gated by the profile that you choose (`SbomMarkConformance`) and, in the pipeline, by
@@ -1937,10 +2007,11 @@ evaluated on a generated SBOM.
 
 ## Reviewed Conclusions in the Library
 
-`SbomGenerationOptions.LicenseConclusions` takes `SbomLicenseConclusion` objects (`PackageId`, optional `Version`,
-`License` and `Reason`), the equivalent of the `SbomMarkConclude` item (see *Reviewed License Conclusions*, which also
-gives the precedence and the diagnostics). An invalid entry makes `SbomGenerator.Generate` throw an `SbomException` with
-`SBM3048` before anything is generated; `SBM3046` and `SBM3047` are returned as warnings.
+`SbomGenerationOptions.LicenseConclusions` takes `SbomLicenseConclusion` objects (`PackageId`, optional `Version` and
+`Declared`, `License` and `Reason`), the equivalent of the `SbomMarkConclude` item (see *Reviewed License Conclusions*,
+which also gives the version-range syntax, the declared-license guard, the precedence and the diagnostics). An invalid
+entry makes `SbomGenerator.Generate` throw an `SbomException` with `SBM3048` before anything is generated; `SBM3046`,
+`SBM3047` and `SBM3049` are returned as warnings.
 
 ```csharp
 var result = SbomGenerator.Generate(new SbomGenerationOptions
@@ -2011,8 +2082,9 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
   or names a version that is not a package version, for example `My.Lib=latest`.
 - **SBM3045** (information): the license of a build-only or development component could not be resolved. Nothing of such
   a component ships, so it is not the warning `SBM3004`, which stays for components that ship.
-- **SBM3046 to SBM3048** (reviewed license conclusions): the warnings that a conclusion names a version that the graph
-  does not resolve (`SBM3046`, not applied) or a package that is not in it (`SBM3047`), and the error, thrown by
+- **SBM3046 to SBM3049** (reviewed license conclusions): the warnings that a conclusion names a version or version range
+  that the graph does not resolve (`SBM3046`, not applied), a package that is not in it (`SBM3047`) or a declared
+  license that the package no longer declares (`SBM3049`, not applied to that component), and the error, thrown by
   `SbomGenerator.Generate` before anything is generated, that a conclusion is not valid (`SBM3048`).
 - **SBM9001** (error): an internal error.
 

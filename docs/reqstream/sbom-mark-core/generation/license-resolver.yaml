@@ -50,8 +50,9 @@ sections:
               - id: SbomMarkCore-LicenseResolver-ReviewedConclusions
                 title: >-
                   The LicenseResolver class shall apply a reviewed license conclusion to every NuGet component of the
-                  package id (letter case ignored, the subject excepted) and, when a version is named, of that version
-                  (compared as NuGet versions), setting the concluded license, the provenance review and the reason
+                  package id (letter case ignored, the subject excepted) and, when a version or version range is named,
+                  of that version or inside that range (compared as NuGet versions), setting the concluded license, the
+                  provenance review and the reason
                   on one line (every run of white space, line break and other control character becomes one space), also
                   when the license differs from the declared one and over a URL table conclusion or a
                   declared copy, with a conclusion that names a version applied after one that does not.
@@ -74,14 +75,14 @@ sections:
               - id: SbomMarkCore-LicenseResolver-ConclusionDiagnostics
                 title: >-
                   The LicenseResolver class shall leave a component unchanged and warn SBM3046 when the conclusion names
-                  a version that no component of the package has, warn SBM3047 when no NuGet component has the package
-                  id, and throw one SBM3048 error per conclusion without a package id, with a version that is not a
-                  NuGet version, without a license or a reason (blank once the white space and control characters are
-                  removed), with a license that is not an SPDX expression or names a
-                  LicenseRef-, or that repeats the package id and version of another.
+                  a version or version range that no component of the package has, warn SBM3047 when no NuGet component
+                  has the package id, and throw one SBM3048 error per conclusion without a package id, with a version
+                  that is neither a NuGet version nor a NuGet version range, without a license or a reason (blank once
+                  the white space and control characters are removed), with a license that is not an SPDX expression or
+                  names a LicenseRef-, or that repeats the package id and version of another.
                 justification: |
                   A review that no longer applies or never applied must be visible, and an invalid one must not
-                  silently conclude nothing (decision D54).
+                  silently conclude nothing (decisions D54 and D55).
                 tests:
                   - LicenseResolver_ApplyConclusions_VersionMismatch_NotAppliedWarnsSbm3046
                   - LicenseResolver_ApplyConclusions_UnusedPackage_WarnsSbm3047
@@ -89,3 +90,61 @@ sections:
                   - LicenseResolver_ValidateConclusions_Invalid_ThrowsSbm3048
                   - LicenseResolver_ValidateConclusions_DuplicateIdAndVersion_ThrowsSbm3048
                   - LicenseResolver_ValidateConclusions_SeveralInvalid_OneErrorEach
+
+              - id: SbomMarkCore-LicenseResolver-VersionRanges
+                title: >-
+                  The LicenseResolver class shall accept for the version of a reviewed conclusion a bare version, which
+                  means exactly that version, or a NuGet version range (`[1.0.0, 2.0.0)`, `[1.0,)`, `(,2.0]`,
+                  `[1.2.3]`), compare versions as NuGet versions (1.0 equals 1.0.0, build metadata ignored, a
+                  pre-release before its release), apply the conclusion to the components inside the range only, apply a
+                  conclusion with an exact version after one with a range and that after one without a version, warn
+                  SBM3046 that the version is outside the reviewed version range when no component is inside it, and
+                  throw SBM3048 for a version that is not valid syntax, for a range that repeats another of the package
+                  or overlaps it.
+                justification: |
+                  A license usually changes with a major version, so a review of a major-version range stays valid
+                  across routine updates; a bare version stays exact so that a review never silently extends to later
+                  versions, and an ambiguous or invalid range must fail instead of being guessed (decision D55).
+                tests:
+                  - ReviewedVersionRange_TryParse_ValidRange_ContainsExactlyTheNamedVersions
+                  - ReviewedVersionRange_TryParse_BareVersion_IsExactlyThatVersion
+                  - ReviewedVersionRange_Contains_ShortAndLongSpellings_AreTheSameVersion
+                  - ReviewedVersionRange_Contains_PreReleases_AreOrderedAsNuGetOrdersThem
+                  - ReviewedVersionRange_Contains_NotAVersion_IsNeverInside
+                  - ReviewedVersionRange_TryParse_InvalidSyntax_ReturnsFalseWithReason
+                  - ReviewedVersionRange_TryParse_Null_ReturnsFalse
+                  - ReviewedVersionRange_ToString_Spellings_HaveOneCanonicalText
+                  - ReviewedVersionRange_IsExact_OnlyForOneVersion
+                  - ReviewedVersionRange_Overlaps_Ranges_ReportsSharedVersions
+                  - LicenseResolver_ApplyConclusions_VersionRange_AppliesToVersionsInsideOnly
+                  - LicenseResolver_ApplyConclusions_VersionRange_OutsideRange_WarnsSbm3046WithRangeMessage
+                  - LicenseResolver_ApplyConclusions_BareVersion_IsExactAndNotMinimum
+                  - LicenseResolver_ApplyConclusions_VersionRange_NuGetNormalizationAndPreReleaseOrder
+                  - LicenseResolver_ApplyConclusions_ExactOverRangeOverVersionless_MostSpecificWins
+                  - LicenseResolver_ValidateConclusions_InvalidVersionRangeOrDeclared_ThrowsSbm3048
+                  - LicenseResolver_ValidateConclusions_SameRangeTwice_ThrowsSbm3048
+                  - LicenseResolver_ValidateConclusions_OverlappingRanges_ThrowsSbm3048
+                  - LicenseResolver_ValidateConclusions_RangesAndDeclared_Accepted
+
+              - id: SbomMarkCore-LicenseResolver-DeclaredGuard
+                title: >-
+                  The LicenseResolver class shall, for a reviewed conclusion with a declared license, apply it to a
+                  component only when the declared license of the package is the same SPDX expression (white space,
+                  the letter case of identifiers and operators and redundant parentheses ignored; a different operand
+                  order, an exception or an or-later form is different), record the reviewed declared license with the
+                  reason, independent of the concluded license, and otherwise leave the component unchanged and warn
+                  SBM3049 with the license that was reviewed and the one that the package declares now, also for a
+                  package that declares no license expression; an invalid declared license shall be an SBM3048 error.
+                justification: |
+                  Licenses change in minor versions too, so a review that covers a range of versions must end when the
+                  package declares another license than the one that was reviewed; when in doubt the licenses are
+                  different, because a skipped review is a visible warning and a wrongly applied one is not (decision
+                  D55).
+                tests:
+                  - LicenseResolver_ApplyConclusions_DeclaredEquivalent_AppliesAndRecordsCanonicalDeclared
+                  - LicenseResolver_ApplyConclusions_DeclaredDiffers_WarnsSbm3049AndDoesNotApply
+                  - LicenseResolver_ApplyConclusions_NoDeclaredExpression_WarnsSbm3049
+                  - LicenseResolver_ApplyConclusions_DeclaredIndependentOfLicense_AppliesBoth
+                  - LicenseResolver_ApplyConclusions_RangeWithDeclared_SkipsOnlyTheRelicensedVersion
+                  - LicenseResolver_ApplyConclusions_WithoutDeclared_NoGuardAndNoReviewedDeclaredProperty
+                  - LicenseResolver_ApplyConclusions_ReviewedDeclared_ChangesRevisionDigest

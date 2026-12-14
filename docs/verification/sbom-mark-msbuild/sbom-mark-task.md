@@ -134,6 +134,14 @@ version, a compound license and a reason with `;`, `&`, `=`, `%` and a line brea
 left out when it is not set, and whose reason decodes to the original. This scenario is tested by the test of the same
 name (decision D54).
 
+**SbomMarkWriteSettings_BuildArguments_ConcludeItemWithRangeAndDeclared_PassedAsEncodedParts**: Three items (a version
+range with the declared license `MIT`, a bare version with the declared license `Apache-2.0 OR MIT`, and an item whose
+declared license is white space) become
+`id=YamlDotNet&version=%5B18.0.0%2C%2019.0.0%29&declared=MIT&license=MIT&reason=...`, the same with
+`version=1.0.0&declared=Apache-2.0%20OR%20MIT`, and an argument without a `declared` part; the range decodes to
+`[18.0.0, 19.0.0)`, and changing the declared license changes the content of the settings file. This scenario is tested
+by the test of the same name (decision D55).
+
 **SbomMarkWriteSettings_BuildArguments_ConcludeItemWithoutMetadata_PassedOnAndNoItemsNoArgument**: An item without a
 license and a reason is passed on as `id=Example.Library&license=&reason=`, so that the library reports SBM3048; no
 items and a null item list give no argument. This scenario is tested by the test of the same name.

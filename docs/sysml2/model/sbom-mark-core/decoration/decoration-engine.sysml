@@ -8,7 +8,7 @@ package SbomMarkCore_DecorationEngine {
     private import SbomMarkCore_DecorationFileReader::*;
 
     part def DecorationEngine {
-        doc /* Applies a validated decoration to the neutral model: adds components and moves their files, applies overrides (suppliers, licenses with the provenance decoration, which replace a reviewed conclusion and its reason, completeness, scope reclassification), and adds relationships; idempotent and atomic. Applies several decorations in order and sets or removes the declared linkage. Includes the glob matcher. */
+        doc /* Applies a validated decoration to the neutral model: adds components and moves their files, applies overrides (suppliers, licenses with the provenance decoration, which replace a reviewed conclusion, its reason and its reviewed declared license, completeness, scope reclassification), and adds relationships; idempotent and atomic. Applies several decorations in order and sets or removes the declared linkage. Includes the glob matcher. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Decoration/DecorationEngine.cs", "src/DemaConsulting.SbomMark/Decoration/DecorationGlob.cs");

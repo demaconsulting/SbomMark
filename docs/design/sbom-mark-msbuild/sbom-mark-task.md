@@ -19,8 +19,8 @@ property, so that an empty property needs no special case:
   and packages.config; decision D54), `PublishedProjects`, `Detectors`, `EmbedNotices` and `NoticesDepth`;
 - the decoration settings `DecorationFile` and `VariableFile` (lists separated by semicolons of full paths),
   `DecorationVariables` and `DecorationVariableItems`, and the items `InputSboms` (the `SbomMarkInputSbom` items with
-  their `Role` and `Scope` metadata) and `Conclusions` (the `SbomMarkConclude` items with their `Version`, `License` and
-  `Reason` metadata, decision D54);
+  their `Role` and `Scope` metadata) and `Conclusions` (the `SbomMarkConclude` items with their `Version`, `Declared`,
+  `License` and `Reason` metadata, decisions D54 and D55);
 - the report settings `ReportDepth`, `ReportGrouping`, `ReportDependencies`, `ReportThirdPartyOnly` and
   `ReportIncludeBuildDependencies`;
 - the cross-check values `ExpectedName` and `ExpectedVersion`, the dead properties `DeadPackageName`,
@@ -57,18 +57,19 @@ one `--detector` option per non-blank name, in order, and none when it is empty,
 the pack with SBM3024 (decision D31). `DecorationFile` becomes one `--decoration` option per file and `VariableFile` one
 `--variable-file` option per file, in order, then the `--variable` options; each `InputSboms` item becomes
 `--input-sbom` with its full path and the `;role=` and `;scope=` parts that its metadata sets (decisions D37 and D38);
-each `Conclusions` item becomes `--conclude-license` with the value `id=<id>[&version=<v>]&license=<l>&reason=<r>`, in
-which the item name and the `Version`, `License` and `Reason` metadata are each percent-encoded with
-`Uri.EscapeDataString` (the version is left out when it is empty), so that a reason with `;`, `&`, `=`, `%` or a line
-break reaches the tool unchanged and the value has no blank or line break to split the settings file; an item without a
-license or a reason is passed on with an empty value, so that the library reports the one SBM3048 (decision D54). The
-settings file is the input of the incremental build, so a changed item generates the SBOMs again, and the targets pass
-`Conclusions="@(SbomMarkConclude)"` in the pack, installer and packages.config calls alike, in the outer build of a
-multi-targeted project as well.
-The `Selection` items become `# selection:` comment lines in ordinal order (PR 14d, decision D44), so that a change of
-what is described changes the file; `SubjectName` and `SubjectVersion` give the output `SidecarBaseName`, the trimmed
-name and version joined by a dot with every character that a file name cannot hold replaced by an underscore, as
-`generate` names the files of a folder subject.
+each `Conclusions` item becomes `--conclude-license` with the value
+`id=<id>[&version=<v>][&declared=<d>]&license=<l>&reason=<r>`, in which the item name and the `Version`, `Declared`,
+`License` and `Reason` metadata are each percent-encoded with `Uri.EscapeDataString` (the version and the declared
+license are left out when they are empty; a version range keeps its brackets, comma and space through the encoding, and
+the task does not parse it), so that a reason with `;`, `&`, `=`, `%` or a line break reaches the tool unchanged and the
+value has no blank or line break to split the settings file; an item without a license or a reason is passed on with an
+empty value, so that the library reports the one SBM3048 (decisions D54 and D55). The settings file is the input of the
+incremental build, so a changed item generates the SBOMs again, and the targets pass `Conclusions="@(SbomMarkConclude)"`
+in the pack, installer and packages.config calls alike, in the outer build of a multi-targeted project as well. The
+`Selection` items become `# selection:` comment lines in ordinal order (PR 14d, decision D44), so that a change of what
+is described changes the file; `SubjectName` and `SubjectVersion` give the output `SidecarBaseName`, the trimmed name
+and version joined by a dot with every character that a file name cannot hold replaced by an underscore, as `generate`
+names the files of a folder subject.
 
 **SbomMarkTask.Execute**: finds the `dotnet` host (the `DotNetHostPath` override, `DOTNET_HOST_PATH`, `DOTNET_ROOT`,
 then `PATH`); none is the error SBM5004. Otherwise it runs

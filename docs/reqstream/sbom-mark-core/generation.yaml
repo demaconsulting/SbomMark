@@ -400,17 +400,20 @@ sections:
           - id: SbomMarkCore-Generation-ReviewedConclusions
             title: >-
               The Generation subsystem shall apply a reviewed license conclusion to the NuGet components of the model
-              whose package id (letter case ignored) and, when named, version match, except the subject, with the
-              provenance review and the reason, also when the license differs from the declared one and over the
-              conclusion of the license URL table or a declared copy, and shall report a stale conclusion as SBM3046, an
-              unused one as SBM3047 and an invalid one as SBM3048.
+              whose package id (letter case ignored) and, when named, version, version range and declared license match,
+              except the subject, with the provenance review, the reason and the reviewed declared license, also when
+              the license differs from the declared one and over the conclusion of the license URL table or a declared
+              copy, and shall report a stale conclusion as SBM3046, an unused one as SBM3047, one whose declared license
+              changed as SBM3049 and an invalid one as SBM3048.
             justification: |
               The step runs on the finished model, so it covers packages, folders, installers and merged SBOMs alike,
-              and the diagnostics make a review that no longer applies visible (decision D54, see the Design Decisions
-              document).
+              and the diagnostics make a review that no longer applies visible (decisions D54 and D55, see the Design
+              Decisions document).
             children:
               - SbomMarkCore-LicenseResolver-ReviewedConclusions
               - SbomMarkCore-LicenseResolver-ConclusionDiagnostics
+              - SbomMarkCore-LicenseResolver-VersionRanges
+              - SbomMarkCore-LicenseResolver-DeclaredGuard
 
           - id: SbomMarkCore-Generation-EmbeddedSboms
             title: >-

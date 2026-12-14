@@ -410,12 +410,18 @@ The generation codes (3xxx):
   (`id=version`) [D47].
 - **SBM3045** (info): the license of a build-only or development component could not be resolved (unknown URL, or no
   license information). The same finding for a component that ships is SBM3004 [D50].
-- **SBM3046** (warning): a reviewed license conclusion (`SbomGenerationOptions.LicenseConclusions`) names a version that
-  the dependency graph does not resolve; it is stale and was not applied. The message names the resolved versions [D54].
+- **SBM3046** (warning): a reviewed license conclusion (`SbomGenerationOptions.LicenseConclusions`) names a version or
+  version range that the dependency graph does not resolve; it is stale and was not applied. The message names the
+  resolved versions and, for a range, says "outside the reviewed version range" [D54, D55].
 - **SBM3047** (warning): a reviewed license conclusion names a package that is not in the dependency graph [D54].
 - **SBM3048** (error, thrown before anything is generated): a reviewed license conclusion has no package id, a version
-  that is not a package version, no license, a license that is not an SPDX expression or names a `LicenseRef-`, no
-  reason, or repeats the package id and version of another; the exception holds one error per conclusion [D54].
+  that is neither a package version nor a valid NuGet version range, no license, a license that is not an SPDX
+  expression or names a `LicenseRef-`, a `Declared` license that is not an SPDX expression, no reason, repeats the
+  package id and version (range) of another, or has a version range that overlaps another of the package; the exception
+  holds one error per conclusion [D54, D55].
+- **SBM3049** (warning): a reviewed license conclusion with a `Declared` license was not applied to a component whose
+  declared license is not that expression (or that declares no license expression); the message says "declared license
+  changed since review: was X, now Y" [D55].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 

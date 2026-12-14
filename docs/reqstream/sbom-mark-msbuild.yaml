@@ -492,18 +492,24 @@ sections:
 
       - id: SbomMarkMsbuild-System-ConcludeItems
         title: >-
-          SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version, an
-          SPDX license and a reason) as reviewed license conclusions in the SBOMs of single-targeted and multi-targeted
+          SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version or
+          NuGet version range, an optional declared license, an SPDX license and a reason) as reviewed license
+          conclusions in the SBOMs of single-targeted and multi-targeted
           projects, outranked by a decoration and outranking SbomMarkConcludeFromDeclared, regenerate the SBOMs when an
-          item changes, warn for a stale or unused item, and fail the pack with SBM3048 for an invalid one.
+          item changes, warn for a stale, unused or no longer matching item (an error under TreatWarningsAsErrors
+          unless WarningsNotAsErrors names the code), and fail the pack with SBM3048 for an invalid one.
         tags: [system]
         justification: |
           The project, and not a side file, is where a team states what it reviewed, and a review that no longer
-          applies must not stay silent (decision D54, see the Design Decisions document).
+          applies must not stay silent; a repository that lets a bot update packages keeps the stale-review codes as
+          warnings with WarningsNotAsErrors (decisions D54 and D55, see the Design Decisions document).
         children:
           - SbomMarkMsbuild-SbomMarkTask-ConcludeItems
         tests:
           - SbomMarkMsbuild_Pack_ConcludeItem_ConcludesLicenseWithReviewProvenance
+          - SbomMarkMsbuild_Pack_ConcludeItemRangeAndDeclared_AppliedAndRecordedInBothFormats
+          - SbomMarkMsbuild_Pack_ConcludeItemDeclaredMismatch_WarnsSbm3049AndDoesNotApply
+          - SbomMarkMsbuild_Pack_StaleReviewsWithWarningsNotAsErrors_StayWarnings
           - SbomMarkMsbuild_Pack_ConcludeItemStaleOrUnused_WarnsAndDoesNotApply
           - SbomMarkMsbuild_Pack_ConcludeItemStaleWithTreatWarningsAsErrors_Fails
           - SbomMarkMsbuild_Pack_ConcludeItemInvalid_FailsWithSbm3048

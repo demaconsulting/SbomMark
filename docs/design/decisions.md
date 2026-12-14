@@ -148,6 +148,9 @@ after final signing.
   skipped ones; and a project states reviewed per-package license conclusions with `SbomMarkConclude` items (provenance
   `review`, a required reason, `SBM3046` to `SBM3048`), which rank below a decoration and above the license table and
   `SbomMarkConcludeFromDeclared`.
+- **D55** (**Accepted (owner)**, 2026-12-13): The `SbomMarkConclude` item of D54 takes a NuGet version range in
+  `Version` (a bare version stays exactly that version, unlike NuGet) and an optional `Declared` license that guards the
+  conclusion (`SBM3049` when the package no longer declares it, `sbommark:licenseReviewedDeclared` records it).
 
 ## Decisions
 
@@ -2080,6 +2083,105 @@ after final signing.
   `TreatWarningsAsErrors`; a `Directory.Build.props` that lists reviews for several projects gives SBM3047 in a
   project that does not use a package (list the items per project, or use `NoWarn`). The items must not be conditioned
   on `TargetFramework`, which the outer build of a multi-targeted project does not see.
+
+### D55. Version ranges and a declared-license guard for reviewed license conclusions
+
+- **Status**: **Accepted (owner)**, 2026-12-13. It extends D54 (decision 2, reviewed license conclusions) and applies
+  D27 and D49.
+- **Context**: A reviewed conclusion of D54 names one exact version, so every routine update by a dependency bot makes
+  the review stale (`SBM3046`) although the license of a package usually changes with a major version, not with a patch
+  or a minor version. A range of versions would keep a review valid across those updates, but a license does change in
+  minor versions too, and a range that covers such a release would conclude a license that nobody reviewed.
+- **Decision 1, version ranges**:
+  1. **Notation.** `Version` (`SbomLicenseConclusion.Version`, the `version=` part of `--conclude-license`) accepts
+     NuGet's notation: `[1.0.0, 2.0.0)`, `[1.0,)`, `(,2.0]`, `[1.2.3]` and the other bracket forms, with white space
+     allowed around the bounds.
+  2. **A bare version is exactly that version.** In NuGet a bare version in a range means "that version or higher"
+     (`1.2.3` is `[1.2.3, )`); here `1.2.3` is `[1.2.3]`, as it was in D54. This deliberately differs from NuGet,
+     because a review of one version must not silently extend to every later one; the user guide says so prominently and
+     writes `[1.2.3,)` for "or higher".
+  3. **Comparison.** As NuGet compares versions (the in-house `NuGetVersion` of D27): `1.0` equals `1.0.0`, build
+     metadata is ignored, a pre-release sorts before its release. A range is therefore plain comparison, and
+     `2.0.0-beta` is inside `[1.0.0, 2.0.0)`; `[1.0.0, 2.0.0-0)` leaves the pre-releases of 2.0.0 out.
+  4. **Strict syntax.** Where NuGet is lenient, an error is better than a guess, because a conclusion that covers more
+     than its author meant is worse than a rejected one: a floating `*`, no bound at all (`(,)`), an inclusive bracket
+     next to a missing bound (`[,2.0]`), a lower bound above the upper bound, a range that holds no version
+     (`[1.0, 1.0)`), a single version in round brackets (invalid in NuGet too), more than two bounds, and text outside
+     the brackets are `SBM3048`.
+  5. **Specificity and overlap.** Conclusions are applied from the least to the most specific: no version, then a range,
+     then an exact version (a bare version or `[v]`), and the most specific wins for a component. Two ranges of one
+     package id that share a version are `SBM3048` ("the version ranges overlap"), because the winner would depend on
+     the order of the items; an exact version inside a range is allowed and wins. The duplicate check uses the canonical
+     range text, so `2.1.0`, `2.1.0.0` and `[2.1.0]` are one version.
+  6. **Diagnostics.** `SBM3046` is raised when no component of the package is inside the version or range, and its
+     message says "outside the reviewed version range" when a range was given. A package at several versions of which
+     some are inside the range is not stale: the others are not concluded and are not reported, as for D54's exact
+     version.
+  7. **Where.** The parser and the matching are in the core library (`ReviewedVersionRange`, part of the
+     `LicenseResolver` unit); the MSBuild task passes the text through, percent-encoded like the other values, and does
+     not parse it (it targets `netstandard2.0` and has no NuGet dependency).
+- **Decision 2, the declared-license guard**:
+  1. **Attribute.** `Declared` (`SbomLicenseConclusion.Declared`, the `declared=` part of `--conclude-license`, the
+     `Declared` metadata of the item) is the SPDX expression that the package declared when it was reviewed. It is
+     optional; white space is the same as none. It is independent of `License`: a review may conclude
+     `Apache-2.0 AND BSD-3-Clause` for a package that declares `Apache-2.0`.
+  2. **Rule.** When it is given, the conclusion applies to a component only if the declared license of the component
+     (the one that the package metadata gave, before the decoration) is the same expression. Both are parsed and the
+     canonical texts compared, so white space, the letter case of identifiers and operators and redundant parentheses do
+     not matter, and the order of the operands does: `MIT OR Apache-2.0` is different from `Apache-2.0 OR MIT`, and an
+     exception, an or-later `+`, another operator and another grouping are different. When in doubt the licenses are
+     treated as different, because a skipped review is a visible warning and a wrongly applied one is not.
+  3. **`SBM3049`** (warning): the conclusion was not applied to a component because its declared license differs, or the
+     package declares no license expression: "declared license changed since review: was X, now Y". It is one warning
+     per component, and the other components of a range are concluded. It is not `SBM3046` and not `SBM3047`: the
+     package is in the graph at a version that the item covers.
+  4. **`SBM3048`**: a `Declared` license that is not an SPDX expression (`NOASSERTION` and `NONE` included) is invalid.
+     A `LicenseRef-` is allowed, because a package with a license file declares a content-hashed `LicenseRef-` (D5), so
+     a changed license text changes it; this differs from `License`, which refuses a `LicenseRef-` for lack of license
+     text.
+  5. **Record.** The component gets the property `sbommark:licenseReviewedDeclared` with the canonical `Declared`
+     expression, next to `sbommark:licenseReason`, in both formats (CycloneDX component property, SPDX package comment
+     line), so that an auditor sees what the review was based on; it travels through the writers, the readers and the
+     revision digest like the reason, a decoration that sets `concluded-license` removes it with the reason, and a more
+     specific conclusion without `Declared` removes the one that a less specific conclusion had set.
+- **Decision 3, warnings as errors.** `SBM3049` is a generation warning, so D49 promotes it under
+  `TreatWarningsAsErrors` as it does `SBM3046`. The user guide recommends, for a repository where Dependabot or another
+  bot bumps packages, `<WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>`, so that a
+  stale review is a visible warning in the pull request and not a failed bump. That is a recommendation and not a
+  default: a repository that wants every review current at every build keeps the strict behavior.
+- **Decision 4, dependency.** The core library does not reference `NuGet.Versioning`, and it already has the
+  `NuGetVersion` of D27 for parsing, normalization and ordering; `ReviewedVersionRange` adds a small parser on top of it
+  (the grammar, the strictness, the overlap test) and is tested against the NuGet rules. Adding `NuGet.Versioning` to
+  the core would add a package, a license review and a version to track for a comparison that the repository already
+  owns, and would not give the strictness or the bare-version meaning (its range parser reads a bare version as a
+  minimum and accepts floating versions), which would be code on top of it anyway. The MSBuild task passes strings
+  through and references nothing.
+- **Rationale and sources**: A license usually changes with a major version, so a major-version range keeps a review
+  valid across routine updates and ends it when the next major version has to be reviewed again. Minor-version
+  relicensing does happen, which is why `Declared` exists: Elasticsearch and Kibana moved from Apache-2.0 to SSPL and
+  the Elastic License with 7.11 (Elastic, "FAQ on Software Licensing", <https://www.elastic.co/pricing/faq/licensing>,
+  checked on 2026-12-13), and HashiCorp moved Terraform to the Business Source License from 1.6 (HashiCorp announcement
+  of 2023-08-10; **not re-verified** in this session). NuGet documents a bare version in a range as "that version and
+  above", `(1.0)` as invalid, 1.0 and 1.0.0 as equal, build metadata as removed and pre-release labels as compared
+  without regard to case (<https://learn.microsoft.com/nuget/concepts/package-versioning>, checked on 2026-12-13); SPDX
+  2.3 Annex D defines the license expression grammar, in which the operators are case-insensitive and parentheses only
+  group.
+- **Alternatives considered**: `NuGet.Versioning` (rejected, see decision 4); a bare version that means "or higher" as
+  in NuGet (rejected: a review would silently extend to later versions, which is the failure that this decision guards
+  against); a later item winning over an earlier one for overlapping ranges (rejected: the order of items in MSBuild is
+  not a reliable statement of intent across imports); treating the operands of `OR` and `AND` as unordered when
+  comparing the declared license (rejected for now: it is correct for these operators, but "when in doubt, different"
+  costs a visible warning, while an equivalence that is wrong in one corner case would apply an unreviewed license; it
+  can be relaxed additively); a `Declared` that defaults to the first license seen (rejected: a guard that nobody wrote
+  is not a review); matching the declared license by the decoration-changed value (rejected: the guard is about what the
+  package declares, and a decoration is the creator's own statement).
+- **Consequences**: A major-version review survives patch and minor updates, and a relicensed minor version is a warning
+  that names both licenses; an update of the major version is `SBM3046` (the next range has to be reviewed and added;
+  the old range can stay for the versions that other projects still use). A repository that uses a range without
+  `Declared` accepts that a minor relicensing goes unnoticed, which the user guide says. Two ranges of one package must
+  not overlap, so a team that wants one license for `[1.0, 2.0)` and another for `[1.5, 3.0)` writes `[1.0, 1.5)` and
+  `[1.5, 3.0)`. The new property is in the SBOM of every project that uses `Declared`, which changes its revision digest
+  only for them.
 
 ## Review Disposition
 

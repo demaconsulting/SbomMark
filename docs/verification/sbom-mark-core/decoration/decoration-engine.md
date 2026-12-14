@@ -99,10 +99,11 @@ component or an override moved, and none for an override that matches no compone
 the test of the same name.
 
 **DecorationEngine_Apply_ConcludedLicenseOverride_ReplacesReviewedConclusionAndRemovesReason**: A package with a
-reviewed conclusion (`MIT`, the provenance review and a `sbommark:licenseReason` property) gets an override that states
-`concluded-license: Apache-2.0`; the concluded license is `Apache-2.0` with the provenance of a decoration and the
-reason property is gone, so that no reason explains a conclusion that was replaced. This scenario is tested by the test
-of the same name (decision D54).
+reviewed conclusion (`MIT`, the provenance review, a `sbommark:licenseReason` property and a
+`sbommark:licenseReviewedDeclared` property) gets an override that states `concluded-license: Apache-2.0`; the concluded
+license is `Apache-2.0` with the provenance of a decoration and the reason and reviewed declared properties are gone, so
+that nothing explains a conclusion that was replaced. This scenario is tested by the test of the same name (decisions
+D54 and D55).
 
 **DecorationEngine_Apply_OtherOverride_KeepsReviewedConclusion**: The same package gets an override that states only
 `dependencies-complete: true`; the reviewed conclusion, its provenance and its reason are unchanged. This scenario is

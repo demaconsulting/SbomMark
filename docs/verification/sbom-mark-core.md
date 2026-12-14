@@ -282,8 +282,16 @@ has no conclusion. This scenario is tested by the test of the same name (decisio
 **SbomMarkCore_Generate_ReviewedConclusion_PrecedenceDecorationThenItemThenDeclaredCopy**: The same package is generated
 with `ConcludeFromDeclared` (the conclusion is the declared `Apache-2.0` with the provenance declared-copy), with the
 reviewed conclusion added (`MIT`, review), and with a decoration that states `concluded-license: BSD-3-Clause`
-(`BSD-3-Clause`, decoration, and no reason property); a decoration that states no concluded license leaves the reviewed
-conclusion and its reason. This scenario is tested by the test of the same name.
+(`BSD-3-Clause`, decoration, and no reason or reviewed declared property); a decoration that states no concluded license
+leaves the reviewed conclusion, its reason and its reviewed declared license (`Apache-2.0`). This scenario is tested by
+the test of the same name.
+
+**SbomMarkCore_Generate_ReviewedConclusion_RangeAndDeclaredGuard_RecordedInBothFormatsOrWarnsSbm3049**: The same package
+(declared `Apache-2.0`) is generated with a reviewed conclusion for the range `[1.0.0, 2.0.0)` and the declared license
+`apache-2.0`: the model, the CycloneDX component (a property) and the SPDX package (a comment line) record the reviewed
+declared license `Apache-2.0` next to the reason, with no SBM3046, SBM3047 or SBM3049. With the declared license `MIT`
+there is one SBM3049 warning that names both licenses, and no conclusion. This scenario is tested by the test of the
+same name (decision D55).
 
 **SbomMarkCore_Generate_ReviewedConclusion_ResolvesSbm3004**: A dependency whose nuspec names no license gives SBM3004;
 with a reviewed conclusion for it there is no SBM3004 and the component is concluded `MIT`. This scenario is tested by
