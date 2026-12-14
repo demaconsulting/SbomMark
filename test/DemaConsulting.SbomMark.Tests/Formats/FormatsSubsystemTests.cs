@@ -21,6 +21,7 @@
 
 using System.Text;
 using System.Text.Json;
+using DemaConsulting.SbomMark.Conformance;
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Tests.Corpus;
@@ -437,6 +438,88 @@ public class FormatsSubsystemTests
         package.ConcludedProvenance = LicenseProvenance.Reviewed;
         package.Properties["sbommark:licenseReason"] = "Reviewed the license file; it is the MIT license.";
         return model;
+    }
+
+    /// <summary>
+    ///     Creates a model whose package has a reviewed AND conclusion that differs from its declared license
+    ///     (decision D56).
+    /// </summary>
+    /// <param name="declared">The declared license expression.</param>
+    /// <param name="concluded">The concluded license expression.</param>
+    /// <returns>The model.</returns>
+    private static SbomModel AndConclusionModel(string declared = "Apache-2.0", string concluded = "Apache-2.0 AND BSD-3-Clause")
+    {
+        var model = CorpusModels.FullPackage();
+        var package = CorpusModels.AddPackage(model, "Example.Library", "2.1.0", "Example Supplier");
+        CorpusModels.Depend(model, model.Subject!.Key, package.Key, DependencyScope.Runtime);
+        package.DeclaredLicense = LicenseValue.Parse(declared);
+        package.ConcludedLicense = LicenseValue.Parse(concluded);
+        package.ConcludedProvenance = LicenseProvenance.Reviewed;
+        package.Properties["sbommark:licenseReason"] = "Reviewed the license files; both apply.";
+        return model;
+    }
+
+    /// <summary>
+    ///     Proves that an AND conclusion written as license objects is read back as the AND of the concluded objects and
+    ///     the declared license, with the provenance and reason, and is written again without a change (decision D56).
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_CycloneDxRoundTrip_AndConclusion_ReconstructsConcludedAndDeclared()
+    {
+        // Arrange / Act: write, read back and write again
+        var (root, diagnostics) = Write(AndConclusionModel(), FormatFamily.CycloneDx);
+        var reloaded = Read(root);
+        var (again, _) = FormatsTestSupport.WriteCycloneDx(reloaded);
+
+        // Assert: the license objects and no SBM2003
+        Assert.DoesNotContain(diagnostics, d => d.Code == "SBM2003");
+        Assert.Equal(3, Array(CdxComponent(root, "pkg:nuget/example.library@2.1.0"), "licenses").Count());
+
+        // Assert: both expressions and the provenance come back exactly
+        var component = reloaded.Components["pkg:nuget/example.library@2.1.0"];
+        Assert.Equal(("Apache-2.0", "Apache-2.0 AND BSD-3-Clause", LicenseProvenance.Reviewed), (component.DeclaredLicense.ToString(), component.ConcludedLicense.ToString(), component.ConcludedProvenance!.Value));
+        Assert.Equal("Reviewed the license files; both apply.", component.Properties["sbommark:licenseReason"]);
+
+        // Assert: written again unchanged
+        Assert.Equal(
+            CdxComponent(root, "pkg:nuget/example.library@2.1.0").GetRawText().ReplaceLineEndings("\n"),
+            CdxComponent(again, "pkg:nuget/example.library@2.1.0").GetRawText().ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>
+    ///     Proves that a declared conjunction and a concluded conjunction with a license reference are each read back as
+    ///     the AND of their objects, with the text of the reference (decision D56).
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_CycloneDxRoundTrip_AndDeclaredAndConcluded_ReconstructsBothWithLicenseRefText()
+    {
+        // Arrange: both sides are conjunctions
+        var model = AndConclusionModel("MIT AND Apache-2.0", "MIT AND Apache-2.0 AND LicenseRef-Contoso");
+        model.ExtractedLicenses["LicenseRef-Contoso"] = new ExtractedLicense { Id = "LicenseRef-Contoso", Text = "Contoso terms." };
+
+        // Act: write and read back
+        var reloaded = Read(Write(model, FormatFamily.CycloneDx).Root);
+
+        // Assert: both expressions and the text
+        var component = reloaded.Components["pkg:nuget/example.library@2.1.0"];
+        Assert.Equal(("MIT AND Apache-2.0", "MIT AND Apache-2.0 AND LicenseRef-Contoso"), (component.DeclaredLicense.ToString(), component.ConcludedLicense.ToString()));
+        Assert.Equal("Contoso terms.", reloaded.ExtractedLicenses["LicenseRef-Contoso"].Text);
+    }
+
+    /// <summary>
+    ///     Proves that the BSI profile finds the original license of a component with an AND conclusion after the
+    ///     document is written and read back: no SBM7214 (decision D56).
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_CycloneDxRoundTrip_AndConclusion_BsiOriginalLicensePresent()
+    {
+        // Arrange / Act: write, read back and evaluate the BSI profile on the loaded document
+        var reloaded = Read(Write(AndConclusionModel(), FormatFamily.CycloneDx).Root);
+        var findings = RuleEngine.EvaluateForGeneration(reloaded, ["bsi-tr-03183-2"]);
+
+        // Assert: the component has its declared license, so SBM7214 does not name it
+        Assert.DoesNotContain(findings, d => d.Code == "SBM7214" && d.Message.Contains("Example.Library", StringComparison.Ordinal));
+        Assert.Equal("Apache-2.0", reloaded.Components["pkg:nuget/example.library@2.1.0"].DeclaredLicense.ToString());
     }
 
     /// <summary>

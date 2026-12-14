@@ -15,16 +15,18 @@ sections:
             title: >-
               The Formats subsystem shall write CycloneDX 1.6 according to the design mapping table: files nested in
               their container; bundled components at top level, and in the container's dependencies and assembly
-              composition; BSI fields and properties; license acknowledgments, with the concluded license preferred
-              under the one-expression rule; and completeness compositions.
+              composition; BSI fields and properties; license acknowledgments, with a conjunction of identifiers written
+              as license objects and otherwise the concluded license preferred under the one-expression rule; and
+              completeness compositions.
             justification: |
               The mapping table fixes where each model element appears in CycloneDX so that the output is valid and
-              carries the BSI TR-03183-2 data. The rule follows decisions D14 and D22 (see the Design Decisions
+              carries the BSI TR-03183-2 data. The rule follows decisions D14, D22 and D56 (see the Design Decisions
               document).
             children:
               - SbomMarkCore-CycloneDxWriter-Document
               - SbomMarkCore-CycloneDxWriter-Components
               - SbomMarkCore-CycloneDxWriter-Licenses
+              - SbomMarkCore-CycloneDxWriter-LicenseConjunctions
               - SbomMarkCore-CycloneDxWriter-Relationships
               - SbomMarkCore-CycloneDxJsonModel-Write
               - SbomMarkCore-FormatShared-PropertyNames

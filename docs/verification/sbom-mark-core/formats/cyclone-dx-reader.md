@@ -73,6 +73,13 @@ object `MIT` that carries `sbommark:licenseProvenance=declared-copy` and a concl
 provenance `Source` and the concluded expression. This scenario is tested by
 `CycloneDxReader_Read_ConcludedLicense_ProvenanceRecorded`.
 
+**CycloneDxReader_Read_SeveralLicenseObjectsPerAcknowledgement_JoinedWithAnd**: An inline document is read with one
+declared object `Apache-2.0` and three concluded objects (`Apache-2.0`, `BSD-3-Clause` and the named reference
+`LicenseRef-Contoso` with a text); the declared license is `Apache-2.0`, the concluded license is
+`Apache-2.0 AND BSD-3-Clause AND LicenseRef-Contoso` (not the first object, not an `OR`), and the reference keeps its
+text. This scenario is tested by `CycloneDxReader_Read_SeveralLicenseObjectsPerAcknowledgement_JoinedWithAnd`
+(decision D56).
+
 **CycloneDxReader_Read_DanglingDependency_WarnsSbm1101**: The CycloneDX 1.5 fixture, which depends on the missing
 `pkg:nuget/Missing@9.9.9`, is read; exactly one SBM1101 warning names the reference, and no relationship leads to it.
 This scenario is tested by `CycloneDxReader_Read_DanglingDependency_WarnsSbm1101`.

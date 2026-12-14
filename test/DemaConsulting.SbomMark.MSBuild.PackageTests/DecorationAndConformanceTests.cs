@@ -551,6 +551,47 @@ public partial class DecorationAndConformanceTests
     }
 
     /// <summary>
+    ///     Proves that a conclusion that is a conjunction and differs from the declared license is written as license
+    ///     objects in CycloneDX (the declared license kept, each identifier acknowledged) and as the concluded and the
+    ///     declared license in SPDX, and that the pack succeeds under <c>TreatWarningsAsErrors</c> without suppressing
+    ///     SBM2003 (decision D56).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeItemAndExpression_LicenseObjectsAndNoSbm2003UnderTreatWarningsAsErrors()
+    {
+        // Arrange: the package under test declares MIT; the review concludes MIT AND BSD-3-Clause
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(
+            workspace,
+            ConcludeItem("MIT AND BSD-3-Clause", "Both license files apply."),
+            "<TreatWarningsAsErrors>true</TreatWarningsAsErrors>" +
+            "<PackageLicenseExpression>MIT</PackageLicenseExpression><Authors>Example Authors</Authors><Company>Example Company</Company>");
+
+        // Act: SBM2003 is neither suppressed nor exempted from the error promotion
+        var result = workspace.Pack("SampleLib.csproj").Succeeded();
+
+        // Assert: no SBM2003
+        Assert.DoesNotMatch(@"SBM2003", result.Output);
+
+        // Assert: CycloneDX has license objects, the declared license among them, and no single expression
+        var package = workspace.OnlyPackage("SampleLib.*.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        var component = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId)!.Value;
+        var entries = component.GetProperty("licenses").EnumerateArray().ToList();
+        Assert.All(entries, e => Assert.False(e.TryGetProperty("expression", out _)));
+        Assert.Equal(
+            ["declared:MIT", "concluded:MIT", "concluded:BSD-3-Clause"],
+            entries.Select(e => SbomJson.Text(e.GetProperty("license"), "acknowledgement") + ":" + SbomJson.Text(e.GetProperty("license"), "id")));
+        Assert.Equal(["review", "review"], entries.Skip(1).SelectMany(e => Properties(e.GetProperty("license"), "sbommark:licenseProvenance")));
+
+        // Assert: SPDX has both fields, unchanged
+        using var spdx = Spdx(package);
+        var spdxPackage = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => SbomJson.Text(p, "name") == PackageTestHarness.PackageId);
+        Assert.Equal("MIT AND BSD-3-Clause", SbomJson.Text(spdxPackage, "licenseConcluded"));
+        Assert.Equal("MIT", SbomJson.Text(spdxPackage, "licenseDeclared"));
+    }
+
+    /// <summary>
     ///     Proves that a <c>Declared</c> license that the package no longer declares is the warning SBM3049 (the pack
     ///     succeeds) and leaves the SBOM without the conclusion, and that it is an error under
     ///     <c>TreatWarningsAsErrors</c> (decision D49 applies to SBM3049 as to SBM3046).

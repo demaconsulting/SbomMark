@@ -157,7 +157,10 @@ SBM1004 (see *FormatDetector Design*).
 - **NONE** maps to a license named `NONE`; NOASSERTION gives no entry.
 - **A compound expression** maps to `expression` (one entry only, a schema rule). When the declared and the concluded
   licenses both give an entry and either of them is an expression, the concluded one is kept and the declared one is
-  dropped (SBM2003). A compound expression with a `LicenseRef-` loses that text (SBM2004).
+  dropped (SBM2003), except for conjunctions: when both licenses are a single identifier or an `AND` of identifiers
+  (`LicenseRef-` included, no `OR`, `WITH` or `+`) and one is an `AND`, each identifier becomes a license object with
+  its acknowledgement, so the declared license is kept and the reader returns the same expressions [D56]. A compound
+  expression with a `LicenseRef-` loses that text (SBM2004).
 
 #### CycloneDX 1.6 writer: relationships
 

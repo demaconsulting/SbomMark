@@ -26,6 +26,7 @@ sections:
                   - CycloneDxReader_Read_Compositions_SetCompleteness
                   - CycloneDxReader_Read_NamedLicenseWithText_LicenseRefWithText
                   - CycloneDxReader_Read_ConcludedLicense_ProvenanceRecorded
+                  - CycloneDxReader_Read_SeveralLicenseObjectsPerAcknowledgement_JoinedWithAnd
                   - CycloneDxReader_Read_BsiAndSbomMarkProperties_RestoreFields
                   - CycloneDxReader_Read_InvalidLicense_WarnsSbm1104NoAssertion
 

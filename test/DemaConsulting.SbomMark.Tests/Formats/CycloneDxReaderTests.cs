@@ -144,6 +144,33 @@ public class CycloneDxReaderTests
     }
 
     /// <summary>
+    ///     Proves that several license objects of one acknowledgement are read as the AND of their identifiers, in order
+    ///     and separately for the declared and the concluded side (decision D56).
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_SeveralLicenseObjectsPerAcknowledgement_JoinedWithAnd()
+    {
+        // Arrange: one declared object, and three concluded objects, one of them a license reference
+        const string json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","components":[
+              {"type":"library","bom-ref":"a","name":"A","licenses":[
+                {"license":{"id":"Apache-2.0","acknowledgement":"declared"}},
+                {"license":{"id":"Apache-2.0","acknowledgement":"concluded"}},
+                {"license":{"id":"BSD-3-Clause","acknowledgement":"concluded"}},
+                {"license":{"name":"LicenseRef-Contoso","acknowledgement":"concluded","text":{"content":"Contoso terms."}}}]}]}
+            """;
+
+        // Act: read the document
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: the sides are the AND of their objects, none is a choice or only the first
+        var component = model.Components["a"];
+        Assert.Equal("Apache-2.0", component.DeclaredLicense.ToString());
+        Assert.Equal("Apache-2.0 AND BSD-3-Clause AND LicenseRef-Contoso", component.ConcludedLicense.ToString());
+        Assert.Equal("Contoso terms.", model.ExtractedLicenses["LicenseRef-Contoso"].Text);
+    }
+
+    /// <summary>
     ///     Proves that a dependency on a missing element is dropped with SBM1101.
     /// </summary>
     [Fact]
