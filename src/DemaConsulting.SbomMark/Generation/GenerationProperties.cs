@@ -64,6 +64,12 @@ internal static class GenerationProperties
     public const string LicenseReason = "sbommark:licenseReason";
 
     /// <summary>
+    ///     The declared license that the package had when its license conclusion was reviewed (decision D55): the
+    ///     canonical SPDX expression of the <c>Declared</c> guard, so that an auditor sees what was reviewed.
+    /// </summary>
+    public const string LicenseReviewedDeclared = "sbommark:licenseReviewedDeclared";
+
+    /// <summary>
     ///     Puts a license reason on one line: every run of white space, line breaks and other control characters
     ///     becomes one space, and the text is trimmed (decision D54). The result is empty when nothing else is left.
     /// </summary>

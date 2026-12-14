@@ -206,10 +206,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public ITaskItem[]? InputSboms { get; set; }
 
     /// <summary>
-    ///     Gets or sets the <c>SbomMarkConclude</c> items (decision D54): the reviewed license conclusions of single
-    ///     packages. The item is the package id; the <c>Version</c> metadata (optional) the reviewed version, the
-    ///     <c>License</c> metadata the concluded SPDX expression and the <c>Reason</c> metadata why. Each becomes one
-    ///     <c>--conclude-license</c> argument with percent-encoded values; the library checks them (SBM3048).
+    ///     Gets or sets the <c>SbomMarkConclude</c> items (decisions D54 and D55): the reviewed license conclusions of
+    ///     single packages. The item is the package id; the <c>Version</c> metadata (optional) the reviewed version or
+    ///     NuGet version range (a bare version is exactly that version), the <c>Declared</c> metadata (optional) the
+    ///     SPDX expression that the package declared when it was reviewed, the <c>License</c> metadata the concluded SPDX
+    ///     expression and the <c>Reason</c> metadata why. Each becomes one <c>--conclude-license</c> argument with
+    ///     percent-encoded values; the library checks them and matches the range (SBM3046 to SBM3049).
     /// </summary>
     public ITaskItem[]? Conclusions { get; set; }
 
@@ -441,9 +443,11 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     }
 
     /// <summary>
-    ///     Builds the value of <c>--conclude-license</c> for an item: <c>id=&lt;id&gt;[&amp;version=&lt;v&gt;]&amp;license=&lt;l&gt;&amp;reason=&lt;r&gt;</c>
-    ///     with every value percent-encoded, so that a reason may hold semicolons, equals signs, ampersands and line breaks
-    ///     (decision D54).
+    ///     Builds the value of <c>--conclude-license</c> for an item:
+    ///     <c>id=&lt;id&gt;[&amp;version=&lt;v&gt;][&amp;declared=&lt;d&gt;]&amp;license=&lt;l&gt;&amp;reason=&lt;r&gt;</c> with every value
+    ///     percent-encoded, so that a reason may hold semicolons, equals signs, ampersands and line breaks, and a version
+    ///     range its brackets, commas and spaces (decisions D54 and D55). The task only passes the text on; the library
+    ///     parses the range.
     /// </summary>
     /// <param name="item">The <c>SbomMarkConclude</c> item.</param>
     /// <returns>The option value; the license and the reason are written even when empty, so that the library names them.</returns>
@@ -454,6 +458,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         if (!string.IsNullOrEmpty(version))
         {
             builder.Append("&version=").Append(Uri.EscapeDataString(version));
+        }
+
+        var declared = item.GetMetadata("Declared")?.Trim();
+        if (!string.IsNullOrEmpty(declared))
+        {
+            builder.Append("&declared=").Append(Uri.EscapeDataString(declared));
         }
 
         builder.Append("&license=").Append(Uri.EscapeDataString(item.GetMetadata("License")?.Trim() ?? string.Empty));

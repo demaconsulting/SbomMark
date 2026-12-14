@@ -785,7 +785,9 @@ reviews:
       - "docs/design/sbom-mark-core/generation/license-resolver.md"
       - "docs/verification/sbom-mark-core/generation/license-resolver.md"
       - "src/DemaConsulting.SbomMark/Generation/LicenseResolver.cs"
+      - "src/DemaConsulting.SbomMark/Generation/ReviewedVersionRange.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/LicenseResolverTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/ReviewedVersionRangeTests.cs"
 
   - id: SbomMarkCore-Generation-DependencyClassifier
     title: Review that SbomMarkCore Generation DependencyClassifier Implementation is Correct

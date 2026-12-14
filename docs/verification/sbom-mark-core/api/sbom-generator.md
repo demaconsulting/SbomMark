@@ -67,6 +67,14 @@ version `9.9.9`, for the package `Example.Missing` and for `Declared.Transitive`
 `Declared.Pkg 9.9.9`), one SBM3047 warning (naming `Example.Missing`), no change for `Declared.Pkg` and the review
 provenance for `Declared.Transitive`. This scenario is tested by the test of the same name (decision D54).
 
+**SbomMarkCore_Generate_ReviewedConclusion_RangeAndDeclaredGuard_RecordedInBothFormatsOrWarnsSbm3049**: A conclusion for
+`Declared.Pkg` (declared `Apache-2.0`) with the range `[1.0.0, 2.0.0)` and the declared license `apache-2.0` is applied
+with no SBM3046, SBM3047 or SBM3049; the CycloneDX component has the property `sbommark:licenseReviewedDeclared` with
+`Apache-2.0` next to the reason, and the SPDX package comment holds the line
+`sbommark:licenseReviewedDeclared=Apache-2.0`. The same conclusion with the declared license `MIT` is one SBM3049
+warning "declared license changed since review: was MIT, now Apache-2.0", with no conclusion, no reviewed declared
+property and no SBM3046 or SBM3047. This scenario is tested by the test of the same name (decision D55).
+
 **SbomMarkCore_Generate_InvalidConclusion_ThrowsSbm3048BeforeEngine**: Two invalid conclusions (a license that is not an
 expression, an empty reason) with a package path that does not exist throw an `SbomException` of two SBM3048 errors, and
 not SBM3007, so the validation runs before any input is read. This scenario is tested by the test of the same name.

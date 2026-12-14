@@ -79,14 +79,15 @@ sections:
                 title: >-
                   The SbomGenerator class shall take the reviewed license conclusions of
                   `SbomGenerationOptions.LicenseConclusions`, validate them before it reads any input (SBM3048 for an
-                  invalid one), apply them after the engine and before the decoration, and return the warnings SBM3046
-                  and SBM3047 with the diagnostics of the run.
+                  invalid one), apply them after the engine and before the decoration, and return the warnings SBM3046,
+                  SBM3047 and SBM3049 with the diagnostics of the run.
                 justification: |
                   A reviewed conclusion outranks the license URL table and the declared copy of the engine and is
                   outranked by a decoration, so it has to run between them, and an invalid one must fail the run before
-                  any work is done (decision D54, see the Design Decisions document).
+                  any work is done (decisions D54 and D55, see the Design Decisions document).
                 tests:
                   - SbomMarkCore_Generate_ReviewedConclusion_PrecedenceDecorationThenItemThenDeclaredCopy
+                  - SbomMarkCore_Generate_ReviewedConclusion_RangeAndDeclaredGuard_RecordedInBothFormatsOrWarnsSbm3049
                   - SbomMarkCore_Generate_ReviewedConclusion_StaleAndUnusedWarn
                   - SbomMarkCore_Generate_InvalidConclusion_ThrowsSbm3048BeforeEngine
                   - SbomMarkCore_Generate_ConclusionNamingSubject_SubjectKeepsFirstPartyConclusion

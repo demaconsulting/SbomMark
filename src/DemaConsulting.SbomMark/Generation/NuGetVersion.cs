@@ -137,6 +137,43 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
     }
 
     /// <summary>
+    ///     Renders the identity form of the version: the normalized form with the release labels as
+    ///     <see cref="CompareTo"/> sees them, so that two versions are equal exactly when their identity forms are equal.
+    /// </summary>
+    /// <returns>
+    ///     The normalized version with lower-case alphanumeric labels and numeric labels without leading zeros
+    ///     (<c>1.0.0-Beta.01</c> and <c>1.0.0.0-beta.1</c> both give <c>1.0.0-beta.1</c>).
+    /// </returns>
+    public string ToIdentityString()
+    {
+        var text = ToNormalizedString();
+        if (_release.Length == 0)
+        {
+            return text;
+        }
+
+        var labels = _release.Select(IdentityLabel);
+        return text.Substring(0, text.IndexOf('-')) + "-" + string.Join(".", labels);
+    }
+
+    /// <summary>
+    ///     Gives a release label in the form that <see cref="CompareLabel"/> compares: a numeric label without leading
+    ///     zeros (<c>0</c> for zeros only), any other label in lower case.
+    /// </summary>
+    /// <param name="label">The release label.</param>
+    /// <returns>The identity form of the label.</returns>
+    private static string IdentityLabel(string label)
+    {
+        if (!IsNumericLabel(label))
+        {
+            return label.ToLowerInvariant();
+        }
+
+        var digits = label.TrimStart('0');
+        return digits.Length == 0 ? "0" : digits;
+    }
+
+    /// <summary>
     ///     Compares this version with another in NuGet's precedence order.
     /// </summary>
     /// <param name="other">The other version, or null (which is lower).</param>
@@ -208,8 +245,8 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
     /// <param name="label">The release label.</param>
     /// <returns>The hash of the number for a numeric label, otherwise the hash without regard to case.</returns>
     private static int LabelHash(string label) =>
-        long.TryParse(label, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-            ? number.GetHashCode()
+        IsNumericLabel(label)
+            ? StringComparer.Ordinal.GetHashCode(label.TrimStart('0'))
             : StringComparer.OrdinalIgnoreCase.GetHashCode(label);
 
     /// <summary>
@@ -372,11 +409,16 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
     /// <returns>The comparison result.</returns>
     private static int CompareLabel(string left, string right)
     {
-        var leftNumeric = long.TryParse(left, NumberStyles.None, CultureInfo.InvariantCulture, out var leftNumber);
-        var rightNumeric = long.TryParse(right, NumberStyles.None, CultureInfo.InvariantCulture, out var rightNumber);
+        var leftNumeric = IsNumericLabel(left);
+        var rightNumeric = IsNumericLabel(right);
         if (leftNumeric && rightNumeric)
         {
-            return leftNumber.CompareTo(rightNumber);
+            // Numeric labels have no size limit (SemVer 2.0), so compare them as digit strings: without leading zeros,
+            // the longer one is the greater, and equal lengths compare digit by digit
+            var leftDigits = left.TrimStart('0');
+            var rightDigits = right.TrimStart('0');
+            var length = leftDigits.Length.CompareTo(rightDigits.Length);
+            return length != 0 ? length : string.CompareOrdinal(leftDigits, rightDigits);
         }
 
         if (leftNumeric != rightNumeric)
@@ -386,4 +428,12 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
 
         return string.Compare(left, right, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    ///     Tells whether a release label is numeric: one or more ASCII digits and nothing else.
+    /// </summary>
+    /// <param name="label">The release label.</param>
+    /// <returns>True for a label of digits only, whatever its length.</returns>
+    private static bool IsNumericLabel(string label) =>
+        label.Length > 0 && label.All(c => c is >= '0' and <= '9');
 }

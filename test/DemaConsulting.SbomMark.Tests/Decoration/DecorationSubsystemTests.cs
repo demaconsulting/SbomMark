@@ -460,12 +460,18 @@ public class DecorationSubsystemTests
             return false;
         }
 
-        // A metadata token follows an opcode in four bytes, little endian, with the table in the last byte (0x01
-        // TypeRef, 0x02 TypeDef, 0x04 Field, 0x06 MethodDef, 0x0A MemberRef, 0x1B TypeSpec, 0x2B MethodSpec)
+        // A metadata token follows an opcode that takes one, in four bytes, little endian, with the table in the last byte
+        // (0x01 TypeRef, 0x02 TypeDef, 0x04 Field, 0x06 MethodDef, 0x0A MemberRef, 0x1B TypeSpec, 0x2B MethodSpec). The
+        // opcode is checked too (the calls, object creation, casts, field access, boxing, array and type token opcodes,
+        // and the opcodes that follow the 0xFE prefix), because bytes of other operands can look like a token and
+        // resolve to a YamlDotNet member by chance when the metadata changes
         var tables = new byte[] { 0x01, 0x02, 0x04, 0x06, 0x0A, 0x1B, 0x2B };
+        var tokenOpcodes = new byte[] { 0x27, 0x28, 0x6F, 0x70, 0x71, 0x73, 0x74, 0x75, 0x79, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F, 0x80, 0x8C, 0x8D, 0x8F, 0xA3, 0xA4, 0xA5, 0xC2, 0xC6, 0xD0 };
+        var prefixedTokenOpcodes = new byte[] { 0x06, 0x07, 0x15, 0x16, 0x1C };
         for (var i = 0; i + 4 < il.Length; i++)
         {
-            if (!tables.Contains(il[i + 4]))
+            var takesToken = tokenOpcodes.Contains(il[i]) || (i > 0 && il[i - 1] == 0xFE && prefixedTokenOpcodes.Contains(il[i]));
+            if (!takesToken || !tables.Contains(il[i + 4]))
             {
                 continue;
             }

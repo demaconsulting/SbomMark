@@ -9,7 +9,9 @@ license conclusions of the caller to the finished model (decision D54). Its sing
 to decide whether a license is declared, concluded or unresolved, and to give it the right identifier, without network
 access.
 
-The unit is in `LicenseResolver.cs`, which also holds the records `LicenseResolution` and `UnresolvedLicense`.
+The unit is in `LicenseResolver.cs`, which also holds the records `LicenseResolution` and `UnresolvedLicense`. The
+version or version range of a reviewed conclusion is parsed and matched by the helper class `ReviewedVersionRange` in
+`ReviewedVersionRange.cs` (decision D55), which belongs to this unit and uses `NuGetVersion` for the comparison.
 
 #### Data Model
 
@@ -73,31 +75,71 @@ at it, or nothing points at it; it does not ship when every relationship that po
 scope. A decoration that moves a component to the runtime scope therefore makes its finding a warning again.
 
 **ValidateConclusions** (static): Checks the reviewed license conclusions of the caller before anything is generated
-(decision D54).
+(decisions D54 and D55).
 
 - *Parameters*: `IReadOnlyList<SbomLicenseConclusion>? conclusions` (null means none).
 - *Throws*: an `SbomException` with one SBM3048 error per invalid conclusion, naming the package id and the problem: an
-  entry that is null, without a package id, with a version that is not a NuGet version, without a license, with a
-  license that is not an SPDX expression (`LicenseValue.TryParse`; `NOASSERTION` and `NONE` are not expressions) or that
-  names a `LicenseRef-` (which needs license text; a decoration supplies it), without a reason (empty once every run of
-  white space and control characters is removed; a reason with line breaks is valid, see **ApplyConclusions**), or whose
-  lower-case package id and normalized version repeat those of another entry. The same id at
-  different versions, or with and without a version, is allowed.
+  entry that is null, without a package id, with a version that is neither a NuGet version nor a NuGet version range
+  (`ReviewedVersionRange.TryParse`), without a license, with a license that is not an SPDX expression
+  (`LicenseValue.TryParse`; `NOASSERTION` and `NONE` are not expressions) or that names a `LicenseRef-` (which needs
+  license text; a decoration supplies it), with a `Declared` license that is not an SPDX expression (`NOASSERTION` and
+  `NONE` included; a `LicenseRef-` is allowed, because a package with a license file declares one), without a reason
+  (empty once every run of white space and control characters is removed; a reason with line breaks is valid, see
+  **ApplyConclusions**), whose lower-case package id and canonical version range repeat those of another entry (`2.1.0`,
+  `2.1.0.0` and `[2.1.0]` are one version), or whose version range shares a version with the range of another entry for
+  the same package id. The same id at different versions, with and without a version, or with a range and an exact
+  version inside it, is allowed.
 
-**ApplyConclusions** (static): Applies the reviewed conclusions to a finished model (decision D54).
+**ReviewedVersionRange** (internal class, decision D55): the version, or version range, that a conclusion covers.
+
+- `TryParse(text, out range, out error)`: a **bare** version is exactly that version (unlike NuGet, where it means "or
+  higher"); otherwise NuGet's notation: `[1.0.0, 2.0.0)`, `[1.0,)`, `(,2.0]`, `[1.2.3]` and the other bracket forms,
+  with white space allowed around the bounds. It is stricter than NuGet: a floating `*`, a range without a bound, a
+  square bracket next to a missing bound, a lower bound above the upper bound, a range that holds no version, a single
+  version in round brackets, more than two bounds, text outside the brackets, white space or punctuation inside a
+  version, and a version whose build metadata or release labels are not valid (more than one `+`, an empty or non-ASCII
+  identifier or one with another character than letters, digits and hyphens, a leading zero in a numeric release label;
+  the shared `NuGetVersion` parser is lenient there, so `ReviewedVersionRange` checks them itself) are errors, each with
+  its own reason (the message of SBM3048).
+- `Contains(version)`: compares with `NuGetVersion`, so `1.0` equals `1.0.0`, build metadata is ignored and a
+  pre-release sorts before its release (`2.0.0-beta` is inside `[1.0.0, 2.0.0)`; `2.0.0-0` as the exclusive upper bound
+  leaves the pre-releases out). A version of a component that is not a NuGet version is never inside.
+- `Overlaps(other)`: whether the intersection is not empty; used by `ValidateConclusions`.
+- `ToString()`: the canonical text (`[1.0.0, 2.0.0)`, `[1.2.3]`) with the labels as written; `ToIdentityString()`: the
+  same layout with the labels in lower case and numeric labels without leading zeros, so that ranges that compare as
+  the same have one text, which the duplicate check uses as its key (`NuGetVersion.ToIdentityString` does this per
+  version: `1.0.0-Beta.01` and `1.0.0.0-beta.1` are `1.0.0-beta.1`).
+- `IsExact` (a bare version, `[v]` or two equal inclusive bounds) and `IsBare` (no brackets: the SBM3046 message says
+  "version" and not "range").
+- No NuGet.Versioning dependency: the core library does not reference it, and the in-house `NuGetVersion` already
+  implements the comparison (decision D55).
+
+**ApplyConclusions** (static): Applies the reviewed conclusions to a finished model (decisions D54 and D55).
 
 - *Parameters*: `SbomModel model`; `IReadOnlyList<SbomLicenseConclusion> conclusions`, already validated.
-- *Returns*: the warnings SBM3046 and SBM3047, one per conclusion (not aggregated, because each names its package).
+- *Returns*: the warnings SBM3046, SBM3047 and SBM3049 (not aggregated, because each names its package).
 - *Rules*: a conclusion applies to every component whose purl type is `nuget` and whose name equals the package id
-  ignoring letter case, except the subject. With a version it applies to the components whose version equals it as a
-  NuGet version (`16.3.0` equals `16.3.0.0`); a conclusion with a version is applied after one without, so the specific
-  one wins. Applying sets `ConcludedLicense`, `ConcludedProvenance = Reviewed` and the property
-  `sbommark:licenseReason` (the reason on one line: every run of white space, line break and other control character
-  becomes one space, by `GenerationProperties.NormalizeLicenseReason`, which the readers also apply to the property of a
-  loaded document),
-  whatever the engine concluded before (the license URL table, a declared copy, a merged document) and also when the
-  license differs from the declared one. No component of the package id is SBM3047 (unused); components of the id but
-  none of the version is SBM3046 (stale; the message names the resolved versions), and nothing is changed.
+  ignoring letter case, except the subject. With a version or range it applies to the components inside it
+  (`ReviewedVersionRange.Contains`). For each component the single winning conclusion is selected first: the last
+  matching one in the order by specificity (no version, then a range, then an exact version; the stable order of the
+  list otherwise). A more specific conclusion whose version does not match is not a candidate, so the less specific one
+  that matches applies. With a `Declared` license it applies to a component only when `component.DeclaredLicense` (the
+  declared license of the package metadata, before the decoration) equals the parsed `Declared` expression; when the
+  winner fails this guard the component gets nothing (SBM3049) and never falls back to a less specific conclusion:
+  `LicenseValue.Equals` compares the canonical text, which writes the operators in upper case, canonicalizes the letter
+  case of the identifiers, drops redundant parentheses and keeps the order of the operands, so a different order, an
+  exception or an or-later form is different (when in doubt, different). Applying sets `ConcludedLicense`,
+  `ConcludedProvenance = Reviewed` and the property `sbommark:licenseReason` (the reason on one line: every run of white
+  space, line break and other control character becomes one space, by `GenerationProperties.NormalizeLicenseReason`,
+  which the readers also apply to the property of a loaded document), and the property
+  `sbommark:licenseReviewedDeclared` (`GenerationProperties.LicenseReviewedDeclared`, the canonical `Declared`
+  expression) when the conclusion has one, or removes it when a less specific conclusion had set it, whatever the engine
+  concluded before (the license URL table, a declared copy, a merged document) and also when the license differs from
+  the declared one. No component of the package id is SBM3047 (unused); components of the id but none inside the version
+  or range is SBM3046 (stale; the message names the resolved versions and, for a range, says "outside the reviewed
+  version range"), and nothing is changed. A component inside the range whose declared license is not the reviewed one
+  (also a package that declares no expression) is one SBM3049 per component, "declared license changed since review: was
+  X, now Y", and is not changed; the other components of the range are.
 - *Placement*: `SbomGenerator.Generate` calls it after the engine and before the decoration, so the precedence of the
   concluded license is a decoration, then a reviewed conclusion, then the license URL table, then
   `ConcludeFromDeclared`, then none. A reviewed conclusion resolves the license of a package that declares none, so
@@ -116,13 +158,15 @@ text. The same text always gives the same identifier, and different texts never 
   does not, and mapped from a URL is always information.
 - A `readLicenseFile` that throws propagates to the caller.
 - `ValidateConclusions` throws the error SBM3048 (all invalid conclusions in one exception); `ApplyConclusions` never
-  throws for data, it reports SBM3046 and SBM3047 as warnings.
+  throws for data, it reports SBM3046, SBM3047 and SBM3049 as warnings.
 
 #### Dependencies
 
 - **LicenseExpression** — `LicenseValue` parsing and the SPDX License List (see *LicenseExpression Design*).
 - **SbomModel** — `ExtractedLicense`, `LicenseProvenance` and the model that receives the texts.
 - **ContentHashes** — `ToHex`.
+- **NuGetVersion** — parsing, normalization and ordering of versions for `ReviewedVersionRange` (a helper of the
+  AssetsFile unit, see *AssetsFile Design*).
 - **PackageMetadataResolver** — `NuspecInfo`.
 - **SbomDiagnostic** — `DiagnosticList`.
 - **.NET BCL** — `SHA256`.

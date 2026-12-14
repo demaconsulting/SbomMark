@@ -97,6 +97,51 @@ public class AssetsFileTests
     }
 
     /// <summary>
+    ///     Proves that the version identity text agrees with equality: two spellings that compare equal (label case,
+    ///     leading zeros of numeric labels, a zero fourth part, build metadata) have one text, and versions that differ
+    ///     have different texts.
+    /// </summary>
+    [Theory]
+    [InlineData("1.0.0-Beta.01+abc", "1.0.0-beta.1")]
+    [InlineData("1.0.0.0-BETA.1", "1.0.0-beta.1")]
+    [InlineData("1.0-RC.000", "1.0.0-rc.0")]
+    [InlineData("1.2.3.4", "1.2.3.4")]
+    [InlineData("2.0", "2.0.0")]
+    [InlineData("1.0.0-99999999999999999999999.A-b", "1.0.0-99999999999999999999999.a-b")]
+    public void NuGetVersion_ToIdentityString_EqualVersions_HaveOneText(string text, string expected)
+    {
+        Assert.True(NuGetVersion.TryParse(text, out var version));
+        Assert.Equal(expected, version.ToIdentityString());
+        Assert.True(NuGetVersion.TryParse(expected, out var canonical));
+        Assert.True(version == canonical);
+    }
+
+    /// <summary>
+    ///     Proves that numeric release labels of any length compare as numbers: labels beyond the range of a 64-bit
+    ///     integer are ordered by length and then digit by digit, leading zeros do not matter, and equal versions have
+    ///     equal hash codes.
+    /// </summary>
+    [Theory]
+    [InlineData("1.0.0-9223372036854775807", "1.0.0-9223372036854775808", -1)]
+    [InlineData("1.0.0-99999999999999999999998", "1.0.0-99999999999999999999999", -1)]
+    [InlineData("1.0.0-99999999999999999999999", "1.0.0-100000000000000000000000", -1)]
+    [InlineData("1.0.0-100000000000000000000000", "1.0.0-99999999999999999999999", 1)]
+    [InlineData("1.0.0-alpha.99999999999999999999999", "1.0.0-alpha.99999999999999999999999", 0)]
+    [InlineData("1.0.0-000000000000000000000000012", "1.0.0-12", 0)]
+    [InlineData("1.0.0-99999999999999999999999", "1.0.0-alpha", -1)]
+    public void NuGetVersion_CompareTo_HugeNumericLabels_CompareAsNumbers(string left, string right, int expected)
+    {
+        Assert.True(NuGetVersion.TryParse(left, out var first));
+        Assert.True(NuGetVersion.TryParse(right, out var second));
+        Assert.Equal(expected, Math.Sign(first.CompareTo(second)));
+        Assert.Equal(-expected, Math.Sign(second.CompareTo(first)));
+        if (expected == 0)
+        {
+            Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        }
+    }
+
+    /// <summary>
     ///     Proves that the version is an <see cref="IComparable{T}"/> and <see cref="IEquatable{T}"/> whose equality
     ///     and hash code agree with the comparison: build metadata, trailing zeros and label case do not matter.
     /// </summary>

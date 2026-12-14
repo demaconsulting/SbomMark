@@ -99,8 +99,9 @@ complete catalog.
   dependency is not valid or too large), SBM3030 (an SBOM of a dependency does not describe it), SBM3032 (the format
   reader warned while reading it), SBM3036 (a `packages.config` file or the folder of its packages could not be used
   completely), SBM3037 (the folder of a package holds another version than the file lists), SBM3046 (a reviewed license
-  conclusion names a version that the graph does not resolve and was not applied) and SBM3047 (a reviewed conclusion
-  names a package that is not in the graph).
+  conclusion names a version or version range that the graph does not resolve and was not applied), SBM3047 (a reviewed
+  conclusion names a package that is not in the graph) and SBM3049 (a reviewed conclusion whose declared license the
+  package no longer declares was not applied).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3045 (license unresolved, for a build-only or
   development component), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left

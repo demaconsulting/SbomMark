@@ -148,11 +148,12 @@ public class SbomMarkWriteSettingsTests
     /// <param name="version">The version metadata, or null.</param>
     /// <param name="license">The license metadata, or null.</param>
     /// <param name="reason">The reason metadata, or null.</param>
+    /// <param name="declared">The declared metadata, or null.</param>
     /// <returns>The item.</returns>
-    private static TaskItem ConcludeItem(string id, string? version, string? license, string? reason)
+    private static TaskItem ConcludeItem(string id, string? version, string? license, string? reason, string? declared = null)
     {
         var item = new TaskItem(id);
-        foreach (var (name, value) in new[] { ("Version", version), ("License", license), ("Reason", reason) })
+        foreach (var (name, value) in new[] { ("Version", version), ("Declared", declared), ("License", license), ("Reason", reason) })
         {
             if (value != null)
             {
@@ -161,6 +162,41 @@ public class SbomMarkWriteSettingsTests
         }
 
         return item;
+    }
+
+    /// <summary>
+    ///     Proves that the <c>Version</c> range and the <c>Declared</c> metadata of an <c>SbomMarkConclude</c> item are
+    ///     passed on as <c>version=</c> and <c>declared=</c> parts, percent-encoded like the other values (brackets,
+    ///     comma and space of a range included), that an empty or white-space <c>Declared</c> adds no part, and that
+    ///     a changed <c>Declared</c> changes the settings content (decision D55).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ConcludeItemWithRangeAndDeclared_PassedAsEncodedParts()
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings
+        {
+            Conclusions =
+            [
+                ConcludeItem("YamlDotNet", "[18.0.0, 19.0.0)", "MIT", "Reviewed.", "MIT"),
+                ConcludeItem("Example.Other", "1.0.0", "MIT", "Reviewed.", "Apache-2.0 OR MIT"),
+                ConcludeItem("Example.Third", null, "MIT", "Reviewed.", "  "),
+            ],
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+        var content = task.BuildContent(null);
+        task.Conclusions = [ConcludeItem("YamlDotNet", "[18.0.0, 19.0.0)", "MIT", "Reviewed.", "Apache-2.0")];
+        var changed = task.BuildContent(null);
+
+        // Assert: the range keeps its text after the decoding, and the declared part sits between version and license
+        Assert.Equal(6, arguments.Count);
+        Assert.Equal("id=YamlDotNet&version=%5B18.0.0%2C%2019.0.0%29&declared=MIT&license=MIT&reason=Reviewed.", arguments[1]);
+        Assert.Equal("[18.0.0, 19.0.0)", Uri.UnescapeDataString(arguments[1].Split('&')[1].Split('=')[1]));
+        Assert.Equal("id=Example.Other&version=1.0.0&declared=Apache-2.0%20OR%20MIT&license=MIT&reason=Reviewed.", arguments[3]);
+        Assert.Equal("id=Example.Third&license=MIT&reason=Reviewed.", arguments[5]);
+        Assert.NotEqual(content, changed);
     }
 
     /// <summary>

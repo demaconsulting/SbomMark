@@ -258,3 +258,15 @@ scenario is tested by the test of the same name.
 without a reason exit with 1, print `error SBM3048:` with both problems and write nothing; a conclusion of a version
 that is not resolved and one of a package that is not in the graph exit with 0 and print `warning SBM3046:` and
 `warning SBM3047:`. This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_ConcludeLicenseRangeAndDeclared_AppliedAndRecorded**: The fixture package (`Fixture.Dep` 1.2.3
+declares MIT) is generated with a conclusion whose version is `[1.0.0, 2.0.0)` and whose declared license is `mit`; the
+exit code is 0, there is no SBM3046 or SBM3049, the CycloneDX component has the property
+`sbommark:licenseReviewedDeclared` `MIT` and the SPDX package has the concluded `Apache-2.0` and the comment line
+`sbommark:licenseReviewedDeclared=MIT`. This scenario is tested by the test of the same name (decision D55).
+
+**GenerateCommand_Run_ConcludeLicenseDeclaredChangedOrInvalid_ReportsCodes**: A declared license of `Apache-2.0` exits
+with 0 and prints `warning SBM3049:` with "declared license changed since review: was Apache-2.0, now MIT" and the SBOM
+has no reason property; the range `[2.0.0, 3.0.0)` exits with 0 and prints `warning SBM3046:` that says "outside the
+reviewed version range"; a declared license that is not an SPDX expression and the range `[2.0.0, 1.0.0]` exit with 1,
+print both problems in `error SBM3048:` lines and write no folder. This scenario is tested by the test of the same name.

@@ -368,6 +368,24 @@ expression, a `LicenseRef-`, no reason, no license, and the same id twice in ano
 with `error SBM3048:` and the problem, and leaves no package in the output folder. This scenario is tested by the test
 of the same name.
 
+**SbomMarkMsbuild_Pack_ConcludeItemRangeAndDeclared_AppliedAndRecordedInBothFormats**: The `Direct` fixture gets an item
+for the SbomMark package with the version range of the major version of the packed package (`[N.0.0-0, N+1.0.0-0)`), the
+declared license `mit` (the package declares MIT) and the license `Apache-2.0`. The embedded CycloneDX component has the
+concluded license with the provenance review, the reason and the property `sbommark:licenseReviewedDeclared` `MIT`; the
+SPDX package has `licenseConcluded` `Apache-2.0` and the comment line `sbommark:licenseReviewedDeclared=MIT`; the log
+has none of SBM3046 to SBM3049. This scenario is tested by the test of the same name (decision D55).
+
+**SbomMarkMsbuild_Pack_ConcludeItemDeclaredMismatch_WarnsSbm3049AndDoesNotApply**: The same item with the declared
+license `Apache-2.0` is the warning `SBM3049` that says "declared license changed since review: was Apache-2.0, now
+MIT", the pack succeeds and the SBOM holds no conclusion and no reviewed declared property; with
+`-p:TreatWarningsAsErrors=true` the pack fails with SBM3049 (decision D49). This scenario is tested by the test of the
+same name.
+
+**SbomMarkMsbuild_Pack_StaleReviewsWithWarningsNotAsErrors_StayWarnings**: A stale exact version and a range whose
+declared license changed, with `TreatWarningsAsErrors` set and `WarningsNotAsErrors` naming `SBM3046;SBM3049` as the
+user guide recommends, give the warnings `SBM3046` and `SBM3049` and a successful pack. This scenario is tested by the
+test of the same name.
+
 **SbomMarkMsbuild_Pack_ConcludeItem_MultiTargetProject_Applied**: The `MultiTarget` fixture (`netstandard2.0` and
 `net10.0`, packed in the outer build) with the same kind of item has the conclusion and the reason in its embedded
 CycloneDX SBOM. This scenario is tested by the test of the same name.

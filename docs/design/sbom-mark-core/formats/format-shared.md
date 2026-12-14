@@ -44,7 +44,10 @@ Every other type is stateless and thread-safe.
 `first-party`, `declared-copy`, `review`, `source`) [D23, D54] and back; an unknown text parses to nothing. The
 provenance `review` marks a reviewed license conclusion; its reason is the component property
 `sbommark:licenseReason` (`GenerationProperties.LicenseReason`), which both writers write and both readers read back as
-an ordinary property; the readers put the reason of a loaded document on one line (`NormalizeLicenseReason`), because
+an ordinary property; the declared license that was reviewed (the guard of decision D55) is the property
+`sbommark:licenseReviewedDeclared` (`GenerationProperties.LicenseReviewedDeclared`), which travels the same way and
+needs no code in the format units; the readers put the reason of a loaded document on one line
+(`NormalizeLicenseReason`), because
 the SPDX comments are line-based.
 
 **FormatText.ReadLicense**: Parses a loaded license value. An empty text is NOASSERTION; an invalid expression becomes

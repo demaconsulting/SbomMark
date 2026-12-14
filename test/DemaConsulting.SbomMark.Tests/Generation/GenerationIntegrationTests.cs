@@ -1181,6 +1181,55 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves that a version range with a declared license guard is applied in both formats and that both record the
+    ///     reviewed declared license next to the reason, and that a guard that no longer matches is the warning SBM3049 in
+    ///     the result, with nothing concluded (decision D55).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_ReviewedConclusion_RangeAndDeclaredGuard_RecordedInBothFormatsOrWarnsSbm3049()
+    {
+        // Arrange: Declared.Pkg 1.0.0 declares Apache-2.0
+        using var fixture = new PackageFixture();
+        var (package, assets) = DeclaredDependencies(fixture);
+
+        // Act: a major-version range with the declared license in another spelling, and then a stale declared license
+        var reviewed = SbomGenerator.Generate(ConclusionOptions(
+            fixture,
+            package,
+            assets,
+            [new() { PackageId = "Declared.Pkg", Version = "[1.0.0, 2.0.0)", Declared = " apache-2.0 ", License = "MIT", Reason = "Reviewed the license file of the package." }]));
+        var stale = SbomGenerator.Generate(ConclusionOptions(
+            fixture,
+            package,
+            assets,
+            [new() { PackageId = "Declared.Pkg", Version = "[1.0.0, 2.0.0)", Declared = "MIT", License = "MIT", Reason = "Reviewed the license file of the package." }]));
+        var cdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(reviewed.Document, SbomFormat.CycloneDx).Bytes);
+        var spdx = System.Text.Json.JsonElement.Parse(TestSupport.Save(reviewed.Document, SbomFormat.Spdx).Bytes);
+
+        // Assert: applied without warnings, the model keeps the canonical reviewed declared license
+        Assert.DoesNotContain(reviewed.Diagnostics, d => d.Code is "SBM3046" or "SBM3047" or "SBM3049");
+        var component = Find(ModelOf(reviewed), "Declared.Pkg");
+        Assert.Equal(("MIT", LicenseProvenance.Reviewed), (component.ConcludedLicense.ToString(), component.ConcludedProvenance!.Value));
+        Assert.Equal("Apache-2.0", component.Properties["sbommark:licenseReviewedDeclared"]);
+
+        // Assert: CycloneDX carries the property next to the reason, SPDX in the package comment
+        var written = TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Declared.Pkg");
+        Assert.Equal(["Apache-2.0"], TestSupport.Properties(written, "sbommark:licenseReviewedDeclared"));
+        Assert.Equal(["Reviewed the license file of the package."], TestSupport.Properties(written, "sbommark:licenseReason"));
+        var spdxPackage = TestSupport.SpdxPackage(spdx, "Declared.Pkg");
+        Assert.Contains("sbommark:licenseReviewedDeclared=Apache-2.0", TestSupport.Text(spdxPackage, "comment"), StringComparison.Ordinal);
+
+        // Assert: the stale guard is one warning that names both licenses, and nothing is concluded for the package
+        var warning = Assert.Single(stale.Diagnostics, d => d.Code == "SBM3049");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("declared license changed since review: was MIT, now Apache-2.0", warning.Message, StringComparison.Ordinal);
+        var notConcluded = Find(ModelOf(stale), "Declared.Pkg");
+        Assert.Null(notConcluded.ConcludedProvenance);
+        Assert.False(notConcluded.Properties.ContainsKey("sbommark:licenseReviewedDeclared"));
+        Assert.DoesNotContain(stale.Diagnostics, d => d.Code is "SBM3046" or "SBM3047");
+    }
+
+    /// <summary>
     ///     Proves the precedence of the concluded license: a decoration outranks a reviewed conclusion, which outranks
     ///     the declared copy of <see cref="SbomGenerationOptions.ConcludeFromDeclared"/>.
     /// </summary>
@@ -1190,7 +1239,7 @@ public class GenerationIntegrationTests
         // Arrange
         using var fixture = new PackageFixture();
         var (package, assets) = DeclaredDependencies(fixture);
-        SbomLicenseConclusion[] conclusions = [new() { PackageId = "Declared.Pkg", License = "MIT", Reason = "Reviewed." }];
+        SbomLicenseConclusion[] conclusions = [new() { PackageId = "Declared.Pkg", Declared = "Apache-2.0", License = "MIT", Reason = "Reviewed." }];
 
         // Act: the declared copy alone, with the item, and with the item and a decoration
         var copy = Find(ModelOf(SbomGenerator.Generate(ConclusionOptions(fixture, package, assets, [], concludeFromDeclared: true))), "Declared.Pkg");
@@ -1217,8 +1266,10 @@ public class GenerationIntegrationTests
         Assert.Equal(("MIT", LicenseProvenance.Reviewed), (item.ConcludedLicense.ToString(), item.ConcludedProvenance!.Value));
         Assert.Equal(("BSD-3-Clause", LicenseProvenance.Decoration), (decoratedComponent.ConcludedLicense.ToString(), decoratedComponent.ConcludedProvenance!.Value));
         Assert.False(decoratedComponent.Properties.ContainsKey("sbommark:licenseReason"));
+        Assert.False(decoratedComponent.Properties.ContainsKey("sbommark:licenseReviewedDeclared"));
         Assert.Equal(("MIT", LicenseProvenance.Reviewed), (unrelated.ConcludedLicense.ToString(), unrelated.ConcludedProvenance!.Value));
         Assert.Equal("Reviewed.", unrelated.Properties["sbommark:licenseReason"]);
+        Assert.Equal("Apache-2.0", unrelated.Properties["sbommark:licenseReviewedDeclared"]);
     }
 
     /// <summary>

@@ -119,11 +119,12 @@ sections:
               - id: SbomMarkCore-DecorationEngine-ConcludedPrecedence
                 title: >-
                   The DecorationEngine class shall let a concluded license of a decoration replace the reviewed
-                  conclusion of a component and remove the reason of that review, and shall leave a reviewed conclusion
-                  and its reason as they are when the decoration states no concluded license.
+                  conclusion of a component and remove the reason and the reviewed declared license of that review, and
+                  shall leave a reviewed conclusion and its reason as they are when the decoration states no concluded
+                  license.
                 justification: |
                   A decoration outranks a reviewed conclusion, and a reason that explains a conclusion that is gone
-                  would mislead (decision D54).
+                  would mislead (decisions D54 and D55).
                 tests:
                   - DecorationEngine_Apply_ConcludedLicenseOverride_ReplacesReviewedConclusionAndRemovesReason
                   - DecorationEngine_Apply_OtherOverride_KeepsReviewedConclusion

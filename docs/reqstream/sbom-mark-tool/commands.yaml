@@ -332,11 +332,13 @@ sections:
           - id: SbomMarkTool-Commands-ConcludeLicense
             title: >-
               The Commands subsystem shall let the generate command conclude the license of single packages with
-              `--conclude-license`, report a stale or unused conclusion as a warning, and fail with an error for an
-              invalid one.
+              `--conclude-license` (for a version or a version range, and while the package still declares the
+              reviewed license), report a stale, unused or no longer matching conclusion as a warning, and fail with an
+              error for an invalid one.
             justification: |
               A distribution license is a reviewed determination, and the command line carries it for packages that are
-              packed by hand and for the MSBuild extension alike (decision D54, see the Design Decisions document).
+              packed by hand and for the MSBuild extension alike (decisions D54 and D55, see the Design Decisions
+              document).
             children:
               - SbomMarkTool-GenerateCommand-ConcludeLicense
               - SbomMarkTool-GenerateCommand-ConcludeLicenseInvalid

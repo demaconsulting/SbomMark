@@ -69,7 +69,9 @@ the nuspec inside the package [D10], so there is no name or version member.
 - `IncludeBuildDependencies`: `bool`, default true [D6].
 - `ConcludeFromDeclared`: `bool`, default false [D23].
 - `LicenseConclusions`: `IReadOnlyList<SbomLicenseConclusion>` — the reviewed license conclusions of single packages
-  (decision D54), each with `PackageId`, an optional `Version`, an SPDX `License` and a `Reason`. They are validated
+  (decisions D54 and D55), each with `PackageId`, an optional `Version` (a version, which is exactly that version, or a
+  NuGet version range), an optional `Declared` license (the SPDX expression that the package declared when it was
+  reviewed, a guard), an SPDX `License` and a `Reason`. They are validated
   before anything is read (SBM3048) and applied by `LicenseResolver.ApplyConclusions` after the engine and before the
   decoration, with the provenance `review`. The precedence of the concluded license is a decoration, then a reviewed
   conclusion, then the license URL table, then `ConcludeFromDeclared`, then none.
@@ -141,8 +143,8 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
 
 The method first validates `LicenseConclusions` with `LicenseResolver.ValidateConclusions` (SBM3048 before any input is
 read), then calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the
-reviewed conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046 and SBM3047 join the diagnostics in
-code order; decision D54), applies the
+reviewed conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046, SBM3047 and SBM3049 join the
+diagnostics in code order; decisions D54 and D55), applies the
 decoration with `DecorationEngine.ApplyAll` for `Decoration` and `Decorations` (step 11 of the pipeline, before the
 model is canonicalized), wraps the model in an `SbomDocument` with no load diagnostics, and evaluates
 `ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`,

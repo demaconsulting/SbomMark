@@ -54,10 +54,13 @@ does; with the flag there is no SBM7307 and a `warning SBM72xx` line names it; t
 analyzer in both runs. This scenario is tested by the test of the same name.
 
 **CommandsSubsystem_Generate_ConcludeLicense_AppliedAndInvalidRejected**: `generate` is run on the fixture package
-without and with `--conclude-license` for `Fixture.Dep`; without it the output has a `warning SBM7207:` line that names
-the dependency, with it there is none and the SPDX package has the concluded license and the reason in its license
-comments; a conclusion without a reason exits with 1, prints `error SBM3048:` and writes no folder. This scenario is
-tested by the test of the same name (decision D54). **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**:
+without and with `--conclude-license` for `Fixture.Dep` (the version is the encoded range `[1.0.0, 2.0.0)` and the
+declared license `MIT`, which the package declares); without it the output has a `warning SBM7207:` line that names the
+dependency, with it there is none and the SPDX package has the concluded license, the reason in its license comments and
+the line `sbommark:licenseReviewedDeclared=MIT` in its comment; a conclusion whose declared license is `Apache-2.0`
+exits with 0 and prints `warning SBM3049:` with "declared license changed since review: was Apache-2.0, now MIT"; a
+conclusion without a reason exits with 1, prints `error SBM3048:` and writes no folder. This scenario is tested by the
+test of the same name (decisions D54 and D55). **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**:
 `generate --embed` is run through `Program.Main` on the fixture package, which then holds the SBOMs (the log says so);
 the same run on a copy that has a signature entry exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild
 format. This scenario is tested by `CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.

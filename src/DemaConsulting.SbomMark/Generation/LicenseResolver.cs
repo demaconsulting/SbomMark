@@ -157,14 +157,17 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     /// <param name="conclusions">The conclusions; null means none.</param>
     /// <exception cref="SbomException">
     ///     Thrown with one SBM3048 error per invalid conclusion: an entry that is null, without a package id, with a
-    ///     version that is not a NuGet version, without a license, with a license that is not an SPDX expression or that
-    ///     names a <c>LicenseRef-</c>, without a reason (one that is empty once its white space and control characters are
-    ///     removed), or that repeats the package id and version of another entry.
+    ///     version that is neither a NuGet version nor a NuGet version range (decision D55), without a license, with a
+    ///     license that is not an SPDX expression or that names a <c>LicenseRef-</c>, with a declared license that is not
+    ///     an SPDX expression, without a reason (one that is empty once its white space and control characters are
+    ///     removed), that repeats the package id and version (range) of another entry, or whose version range overlaps
+    ///     the range of another entry for the same package.
     /// </exception>
     public static void ValidateConclusions(IReadOnlyList<SbomLicenseConclusion>? conclusions)
     {
         var errors = new List<SbomDiagnostic>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var ranges = new List<(string Id, ReviewedVersionRange Range, string Name)>();
         foreach (var conclusion in conclusions ?? [])
         {
             if (conclusion == null)
@@ -184,6 +187,24 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
             {
                 errors.Add(InvalidConclusion(name + ": the package id and version are listed twice"));
             }
+            else if (ParseVersion(conclusion) is { IsExact: false } range)
+            {
+                // Two ranges of one package that share a version would make the winner depend on the order of the items
+                var overlapping = ranges
+                    .Where(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase) && r.Range.Overlaps(range))
+                    .Select(r => r.Name)
+                    .FirstOrDefault();
+                if (overlapping != null)
+                {
+                    errors.Add(InvalidConclusion(
+                        name + ": the version ranges " + conclusion.Version!.Trim() + " and " + overlapping + " overlap; " +
+                        "a version needs one range (an exact version may sit inside a range and wins)"));
+                }
+                else
+                {
+                    ranges.Add((id, range, conclusion.Version!.Trim()));
+                }
+            }
         }
 
         if (errors.Count > 0)
@@ -194,20 +215,33 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
 
     /// <summary>
     ///     Applies the reviewed license conclusions to the components of a finished model, before the decoration
-    ///     (decision D54).
+    ///     (decisions D54 and D55).
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="conclusions">The conclusions, already validated by <see cref="ValidateConclusions"/>.</param>
     /// <returns>
-    ///     The warnings: SBM3046 for a conclusion whose version no component of the package has (it is not applied) and
-    ///     SBM3047 for a conclusion whose package is not in the model.
+    ///     The warnings: SBM3046 for a conclusion whose version or version range no component of the package has (it is
+    ///     not applied), SBM3047 for a conclusion whose package is not in the model and SBM3049 for a component whose
+    ///     declared license is not the one that the conclusion names as reviewed (it is not applied to that component).
     /// </returns>
     /// <remarks>
-    ///     A conclusion applies to every NuGet component of the package id (letter case ignored) except the subject; one
-    ///     with a version applies to the components of that version only (compared as NuGet versions). A conclusion with
-    ///     a version is applied after one without, so the specific one wins. The license, the provenance
-    ///     <see cref="LicenseProvenance.Reviewed"/> and the reason replace whatever the engine concluded (a license URL
-    ///     table, a declared copy, a merged document), even when the license differs from the declared one.
+    ///     A conclusion applies to every NuGet component of the package id (letter case ignored) except the subject. One
+    ///     with a version applies to the components inside that version range, and a bare version is exactly that
+    ///     version (see <see cref="ReviewedVersionRange"/>). For each component the one winning conclusion is selected
+    ///     first, among the conclusions that match its package id and version: an exact version wins over a version
+    ///     range, and that over a conclusion without a version. A more specific conclusion whose version does not match
+    ///     the component is not a candidate, so the less specific one that matches applies (normal precedence). A
+    ///     conclusion with a <see cref="SbomLicenseConclusion.Declared"/> license applies to a component only when the
+    ///     declared license of the component, as the package metadata gave it before any decoration, is the same
+    ///     expression; if the winner fails that guard nothing is applied to the component (SBM3049) and the component
+    ///     never falls back to a less specific conclusion, because the review that the guard protects was the most
+    ///     specific statement about this version. The comparison is on the canonical text of the parsed expressions, so
+    ///     letter case of the identifiers and of the operators, white space and redundant parentheses do not matter,
+    ///     and the order of the operands does (when in doubt the licenses are different, because a skipped review is a
+    ///     visible warning and a wrongly applied one is not). The license, the provenance
+    ///     <see cref="LicenseProvenance.Reviewed"/>, the reason and the reviewed declared license replace whatever the
+    ///     engine concluded (a license URL table, a declared copy, a merged document), even when the license differs
+    ///     from the declared one.
     /// </remarks>
     public static IReadOnlyList<SbomDiagnostic> ApplyConclusions(
         SbomModel model,
@@ -225,7 +259,21 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
                         string.Equals(purl!.Type, "nuget", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        foreach (var conclusion in conclusions.OrderBy(c => string.IsNullOrWhiteSpace(c.Version) ? 0 : 1))
+        // No version first, then a version range, then an exact version (stable within one rank)
+        var ordered = conclusions.OrderBy(Specificity).ToList();
+
+        // Select the winning conclusion of every component before anything is applied: the last one that matches it, which
+        // is the most specific. A guard that fails later never hands the component to a less specific conclusion.
+        var winners = new Dictionary<Component, SbomLicenseConclusion>(ReferenceEqualityComparer.Instance);
+        foreach (var conclusion in ordered)
+        {
+            foreach (var component in Matching(conclusion, packages))
+            {
+                winners[component] = conclusion;
+            }
+        }
+
+        foreach (var conclusion in ordered)
         {
             var id = conclusion.PackageId.Trim();
             var named = packages.Where(c => string.Equals(c.Name, id, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -238,29 +286,78 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
                 continue;
             }
 
-            var version = conclusion.Version?.Trim();
-            var matched = string.IsNullOrEmpty(version) ? named : named.Where(c => SameVersion(c.Version, version)).ToList();
+            // The components that the version, or the version range, covers
+            var matched = Matching(conclusion, packages);
             if (matched.Count == 0)
             {
+                var version = conclusion.Version?.Trim();
+                var resolved = string.Join(", ", named.Select(c => c.Version ?? "no version").Distinct(StringComparer.Ordinal));
                 warnings.Add(DiagnosticCatalog.Create(
                     "SBM3046",
-                    id + " " + version + " (the graph resolves " +
-                    string.Join(", ", named.Select(c => c.Version ?? "no version").Distinct(StringComparer.Ordinal)) + ")",
+                    ParseVersion(conclusion)!.IsBare
+                        ? id + " " + version + " (the graph resolves " + resolved + ")"
+                        : id + " " + version + " (the graph resolves " + resolved + ", outside the reviewed version range)",
                     null));
                 continue;
             }
 
             var license = LicenseValue.Parse(conclusion.License.Trim());
             var reason = GenerationProperties.NormalizeLicenseReason(conclusion.Reason);
+            var reviewedDeclared = ParseDeclared(conclusion);
             foreach (var component in matched)
             {
+                // A more specific conclusion decides this component
+                if (!ReferenceEquals(winners[component], conclusion))
+                {
+                    continue;
+                }
+
+                // A package whose declared license is not the reviewed one was not reviewed in its present form
+                if (reviewedDeclared != null && !component.DeclaredLicense.Equals(reviewedDeclared))
+                {
+                    warnings.Add(DiagnosticCatalog.Create(
+                        "SBM3049",
+                        id + " " + component.Version + ": declared license changed since review: was " + reviewedDeclared +
+                        ", now " + component.DeclaredLicense,
+                        null));
+                    continue;
+                }
+
                 component.ConcludedLicense = license;
                 component.ConcludedProvenance = LicenseProvenance.Reviewed;
                 component.Properties[GenerationProperties.LicenseReason] = reason;
+                if (reviewedDeclared == null)
+                {
+                    component.Properties.Remove(GenerationProperties.LicenseReviewedDeclared);
+                }
+                else
+                {
+                    component.Properties[GenerationProperties.LicenseReviewedDeclared] = reviewedDeclared.ToString();
+                }
             }
         }
 
         return warnings;
+    }
+
+    /// <summary>
+    ///     Finds the components that a conclusion covers: those of its package id (letter case ignored) whose version is
+    ///     inside its version or version range, or all of them when it names no version.
+    /// </summary>
+    /// <param name="conclusion">A valid conclusion.</param>
+    /// <param name="packages">The NuGet components of the model, the subject excepted.</param>
+    /// <returns>The covered components, possibly none.</returns>
+    private static List<Component> Matching(SbomLicenseConclusion conclusion, List<Component> packages)
+    {
+        var id = conclusion.PackageId.Trim();
+        var version = conclusion.Version?.Trim();
+        var range = ParseVersion(conclusion);
+        return
+        [
+            .. packages.Where(c => string.Equals(c.Name, id, StringComparison.OrdinalIgnoreCase) &&
+                                   (range == null || range.Contains(c.Version) ||
+                                    (range.IsBare && string.Equals(c.Version, version, StringComparison.OrdinalIgnoreCase)))),
+        ];
     }
 
     /// <summary>
@@ -351,9 +448,10 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
         }
 
         var version = conclusion.Version?.Trim();
-        if (!string.IsNullOrEmpty(version) && !NuGetVersion.TryParse(version, out _))
+        if (!string.IsNullOrEmpty(version) && !ReviewedVersionRange.TryParse(version, out _, out var versionError))
         {
-            return "'" + version + "' is not a package version";
+            return "'" + version + "' is not a package version or a NuGet version range" +
+                   (versionError == null ? string.Empty : " (" + versionError + ")");
         }
 
         var license = conclusion.License?.Trim();
@@ -372,6 +470,16 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
             return "'" + license + "' is not an SPDX license expression" + (error == null ? string.Empty : " (" + error + ")");
         }
 
+        // The declared license that was reviewed is checked like any expression; it may be a LicenseRef-, which is what
+        // a package with a license file declares
+        var declared = conclusion.Declared?.Trim();
+        if (!string.IsNullOrEmpty(declared) &&
+            (!LicenseValue.TryParse(declared, out var declaredValue, out var declaredError) || !declaredValue.IsExpression))
+        {
+            return "the Declared license '" + declared + "' is not an SPDX license expression" +
+                   (declaredError == null ? string.Empty : " (" + declaredError + ")");
+        }
+
         // A reason of nothing but white space and control characters is empty once it is on one line
         return string.IsNullOrEmpty(conclusion.Reason) ||
                GenerationProperties.NormalizeLicenseReason(conclusion.Reason).Length == 0
@@ -380,27 +488,44 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     }
 
     /// <summary>
-    ///     Gets the identity of a conclusion for the duplicate check: the package id and the version.
+    ///     Gets the identity of a conclusion for the duplicate check: the package id and the version range.
     /// </summary>
     /// <param name="conclusion">A valid conclusion.</param>
-    /// <returns>The lower-case package id and the normalized version, or none.</returns>
-    private static string ConclusionKey(SbomLicenseConclusion conclusion)
-    {
-        var version = conclusion.Version?.Trim();
-        return conclusion.PackageId.Trim().ToLowerInvariant() + "|" +
-               (string.IsNullOrEmpty(version) ? string.Empty : NuGetVersion.Normalize(version).ToLowerInvariant());
-    }
+    /// <returns>The lower-case package id and the canonical version range, or none.</returns>
+    private static string ConclusionKey(SbomLicenseConclusion conclusion) =>
+        conclusion.PackageId.Trim().ToLowerInvariant() + "|" + (ParseVersion(conclusion)?.ToIdentityString() ?? string.Empty);
 
     /// <summary>
-    ///     Compares a component version with the version of a conclusion as NuGet versions.
+    ///     Parses the version of a conclusion.
     /// </summary>
-    /// <param name="componentVersion">The version of the component, or null.</param>
-    /// <param name="conclusionVersion">The version of the conclusion.</param>
-    /// <returns>True when both name the same version.</returns>
-    private static bool SameVersion(string? componentVersion, string conclusionVersion) =>
-        NuGetVersion.TryParse(componentVersion, out var left) && NuGetVersion.TryParse(conclusionVersion, out var right)
-            ? left.Equals(right)
-            : string.Equals(componentVersion, conclusionVersion, StringComparison.OrdinalIgnoreCase);
+    /// <param name="conclusion">A conclusion whose version is valid or empty.</param>
+    /// <returns>The version range, or null for a conclusion without a version.</returns>
+    private static ReviewedVersionRange? ParseVersion(SbomLicenseConclusion conclusion) =>
+        ReviewedVersionRange.TryParse(conclusion.Version, out var range, out _) ? range : null;
+
+    /// <summary>
+    ///     Parses the reviewed declared license of a conclusion.
+    /// </summary>
+    /// <param name="conclusion">A conclusion whose declared license is valid or empty.</param>
+    /// <returns>The declared license, or null for a conclusion without one.</returns>
+    private static LicenseValue? ParseDeclared(SbomLicenseConclusion conclusion) =>
+        string.IsNullOrWhiteSpace(conclusion.Declared) ? null : LicenseValue.Parse(conclusion.Declared.Trim());
+
+    /// <summary>
+    ///     Ranks a conclusion by how specific its version is, so that the more specific one is applied last and wins.
+    /// </summary>
+    /// <param name="conclusion">A valid conclusion.</param>
+    /// <returns>0 without a version, 1 for a version range, 2 for one exact version.</returns>
+    private static int Specificity(SbomLicenseConclusion conclusion)
+    {
+        var range = ParseVersion(conclusion);
+        if (range == null)
+        {
+            return 0;
+        }
+
+        return range.IsExact ? 2 : 1;
+    }
 
     /// <summary>
     ///     Creates the license reference id of a license file text.

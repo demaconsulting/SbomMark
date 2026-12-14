@@ -76,7 +76,8 @@ and a name that only starts with `native` (`natively`) is not changed.
 
 **NuGetVersion.TryParse, Normalize, CompareTo and Satisfies**: Parse a version (false for text that is not a version),
 render the normalized form (text that is not a version is returned trimmed), compare in NuGet's precedence order (a
-stable version is above its pre-releases, numeric labels compare numerically and before alphanumeric ones) and test a
+stable version is above its pre-releases, numeric labels compare numerically, as digit strings of any length without
+leading zeros, and before alphanumeric ones) and test a
 version against a range. `Satisfies` supports the plain minimum form (`1.0`) and the bracket forms; a floating or
 unparsable range counts as satisfied, because the check only exists to detect a stale restore.
 

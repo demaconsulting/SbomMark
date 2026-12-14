@@ -355,17 +355,23 @@ the nuspec of the consumer.
   default, `subject`, `depends-on`, `static-link`, `dynamic-link` or `build-tool`) and the `Scope` metadata the
   dependency scope of a dependency role. A file is an input of the incremental build, and one that cannot be used fails
   the pack with SBM3041.
-- `@(SbomMarkConclude)` (decision D54): none; items that record the license that a person concluded for one package
-  after reviewing it. `Include` is the package id (letter case ignored); the `Version` metadata is optional (when set
-  it must equal the resolved version, otherwise the item is stale, the warning SBM3046, and not applied; without it the
-  item covers every resolved version, so a multi-targeted project needs no `TargetFramework` condition, which the outer
-  build does not see); `License` is the SPDX expression (required; no `LicenseRef-`); `Reason` is what was reviewed
-  (required). The conclusion is applied even when it differs from the declared license, with the provenance `review`,
-  and it outranks the license URL table and `SbomMarkConcludeFromDeclared` and is outranked by a decoration. A package
-  that the graph does not contain is the warning SBM3047 (promoted to an error by `TreatWarningsAsErrors`, decision
-  D49), and an invalid item (no license, an invalid license, no reason, or the same id and version twice) fails the pack
-  with SBM3048 before the engine runs. The items reach the tool through the settings file, which is an input of the
-  incremental build, in the pack, installer and packages.config calls alike.
+- `@(SbomMarkConclude)` (decisions D54 and D55): none; items that record the license that a person concluded for one
+  package after reviewing it. `Include` is the package id (letter case ignored); the `Version` metadata is optional (a
+  bare version is exactly that version, unlike NuGet; a NuGet version range such as `[18.0.0, 19.0.0)` covers the
+  versions inside it; a version or range that the graph does not resolve makes the item stale, the warning SBM3046, and
+  it is not applied; without it the item covers every resolved version, so a multi-targeted project needs no
+  `TargetFramework` condition, which the outer build does not see); the `Declared` metadata is optional (the SPDX
+  expression that the package declared when it was reviewed: the item is applied only while the package still declares
+  it, otherwise the warning SBM3049); `License` is the SPDX expression (required; no `LicenseRef-`); `Reason` is what
+  was reviewed (required). The task passes the text of the version and of `Declared` on; the range is parsed and matched
+  by the library. The conclusion is applied even when it differs from the declared license, with the provenance
+  `review`, and it outranks the license URL table and `SbomMarkConcludeFromDeclared` and is outranked by a decoration. A
+  package that the graph does not contain is the warning SBM3047 (SBM3046, SBM3047 and SBM3049 are promoted to errors by
+  `TreatWarningsAsErrors`, decision D49; the user guide recommends `WarningsNotAsErrors` for `SBM3046;SBM3049` in
+  repositories where a bot updates packages, which is not a default), and an invalid item (no license, an invalid
+  license, an invalid version range or `Declared`, no reason, overlapping ranges, or the same id and version twice)
+  fails the pack with SBM3048 before the engine runs. The items reach the tool through the settings file, which is an
+  input of the incremental build, in the pack, installer and packages.config calls alike.
 - `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
   by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
   metadata the value), which is the form for a value that contains a semicolon.

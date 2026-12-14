@@ -100,13 +100,12 @@ it for its dependencies (`SBM3043`).
 
 **Subject.** `--kind` (library, application, framework, container, file,
 or other), `--supplier`, `--author`, `--author-url`, `--author-email`,
-and `--manufacturer-url` describe the package. Without them the tool
-takes the values from the nuspec of the package.
+and `--manufacturer-url` describe the package. Without them the values come from the nuspec.
 
 **Dependencies.** `--published-project <id>[=<version>]` (repeatable) names the projects published in the same
 release. `--build-dependencies include|exclude` (default `include`) records or leaves out build-time and
 development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
-concluded license. Reviewed: `--conclude-license` (`input-sbom`).
+concluded license. Reviewed: `--conclude-license`, `declared=` (`input-sbom`).
 `--assembly-name <name>` (repeatable) names an output assembly that is not the package id (no
 `SBM3016`). `--detector <name>` (repeatable) restricts the detectors to `project-assets`, `packages-config`, `nuspec`
 and `embedded-sbom`; those with evidence run by default; an unknown name is `SBM3024`.

@@ -314,8 +314,28 @@ public partial class DecorationAndConformanceTests
     /// </summary>
     /// <param name="workspace">The workspace.</param>
     /// <param name="items">The XML of the items.</param>
-    private static void WriteConcludeItems(FixtureWorkspace workspace, string items) =>
-        File.WriteAllText(workspace.PathOf("Directory.Build.props"), "<Project><ItemGroup>" + items + "</ItemGroup></Project>");
+    /// <param name="properties"></param>
+    private static void WriteConcludeItems(FixtureWorkspace workspace, string items, string properties = "") =>
+        File.WriteAllText(
+            workspace.PathOf("Directory.Build.props"),
+            "<Project>" + (properties.Length == 0 ? string.Empty : "<PropertyGroup>" + properties + "</PropertyGroup>") +
+            "<ItemGroup>" + items + "</ItemGroup></Project>");
+
+    /// <summary>
+    ///     Creates the XML of one <c>SbomMarkConclude</c> item for the package under test, with a version range of the
+    ///     major version of the package and the license that the package declares, as the user guide recommends.
+    /// </summary>
+    /// <param name="declared">The <c>Declared</c> metadata.</param>
+    /// <returns>The XML.</returns>
+    private static string MajorRangeItem(string declared)
+    {
+        // The range is the major version of the package that the test packed, with the lowest pre-release of the major
+        // versions as bounds, so that every version of that major version is inside, pre-releases included
+        var package = Path.GetFileNameWithoutExtension(PackageTestHarness.FindPackage(PackageTestHarness.ResolvePackagesDir())!);
+        var major = int.Parse(package[(PackageTestHarness.PackageId.Length + 1)..].Split('.')[0], System.Globalization.CultureInfo.InvariantCulture);
+        return $"<SbomMarkConclude Include=\"{PackageTestHarness.PackageId}\" Version=\"[{major}.0.0-0, {major + 1}.0.0-0)\" Declared=\"{declared}\" " +
+               "License=\"Apache-2.0\" Reason=\"nuspec expression and license file reviewed\" />";
+    }
 
     /// <summary>
     ///     Creates the XML of one <c>SbomMarkConclude</c> item for the package under test.
@@ -497,6 +517,90 @@ public partial class DecorationAndConformanceTests
         Assert.Equal(["review"], Properties(ConcludedLicense(component)!.Value, "sbommark:licenseProvenance"));
         Assert.Equal(["Reviewed the multi-targeted case."], Properties(component, "sbommark:licenseReason"));
         Assert.DoesNotMatch(@"warning SBM304[67]", result.Output);
+    }
+
+    /// <summary>
+    ///     Proves that an item with a major-version range and a <c>Declared</c> license that the package still declares
+    ///     (in another letter case) concludes the license, and that both embedded SBOMs record the reviewed declared
+    ///     license next to the reason (decision D55).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeItemRangeAndDeclared_AppliedAndRecordedInBothFormats()
+    {
+        // Arrange: the package under test declares MIT
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(workspace, MajorRangeItem("mit"));
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj").Succeeded();
+
+        // Assert: CycloneDX
+        var package = workspace.OnlyPackage("SampleLib.*.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        var component = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId)!.Value;
+        Assert.Equal(["review"], Properties(ConcludedLicense(component)!.Value, "sbommark:licenseProvenance"));
+        Assert.Equal(["nuspec expression and license file reviewed"], Properties(component, "sbommark:licenseReason"));
+        Assert.Equal(["MIT"], Properties(component, "sbommark:licenseReviewedDeclared"));
+
+        // Assert: SPDX
+        using var spdx = Spdx(package);
+        var spdxPackage = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => SbomJson.Text(p, "name") == PackageTestHarness.PackageId);
+        Assert.Equal("Apache-2.0", SbomJson.Text(spdxPackage, "licenseConcluded"));
+        Assert.Contains("sbommark:licenseReviewedDeclared=MIT", SbomJson.Text(spdxPackage, "comment"), StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"warning SBM304[6-9]", result.Output);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>Declared</c> license that the package no longer declares is the warning SBM3049 (the pack
+    ///     succeeds) and leaves the SBOM without the conclusion, and that it is an error under
+    ///     <c>TreatWarningsAsErrors</c> (decision D49 applies to SBM3049 as to SBM3046).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ConcludeItemDeclaredMismatch_WarnsSbm3049AndDoesNotApply()
+    {
+        // Arrange: the item was reviewed against Apache-2.0, the package declares MIT
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(workspace, MajorRangeItem("Apache-2.0"));
+
+        // Act: the warning run first, whose SBOM is read before the failing run deletes its package
+        var warned = workspace.Pack("SampleLib.csproj").Succeeded();
+        var package = workspace.OnlyPackage("SampleLib.*.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        var promoted = workspace.Pack("SampleLib.csproj", "-p:TreatWarningsAsErrors=true");
+
+        // Assert: a warning that names both licenses, and no conclusion in the SBOM
+        Assert.Matches(@"warning SBM3049: .*" + Regex.Escape(PackageTestHarness.PackageId) + @".*declared license changed since review: was Apache-2\.0, now MIT", warned.Output);
+        var component = SbomJson.Find(cyclonedx, PackageTestHarness.PackageId)!.Value;
+        Assert.Empty(Properties(component, "sbommark:licenseReason"));
+        Assert.Empty(Properties(component, "sbommark:licenseReviewedDeclared"));
+
+        // Assert: under TreatWarningsAsErrors the stale review fails the pack
+        Assert.NotEqual(0, promoted.ExitCode);
+        Assert.Contains("SBM3049", promoted.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves the recommended pattern for repositories where Dependabot updates packages: with
+    ///     <c>WarningsNotAsErrors</c> naming SBM3046 and SBM3049, a stale version and a changed declared license stay
+    ///     warnings under <c>TreatWarningsAsErrors</c> and the pack succeeds.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_StaleReviewsWithWarningsNotAsErrors_StayWarnings()
+    {
+        // Arrange: a stale exact version and a range whose declared license changed
+        using var workspace = PackageTestHarness.Prepare("Direct");
+        WriteConcludeItems(
+            workspace,
+            ConcludeItem("MIT", "Reviewed.", "9.9.9") + MajorRangeItem("Apache-2.0"),
+            "<TreatWarningsAsErrors>true</TreatWarningsAsErrors><WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>" +
+            "<PackageLicenseExpression>MIT</PackageLicenseExpression><Authors>Example Authors</Authors><Company>Example Company</Company>");
+
+        // Act
+        var result = workspace.Pack("SampleLib.csproj").Succeeded();
+
+        // Assert
+        Assert.Matches(@"warning SBM3046: ", result.Output);
+        Assert.Matches(@"warning SBM3049: ", result.Output);
     }
 
     /// <summary>

@@ -68,14 +68,16 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   value without a path, with a part that is not `role=` or `scope=`, or with a part twice is an `ArgumentException`; the
   generator checks the role, the scope and the file, and an error (SBM3041) is printed with its code and exits 1 without
   writing a file;
-- `--conclude-license "id=<id>[&version=<v>]&license=<expression>&reason=<text>"` (repeatable; decision D54) becomes an
+- `--conclude-license "id=<id>[&version=<v or range>][&declared=<expression>]&license=<expression>&reason=<text>"`
+  (repeatable; decisions D54 and D55) becomes an
   entry of `SbomGenerationOptions.LicenseConclusions`. Every value is percent-encoded (the MSBuild task uses
   `Uri.EscapeDataString`) and decoded with `Uri.UnescapeDataString`, so that a reason may hold `;`, `&`, `=` and `%`;
-  the value is split at `&` and each part at its first `=`. A part with another key than `id`, `version`, `license` or
-  `reason`, a part without `=`, an empty part (a leading, trailing or doubled `&`, or an empty value), or a key twice is
+  the value is split at `&` and each part at its first `=`. A part with another key than `id`, `version`, `declared`,
+  `license` or `reason`, a part without `=`, an empty part (a leading, trailing or doubled `&`, or an empty value), or a
+  key twice is
   an `ArgumentException`; a missing key stays empty and the generator
   checks the values (SBM3048 for an invalid conclusion, which is printed with its code and exits 1 without writing a
-  file; SBM3046 and SBM3047 are warnings);
+  file; SBM3046, SBM3047 and SBM3049 are warnings);
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder, or no sidecar
   files with `--embed`);
 - `--embed` and `--embed-notices` (embed the SBOMs, and the notices, into the package; `--embed-notices` needs

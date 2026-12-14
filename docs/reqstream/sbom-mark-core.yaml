@@ -461,16 +461,19 @@ sections:
       - id: SbomMarkCore-System-ReviewedLicenseConclusions
         title: >-
           The library shall apply the reviewed license conclusions of single packages (a package id, an optional
-          version, an SPDX license and a reason) to the NuGet components of the generated SBOM, with the provenance
-          `review` and the reason in both formats, also when the license differs from the declared one, and shall rank
-          them below a decoration and above the license URL table and the declared copy; a stale or unused conclusion
-          is a warning and an invalid one an error before anything is generated.
+          version or version range, an optional declared license that the package must still declare, an SPDX license
+          and a reason) to the NuGet components of the generated SBOM, with the provenance
+          `review`, the reason and the reviewed declared license in both formats, also when the license differs from the
+          declared one, and shall rank them below a decoration and above the license URL table and the declared copy; a
+          stale, unused or no longer matching conclusion is a warning and an invalid one an error before anything is
+          generated.
         tags: [system]
         justification: |
           The distribution license that BSI TR-03183-2 5.2.2 asks for is a determination that a person makes after
-          reviewing the package, and copying the declared license is not a review (SPDX 2.3 7.13; decision D54, see
-          the Design Decisions document). A stale or dead review must not stay silent, and an invalid one must not
-          produce an SBOM.
+          reviewing the package, and copying the declared license is not a review (SPDX 2.3 7.13; decisions D54 and
+          D55, see the Design Decisions document). A stale or dead review must not stay silent, and an invalid one must
+          not produce an SBOM. A license usually changes with a major version, which a version range covers, and a
+          relicensing in a minor version is caught by the declared license of the review.
         children:
           - SbomMarkCore-Generation-ReviewedConclusions
           - SbomMarkCore-SbomGenerator-ReviewedConclusions
@@ -480,6 +483,7 @@ sections:
           - SbomMarkCore-FormatShared-ReviewProvenance
         tests:
           - SbomMarkCore_Generate_ReviewedConclusion_ConcludedInBothFormatsAndSatisfiesSbm7207
+          - SbomMarkCore_Generate_ReviewedConclusion_RangeAndDeclaredGuard_RecordedInBothFormatsOrWarnsSbm3049
           - SbomMarkCore_Generate_ReviewedConclusion_PrecedenceDecorationThenItemThenDeclaredCopy
           - SbomMarkCore_Generate_ReviewedConclusion_ResolvesSbm3004
 

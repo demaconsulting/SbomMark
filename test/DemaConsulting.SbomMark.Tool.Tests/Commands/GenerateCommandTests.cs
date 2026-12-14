@@ -480,12 +480,104 @@ public class GenerateCommandTests
     /// <param name="version">The version, or null.</param>
     /// <param name="license">The license.</param>
     /// <param name="reason">The reason.</param>
+    /// <param name="declared">The declared license that was reviewed, or null.</param>
     /// <returns>The option value.</returns>
-    private static string Conclusion(string id, string? version, string license, string reason) =>
+    private static string Conclusion(string id, string? version, string license, string reason, string? declared = null) =>
         "id=" + Uri.EscapeDataString(id) +
         (version == null ? string.Empty : "&version=" + Uri.EscapeDataString(version)) +
+        (declared == null ? string.Empty : "&declared=" + Uri.EscapeDataString(declared)) +
         "&license=" + Uri.EscapeDataString(license) +
         "&reason=" + Uri.EscapeDataString(reason);
+
+    /// <summary>
+    ///     Test that <c>declared=</c> and a version range of <c>--conclude-license</c> reach the conclusion: it is applied
+    ///     to the version inside the range while the package still declares the reviewed license (in another spelling),
+    ///     and both written SBOMs record the reviewed declared license next to the reason (decision D55).
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ConcludeLicenseRangeAndDeclared_AppliedAndRecorded()
+    {
+        // Arrange: Fixture.Dep 1.2.3 declares MIT
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            fixture.GenerateArguments(
+                output,
+                "--conclude-license",
+                Conclusion("Fixture.Dep", "[1.0.0, 2.0.0)", "Apache-2.0", "Reviewed the license file.", " mit ")));
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("SBM3046", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3049", log, StringComparison.Ordinal);
+        using var cdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        var component = cdx.RootElement.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "Fixture.Dep");
+        var reviewed = component.GetProperty("properties").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "sbommark:licenseReviewedDeclared");
+        Assert.Equal("MIT", reviewed.GetProperty("value").GetString());
+        using var spdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")));
+        var package = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "Fixture.Dep");
+        Assert.Equal("Apache-2.0", package.GetProperty("licenseConcluded").GetString());
+        Assert.Contains("sbommark:licenseReviewedDeclared=MIT", package.GetProperty("comment").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a <c>declared=</c> license that the package no longer declares is the warning SBM3049 (exit code 0)
+    ///     and the conclusion is not applied, that a version outside the range is the warning SBM3046 that says so, and
+    ///     that a declared license that is not an SPDX expression and a range that is not valid are the error SBM3048.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ConcludeLicenseDeclaredChangedOrInvalid_ReportsCodes()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var changed = folder.Combine("changed");
+        var outside = folder.Combine("outside");
+        var invalid = folder.Combine("invalid");
+
+        // Act
+        var changedExit = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var changedLog,
+            fixture.GenerateArguments(changed, "--conclude-license", Conclusion("Fixture.Dep", "[1.0.0, 2.0.0)", "MIT", "Reviewed.", "Apache-2.0")));
+        var outsideExit = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var outsideLog,
+            fixture.GenerateArguments(outside, "--conclude-license", Conclusion("Fixture.Dep", "[2.0.0, 3.0.0)", "MIT", "Reviewed.", "MIT")));
+        var invalidExit = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var invalidLog,
+            fixture.GenerateArguments(
+                invalid,
+                "--conclude-license", Conclusion("Fixture.Dep", null, "MIT", "Reviewed.", "NOT A LICENSE"),
+                "--conclude-license", Conclusion("Fixture.Transitive", "[2.0.0, 1.0.0]", "MIT", "Reviewed.")));
+
+        // Assert: the changed license is a warning and nothing is concluded
+        Assert.Equal(0, changedExit);
+        Assert.Contains("warning SBM3049:", changedLog, StringComparison.Ordinal);
+        Assert.Contains("declared license changed since review: was Apache-2.0, now MIT", changedLog, StringComparison.Ordinal);
+        Assert.DoesNotContain("sbommark:licenseReason", File.ReadAllText(Path.Join(changed, GenerationFixture.BaseName + ".cdx.json")), StringComparison.Ordinal);
+
+        // Assert: a version outside the range is the stale warning
+        Assert.Equal(0, outsideExit);
+        Assert.Contains("warning SBM3046:", outsideLog, StringComparison.Ordinal);
+        Assert.Contains("outside the reviewed version range", outsideLog, StringComparison.Ordinal);
+
+        // Assert: invalid values are errors and nothing is written
+        Assert.Equal(1, invalidExit);
+        Assert.Contains("the Declared license 'NOT A LICENSE' is not an SPDX license expression", invalidLog, StringComparison.Ordinal);
+        Assert.Contains("the lower bound is higher than the upper bound", invalidLog, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(invalid));
+    }
 
     /// <summary>
     ///     Test that <c>--conclude-license</c> concludes the license of a dependency with the review provenance and the
