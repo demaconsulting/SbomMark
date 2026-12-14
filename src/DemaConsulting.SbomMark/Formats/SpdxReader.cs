@@ -962,7 +962,7 @@ internal static class SpdxReader
                     component.Distribution = new DistributionRef { Url = value };
                     break;
                 default:
-                    component.Properties[name] = value;
+                    component.Properties[name] = Generation.GenerationProperties.NormalizeLoadedValue(name, value);
                     break;
             }
         }

@@ -238,3 +238,23 @@ role that is not allowed is SBM3041 with exit code 1 and no output folder; a val
 or with a part twice, and a variable option without `--decoration`, are an `ArgumentException`; an invalid variable file
 is SBM4010 and a component id of two files SBM4006, both with exit code 1 and no files. These scenarios are tested by
 the tests of the same names.
+
+**GenerateCommand_Run_ConcludeLicense_AppliedToComponent**: The fixture package is generated with
+`--conclude-license "id=FIXTURE.dep&version=1.2.3&license=MIT&reason=Reviewed%20the%20license%20file."`; the exit code
+is 0, there is no SBM3046 or SBM3047, the CycloneDX SBOM has the reason property and the provenance `review`, and the
+SPDX package `Fixture.Dep` has `licenseConcluded` `MIT` and the reason in its license comments (the package id matches
+ignoring letter case). This scenario is tested by the test of the same name (decision D54).
+
+**GenerateCommand_Run_ConcludeLicenseEncodedReason_RoundTrips**: A reason with `;`, `&`, `=`, `%` and a line break,
+encoded with `Uri.EscapeDataString`, reaches the document as `Checked a;b & c=d at 100% of the files` (the line break
+is one space). This scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_ConcludeLicenseMalformed_FailsWithArgumentError**: A theory over a value with an unknown key, a
+part without `=`, a repeated key, a value without any key, and an empty part (a doubled, leading or trailing `&`, or an
+empty value): each throws an `ArgumentException` that names `--conclude-license`, and no output folder is created. This
+scenario is tested by the test of the same name.
+
+**GenerateCommand_Run_ConcludeLicenseInvalidStaleUnused_ReportsCodes**: A conclusion with an invalid license and one
+without a reason exit with 1, print `error SBM3048:` with both problems and write nothing; a conclusion of a version
+that is not resolved and one of a package that is not in the graph exit with 0 and print `warning SBM3046:` and
+`warning SBM3047:`. This scenario is tested by the test of the same name.

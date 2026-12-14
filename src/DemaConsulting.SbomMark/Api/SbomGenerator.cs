@@ -99,7 +99,8 @@ public static class SbomGenerator
     /// <exception cref="ArgumentException">Thrown when <see cref="SbomGenerationOptions.SubjectKind"/> is not known.</exception>
     /// <exception cref="SbomException">
     ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
-    ///     SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or fails, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, SBM7306 for an unknown
+    ///     SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or fails, SBM3048 for an invalid reviewed
+    ///     license conclusion, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, SBM7306 for an unknown
     ///     conformance profile, or SBM9001 on an internal error.
     /// </exception>
     public static SbomGenerationResult Generate(SbomGenerationOptions options)
@@ -108,9 +109,23 @@ public static class SbomGenerator
         try
         {
             var folder = !string.IsNullOrWhiteSpace(options.PayloadDirectory);
+
+            // A reviewed conclusion that is not valid stops the run before anything is read (decision D54)
+            LicenseResolver.ValidateConclusions(options.LicenseConclusions);
             var (model, diagnostics, unattributed, unresolvedLicenses) = folder
                 ? FolderEngine.Run(options)
                 : GenerationEngine.Run(options);
+
+            // The reviewed conclusions outrank the license URL table and the declared copy of the engine, and the
+            // decoration outranks them (decision D54)
+            foreach (var warning in LicenseResolver.ApplyConclusions(model, options.LicenseConclusions ?? []))
+            {
+                var at = diagnostics.ToList().FindIndex(d => IsAfter(d, warning.Code));
+                var merged = diagnostics.ToList();
+                merged.Insert(at < 0 ? merged.Count : at, warning);
+                diagnostics = merged;
+            }
+
             var decorations = options.GetAllDecorations();
             var attributed = new HashSet<string>(StringComparer.Ordinal);
             if (decorations.Count > 0)
@@ -150,7 +165,10 @@ public static class SbomGenerator
             var document = new SbomDocument(model, []);
 
             // The conformance findings of the finished (decorated) model: one warning per failed rule (decision D22)
-            var conformance = RuleEngine.EvaluateForGeneration(document.Model, options.ConformanceProfiles);
+            var conformance = RuleEngine.EvaluateForGeneration(
+                document.Model,
+                options.ConformanceProfiles,
+                options.ConformanceIncludeExcluded);
             return new SbomGenerationResult(document, [.. diagnostics, .. conformance]);
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))

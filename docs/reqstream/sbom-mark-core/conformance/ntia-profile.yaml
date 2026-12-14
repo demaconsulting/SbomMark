@@ -24,5 +24,17 @@ sections:
                   - NtiaProfile_Rules_AllEight_HaveFixtures
                   - NtiaProfile_KnownUnknowns_IncompleteOrListedDependencies_Pass
                   - NtiaProfile_Relationship_ContainedComponent_CountsAsIncluded
-                  - NtiaProfile_BuildOnlyComponent_NoSupplierOrCompletenessRequired
                   - NtiaProfile_SubjectWithBuildEdgeToIt_NotBuildOnly
+
+              - id: SbomMarkCore-NtiaProfile-DeliveryScope
+                title: >-
+                  The NtiaProfile component rules (SBM7001 to SBM7005 and SBM7008) shall not examine a component that
+                  does not ship unless the caller includes excluded components, and shall examine the same component
+                  when it is a runtime dependency; the subject is never skipped.
+                justification: |
+                  The minimum elements describe the delivered software. The generic delivery scope of the rule engine
+                  replaces the supplier and known-unknowns exemption of decision D48 (decision D54).
+                tests:
+                  - NtiaProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict
+                  - NtiaProfile_BuildOnlyComponent_SkippedByDefault
+                  - NtiaProfile_BuildOnlyComponent_StrictReportsSupplier

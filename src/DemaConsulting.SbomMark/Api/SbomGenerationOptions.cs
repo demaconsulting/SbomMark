@@ -328,6 +328,17 @@ public sealed class SbomGenerationOptions
     public IReadOnlyList<SbomInputSbom> InputSboms { get; init; } = [];
 
     /// <summary>
+    ///     Gets the reviewed license conclusions of single packages (decision D54); the default is none. Each is applied
+    ///     to the NuGet component of that package id (and version, when named) after the dependency graph is built and
+    ///     before the decoration, with the provenance <c>review</c> and its reason. The precedence of the concluded
+    ///     license is: a decoration <c>concluded-license</c>, then a reviewed conclusion, then the license URL table, then
+    ///     <see cref="ConcludeFromDeclared"/>, then none. An invalid conclusion is the error SBM3048 (thrown before
+    ///     anything is generated); a stale one is the warning SBM3046 and an unused one the warning SBM3047. See
+    ///     <see cref="SbomLicenseConclusion"/>.
+    /// </summary>
+    public IReadOnlyList<SbomLicenseConclusion> LicenseConclusions { get; init; } = [];
+
+    /// <summary>
     ///     Gets the decorations of the run in the order in which they are applied: <see cref="Decoration"/> first, then
     ///     <see cref="Decorations"/>.
     /// </summary>
@@ -336,6 +347,17 @@ public sealed class SbomGenerationOptions
         .. Decoration == null ? [] : new[] { Decoration },
         .. (Decorations ?? []).Where(d => d != null),
     ];
+
+    /// <summary>
+    ///     Gets whether the component rules of <see cref="ConformanceProfiles"/> also evaluate the components that do not
+    ///     ship. The default is false: a component does not ship when it is not the subject and every relationship that
+    ///     reaches it is a depends-on relationship with the scope build or development (the packages that the SBOM
+    ///     records as CycloneDX <c>scope: excluded</c> or SPDX <c>BUILD_TOOL_OF</c>, <c>DEV_DEPENDENCY_OF</c> and the
+    ///     like), so analyzers and other build tools do not give conformance warnings, and one SBM7307 information
+    ///     gives the count and up to five names. They stay in the SBOM either way. Set true to evaluate every listed
+    ///     component (see <see cref="SbomCheckOptions.IncludeExcluded"/>).
+    /// </summary>
+    public bool ConformanceIncludeExcluded { get; init; }
 
     /// <summary>
     ///     Gets the names of the conformance profiles that are evaluated on the generated SBOM, whose failed rules are

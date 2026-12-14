@@ -41,7 +41,11 @@ Every other type is stateless and thread-safe.
 #### Key Methods
 
 **FormatText.Provenance** and **ParseProvenance**: Convert a license provenance to its text (`decoration`, `url-table`,
-`first-party`, `declared-copy`, `source`) [D23] and back; an unknown text parses to nothing.
+`first-party`, `declared-copy`, `review`, `source`) [D23, D54] and back; an unknown text parses to nothing. The
+provenance `review` marks a reviewed license conclusion; its reason is the component property
+`sbommark:licenseReason` (`GenerationProperties.LicenseReason`), which both writers write and both readers read back as
+an ordinary property; the readers put the reason of a loaded document on one line (`NormalizeLicenseReason`), because
+the SPDX comments are line-based.
 
 **FormatText.ReadLicense**: Parses a loaded license value. An empty text is NOASSERTION; an invalid expression becomes
 NOASSERTION with SBM1104 naming the element.

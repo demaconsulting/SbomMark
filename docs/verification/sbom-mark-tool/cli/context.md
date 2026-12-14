@@ -235,6 +235,18 @@ an input, two `--profile` options, `--policy` and a global `--depth` after the c
 not given is null or empty, and the global options are set. This scenario is tested by
 `Context_Create_CheckCommand_ParsesInputAndOptions`.
 
+**Context_Parse_CheckIncludeExcluded_IsAFlag**: `check --include-excluded a.json` sets the flag and keeps `a.json` as
+the input (the option takes no value); without it the flag is not set; `generate` and `verify` reject the option. This
+scenario is tested by the test of the same name.
+
+**Context_Parse_GenerateConformanceIncludeExcluded_IsAFlag**: `generate --conformance ntia-2021
+--conformance-include-excluded --format spdx` sets the flag and keeps the values of the options around it; `check`
+rejects the option. This scenario is tested by the test of the same name.
+
+**Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption**: `generate` with two `--conclude-license` values
+around `--format spdx` keeps both values exactly as given (they hold `&` and `=` as separators and `%3B`-style escapes)
+in the order of the options and keeps the other option; `check` rejects the option, and the option without a value is an
+argument error. This scenario is tested by the test of the same name (decision D54).
 **Context_Create_CommandErrors_ThrowArgumentException**: An unknown command, a command option before the command, a
 command option without its value (also when another option stands in its place), and an option of another command each
 throw an `ArgumentException` with the documented message. This scenario is tested by

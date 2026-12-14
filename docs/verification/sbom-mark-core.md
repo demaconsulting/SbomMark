@@ -265,6 +265,29 @@ dependency, is saved as CycloneDX, loaded and checked against the NTIA profile; 
 has SBM7001, naming the dependency and citing the NTIA clause. This scenario is tested by
 `SbomMarkCore_Check_NtiaMissingSupplier_Finding`.
 
+**SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault**: Generating the SBOM of a tool with build-only
+analyzers under all three profiles keeps the analyzers in both formats (`scope: excluded` in CycloneDX) but names none
+of them in a warning, reports them in one SBM7307 information, and names them in SBM7207 when
+`ConformanceIncludeExcluded` is set. This scenario is tested by the test of the same name; the check of a loaded
+document is covered by the Conformance subsystem scenarios.
+
+**SbomMarkCore_Generate_ReviewedConclusion_ConcludedInBothFormatsAndSatisfiesSbm7207**: The fixture library with a
+declared dependency (`Declared.Pkg`, declared `Apache-2.0`) is generated with a reviewed conclusion of `MIT` for
+`declared.pkg` at version `1.0.0`. The model has the concluded license `MIT`, the provenance review and the declared
+license unchanged; the CycloneDX component has a license object acknowledged `concluded` with
+`sbommark:licenseProvenance=review` and the reason property; the SPDX package has `licenseConcluded` `MIT` and the
+reason in its license comments; the SBM7207 finding no longer names `Declared.Pkg` and still names the dependency that
+has no conclusion. This scenario is tested by the test of the same name (decision D54).
+
+**SbomMarkCore_Generate_ReviewedConclusion_PrecedenceDecorationThenItemThenDeclaredCopy**: The same package is generated
+with `ConcludeFromDeclared` (the conclusion is the declared `Apache-2.0` with the provenance declared-copy), with the
+reviewed conclusion added (`MIT`, review), and with a decoration that states `concluded-license: BSD-3-Clause`
+(`BSD-3-Clause`, decoration, and no reason property); a decoration that states no concluded license leaves the reviewed
+conclusion and its reason. This scenario is tested by the test of the same name.
+
+**SbomMarkCore_Generate_ReviewedConclusion_ResolvesSbm3004**: A dependency whose nuspec names no license gives SBM3004;
+with a reviewed conclusion for it there is no SBM3004 and the component is concluded `MIT`. This scenario is tested by
+the test of the same name (decision D50 skips a component whose concluded license is an expression).
 **SbomMarkCore_Check_DeniedLicense_Error**: An MIT package with a GPL-3.0-only dependency is saved as CycloneDX, loaded
 and checked against a policy that denies GPL-3.0-only; the only finding is the error SBM7301, naming
 `Gpl.Dependency (GPL-3.0-only)`. This scenario is tested by `SbomMarkCore_Check_DeniedLicense_Error`.

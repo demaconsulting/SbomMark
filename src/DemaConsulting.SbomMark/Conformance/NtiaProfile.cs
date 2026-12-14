@@ -37,11 +37,12 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         Interpretations (the model keeps an absent completeness statement and an <c>unknown</c> one as the same
 ///         state): the dependency-relationship rule (SBM7005) flags a component that no relationship includes, except
 ///         the subject; the known-unknowns rule (SBM7008) flags a component that lists no dependency and does not
-///         state that its dependencies are complete (known empty) or incomplete; the supplier rule (SBM7001) and the
-///         known-unknowns rule do not apply to a build-only component (every relationship that reaches it has the scope
-///         build or development and nothing contains it), because the minimum elements describe the software that is
-///         delivered and the maker of a build tool that an SBOM of another tool lists is not known (decision D48).
-///         Stateless and thread-safe.
+///         state that its dependencies are complete (known empty) or incomplete. The component rules examine the
+///         components that ship only: a component outside the scope of delivery (the delivered roots reach it, but by
+///         no runtime or contains path, for example a build tool and what only that tool depends on) is skipped by the
+///         rule engine, because the minimum elements describe the software that is delivered and the maker of a build
+///         tool that an SBOM of another tool lists is not known (decisions D48 and D54; the strict option of the
+///         engine examines it as well). Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class NtiaProfile
@@ -54,8 +55,7 @@ internal static class NtiaProfile
         ConformanceRule.ForComponents(
             "SBM7001",
             "NTIA 2021, Data Fields: Supplier Name",
-            (model, component) => (component.Supplier == null || RuleText.IsBlank(component.Supplier.Name)) &&
-                                  !RuleText.IsBuildOnly(model, component)),
+            (_, component) => component.Supplier == null || RuleText.IsBlank(component.Supplier.Name)),
         ConformanceRule.ForComponents(
             "SBM7002",
             "NTIA 2021, Data Fields: Component Name",
@@ -84,7 +84,6 @@ internal static class NtiaProfile
             "SBM7008",
             "NTIA 2021, Data Fields: Dependency Relationship (known unknowns)",
             (model, component) => component.DependencyCompleteness == Completeness.Unknown &&
-                                  !RuleText.IsBuildOnly(model, component) &&
                                   !model.Relationships.Any(r => r.Kind == RelationshipKind.DependsOn && r.From == component.Key)),
     ];
 
@@ -119,20 +118,103 @@ internal static class RuleText
         party != null && (!IsBlank(party.Email) || !IsBlank(party.Url));
 
     /// <summary>
-    ///     Checks whether a component is a tool of the build rather than a part of the delivered software: it is not the
-    ///     subject, it is the target of depends-on relationships, all of them with the scope build or development, and
-    ///     nothing contains it (decision D48).
+    ///     Gets the keys of the components that do not ship (decisions D48 and D54), computed in one pass. Skipping
+    ///     requires positive evidence: a component does not ship when the delivered roots reach it through some
+    ///     path, but through no runtime path. The roots are the described components (the subject first) and every
+    ///     component that no relationship reaches (so that a flat document without relationships skips nothing).
+    ///     A runtime path starts at a root and follows the depends-on relationships whose scope is runtime or
+    ///     unscoped, and the contains relationships, from the dependent to the dependency and from the container to
+    ///     the contained (the readers normalize the direction of every SPDX relationship type that way), through
+    ///     components that ship only. Any path follows every relationship, whatever its kind or scope, from every
+    ///     component that it reaches, including one that does not ship. A component that a build or development
+    ///     relationship reaches, or that only a component that does not ship reaches (a runtime dependency of a build
+    ///     tool, or what a build tool contains), is therefore not shipped; one that any runtime path reaches ships,
+    ///     whatever other paths reach it. A component that no root reaches at all (for example a cycle that nothing
+    ///     reaches) has no such evidence and is evaluated. Terminates on cycles.
     /// </summary>
     /// <param name="model">The model.</param>
-    /// <param name="component">The component.</param>
-    /// <returns>True for a build-only component.</returns>
-    public static bool IsBuildOnly(SbomModel model, Component component)
+    /// <returns>The keys of the components that do not ship; empty when every component ships.</returns>
+    public static IReadOnlySet<string> NotShipped(SbomModel model)
     {
-        var incoming = model.Relationships.Where(r => r.To == component.Key && r.From != component.Key).ToList();
-        return !ReferenceEquals(component, model.Subject) &&
-               incoming.Count > 0 &&
-               incoming.All(r => r.Kind == RelationshipKind.DependsOn && r.Scope is DependencyScope.Build or DependencyScope.Development);
+        // Index every edge, and the edges that carry delivery, and note the components that any relationship reaches
+        var allEdges = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var runtimeEdges = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var reachedByRelationship = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var relationship in model.Relationships.Where(r => r.From != r.To))
+        {
+            reachedByRelationship.Add(relationship.To);
+            AddEdge(allEdges, relationship.From, relationship.To);
+            if (relationship.Kind != RelationshipKind.DependsOn ||
+                relationship.Scope is not (DependencyScope.Build or DependencyScope.Development))
+            {
+                AddEdge(runtimeEdges, relationship.From, relationship.To);
+            }
+        }
+
+        // The roots: the described components and the components that nothing reaches
+        var roots = model.Components.Keys.Where(key => !reachedByRelationship.Contains(key))
+            .Concat(model.DescribedKeys.Where(model.Components.ContainsKey))
+            .ToList();
+
+        // A component ships when a runtime path reaches it; it is reached when any path does
+        var shipped = Reach(roots, runtimeEdges);
+        var reached = Reach(roots, allEdges);
+
+        // Not shipped: reached through some path, but through no runtime path
+        return new HashSet<string>(
+            reached.Where(key => model.Components.ContainsKey(key) && !shipped.Contains(key)),
+            StringComparer.Ordinal);
     }
+
+    /// <summary>
+    ///     Adds a directed edge to an adjacency index.
+    /// </summary>
+    /// <param name="edges">The adjacency index.</param>
+    /// <param name="from">The key of the component the edge leaves.</param>
+    /// <param name="to">The key of the component the edge reaches.</param>
+    private static void AddEdge(Dictionary<string, List<string>> edges, string from, string to)
+    {
+        if (!edges.TryGetValue(from, out var targets))
+        {
+            edges[from] = targets = [];
+        }
+
+        targets.Add(to);
+    }
+
+    /// <summary>
+    ///     Gets the keys reachable from the roots through the edges, the roots included.
+    /// </summary>
+    /// <param name="roots">The keys to start at.</param>
+    /// <param name="edges">The adjacency index to follow.</param>
+    /// <returns>The keys of the roots and of everything the edges reach from them.</returns>
+    private static HashSet<string> Reach(IEnumerable<string> roots, Dictionary<string, List<string>> edges)
+    {
+        // Start at the roots
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<string>();
+        foreach (var key in roots.Where(visited.Add))
+        {
+            pending.Push(key);
+        }
+
+        // Follow the edges; the visited set ends a cycle
+        while (pending.Count > 0)
+        {
+            if (!edges.TryGetValue(pending.Pop(), out var targets))
+            {
+                continue;
+            }
+
+            foreach (var target in targets.Where(visited.Add))
+            {
+                pending.Push(target);
+            }
+        }
+
+        return visited;
+    }
+
 
     /// <summary>
     ///     Checks whether a component is the subject of a document that cannot carry the hash of its own deployable

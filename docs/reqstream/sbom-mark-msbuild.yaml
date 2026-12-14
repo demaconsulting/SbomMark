@@ -474,6 +474,43 @@ sections:
           - SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatProfile
           - SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails
 
+      - id: SbomMarkMsbuild-System-ConformanceIncludeExcluded
+        title: >-
+          SbomMarkMsbuild shall not report conformance findings for the build-only packages of the project (the
+          components that do not ship) by default, shall say so with one information, shall keep them in the SBOMs, and
+          shall report them when the SbomMarkConformanceIncludeExcluded property is true.
+        tags: [system]
+        justification: |
+          Analyzers and the SbomMark package itself are recorded as excluded and do not ship, so a warning about their
+          supplier or license is noise in the build of the project; a strict audit sets the property (decision D54,
+          see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ConformanceIncludeExcluded
+        tests:
+          - SbomMarkMsbuild_Pack_BuildOnlyPackage_ConformanceSkipsItByDefault
+          - SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage
+
+      - id: SbomMarkMsbuild-System-ConcludeItems
+        title: >-
+          SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version, an
+          SPDX license and a reason) as reviewed license conclusions in the SBOMs of single-targeted and multi-targeted
+          projects, outranked by a decoration and outranking SbomMarkConcludeFromDeclared, regenerate the SBOMs when an
+          item changes, warn for a stale or unused item, and fail the pack with SBM3048 for an invalid one.
+        tags: [system]
+        justification: |
+          The project, and not a side file, is where a team states what it reviewed, and a review that no longer
+          applies must not stay silent (decision D54, see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ConcludeItems
+        tests:
+          - SbomMarkMsbuild_Pack_ConcludeItem_ConcludesLicenseWithReviewProvenance
+          - SbomMarkMsbuild_Pack_ConcludeItemStaleOrUnused_WarnsAndDoesNotApply
+          - SbomMarkMsbuild_Pack_ConcludeItemStaleWithTreatWarningsAsErrors_Fails
+          - SbomMarkMsbuild_Pack_ConcludeItemInvalid_FailsWithSbm3048
+          - SbomMarkMsbuild_Pack_ConcludeItem_MultiTargetProject_Applied
+          - SbomMarkMsbuild_Pack_ConcludeItemChanged_Regenerates
+          - SbomMarkMsbuild_Pack_ConcludeItemAndDecoration_DecorationWins
+          - SbomMarkMsbuild_Pack_ConcludeItemAndConcludeFromDeclared_ItemWins
       - id: SbomMarkMsbuild-System-GenerateForMsi
         title: >-
           For WiX projects, SbomMarkMsbuild shall write CycloneDX and SPDX SBOMs next to the MSI whose file hashes are

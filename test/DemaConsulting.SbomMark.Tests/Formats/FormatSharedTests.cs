@@ -44,6 +44,8 @@ public class FormatSharedTests
         }
 
         Assert.Equal("url-table", FormatText.Provenance(LicenseProvenance.UrlTable));
+        Assert.Equal("review", FormatText.Provenance(LicenseProvenance.Reviewed));
+        Assert.Equal(LicenseProvenance.Reviewed, FormatText.ParseProvenance("review"));
         Assert.Null(FormatText.ParseProvenance("unknown"));
         Assert.Null(FormatText.ParseProvenance(null));
     }

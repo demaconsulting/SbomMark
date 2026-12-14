@@ -68,6 +68,11 @@ the nuspec inside the package [D10], so there is no name or version member.
   third-party detectors open and this step adds no assembly loading.
 - `IncludeBuildDependencies`: `bool`, default true [D6].
 - `ConcludeFromDeclared`: `bool`, default false [D23].
+- `LicenseConclusions`: `IReadOnlyList<SbomLicenseConclusion>` — the reviewed license conclusions of single packages
+  (decision D54), each with `PackageId`, an optional `Version`, an SPDX `License` and a `Reason`. They are validated
+  before anything is read (SBM3048) and applied by `LicenseResolver.ApplyConclusions` after the engine and before the
+  decoration, with the provenance `review`. The precedence of the concluded license is a decoration, then a reviewed
+  conclusion, then the license URL table, then `ConcludeFromDeclared`, then none.
 - `Timestamp`: `string?` — an ISO 8601 date or time, or epoch seconds; `DeterministicTimestamp`: `string?` — the value
   of NuGet's property, used when `Timestamp` is not set; `true` and `false` are ignored [D7].
 - `NamespaceBase`: `string?` and `RandomIdentity`: `bool` [D8].
@@ -84,6 +89,11 @@ the nuspec inside the package [D10], so there is no name or version member.
 the file that the package is built for, for example `net10.0`), `RuntimeIdentifier` (or null) and `Bundled` (default
 `false`; `true` when the file is the restore data of a project whose output the package bundles, decision D47). A
 binding without target frameworks is an error (SBM3002) [D20].
+
+**SbomLicenseConclusion**: `public sealed class` with `init`-only members — `PackageId` (compared ignoring letter case),
+`Version` (null or empty for every version; compared as a NuGet version), `License` (an SPDX expression, not
+`NOASSERTION`, `NONE` or a `LicenseRef-`) and `Reason` (required; line breaks and runs of white space become one space).
+It holds data only and is tracked in `PublicAPI.Unshipped.txt` [D54].
 
 **SbomInstallerEvidence**: `public enum` — `None` (0), `InstalledBytes` (1), `PayloadFolder` (2) and `FallbackFolder`
 (3); see `InstallerEvidence` above. Its members are tracked in `PublicAPI.Unshipped.txt`.
@@ -129,18 +139,23 @@ Invariants: the types hold data only, no MSBuild type and no model type appears 
 - *Postconditions*: The document is in canonical order and has no source format; identical options and an identical
   timestamp give a byte-identical document when it is saved.
 
-The method calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the
+The method first validates `LicenseConclusions` with `LicenseResolver.ValidateConclusions` (SBM3048 before any input is
+read), then calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for a folder or an installer, applies the
+reviewed conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046 and SBM3047 join the diagnostics in
+code order; decision D54), applies the
 decoration with `DecorationEngine.ApplyAll` for `Decoration` and `Decorations` (step 11 of the pipeline, before the
 model is canonicalized), wraps the model in an `SbomDocument` with no load diagnostics, and evaluates
-`ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration`; the decoration warnings and the
-conformance warnings are added to the diagnostics.
+`ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`,
+decision D54: by default the components that do not ship are skipped and one SBM7307 information reports them); the
+decoration warnings and the conformance warnings are added to the diagnostics.
 
 #### Error Handling
 
 - A null `options` throws `ArgumentNullException`; an unknown `SubjectKind` throws `ArgumentException`.
 - A missing or invalid input throws `SbomException` with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
   SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or that fails, SBM3041 for an input SBOM
-  that cannot be used, SBM4005, SBM4006 or SBM4009 when a decoration cannot be applied, or SBM7306 for an unknown
+  that cannot be used, SBM3048 for an invalid reviewed license conclusion (all of them in one exception), SBM4005,
+  SBM4006 or SBM4009 when a decoration cannot be applied, or SBM7306 for an unknown
   conformance profile (see *Api Design* for the catalog). An unknown `SubjectKind` or `InstallerEvidence` is an
   `ArgumentException`.
 - Any other exception, including I/O errors, is wrapped as `SbomException` with SBM9001 and the original exception as

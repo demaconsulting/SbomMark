@@ -145,13 +145,14 @@ internal static class FormatText
     ///     Gets the text of a license provenance (decision D23).
     /// </summary>
     /// <param name="provenance">The provenance.</param>
-    /// <returns><c>decoration</c>, <c>url-table</c>, <c>first-party</c>, <c>declared-copy</c> or <c>source</c>.</returns>
+    /// <returns><c>decoration</c>, <c>url-table</c>, <c>first-party</c>, <c>declared-copy</c>, <c>review</c> or <c>source</c>.</returns>
     public static string Provenance(Model.LicenseProvenance provenance) => provenance switch
     {
         Model.LicenseProvenance.Decoration => "decoration",
         Model.LicenseProvenance.UrlTable => "url-table",
         Model.LicenseProvenance.FirstParty => "first-party",
         Model.LicenseProvenance.DeclaredCopy => "declared-copy",
+        Model.LicenseProvenance.Reviewed => "review",
         _ => "source",
     };
 
@@ -166,6 +167,7 @@ internal static class FormatText
         "url-table" => Model.LicenseProvenance.UrlTable,
         "first-party" => Model.LicenseProvenance.FirstParty,
         "declared-copy" => Model.LicenseProvenance.DeclaredCopy,
+        "review" => Model.LicenseProvenance.Reviewed,
         "source" => Model.LicenseProvenance.Source,
         _ => null,
     };

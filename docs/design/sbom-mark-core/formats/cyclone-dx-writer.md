@@ -134,7 +134,8 @@ The concluded provenance [D23] is written as `license.properties[{sbommark:licen
 object (a listed id or a `LicenseRef-`). A concluded compound expression cannot carry it, because CycloneDX 1.6
 expression entries have no properties, so the provenance is written as a component property
 `sbommark:licenseProvenance` instead. The provenance values are `decoration`, `url-table`, `first-party`,
-`declared-copy` and `source`.
+`declared-copy`, `review` and `source`. The reason of a reviewed conclusion [D54] is the ordinary component property
+`sbommark:licenseReason`, which is written with the other properties and read back through them.
 
 A CycloneDX 1.6 `licenses` array holds either license objects or exactly one expression. When the declared and the
 concluded licenses both produce an entry and either of them is an expression, only the concluded entry is written and

@@ -426,6 +426,9 @@ internal static class DecorationEngine
 
         component.ConcludedLicense = value;
         component.ConcludedProvenance = value.Kind == LicenseValueKind.NoAssertion ? null : LicenseProvenance.Decoration;
+
+        // The decoration replaces a reviewed conclusion (decision D54), so the reason of that review goes with it
+        component.Properties.Remove(Generation.GenerationProperties.LicenseReason);
     }
 
     /// <summary>

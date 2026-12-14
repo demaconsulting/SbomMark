@@ -53,7 +53,9 @@ The command is stateless: a static class with no fields. Its input is the `Conte
 - `--build-dependencies include|exclude` (default `include`), `--conclude-from-declared`, `--random-identity` and
   `--conformance <profiles>|none` (default `bsi-tr-03183-2`, the profile names separated by `;` or `,`; they become
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
-  command prints);
+  command prints), and the flag `--conformance-include-excluded` (`SbomGenerationOptions.ConformanceIncludeExcluded`,
+  decision D54: by default the conformance rules skip the components that do not ship and one SBM7307 information says
+  how many);
 - `--decoration <file>`, `--variable-file <json>` and `--variable <name>=<value>` (all repeatable; decisions D37 and
   D43). The variables are those of the `--variable-file` files in order (`SbomDecoration.LoadVariables`, a later file
   wins), over which every `--variable` wins; each `--decoration` file is loaded with
@@ -66,6 +68,14 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   value without a path, with a part that is not `role=` or `scope=`, or with a part twice is an `ArgumentException`; the
   generator checks the role, the scope and the file, and an error (SBM3041) is printed with its code and exits 1 without
   writing a file;
+- `--conclude-license "id=<id>[&version=<v>]&license=<expression>&reason=<text>"` (repeatable; decision D54) becomes an
+  entry of `SbomGenerationOptions.LicenseConclusions`. Every value is percent-encoded (the MSBuild task uses
+  `Uri.EscapeDataString`) and decoded with `Uri.UnescapeDataString`, so that a reason may hold `;`, `&`, `=` and `%`;
+  the value is split at `&` and each part at its first `=`. A part with another key than `id`, `version`, `license` or
+  `reason`, a part without `=`, an empty part (a leading, trailing or doubled `&`, or an empty value), or a key twice is
+  an `ArgumentException`; a missing key stays empty and the generator
+  checks the values (SBM3048 for an invalid conclusion, which is printed with its code and exits 1 without writing a
+  file; SBM3046 and SBM3047 are warnings);
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder, or no sidecar
   files with `--embed`);
 - `--embed` and `--embed-notices` (embed the SBOMs, and the notices, into the package; `--embed-notices` needs

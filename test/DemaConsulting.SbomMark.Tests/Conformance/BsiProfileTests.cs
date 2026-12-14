@@ -73,6 +73,25 @@ public class BsiProfileTests
         ConformanceFixtures.AssertDefectReported(code);
 
     /// <summary>
+    ///     Gets the codes of the BSI rules about components that a relationship reaches.
+    /// </summary>
+    public static TheoryData<string> ScopedCodes { get; } = [.. ConformanceFixtures.ScopedComponentCodes(ConformanceFixtures.Bsi)];
+
+    /// <summary>
+    ///     Proves that every component rule (SBM7203 to SBM7209 and SBM7212 to SBM7215) skips a component that does not
+    ///     ship by default (build and development scope alike) and evaluates it with the strict option.
+    /// </summary>
+    /// <param name="code">The code of the rule.</param>
+    [Theory]
+    [MemberData(nameof(ScopedCodes))]
+    public void BsiProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict(string code)
+    {
+        // Act / Assert: both scopes that do not ship
+        ConformanceFixtures.AssertSkippedWhenNotShipped(code, DependencyScope.Build);
+        ConformanceFixtures.AssertSkippedWhenNotShipped(code, DependencyScope.Development);
+    }
+
+    /// <summary>
     ///     Proves that each rule cites its clause of the guideline, and that the profile has the sixteen rules.
     /// </summary>
     /// <param name="code">The code of the rule.</param>

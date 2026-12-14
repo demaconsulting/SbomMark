@@ -341,12 +341,48 @@ scenario is tested by `SbomMarkMsbuild_Pack_ConformanceProfileChosen_OnlyThatPro
 **SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails**: An unknown profile fails the pack with SBM7306. This scenario
 is tested by `SbomMarkMsbuild_Pack_ConformanceUnknownProfile_Fails`.
 
-**SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall**: Windows only. The `Wix` project, an installer for a
-payload of a deps file, a package, a runtime pack and loose files, is built with a fixed timestamp. The test makes its
-own administrative image of the MSI and hashes every extracted file except the copy of the MSI. The CycloneDX and SPDX
-sidecars next to the MSI list exactly those files with exactly those SHA-256 hashes, say that the hashes are those of
-the installed bytes, and have the package and the runtime pack as components. This scenario is tested by
-`SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall`.
+**SbomMarkMsbuild_Pack_BuildOnlyPackage_ConformanceSkipsItByDefault**: The `Direct` fixture, whose build-only package is
+the SbomMark MSBuild package itself (a `PrivateAssets` reference), is packed at normal verbosity; no conformance
+warning names the package, one `info SBM7307:` line does, and the embedded CycloneDX SBOM still lists it with
+`scope: excluded`. This scenario is tested by `SbomMarkMsbuild_Pack_BuildOnlyPackage_ConformanceSkipsItByDefault`.
+
+**SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage**: The same pack with
+`-p:SbomMarkConformanceIncludeExcluded=true` has a conformance warning that names the package and no SBM7307. This
+scenario is tested by `SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage`.
+
+**SbomMarkMsbuild_Pack_ConcludeItem_ConcludesLicenseWithReviewProvenance**: The `Direct` fixture gets an
+`SbomMarkConclude` item for the SbomMark package (the one component of its graph) through a `Directory.Build.props`,
+with the license `Apache-2.0` and a reason with `;`, `&` and `%`, once without and once with the resolved version. The
+embedded CycloneDX component has a concluded license object with the provenance review and the reason property, the SPDX
+package has `licenseConcluded` `Apache-2.0` and the reason in its license comments, and there is no SBM3046 or SBM3047.
+This scenario is tested by the test of the same name (a theory; decision D54).
+
+**SbomMarkMsbuild_Pack_ConcludeItemStaleOrUnused_WarnsAndDoesNotApply** and
+**SbomMarkMsbuild_Pack_ConcludeItemStaleWithTreatWarningsAsErrors_Fails**: An item for the version `9.9.9` is the
+warning SBM3046 and an item for an unknown package the warning SBM3047, the pack succeeds and the SBOM holds no
+conclusion; with `-p:TreatWarningsAsErrors=true` the stale item fails the pack. These scenarios are tested by the tests
+of the same names.
+
+**SbomMarkMsbuild_Pack_ConcludeItemInvalid_FailsWithSbm3048**: A theory over an item with a license that is not an SPDX
+expression, a `LicenseRef-`, no reason, no license, and the same id twice in another letter case: each fails the pack
+with `error SBM3048:` and the problem, and leaves no package in the output folder. This scenario is tested by the test
+of the same name.
+
+**SbomMarkMsbuild_Pack_ConcludeItem_MultiTargetProject_Applied**: The `MultiTarget` fixture (`netstandard2.0` and
+`net10.0`, packed in the outer build) with the same kind of item has the conclusion and the reason in its embedded
+CycloneDX SBOM. This scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_ConcludeItemChanged_Regenerates**,
+**SbomMarkMsbuild_Pack_ConcludeItemAndDecoration_DecorationWins** and
+**SbomMarkMsbuild_Pack_ConcludeItemAndConcludeFromDeclared_ItemWins**: Changing the license and the reason of the item
+and packing again changes the SBOM (the settings file is the incremental input); a decoration that states a concluded
+license replaces the conclusion and removes the reason; the item outranks `SbomMarkConcludeFromDeclared=true`. These
+scenarios are tested by the tests of the same names. **SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall**:
+Windows only. The `Wix` project, an installer for a payload of a deps file, a package, a runtime pack and loose files,
+is built with a fixed timestamp. The test makes its own administrative image of the MSI and hashes every extracted file
+except the copy of the MSI. The CycloneDX and SPDX sidecars next to the MSI list exactly those files with exactly those
+SHA-256 hashes, say that the hashes are those of the installed bytes, and have the package and the runtime pack as
+components. This scenario is tested by `SbomMarkMsbuild_BuildWixProject_SidecarHashesMatchAdminInstall`.
 
 **SbomMarkMsbuild_BuildWixProject_InstallSboms_InstallerCarriesPayloadSboms**: Windows only. With
 `SbomMarkMsiInstallSboms`, the administrative image holds both SBOMs of the payload in `_manifest`; the hashes in the

@@ -130,6 +130,10 @@ the line `sbommark:licenseProvenance={value}`:
 - `first-party`: Concluded license of a first-party component, licensed by the SBOM author.
 - `declared-copy`: Concluded license copied from the declared license in the package metadata by SbomMark; not
   independently reviewed.
+- `review`: Concluded license reviewed by the SBOM creator: {reason}. The reason is the one-line value of the
+  `sbommark:licenseReason` property (decision D54); without a reason the sentence ends with a full stop. The sentence
+  starts with `Concluded license `, like the others, so the reader drops it and regenerates it, and the property
+  round-trips as a package comment line `sbommark:licenseReason={reason}`.
 - `source`: Concluded license taken from the source document.
 
 ##### Files and the files-analyzed rule

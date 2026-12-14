@@ -52,6 +52,11 @@ the package that embeds it, is exempt from SBM7208 and SBM7213 (decision D48: th
 `extract` writes the sidecars that carry it); and logical
 components are not told apart.
 
+The component rules (SBM7203 to SBM7209 and SBM7212 to SBM7215) examine the components in the scope of delivery (5.1 and
+8.1.11 of the guideline): the rule engine skips a component that does not ship (CycloneDX `scope: excluded`, SPDX
+`BUILD_TOOL_OF` and the development relationship types) unless the caller includes excluded components, because 5.2.2
+reads "each component included in an SBOM" and a strict audit may want every listed component examined (decision D54).
+
 SBM7211 sums the counts of the unmapped categories `vulnerabilities` and `vulnerability compositions` of the model: the
 reader of a CycloneDX document counts the vulnerability entries and the compositions about vulnerabilities there.
 

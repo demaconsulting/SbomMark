@@ -75,7 +75,7 @@ namespace DemaConsulting.SbomMark;
 ///         <item><description>7xxx, conformance findings of <see cref="SbomDocument.Check"/> and of the profiles in
 ///         <see cref="SbomGenerationOptions.ConformanceProfiles"/>: SBM70xx NTIA 2021, SBM71xx CISA 2025 draft,
 ///         SBM72xx BSI TR-03183-2, SBM73xx license policy. SBM7305 (invalid license policy file) and SBM7306
-///         (unknown profile name) are thrown. Each message names the number of affected components and examples; the
+///         (unknown profile name) are thrown; SBM7307 is information. Each message names the number of affected components and examples; the
 ///         BSI findings carry the clause in <see cref="Clause"/>.</description></item>
 ///         <item><description>9xxx: SBM9001, an internal error, thrown.</description></item>
 ///     </list>
@@ -328,6 +328,16 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3045</c> (info): the license of a build-only or development component could not
     ///         be resolved; nothing of it ships. The same finding for a component that ships is <c>SBM3004</c>.
     ///         </description></item>
+    ///         <item><description><c>SBM3046</c> (warning): a reviewed license conclusion
+    ///         (<see cref="SbomGenerationOptions.LicenseConclusions"/>) names a version that the dependency graph does not
+    ///         resolve. The conclusion is stale (the package changed since the review) and was not applied.
+    ///         </description></item>
+    ///         <item><description><c>SBM3047</c> (warning): a reviewed license conclusion names a package that is not in the
+    ///         dependency graph, so the conclusion is unused.</description></item>
+    ///         <item><description><c>SBM3048</c> (error, thrown): a reviewed license conclusion has no package id, no
+    ///         license, a license that is not an SPDX expression or is a <c>LicenseRef-</c>, no reason, or repeats another
+    ///         conclusion of the same package id and version; the message names it. Nothing is generated.
+    ///         </description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):
@@ -496,6 +506,10 @@ public sealed class SbomDiagnostic
     ///         </description></item>
     ///         <item><description><c>SBM7306</c> (error, thrown): the conformance profile name is not known (the message
     ///         lists the known names).</description></item>
+    ///         <item><description><c>SBM7307</c> (info): the component rules did not evaluate components that
+    ///         do not ship (build and development dependencies, CycloneDX <c>scope: excluded</c>); the message gives the
+    ///         count and up to five names. Set <see cref="SbomCheckOptions.IncludeExcluded"/> or
+    ///         <see cref="SbomGenerationOptions.ConformanceIncludeExcluded"/> to evaluate them.</description></item>
     ///     </list>
     ///     <para>
     ///         9xxx:

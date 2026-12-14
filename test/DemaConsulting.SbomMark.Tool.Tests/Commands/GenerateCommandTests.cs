@@ -472,4 +472,152 @@ public class GenerateCommandTests
         Assert.Contains("error SBM3024:", log);
         Assert.False(Directory.Exists(output));
     }
+
+    /// <summary>
+    ///     Encodes a value of <c>--conclude-license</c> as the MSBuild task does.
+    /// </summary>
+    /// <param name="id">The package id.</param>
+    /// <param name="version">The version, or null.</param>
+    /// <param name="license">The license.</param>
+    /// <param name="reason">The reason.</param>
+    /// <returns>The option value.</returns>
+    private static string Conclusion(string id, string? version, string license, string reason) =>
+        "id=" + Uri.EscapeDataString(id) +
+        (version == null ? string.Empty : "&version=" + Uri.EscapeDataString(version)) +
+        "&license=" + Uri.EscapeDataString(license) +
+        "&reason=" + Uri.EscapeDataString(reason);
+
+    /// <summary>
+    ///     Test that <c>--conclude-license</c> concludes the license of a dependency with the review provenance and the
+    ///     reason in both written SBOMs, matching the package id ignoring letter case.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ConcludeLicense_AppliedToComponent()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var log,
+            fixture.GenerateArguments(output, "--conclude-license", Conclusion("FIXTURE.dep", "1.2.3", "MIT", "Reviewed the license file.")));
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        Assert.DoesNotContain("SBM3046", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3047", log, StringComparison.Ordinal);
+        var cdx = File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json"));
+        Assert.Contains("\"sbommark:licenseReason\"", cdx, StringComparison.Ordinal);
+        Assert.Contains("Reviewed the license file.", cdx, StringComparison.Ordinal);
+        Assert.Contains("\"value\": \"review\"", cdx, StringComparison.Ordinal);
+        using var spdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")));
+        var package = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "Fixture.Dep");
+        Assert.Equal("MIT", package.GetProperty("licenseConcluded").GetString());
+        Assert.Contains("Reviewed the license file.", package.GetProperty("licenseComments").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a reason with <c>;</c>, <c>&amp;</c>, <c>=</c>, <c>%</c> and a line break survives the percent-encoded
+    ///     argument unchanged (the line break becomes a space).
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ConcludeLicenseEncodedReason_RoundTrips()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act
+        var exitCode = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out _,
+            fixture.GenerateArguments(output, "--conclude-license", Conclusion("Fixture.Dep", null, "Apache-2.0 OR MIT", "Checked a;b & c=d at 100%\nof the files")));
+
+        // Assert
+        Assert.Equal(0, exitCode);
+        using var cdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        var component = cdx.RootElement.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "Fixture.Dep");
+        var reason = component.GetProperty("properties").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "sbommark:licenseReason");
+        Assert.Equal("Checked a;b & c=d at 100% of the files", reason.GetProperty("value").GetString());
+    }
+
+    /// <summary>
+    ///     Test that a malformed <c>--conclude-license</c> value (an unknown key, a part without a value separator, a
+    ///     repeated key, or an empty part from a leading, trailing or doubled <c>&amp;</c>) is an argument error and
+    ///     nothing is written.
+    /// </summary>
+    /// <param name="value">The option value.</param>
+    [Theory]
+    [InlineData("id=Fixture.Dep&bogus=1&license=MIT&reason=x")]
+    [InlineData("id=Fixture.Dep&license")]
+    [InlineData("id=Fixture.Dep&id=Other&license=MIT&reason=x")]
+    [InlineData("Fixture.Dep")]
+    [InlineData("id=Fixture.Dep&&license=MIT&reason=r")]
+    [InlineData("id=Fixture.Dep&license=MIT&reason=r&")]
+    [InlineData("&id=Fixture.Dep&license=MIT&reason=r")]
+    [InlineData("")]
+    public void GenerateCommand_Run_ConcludeLicenseMalformed_FailsWithArgumentError(string value)
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("out");
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, fixture.GenerateArguments(output, "--conclude-license", value)));
+
+        // Assert
+        Assert.Contains("--conclude-license", exception.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that an invalid conclusion (a missing reason, a license that is not an SPDX expression) is reported as
+    ///     SBM3048 with exit code 1 and nothing is written, and that a stale version warns SBM3046 and an unused package
+    ///     SBM3047 without failing.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ConcludeLicenseInvalidStaleUnused_ReportsCodes()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var failed = folder.Combine("failed");
+        var warned = folder.Combine("warned");
+
+        // Act
+        var invalid = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var invalidLog,
+            fixture.GenerateArguments(
+                failed,
+                "--conclude-license", Conclusion("Fixture.Dep", null, "NOT A LICENSE", "x"),
+                "--conclude-license", Conclusion("Fixture.Dep", "1.2.3", "MIT", string.Empty)));
+        var stale = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out var staleLog,
+            fixture.GenerateArguments(
+                warned,
+                "--conclude-license", Conclusion("Fixture.Dep", "9.9.9", "MIT", "Reviewed."),
+                "--conclude-license", Conclusion("Example.Missing", null, "MIT", "Reviewed.")));
+
+        // Assert
+        Assert.Equal(1, invalid);
+        Assert.Contains("error SBM3048:", invalidLog, StringComparison.Ordinal);
+        Assert.Contains("is not an SPDX license expression", invalidLog, StringComparison.Ordinal);
+        Assert.Contains("the Reason is missing", invalidLog, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(failed));
+        Assert.Equal(0, stale);
+        Assert.Contains("warning SBM3046:", staleLog, StringComparison.Ordinal);
+        Assert.Contains("warning SBM3047:", staleLog, StringComparison.Ordinal);
+    }
 }

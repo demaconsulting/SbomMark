@@ -337,6 +337,11 @@ the nuspec of the consumer.
   warning with its `SBM7xxx` code, which does not fail the build unless the project promotes the code with
   `WarningsAsErrors` or `-warnaserror` (`TreatWarningsAsErrors` does not promote conformance findings, decision D49;
   `sbommark check --fail-on` is the gate of a pipeline). An unknown profile name fails the pack with SBM7306.
+- `SbomMarkConformanceIncludeExcluded` (decision D54): `false`; the component rules of the profiles skip the components
+  that do not ship (the build-only packages that the SBOM records as `scope: excluded`) and one information `SBM7307`
+  (a build message, not a warning) gives their count; `true` evaluates every listed component, as a strict reading of
+  BSI TR-03183-2 5.2.2 does. It is passed to the tool as `--conformance-include-excluded` in the pack, installer and
+  packages.config calls alike.
 - `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6), or a list of files
   separated by semicolons that are applied in order, so that a shared toolchain file and a product file combine
   (decision D37). Every file is an input of the incremental build, and an invalid file, or a component id that two files
@@ -350,6 +355,17 @@ the nuspec of the consumer.
   default, `subject`, `depends-on`, `static-link`, `dynamic-link` or `build-tool`) and the `Scope` metadata the
   dependency scope of a dependency role. A file is an input of the incremental build, and one that cannot be used fails
   the pack with SBM3041.
+- `@(SbomMarkConclude)` (decision D54): none; items that record the license that a person concluded for one package
+  after reviewing it. `Include` is the package id (letter case ignored); the `Version` metadata is optional (when set
+  it must equal the resolved version, otherwise the item is stale, the warning SBM3046, and not applied; without it the
+  item covers every resolved version, so a multi-targeted project needs no `TargetFramework` condition, which the outer
+  build does not see); `License` is the SPDX expression (required; no `LicenseRef-`); `Reason` is what was reviewed
+  (required). The conclusion is applied even when it differs from the declared license, with the provenance `review`,
+  and it outranks the license URL table and `SbomMarkConcludeFromDeclared` and is outranked by a decoration. A package
+  that the graph does not contain is the warning SBM3047 (promoted to an error by `TreatWarningsAsErrors`, decision
+  D49), and an invalid item (no license, an invalid license, no reason, or the same id and version twice) fails the pack
+  with SBM3048 before the engine runs. The items reach the tool through the settings file, which is an input of the
+  incremental build, in the pack, installer and packages.config calls alike.
 - `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
   by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
   metadata the value), which is the form for a value that contains a semicolon.
@@ -377,7 +393,8 @@ The installer properties (PR 10, see *WiX Installer Hook*):
   defines `SbomMarkSbomDirectory` for the WiX source, so that the installer carries them.
 - `SbomMarkMsiSubjectKind`: `application`. `SbomMarkFormats`, `SbomMarkSupplier`, `SbomMarkAuthor*`,
   `SbomMarkManufacturerUrl`, `SbomMarkTimestamp`, `SbomMarkNamespaceBaseUri`, `SbomMarkRandomIdentity`,
-  `SbomMarkIncludeBuildDependencies`, `SbomMarkConcludeFromDeclared`, `SbomMarkConformance` and the decoration
+  `SbomMarkIncludeBuildDependencies`, `SbomMarkConcludeFromDeclared`, `SbomMarkConformance`,
+  `SbomMarkConformanceIncludeExcluded` and the decoration
   properties apply to installers as they do to packages.
 - `SbomMarkMsiAssetsFile` (PR 15, decision D45): none; the `project.assets.json` of the project that the payload was
   published from (relative to the WiX project), whose restore graph is added to the SBOMs next to the MSI and in the

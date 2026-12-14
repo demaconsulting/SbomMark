@@ -61,6 +61,7 @@
     <SbomMarkReportIncludeBuildDependencies Condition="'$(SbomMarkReportIncludeBuildDependencies)' == ''">false</SbomMarkReportIncludeBuildDependencies>
     <SbomMarkNoticesDepth Condition="'$(SbomMarkNoticesDepth)' == ''">1</SbomMarkNoticesDepth>
     <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
+    <SbomMarkConformanceIncludeExcluded Condition="'$(SbomMarkConformanceIncludeExcluded)' == ''">false</SbomMarkConformanceIncludeExcluded>
     <SbomMarkRecordBuildTools Condition="'$(SbomMarkRecordBuildTools)' == ''">false</SbomMarkRecordBuildTools>
     <SbomMarkProjectAssets Condition="'$(SbomMarkProjectAssets)' == ''">true</SbomMarkProjectAssets>
     <!-- A pack whose SbomMark task failed does not leave a package in the output folder, where a pipeline that ignores the
@@ -259,11 +260,13 @@
                            ReportThirdPartyOnly="$(SbomMarkReportThirdPartyOnly)"
                            ReportIncludeBuildDependencies="$(SbomMarkReportIncludeBuildDependencies)"
                            Conformance="$(SbomMarkConformance)"
+                           ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            DecorationFile="$(_SbomMarkDecorationFile)"
                            VariableFile="$(_SbomMarkVariableFile)"
                            DecorationVariables="$(_SbomMarkDecorationVariables)"
                            DecorationVariableItems="@(SbomMarkDecorationVariable)"
                            InputSboms="@(SbomMarkInputSbom)"
+                           Conclusions="@(SbomMarkConclude)"
                            ExpectedName="$(_SbomMarkExpectedName)"
                            ExpectedVersion="$(_SbomMarkExpectedVersion)"
                            DeadPackageName="$(SBOMPackageName)"
@@ -454,13 +457,15 @@
                            IncludeBuildDependencies="$(SbomMarkIncludeBuildDependencies)"
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Conformance="$(SbomMarkConformance)"
+                           ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            PackageFolders="$(SbomMarkMsiPackageFolders);$(NuGetPackageFolders);$(NuGetPackageRoot)"
                            TrustAssetsPackageFolders="$(SbomMarkTrustAssetsPackageFolders)"
                            DecorationFile="$(_SbomMarkMsiDecorationFile)"
                            VariableFile="$(_SbomMarkMsiVariableFile)"
                            DecorationVariables="$(_SbomMarkMsiDecorationVariables)"
                            DecorationVariableItems="@(SbomMarkDecorationVariable)"
-                           InputSboms="@(SbomMarkInputSbom)" />
+                           InputSboms="@(SbomMarkInputSbom)"
+                           Conclusions="@(SbomMarkConclude)" />
 
     <ItemGroup>
       <_SbomMarkMsiPayloadFile Include="$(_SbomMarkMsiPayload)\**" Condition="'$(_SbomMarkMsiPayload)' != ''" />
@@ -680,11 +685,13 @@
                            ReportThirdPartyOnly="$(SbomMarkReportThirdPartyOnly)"
                            ReportIncludeBuildDependencies="$(SbomMarkReportIncludeBuildDependencies)"
                            Conformance="$(SbomMarkConformance)"
+                           ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            DecorationFile="$(_SbomMarkPcDecorationFile)"
                            VariableFile="$(_SbomMarkPcVariableFile)"
                            DecorationVariables="$(SbomMarkDecorationVariables)"
                            DecorationVariableItems="@(SbomMarkDecorationVariable)"
-                           InputSboms="@(SbomMarkInputSbom)">
+                           InputSboms="@(SbomMarkInputSbom)"
+                           Conclusions="@(SbomMarkConclude)">
       <Output TaskParameter="SidecarBaseName" PropertyName="_SbomMarkPcBaseName" />
     </SbomMarkWriteSettings>
 

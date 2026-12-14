@@ -857,6 +857,47 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that a reviewed license conclusion that arrives through a response file, as the MSBuild task passes it to
+    ///     the real tool process, is applied with its percent-encoded reason, and that an invalid one is the error SBM3048
+    ///     with exit code 1 (decision D54).
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_ConcludeLicense_ThroughResponseFile_AppliedOrRejected()
+    {
+        // Arrange: a response file with one conclusion whose reason holds the characters of the encoding
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var output = folder.Combine("sbom");
+        var failed = folder.Combine("failed");
+        string[] common =
+        [
+            "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--package-folder", fixture.PackagesFolder,
+            "--timestamp", GenerationFixture.Timestamp
+        ];
+        var responseFile = folder.Combine("conclude.rsp");
+        File.WriteAllLines(
+            responseFile,
+            [.. common, "--output", output, "--conclude-license", "id=Fixture.Dep&license=Apache-2.0&reason=Checked%20a%3Bb%20%26%20c%3Dd"]);
+        var invalidFile = folder.Combine("invalid.rsp");
+        File.WriteAllLines(invalidFile, [.. common, "--output", failed, "--conclude-license", "id=Fixture.Dep&license=NOT%20A%20LICENSE&reason=x"]);
+
+        // Act
+        var exitCode = Runner.Run(out var text, "dotnet", _dllPath, $"@{responseFile}");
+        var invalidExit = Runner.Run(out var invalidText, "dotnet", _dllPath, $"@{invalidFile}");
+
+        // Assert: concluded with the review provenance and the decoded reason; the invalid one fails with its code
+        Assert.True(exitCode == 0, text);
+        using var cdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".cdx.json")));
+        var component = cdx.RootElement.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "Fixture.Dep");
+        var properties = component.GetProperty("properties").EnumerateArray().ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("value").GetString());
+        Assert.Equal("Checked a;b & c=d", properties["sbommark:licenseReason"]);
+        Assert.Contains("\"review\"", component.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(1, invalidExit);
+        Assert.Contains("error SBM3048:", invalidText, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(failed));
+    }
+
+    /// <summary>
     ///     Test that generate --embed through a response file, as the MSBuild task runs it, embeds the SBOMs into the
     ///     package and writes the report and notices files, using the real tool process.
     /// </summary>
@@ -940,6 +981,35 @@ public class IntegrationTests
         Assert.Contains("BSI TR-03183-2 v2.1.0", failingOutput);
         Assert.Equal(0, passing);
         Assert.Contains("No findings.", passingOutput);
+    }
+
+    /// <summary>
+    ///     Test that the built tool's check command skips a build-only component by default (exit code 0, one
+    ///     information) and evaluates it with <c>--include-excluded</c> (exit code 1), for CycloneDX and SPDX.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Check_IncludeExcluded_EvaluatesBuildOnlyComponents()
+    {
+        // Arrange: a CycloneDX and an SPDX document, each with a build-only analyzer that has no supplier
+        using var fixtures = new Commands.CheckFixtures();
+        var cyclonedx = fixtures.WriteWithExcludedAnalyzer();
+        var spdx = fixtures.WriteSpdxWithBuildTool();
+
+        // Act: check both without and with the flag
+        foreach (var sbom in new[] { cyclonedx, spdx })
+        {
+            var byDefault = Runner.Run(out var defaultOutput, "dotnet", _dllPath, "check", sbom, "--profile", "ntia-2021");
+            var strict = Runner.Run(out var strictOutput, "dotnet", _dllPath, "check", sbom, "--profile", "ntia-2021", "--include-excluded");
+
+            // Assert: skipped with the information by default; named by the supplier rule with the flag
+            Assert.Equal(0, byDefault);
+            Assert.Contains("info SBM7307:", defaultOutput);
+            Assert.DoesNotContain("SBM7001", defaultOutput);
+            Assert.Equal(1, strict);
+            Assert.Contains("warning SBM7001:", strictOutput);
+            Assert.Contains("Analyzer.One", strictOutput);
+            Assert.DoesNotContain("SBM7307", strictOutput);
+        }
     }
 
     /// <summary>

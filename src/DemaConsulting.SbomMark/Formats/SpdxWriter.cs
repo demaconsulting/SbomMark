@@ -807,6 +807,10 @@ internal static class SpdxWriter
             LicenseProvenance.DeclaredCopy =>
                 "Concluded license copied from the declared license in the package metadata by SbomMark; " +
                 "not independently reviewed.",
+            LicenseProvenance.Reviewed => "Concluded license reviewed by the SBOM creator" +
+                                          (component.Properties.TryGetValue(Generation.GenerationProperties.LicenseReason, out var reason) && reason.Length > 0
+                                              ? ": " + reason
+                                              : "."),
             _ => "Concluded license taken from the source document.",
         };
         return sentence + "\n" + PropertyNames.LicenseProvenance + "=" + FormatText.Provenance(provenance);

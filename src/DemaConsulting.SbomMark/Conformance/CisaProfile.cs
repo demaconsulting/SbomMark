@@ -34,7 +34,8 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///     <para>
 ///         Interpretations: a license counts when the component has a declared or a concluded license expression
 ///         (<c>NOASSERTION</c> and <c>NONE</c> are not a license); the generation context is the lifecycle phase or
-///         the context text of the creation information. Stateless and thread-safe.
+///         the context text of the creation information. The component rules examine the components that ship only
+///         (decision D54). Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class CisaProfile

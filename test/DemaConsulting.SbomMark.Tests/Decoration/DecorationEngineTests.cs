@@ -249,6 +249,60 @@ public class DecorationEngineTests
     }
 
     /// <summary>
+    ///     Proves that a decoration that sets the concluded license replaces a reviewed conclusion and removes its reason
+    ///     (decision D54), so that a stale reason does not remain.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_ConcludedLicenseOverride_ReplacesReviewedConclusionAndRemovesReason()
+    {
+        // Arrange: a package with a reviewed conclusion
+        var model = Package();
+        var component = CorpusModels.AddPackage(model, "Example.Library", "2.1.0", "Example Supplier");
+        component.ConcludedLicense = LicenseValue.Parse("MIT");
+        component.ConcludedProvenance = LicenseProvenance.Reviewed;
+        component.Properties["sbommark:licenseReason"] = "Reviewed the license file.";
+
+        // Act
+        var warnings = Apply(model, """
+            overrides:
+              - match: { name: "Example.Library" }
+                concluded-license: Apache-2.0
+            """);
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Equal(("Apache-2.0", LicenseProvenance.Decoration), (component.ConcludedLicense.ToString(), component.ConcludedProvenance.Value));
+        Assert.False(component.Properties.ContainsKey("sbommark:licenseReason"));
+    }
+
+    /// <summary>
+    ///     Proves that a decoration override that does not set the concluded license leaves a reviewed conclusion and its
+    ///     reason as they are.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_OtherOverride_KeepsReviewedConclusion()
+    {
+        // Arrange
+        var model = Package();
+        var component = CorpusModels.AddPackage(model, "Example.Library", "2.1.0", "Example Supplier");
+        component.ConcludedLicense = LicenseValue.Parse("MIT");
+        component.ConcludedProvenance = LicenseProvenance.Reviewed;
+        component.Properties["sbommark:licenseReason"] = "Reviewed the license file.";
+
+        // Act
+        var warnings = Apply(model, """
+            overrides:
+              - match: { name: "Example.Library" }
+                dependencies-complete: true
+            """);
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Equal(("MIT", LicenseProvenance.Reviewed), (component.ConcludedLicense.ToString(), component.ConcludedProvenance.Value));
+        Assert.Equal("Reviewed the license file.", component.Properties["sbommark:licenseReason"]);
+    }
+
+    /// <summary>
     ///     Proves that an override with a scope promotes a build-only dependency to shipped, and gives a component that
     ///     nothing depends on an edge from the subject.
     /// </summary>

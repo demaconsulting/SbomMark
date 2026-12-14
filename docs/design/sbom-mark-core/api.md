@@ -128,9 +128,19 @@ public sealed class SbomGenerationOptions                                       
     public string? NamespaceBase { get; init; }
     public bool RandomIdentity { get; init; }             // [D8]
     // public IReadOnlyList<string> ConformanceProfiles { get; init; } = ["bsi-tr-03183-2"];   // PR 8 [D22]
+    // public bool ConformanceIncludeExcluded { get; init; }                                   // D54, default false
     public SbomDecoration? Decoration { get; init; }      // PR 7: applied as step 11 of the pipeline
     public IReadOnlyList<SbomDecoration> Decorations { get; init; } = [];   // PR 14c: applied in order after Decoration [D37, D43]
     public IReadOnlyList<SbomInputSbom> InputSboms { get; init; } = [];     // PR 14c: SBOMs of other tools, with a role [D38, D43]
+    public IReadOnlyList<SbomLicenseConclusion> LicenseConclusions { get; init; } = [];   // D54: reviewed conclusions, applied before the decoration
+}
+
+public sealed class SbomLicenseConclusion                                           // D54
+{
+    public string PackageId { get; init; } = string.Empty;   // compared ignoring letter case
+    public string? Version { get; init; }                    // null or empty: every version; a NuGet version otherwise
+    public string License { get; init; } = string.Empty;     // an SPDX expression; no NOASSERTION, NONE or LicenseRef-
+    public string Reason { get; init; } = string.Empty;      // required; becomes one line
 }
 
 public sealed class SbomInputSbom                                                   // PR 14c
@@ -194,6 +204,7 @@ public sealed class SbomCheckOptions                                            
 {
     public IReadOnlyList<string> Profiles { get; init; } = [];
     public string? LicensePolicyPath { get; init; }
+    public bool IncludeExcluded { get; init; }                                      // D54: also evaluate components that do not ship
 }
 
 public enum SbomReportGrouping { None = 0, License = 1, Supplier = 2 }
@@ -399,6 +410,12 @@ The generation codes (3xxx):
   (`id=version`) [D47].
 - **SBM3045** (info): the license of a build-only or development component could not be resolved (unknown URL, or no
   license information). The same finding for a component that ships is SBM3004 [D50].
+- **SBM3046** (warning): a reviewed license conclusion (`SbomGenerationOptions.LicenseConclusions`) names a version that
+  the dependency graph does not resolve; it is stale and was not applied. The message names the resolved versions [D54].
+- **SBM3047** (warning): a reviewed license conclusion names a package that is not in the dependency graph [D54].
+- **SBM3048** (error, thrown before anything is generated): a reviewed license conclusion has no package id, a version
+  that is not a package version, no license, a license that is not an SPDX expression or names a `LicenseRef-`, no
+  reason, or repeats the package id and version of another; the exception holds one error per conclusion [D54].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 
@@ -457,7 +474,8 @@ The conformance codes (7xxx, severity per rule):
   guideline (PR 8).
 - **SBM73xx** (PR 8), license policy: 7301 (error) denied license; 7302 (error) license not on the allow list; 7303
   (error) and 7304 (warning) no license assertion, as the policy's `noassertion` setting says; 7305 (error) the policy
-  file is missing or invalid; 7306 (error) the profile name is not known. Every rule finding of the SBM70xx to SBM72xx
+  file is missing or invalid; 7306 (error) the profile name is not known; 7307 (info) the component rules skipped
+  components that do not ship (D54). Every rule finding of the SBM70xx to SBM72xx
   ranges is a warning.
 
 The internal code (9xxx):

@@ -2,7 +2,7 @@ package SbomMarkCore_LicenseResolver {
     private import SoftwareItemMetadata::*;
 
     part def LicenseResolver {
-        doc /* Resolves the license of a package from its nuspec: declared, concluded with its provenance, or NOASSERTION, with the actual text of license files. */
+        doc /* Resolves the license of a package from its nuspec: declared, concluded with its provenance, or NOASSERTION, with the actual text of license files, and applies the reviewed license conclusions of the caller (validated, matched by package id and version, with the provenance review and the reason) to the finished model. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/LicenseResolver.cs");

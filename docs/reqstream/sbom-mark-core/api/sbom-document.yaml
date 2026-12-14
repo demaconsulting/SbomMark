@@ -66,3 +66,15 @@ sections:
                   - SbomDocument_Check_ProfilesAndPolicy_ReturnsFindingsInCodeOrder
                   - SbomDocument_Check_ProfilesChangedAfterCreation_SnapshotUsed
                   - SbomDocument_Check_NoOptionsUnknownProfileMissingPolicy_EmptyOrRejected
+
+              - id: SbomMarkCore-SbomDocument-CheckIncludeExcluded
+                title: >-
+                  The SbomDocument class shall, by default, leave the components that do not ship out of the component
+                  rules of the profiles in a check and report them in one SBM7307 information, and shall evaluate them
+                  when `SbomCheckOptions.IncludeExcluded` is true.
+                justification: |
+                  A document that was generated and a document that is checked later must give the same result, and a
+                  strict reading of the profiles needs an opt-in (decision D54, see the Design Decisions document).
+                tests:
+                  - SbomDocument_Check_Default_SkipsBuildOnlyAndReportsSbm7307
+                  - SbomDocument_Check_IncludeExcluded_EvaluatesBuildOnlyComponents

@@ -83,6 +83,11 @@ internal static class DiagnosticCatalog
     internal const string InvalidInputSbom = "SBM3041";
 
     /// <summary>
+    ///     SBM3048: A reviewed license conclusion has no package id, no valid license or no reason, or repeats another.
+    /// </summary>
+    internal const string InvalidLicenseConclusion = "SBM3048";
+
+    /// <summary>
     ///     SBM3036: A packages.config file or the folder of its packages could not be used completely.
     /// </summary>
     internal const string PackagesConfigIncomplete = "SBM3036";
@@ -177,6 +182,9 @@ internal static class DiagnosticCatalog
             ["SBM3043"] = (SbomSeverity.Info, "A single-file bundle holds its dependency manifest inside the executable, which is not read; name the project.assets.json of the project to list its dependencies"),
             ["SBM3044"] = (SbomSeverity.Error, "An entry of the published projects has no id, or names a version that is not a package version"),
             ["SBM3045"] = (SbomSeverity.Info, "Licenses of build-only or development components could not be resolved"),
+            ["SBM3046"] = (SbomSeverity.Warning, "A reviewed license conclusion names a version that the dependency graph does not resolve, and was not applied"),
+            ["SBM3047"] = (SbomSeverity.Warning, "A reviewed license conclusion names a package that is not in the dependency graph"),
+            ["SBM3048"] = (SbomSeverity.Error, "A reviewed license conclusion is not valid"),
 
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
@@ -189,7 +197,7 @@ internal static class DiagnosticCatalog
             ["SBM4008"] = (SbomSeverity.Warning, "A decoration file pattern matched no file"),
             ["SBM4009"] = (SbomSeverity.Error, "A decoration value is invalid"),
             ["SBM4010"] = (SbomSeverity.Error, "A variable file is missing or not valid"),
-            // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy (73xx).
+            // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy and conformance scope (73xx).
             // Every rule finding is a warning; the license policy findings that a policy forbids are errors.
             ["SBM7001"] = (SbomSeverity.Warning, "Components have no supplier"),
             ["SBM7002"] = (SbomSeverity.Warning, "Components have no name"),
@@ -228,6 +236,7 @@ internal static class DiagnosticCatalog
             ["SBM7304"] = (SbomSeverity.Warning, "Components have no license assertion"),
             ["SBM7305"] = (SbomSeverity.Error, "The license policy file is missing or invalid"),
             ["SBM7306"] = (SbomSeverity.Error, "The conformance profile is not known"),
+            ["SBM7307"] = (SbomSeverity.Info, "Conformance rules did not evaluate components that do not ship"),
 
             // MSBuild and packaging (5xxx)
             ["SBM5001"] = (SbomSeverity.Error, "The pack produced no .nupkg package"),

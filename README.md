@@ -44,7 +44,8 @@ SbomMark provides:
 - 🔎 **Verify and Extract**: Check a package against its SBOMs and write sidecar SBOMs
 - 📁 **Folders and Installers**: Describes publish folders and Windows Installer (MSI) packages
 - ✍️ **Decoration**: Adds suppliers, licenses and bundled binaries from a YAML file
-- 📋 **Conformance Checks**: Checks SBOMs against NTIA, CISA and BSI TR-03183-2
+- 📋 **Conformance and Reviewed Licenses**: Checks shipped components against NTIA, CISA and BSI; records reviewed
+  licenses
 - 📊 **Report and Notices**: Writes the dependency report and third-party notices
 - 💡 **Built-in Help**: Help cards with examples, search and JSON output for AI agents
 - 📖 **API Reference Included**: The core library package ships a Markdown API reference

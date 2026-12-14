@@ -57,6 +57,32 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that the include-excluded property of the conformance rules maps to its flag only when it is true, and
+    ///     that a changed value changes the settings content, which is the input of the incremental build.
+    /// </summary>
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("TRUE", true)]
+    [InlineData("false", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void SbomMarkWriteSettings_BuildArguments_ConformanceIncludeExcluded_AddsFlagOnlyWhenTrue(string? value, bool expected)
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings { Conformance = "ntia-2021", ConformanceIncludeExcluded = value };
+
+        // Act
+        var arguments = task.BuildArguments();
+        var content = task.BuildContent(null);
+        task.ConformanceIncludeExcluded = expected ? "false" : "true";
+        var changed = task.BuildContent(null);
+
+        // Assert: the flag follows the conformance option, and the content differs between the two values
+        Assert.Equal(expected ? ["--conformance", "ntia-2021", "--conformance-include-excluded"] : ["--conformance", "ntia-2021"], arguments);
+        Assert.NotEqual(content, changed);
+    }
+
+    /// <summary>
     ///     Proves that several decoration files and several variable files map to repeated options in their order, and
     ///     that the variable files come before the single variables (decision D37).
     /// </summary>
@@ -113,6 +139,105 @@ public class SbomMarkWriteSettingsTests
                 "--input-sbom", Path.GetFullPath("other.cdx.json")
             ],
             arguments);
+    }
+
+    /// <summary>
+    ///     Creates an <c>SbomMarkConclude</c> item.
+    /// </summary>
+    /// <param name="id">The package id.</param>
+    /// <param name="version">The version metadata, or null.</param>
+    /// <param name="license">The license metadata, or null.</param>
+    /// <param name="reason">The reason metadata, or null.</param>
+    /// <returns>The item.</returns>
+    private static TaskItem ConcludeItem(string id, string? version, string? license, string? reason)
+    {
+        var item = new TaskItem(id);
+        foreach (var (name, value) in new[] { ("Version", version), ("License", license), ("Reason", reason) })
+        {
+            if (value != null)
+            {
+                item.SetMetadata(name, value);
+            }
+        }
+
+        return item;
+    }
+
+    /// <summary>
+    ///     Proves that each <c>SbomMarkConclude</c> item is one <c>--conclude-license</c> argument whose values are
+    ///     percent-encoded, so that a reason with a semicolon, an ampersand, an equals sign, a percent sign and a line
+    ///     break reaches the tool unchanged, and the version is left out when it is not set (decision D54).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ConcludeItems_OneEncodedArgumentEach()
+    {
+        // Arrange
+        const string reason = "Checked a;b & c=d at 100%\r\nand more";
+        var task = new SbomMarkWriteSettings
+        {
+            Conclusions =
+            [
+                ConcludeItem("Example.Library", "2.1.0", "MIT OR Apache-2.0", reason),
+                ConcludeItem("Example.Other", null, "MIT", "Reviewed."),
+            ],
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+
+        // Assert: two arguments, with no character that would split a line or an option in the values
+        Assert.Equal(4, arguments.Count);
+        Assert.Equal("--conclude-license", arguments[0]);
+        Assert.Equal("--conclude-license", arguments[2]);
+        Assert.DoesNotContain(';', arguments[1]);
+        Assert.DoesNotContain(' ', arguments[1]);
+        Assert.DoesNotContain('\n', arguments[1]);
+        Assert.Equal(
+            "id=Example.Library&version=2.1.0&license=MIT%20OR%20Apache-2.0&reason=" + Uri.EscapeDataString(reason),
+            arguments[1]);
+        Assert.Equal(reason, Uri.UnescapeDataString(arguments[1].Split("&reason=")[1]));
+        Assert.Equal("id=Example.Other&license=MIT&reason=Reviewed.", arguments[3]);
+    }
+
+    /// <summary>
+    ///     Proves that an item without a license or a reason is still passed on, so that the library reports the one
+    ///     SBM3048 for it, and that no item gives no argument.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ConcludeItemWithoutMetadata_PassedOnAndNoItemsNoArgument()
+    {
+        // Arrange
+        var incomplete = new SbomMarkWriteSettings { Conclusions = [ConcludeItem("Example.Library", null, null, null)] };
+        var none = new SbomMarkWriteSettings { Conclusions = [] };
+        var unset = new SbomMarkWriteSettings();
+
+        // Act / Assert
+        Assert.Equal(["--conclude-license", "id=Example.Library&license=&reason="], incomplete.BuildArguments());
+        Assert.Empty(none.BuildArguments());
+        Assert.Empty(unset.BuildArguments());
+    }
+
+    /// <summary>
+    ///     Proves that a changed license or reason (or an added item) changes the settings content, which is the input
+    ///     of the incremental build, so that the SBOMs are generated again.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildContent_ConcludeItemChanged_ContentDiffers()
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings { Conclusions = [ConcludeItem("Example.Library", null, "MIT", "Reviewed.")] };
+
+        // Act
+        var content = task.BuildContent(null);
+        task.Conclusions = [ConcludeItem("Example.Library", null, "MIT", "Reviewed again.")];
+        var reason = task.BuildContent(null);
+        task.Conclusions = [ConcludeItem("Example.Library", null, "Apache-2.0", "Reviewed again.")];
+        var license = task.BuildContent(null);
+        task.Conclusions = [];
+        var none = task.BuildContent(null);
+
+        // Assert
+        Assert.Equal(4, new[] { content, reason, license, none }.Distinct(StringComparer.Ordinal).Count());
     }
 
     /// <summary>

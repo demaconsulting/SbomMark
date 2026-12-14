@@ -122,6 +122,25 @@ decoration file and each variable map to `--conformance`, `--decoration` and `--
 is dropped. This scenario is tested by
 `SbomMarkWriteSettings_BuildArguments_ConformanceAndDecoration_MapsToToolOptions`.
 
+**SbomMarkWriteSettings_BuildArguments_ConformanceIncludeExcluded_AddsFlagOnlyWhenTrue**: The
+`ConformanceIncludeExcluded` parameter with the values `true` and `TRUE` adds `--conformance-include-excluded` right
+after `--conformance`, and `false`, an empty value and null add nothing; changing the value changes the content of the
+settings file, which is the input of the incremental build. This scenario is tested by the test of the same name (a
+theory).
+
+**SbomMarkWriteSettings_BuildArguments_ConcludeItems_OneEncodedArgumentEach**: Two `SbomMarkConclude` items (one with a
+version, a compound license and a reason with `;`, `&`, `=`, `%` and a line break; one without a version) become two
+`--conclude-license` arguments whose values are percent-encoded (no blank, `;` or line break in them), whose version is
+left out when it is not set, and whose reason decodes to the original. This scenario is tested by the test of the same
+name (decision D54).
+
+**SbomMarkWriteSettings_BuildArguments_ConcludeItemWithoutMetadata_PassedOnAndNoItemsNoArgument**: An item without a
+license and a reason is passed on as `id=Example.Library&license=&reason=`, so that the library reports SBM3048; no
+items and a null item list give no argument. This scenario is tested by the test of the same name.
+
+**SbomMarkWriteSettings_BuildContent_ConcludeItemChanged_ContentDiffers**: A changed reason, a changed license and the
+removal of the item each give another settings file content, which is the input of the incremental build. This scenario
+is tested by the test of the same name.
 **SbomMarkWriteSettings_BuildArguments_SeveralDecorationAndVariableFiles_RepeatedInOrder**: A list of two decoration
 files and a list of variable files with an empty entry become one `--decoration` and one `--variable-file` per file, in
 order, before the `--variable` options. This scenario is tested by

@@ -930,6 +930,64 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that <c>--include-excluded</c> is a flag of the check command (it takes no value, so the input after it
+    ///     stays an input) and that the other commands refuse it.
+    /// </summary>
+    [Fact]
+    public void Context_Parse_CheckIncludeExcluded_IsAFlag()
+    {
+        // Act: the flag before the input, and without the flag
+        using var flagged = Context.Create(["check", "--include-excluded", "a.json"]);
+        using var plain = Context.Create(["check", "a.json"]);
+
+        // Assert: the flag is set and the input is kept; the generate and verify commands do not know it
+        Assert.True(flagged.HasFlag("--include-excluded"));
+        Assert.Equal(["a.json"], flagged.Arguments);
+        Assert.False(plain.HasFlag("--include-excluded"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--include-excluded"]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["verify", "a.nupkg", "--include-excluded"]));
+    }
+
+    /// <summary>
+    ///     Test that <c>--conformance-include-excluded</c> is a flag of the generate command and that the check command
+    ///     refuses it.
+    /// </summary>
+    [Fact]
+    public void Context_Parse_GenerateConformanceIncludeExcluded_IsAFlag()
+    {
+        // Act: the flag between two value options
+        using var context = Context.Create(["generate", "--conformance", "ntia-2021", "--conformance-include-excluded", "--format", "spdx"]);
+
+        // Assert: the flag is set, and the options around it keep their values
+        Assert.True(context.HasFlag("--conformance-include-excluded"));
+        Assert.Equal("ntia-2021", context.GetOption("--conformance"));
+        Assert.Equal("spdx", context.GetOption("--format"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--conformance-include-excluded"]));
+    }
+
+    /// <summary>
+    ///     Test that <c>--conclude-license</c> is a repeatable value option of the generate command, whose percent-encoded
+    ///     values (which hold <c>&amp;</c> and <c>=</c> as separators) reach the command unchanged, and that the other
+    ///     commands refuse it.
+    /// </summary>
+    [Fact]
+    public void Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption()
+    {
+        // Arrange
+        const string first = "id=Example.Library&version=2.1.0&license=MIT&reason=Checked%20a%3Bb%20%26%20c%3Dd%20at%20100%25";
+        const string second = "id=Example.Other&license=Apache-2.0&reason=Reviewed";
+
+        // Act: two values around another option
+        using var context = Context.Create(["generate", "--conclude-license", first, "--format", "spdx", "--conclude-license", second]);
+
+        // Assert
+        Assert.Equal([first, second], context.GetOptions("--conclude-license"));
+        Assert.Equal("spdx", context.GetOption("--format"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["check", "a.json", "--conclude-license", first]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["generate", "--conclude-license"]));
+    }
+
+    /// <summary>
     ///     Test that the verify command is parsed with its package input and its --sbom option.
     /// </summary>
     [Fact]

@@ -32,3 +32,8 @@ tested by `CisaProfile_Rules_AllFour_HaveFixtures`.
 distribution reference passes SBM7101, a component with the license NONE is reported by SBM7102, and a document with a
 context text but no lifecycle phase passes SBM7104. This scenario is tested by
 `CisaProfile_Interpretations_DistributionHashNoneLicenseContextText_Apply`.
+
+**CisaProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict**: For SBM7101 and SBM7102, the component
+with the defect is reported while it ships, skipped with one SBM7307 information when only a build relationship (and
+then only a development relationship) reaches it, and reported again with the strict option. This scenario is tested by
+the test of the same name (a theory over the codes).

@@ -47,10 +47,20 @@ default profile and with `--conformance none`; the first prints `warning SBM72xx
 rule, and the second prints none. This scenario is tested by
 `CommandsSubsystem_Generate_Conformance_PrintsOneWarningPerRule`.
 
-**CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run through `Program.Main` on
-the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that has a signature entry
-exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested by
-`CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.
+**CommandsSubsystem_Generate_ConformanceIncludeExcluded_EvaluatesBuildOnlyPackage**: `generate` is run on the fixture
+package whose restore graph also holds a build-only analyzer (`Fixture.Analyzer`), by default and with
+`--conformance-include-excluded`. By default one `info SBM7307:` line names the analyzer and no `warning SBM72xx` line
+does; with the flag there is no SBM7307 and a `warning SBM72xx` line names it; the written CycloneDX SBOM lists the
+analyzer in both runs. This scenario is tested by the test of the same name.
+
+**CommandsSubsystem_Generate_ConcludeLicense_AppliedAndInvalidRejected**: `generate` is run on the fixture package
+without and with `--conclude-license` for `Fixture.Dep`; without it the output has a `warning SBM7207:` line that names
+the dependency, with it there is none and the SPDX package has the concluded license and the reason in its license
+comments; a conclusion without a reason exits with 1, prints `error SBM3048:` and writes no folder. This scenario is
+tested by the test of the same name (decision D54). **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**:
+`generate --embed` is run through `Program.Main` on the fixture package, which then holds the SBOMs (the log says so);
+the same run on a copy that has a signature entry exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild
+format. This scenario is tested by `CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.
 
 **CommandsSubsystem_Report_Depth_OffsetsHeadings**: `report` is run on the generated SBOM at depth 1 and at depth 3;
 the first starts with a level-1 heading, the second with a level-3 heading, and every heading of the second is the

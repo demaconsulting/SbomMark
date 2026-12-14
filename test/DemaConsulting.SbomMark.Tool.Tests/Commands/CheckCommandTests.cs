@@ -55,6 +55,120 @@ public class CheckCommandTests
     }
 
     /// <summary>
+    ///     Proves that a CycloneDX component with <c>scope: excluded</c> is not evaluated by default, that the run
+    ///     still passes, and that one information says how many components were skipped.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_Default_PrintsSkippedInfoAndNoFindings()
+    {
+        // Arrange: a document whose only defects are on a build-only analyzer
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteWithExcludedAnalyzer();
+
+        // Act: check NTIA
+        var (exitCode, output, error) = Run("check", sbom, "--profile", "ntia-2021");
+
+        // Assert: the information, no finding, and exit code 0
+        Assert.Equal(0, exitCode);
+        Assert.Contains("info SBM7307:", output, StringComparison.Ordinal);
+        Assert.Contains("1 skipped (Analyzer.One)", output, StringComparison.Ordinal);
+        Assert.Contains("No findings.", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("warning SBM", output, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, error);
+    }
+
+    /// <summary>
+    ///     Proves that <c>--include-excluded</c> evaluates the build-only component, so its defect is a warning that
+    ///     fails the run, and that there is no information about skipped components.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_IncludeExcludedFlag_EvaluatesBuildOnlyComponents()
+    {
+        // Arrange
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteWithExcludedAnalyzer();
+        var report = Path.Join(fixtures.Directory, "strict.md");
+
+        // Act
+        var (exitCode, output, error) = Run("check", sbom, "--profile", "ntia-2021", "--include-excluded", "--report", report);
+
+        // Assert: the supplier of the analyzer is missing, the run fails, and the report says that they were evaluated
+        Assert.Equal(1, exitCode);
+        Assert.Contains("warning SBM7001:", output, StringComparison.Ordinal);
+        Assert.Contains("Analyzer.One", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM7307", output, StringComparison.Ordinal);
+        Assert.Contains("1 finding(s): 0 error(s), 1 warning(s).", output, StringComparison.Ordinal);
+        Assert.Contains("Check failed:", error, StringComparison.Ordinal);
+        Assert.Contains("- Components that do not ship: evaluated\n", File.ReadAllText(report), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an SPDX document with a <c>BUILD_TOOL_OF</c> relationship gets the same decision as the CycloneDX
+    ///     <c>scope: excluded</c>: skipped by default, evaluated with the flag.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_SpdxBuildToolOf_SkippedByDefaultEvaluatedWithFlag()
+    {
+        // Arrange
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteSpdxWithBuildTool();
+
+        // Act
+        var byDefault = Run("check", sbom, "--profile", "ntia-2021");
+        var strict = Run("check", sbom, "--profile", "ntia-2021", "--include-excluded");
+
+        // Assert: the analyzer is skipped by default and reported with the flag
+        Assert.Contains("info SBM7307:", byDefault.Output, StringComparison.Ordinal);
+        Assert.Contains("1 skipped (Analyzer.One)", byDefault.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM7001", byDefault.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM7307", strict.Output, StringComparison.Ordinal);
+        Assert.Contains("warning SBM7001:", strict.Output, StringComparison.Ordinal);
+        Assert.Contains("Analyzer.One", strict.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the summary counts warnings and errors only: an information line is printed but not counted.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_SkippedInfoWithWarnings_SummaryCountsWarningsOnly()
+    {
+        // Arrange: a document whose shipped dependency has no license (CISA), plus the skipped analyzer
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteWithExcludedAnalyzer();
+
+        // Act
+        var (exitCode, output, _) = Run("check", sbom, "--profile", "cisa-2025");
+
+        // Assert: the information is a line of its own, and the summary counts the warnings
+        var lines = output.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        var warnings = lines.Count(l => l.StartsWith("warning SBM", StringComparison.Ordinal));
+        Assert.Equal(1, exitCode);
+        Assert.True(warnings > 0, output);
+        Assert.Single(lines, l => l.StartsWith("info SBM7307:", StringComparison.Ordinal));
+        Assert.Contains($"{warnings} finding(s): 0 error(s), {warnings} warning(s).", lines);
+    }
+
+    /// <summary>
+    ///     Proves that the report of a check that has only the skipped information says that there are no findings and
+    ///     lists the information.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_BuildReport_OnlyInformation_NoFindingsAndInformationRow()
+    {
+        // Arrange: the information that a check of a document with a skipped component returns
+        using var fixtures = new CheckFixtures();
+        var document = SbomDocument.Load(fixtures.WriteWithExcludedAnalyzer());
+        var findings = document.Check(new SbomCheckOptions { Profiles = ["ntia-2021"] });
+
+        // Act
+        var text = CheckCommand.BuildReport("a.json", ["ntia-2021"], null, findings, 1);
+
+        // Assert
+        Assert.Contains("\nNo findings.\n\n| Severity | Code | Finding | Clause |", text, StringComparison.Ordinal);
+        Assert.Contains("| info | SBM7307 |", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a conformant SBOM has no findings and exits 0 under every profile.
     /// </summary>
     [Fact]

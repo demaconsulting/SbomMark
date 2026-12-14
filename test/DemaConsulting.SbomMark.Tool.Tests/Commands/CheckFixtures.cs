@@ -174,6 +174,88 @@ internal sealed class CheckFixtures : IDisposable
     }
 
     /// <summary>
+    ///     Writes the CycloneDX sample with a build-only analyzer: a subject with a license, a dependency that ships and
+    ///     has no license, and an analyzer with <c>scope: excluded</c> that has no supplier and no license.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The full path.</returns>
+    public string WriteWithExcludedAnalyzer(string name = "excluded.cdx.json") =>
+        Write(name, $$"""
+            {
+              "bomFormat": "CycloneDX",
+              "specVersion": "1.6",
+              "serialNumber": "urn:uuid:5e671687-395b-41f5-a30f-a58921a69b79",
+              "version": 1,
+              "metadata": {
+                "timestamp": "2026-12-01T12:00:00Z",
+                "manufacturer": { "name": "Contoso" },
+                "component": {
+                  "type": "library", "bom-ref": "pkg:nuget/Demo.Good@1.0.0", "name": "Demo.Good", "version": "1.0.0",
+                  "purl": "pkg:nuget/Demo.Good@1.0.0", "supplier": { "name": "Contoso" },
+                  "hashes": [ { "alg": "SHA-512", "content": "{{Sha512}}" } ],
+                  "licenses": [ { "license": { "id": "MIT", "acknowledgement": "concluded" } } ]
+                }
+              },
+              "components": [
+                {
+                  "type": "library", "bom-ref": "pkg:nuget/Dep.One@2.0.0", "name": "Dep.One", "version": "2.0.0",
+                  "purl": "pkg:nuget/Dep.One@2.0.0", "supplier": { "name": "Example Supplier" },
+                  "hashes": [ { "alg": "SHA-512", "content": "{{Sha512}}" } ]
+                },
+                {
+                  "type": "library", "bom-ref": "pkg:nuget/Analyzer.One@3.0.0", "name": "Analyzer.One", "version": "3.0.0",
+                  "purl": "pkg:nuget/Analyzer.One@3.0.0", "scope": "excluded"
+                }
+              ],
+              "dependencies": [
+                { "ref": "pkg:nuget/Demo.Good@1.0.0", "dependsOn": [ "pkg:nuget/Dep.One@2.0.0", "pkg:nuget/Analyzer.One@3.0.0" ] },
+                { "ref": "pkg:nuget/Dep.One@2.0.0" },
+                { "ref": "pkg:nuget/Analyzer.One@3.0.0" }
+              ],
+              "compositions": [
+                { "aggregate": "complete", "dependencies": [ "pkg:nuget/Demo.Good@1.0.0", "pkg:nuget/Dep.One@2.0.0", "pkg:nuget/Analyzer.One@3.0.0" ] }
+              ]
+            }
+            """);
+
+    /// <summary>
+    ///     Writes the SPDX 2.3 sample with a build-only analyzer: the analyzer is a <c>BUILD_TOOL_OF</c> the subject, has
+    ///     no supplier and no license.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The full path.</returns>
+    public string WriteSpdxWithBuildTool(string name = "build-tool.spdx.json") =>
+        Write(name, """
+            {
+              "spdxVersion": "SPDX-2.3",
+              "dataLicense": "CC0-1.0",
+              "SPDXID": "SPDXRef-DOCUMENT",
+              "name": "Demo.Good",
+              "documentNamespace": "https://example.com/spdx/demo-good-1.0.0",
+              "creationInfo": { "created": "2026-12-01T12:00:00Z", "creators": [ "Organization: Contoso", "Tool: SbomMark-0.0.0" ] },
+              "documentDescribes": [ "SPDXRef-Package-Demo.Good" ],
+              "packages": [
+                {
+                  "SPDXID": "SPDXRef-Package-Demo.Good", "name": "Demo.Good", "versionInfo": "1.0.0",
+                  "supplier": "Organization: Contoso", "downloadLocation": "NOASSERTION", "filesAnalyzed": false,
+                  "licenseConcluded": "MIT", "licenseDeclared": "MIT", "copyrightText": "NOASSERTION",
+                  "externalRefs": [ { "referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:nuget/Demo.Good@1.0.0" } ]
+                },
+                {
+                  "SPDXID": "SPDXRef-Package-Analyzer.One", "name": "Analyzer.One", "versionInfo": "3.0.0",
+                  "downloadLocation": "NOASSERTION", "filesAnalyzed": false,
+                  "licenseConcluded": "NOASSERTION", "licenseDeclared": "NOASSERTION", "copyrightText": "NOASSERTION",
+                  "externalRefs": [ { "referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:nuget/Analyzer.One@3.0.0" } ]
+                }
+              ],
+              "relationships": [
+                { "spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-Package-Demo.Good" },
+                { "spdxElementId": "SPDXRef-Package-Analyzer.One", "relationshipType": "BUILD_TOOL_OF", "relatedSpdxElement": "SPDXRef-Package-Demo.Good" }
+              ]
+            }
+            """);
+
+    /// <summary>
     ///     Writes a license policy that denies GPL-3.0-only.
     /// </summary>
     /// <param name="name">The file name.</param>

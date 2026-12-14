@@ -21,7 +21,9 @@ draft.
 - SBM7103 tool name: the creation information names no tool with a name.
 - SBM7104 generation context: the creation information has neither a lifecycle phase nor a context text.
 
-The profile holds only the four additions; a caller that wants the whole draft names `ntia-2021` as well.
+The profile holds only the four additions; a caller that wants the whole draft names `ntia-2021` as well. The component
+rules (SBM7101 and SBM7102) examine the components that ship only: the rule engine skips a component that does not ship
+unless the caller includes excluded components (decision D54).
 
 #### Key Methods
 

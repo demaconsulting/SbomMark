@@ -441,8 +441,10 @@ public sealed class SbomDocument
     ///         SPDX 2.x document gets SBM7210, because the guideline requires SPDX 3.0.1 or later. The license
     ///         policy gives SBM73xx findings (see <see cref="SbomCheckOptions.LicensePolicyPath"/>). The rule findings
     ///         are warnings; the license policy findings SBM7301 to SBM7303 have error severity but are returned, not
-    ///         thrown, so test <see cref="SbomDiagnostic.Severity"/>. A document that passes everything returns an
-    ///         empty list. The document is not modified.
+    ///         thrown, so test <see cref="SbomDiagnostic.Severity"/>. By default the component rules examine the
+    ///         components that ship only, and one SBM7307 information reports how many components that do not ship
+    ///         were skipped (see <see cref="SbomCheckOptions.IncludeExcluded"/>). A document that passes everything
+    ///         and has no skipped component returns an empty list. The document is not modified.
     ///     </para>
     /// </remarks>
     /// <example>
@@ -473,7 +475,7 @@ public sealed class SbomDocument
             var policy = options.LicensePolicyPath == null ? null : LicensePolicy.Load(options.LicensePolicyPath);
 
             var findings = new List<SbomDiagnostic>();
-            findings.AddRange(RuleEngine.Evaluate(_model, profiles, int.MaxValue));
+            findings.AddRange(RuleEngine.Evaluate(_model, profiles, int.MaxValue, options.IncludeExcluded));
             if (policy != null)
             {
                 findings.AddRange(policy.Evaluate(_model, int.MaxValue));

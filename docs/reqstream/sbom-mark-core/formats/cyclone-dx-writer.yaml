@@ -91,3 +91,17 @@ sections:
                   false evidence (decision D21).
                 tests:
                   - CycloneDxWriter_Write_RevisionIdentity_RemovesSignatures
+
+              - id: SbomMarkCore-CycloneDxWriter-ReviewedConclusion
+                title: >-
+                  The CycloneDxWriter class shall write a reviewed conclusion as a concluded license entry with the
+                  provenance review and the reason as a component property, and a document that is read back shall carry
+                  the provenance and the reason again, with a reason that a loaded document holds on several lines put
+                  on one line.
+                justification: |
+                  The reason is the explanation of a concluded license that differs from the declared one, and it must
+                  survive a round trip, also into the line-based SPDX comments (decision D54).
+                tests:
+                  - CycloneDxWriter_Write_ReviewedConclusion_AcknowledgementConcludedWithReviewProvenanceAndReason
+                  - FormatsSubsystem_CycloneDxRoundTrip_ReviewedConclusion_KeepsReviewProvenanceAndReason
+                  - FormatsSubsystem_CycloneDxToSpdx_MultiLineReason_ReadsBackNormalizedInBothFormats

@@ -128,3 +128,18 @@ by `CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling`.
 revision and with a revision identity; the first output holds the document and component signatures, and the second
 holds none and returns one SBM2017 warning that counts two occurrences. This scenario is tested by
 `CycloneDxWriter_Write_RevisionIdentity_RemovesSignatures`.
+
+**CycloneDxWriter_Write_ReviewedConclusion_AcknowledgementConcludedWithReviewProvenanceAndReason**: A package declared
+`Apache-2.0` with a reviewed conclusion of `MIT` is written with a license object acknowledged `concluded` that carries
+`sbommark:licenseProvenance=review`, and the component has the property `sbommark:licenseReason` with the reason. This
+scenario is tested by the test of the same name (decision D54).
+
+**FormatsSubsystem_CycloneDxRoundTrip_ReviewedConclusion_KeepsReviewProvenanceAndReason**: The document of the previous
+scenario is read back: the component has the concluded license `MIT`, the provenance review and the reason property, and
+writing the read model again gives the same component. This scenario is tested by the test of the same name in
+`Formats/FormatsSubsystemTests.cs`.
+
+**FormatsSubsystem_CycloneDxToSpdx_MultiLineReason_ReadsBackNormalizedInBothFormats**: A CycloneDX document whose reason
+property holds line breaks and control characters is read with the reason on one line, and the SPDX and CycloneDX
+documents written from the model read back with that same reason (see *SpdxWriter Verification*). This scenario is
+tested by the test of the same name (decision D54).

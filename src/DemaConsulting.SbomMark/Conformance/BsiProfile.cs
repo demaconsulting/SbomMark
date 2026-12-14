@@ -44,7 +44,10 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         (additional data fields of the SBOM) and 5.2.4 (additional data fields of each component, required if they
 ///         exist). They are verified against BSI TR-03183-2 v2.1.0 (official PDF). Every requirement of these clauses
 ///         is a MUST; the guideline has no SHOULD among the data fields, so there is no severity difference to map
-///         (every finding is a warning, see the severity policy of decision D13).
+///         (every finding is a warning, see the severity policy of decision D13). The component rules apply to the
+///         components in the scope of delivery (5.1, 8.1.11), so by default a component that does not ship is not
+///         examined (decision D54); clause 5.2.2 reads "each component included in an SBOM", so an audit that wants
+///         every listed component examined includes the excluded ones.
 ///     </para>
 ///     <para>
 ///         Interpretations, flagged for the owner: (1) the guideline asks whether a dependency list is complete to be

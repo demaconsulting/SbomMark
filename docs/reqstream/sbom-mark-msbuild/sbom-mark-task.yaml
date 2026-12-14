@@ -146,6 +146,31 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
               - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved
 
+          - id: SbomMarkMsbuild-SbomMarkTask-ConformanceIncludeExcluded
+            title: >-
+              The SbomMarkWriteSettings class shall pass `--conformance-include-excluded` to the tool only when the
+              `ConformanceIncludeExcluded` parameter is true, in the pack, the installer and the packages.config
+              calls alike, and a changed value shall change the settings file.
+            justification: |
+              The strict evaluation of the components that do not ship is an opt-in of the project (decision D54, see
+              the Design Decisions document), and the settings file is the input of the incremental build.
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_ConformanceIncludeExcluded_AddsFlagOnlyWhenTrue
+
+          - id: SbomMarkMsbuild-SbomMarkTask-ConcludeItems
+            title: >-
+              The SbomMarkWriteSettings class shall pass each SbomMarkConclude item of the `Conclusions` parameter to
+              the tool as one `--conclude-license` argument whose package id, version, license and reason are
+              percent-encoded, so that a reason with `;`, `&`, `=`, `%` or a line break reaches the tool unchanged,
+              shall pass an item without a license or a reason on, so that the library reports it, and a changed item
+              shall change the settings file.
+            justification: |
+              The settings file is the out-of-process contract and the input of the incremental build, and the free
+              text of a reason must not be split or lost (decision D54, see the Design Decisions document).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_ConcludeItems_OneEncodedArgumentEach
+              - SbomMarkWriteSettings_BuildArguments_ConcludeItemWithoutMetadata_PassedOnAndNoItemsNoArgument
+              - SbomMarkWriteSettings_BuildContent_ConcludeItemChanged_ContentDiffers
           - id: SbomMarkMsbuild-SbomMarkTask-SettingsIncremental
             title: >-
               The SbomMarkWriteSettings class shall rewrite the settings file only when its content changes.

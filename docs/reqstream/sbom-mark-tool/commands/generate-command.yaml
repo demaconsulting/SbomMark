@@ -13,6 +13,40 @@ sections:
         sections:
           - title: GenerateCommand Unit Requirements
             requirements:
+              - id: SbomMarkTool-GenerateCommand-ConformanceIncludeExcluded
+                title: >-
+                  The GenerateCommand class shall pass `--conformance-include-excluded` to the generator, so that the
+                  conformance rules also evaluate the components that do not ship, and shall not pass it by default.
+                justification: |
+                  The strict evaluation of every listed component is an opt-in (decision D54, see the Design Decisions
+                  document).
+                tests:
+                  - CommandsSubsystem_Generate_ConformanceIncludeExcluded_EvaluatesBuildOnlyPackage
+
+              - id: SbomMarkTool-GenerateCommand-ConcludeLicense
+                title: >-
+                  The GenerateCommand class shall pass each `--conclude-license` value to the generator as a reviewed
+                  license conclusion, decoding the percent-encoded package id, version, license and reason, so that a
+                  reason may hold `;`, `&`, `=` and `%`, and shall reject a value with an unknown or repeated key, a
+                  part without a value or an empty part (a leading, trailing or doubled `&`) as an argument error.
+                justification: |
+                  The values are free text, so the encoding must be reversible, and a mistake in the option must be an
+                  error and not a silent default (decision D54, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_ConcludeLicense_AppliedToComponent
+                  - GenerateCommand_Run_ConcludeLicenseEncodedReason_RoundTrips
+                  - GenerateCommand_Run_ConcludeLicenseMalformed_FailsWithArgumentError
+
+              - id: SbomMarkTool-GenerateCommand-ConcludeLicenseInvalid
+                title: >-
+                  The GenerateCommand class shall report the diagnostics of the conclusions with their codes: SBM3048
+                  with exit code 1 and no file for an invalid conclusion, and SBM3046 and SBM3047 as warnings that do
+                  not fail the command.
+                justification: |
+                  The generator decides what is invalid, stale or unused, and the command reports it like every other
+                  diagnostic (decision D54).
+                tests:
+                  - GenerateCommand_Run_ConcludeLicenseInvalidStaleUnused_ReportsCodes
               - id: SbomMarkTool-GenerateCommand-Generate
                 title: >-
                   The GenerateCommand class shall write one SBOM file per requested format, named after the package

@@ -22,3 +22,12 @@ sections:
                   - CisaProfile_Rule_GoodAndDeficientSample_ReportsOnlyTheDeficientRule
                   - CisaProfile_Rules_AllFour_HaveFixtures
                   - CisaProfile_Interpretations_DistributionHashNoneLicenseContextText_Apply
+
+              - id: SbomMarkCore-CisaProfile-DeliveryScope
+                title: >-
+                  The CisaProfile component rules (SBM7101 and SBM7102) shall not examine a component that does not
+                  ship unless the caller includes excluded components.
+                justification: |
+                  The CISA minimum elements describe the delivered software (decision D54).
+                tests:
+                  - CisaProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict

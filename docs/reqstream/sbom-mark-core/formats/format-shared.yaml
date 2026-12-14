@@ -86,3 +86,13 @@ sections:
                   out of the format objects must neither lose nor alter it.
                 tests:
                   - FormatShared_BagJson_StringsStripAndMerge_RoundTripAndCount
+
+              - id: SbomMarkCore-FormatShared-ReviewProvenance
+                title: >-
+                  The FormatShared unit shall write and parse the license provenance review for a reviewed conclusion,
+                  with every other provenance value unchanged.
+                justification: |
+                  The readers and the writers must agree on the one text of the provenance of a reviewed conclusion
+                  (decision D54).
+                tests:
+                  - FormatShared_FormatText_Provenance_RoundTripsEveryValue

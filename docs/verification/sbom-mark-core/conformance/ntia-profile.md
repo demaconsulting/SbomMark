@@ -18,6 +18,8 @@ N/A - standard test environment.
   clause.
 - A component with an incomplete dependency set or with listed dependencies passes the known-unknowns rule, and a
   component that the subject contains counts as included.
+- A component that does not ship is skipped by the component rules by default and evaluated with the strict option; the
+  subject is never skipped.
 
 #### Test Scenarios
 
@@ -37,9 +39,17 @@ one with unknown completeness and a listed dependency, produce no finding. This 
 depends on produces no finding. This scenario is tested by
 `NtiaProfile_Relationship_ContainedComponent_CountsAsIncluded`.
 
-**NtiaProfile_BuildOnlyComponent_NoSupplierOrCompletenessRequired**: An analyzer without a supplier and with unknown
-dependencies that only a build-scope relationship reaches produces no finding, and the same component as a runtime
-dependency gives SBM7001 and SBM7008 (decision D48). This scenario is tested by the test of the same name.
+**NtiaProfile_BuildOnlyComponent_SkippedByDefault**: An analyzer without a supplier and with unknown dependencies that
+only a build-scope relationship reaches gives only the SBM7307 information, and the same component as a runtime
+dependency gives SBM7001 and SBM7008 (decisions D48 and D54). This scenario is tested by the test of the same name.
+
+**NtiaProfile_BuildOnlyComponent_StrictReportsSupplier**: The same analyzer with a development scope and the strict
+option gives SBM7001 and SBM7008, both naming it, and no SBM7307. This scenario is tested by the test of the same name.
+
+**NtiaProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict**: For each component rule (SBM7001 to
+SBM7004 and SBM7008), the component with the defect is reported while it ships, skipped with one SBM7307 information
+when only a build relationship (and then only a development relationship) reaches it, and reported again with the
+strict option. This scenario is tested by the test of the same name (a theory over the codes).
 
 **NtiaProfile_SubjectWithBuildEdgeToIt_NotBuildOnly**: The subject is never build-only, even when a component depends on
 it with the scope build: without a supplier it still gets SBM7001. This scenario is tested by the test of the same name.
