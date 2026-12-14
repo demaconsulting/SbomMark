@@ -151,6 +151,10 @@ after final signing.
 - **D55** (**Accepted (owner)**, 2026-12-13): The `SbomMarkConclude` item of D54 takes a NuGet version range in
   `Version` (a bare version stays exactly that version, unlike NuGet) and an optional `Declared` license that guards the
   conclusion (`SBM3049` when the package no longer declares it, `sbommark:licenseReviewedDeclared` records it).
+- **D56** (**Accepted (orchestrator, owner-delegated)**, 2026-12-13): The CycloneDX writer writes the declared and the
+  concluded license as acknowledged license objects, one per identifier, when each is a single identifier or an `AND`
+  of identifiers (at least one an `AND`), so that the declared license survives (no `SBM2003`, no `SBM7214`); `OR` and
+  `WITH` keep the single expression and `SBM2003`. The reader already joins the objects with `AND`.
 
 ## Decisions
 
@@ -2194,6 +2198,62 @@ after final signing.
   not overlap, so a team that wants one license for `[1.0, 2.0)` and another for `[1.5, 3.0)` writes `[1.0, 1.5)` and
   `[1.5, 3.0)`. The new property is in the SBOM of every project that uses `Declared`, which changes its revision digest
   only for them.
+
+### D56. A conjunction of licenses is written as acknowledged license objects in CycloneDX
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-13. It refines the license rows of the CycloneDX
+  mapping (D22, D23) and the single-expression rule that D23 reports as `SBM2003`.
+- **Context**: CycloneDX 1.6 `licenses` is either an array of `license` objects (each with an `acknowledgement`) or an
+  array of exactly one `expression` object (`licenseChoice`, checked against `bom-1.6.schema.json`). The writer put a
+  compound expression into the single `expression` form and, when the component also had a declared license, dropped
+  the declared one with `SBM2003`. A reviewed conclusion such as `Apache-2.0 AND BSD-3-Clause` for a package that
+  declares `Apache-2.0` (a conclusion that D54 and D55 explicitly allow) therefore lost its declared license in the
+  CycloneDX SBOM, which also made the BSI rule `SBM7214` (no original license) fire, and repositories worked around it
+  by listing `SBM2003` in `WarningsNotAsErrors`.
+- **Decision**:
+  1. **When.** The declared and the concluded value are both expressions, each is a single listed identifier, a single
+     local `LicenseRef-` or a conjunction (`AND` only, nested conjunctions flattened in order) of those, and at least
+     one of them is a conjunction. Then `licenses` is an array of `license` objects: first one object per declared
+     identifier with `acknowledgement: declared`, then one per concluded identifier with `acknowledgement: concluded`
+     (and the provenance of D23 as a `license.properties` entry on each concluded object, so the reader finds it). A
+     listed identifier is `license.id`; a `LicenseRef-` is `license.name` with its `text`, as a single reference was
+     already written, so the text of a reference in a conjunction is no longer lost (no `SBM2004` for it).
+  2. **An identifier that is both declared and concluded** is written twice, once per acknowledgement. The schema has
+     no `uniqueItems` rule and no field for a second acknowledgement on one object, and one object per acknowledgement
+     is what the writer already did for two single identifiers (`MIT` declared and concluded). A reader that groups by
+     acknowledgement (as the SbomMark reader does) then gets each side complete. Collapsing to one object would make
+     the declared or the concluded side look incomplete.
+  3. **What cannot be written this way** keeps today's behavior, a single concluded `expression` and `SBM2003` when a
+     declared license exists: any `OR`, any `WITH` (a `license` object has only `id`, an identifier from the SPDX
+     license enumeration of `spdx.schema.json`, and no exception, so `Apache-2.0 WITH LLVM-exception` cannot be said
+     as an object), an or-later `+`, a `DocumentRef-` reference, and a missing or `NONE` declared or concluded
+     license. A conclusion with `AND` and no declared license (NOASSERTION) is also unchanged: it is the single
+     expression, and there is nothing to drop.
+  4. **Reader.** `CycloneDxReader.ReadLicenses` already collects the objects of each acknowledgement and joins them with
+     `AND` (`Combine`); it does not take the first or join with `OR`. The conjunction therefore reads back as the
+     `AND` of its identifiers in the order written, and `ToString` of the model expression equals the text that was
+     written for a conjunction without redundant parentheses. No reader change was needed (a test proves it).
+  5. **SPDX** is unchanged: it has `licenseDeclared` and `licenseConcluded`.
+  6. **`SBM7214`** reads the declared license of the model, which the round trip now keeps, so it does not fire for
+     these components.
+- **Consequences for output and digests**: The revision digest is computed from the model, which is the same, so a
+  document that is loaded and saved again keeps its digest and identity and `verify` (hashes and the subject, not
+  license text) is unaffected. The CycloneDX bytes of a component whose declared and concluded licenses meet the rule
+  (conjunction on at least one side, both present) change from one `expression` to license objects, and the
+  `bsi:component:effectiveLicense` property keeps the concluded expression as before. Components whose licenses
+  are single identifiers, an `OR`, a `WITH`, or only one side present are written exactly as before. A document
+  generated by an earlier version is read as before, and an SBOM that was embedded by an earlier version differs from a
+  regenerated one only in the license entries of such components.
+- **Alternatives considered**: writing the declared license as a component property when only the expression fits
+  (rejected: readers and the BSI profile look at the `licenses` entries, and the data would stay hidden); writing every
+  compound expression as objects (impossible for `OR`, where objects mean `AND`, and for exceptions); one object with
+  the identifier for an identifier that is both declared and concluded (rejected, see 2); dropping the declared
+  license and removing the warning (rejected: loses the original license that BSI TR-03183-2 asks for).
+- **Rationale and sources**: CycloneDX 1.6 JSON schema `licenseChoice` and `license` (the copy in
+  `test/DemaConsulting.SbomMark.Tests/Fixtures/Schemas/cyclonedx/`, checked on 2026-12-13); the semantics of several
+  license objects as a conjunction follow the reader of this repository (D23); that a list of objects means `AND` is
+  SbomMark's reading, **not verified** against a CycloneDX specification statement in this session, while `OR` can
+  only be expressed with an `expression`.
 
 ## Review Disposition
 

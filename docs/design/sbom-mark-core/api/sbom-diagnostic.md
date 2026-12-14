@@ -68,7 +68,7 @@ create them):
 - **SBM2001** (warning): Relationship types that the model cannot represent were dropped.
 - **SBM2002** (warning): Relationship comments were dropped; CycloneDX has no field for them.
 - **SBM2003** (warning): Declared licenses were dropped under the CycloneDX one-expression rule; the concluded license
-  is kept.
+  is kept. A conjunction of identifiers is not affected: it is written as license objects (D56).
 - **SBM2004** (warning): LicenseRef texts inside compound expressions were dropped.
 - **SBM2005** (warning): Extra described elements are not marked as described in CycloneDX.
 - **SBM2006** (warning): Source data that the model does not carry was dropped.

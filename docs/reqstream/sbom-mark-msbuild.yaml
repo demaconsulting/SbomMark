@@ -495,7 +495,9 @@ sections:
           SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version or
           NuGet version range, an optional declared license, an SPDX license and a reason) as reviewed license
           conclusions in the SBOMs of single-targeted and multi-targeted
-          projects, outranked by a decoration and outranking SbomMarkConcludeFromDeclared, regenerate the SBOMs when an
+          projects (a conclusion that is a conjunction of licenses and differs from the declared license is written
+          without SBM2003, also under TreatWarningsAsErrors), outranked by a decoration and outranking
+          SbomMarkConcludeFromDeclared, regenerate the SBOMs when an
           item changes, warn for a stale, unused or no longer matching item (an error under TreatWarningsAsErrors
           unless WarningsNotAsErrors names the code), and fail the pack with SBM3048 for an invalid one.
         tags: [system]
@@ -517,6 +519,7 @@ sections:
           - SbomMarkMsbuild_Pack_ConcludeItemChanged_Regenerates
           - SbomMarkMsbuild_Pack_ConcludeItemAndDecoration_DecorationWins
           - SbomMarkMsbuild_Pack_ConcludeItemAndConcludeFromDeclared_ItemWins
+          - SbomMarkMsbuild_Pack_ConcludeItemAndExpression_LicenseObjectsAndNoSbm2003UnderTreatWarningsAsErrors
       - id: SbomMarkMsbuild-System-GenerateForMsi
         title: >-
           For WiX projects, SbomMarkMsbuild shall write CycloneDX and SPDX SBOMs next to the MSI whose file hashes are

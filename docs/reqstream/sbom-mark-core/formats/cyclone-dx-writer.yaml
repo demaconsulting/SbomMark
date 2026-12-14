@@ -105,3 +105,24 @@ sections:
                   - CycloneDxWriter_Write_ReviewedConclusion_AcknowledgementConcludedWithReviewProvenanceAndReason
                   - FormatsSubsystem_CycloneDxRoundTrip_ReviewedConclusion_KeepsReviewProvenanceAndReason
                   - FormatsSubsystem_CycloneDxToSpdx_MultiLineReason_ReadsBackNormalizedInBothFormats
+
+              - id: SbomMarkCore-CycloneDxWriter-LicenseConjunctions
+                title: >-
+                  The CycloneDxWriter class shall write the declared and the concluded license as one acknowledged
+                  license object per identifier, the declared ones first, when each is a single listed identifier, a
+                  single local license reference or an AND of such and at least one is an AND, without SBM2003; the
+                  objects shall read back as the declared and concluded expressions and the BSI original-license rule
+                  shall pass for the component; an OR or a WITH exception shall keep the single concluded expression and
+                  SBM2003.
+                justification: |
+                  CycloneDX 1.6 holds license objects or one expression, and a reviewed conclusion such as
+                  Apache-2.0 AND BSD-3-Clause must not drop the declared license that the BSI profile asks for or
+                  force repositories to suppress SBM2003 (decision D56).
+                tests:
+                  - CycloneDxWriter_Write_AndConclusionWithSingleDeclared_LicenseObjectsWithoutSbm2003
+                  - CycloneDxWriter_Write_AndDeclaredAndConcluded_LicenseObjectsWithLicenseRefText
+                  - CycloneDxWriter_Write_OrConclusion_KeepsSingleExpressionAndWarnsSbm2003
+                  - CycloneDxWriter_Write_AndConclusionWithException_KeepsSingleExpressionAndWarnsSbm2003
+                  - FormatsSubsystem_CycloneDxRoundTrip_AndConclusion_ReconstructsConcludedAndDeclared
+                  - FormatsSubsystem_CycloneDxRoundTrip_AndDeclaredAndConcluded_ReconstructsBothWithLicenseRefText
+                  - FormatsSubsystem_CycloneDxRoundTrip_AndConclusion_BsiOriginalLicensePresent

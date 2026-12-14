@@ -1005,6 +1005,22 @@ tool as
 (every value percent-encoded) and to the library as `SbomGenerationOptions.LicenseConclusions` (a list of
 `SbomLicenseConclusion`).
 
+### Conclusions That Combine Licenses
+
+A review may conclude that several licenses apply, such as `Apache-2.0 AND BSD-3-Clause` for a package that declares
+`Apache-2.0`. CycloneDX 1.6 allows either one `expression` or a list of license objects in `licenses`, so SbomMark
+writes a conjunction of license identifiers as license objects: the declared license (`acknowledgement: declared`)
+and each concluded identifier (`acknowledgement: concluded`, with the provenance `review`). The declared license stays
+in the document, so `SBM7214` has nothing to report, and `SBM2003` does not occur: do not suppress it for such
+conclusions. An identifier that is both declared and concluded appears twice, once with each acknowledgement. SbomMark
+reads the objects back as the `AND` of the concluded identifiers and the declared ones, so `check` and `verify` see
+what the build saw. SPDX has separate `licenseDeclared` and `licenseConcluded` fields and is not affected.
+
+Only a conjunction of identifiers (`AND`, without `WITH` exceptions or `+`) can be written this way. A conclusion with
+`OR`, or with an exception, is written as one concluded `expression` and the declared license is left out of the
+CycloneDX document with the warning `SBM2003` (the SPDX SBOM keeps both). For such a conclusion, accept the warning
+with `WarningsNotAsErrors` if you build with `TreatWarningsAsErrors`.
+
 ### Version Ranges
 
 A license usually changes with a major version, so a review of a major-version range stays valid across the routine

@@ -129,6 +129,8 @@ The declared and concluded licenses are written to the one `licenses` array, eac
 - A single `LicenseRef-`: `license {name: "LicenseRef-...", text {content, contentType: text/plain}}` with the text of
   the extracted license, when known.
 - A compound expression: `expression`.
+- A conjunction of single identifiers and local `LicenseRef-` values (`AND` only) on both sides, at least one side with
+  an `AND`: one license object per identifier, the declared ones first, as described below [D56].
 
 The concluded provenance [D23] is written as `license.properties[{sbommark:licenseProvenance}]` on a concluded license
 object (a listed id or a `LicenseRef-`). A concluded compound expression cannot carry it, because CycloneDX 1.6
@@ -138,9 +140,16 @@ expression entries have no properties, so the provenance is written as a compone
 `sbommark:licenseReason`, which is written with the other properties and read back through them.
 
 A CycloneDX 1.6 `licenses` array holds either license objects or exactly one expression. When the declared and the
-concluded licenses both produce an entry and either of them is an expression, only the concluded entry is written and
-the declared license is reported as SBM2003. A compound expression loses the texts of the `LicenseRef-` identifiers
-it contains; each known text lost is counted in SBM2004.
+concluded licenses both produce an entry and either of them is an expression, the writer first tries the object form
+[D56]: if both licenses are a single listed identifier, a single local `LicenseRef-` or an `AND` of such (nested
+conjunctions flattened in order, no `OR`, `WITH`, `+` or `DocumentRef-`) and at least one is an `AND`, `licenses`
+is one `license` object per declared identifier (`acknowledgement: declared`) followed by one per concluded identifier
+(`acknowledgement: concluded`, each with the provenance property). An identifier that is both declared and concluded
+is written twice, once per acknowledgement. The reader joins the objects of each acknowledgement with `AND`, so the
+round trip returns the same declared and concluded expressions, and the BSI rule SBM7214 sees the declared license. Any
+other combination keeps the single-expression rule: only the concluded entry is written and the declared license is
+reported as SBM2003. A compound expression loses the texts of the `LicenseRef-` identifiers it contains; each known
+text lost is counted in SBM2004 (the object form keeps them).
 
 ##### Relationships, scopes and completeness
 
@@ -169,7 +178,8 @@ it contains; each known text lost is counted in SBM2004.
 - **SBM2001**: relationship types of the source that the model cannot represent; the `relationship types` count of
   `UnmappedCounts`.
 - **SBM2002**: relationship comments; the number of relationships with a comment.
-- **SBM2003**: declared licenses under the one-expression rule; one per component, naming its key.
+- **SBM2003**: declared licenses under the one-expression rule (an `OR`, a `WITH` or another combination that license
+  objects cannot carry [D56]); one per component, naming its key.
 - **SBM2004**: `LicenseRef-` texts inside compound expressions; the number of known texts, naming the expression.
 - **SBM2005**: described elements other than the subject; the number of extra described keys, naming the first.
 - **SBM2006**: other source data that the model does not carry; one per `UnmappedCounts` category, with its count (for

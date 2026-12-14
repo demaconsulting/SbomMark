@@ -889,7 +889,8 @@ internal static class CycloneDxReader
         /// </summary>
         /// <remarks>
         ///     Entries without an acknowledgement (CycloneDX before 1.6) count as declared. Several entries of one
-        ///     acknowledgement are joined with AND, because each of them applies.
+        ///     acknowledgement are joined with AND, because each of them applies; this is how the writer's license
+        ///     objects for a conjunction come back as the declared and the concluded expression (decision D56).
         /// </remarks>
         /// <param name="licenses">The license entries, or null.</param>
         /// <param name="component">The model component.</param>

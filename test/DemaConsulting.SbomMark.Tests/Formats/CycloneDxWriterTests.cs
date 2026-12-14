@@ -178,6 +178,111 @@ public partial class CycloneDxWriterTests
     }
 
     /// <summary>
+    ///     Creates a model with one package whose licenses are the given ones.
+    /// </summary>
+    /// <param name="declared">The declared license expression.</param>
+    /// <param name="concluded">The concluded license expression.</param>
+    /// <returns>The model and the key of the package.</returns>
+    private static (SbomModel Model, string Key) ModelWithLicenses(string declared, string concluded)
+    {
+        var model = CorpusModels.Minimal("1.0.0");
+        var package = CorpusModels.AddPackage(model, "Example.Library", "2.1.0", "Example Supplier");
+        package.DeclaredLicense = LicenseValue.Parse(declared);
+        package.ConcludedLicense = LicenseValue.Parse(concluded);
+        package.ConcludedProvenance = LicenseProvenance.Reviewed;
+        return (model, package.Key);
+    }
+
+    /// <summary>
+    ///     Proves that a concluded conjunction of identifiers with a single declared identifier is written as license
+    ///     objects (declared first, then each concluded identifier), without a single expression and without SBM2003
+    ///     (decision D56).
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_AndConclusionWithSingleDeclared_LicenseObjectsWithoutSbm2003()
+    {
+        // Arrange: declared Apache-2.0, concluded Apache-2.0 AND BSD-3-Clause
+        var (model, key) = ModelWithLicenses("Apache-2.0", "Apache-2.0 AND BSD-3-Clause");
+
+        // Act
+        var (root, diagnostics) = WriteCycloneDx(model);
+
+        // Assert: one license object per identifier and acknowledgement, no expression, no SBM2003
+        var entries = Array(CdxComponent(root, key), "licenses").ToList();
+        Assert.All(entries, e => Assert.False(e.TryGetProperty("expression", out _)));
+        var licenses = entries.Select(e => e.GetProperty("license")).ToList();
+        Assert.Equal(
+            [("Apache-2.0", "declared"), ("Apache-2.0", "concluded"), ("BSD-3-Clause", "concluded")],
+            licenses.Select(l => (Text(l, "id")!, Text(l, "acknowledgement")!)));
+        Assert.DoesNotContain(diagnostics, d => d.Code is "SBM2003" or "SBM2004");
+
+        // Assert: the provenance is on every concluded object and not on the declared one
+        Assert.Empty(Properties(licenses[0], "sbommark:licenseProvenance"));
+        Assert.All(licenses.Skip(1), l => Assert.Equal(["review"], Properties(l, "sbommark:licenseProvenance")));
+    }
+
+    /// <summary>
+    ///     Proves that a declared conjunction with a concluded conjunction, and a license reference inside either, is
+    ///     written as license objects, the reference by name with its text.
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_AndDeclaredAndConcluded_LicenseObjectsWithLicenseRefText()
+    {
+        // Arrange: both sides are conjunctions, and the concluded one has a license reference with a text
+        var (model, key) = ModelWithLicenses("MIT AND Apache-2.0", "MIT AND Apache-2.0 AND LicenseRef-Contoso");
+        model.ExtractedLicenses["LicenseRef-Contoso"] = new ExtractedLicense { Id = "LicenseRef-Contoso", Text = "Contoso terms." };
+
+        // Act
+        var (root, diagnostics) = WriteCycloneDx(model);
+
+        // Assert: five objects in order, the reference by name with its text
+        var licenses = Array(CdxComponent(root, key), "licenses").Select(e => e.GetProperty("license")).ToList();
+        Assert.Equal(
+            ["declared:MIT", "declared:Apache-2.0", "concluded:MIT", "concluded:Apache-2.0", "concluded:LicenseRef-Contoso"],
+            licenses.Select(l => Text(l, "acknowledgement") + ":" + (Text(l, "id") ?? Text(l, "name"))));
+        Assert.Equal("Contoso terms.", Text(licenses[4].GetProperty("text"), "content"));
+        Assert.DoesNotContain(diagnostics, d => d.Code is "SBM2003" or "SBM2004");
+    }
+
+    /// <summary>
+    ///     Proves that a concluded OR expression keeps today's form: one expression, the declared license dropped, and
+    ///     SBM2003 (decision D56).
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_OrConclusion_KeepsSingleExpressionAndWarnsSbm2003()
+    {
+        // Arrange: declared Apache-2.0, concluded MIT OR BSD-3-Clause
+        var (model, key) = ModelWithLicenses("Apache-2.0", "MIT OR BSD-3-Clause");
+
+        // Act
+        var (root, diagnostics) = WriteCycloneDx(model);
+
+        // Assert: one concluded expression and SBM2003 for the component
+        var entry = Array(CdxComponent(root, key), "licenses").Single();
+        Assert.Equal("MIT OR BSD-3-Clause", Text(entry, "expression"));
+        Assert.Equal("concluded", Text(entry, "acknowledgement"));
+        Assert.Single(diagnostics, d => d.Code == "SBM2003");
+    }
+
+    /// <summary>
+    ///     Proves that a concluded conjunction with an exception (which a license object cannot carry) keeps today's
+    ///     form: one expression and SBM2003 (decision D56).
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_AndConclusionWithException_KeepsSingleExpressionAndWarnsSbm2003()
+    {
+        // Arrange: declared Apache-2.0, concluded Apache-2.0 WITH LLVM-exception AND MIT
+        var (model, key) = ModelWithLicenses("Apache-2.0", "Apache-2.0 WITH LLVM-exception AND MIT");
+
+        // Act
+        var (root, diagnostics) = WriteCycloneDx(model);
+
+        // Assert: one concluded expression and SBM2003 for the component
+        Assert.Equal("Apache-2.0 WITH LLVM-exception AND MIT", Text(Array(CdxComponent(root, key), "licenses").Single(), "expression"));
+        Assert.Single(diagnostics, d => d.Code == "SBM2003");
+    }
+
+    /// <summary>
     ///     Proves that a bundled component stays at top level, appears in its container's dependencies and
     ///     assemblies, and carries the containedBy hint (decision D14).
     /// </summary>

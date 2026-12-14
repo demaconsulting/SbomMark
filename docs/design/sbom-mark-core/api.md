@@ -305,7 +305,7 @@ The conversion and writing codes (2xxx):
 - **SBM2001** (warning) *(PR 3)*: relationship types not representable.
 - **SBM2002** (warning) *(PR 3)*: relationship comments dropped (CycloneDX).
 - **SBM2003** (warning) *(PR 3)*: a license expression dropped under the CycloneDX one-expression rule (the concluded
-  expression is kept).
+  expression is kept); not for a conjunction of identifiers, which is written as license objects (D56).
 - **SBM2004** (warning) *(PR 3)*: LicenseRef text inside a compound expression dropped (CycloneDX).
 - **SBM2005** (warning) *(PR 3)*: extra described elements (CycloneDX).
 - **SBM2006** (warning) *(PR 3)*: source-family data dropped (category and count).

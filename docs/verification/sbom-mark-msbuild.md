@@ -386,6 +386,13 @@ declared license changed, with `TreatWarningsAsErrors` set and `WarningsNotAsErr
 user guide recommends, give the warnings `SBM3046` and `SBM3049` and a successful pack. This scenario is tested by the
 test of the same name.
 
+**SbomMarkMsbuild_Pack_ConcludeItemAndExpression_LicenseObjectsAndNoSbm2003UnderTreatWarningsAsErrors**: An item that
+concludes `MIT AND BSD-3-Clause` for the package that declares `MIT`, with `TreatWarningsAsErrors` set and no
+suppression of `SBM2003`, gives a successful pack without `SBM2003`. The embedded CycloneDX SBOM has three license
+objects (`declared:MIT`, `concluded:MIT`, `concluded:BSD-3-Clause`, the concluded ones with the provenance `review`)
+and no `expression`; the SPDX SBOM has `licenseConcluded` `MIT AND BSD-3-Clause` and `licenseDeclared` `MIT`. This
+scenario is tested by the test of the same name (decision D56).
+
 **SbomMarkMsbuild_Pack_ConcludeItem_MultiTargetProject_Applied**: The `MultiTarget` fixture (`netstandard2.0` and
 `net10.0`, packed in the outer build) with the same kind of item has the conclusion and the reason in its embedded
 CycloneDX SBOM. This scenario is tested by the test of the same name.

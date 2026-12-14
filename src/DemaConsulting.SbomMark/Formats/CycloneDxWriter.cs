@@ -332,8 +332,11 @@ internal static class CycloneDxWriter
     ///     Writes the declared and concluded licenses under the CycloneDX 1.6 rules.
     /// </summary>
     /// <remarks>
-    ///     A <c>licenses</c> array holds either license objects or exactly one expression. When a compound expression
-    ///     would have to share the array, the concluded license is kept and the declared one dropped (SBM2003).
+    ///     A <c>licenses</c> array holds either license objects or exactly one expression. When both licenses are single
+    ///     identifiers or conjunctions of identifiers (<c>AND</c> only, without exceptions), at least one of them a
+    ///     conjunction, they are written as license objects, each with its acknowledgement (decision D56). Otherwise,
+    ///     when a compound expression would have to share the array, the concluded license is kept and the declared one
+    ///     dropped (SBM2003).
     /// </remarks>
     /// <param name="model">The model (for license texts).</param>
     /// <param name="component">The component.</param>
@@ -346,6 +349,17 @@ internal static class CycloneDxWriter
         List<CdxProperty> properties,
         DiagnosticList diagnostics)
     {
+        // Conjunctions are written as one license object per identifier, so that the declared license survives
+        if (TryConjuncts(component.DeclaredLicense, out var declaredIds) &&
+            TryConjuncts(component.ConcludedLicense, out var concludedIds) &&
+            (declaredIds.Count > 1 || concludedIds.Count > 1))
+        {
+            return declaredIds
+                .Select(id => LicenseEntry(model, LicenseValue.Of(id), Declared, null, diagnostics)!)
+                .Concat(concludedIds.Select(id => LicenseEntry(model, LicenseValue.Of(id), Concluded, component.ConcludedProvenance, diagnostics)!))
+                .ToList();
+        }
+
         var declared = LicenseEntry(model, component.DeclaredLicense, Declared, null, diagnostics);
         var concluded = LicenseEntry(
             model,
@@ -368,6 +382,45 @@ internal static class CycloneDxWriter
 
         var entries = new[] { declared, concluded }.Where(e => e != null).Select(e => e!).ToList();
         return entries.Count > 0 ? entries : null;
+    }
+
+    /// <summary>
+    ///     Splits a license value into the identifiers of a conjunction that license objects can carry.
+    /// </summary>
+    /// <remarks>
+    ///     A license object holds one listed identifier or one local license reference; it has no operator and no
+    ///     exception. So the value must be an expression that is a single listed identifier, a single local
+    ///     <c>LicenseRef-</c>, or an <c>AND</c> of such (nested conjunctions are flattened in order). <c>OR</c>,
+    ///     <c>WITH</c>, <c>+</c>, a document reference, NONE and NOASSERTION do not split.
+    /// </remarks>
+    /// <param name="value">The license value.</param>
+    /// <param name="identifiers">The identifiers in order when the value splits; otherwise empty.</param>
+    /// <returns>True when the value splits into one or more identifiers.</returns>
+    private static bool TryConjuncts(LicenseValue value, out List<LicenseExpression> identifiers)
+    {
+        identifiers = [];
+        if (!value.IsExpression || !Collect(value.Expression!, identifiers))
+        {
+            identifiers = [];
+            return false;
+        }
+
+        return true;
+
+        // Walk the conjunction depth first and fail on anything that is not an identifier or a conjunction
+        static bool Collect(LicenseExpression node, List<LicenseExpression> found)
+        {
+            switch (node)
+            {
+                case { IsSingleListedId: true } or { IsSingleLicenseRef: true }:
+                    found.Add(node);
+                    return true;
+                case CompoundExpression { Operator: LicenseOperator.And } compound:
+                    return Collect(compound.Left, found) && Collect(compound.Right, found);
+                default:
+                    return false;
+            }
+        }
     }
 
     /// <summary>

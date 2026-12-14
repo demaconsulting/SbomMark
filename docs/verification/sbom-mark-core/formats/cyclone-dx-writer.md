@@ -32,6 +32,10 @@ N/A - standard test environment.
   references; the archive kind is a library with `sbommark:kind=archive`.
 - Licenses are acknowledged entries, the concluded one with its provenance, and a single license reference keeps its
   text.
+- A conjunction of identifiers on the declared or the concluded side (with both present, no `OR`, `WITH` or `+`) is
+  written as one acknowledged license object per identifier without SBM2003, reads back as the same declared and
+  concluded expressions, and leaves the BSI original-license rule satisfied; an `OR` or an exception keeps the single
+  concluded expression and SBM2003.
 - A bundled component stays at top level, is a dependency of its container, its container is an assembly, and it
   carries `sbommark:containedBy`.
 - Runtime dependencies are `required`; build and development dependencies are `excluded` with
@@ -134,8 +138,39 @@ holds none and returns one SBM2017 warning that counts two occurrences. This sce
 `sbommark:licenseProvenance=review`, and the component has the property `sbommark:licenseReason` with the reason. This
 scenario is tested by the test of the same name (decision D54).
 
-**FormatsSubsystem_CycloneDxRoundTrip_ReviewedConclusion_KeepsReviewProvenanceAndReason**: The document of the previous
-scenario is read back: the component has the concluded license `MIT`, the provenance review and the reason property, and
+**CycloneDxWriter_Write_AndConclusionWithSingleDeclared_LicenseObjectsWithoutSbm2003**: A package declared
+`Apache-2.0` with a reviewed conclusion `Apache-2.0 AND BSD-3-Clause` is written; `licenses` has three license objects
+and no `expression`: `Apache-2.0` declared, `Apache-2.0` concluded and `BSD-3-Clause` concluded, the concluded ones with
+`sbommark:licenseProvenance=review` and the declared one without; there is no SBM2003 and no SBM2004. This scenario is
+tested by the test of the same name (decision D56).
+
+**CycloneDxWriter_Write_AndDeclaredAndConcluded_LicenseObjectsWithLicenseRefText**: A package declared
+`MIT AND Apache-2.0` and concluded `MIT AND Apache-2.0 AND LicenseRef-Contoso` is written; five license objects follow
+in the order declared `MIT`, declared `Apache-2.0`, concluded `MIT`, concluded `Apache-2.0` and concluded
+`LicenseRef-Contoso`, the last by name with its text, and no SBM2003 or SBM2004. This scenario is tested by the test of
+the same name.
+
+**CycloneDxWriter_Write_OrConclusion_KeepsSingleExpressionAndWarnsSbm2003** and
+**CycloneDxWriter_Write_AndConclusionWithException_KeepsSingleExpressionAndWarnsSbm2003**: Packages declared
+`Apache-2.0` and concluded `MIT OR BSD-3-Clause`, or `Apache-2.0 WITH LLVM-exception AND MIT`, are written with one
+concluded `expression` and exactly one SBM2003 warning. These scenarios are tested by the tests of the same names.
+
+**FormatsSubsystem_CycloneDxRoundTrip_AndConclusion_ReconstructsConcludedAndDeclared**: The document of the first
+scenario (in the full package) is read back: the declared license is `Apache-2.0`, the concluded license is
+`Apache-2.0 AND BSD-3-Clause`, the provenance is review and the reason property is kept; writing the read model again
+gives the same component. This scenario is tested by the test of the same name in `Formats/FormatsSubsystemTests.cs`.
+
+**FormatsSubsystem_CycloneDxRoundTrip_AndDeclaredAndConcluded_ReconstructsBothWithLicenseRefText**: A declared and a
+concluded conjunction with a license reference with a text are written and read back as the same two expressions with
+the text of the reference. This scenario is tested by the test of the same name.
+
+**FormatsSubsystem_CycloneDxRoundTrip_AndConclusion_BsiOriginalLicensePresent**: The BSI profile is evaluated on the
+document of the first scenario after it was read back; SBM7214 does not name the component, and its declared license
+is `Apache-2.0`. This scenario is tested by the test of the same name.
+
+**FormatsSubsystem_CycloneDxRoundTrip_ReviewedConclusion_KeepsReviewProvenanceAndReason**: The document of the
+reviewed-conclusion scenario above (`CycloneDxWriter_Write_ReviewedConclusion_...`, in the full package) is read back:
+the component has the concluded license `MIT`, the provenance review and the reason property, and
 writing the read model again gives the same component. This scenario is tested by the test of the same name in
 `Formats/FormatsSubsystemTests.cs`.
 
