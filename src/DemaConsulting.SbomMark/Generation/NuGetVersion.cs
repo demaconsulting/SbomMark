@@ -137,6 +137,43 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
     }
 
     /// <summary>
+    ///     Renders the identity form of the version: the normalized form with the release labels as
+    ///     <see cref="CompareTo"/> sees them, so that two versions are equal exactly when their identity forms are equal.
+    /// </summary>
+    /// <returns>
+    ///     The normalized version with lower-case alphanumeric labels and numeric labels without leading zeros
+    ///     (<c>1.0.0-Beta.01</c> and <c>1.0.0.0-beta.1</c> both give <c>1.0.0-beta.1</c>).
+    /// </returns>
+    public string ToIdentityString()
+    {
+        var text = ToNormalizedString();
+        if (_release.Length == 0)
+        {
+            return text;
+        }
+
+        var labels = _release.Select(IdentityLabel);
+        return text.Substring(0, text.IndexOf('-')) + "-" + string.Join(".", labels);
+    }
+
+    /// <summary>
+    ///     Gives a release label in the form that <see cref="CompareLabel"/> compares: a numeric label without leading
+    ///     zeros (<c>0</c> for zeros only), any other label in lower case.
+    /// </summary>
+    /// <param name="label">The release label.</param>
+    /// <returns>The identity form of the label.</returns>
+    private static string IdentityLabel(string label)
+    {
+        if (!IsNumericLabel(label))
+        {
+            return label.ToLowerInvariant();
+        }
+
+        var digits = label.TrimStart('0');
+        return digits.Length == 0 ? "0" : digits;
+    }
+
+    /// <summary>
     ///     Compares this version with another in NuGet's precedence order.
     /// </summary>
     /// <param name="other">The other version, or null (which is lower).</param>

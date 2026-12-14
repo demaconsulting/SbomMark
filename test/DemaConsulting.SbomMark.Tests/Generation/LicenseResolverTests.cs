@@ -978,6 +978,97 @@ public class LicenseResolverTests
     }
 
     /// <summary>
+    ///     Proves that two spellings of one range, that differ only in the case of a release label, are a duplicate
+    ///     (SBM3048), for an exact version, for a bare version and for the bounds of a range, and that ranges that
+    ///     differ in a label are not.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ValidateConclusions_EquivalentPreReleaseSpellings_ThrowsSbm3048()
+    {
+        // Act
+        var exact = Assert.Throws<SbomException>(() => LicenseResolver.ValidateConclusions(
+            [Conclusion("Example.Library", "[1.0.0-beta]"), Conclusion("Example.Library", "[1.0.0-BETA]")]));
+        var bare = Assert.Throws<SbomException>(() => LicenseResolver.ValidateConclusions(
+            [Conclusion("Example.Library", "1.0.0-Beta.1"), Conclusion("Example.Library", "[1.0.0-beta.1]")]));
+        var bounds = Assert.Throws<SbomException>(() => LicenseResolver.ValidateConclusions(
+            [Conclusion("Example.Library", "[1.0.0-Alpha, 2.0.0-RC.1)"), Conclusion("Example.Library", "[1.0.0-alpha, 2.0.0-rc.1)")]));
+        LicenseResolver.ValidateConclusions(
+            [Conclusion("Example.Library", "[1.0.0-beta]"), Conclusion("Example.Library", "[1.0.0-beta.2]")]);
+
+        // Assert
+        Assert.Contains("listed twice", Assert.Single(exact.Diagnostics).Message, StringComparison.Ordinal);
+        Assert.Contains("listed twice", Assert.Single(bare.Diagnostics).Message, StringComparison.Ordinal);
+        Assert.Contains("listed twice", Assert.Single(bounds.Diagnostics).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the winning conclusion of a component is selected before the guard is checked: when the most
+    ///     specific conclusion that matches the version fails its declared license guard, nothing is applied (SBM3049)
+    ///     and the component does not fall back to a conclusion without a version or to a less specific range; a more
+    ///     specific conclusion whose version does not match is not a candidate.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_WinnerFailsGuard_NoFallbackToLessSpecific()
+    {
+        // Arrange: 2.1.0 declares Apache-2.0; 3.0.0 declares MIT
+        var model = ModelWith(("Example.Library", "2.1.0"), ("Example.Library", "3.0.0"));
+        Declare(model, "Example.Library", "2.1.0", "Apache-2.0");
+        Declare(model, "Example.Library", "3.0.0", "MIT");
+
+        // Act: an item for every version, a range whose guard fails for 2.1.0, and an exact item for 3.0.0 that does not
+        // match 2.1.0
+        var warnings = LicenseResolver.ApplyConclusions(
+            model,
+            [
+                Conclusion("Example.Library", null, "BSD-3-Clause", "Every version."),
+                Conclusion("Example.Library", "[2.0.0, 3.0.0)", "Apache-2.0", "Range.", declared: "MIT"),
+                Conclusion("Example.Library", "3.0.0", "MIT", "Exact.", declared: "MIT"),
+            ]);
+
+        // Assert: 2.1.0 is decided by the range, whose guard fails, so it has no conclusion and no review properties
+        var guarded = model.Components["pkg:nuget/example.library@2.1.0"];
+        var warning = Assert.Single(warnings);
+        Assert.Equal("SBM3049", warning.Code);
+        Assert.Contains("Example.Library 2.1.0", warning.Message, StringComparison.Ordinal);
+        Assert.False(guarded.ConcludedLicense.IsExpression);
+        Assert.Null(guarded.ConcludedProvenance);
+        Assert.False(guarded.Properties.ContainsKey("sbommark:licenseReason"));
+        Assert.False(guarded.Properties.ContainsKey("sbommark:licenseReviewedDeclared"));
+
+        // Assert: 3.0.0 is decided by the exact item
+        var exact = model.Components["pkg:nuget/example.library@3.0.0"];
+        Assert.Equal(("MIT", "Exact."), (exact.ConcludedLicense.ToString(), exact.Properties["sbommark:licenseReason"]));
+    }
+
+    /// <summary>
+    ///     Proves that an exact conclusion that fails its guard blocks the fallback to a matching range and to a
+    ///     conclusion without a version for its own version only: the other version falls to the range that matches it.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ApplyConclusions_ExactFailsGuard_BlocksRangeAndVersionless_OthersFallBack()
+    {
+        // Arrange
+        var model = ModelWith(("Example.Library", "1.5.0"), ("Example.Library", "1.6.0"));
+        Declare(model, "Example.Library", "1.5.0", "Apache-2.0");
+        Declare(model, "Example.Library", "1.6.0", "Apache-2.0");
+
+        // Act
+        var warnings = LicenseResolver.ApplyConclusions(
+            model,
+            [
+                Conclusion("Example.Library", null, "MIT", "Every version."),
+                Conclusion("Example.Library", "[1.0.0, 2.0.0)", "BSD-3-Clause", "Range.", declared: "Apache-2.0"),
+                Conclusion("Example.Library", "1.5.0", "Apache-2.0", "Exact.", declared: "MIT"),
+            ]);
+
+        // Assert: 1.5.0 is decided by the exact item and its guard fails; 1.6.0 is decided by the range, which passes
+        Assert.Equal(["SBM3049"], warnings.Select(w => w.Code));
+        Assert.Null(model.Components["pkg:nuget/example.library@1.5.0"].ConcludedProvenance);
+        var range = model.Components["pkg:nuget/example.library@1.6.0"];
+        Assert.Equal(("BSD-3-Clause", "Range."), (range.ConcludedLicense.ToString(), range.Properties["sbommark:licenseReason"]));
+    }
+
+    /// <summary>
     ///     Proves that the version ranges, the exact versions in brackets, a declared license and an exact version inside
     ///     a range pass the validation.
     /// </summary>

@@ -1030,7 +1030,10 @@ end the range with its lowest pre-release: `[1.0.0, 2.0.0-0)`. The syntax is che
 (`[,2.0]`), a lower bound above the upper bound, a range that holds no version, text after the closing bracket, and
 more than two bounds are errors. Two ranges of one package must not share a version, because the winner would depend on
 the order of the items; an exact version inside a range is allowed and wins, and a range wins over an item without
-`Version`.
+`Version`. The winner of a component is chosen first, among the items whose `Version` matches it: if the winner has a
+`Declared` license that the package no longer declares, nothing is applied to that component (`SBM3049`) and it does
+not fall back to a less specific item; an item whose `Version` does not match the component is not a candidate, so the
+next less specific item that matches applies as usual.
 
 ### The Declared Guard
 

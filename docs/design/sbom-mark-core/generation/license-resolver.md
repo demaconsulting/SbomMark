@@ -105,7 +105,10 @@ scope. A decoration that moves a component to the runtime scope therefore makes 
   pre-release sorts before its release (`2.0.0-beta` is inside `[1.0.0, 2.0.0)`; `2.0.0-0` as the exclusive upper bound
   leaves the pre-releases out). A version of a component that is not a NuGet version is never inside.
 - `Overlaps(other)`: whether the intersection is not empty; used by `ValidateConclusions`.
-- `ToString()`: the canonical text (`[1.0.0, 2.0.0)`, `[1.2.3]`), which the duplicate check and the messages use.
+- `ToString()`: the canonical text (`[1.0.0, 2.0.0)`, `[1.2.3]`) with the labels as written; `ToIdentityString()`: the
+  same layout with the labels in lower case and numeric labels without leading zeros, so that ranges that compare as
+  the same have one text, which the duplicate check uses as its key (`NuGetVersion.ToIdentityString` does this per
+  version: `1.0.0-Beta.01` and `1.0.0.0-beta.1` are `1.0.0-beta.1`).
 - `IsExact` (a bare version, `[v]` or two equal inclusive bounds) and `IsBare` (no brackets: the SBM3046 message says
   "version" and not "range").
 - No NuGet.Versioning dependency: the core library does not reference it, and the in-house `NuGetVersion` already
@@ -117,23 +120,26 @@ scope. A decoration that moves a component to the runtime scope therefore makes 
 - *Returns*: the warnings SBM3046, SBM3047 and SBM3049 (not aggregated, because each names its package).
 - *Rules*: a conclusion applies to every component whose purl type is `nuget` and whose name equals the package id
   ignoring letter case, except the subject. With a version or range it applies to the components inside it
-  (`ReviewedVersionRange.Contains`); conclusions are applied by specificity (no version, then a range, then an exact
-  version; the stable order of the list otherwise), so the most specific one wins. With a `Declared` license it applies
-  to a component only when `component.DeclaredLicense` (the declared license of the package metadata, before the
-  decoration) equals the parsed `Declared` expression: `LicenseValue.Equals` compares the canonical text, which writes
-  the operators in upper case, canonicalizes the letter case of the identifiers, drops redundant parentheses and keeps
-  the order of the operands, so a different order, an exception or an or-later form is different (when in doubt,
-  different). Applying sets `ConcludedLicense`, `ConcludedProvenance = Reviewed` and the property
-  `sbommark:licenseReason` (the reason on one line: every run of white space, line break and other control character
-  becomes one space, by `GenerationProperties.NormalizeLicenseReason`, which the readers also apply to the property of a
-  loaded document), and the property `sbommark:licenseReviewedDeclared` (`GenerationProperties.LicenseReviewedDeclared`,
-  the canonical `Declared` expression) when the conclusion has one, or removes it when a less specific conclusion had
-  set it, whatever the engine concluded before (the license URL table, a declared copy, a merged document) and also when
-  the license differs from the declared one. No component of the package id is SBM3047 (unused); components of the id
-  but none inside the version or range is SBM3046 (stale; the message names the resolved versions and, for a range, says
-  "outside the reviewed version range"), and nothing is changed. A component inside the range whose declared license is
-  not the reviewed one (also a package that declares no expression) is one SBM3049 per component, "declared license
-  changed since review: was X, now Y", and is not changed; the other components of the range are.
+  (`ReviewedVersionRange.Contains`). For each component the single winning conclusion is selected first: the last
+  matching one in the order by specificity (no version, then a range, then an exact version; the stable order of the
+  list otherwise). A more specific conclusion whose version does not match is not a candidate, so the less specific one
+  that matches applies. With a `Declared` license it applies to a component only when `component.DeclaredLicense` (the
+  declared license of the package metadata, before the decoration) equals the parsed `Declared` expression; when the
+  winner fails this guard the component gets nothing (SBM3049) and never falls back to a less specific conclusion:
+  `LicenseValue.Equals` compares the canonical text, which writes the operators in upper case, canonicalizes the letter
+  case of the identifiers, drops redundant parentheses and keeps the order of the operands, so a different order, an
+  exception or an or-later form is different (when in doubt, different). Applying sets `ConcludedLicense`,
+  `ConcludedProvenance = Reviewed` and the property `sbommark:licenseReason` (the reason on one line: every run of white
+  space, line break and other control character becomes one space, by `GenerationProperties.NormalizeLicenseReason`,
+  which the readers also apply to the property of a loaded document), and the property
+  `sbommark:licenseReviewedDeclared` (`GenerationProperties.LicenseReviewedDeclared`, the canonical `Declared`
+  expression) when the conclusion has one, or removes it when a less specific conclusion had set it, whatever the engine
+  concluded before (the license URL table, a declared copy, a merged document) and also when the license differs from
+  the declared one. No component of the package id is SBM3047 (unused); components of the id but none inside the version
+  or range is SBM3046 (stale; the message names the resolved versions and, for a range, says "outside the reviewed
+  version range"), and nothing is changed. A component inside the range whose declared license is not the reviewed one
+  (also a package that declares no expression) is one SBM3049 per component, "declared license changed since review: was
+  X, now Y", and is not changed; the other components of the range are.
 - *Placement*: `SbomGenerator.Generate` calls it after the engine and before the decoration, so the precedence of the
   concluded license is a decoration, then a reviewed conclusion, then the license URL table, then
   `ConcludeFromDeclared`, then none. A reviewed conclusion resolves the license of a package that declares none, so

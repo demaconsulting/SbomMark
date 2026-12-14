@@ -2114,11 +2114,17 @@ after final signing.
      `NuGetVersion` parser also reads package versions from restore graphs, nuspec files and folders, where being
      lenient keeps a real-world package in the SBOM, so it is not tightened. The shared comparison does compare numeric
      release labels of any length as numbers.
-  5. **Specificity and overlap.** Conclusions are applied from the least to the most specific: no version, then a range,
-     then an exact version (a bare version or `[v]`), and the most specific wins for a component. Two ranges of one
+  5. **Specificity and overlap.** For each component the single winning conclusion is selected first, among the
+     conclusions that match its package id and version: an exact version (a bare version or `[v]`) wins over a range,
+     and that over no version. A more specific conclusion whose version does not match the component is not a
+     candidate, so the less specific one that matches applies (normal precedence). The guard is checked on the winner
+     only: a winner whose `Declared` license fails gives `SBM3049` and nothing is applied, and the component never
+     falls back to a less specific conclusion, because the most specific statement about this version could not be
+     applied as reviewed. Two ranges of one
      package id that share a version are `SBM3048` ("the version ranges overlap"), because the winner would depend on
-     the order of the items; an exact version inside a range is allowed and wins. The duplicate check uses the canonical
-     range text, so `2.1.0`, `2.1.0.0` and `[2.1.0]` are one version.
+     the order of the items; an exact version inside a range is allowed and wins. The duplicate check uses the identity
+     text of the range (labels in lower case, numeric labels without leading zeros, as the comparison sees them), so
+     `2.1.0`, `2.1.0.0` and `[2.1.0]` are one version, and so are `[1.0.0-beta]` and `[1.0.0-BETA]`.
   6. **Diagnostics.** `SBM3046` is raised when no component of the package is inside the version or range, and its
      message says "outside the reviewed version range" when a range was given. A package at several versions of which
      some are inside the range is not stale: the others are not concluded and are not reported, as for D54's exact

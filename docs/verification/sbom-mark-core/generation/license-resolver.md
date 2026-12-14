@@ -175,6 +175,15 @@ the tests of the same names.
 **LicenseResolver_ApplyConclusions_ReviewedDeclared_ChangesRevisionDigest**: Adding the reviewed declared license to an
 applied conclusion changes the revision digest of the model. This scenario is tested by the test of the same name.
 
+**LicenseResolver_ApplyConclusions_WinnerFailsGuard_NoFallbackToLessSpecific** and
+**LicenseResolver_ApplyConclusions_ExactFailsGuard_BlocksRangeAndVersionless_OthersFallBack**: With an item for every
+version, a range item whose declared license (`MIT`) the package at 2.1.0 (`Apache-2.0`) does not declare, and an exact
+item for 3.0.0: 2.1.0 is decided by the range, so it is one SBM3049 warning and has no conclusion, no reason and no
+reviewed declared property (it does not fall back to the item for every version), while 3.0.0 is concluded by the exact
+item that does not match 2.1.0. With an exact item for 1.5.0 whose guard fails, 1.5.0 gets nothing and 1.6.0, which that
+item does not match, is concluded by the range that matches it. These scenarios are tested by the tests of the same
+names.
+
 **LicenseResolver_ValidateConclusions_RangesAndDeclared_Accepted**,
 **LicenseResolver_ValidateConclusions_InvalidVersionRangeOrDeclared_ThrowsSbm3048**,
 **LicenseResolver_ValidateConclusions_SameRangeTwice_ThrowsSbm3048** and
@@ -184,6 +193,11 @@ invalid range, a declared license that is not an expression (`NOASSERTION`, `NON
 one SBM3048 error that names the package and the problem; two spellings of one range, or of one exact version, are a
 duplicate; two ranges that share a version (also open-ended ones) are SBM3048 and the message names both. These
 scenarios are tested by the tests of the same names (decision D55).
+
+**LicenseResolver_ValidateConclusions_EquivalentPreReleaseSpellings_ThrowsSbm3048**: `[1.0.0-beta]` and `[1.0.0-BETA]`,
+`1.0.0-Beta.1` and `[1.0.0-beta.1]`, and `[1.0.0-Alpha, 2.0.0-RC.1)` and `[1.0.0-alpha, 2.0.0-rc.1)` are each one
+duplicate (SBM3048, "listed twice"), while `[1.0.0-beta]` and `[1.0.0-beta.2]` pass. This scenario is tested by the test
+of the same name.
 
 The concluded licenses (the curated URL table and the opt-in copy) and the license file are proven through the
 generator by `GenerationSubsystem_OpensourceOrgUrl_ConcludedNotDeclared`,

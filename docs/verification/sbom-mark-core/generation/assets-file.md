@@ -60,6 +60,11 @@ scenario is tested by `NuGetVersion_CompareTo_PrereleaseBeforeStable`.
 zeros ignored, a numeric label below an alphanumeric one), and equal versions have equal hash codes. This scenario is
 tested by `NuGetVersion_CompareTo_HugeNumericLabels_CompareAsNumbers`.
 
+**NuGetVersion_ToIdentityString_EqualVersions_HaveOneText**: Versions that compare equal have one identity text: label
+case, leading zeros of numeric labels (also beyond 64 bits), a zero fourth part and build metadata do not matter
+(`1.0.0-Beta.01+abc` and `1.0.0.0-BETA.1` are `1.0.0-beta.1`). This scenario is tested by
+`NuGetVersion_ToIdentityString_EqualVersions_HaveOneText`.
+
 **AssetsFile_NormalizeFramework_NativeSpellings_AreOneName**: `native`, `native0.0`, `Native,Version=v0.0`,
 `native,Version=v0.0,Profile=x` and `native,Version=v1.0` are `native`; `natively` and `native0.0.x` are not changed.
 This scenario is tested by `AssetsFile_NormalizeFramework_NativeSpellings_AreOneName`.

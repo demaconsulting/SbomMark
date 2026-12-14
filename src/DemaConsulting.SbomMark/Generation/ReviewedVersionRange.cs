@@ -252,6 +252,24 @@ internal sealed class ReviewedVersionRange
     }
 
     /// <summary>
+    ///     Renders the identity text of the range: the layout of <see cref="ToString"/> with each bound in the identity
+    ///     form of <see cref="NuGetVersion.ToIdentityString"/> (release labels in lower case and numeric labels without
+    ///     leading zeros), so that two ranges that compare as the same range have the same text. The duplicate check of
+    ///     the conclusions uses it as a key; <see cref="ToString"/> keeps the case that the person wrote.
+    /// </summary>
+    /// <returns>The identity text.</returns>
+    public string ToIdentityString()
+    {
+        if (IsExact)
+        {
+            return "[" + Lower!.ToIdentityString() + "]";
+        }
+
+        return (LowerInclusive ? "[" : "(") + Lower?.ToIdentityString() + ", " + Upper?.ToIdentityString() +
+               (UpperInclusive ? "]" : ")");
+    }
+
+    /// <summary>
     ///     Parses the two bounds of a range and checks them against each other.
     /// </summary>
     /// <param name="lowerText">The text of the lower bound, empty for none.</param>
