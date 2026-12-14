@@ -208,8 +208,8 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
     /// <param name="label">The release label.</param>
     /// <returns>The hash of the number for a numeric label, otherwise the hash without regard to case.</returns>
     private static int LabelHash(string label) =>
-        long.TryParse(label, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-            ? number.GetHashCode()
+        IsNumericLabel(label)
+            ? StringComparer.Ordinal.GetHashCode(label.TrimStart('0'))
             : StringComparer.OrdinalIgnoreCase.GetHashCode(label);
 
     /// <summary>
@@ -372,11 +372,16 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
     /// <returns>The comparison result.</returns>
     private static int CompareLabel(string left, string right)
     {
-        var leftNumeric = long.TryParse(left, NumberStyles.None, CultureInfo.InvariantCulture, out var leftNumber);
-        var rightNumeric = long.TryParse(right, NumberStyles.None, CultureInfo.InvariantCulture, out var rightNumber);
+        var leftNumeric = IsNumericLabel(left);
+        var rightNumeric = IsNumericLabel(right);
         if (leftNumeric && rightNumeric)
         {
-            return leftNumber.CompareTo(rightNumber);
+            // Numeric labels have no size limit (SemVer 2.0), so compare them as digit strings: without leading zeros,
+            // the longer one is the greater, and equal lengths compare digit by digit
+            var leftDigits = left.TrimStart('0');
+            var rightDigits = right.TrimStart('0');
+            var length = leftDigits.Length.CompareTo(rightDigits.Length);
+            return length != 0 ? length : string.CompareOrdinal(leftDigits, rightDigits);
         }
 
         if (leftNumeric != rightNumeric)
@@ -386,4 +391,12 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
 
         return string.Compare(left, right, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    ///     Tells whether a release label is numeric: one or more ASCII digits and nothing else.
+    /// </summary>
+    /// <param name="label">The release label.</param>
+    /// <returns>True for a label of digits only, whatever its length.</returns>
+    private static bool IsNumericLabel(string label) =>
+        label.Length > 0 && label.All(c => c is >= '0' and <= '9');
 }

@@ -113,10 +113,15 @@ This scenario is tested by the test of the same name.
 
 **ReviewedVersionRange_Contains_NotAVersion_IsNeverInside**, **ReviewedVersionRange_TryParse_Null_ReturnsFalse** and
 **ReviewedVersionRange_TryParse_InvalidSyntax_ReturnsFalseWithReason**: A component version that is null, empty or
-`latest` is never inside a range; a null version, and a theory over 37 invalid texts (empty, unbalanced or misplaced
+`latest` is never inside a range; a null version, and a theory over 54 invalid texts (empty, unbalanced or misplaced
 brackets, a single version in round brackets, `(,)` and `[,]`, an inclusive bracket next to a missing bound, an inverted
-or empty range, more than two bounds, a floating `*`, words, white space or a comma in a bare version, and five numeric
-parts) fail with a reason and no range. These scenarios are tested by the tests of the same names.
+or empty range, more than two bounds, a floating `*`, words, white space or a comma in a bare version, five numeric
+parts, and malformed labels or metadata such as `1.0.0+`, `1.0.0+build+foo`, `1.0.0-foo?`, `1.0.0-`, `1.0.0-a..b` and
+the leading zero of `1.0.0-01`) fail with a reason and no range.
+**ReviewedVersionRange_TryParse_ValidLabelsAndMetadata_AcceptedAndHugeNumbersOrdered**: build metadata (also with a
+leading zero) is accepted and ignored, `0` and hyphens are valid label identifiers, and in
+`[1.0.0-99999999999999999999999, 1.0.0-100000000000000000000000]` the numeric labels beyond 64 bits are ordered as
+numbers. These scenarios are tested by the tests of the same names.
 
 **ReviewedVersionRange_ToString_Spellings_HaveOneCanonicalText**, **ReviewedVersionRange_IsExact_OnlyForOneVersion** and
 **ReviewedVersionRange_Overlaps_Ranges_ReportsSharedVersions**: Two spellings of one range have one canonical text; only

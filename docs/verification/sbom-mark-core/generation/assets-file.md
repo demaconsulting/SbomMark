@@ -55,6 +55,11 @@ floating range is satisfied. This scenario is tested by `NuGetVersion_Satisfies_
 **NuGetVersion_CompareTo_PrereleaseBeforeStable**: `1.0.0-beta.2` is below `1.0.0-beta.10`, which is below `1.0.0`. This
 scenario is tested by `NuGetVersion_CompareTo_PrereleaseBeforeStable`.
 
+**NuGetVersion_CompareTo_HugeNumericLabels_CompareAsNumbers**: Numeric release labels of any length compare as numbers
+(`9223372036854775807` below `9223372036854775808`, `99999999999999999999999` below `100000000000000000000000`, leading
+zeros ignored, a numeric label below an alphanumeric one), and equal versions have equal hash codes. This scenario is
+tested by `NuGetVersion_CompareTo_HugeNumericLabels_CompareAsNumbers`.
+
 **AssetsFile_NormalizeFramework_NativeSpellings_AreOneName**: `native`, `native0.0`, `Native,Version=v0.0`,
 `native,Version=v0.0,Profile=x` and `native,Version=v1.0` are `native`; `natively` and `native0.0.x` are not changed.
 This scenario is tested by `AssetsFile_NormalizeFramework_NativeSpellings_AreOneName`.

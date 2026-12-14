@@ -96,8 +96,11 @@ scope. A decoration that moves a component to the runtime scope therefore makes 
   higher"); otherwise NuGet's notation: `[1.0.0, 2.0.0)`, `[1.0,)`, `(,2.0]`, `[1.2.3]` and the other bracket forms,
   with white space allowed around the bounds. It is stricter than NuGet: a floating `*`, a range without a bound, a
   square bracket next to a missing bound, a lower bound above the upper bound, a range that holds no version, a single
-  version in round brackets, more than two bounds, text outside the brackets and white space or punctuation inside a
-  version are errors, each with its own reason (the message of SBM3048).
+  version in round brackets, more than two bounds, text outside the brackets, white space or punctuation inside a
+  version, and a version whose build metadata or release labels are not valid (more than one `+`, an empty or non-ASCII
+  identifier or one with another character than letters, digits and hyphens, a leading zero in a numeric release label;
+  the shared `NuGetVersion` parser is lenient there, so `ReviewedVersionRange` checks them itself) are errors, each with
+  its own reason (the message of SBM3048).
 - `Contains(version)`: compares with `NuGetVersion`, so `1.0` equals `1.0.0`, build metadata is ignored and a
   pre-release sorts before its release (`2.0.0-beta` is inside `[1.0.0, 2.0.0)`; `2.0.0-0` as the exclusive upper bound
   leaves the pre-releases out). A version of a component that is not a NuGet version is never inside.

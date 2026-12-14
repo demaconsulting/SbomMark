@@ -112,6 +112,7 @@ sections:
                   - ReviewedVersionRange_Contains_PreReleases_AreOrderedAsNuGetOrdersThem
                   - ReviewedVersionRange_Contains_NotAVersion_IsNeverInside
                   - ReviewedVersionRange_TryParse_InvalidSyntax_ReturnsFalseWithReason
+                  - ReviewedVersionRange_TryParse_ValidLabelsAndMetadata_AcceptedAndHugeNumbersOrdered
                   - ReviewedVersionRange_TryParse_Null_ReturnsFalse
                   - ReviewedVersionRange_ToString_Spellings_HaveOneCanonicalText
                   - ReviewedVersionRange_IsExact_OnlyForOneVersion

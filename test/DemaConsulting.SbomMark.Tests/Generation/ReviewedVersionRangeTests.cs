@@ -202,6 +202,23 @@ public class ReviewedVersionRangeTests
     [InlineData("1.0.0-beta test")]
     [InlineData("1.2.3.4.5")]
     [InlineData("1.-2")]
+    [InlineData("1.0.0+")]
+    [InlineData("1.0.0+build+foo")]
+    [InlineData("1.0.0+a..b")]
+    [InlineData("1.0.0+a_b")]
+    [InlineData("1.0.0-")]
+    [InlineData("1.0.0-foo?")]
+    [InlineData("1.0.0-a_b")]
+    [InlineData("1.0.0-a..b")]
+    [InlineData("1.0.0-.a")]
+    [InlineData("1.0.0-a.")]
+    [InlineData("1.0.0-01")]
+    [InlineData("1.0.0-alpha.007")]
+    [InlineData("1.0.0-a+")]
+    [InlineData("1.0.0-é")]
+    [InlineData("[1.0.0+, 2.0.0)")]
+    [InlineData("[1.0.0, 2.0.0-foo?)")]
+    [InlineData("[1.0.0-01]")]
     public void ReviewedVersionRange_TryParse_InvalidSyntax_ReturnsFalseWithReason(string text)
     {
         // Act
@@ -211,6 +228,31 @@ public class ReviewedVersionRangeTests
         Assert.False(parsed);
         Assert.Null(range);
         Assert.False(string.IsNullOrWhiteSpace(error));
+    }
+
+    /// <summary>
+    ///     Proves that valid release labels and build metadata are accepted, with the metadata ignored and a zero or a
+    ///     hyphen as an identifier, and that numeric release labels beyond 64 bits are ordered as numbers.
+    /// </summary>
+    [Fact]
+    public void ReviewedVersionRange_TryParse_ValidLabelsAndMetadata_AcceptedAndHugeNumbersOrdered()
+    {
+        // Arrange / Act
+        var withMetadata = Parse("1.0.0+01.build-5");
+        var zeroLabel = Parse("[1.0.0-0, 2.0.0-0)");
+        var hyphenLabel = Parse("1.0.0-a-b.c--");
+        var huge = Parse("[1.0.0-99999999999999999999999, 1.0.0-100000000000000000000000]");
+
+        // Assert
+        Assert.Equal("[1.0.0]", withMetadata.ToString());
+        Assert.True(withMetadata.Contains("1.0.0"));
+        Assert.True(zeroLabel.Contains("1.0.0-0.1"));
+        Assert.True(hyphenLabel.Contains("1.0.0-A-B.c--"));
+        Assert.True(huge.Contains("1.0.0-99999999999999999999999"));
+        Assert.True(huge.Contains("1.0.0-100000000000000000000000"));
+        Assert.True(huge.Contains("1.0.0-99999999999999999999999.1"));
+        Assert.False(huge.Contains("1.0.0-99999999999999999999998"));
+        Assert.False(huge.Contains("1.0.0-100000000000000000000001"));
     }
 
     /// <summary>

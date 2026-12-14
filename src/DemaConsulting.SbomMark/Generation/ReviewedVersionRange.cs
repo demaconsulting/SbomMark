@@ -326,8 +326,10 @@ internal sealed class ReviewedVersionRange
     }
 
     /// <summary>
-    ///     Parses one version of a range, rejecting the punctuation, wildcards and white space that
-    ///     <see cref="NuGetVersion.TryParse"/> would let through inside a release label.
+    ///     Parses one version of a range after checking its complete syntax, because the shared
+    ///     <see cref="NuGetVersion.TryParse"/> is lenient (it drops everything after the first <c>+</c> unchecked and
+    ///     accepts any character in a release label), which suits the versions of packages that a build reads but not a
+    ///     version that a person writes to say what was reviewed (decision D55).
     /// </summary>
     /// <param name="text">The version text.</param>
     /// <param name="version">The version when successful.</param>
@@ -338,8 +340,44 @@ internal sealed class ReviewedVersionRange
         version = null;
         return value.IndexOfAny(NotInVersion) < 0 &&
                !value.Any(char.IsWhiteSpace) &&
+               HasValidLabels(value) &&
                NuGetVersion.TryParse(value, out version);
     }
+
+    /// <summary>
+    ///     Checks the release labels and the build metadata of a version text as SemVer 2.0 and NuGet define them: one
+    ///     <c>+</c> at most, a non-empty dot-separated list of identifiers of ASCII letters, digits and hyphens after the
+    ///     <c>-</c> and after the <c>+</c>, and no leading zero in a numeric release label (NuGet refuses
+    ///     <c>1.0.0-01</c>; a leading zero is allowed in the build metadata).
+    /// </summary>
+    /// <param name="value">The version text without white space.</param>
+    /// <returns>True when the labels and the metadata are valid; the numeric parts are left to the parser.</returns>
+    private static bool HasValidLabels(string value)
+    {
+        // Build metadata: after the first '+', which must be the only one
+        var plus = value.IndexOf('+');
+        if (plus >= 0 && !AreIdentifiers(value.Substring(plus + 1), false))
+        {
+            return false;
+        }
+
+        // Release labels: after the first '-' of what remains
+        var core = plus < 0 ? value : value.Substring(0, plus);
+        var dash = core.IndexOf('-');
+        return dash < 0 || AreIdentifiers(core.Substring(dash + 1), true);
+    }
+
+    /// <summary>
+    ///     Checks a dot-separated list of identifiers.
+    /// </summary>
+    /// <param name="list">The text after the <c>-</c> or the <c>+</c>.</param>
+    /// <param name="release">True for release labels, whose numeric identifiers have no leading zero.</param>
+    /// <returns>True when the list is not empty and every identifier is valid.</returns>
+    private static bool AreIdentifiers(string list, bool release) =>
+        list.Split('.').All(identifier =>
+            identifier.Length > 0 &&
+            identifier.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') &&
+            !(release && identifier.Length > 1 && identifier[0] == '0' && identifier.All(char.IsAsciiDigit)));
 
     /// <summary>
     ///     Gets the higher of the two lower bounds, which is where the intersection starts.

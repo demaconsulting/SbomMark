@@ -2107,7 +2107,13 @@ after final signing.
      than its author meant is worse than a rejected one: a floating `*`, no bound at all (`(,)`), an inclusive bracket
      next to a missing bound (`[,2.0]`), a lower bound above the upper bound, a range that holds no version
      (`[1.0, 1.0)`), a single version in round brackets (invalid in NuGet too), more than two bounds, and text outside
-     the brackets are `SBM3048`.
+     the brackets are `SBM3048`. Each version is also checked completely before it is normalized, as SemVer 2.0 and
+     NuGet define it: one `+` at most, build metadata and release labels that are non-empty dot-separated identifiers of
+     ASCII letters, digits and hyphens, and no leading zero in a numeric release label (`1.0.0-01`; NuGet refuses it
+     too, checked with NuGet.Versioning on 2026-12-13). This check is local to `ReviewedVersionRange`: the shared
+     `NuGetVersion` parser also reads package versions from restore graphs, nuspec files and folders, where being
+     lenient keeps a real-world package in the SBOM, so it is not tightened. The shared comparison does compare numeric
+     release labels of any length as numbers.
   5. **Specificity and overlap.** Conclusions are applied from the least to the most specific: no version, then a range,
      then an exact version (a bare version or `[v]`), and the most specific wins for a component. Two ranges of one
      package id that share a version are `SBM3048` ("the version ranges overlap"), because the winner would depend on
