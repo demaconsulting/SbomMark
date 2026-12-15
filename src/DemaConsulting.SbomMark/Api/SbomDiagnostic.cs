@@ -51,8 +51,9 @@ namespace DemaConsulting.SbomMark;
 ///         returned by <c>Save</c> when a document that was loaded in an older version of the same family is saved
 ///         (SPDX 2.2 as 2.3, CycloneDX 1.4 and 1.5 or 1.7 as 1.6).</description></item>
 ///         <item><description>2xxx, returned by <c>Save</c>: data that the target format cannot carry was dropped or
-///         changed, one warning per kind with a count (SBM2001 to SBM2018: relationship types and comments, extra
-///         originators or creating organizations, hash algorithms, file types, mixed dependency scopes and so on; the
+///         changed, one warning per kind with a count (SBM2001 to SBM2018: relationship types, extra
+///         originators or creating organizations, hash algorithms, file types, mixed dependency scopes and so on, and
+///         the information SBM2019 for data components in SPDX; the
 ///         list is on <see cref="SbomDocument.Save(Stream, SbomFormat)"/>).</description></item>
 ///         <item><description>3xxx, generation inputs. Thrown: SBM3001 (no assets file bound), SBM3002 (an assets
 ///         file without target frameworks, or a bound target that the file lacks), SBM3007 (the package or folder is
@@ -174,8 +175,10 @@ public sealed class SbomDiagnostic
     ///     <list type="bullet">
     ///         <item><description><c>SBM2001</c> (warning): relationship types that the model cannot represent were
     ///         dropped.</description></item>
-    ///         <item><description><c>SBM2002</c> (warning): relationship comments were dropped (CycloneDX has no
-    ///         field for them).</description></item>
+    ///         <item><description><c>SBM2002</c> (warning): relationship comments were dropped. No longer returned:
+    ///         CycloneDX has no field for a dependency comment, so the writer keeps the comments in the
+    ///         <c>sbommark:relationshipComments</c> property of the source component and the reader restores them
+    ///         (decision D59); the code is reserved.</description></item>
     ///         <item><description><c>SBM2003</c> (warning): declared licenses were dropped under the CycloneDX
     ///         one-expression rule; the concluded license is kept.</description></item>
     ///         <item><description><c>SBM2004</c> (warning): LicenseRef texts inside compound expressions were dropped.
@@ -208,6 +211,9 @@ public sealed class SbomDiagnostic
     ///         </description></item>
     ///         <item><description><c>SBM2018</c> (warning): component kinds that SPDX cannot represent were written as
     ///         primaryPackagePurpose OTHER.</description></item>
+    ///         <item><description><c>SBM2019</c> (info): data components were written as primaryPackagePurpose OTHER
+    ///         because SPDX has no data purpose; the kind is kept in the package comment and read back, so nothing is
+    ///         lost.</description></item>
     ///     </list>
     ///     <para>
     ///         3xxx, generation (<see cref="SbomGenerator.Generate"/>):

@@ -34,7 +34,8 @@ namespace DemaConsulting.SbomMark.Reporting;
 internal sealed class ReportGraph
 {
     /// <summary>
-    ///     The components that are redistributed: contained by another component, or containing files, or compiled in.
+    ///     The components that are redistributed: contained by another component, the origin of a derived-from edge, or
+    ///     containing files, or compiled in.
     /// </summary>
     private readonly HashSet<string> _redistributed = [with(StringComparer.Ordinal)];
 
@@ -77,9 +78,11 @@ internal sealed class ReportGraph
                 _incoming[relationship.To] = scopes;
             }
 
-            // A contains edge ships its target
-            scopes.Add(relationship.Kind == RelationshipKind.Contains ? DependencyScope.Runtime : relationship.Scope);
-            if (relationship.Kind == RelationshipKind.Contains)
+            // A contains edge ships its target, and so does a derived-from edge: the adapted data ships as the origin
+            // of its derivative and keeps its own attribution (decision D59)
+            var ships = relationship.Kind is RelationshipKind.Contains or RelationshipKind.DerivedFrom;
+            scopes.Add(ships ? DependencyScope.Runtime : relationship.Scope);
+            if (ships)
             {
                 _redistributed.Add(relationship.To);
             }

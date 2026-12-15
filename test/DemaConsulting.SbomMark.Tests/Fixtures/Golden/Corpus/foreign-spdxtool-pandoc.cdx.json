@@ -28,6 +28,12 @@
       "name": "DemaConsulting.PandocTool",
       "version": "3.14.0",
       "purl": "pkg:swid/DemaConsulting/demaconsulting.com/DemaConsulting.PandocTool@3.14.0?tag_id=b1854761-19b0-491e-bd4d-f43bb547428e",
+      "properties": [
+        {
+          "name": "sbommark:relationshipComments",
+          "value": "[{\u0022kind\u0022:\u0022contains\u0022,\u0022to\u0022:\u0022SPDXRef-DemaConsulting-DotnetToolWrapper\u0022,\u0022comment\u0022:\u0022DotnetToolWrapper embedded into DemaConsulting.PandocTool\u0022},{\u0022kind\u0022:\u0022depends-on\u0022,\u0022to\u0022:\u0022SPDXRef-Package-DotNet-11.0.100\u0022,\u0022comment\u0022:\u0022DotNet 11.0.100 used to package DemaConsulting.PandocTool\u0022},{\u0022kind\u0022:\u0022contains\u0022,\u0022to\u0022:\u0022SPDXRef-Package-Pandoc-3.14\u0022,\u0022comment\u0022:\u0022Pandoc 3.14 embedded into DemaConsulting.PandocTool\u0022}]"
+        }
+      ],
       "components": [
         {
           "type": "file",
@@ -836,6 +842,10 @@
         {
           "name": "sbommark:containedBy",
           "value": "SPDXRef-DemaConsulting-PandocTool-3.14.0"
+        },
+        {
+          "name": "sbommark:relationshipComments",
+          "value": "[{\u0022kind\u0022:\u0022depends-on\u0022,\u0022to\u0022:\u0022SPDXRef-Package-DotNet-11.0.100\u0022,\u0022comment\u0022:\u0022Dotnet SDK 11.0.100 used to build DemaConsulting.DotnetToolWrapper\u0022}]"
         }
       ]
     },

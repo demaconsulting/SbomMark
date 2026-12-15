@@ -356,4 +356,39 @@ public class ConformanceSubsystemTests
         Assert.Contains(strict, f => f.Code == "SBM7001" && f.Message.Contains("Analyzer.One", StringComparison.Ordinal));
         Assert.Contains(strict, f => f.Code == "SBM7203" && f.Message.Contains("Analyzer.One", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    ///     Proves that content with no file of its own that a component with a file contains is left out of the BSI file
+    ///     rules by the generated model and by the same model saved as CycloneDX and loaded, while a look-alike that is
+    ///     only depended on is reported by both, the same way (decision D59).
+    /// </summary>
+    [Fact]
+    public void ConformanceSubsystem_EmbeddedContent_GeneratedAndLoaded_SameDecision()
+    {
+        // Arrange: embedded content that the subject contains, and a look-alike that the subject only depends on
+        var model = ConformanceFixtures.ConformantModel();
+        static void NoFile(DemaConsulting.SbomMark.Model.Component c)
+        {
+            c.FileName = null;
+            c.Classification.Executable = null;
+            c.Classification.Archive = null;
+            c.Classification.Structured = null;
+            c.Kind = ComponentKind.Data;
+        }
+
+        var embedded = ConformanceFixtures.AddDependency(model, "Embedded.Lexicon", NoFile, linked: false, hash: false);
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, embedded.Key));
+        ConformanceFixtures.AddDependency(model, "Plain.Data", NoFile, linked: true, hash: false);
+
+        // Act: check the generated model and the saved and loaded document
+        var generated = ConformanceFixtures.Check(model, ConformanceFixtures.Bsi);
+        var loaded = Load(Save(Document(model), SbomFormat.CycloneDx).Bytes)
+            .Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Bsi] });
+
+        // Assert: only the look-alike is named, with the same findings in both
+        Assert.Equal(["SBM7205", "SBM7208", "SBM7209"], generated.Select(f => f.Code));
+        Assert.All(generated, f => Assert.Contains("Plain.Data", f.Message, StringComparison.Ordinal));
+        Assert.All(generated, f => Assert.DoesNotContain("Embedded.Lexicon", f.Message, StringComparison.Ordinal));
+        Assert.Equal(generated.Select(f => (f.Code, f.Message)), loaded.Select(f => (f.Code, f.Message)));
+    }
 }

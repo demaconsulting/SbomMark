@@ -61,3 +61,27 @@ sections:
                   alternative (decision D54, see the Design Decisions document).
                 tests:
                   - BsiProfile_ComponentRule_NotShippedComponent_SkippedByDefaultReportedStrict
+
+              - id: SbomMarkCore-BsiProfile-EmbeddedContent
+                title: >-
+                  The BsiProfile rules SBM7205, SBM7208 and SBM7209 shall not examine a component that a contains or
+                  derived-from edge reaches from a component that has a file (a file name, a hash or contained files)
+                  or from such content, and that has no file name, no hash and no contained file of its own, and shall
+                  examine every other component in full; the rules about the creator, the licenses, the dependencies and
+                  the identifiers shall still examine it, and the exemption shall give the same result for a document
+                  that was saved as CycloneDX and loaded again.
+                justification: |
+                  BSI TR-03183-2 v2.1.0, 3.2.1, says that information which is not available because of the way a
+                  component is assembled has to be omitted even if it is a required data field, naming the hash and the
+                  file name. An embedded resource and the data it was adapted from have no file of their own. The
+                  evidence is structural and positive, as for the scope of delivery (decision D54), a component that
+                  states a file name or a hash keeps every rule, and nothing that no containing file reaches is
+                  exempt (decision D59).
+                tests:
+                  - BsiProfile_EmbeddedContent_ContainedWithoutFile_ExemptFromFileLevelRules
+                  - BsiProfile_EmbeddedContent_OnlyDependedOn_ReportedByFileLevelRules
+                  - BsiProfile_EmbeddedContent_ContainerWithoutFile_NotExempt
+                  - BsiProfile_EmbeddedContent_StatesFileNameOrHash_EvaluatedInFull
+                  - BsiProfile_EmbeddedContent_CreatorAndLicenseMissing_StillReported
+                  - BsiProfile_DerivedFromSource_OfEmbeddedContent_ExemptFromFileLevelRules
+                  - BsiProfile_EmbeddedContent_AfterCycloneDxRoundTrip_StillExempt

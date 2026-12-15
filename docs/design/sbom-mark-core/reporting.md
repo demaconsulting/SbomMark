@@ -87,7 +87,8 @@ is deterministic and its golden files are stable.
 #### Third-party notices
 
 The notices are generated for the components that the package redistributes: the components that it contains (bundled
-packages and embedded source) or that contain payload files of the package, direct and transitive, whatever the report
+packages and embedded source) or that contain payload files of the package, or that data in the package was derived
+from (their attribution applies, decision D60), direct and transitive, whatever the report
 options say. Components that the package only declares as NuGet dependencies, build-time and development components,
 and first-party components are not listed. A package that redistributes nothing gets a notices document that says so.
 

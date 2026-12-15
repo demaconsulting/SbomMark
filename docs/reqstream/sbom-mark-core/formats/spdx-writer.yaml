@@ -52,13 +52,16 @@ sections:
               - id: SbomMarkCore-SpdxWriter-Relationships
                 title: >-
                   The SpdxWriter class shall write runtime dependencies as DEPENDS_ON, development dependencies as
-                  DEV_DEPENDENCY_OF, build dependencies as BUILD_TOOL_OF, contained components as CONTAINS, known-empty
-                  dependencies as DEPENDS_ON NONE, and unknown or incomplete dependencies as DEPENDS_ON NOASSERTION.
+                  DEV_DEPENDENCY_OF, build dependencies as BUILD_TOOL_OF, contained components as CONTAINS, derived-from
+                  relationships as DESCENDANT_OF from the derived component to its origin, known-empty dependencies as
+                  DEPENDS_ON NONE, and unknown or incomplete dependencies as DEPENDS_ON NOASSERTION, each with the
+                  comment of its relationship.
                 justification: |
-                  These are the relationship rows of the Formats design mapping (decisions D6 and D20).
+                  These are the relationship rows of the Formats design mapping (decisions D6, D20 and D60).
                 tests:
                   - SpdxWriter_Write_Scopes_DependsOnDevDependencyAndBuildTool
                   - SpdxWriter_Write_Completeness_NoneAndNoAssertion
+                  - SpdxWriter_Write_DerivedFromWithComment_DescendantOfWithComment
 
               - id: SbomMarkCore-SpdxWriter-LinkTypes
                 title: >-
@@ -82,13 +85,18 @@ sections:
                 title: >-
                   The SpdxWriter class shall report each kind of data that SPDX 2.3 cannot carry once, with a count:
                   extra originators (SBM2010), files without SHA-1 (SBM2011) and their packages (SBM2012), kinds without
-                  a package purpose (SBM2018), and unmapped source data (SBM2001, SBM2006, SBM2009).
+                  a package purpose (SBM2018), and unmapped source data (SBM2001, SBM2006, SBM2009); it shall write the
+                  data kind, which SPDX 2.3 has no purpose for, as OTHER with the kind in the package comment and report
+                  it only as the information SBM2019, never as a warning.
                 justification: |
-                  Data must never be dropped silently, and one warning per kind keeps the output readable.
+                  Data must never be dropped silently, and one warning per kind keeps the output readable. The data kind
+                  loses nothing, because the kind is read back from the comment, so it is information, and a project
+                  that treats warnings as errors can model data files (decision D59).
                 tests:
                   - SpdxWriter_Write_ExtraOriginators_WarnsSbm2010
                   - SpdxWriter_Write_FileWithoutSha1_WarnsSbm2011AndSbm2012
                   - SpdxWriter_Write_PlatformKind_WarnsSbm2018Other
+                  - SpdxWriter_Write_DataKind_OtherWithKindCommentAndInformationOnly
                   - SpdxWriter_Write_UnsupportedHash_WarnsSbm2009
 
               - id: SbomMarkCore-SpdxWriter-RestoreRelationships

@@ -71,6 +71,20 @@ sections:
               - ConformanceSubsystem_DeliveryScope_IncludeExcluded_EvaluatesAll
               - ConformanceSubsystem_DeliveryScope_ExcludedWithoutDependencyEntry_SkippedByDefaultEvaluatedStrict
 
+          - id: SbomMarkCore-Conformance-EmbeddedContent
+            title: >-
+              The Conformance subsystem shall not ask content that was assembled into a file of another component and
+              has no file of its own for the file name, the hash and the file classification, in a generated model and
+              in one that was saved as CycloneDX and loaded, and shall keep asking every other component and every
+              other rule.
+            justification: |
+              BSI TR-03183-2 v2.1.0, 3.2.1, omits information that is not available because of the way a component is
+              assembled, and an embedded resource has no file (decision D59, see the Design Decisions document).
+            children:
+              - SbomMarkCore-BsiProfile-EmbeddedContent
+            tests:
+              - ConformanceSubsystem_EmbeddedContent_GeneratedAndLoaded_SameDecision
+
           - id: SbomMarkCore-Conformance-LicensePolicy
             title: >-
               The Conformance subsystem shall evaluate licenses over the SPDX expression tree (`OR`: any branch;

@@ -69,7 +69,8 @@ Phase 2 applies the operations in order:
    and its basis (decision D43); a component that a decoration adds can state its linkage the same way. An override that
    matches nothing is the information SBM4007 (aggregated, decision D51).
 4. **Relationships**: `subject`, a component id or a purl reference resolve to model keys; an edge is added unless the
-   same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge.
+   same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge. A *derived-from* edge
+   has no scope (decision D60).
 
 **Names**: Checks whether a decoration names a NuGet package, for generation.
 

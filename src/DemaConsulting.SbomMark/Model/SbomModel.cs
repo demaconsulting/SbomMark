@@ -193,10 +193,10 @@ internal sealed class SbomModel
             {
                 problems.Add($"The relationship '{relationship.From}' to '{relationship.To}' does not resolve.");
             }
-            else if (relationship.Kind == RelationshipKind.DependsOn &&
+            else if (relationship.Kind != RelationshipKind.Contains &&
                      (Files.ContainsKey(relationship.From) || Files.ContainsKey(relationship.To)))
             {
-                problems.Add($"The depends-on relationship '{relationship.From}' to '{relationship.To}' touches a file.");
+                problems.Add($"The {KindText(relationship.Kind)} relationship '{relationship.From}' to '{relationship.To}' touches a file.");
             }
             else if (relationship.Kind == RelationshipKind.Contains && Files.ContainsKey(relationship.From))
             {
@@ -210,4 +210,16 @@ internal sealed class SbomModel
             .Select(component => $"The component '{component.Key}' has a concluded license without a provenance."));
         return problems;
     }
+
+    /// <summary>
+    ///     Gets the text of a relationship kind for messages.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns><c>depends-on</c>, <c>derived-from</c> or <c>contains</c>.</returns>
+    private static string KindText(RelationshipKind kind) => kind switch
+    {
+        RelationshipKind.DependsOn => "depends-on",
+        RelationshipKind.DerivedFrom => "derived-from",
+        _ => "contains",
+    };
 }

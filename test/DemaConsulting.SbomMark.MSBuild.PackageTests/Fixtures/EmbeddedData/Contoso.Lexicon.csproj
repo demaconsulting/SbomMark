@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Sample project of the package tests: a library that compiles two data files into its assembly as embedded
+       resources, as a lexicon library does. The data derives from an upstream word list, which the decoration file
+       that the tests write into the workspace models. The tests replace the 0.0.0 version with the version of the
+       package under test. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
+    <PackageId>Contoso.Lexicon</PackageId>
+    <Authors>Example Authors</Authors>
+    <Company>Example Company</Company>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="lexicon.bin" />
+    <EmbeddedResource Include="weights.bin" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

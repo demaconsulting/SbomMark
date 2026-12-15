@@ -21,6 +21,7 @@
 
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
 using static DemaConsulting.SbomMark.Tests.Corpus.TestSupport;
 using static DemaConsulting.SbomMark.Tests.Formats.FormatsTestSupport;
 
@@ -99,6 +100,103 @@ public class CycloneDxReaderTests
         Assert.Equal(Completeness.Complete, model.Subject!.ContentCompleteness);
         Assert.Equal(Completeness.Unknown, model.Subject.DependencyCompleteness);
         Assert.Equal(Completeness.Complete, model.Components["pkg:nuget/Bundled.Dep@1.0.0"].DependencyCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that the relationship comments and the derived-from edge that the CycloneDX writer keeps in component
+    ///     properties come back as the same relationships, and that the data kind survives (decision D59).
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_WriterOutputWithCommentsAndDerivedFrom_RestoresRelationships()
+    {
+        // Arrange: a subject that contains a data component, which is derived from another data component
+        var source = CorpusModels.Minimal("1.0.0");
+        var derived = CorpusModels.AddPackage(source, "Contoso.Lexicon.Data", "1.0.0", "Someone");
+        var origin = CorpusModels.AddPackage(source, "Contoso.Wordlist", "2024.1", "Someone");
+        derived.Kind = ComponentKind.Data;
+        origin.Kind = ComponentKind.Data;
+        var subject = source.Subject!.Key;
+        source.Relationships.Add(new Relationship(subject, RelationshipKind.Contains, null, derived.Key, "Embedded resource"));
+        source.Relationships.Add(new Relationship(derived.Key, RelationshipKind.DerivedFrom, null, origin.Key, "Adapted, \"compiled\"\nsecond line"));
+
+        // Act: write and read it back
+        var written = WriteCycloneDx(source);
+        var (model, diagnostics) = ReadCycloneDx(written.Root.GetRawText());
+
+        // Assert: the edges with their comments, the kinds, and no relationship read as a plain dependency
+        Assert.Contains(new Relationship(subject, RelationshipKind.Contains, null, derived.Key, "Embedded resource"), model.Relationships);
+        Assert.Contains(
+            new Relationship(derived.Key, RelationshipKind.DerivedFrom, null, origin.Key, "Adapted, \"compiled\"\nsecond line"),
+            model.Relationships);
+        Assert.DoesNotContain(model.Relationships, r => r.Kind == RelationshipKind.DependsOn && r.From == derived.Key);
+        Assert.Equal([ComponentKind.Data, ComponentKind.Data], new[] { derived.Key, origin.Key }.Select(k => model.Components[k].Kind));
+        Assert.DoesNotContain(diagnostics, d => d.Severity >= SbomSeverity.Warning);
+        Assert.Empty(model.UnmappedCounts);
+        Assert.DoesNotContain(model.Components.Values, c => c.Properties.Keys.Any(k => k.StartsWith("sbommark:relationship", StringComparison.Ordinal) || k == "sbommark:derivedFrom"));
+    }
+
+    /// <summary>
+    ///     Proves that a relationship-comments property that is not the array the writer writes, or that names a
+    ///     relationship the document does not have, is counted as unmapped data and not silently dropped.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_MalformedOrOrphanRelationshipComments_CountedUnmapped()
+    {
+        // Arrange: the subject has one malformed property, and a component has a comment for an edge that is not there
+        const string json = """
+            {"bomFormat":"CycloneDX","specVersion":"1.6","metadata":{"component":{"type":"application","bom-ref":"a","name":"A",
+            "properties":[{"name":"sbommark:relationshipComments","value":"not json"}]}},
+            "components":[{"type":"library","bom-ref":"b","name":"B",
+            "properties":[{"name":"sbommark:relationshipComments","value":"[{\"kind\":\"contains\",\"to\":\"a\",\"comment\":\"x\"}]"}]}]}
+            """;
+
+        // Act
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: both are counted, and no relationship was invented
+        Assert.Equal(1, model.UnmappedCounts["malformed relationship comments"]);
+        Assert.Equal(1, model.UnmappedCounts["relationship comments"]);
+        Assert.Empty(model.Relationships);
+    }
+
+    /// <summary>
+    ///     Proves that a dependency entry that hints explain is not read as a further dependency when the same pair has both
+    ///     a contains and a derived-from relationship: the round trip gives exactly the two relationships with their
+    ///     comments (decision D60), and the single-hint cases keep their established reading (derived-from alone gives
+    ///     exactly the edge, contains alone gives the edge and the runtime dependency of decision D14).
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_HintedPair_ExplainedEntryAddsNoDependsOn()
+    {
+        // Arrange: three pairs from one container: contains and derived-from, derived-from only, contains only
+        var source = CorpusModels.Minimal("1.0.0");
+        var container = CorpusModels.AddPackage(source, "Contoso.Container", "1.0.0", "Contoso");
+        var both = CorpusModels.AddPackage(source, "Contoso.Both", "1.0.0", "Contoso");
+        var derivedOnly = CorpusModels.AddPackage(source, "Contoso.DerivedOnly", "1.0.0", "Contoso");
+        var containsOnly = CorpusModels.AddPackage(source, "Contoso.ContainsOnly", "1.0.0", "Contoso");
+        source.Relationships.Add(new Relationship(source.Subject!.Key, RelationshipKind.Contains, null, container.Key));
+        source.Relationships.Add(new Relationship(container.Key, RelationshipKind.Contains, null, both.Key, "Included"));
+        source.Relationships.Add(new Relationship(container.Key, RelationshipKind.DerivedFrom, null, both.Key, "Adapted"));
+        source.Relationships.Add(new Relationship(container.Key, RelationshipKind.DerivedFrom, null, derivedOnly.Key, "Origin"));
+        source.Relationships.Add(new Relationship(container.Key, RelationshipKind.Contains, null, containsOnly.Key));
+
+        // Act: write and read back
+        var (model, _) = ReadCycloneDx(WriteCycloneDx(source).Root.GetRawText());
+        List<Relationship> From(string to) => model.Relationships.Where(r => r.From == container.Key && r.To == to).ToList();
+
+        // Assert: both hints explain the entry, so no dependency is added; the single hints read as before
+        Assert.Equal(
+            [
+                new Relationship(container.Key, RelationshipKind.Contains, null, both.Key, "Included"),
+                new Relationship(container.Key, RelationshipKind.DerivedFrom, null, both.Key, "Adapted"),
+            ],
+            From(both.Key).OrderBy(r => r.Kind));
+        Assert.Equal(
+            [new Relationship(container.Key, RelationshipKind.DerivedFrom, null, derivedOnly.Key, "Origin")],
+            From(derivedOnly.Key));
+        Assert.Equal(
+            [RelationshipKind.Contains, RelationshipKind.DependsOn],
+            From(containsOnly.Key).Select(r => r.Kind).Order());
     }
 
     /// <summary>

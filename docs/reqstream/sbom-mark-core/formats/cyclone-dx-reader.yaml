@@ -63,6 +63,21 @@ sections:
                   - CycloneDxReader_Read_ExcludedWithoutPlaceForScope_CountedUnmapped
                   - CycloneDxReader_Read_ExcludedFile_CountedUnmapped
 
+              - id: SbomMarkCore-CycloneDxReader-RelationshipProperties
+                title: >-
+                  The CycloneDxReader class shall read the sbommark:relationshipComments property of a component back
+                  as the comments of its relationships, and the sbommark:derivedFrom properties as derived-from
+                  relationships (not as plain dependencies), count a malformed value or a comment for a relationship
+                  that the document does not have as unmapped data instead of dropping it silently, and read the type
+                  data as the data kind.
+                justification: |
+                  The writer keeps these in properties because CycloneDX has no field for them, so the reader must give
+                  the same relationships back, which the SPDX writer then writes natively (decisions D59 and D60).
+                tests:
+                  - CycloneDxReader_Read_WriterOutputWithCommentsAndDerivedFrom_RestoresRelationships
+                  - CycloneDxReader_Read_HintedPair_ExplainedEntryAddsNoDependsOn
+                  - CycloneDxReader_Read_MalformedOrOrphanRelationshipComments_CountedUnmapped
+
               - id: SbomMarkCore-CycloneDxReader-References
                 title: >-
                   The CycloneDxReader class shall drop references to missing elements (SBM1101) and rename a repeated

@@ -26,7 +26,10 @@ N/A - standard test environment.
 - Invalid purls, license expressions, hashes, kinds, addresses, CPEs, globs, parties and a `LicenseRef-` license
   without text are SBM4009; a duplicate component id is SBM4006; an unknown reference is SBM4005; purls are
   canonicalized.
-- The embedded JSON Schema resource exists.
+- The embedded JSON Schema resource exists, lists the relationship types contains, depends-on and derived-from and the
+  data kind, and says how a relationship comment is written in each format.
+- The relationship type derived-from and the data kind are accepted, a scope on contains or derived-from and an unknown
+  relationship type are SBM4009 (decisions D59 and D60).
 
 #### Test Scenarios
 
@@ -90,6 +93,17 @@ without text) each give only SBM4009 findings. This scenario is tested by
 relationships by id and by `purl:` are read with the default scope runtime for depends-on and none for contains; a
 relationship to an undefined id is SBM4005. This scenario is tested by
 `DecorationFileReader_Read_PurlsAndReferences_CanonicalAndChecked`.
+
+**DecorationFileReader_Read_DerivedFromCommentAndDataKind_AcceptedAndChecked**: Two data components and one
+relationship of each type, with comments, are read with the scope runtime only for depends-on; a scope on a
+derived-from relationship is SBM4009 with the message "scope applies only to depends-on", and an unknown type is
+SBM4009 naming contains, depends-on and derived-from. This scenario is tested by
+`DecorationFileReader_Read_DerivedFromCommentAndDataKind_AcceptedAndChecked` (decisions D59 and D60).
+
+**DecorationFileReader_Schema_RelationshipTypesCommentAndDataKind_Documented**: The embedded schema is parsed; the
+relationship type enumeration is contains, depends-on and derived-from, the comment description names the property
+`sbommark:relationshipComments`, the kind enumeration has `data`, and its description names SBM2019. This scenario is
+tested by `DecorationFileReader_Schema_RelationshipTypesCommentAndDataKind_Documented`.
 
 **DecorationFileReader_Read_LicenseRef_NeedsText**: A `LicenseRef-` license without text, and a text without a
 `LicenseRef-`, are SBM4009; both together are read. This scenario is tested by

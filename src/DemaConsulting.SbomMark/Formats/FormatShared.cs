@@ -86,6 +86,19 @@ internal static class PropertyNames
     /// <summary>SbomMark: the key of a container of a top-level component (decision D14 round-trip hint).</summary>
     public const string ContainedBy = "sbommark:containedBy";
 
+    /// <summary>
+    ///     SbomMark: the key of a component that the component is derived from; the edge is also a dependency entry so
+    ///     that CycloneDX tools see the component (decision D59).
+    /// </summary>
+    public const string DerivedFrom = "sbommark:derivedFrom";
+
+    /// <summary>
+    ///     SbomMark: the comments of the relationships that start at the component, as a JSON array of objects with the
+    ///     members <c>kind</c>, <c>to</c> and <c>comment</c>; a CycloneDX dependency has no comment field (decision
+    ///     D59).
+    /// </summary>
+    public const string RelationshipComments = "sbommark:relationshipComments";
+
     /// <summary>SbomMark: <c>build</c> or <c>development</c> for an excluded component.</summary>
     public const string DependencyScope = "sbommark:dependencyScope";
 
@@ -169,6 +182,31 @@ internal static class FormatText
         "declared-copy" => Model.LicenseProvenance.DeclaredCopy,
         "review" => Model.LicenseProvenance.Reviewed,
         "source" => Model.LicenseProvenance.Source,
+        _ => null,
+    };
+
+    /// <summary>
+    ///     Gets the text of a relationship kind in the <c>sbommark:relationshipComments</c> property.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns><c>contains</c>, <c>depends-on</c> or <c>derived-from</c>.</returns>
+    public static string RelationshipKindText(Model.RelationshipKind kind) => kind switch
+    {
+        Model.RelationshipKind.Contains => "contains",
+        Model.RelationshipKind.DerivedFrom => "derived-from",
+        _ => "depends-on",
+    };
+
+    /// <summary>
+    ///     Parses the text of a relationship kind.
+    /// </summary>
+    /// <param name="text">The text, or null.</param>
+    /// <returns>The kind, or null when the text is none of the kind values.</returns>
+    public static Model.RelationshipKind? ParseRelationshipKind(string? text) => text switch
+    {
+        "contains" => Model.RelationshipKind.Contains,
+        "depends-on" => Model.RelationshipKind.DependsOn,
+        "derived-from" => Model.RelationshipKind.DerivedFrom,
         _ => null,
     };
 
@@ -265,6 +303,11 @@ internal static class SpdxRelationshipTypes
     public const string DynamicLink = "DYNAMIC_LINK";
 
     /// <summary>
+    ///     The relationship type of a component that was derived from another one (decision D59).
+    /// </summary>
+    public const string DescendantOf = "DESCENDANT_OF";
+
+    /// <summary>
     ///     Gets the linkage that a relationship type states (decision D36).
     /// </summary>
     /// <param name="type">The SPDX type.</param>
@@ -333,6 +376,16 @@ internal static class SpdxRelationshipTypes
             case "BUILD_TOOL_OF":
                 scope = Model.DependencyScope.Build;
                 return true;
+            case DescendantOf:
+                // A is a descendant of B: A was derived from B (decision D59)
+                kind = Model.RelationshipKind.DerivedFrom;
+                scope = null;
+                reversed = false;
+                return true;
+            case "ANCESTOR_OF":
+                kind = Model.RelationshipKind.DerivedFrom;
+                scope = null;
+                return true;
             default:
                 return false;
         }
@@ -345,20 +398,30 @@ internal static class SpdxRelationshipTypes
     /// <param name="scope">The scope.</param>
     /// <param name="linkage">The <c>sbommark:linkage</c> of the target (decision D36), or null; it turns a runtime dependency into a link.</param>
     /// <returns>The type.</returns>
-    public static string DefaultType(Model.RelationshipKind kind, Model.DependencyScope? scope, string? linkage = null) =>
-        kind == Model.RelationshipKind.Contains
-            ? "CONTAINS"
-            : scope switch
+    public static string DefaultType(Model.RelationshipKind kind, Model.DependencyScope? scope, string? linkage = null)
+    {
+        if (kind == Model.RelationshipKind.Contains)
+        {
+            return "CONTAINS";
+        }
+
+        if (kind == Model.RelationshipKind.DerivedFrom)
+        {
+            return DescendantOf;
+        }
+
+        return scope switch
+        {
+            Model.DependencyScope.Development => "DEV_DEPENDENCY_OF",
+            Model.DependencyScope.Build => "BUILD_TOOL_OF",
+            _ => linkage switch
             {
-                Model.DependencyScope.Development => "DEV_DEPENDENCY_OF",
-                Model.DependencyScope.Build => "BUILD_TOOL_OF",
-                _ => linkage switch
-                {
-                    Generation.GenerationProperties.StaticLinkage => StaticLink,
-                    Generation.GenerationProperties.DynamicLinkage => DynamicLink,
-                    _ => DependsOn,
-                },
-            };
+                Generation.GenerationProperties.StaticLinkage => StaticLink,
+                Generation.GenerationProperties.DynamicLinkage => DynamicLink,
+                _ => DependsOn,
+            },
+        };
+    }
 
     /// <summary>
     ///     Checks whether a source type still describes an edge: it maps onto the same kind and scope.

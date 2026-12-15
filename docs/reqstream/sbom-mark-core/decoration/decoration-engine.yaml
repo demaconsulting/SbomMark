@@ -40,11 +40,14 @@ sections:
               - id: SbomMarkCore-DecorationEngine-Relationships
                 title: >-
                   The DecorationEngine class shall add relationships between the subject, components of the
-                  decoration and components of the document (by purl), once each, with their scope and comment.
+                  decoration and components of the document (by purl), once each, with their scope and comment, and
+                  shall add a derived-from relationship as an edge without a scope.
                 justification: |
                   A bundled tool must be related to the package that uses it, and the same edge must not appear twice.
+                  Data that was adapted from an upstream source is related to it by derived-from (decision D60).
                 tests:
                   - DecorationEngine_Apply_Relationships_ByIdAndPurl
+                  - DecorationEngine_Apply_DerivedFrom_EdgeWithCommentAndNoScope
 
               - id: SbomMarkCore-DecorationEngine-Idempotent
                 title: >-

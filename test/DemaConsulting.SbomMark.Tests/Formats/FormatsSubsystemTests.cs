@@ -334,6 +334,47 @@ public class FormatsSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that data components, a derived-from relationship and relationship comments survive CycloneDX to SPDX
+    ///     to CycloneDX through the public save and load, and that SPDX reports only the information SBM2019 for them
+    ///     (decisions D59 and D60).
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_RoundTrip_DataDerivedFromAndComments_SurviveBothFormats()
+    {
+        // Arrange: a subject that contains embedded data, which was derived from an upstream data component
+        var model = CorpusModels.Minimal("1.0.0");
+        var lexicon = CorpusModels.AddPackage(model, "Contoso.Lexicon.Data", "1.0.0", "Contoso");
+        var wordlist = CorpusModels.AddPackage(model, "Contoso.Wordlist", "2024", "Contoso Research");
+        lexicon.Kind = ComponentKind.Data;
+        wordlist.Kind = ComponentKind.Data;
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, lexicon.Key, "Embedded resource"));
+        model.Relationships.Add(new Relationship(lexicon.Key, RelationshipKind.DerivedFrom, null, wordlist.Key, "Adapted"));
+
+        // Act: save as CycloneDX, load, save as SPDX, load, save as CycloneDX, load
+        var firstCycloneDx = Save(Document(model), SbomFormat.CycloneDx);
+        var spdx = Save(Load(firstCycloneDx.Bytes), SbomFormat.Spdx);
+        var secondCycloneDx = Save(Load(spdx.Bytes), SbomFormat.CycloneDx);
+
+        // Assert: no warning anywhere, only the SPDX information, and the same facts in every stage by name
+        Assert.DoesNotContain(firstCycloneDx.Diagnostics.Concat(spdx.Diagnostics).Concat(secondCycloneDx.Diagnostics), d => d.Severity >= SbomSeverity.Warning);
+        Assert.Equal("SBM2019", Assert.Single(spdx.Diagnostics).Code);
+        string[] expected =
+        [
+            "Contoso.Lexicon.Data|DerivedFrom|Contoso.Wordlist|Adapted",
+            "Demo.Minimal|Contains|Contoso.Lexicon.Data|Embedded resource",
+        ];
+        foreach (var loaded in new[] { firstCycloneDx.Bytes, spdx.Bytes, secondCycloneDx.Bytes }.Select(bytes => Load(bytes).Model))
+        {
+            var facts = loaded.Relationships
+                .Where(r => r.Kind != RelationshipKind.DependsOn)
+                .Select(r => string.Join('|', loaded.Components[r.From].Name, r.Kind, loaded.Components[r.To].Name, r.Comment))
+                .Order(StringComparer.Ordinal);
+            Assert.Equal(expected, facts);
+            Assert.All(loaded.Components.Values.Where(c => c.Name.StartsWith("Contoso.", StringComparison.Ordinal)), c => Assert.Equal(ComponentKind.Data, c.Kind));
+        }
+    }
+
+    /// <summary>
     ///     Proves that each kind of dropped data gives exactly one warning with its count, in both formats.
     /// </summary>
     [Fact]
@@ -345,7 +386,7 @@ public class FormatsSubsystemTests
 
         // Assert: the codes of each writer, once per kind, each with a count
         Assert.Equal(
-            ["SBM2001", "SBM2002", "SBM2003", "SBM2004", "SBM2005", "SBM2006", "SBM2007", "SBM2008", "SBM2009", "SBM2013", "SBM2014", "SBM2015"],
+            ["SBM2001", "SBM2003", "SBM2004", "SBM2005", "SBM2006", "SBM2007", "SBM2008", "SBM2009", "SBM2013", "SBM2014", "SBM2015"],
             Codes(cdx).Distinct());
         Assert.Equal(["SBM2001", "SBM2006", "SBM2009", "SBM2010", "SBM2011", "SBM2012", "SBM2018"], Codes(spdx).Distinct());
         Assert.All(cdx.Concat(spdx), d => Assert.Contains("occurrence(s)", d.Message, StringComparison.Ordinal));

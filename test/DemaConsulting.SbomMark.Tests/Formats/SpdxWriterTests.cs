@@ -318,6 +318,56 @@ public class SpdxWriterTests
     }
 
     /// <summary>
+    ///     Proves that the data kind, which SPDX 2.3 has no purpose for, is written as OTHER with the kind in the
+    ///     package comment and one information, SBM2019, and no warning (decision D59).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_DataKind_OtherWithKindCommentAndInformationOnly()
+    {
+        // Arrange: a data component
+        var model = CorpusModels.Minimal("1.0.0");
+        var data = CorpusModels.AddPackage(model, "Contoso.Lexicon.Data", "1.0.0", "Someone");
+        data.Kind = ComponentKind.Data;
+
+        // Act
+        var (root, diagnostics) = WriteSpdx(model);
+
+        // Assert: OTHER, the kind line, an information and nothing else of the 2xxx family
+        var package = SpdxPackage(root, "Contoso.Lexicon.Data");
+        Assert.Equal("OTHER", Text(package, "primaryPackagePurpose"));
+        Assert.Contains("sbommark:kind=data", Text(package, "comment"), StringComparison.Ordinal);
+        var information = Assert.Single(diagnostics, d => d.Code.StartsWith("SBM2", StringComparison.Ordinal));
+        Assert.Equal(("SBM2019", SbomSeverity.Info), (information.Code, information.Severity));
+        Assert.Contains("pkg:nuget/contoso.lexicon.data@1.0.0", information.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a derived-from relationship is written as DESCENDANT_OF from the derived component to its origin,
+    ///     with its comment, and that a relationship comment is the SPDX relationship comment (decision D59).
+    /// </summary>
+    [Fact]
+    public void SpdxWriter_Write_DerivedFromWithComment_DescendantOfWithComment()
+    {
+        // Arrange: a derived data component and its origin
+        var model = CorpusModels.Minimal("1.0.0");
+        var derived = CorpusModels.AddPackage(model, "Contoso.Lexicon.Data", "1.0.0", "Someone");
+        var origin = CorpusModels.AddPackage(model, "Contoso.Wordlist", "2024.1", "Someone");
+        model.Relationships.Add(new Relationship(derived.Key, RelationshipKind.DerivedFrom, null, origin.Key, "Adapted and compiled"));
+
+        // Act
+        var (root, diagnostics) = WriteSpdx(model);
+
+        // Assert: DESCENDANT_OF from derived to origin, with the comment, and no warning
+        var edge = Assert.Single(SpdxRelationships(
+            root,
+            SpdxPackage(root, "Contoso.Lexicon.Data").GetProperty("SPDXID").GetString(),
+            "DESCENDANT_OF",
+            SpdxPackage(root, "Contoso.Wordlist").GetProperty("SPDXID").GetString()));
+        Assert.Equal("Adapted and compiled", Text(edge, "comment"));
+        Assert.DoesNotContain(diagnostics, d => d.Severity >= SbomSeverity.Warning);
+    }
+
+    /// <summary>
     ///     Proves that unsupported hash algorithms of the source are reported as SBM2009, and other unmapped data as
     ///     SBM2001 and SBM2006.
     /// </summary>

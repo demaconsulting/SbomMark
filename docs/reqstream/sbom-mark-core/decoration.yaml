@@ -127,6 +127,23 @@ sections:
               - DecorationGeneration_Generate_DecorationApplied_WarningsInResult
               - DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006
 
+          - id: SbomMarkCore-Decoration-EmbeddedData
+            title: >-
+              The Decoration subsystem shall let a decoration model data that is compiled into a file of the package
+              as data components that the package contains, derived from upstream components, with relationship
+              comments, so that generation and both formats complete without a warning and the BSI file rules do not
+              examine content that has no file.
+            justification: |
+              Data files that are compiled into an assembly as embedded resources, derived from third-party data with
+              attribution licenses, are a normal case for a library; the data kind, a relationship comment and the
+              derived-from relationship must not fail a project that treats warnings as errors (decisions D59 and D60).
+            children:
+              - SbomMarkCore-DecorationFileReader-Validation
+              - SbomMarkCore-DecorationEngine-Relationships
+              - SbomMarkCore-BsiProfile-EmbeddedContent
+            tests:
+              - DecorationGeneration_Generate_EmbeddedDataDerivedFrom_BothFormatsWithoutWarnings
+
           - id: SbomMarkCore-Decoration-SharedToolchain
             title: >-
               The Decoration subsystem shall let a shared toolchain file and a product file be applied in one

@@ -123,8 +123,8 @@ FileEntry
   Extensions?                                                                                    [D21]
   (version, supplier and manufacturer are resolved from the container at write time [D22])
 
-Relationship    record (From, Kind: RelationshipKind {Contains, DependsOn},
-                        Scope?: DependencyScope {Runtime, Development, Build}, To, Comment?)
+Relationship    record (From, Kind: RelationshipKind {Contains, DependsOn, DerivedFrom},
+                        Scope?: DependencyScope {Runtime, Development, Build}, To, Comment?)   [D59, D60]
                 SourceType?: string   the SPDX type of a loaded relationship when the writer would derive another [D21]
 LicenseValue    NoAssertion | None | Expression(LicenseExpression)
 ExtractedLicense{ Id "LicenseRef-..."; Name?; Text? (required for generated documents); SeeAlso }

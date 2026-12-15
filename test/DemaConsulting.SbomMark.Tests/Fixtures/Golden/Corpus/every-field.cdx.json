@@ -148,6 +148,10 @@
           "value": "Every Field NOTICE text."
         },
         {
+          "name": "sbommark:relationshipComments",
+          "value": "[{\u0022kind\u0022:\u0022contains\u0022,\u0022to\u0022:\u0022pkg:nuget/every.bundled@4.0.0\u0022,\u0022comment\u0022:\u0022bundled\u0022},{\u0022kind\u0022:\u0022depends-on\u0022,\u0022to\u0022:\u0022pkg:nuget/every.hash@2.0.0\u0022,\u0022comment\u0022:\u0022a development edge with a comment\u0022}]"
+        },
+        {
           "name": "sbommark:supplierKind",
           "value": "person"
         }

@@ -499,10 +499,11 @@ internal sealed partial class DecorationValidator(DecorationErrors errors)
         {
             "contains" => RelationshipKind.Contains,
             "depends-on" => RelationshipKind.DependsOn,
+            "derived-from" => RelationshipKind.DerivedFrom,
             null => null,
             _ => KindError(map, where, typeText),
         };
-        if (kind == RelationshipKind.Contains && scope != null)
+        if (kind is RelationshipKind.Contains or RelationshipKind.DerivedFrom && scope != null)
         {
             errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(ScopeKey)!, $"{where}.scope applies only to depends-on");
         }
@@ -534,7 +535,7 @@ internal sealed partial class DecorationValidator(DecorationErrors errors)
     /// <returns>Always null.</returns>
     private RelationshipKind? KindError(YamlMappingNode map, string where, string text)
     {
-        errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find("type")!, $"{where}.type '{text}' is not one of contains, depends-on");
+        errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find("type")!, $"{where}.type '{text}' is not one of contains, depends-on, derived-from");
         return null;
     }
 

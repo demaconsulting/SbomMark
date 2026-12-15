@@ -218,6 +218,21 @@ sections:
               - FormatsSubsystem_SpdxRoundTrip_BuildToolOf_Preserved
               - FormatsSubsystem_SpdxRoundTrip_RestoredRelationshipOfRemovedElement_Sbm2016
 
+          - id: SbomMarkCore-Formats-EmbeddedData
+            title: >-
+              The Formats subsystem shall carry the data kind, the derived-from relationship and relationship comments
+              through both formats without a warning: CycloneDX type data, the sbommark:derivedFrom and
+              sbommark:relationshipComments properties; SPDX purpose OTHER with the kind line (the information SBM2019),
+              DESCENDANT_OF and the relationship comment; and read them back from both.
+            justification: |
+              A project that compiles data files into its assembly models them as data components derived from
+              upstream data, and a save must not fail a build that treats warnings as errors for a loss that does not
+              happen (decisions D59 and D60, see the Design Decisions document).
+            children:
+              - SbomMarkCore-CycloneDxReader-RelationshipProperties
+            tests:
+              - FormatsSubsystem_RoundTrip_DataDerivedFromAndComments_SurviveBothFormats
+
           - id: SbomMarkCore-Formats-VersionUpgrades
             title: >-
               The Formats subsystem shall save SPDX 2.2 sources as SPDX 2.3, and CycloneDX 1.4, 1.5 and 1.7 sources as

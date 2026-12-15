@@ -35,7 +35,9 @@ N/A - standard test environment.
 - The scopes map to `DEPENDS_ON`, `DEV_DEPENDENCY_OF` and `BUILD_TOOL_OF`, contained components to `CONTAINS`, and
   completeness to `DEPENDS_ON NONE` and `DEPENDS_ON NOASSERTION`.
 - A used license reference gets an extracted-licensing entry with its actual text.
-- SBM2009, SBM2010, SBM2011, SBM2012 and SBM2018 are reported for the corresponding drops.
+- SBM2009, SBM2010, SBM2011, SBM2012 and SBM2018 are reported for the corresponding drops; the data kind, which SPDX
+  2.3 has no purpose for, is written as `OTHER` with a kind comment line and only the information SBM2019 (decision
+  D59); a derived-from relationship is `DESCENDANT_OF` (decision D60).
 
 #### Test Scenarios
 
@@ -105,6 +107,16 @@ container `pkg:nuget/platform.package@1.0.0`, the file is absent from `files`, a
 **SpdxWriter_Write_PlatformKind_WarnsSbm2018Other**: The every-drop model is written; `Platform.Package` has the
 purpose `OTHER`, the comment line `sbommark:kind=platform`, and one SBM2018 warning is reported. This scenario is tested
 by `SpdxWriter_Write_PlatformKind_WarnsSbm2018Other`.
+
+**SpdxWriter_Write_DataKind_OtherWithKindCommentAndInformationOnly**: A component of the data kind is written; it has
+the purpose `OTHER` and the comment line `sbommark:kind=data`, and the only 2xxx diagnostic is one information SBM2019
+that names its key, with no warning. This scenario is tested by
+`SpdxWriter_Write_DataKind_OtherWithKindCommentAndInformationOnly` (decision D59).
+
+**SpdxWriter_Write_DerivedFromWithComment_DescendantOfWithComment**: A derived-from relationship with a comment is
+written; one `DESCENDANT_OF` relationship leads from the derived package to its origin with the comment, and no warning
+is returned. This scenario is tested by `SpdxWriter_Write_DerivedFromWithComment_DescendantOfWithComment` (decision
+D60).
 
 **SpdxWriter_Write_UnsupportedHash_WarnsSbm2009**: The every-drop model, whose unmapped counts hold one hash algorithm
 outside the neutral set, is written; exactly one SBM2009 warning reports `hash algorithms (1 occurrence(s))`. This

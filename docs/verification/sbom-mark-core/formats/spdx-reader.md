@@ -36,6 +36,8 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
 - Duplicate SPDXIDs (SBM1102) and dangling references (SBM1101) are reported, and the model stays consistent.
 - Annotations, unsupported checksum algorithms and unmapped relationship types are counted.
 - The comment lines and the provenance line written by the SPDX writer are read back into fields.
+- `DESCENDANT_OF` and `ANCESTOR_OF` read as a derived-from relationship from the derived component to its origin, with
+  its comment, and the kind line `sbommark:kind=data` reads as the data kind (decisions D59 and D60).
 - Enumerated values are read in any letter case, checksum algorithms and external reference categories with a hyphen
   or an underscore, and a creation time with an offset as UTC in whole seconds; unknown members are ignored without a
   diagnostic; enumerated values outside the specification fail the read with a `JsonException`; the reviews of an SPDX
@@ -89,6 +91,15 @@ This scenario is tested by `SpdxReader_Read_DanglingRelationship_WarnsSbm1101`.
 `sbommark:custom=value` is read; the component is executable, has the platform kind, the source repository, an
 inferred supplier and the declared-copy provenance, and keeps `sbommark:custom` in `Properties`. This scenario is
 tested by `SpdxReader_Read_WriterComments_RestoreFields`.
+
+**SpdxReader_Read_DataKindComment_RestoresDataKind**: An inline package with the purpose `OTHER` and the comment line
+`sbommark:kind=data` is read; the component has the data kind. This scenario is tested by
+`SpdxReader_Read_DataKindComment_RestoresDataKind` (decision D59).
+
+**SpdxReader_Read_DescendantOfAndAncestorOf_DerivedFrom**: An inline document with `A DESCENDANT_OF B` and a comment,
+and `D ANCESTOR_OF C`, is read; the relationships are derived-from from `A` to `B` with the comment and from `C` to
+`D`, the second keeps its source type, and no relationship type is counted as unmapped. This scenario is tested by
+`SpdxReader_Read_DescendantOfAndAncestorOf_DerivedFrom` (decision D60).
 
 **SpdxReader_Read_ReferenceCategoryHyphenOrUnderscore_Accepted**: Two packages with purl references of the categories
 `PACKAGE_MANAGER` and `PACKAGE-MANAGER` are read; both purls are read. This scenario is tested by

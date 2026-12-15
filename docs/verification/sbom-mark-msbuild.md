@@ -329,6 +329,21 @@ SBOMs for the same package. This scenario is tested by `SbomMarkMsbuild_Pack_Dec
 pack with an `SBM40xx` error, and no package is left in the output folder (decision D51). This scenario is tested by
 `SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode`.
 
+**SbomMarkMsbuild_Pack_EmbeddedDataDecoration_SucceedsUnderTreatWarningsAsErrors**: The `EmbeddedData` fixture is the
+neutral `Contoso.Lexicon` library, which compiles two data files into its assembly as embedded resources; its decoration
+file adds the two files as `data` components that the subject contains, with comments, and an upstream word list that
+both derive from. The pack with `TreatWarningsAsErrors` succeeds (it failed with SBM2018 for the data kind and SBM2002
+for the comment before decision D59), the output has neither code, CycloneDX has the type `data` for the three
+components, the subject carries the relationship comments and the lexicon the `sbommark:derivedFrom` property, and SPDX
+has the purpose `OTHER`, the kind line, a `DESCENDANT_OF` relationship with its comment and the `CONTAINS` comments.
+This scenario is tested by `SbomMarkMsbuild_Pack_EmbeddedDataDecoration_SucceedsUnderTreatWarningsAsErrors`.
+
+**SbomMarkMsbuild_Pack_EmbeddedDataBsi_ExemptUnlessFileNameStated**: The same sample is packed with its decoration and
+with a copy in which the lexicon states `filename: lexicon.bin`; with the first the BSI findings SBM7205, SBM7208 and
+SBM7209 do not name the embedded data or its source, and with the second SBM7208 and SBM7209 name the lexicon, which now
+claims a file, and SBM7205 does not. This scenario is tested by
+`SbomMarkMsbuild_Pack_EmbeddedDataBsi_ExemptUnlessFileNameStated`.
+
 **SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule**: By default the pack succeeds with BSI `SBM72xx` warnings,
 one message per rule. This scenario is tested by `SbomMarkMsbuild_Pack_ConformanceDefault_WarnsOncePerRule`.
 

@@ -30,6 +30,11 @@ N/A - standard test environment.
 - The source URI is written as a `source-distribution` reference, and a document that has only that reference is read
   with its source repository. The earlier spelling of the effective license property is replaced on save, and a
   reference with members of its own is not lost.
+- Embedded content (a component that a contains or derived-from edge reaches from a component with a file, or from
+  such content, and that has no file name, hash or contained file) is not examined by SBM7205, SBM7208 and SBM7209
+  and is examined by every other rule; a component that states a file name or a hash, a component that is only
+  depended on, and a component whose container has no file keep every rule; and the result is the same after a
+  CycloneDX round trip (decision D59).
 
 #### Test Scenarios
 
@@ -96,3 +101,34 @@ tested by `BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack`.
 **BsiProfile_SubjectWithoutHash_EmbeddedDocumentExempt**: A loaded document whose subject has no SHA-512 gets SBM7208,
 and the same document marked as the SBOM that a package embeds gets nothing, as does the generated subject under the
 CISA profile (SBM7101). This scenario is tested by the test of the same name (decision D48).
+
+**BsiProfile_EmbeddedContent_ContainedWithoutFile_ExemptFromFileLevelRules**: A data component without a file name,
+hash or classification, contained by the conformant subject (which has a file name and a hash), gives no BSI finding,
+also with the strict option, because it ships. This scenario is tested by
+`BsiProfile_EmbeddedContent_ContainedWithoutFile_ExemptFromFileLevelRules` (decision D59).
+
+**BsiProfile_EmbeddedContent_OnlyDependedOn_ReportedByFileLevelRules**: The same component, depended on instead of
+contained, gives SBM7205, SBM7208 and SBM7209. This scenario is tested by
+`BsiProfile_EmbeddedContent_OnlyDependedOn_ReportedByFileLevelRules`.
+
+**BsiProfile_EmbeddedContent_ContainerWithoutFile_NotExempt**: A container with no file name, hash or contained file
+contains the component; both are reported by the three rules, so the finding counts two. This scenario is tested by
+`BsiProfile_EmbeddedContent_ContainerWithoutFile_NotExempt`.
+
+**BsiProfile_EmbeddedContent_StatesFileNameOrHash_EvaluatedInFull**: Three contained components state a file name, a
+SHA-512 with a download address, and only a SHA-256; the one with a file name is reported for the hash and the
+properties, the one with the SHA-512 for the file name and the properties, and the one with the weaker hash for the
+file name, the hash and the properties. This scenario is tested by
+`BsiProfile_EmbeddedContent_StatesFileNameOrHash_EvaluatedInFull`.
+
+**BsiProfile_EmbeddedContent_CreatorAndLicenseMissing_StillReported**: Embedded content without a creator, a
+distribution license and a package URL gives SBM7203, SBM7207 and SBM7215 and none of the file rules. This scenario is
+tested by `BsiProfile_EmbeddedContent_CreatorAndLicenseMissing_StillReported`.
+
+**BsiProfile_DerivedFromSource_OfEmbeddedContent_ExemptFromFileLevelRules**: A source that embedded content is derived
+from, with no file of its own, gives no BSI finding, also with the strict option. This scenario is tested by
+`BsiProfile_DerivedFromSource_OfEmbeddedContent_ExemptFromFileLevelRules` (decision D60).
+
+**BsiProfile_EmbeddedContent_AfterCycloneDxRoundTrip_StillExempt**: The model with embedded content and its source is
+saved as CycloneDX and loaded; the loaded document gives no BSI finding. This scenario is tested by
+`BsiProfile_EmbeddedContent_AfterCycloneDxRoundTrip_StillExempt`.

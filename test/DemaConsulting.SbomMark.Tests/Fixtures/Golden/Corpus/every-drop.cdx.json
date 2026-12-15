@@ -45,6 +45,10 @@
         {
           "name": "sbommark:licenseProvenance",
           "value": "declared-copy"
+        },
+        {
+          "name": "sbommark:relationshipComments",
+          "value": "[{\u0022kind\u0022:\u0022depends-on\u0022,\u0022to\u0022:\u0022pkg:nuget/other.package@1.0.0\u0022,\u0022comment\u0022:\u0022a relationship comment\u0022}]"
         }
       ],
       "components": [

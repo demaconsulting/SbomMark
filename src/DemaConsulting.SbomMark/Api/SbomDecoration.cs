@@ -61,7 +61,9 @@ namespace DemaConsulting.SbomMark;
 ///         <item><description><c>name</c> (required), <c>version</c>, <c>description</c>, <c>copyright</c>,
 ///         <c>filename</c>.</description></item>
 ///         <item><description><c>kind</c>: application, library, framework, container, operating-system, device,
-///         device-driver, firmware, platform, archive, data or other.</description></item>
+///         device-driver, firmware, platform, archive, data or other. <c>data</c> is CycloneDX type <c>data</c>; SPDX
+///         2.3 has no data purpose, so SPDX writes OTHER with the kind in the package comment (information
+///         SBM2019).</description></item>
 ///         <item><description><c>supplier</c>, <c>manufacturer</c>, <c>originator</c>: a party (a mapping with exactly
 ///         one of <c>organization</c> or <c>person</c>, and optionally <c>email</c> and <c>url</c>); <c>supplier</c>
 ///         may also be the word <c>unknown</c>.</description></item>
@@ -122,9 +124,15 @@ namespace DemaConsulting.SbomMark;
 ///         describes), the <c>id</c> of a component of this file, or <c>purl:</c> followed by the purl of a component
 ///         that the document already has. A reference that matches nothing is SBM4005, and relating an element to
 ///         itself is SBM4009.</description></item>
-///         <item><description><c>type</c> (required): <c>contains</c> or <c>depends-on</c>.</description></item>
+///         <item><description><c>type</c> (required): <c>contains</c> (the source physically includes the target, for
+///         example an embedded resource), <c>depends-on</c> or <c>derived-from</c> (the source was adapted or compiled
+///         from the target, which ships as its origin and keeps its own attribution; decision D59). SPDX writes
+///         derived-from as <c>DESCENDANT_OF</c>; CycloneDX writes a dependency entry plus the
+///         <c>sbommark:derivedFrom</c> property.</description></item>
 ///         <item><description><c>scope</c>: <c>runtime</c>, <c>development</c> or <c>build</c>, only with
-///         <c>depends-on</c>. <c>comment</c>: free text.</description></item>
+///         <c>depends-on</c>. <c>comment</c>: free text; SPDX writes it as the relationship comment and CycloneDX,
+///         which has no comment on a dependency, keeps it in the <c>sbommark:relationshipComments</c> property of the
+///         source component (decision D59).</description></item>
 ///     </list>
 ///     <para>
 ///         Edges that already exist are not repeated.

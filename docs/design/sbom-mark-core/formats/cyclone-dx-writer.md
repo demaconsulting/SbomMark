@@ -27,8 +27,11 @@ index are:
   *contains* relationship to the file in canonical order.
 - `ComponentParents`: `Dictionary<string, SortedSet<string>>` — the containers of each contained component, in
   ordinal order.
+- `Ancestors`: `Dictionary<string, SortedSet<string>>` — the origins of each derived component (the targets of its
+  *derived-from* edges), in ordinal order (decision D60).
 - `IncomingScopes`: `Dictionary<string, SortedSet<DependencyScope>>` — the scopes of the edges that reach each
-  component; a *contains* edge counts as `Runtime`, a *depends-on* edge without a scope counts as `Runtime`.
+  component; a *contains* edge and a *derived-from* edge count as `Runtime`, a *depends-on* edge without a scope counts
+  as `Runtime`.
 - `Diagnostics`: `DiagnosticList` — the list that receives the findings of the write.
 
 The property literals come from the shared `PropertyNames` class (see *Formats Design*).
@@ -46,8 +49,11 @@ The property literals come from the shared `PropertyNames` class (see *Formats D
 
 The steps are: build the `Graph` (reporting SBM2007), write the metadata, write the top-level components (every
 component except the subject, then the files without a container), write one dependency entry per component, write the
-compositions, restore the extension bags (for a loaded CycloneDX document), report SBM2002 for the relationship
-comments, report the unmapped source data with `FormatText.ReportUnmapped`, and serialize.
+compositions, restore the extension bags (for a loaded CycloneDX document), report the unmapped source data with
+`FormatText.ReportUnmapped`, and serialize. Each component also gets its `sbommark:derivedFrom` properties (one per
+origin, decision D60) and its `sbommark:relationshipComments` property (the comments of the relationships that start at
+it as a JSON array of `kind`, `to` and `comment` objects, decision D59); a CycloneDX dependency has no comment field, so
+nothing is dropped and SBM2002 is not raised.
 
 For a loaded CycloneDX document the writer restores the bags into the written objects (decision D21): a component or
 file gets its bag members as extension data (and the unmapped properties and external references join the written
@@ -177,7 +183,8 @@ text lost is counted in SBM2004 (the object form keeps them).
 
 - **SBM2001**: relationship types of the source that the model cannot represent; the `relationship types` count of
   `UnmappedCounts`.
-- **SBM2002**: relationship comments; the number of relationships with a comment.
+- **SBM2002**: no longer raised. A relationship comment is written as the `sbommark:relationshipComments` property of
+  its source component and read back (decision D59); the code is reserved.
 - **SBM2003**: declared licenses under the one-expression rule (an `OR`, a `WITH` or another combination that license
   objects cannot carry [D56]); one per component, naming its key.
 - **SBM2004**: `LicenseRef-` texts inside compound expressions; the number of known texts, naming the expression.

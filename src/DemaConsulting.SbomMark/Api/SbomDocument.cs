@@ -250,15 +250,17 @@ public sealed class SbomDocument
     ///     </para>
     ///     <para>
     ///         The returned warnings say what the target format cannot carry, one diagnostic per kind with a count:
-    ///         SBM2001 relationship types, SBM2002 relationship comments, SBM2003 declared licenses beyond the one
+    ///         SBM2001 relationship types, SBM2002 relationship comments (no longer returned, decision D59),
+    ///         SBM2003 declared licenses beyond the one
     ///         CycloneDX expression, SBM2004 LicenseRef texts inside compound expressions, SBM2005 extra described
     ///         elements, SBM2006 source data the model does not carry, SBM2007 files with several containers,
     ///         SBM2008 mixed dependency scopes, SBM2009 hash algorithms, SBM2010 extra originators, SBM2011 files
     ///         without a SHA-1, SBM2012 file containment of packages written with filesAnalyzed false, SBM2013 extra
     ///         creating organizations, SBM2014 the creation comment, SBM2015 file types, SBM2016 restored source data
     ///         whose element is gone, SBM2017 a signature removed because the document was modified, and SBM2018
-    ///         component kinds that SPDX writes as primaryPackagePurpose OTHER. The information diagnostics SBM1103
-    ///         (SPDX 2.2 to 2.3), SBM1105 (CycloneDX 1.4 or 1.5 to 1.6) and SBM1106 (CycloneDX 1.7 to 1.6) appear only
+    ///         component kinds that SPDX writes as primaryPackagePurpose OTHER. SBM2019 (information) reports data
+    ///         components that SPDX writes as OTHER with the kind in the package comment. The information diagnostics
+    ///         SBM1103 (SPDX 2.2 to 2.3), SBM1105 (CycloneDX 1.4 or 1.5 to 1.6) and SBM1106 (CycloneDX 1.7 to 1.6) appear only
     ///         when a loaded document is saved in the same format family as it was loaded in; saving it in the other
     ///         family, or saving a generated document, never returns them.
     ///     </para>

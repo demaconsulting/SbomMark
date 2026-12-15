@@ -458,6 +458,23 @@ sections:
           - SbomMarkMsbuild_Pack_DecorationChanged_Regenerates
           - SbomMarkMsbuild_Pack_InvalidDecoration_FailsWithDecorationCode
 
+      - id: SbomMarkMsbuild-System-EmbeddedData
+        title: >-
+          SbomMarkMsbuild shall pack a project whose decoration models data files that are embedded in the assembly
+          as data components that the package contains, derived from an upstream component, with relationship
+          comments, under TreatWarningsAsErrors, writing CycloneDX type data, SPDX purpose OTHER and the relationship
+          comments in both formats, and shall not report the BSI file rules SBM7205, SBM7208 and SBM7209 for a data
+          component that states no file name or hash, while a component that states a file name is evaluated by them.
+        tags: [system]
+        justification: |
+          A library that compiles data files into its assembly as embedded resources has components with no file of
+          their own, and before decision D59 the data kind and a relationship comment failed the pack under
+          TreatWarningsAsErrors (SBM2018 and SBM2002) and the BSI file rules named the data. The scenario is the
+          adoption by a lexicon library, with neutral names.
+        tests:
+          - SbomMarkMsbuild_Pack_EmbeddedDataDecoration_SucceedsUnderTreatWarningsAsErrors
+          - SbomMarkMsbuild_Pack_EmbeddedDataBsi_ExemptUnlessFileNameStated
+
       - id: SbomMarkMsbuild-System-ConformanceDiagnostics
         title: >-
           SbomMarkMsbuild shall report the conformance findings of the generated SBOM as MSBuild warnings, one per

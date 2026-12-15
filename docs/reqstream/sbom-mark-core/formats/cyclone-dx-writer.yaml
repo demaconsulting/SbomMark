@@ -24,16 +24,17 @@ sections:
 
               - id: SbomMarkCore-CycloneDxWriter-Components
                 title: >-
-                  The CycloneDxWriter class shall write each component with its key as bom-ref, its type, identifiers,
-                  supplier and manufacturer, hashes, distribution, source repository and home page references, and the
-                  BSI and SbomMark properties, and each file as a file component that inherits the version, supplier and
-                  manufacturer of its container.
+                  The CycloneDxWriter class shall write each component with its key as bom-ref, its type (the data kind
+                  as the type data, without a kind property), identifiers, supplier and manufacturer, hashes,
+                  distribution, source repository and home page references, and the BSI and SbomMark properties, and
+                  each file as a file component that inherits the version, supplier and manufacturer of its container.
                 justification: |
-                  These are the component rows of the Formats design mapping (decisions D14 and D22).
+                  These are the component rows of the Formats design mapping (decisions D14, D22 and D59).
                 tests:
                   - CycloneDxWriter_Write_File_NestedWithContainerVersionAndBsiProperties
                   - CycloneDxWriter_Write_Component_SupplierHashesAndReferences
                   - CycloneDxWriter_Write_ArchiveKind_LibraryWithKindProperty
+                  - CycloneDxWriter_Write_DataKind_TypeDataWithoutKindProperty
                   - CycloneDxWriter_Write_EveryHashAlgorithm_SpecificationSpelling
 
               - id: SbomMarkCore-CycloneDxWriter-Licenses
@@ -52,25 +53,31 @@ sections:
                   The CycloneDxWriter class shall nest files under their container, keep bundled components at top level
                   with their container's dependency, assembly composition and containedBy hint, write one dependency
                   entry per component, mark dependency scopes as required or excluded with the scope property, and write
-                  completeness as compositions.
+                  completeness as compositions; it shall write a derived-from relationship as a dependency entry with
+                  the sbommark:derivedFrom property on the derived component, and the comments of the relationships that
+                  start at a component as its sbommark:relationshipComments property, without a warning.
                 justification: |
-                  These are the relationship rows of the Formats design mapping (decisions D6, D14 and D20).
+                  These are the relationship rows of the Formats design mapping (decisions D6, D14, D20, D59 and D60).
+                  CycloneDX has no comment field on a dependency, and a property keeps the comment instead of dropping
+                  it.
                 tests:
                   - CycloneDxWriter_Write_BundledComponent_TopLevelDependencyAndAssembly
                   - CycloneDxWriter_Write_DependencyScopes_RequiredAndExcluded
                   - CycloneDxWriter_Write_Completeness_GroupedCompositions
+                  - CycloneDxWriter_Write_RelationshipComment_KeptInSourceComponentProperty
+                  - CycloneDxWriter_Write_DerivedFrom_DependencyEntryAndProperty
 
               - id: SbomMarkCore-CycloneDxWriter-Drops
                 title: >-
                   The CycloneDxWriter class shall report each kind of data that CycloneDX 1.6 cannot carry once, with a
-                  count: relationship comments (SBM2002), a dropped license (SBM2003), license reference texts in
-                  compound expressions (SBM2004), extra described elements (SBM2005), unmapped source data (SBM2001,
-                  SBM2006, SBM2009), files with several containers (SBM2007), mixed scopes (SBM2008), extra
-                  organizations (SBM2013), the creation comment (SBM2014) and file types (SBM2015).
+                  count: a dropped license (SBM2003), license reference texts in compound expressions (SBM2004), extra
+                  described elements (SBM2005), unmapped source data (SBM2001, SBM2006, SBM2009), files with several
+                  containers (SBM2007), mixed scopes (SBM2008), extra organizations (SBM2013), the creation comment
+                  (SBM2014) and file types (SBM2015).
                 justification: |
-                  Data must never be dropped silently, and one warning per kind keeps the output readable.
+                  Data must never be dropped silently, and one warning per kind keeps the output readable. Relationship
+                  comments are no longer dropped (decision D59).
                 tests:
-                  - CycloneDxWriter_Write_RelationshipComment_WarnsSbm2002WithCount
                   - CycloneDxWriter_Write_TwoCompoundLicenses_WarnsSbm2003
                   - CycloneDxWriter_Write_LicenseRefInCompound_WarnsSbm2004
                   - CycloneDxWriter_Write_ExtraDescribed_WarnsSbm2005

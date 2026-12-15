@@ -344,14 +344,79 @@ public partial class CycloneDxWriterTests
     }
 
     /// <summary>
-    ///     Proves that relationship comments are reported as SBM2002 with their count.
+    ///     Proves that a relationship comment is kept in the <c>sbommark:relationshipComments</c> property of the source
+    ///     component, in the order of the target, with no SBM2002 warning (decision D59).
     /// </summary>
     [Fact]
-    public void CycloneDxWriter_Write_RelationshipComment_WarnsSbm2002WithCount()
+    public void CycloneDxWriter_Write_RelationshipComment_KeptInSourceComponentProperty()
     {
-        // Act / Assert: write the model with every kind of dropped data; exactly one SBM2002 warning names
-        // the relationship comment count
-        AssertDrop("SBM2002", "1 occurrence(s)");
+        // Arrange: the model with every kind of dropped data has one commented relationship; add a second, so
+        // that the order is visible
+        var model = CorpusModels.EveryDropKind();
+        var commented = model.Relationships.Single(r => r.Comment != null);
+        var other = CorpusModels.AddPackage(model, "Another.Target", "1.0.0", "Someone");
+        model.Relationships.Add(new Relationship(commented.From, RelationshipKind.Contains, null, other.Key, "Embedded, not linked"));
+
+        // Act
+        var (root, diagnostics) = WriteCycloneDx(model);
+
+        // Assert: no warning; the comments are on the source, sorted by target key, with the kind
+        Assert.DoesNotContain(diagnostics, d => d.Code == "SBM2002");
+        var source = CdxComponent(root, commented.From);
+        var value = Assert.Single(Properties(source, "sbommark:relationshipComments"));
+        using var entries = JsonDocument.Parse(value!);
+        var texts = entries.RootElement.EnumerateArray().Select(e => (Text(e, "kind"), Text(e, "to"), Text(e, "comment"))).ToList();
+        Assert.Equal(texts.OrderBy(t => t.Item2, StringComparer.Ordinal).ToList(), texts);
+        Assert.Contains((commented.Kind == RelationshipKind.Contains ? "contains" : "depends-on", commented.To, commented.Comment!), texts);
+        Assert.Contains(("contains", other.Key, "Embedded, not linked"), texts);
+    }
+
+    /// <summary>
+    ///     Proves that the data kind is written as the CycloneDX type <c>data</c> without a kind property, so the type
+    ///     is what a reader sees.
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_DataKind_TypeDataWithoutKindProperty()
+    {
+        // Arrange: a data component
+        var model = CorpusModels.Minimal("1.0.0");
+        var data = CorpusModels.AddPackage(model, "Contoso.Lexicon.Data", "1.0.0", "Someone");
+        data.Kind = ComponentKind.Data;
+
+        // Act
+        var (root, diagnostics) = WriteCycloneDx(model);
+
+        // Assert: type data, no kind property, and nothing reported
+        var component = CdxComponent(root, data.Key);
+        Assert.Equal("data", Text(component, "type"));
+        Assert.Empty(Properties(component, "sbommark:kind"));
+        Assert.DoesNotContain(diagnostics, d => d.Code.StartsWith("SBM2", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a derived-from relationship is written as a dependency entry (so CycloneDX tools see the
+    ///     ancestor) and as the <c>sbommark:derivedFrom</c> property of the derived component, and that the ancestor
+    ///     is required, not excluded (decision D59).
+    /// </summary>
+    [Fact]
+    public void CycloneDxWriter_Write_DerivedFrom_DependencyEntryAndProperty()
+    {
+        // Arrange: a derived data component and its origin
+        var model = CorpusModels.Minimal("1.0.0");
+        var derived = CorpusModels.AddPackage(model, "Contoso.Lexicon.Data", "1.0.0", "Someone");
+        var origin = CorpusModels.AddPackage(model, "Contoso.Wordlist", "2024.1", "Someone");
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, derived.Key));
+        model.Relationships.Add(new Relationship(derived.Key, RelationshipKind.DerivedFrom, null, origin.Key));
+
+        // Act
+        var root = WriteCycloneDx(model).Root;
+
+        // Assert: the property, the dependency entry and the scope
+        var component = CdxComponent(root, derived.Key);
+        Assert.Equal([origin.Key], Properties(component, "sbommark:derivedFrom"));
+        var entry = Array(root, "dependencies").Single(d => Text(d, "ref") == derived.Key);
+        Assert.Equal([origin.Key], Array(entry, "dependsOn").Select(e => e.GetString()));
+        Assert.Equal("required", Text(CdxComponent(root, origin.Key), "scope"));
     }
 
     /// <summary>

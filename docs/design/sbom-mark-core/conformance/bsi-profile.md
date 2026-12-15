@@ -57,6 +57,15 @@ The component rules (SBM7203 to SBM7209 and SBM7212 to SBM7215) examine the comp
 `BUILD_TOOL_OF` and the development relationship types) unless the caller includes excluded components, because 5.2.2
 reads "each component included in an SBOM" and a strict audit may want every listed component examined (decision D54).
 
+SBM7205, SBM7208 and SBM7209 do not examine assembled content: a component with no file name, no hash and no contained
+file of its own that a *contains* or *derived-from* edge reaches from a component that has a file, or from such content
+(`RuleText.IsAssembledContent`, decisions D59 and D60). Clause 3.2.1 says that information that is not available
+because of the way a component is assembled has to be omitted even if it is a required data field, naming the hash and
+the file name; an embedded resource, and the data it was adapted from, have no file. The creator (SBM7203), the
+completeness (SBM7206), the licenses (SBM7207 and SBM7214) and the identifiers (SBM7215) are available for such
+content and stay. A component that states a file name or a hash in its decoration claims a file of its own and is
+evaluated by every rule, which is the strict path.
+
 SBM7211 sums the counts of the unmapped categories `vulnerabilities` and `vulnerability compositions` of the model: the
 reader of a CycloneDX document counts the vulnerability entries and the compositions about vulnerabilities there.
 

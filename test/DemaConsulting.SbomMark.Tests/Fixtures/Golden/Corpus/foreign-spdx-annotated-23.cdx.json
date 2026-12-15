@@ -58,6 +58,10 @@
         {
           "name": "bsi:component:effectiveLicense",
           "value": "MIT"
+        },
+        {
+          "name": "sbommark:relationshipComments",
+          "value": "[{\u0022kind\u0022:\u0022depends-on\u0022,\u0022to\u0022:\u0022SPDXRef-Package-runtime\u0022,\u0022comment\u0022:\u0022loaded at startup\u0022}]"
         }
       ],
       "components": [

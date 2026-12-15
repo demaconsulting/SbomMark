@@ -14,10 +14,10 @@ The unit is a static class in `ModelOrdering.cs`. It is stateless and thread-saf
 #### Data Model
 
 **RelationshipComparer**: `IComparer<Relationship>` — the canonical order of relationships: `From` (ordinal), then
-`Kind` (declaration order: `Contains` before `DependsOn`), then `Scope` (null first, then `Runtime`, `Development`,
-`Build`), then `To` (ordinal), then `Comment` (ordinal, null first), then `SourceType` (ordinal, null first). The source
-type is part of the record's identity, so it must be part of the order; otherwise relationships that differ only in it
-would keep the order of the input.
+`Kind` (declaration order: `Contains`, `DependsOn`, `DerivedFrom`), then `Scope` (null first, then `Runtime`,
+`Development`, `Build`), then `To` (ordinal), then `Comment` (ordinal, null first), then `SourceType` (ordinal, null
+first). The source type is part of the record's identity, so it must be part of the order; otherwise relationships that
+differ only in it would keep the order of the input.
 
 The unit has no other state. The canonical order of the other collections comes from the model types themselves:
 

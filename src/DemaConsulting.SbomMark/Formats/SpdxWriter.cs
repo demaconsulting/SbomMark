@@ -848,7 +848,8 @@ internal static class SpdxWriter
     }
 
     /// <summary>
-    ///     Maps a component kind to a primary package purpose; kinds without a purpose become OTHER (SBM2018).
+    ///     Maps a component kind to a primary package purpose; kinds without a purpose become OTHER (SBM2018, and
+    ///     SBM2019 for data).
     /// </summary>
     /// <param name="component">The component.</param>
     /// <param name="comment">The comment lines, which record the original kind.</param>
@@ -871,6 +872,12 @@ internal static class SpdxWriter
             case ComponentKind.Archive: return "ARCHIVE";
             case ComponentKind.File: return "FILE";
             case ComponentKind.Other: return Other;
+            case ComponentKind.Data:
+                // SPDX 2.3 has no data purpose: OTHER, with the kind in the comment so that a reader restores it. The
+                // loss is inherent in the format and the kind survives, so it is information, not a warning (SBM2019)
+                diagnostics.Add("SBM2019", null, 1, component.Key);
+                comment.Add(PropertyNames.Kind + "=" + KindText(component.Kind));
+                return Other;
             default:
                 // CycloneDX-only kinds: OTHER, with the original kind in the comment
                 diagnostics.Add("SBM2018", null, 1, component.Key);

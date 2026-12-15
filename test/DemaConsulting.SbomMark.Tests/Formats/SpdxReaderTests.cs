@@ -219,6 +219,49 @@ public class SpdxReaderTests
     }
 
     /// <summary>
+    ///     Proves that the kind line that the SPDX writer emits for a data component is read back as the data kind, so
+    ///     an SPDX document keeps the kind that its OTHER purpose cannot say (decision D59).
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_DataKindComment_RestoresDataKind()
+    {
+        // Arrange: a package with purpose OTHER and the data kind line
+        var json = SpdxDocument(
+            SpdxPackage("A", ",\"primaryPackagePurpose\":\"OTHER\",\"comment\":\"sbommark:kind=data\""),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "A"));
+
+        // Act
+        var component = ReadSpdx(json).Model.Components["SPDXRef-A"];
+
+        // Assert
+        Assert.Equal(ComponentKind.Data, component.Kind);
+    }
+
+    /// <summary>
+    ///     Proves that DESCENDANT_OF reads as derived-from from the descendant to the ancestor, ANCESTOR_OF reads the
+    ///     same edge from the other side, the relationship comment is kept, and the reader keeps no relationship as
+    ///     unmapped (decision D59).
+    /// </summary>
+    [Fact]
+    public void SpdxReader_Read_DescendantOfAndAncestorOf_DerivedFrom()
+    {
+        // Arrange: a descendant with a comment, and an ancestor statement of the other direction
+        var json = SpdxDocument(
+            SpdxPackage("A") + "," + SpdxPackage("B") + "," + SpdxPackage("C") + "," + SpdxPackage("D"),
+            SpdxRelationship("DOCUMENT", "DESCRIBES", "A") + "," +
+            "{\"spdxElementId\":\"SPDXRef-A\",\"relationshipType\":\"DESCENDANT_OF\",\"relatedSpdxElement\":\"SPDXRef-B\",\"comment\":\"Adapted\"}," +
+            SpdxRelationship("D", "ANCESTOR_OF", "C"));
+
+        // Act
+        var (model, _) = ReadSpdx(json);
+
+        // Assert: both edges run from the derived component to its origin
+        Assert.Contains(new Relationship("SPDXRef-A", RelationshipKind.DerivedFrom, null, "SPDXRef-B", "Adapted"), model.Relationships);
+        Assert.Contains(new Relationship("SPDXRef-C", RelationshipKind.DerivedFrom, null, "SPDXRef-D", null, "ANCESTOR_OF"), model.Relationships);
+        Assert.DoesNotContain(model.UnmappedCounts.Keys, k => k == FormatText.RelationshipTypes);
+    }
+
+    /// <summary>
     ///     Proves that the external reference category is accepted with a hyphen or an underscore.
     /// </summary>
     [Fact]

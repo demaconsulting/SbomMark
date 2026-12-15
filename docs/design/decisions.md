@@ -2362,6 +2362,116 @@ after final signing.
   shipping (D54), while `excluded` states that the component is for non-runtime purposes. SPDX 2.3 11.1 defines
   `BUILD_TOOL_OF` (D54).
 
+### D59. Embedded data: the data kind in SPDX, relationship comments in CycloneDX, and BSI rules for content without a file
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. Pre-0.1.0 cleanup PR B, from the adoption by a
+  library that compiles two data files into its assembly as embedded resources. It refines the kind and relationship
+  rows of the format mappings (D6, D14, D22), the dropped-data reports of D21, the BSI interpretations of D22 and the
+  scope of delivery of D54. PR A took D57 (SBM1107) and D58 (`scope: excluded` read as a build relationship), so this PR
+  is numbered D59 and D60.
+- **Context**: The adopter models the files as components that the package contains, with upstream source components,
+  in a decoration file. It hit three gaps. (1) The documented decoration kind `data` failed the pack under
+  `TreatWarningsAsErrors` with SBM2018, because SPDX 2.3 has no data purpose, so the adopter used `other`, and
+  CycloneDX then said `library`. (2) A decoration relationship `comment` failed the pack with SBM2002: the decoration
+  accepted it (the validator and the JSON Schema both do), the model holds it, SPDX writes it as the relationship
+  `comment`, and the CycloneDX writer dropped it with a warning, because a CycloneDX dependency has no comment field.
+  (3) The BSI rules SBM7203, SBM7205, SBM7208 and SBM7209 named the embedded components.
+- **Decision 1, the data kind.** CycloneDX writes the type `data` (it already did; 1.6 allows a `data` component with
+  only the common fields, and the optional `data` array of a component is not required, so the output stays valid
+  against the 1.6 schema). SPDX writes `primaryPackagePurpose: OTHER` and the package comment line
+  `sbommark:kind=data`, which the SPDX reader maps back, so the round trip through both readers keeps `data`. The
+  diagnostic is the **information** SBM2019, not the warning SBM2018. `OTHER` was chosen over `FILE` (SPDX 2.3: a
+  single file that can be distributed independently) and `ARCHIVE` (a bundle of files): an embedded resource is
+  neither, and `FILE` would read back as the `file` kind and not as data. The loss of the purpose is inherent in the
+  format and the kind is kept, so nothing is lost, which is what an information means (`SbomSeverity.Info`: nothing was
+  lost). The other CycloneDX-only kinds (`device-driver`, `platform`, `machine-learning-model`,
+  `cryptographic-asset`) stay the warning SBM2018: the adopter did not need them, and changing them is outside this
+  PR; they have the same round trip, so a later decision may treat them alike.
+- **Decision 2, relationship comments.** A decoration relationship `comment` is supported. SPDX keeps writing it as the
+  relationship `comment`. CycloneDX has no field for it (`dependency` has `ref`, `dependsOn` and `provides`), so the
+  writer puts the comments of the relationships that start at a component into one property of that component,
+  `sbommark:relationshipComments`, a JSON array of `{kind, to, comment}` objects in the order of target key, kind and
+  comment (deterministic), and the reader applies them to the matching relationships after the dependency entries are
+  read. A malformed value, or a comment for an edge that the document does not have, is counted as unmapped data
+  (`malformed relationship comments`, `relationship comments`) and kept in the bag, so nothing disappears silently.
+  SBM2002 is not raised any more and the code is reserved (the catalog and the public documentation say so); the
+  golden files of the corpus changed accordingly (the property is in the CycloneDX output of a converted SPDX document
+  that had relationship comments, and the SBM2002 line is gone).
+- **Decision 3, BSI rules for content without a file.** BSI TR-03183-2 v2.1.0 (official PDF, clause 3.2.1): "For
+  components that comprise multiple components in a manner that the original components cannot be determined the
+  original components SHOULD be listed with the appropriate information according to sections 5.2.2, 5.2.4 and 5.2.5.
+  Information that is not available due to the way a component is assembled has to be omitted even if it is specified as
+  a required data field, e.g. the hash or filename of the component." Components are "a logical component, a single
+  executable file or an archive file" (3.2.1); the file-level fields (file name 5.2.2, hash of the deployable
+  component, the executable, archive and structured properties) describe a file. **Assembled content** is therefore
+  exempt from SBM7205, SBM7208 and SBM7209: a component with no own-file evidence (a file name, any hash of itself or of
+  its distribution, or a contained file) that a `contains` or `derived-from` edge reaches from a component with own-file
+  evidence or from such content (`RuleText.IsAssembledContent`; a visited set ends cycles). The evidence is positive and
+  structural, as in D54: an edge from a container that demonstrably has a file is required, so a component that only a
+  `depends-on` reaches, or whose container has no file itself, is evaluated in full. It is not restricted to a
+  generated model, as the provenance property exemptions of D28 are, because it uses no property: the edges and the
+  missing hash survive a CycloneDX round trip, and `check` of the saved SBOM must give the answer that the pack gave (a
+  test proves it). SBM7203 is **not** exempt (the entity that created the data is known to the author, and 3.2.2 asks
+  the creator even of a logical component), nor are the rules about completeness, licenses and identifiers. **The
+  strict path**: a component that states `filename` or `hashes` in its decoration claims a file of its own and every
+  rule applies, including SBM7208 and SBM7209 (there is no decoration key for the classification; adding one is
+  recorded below). There is no new switch, and `--include-excluded` keeps its meaning (D54).
+- **Alternatives considered**: giving the embedded data the file name and hash of the containing file (rejected: it
+  would state a hash of something that is not the component, which is false evidence); a decoration marker such as
+  `embedded: true` (rejected: the structure already says it, and a marker could be set without a containing file);
+  exempting every component with no hash (rejected: that hides a package whose hash could not be resolved, SBM3003);
+  `FILE` or `ARCHIVE` for the SPDX purpose (see decision 1); keeping SBM2002 as a warning and listing it in
+  `WarningsNotAsErrors` (rejected: the information is kept elsewhere, so it is not a loss); demoting SBM2002 to an
+  information (rejected: a comment of a foreign SPDX document would then be dropped for CycloneDX with only an
+  information).
+- **Consequences**: A decoration can say `kind: data` and add `comment` to any relationship and pack under
+  `TreatWarningsAsErrors`. A converted SPDX document with relationship comments now carries them in CycloneDX properties
+  (the revision digest is computed from the model, so a loaded and saved document keeps it). Embedded content stops
+  producing three BSI warnings; every other component is evaluated exactly as before. Follow-up (not done): a decoration
+  key for the executable, archive and structured properties, so that a component that claims a file can satisfy
+  SBM7209; the same information treatment for the other CycloneDX-only kinds.
+- **Rationale and sources**: BSI TR-03183-2 v2.1.0 clauses 3.2.1, 3.2.2, 5.2.2 (the copy read with DocDown in the
+  research folder of the project, clause numbers as in D22); SPDX 2.3 specification, package purpose values
+  (APPLICATION, FRAMEWORK, LIBRARY, CONTAINER, OPERATING-SYSTEM, DEVICE, FIRMWARE, SOURCE, ARCHIVE, FILE, INSTALL,
+  OTHER); CycloneDX 1.6 schema (`component` type `data`, `dependency`, `pedigree`), the copy in
+  `test/DemaConsulting.SbomMark.Tests/Fixtures/Schemas/`.
+
+### D60. A derived-from relationship, and what a derived-from source means for scope
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. Pre-0.1.0 cleanup PR B. It extends D6 and D54
+  and D59.
+- **Context**: A reviewer of the embedded-data model noted that `contains` says that the source physically includes the
+  target, which misstates data that was adapted into a different form: the upstream word list is not in the file, but
+  the file derives from it, and the attribution of the list applies.
+- **Decision**: A decoration relationship `type: derived-from` (from the derived component to its origin, no `scope`,
+  optional `comment`) adds a neutral edge `RelationshipKind.DerivedFrom`.
+  1. **SPDX 2.3** has no `DERIVED_FROM` (that name is SPDX 3). `DESCENDANT_OF` ("A is a descendant of B": same lineage
+     but postdates) states a derivative work in the direction of the edge, so the writer writes
+     `{derived} DESCENDANT_OF {origin}`. The reader maps `DESCENDANT_OF`, and `ANCESTOR_OF` from the other side (its
+     type is kept in `SourceType`, so a same-family save writes it again), to derived-from. `GENERATED_FROM` is not
+     mapped: it is the output of a generator and also describes a binary and its sources, so reading it as derived-from
+     would pull sources into scope; `VARIANT_OF` leaves the order open. Both stay unmapped and are kept as before.
+  2. **CycloneDX 1.6** has `pedigree.ancestors`, whose members are full components. A component that is also at top
+     level cannot repeat its `bom-ref` (they are unique), and a copy of the origin would split its identity, so
+     pedigree is not used. The writer lists the origin in the `dependsOn` of the derived component (so that tools
+     which read only the graph see it, and it is `required`) and writes the property `sbommark:derivedFrom` with the
+     key of the origin on the derived component; the reader turns an edge with that property back into derived-from.
+     This is the same shape as `contains` (D14).
+  3. **Shipped.** A derived-from source carries an attribution obligation, so it ships: a derived-from edge is on the
+     runtime path of the scope of delivery (D54), the reports treat the source as redistributed like a contained
+     component, the license resolution counts the edge as shipping, and a merged input SBOM keeps the edge. Skipping
+     the source would hide a missing license of third-party data that is part of what is delivered. Its file-level BSI
+     fields follow D59 (it is assembled content when the derived component is).
+  4. **Model.** Like `depends-on`, a derived-from edge never touches a file (`Validate`, both readers). The canonical
+     order puts it after `depends-on`.
+- **Alternatives considered**: `GENERATED_FROM` for SPDX (see 1); `VARIANT_OF` (no direction); `pedigree.ancestors` for
+  CycloneDX (see 2); a `contains` edge with a note (rejected: it is the misstatement that the reviewer found); leaving
+  the source out of scope (rejected, see 3).
+- **Consequences**: `schema` of the decoration stays `sbommark-decoration/1` (a new enumeration value of `type`; a file
+  without it reads as before). A foreign SPDX document with `DESCENDANT_OF` or `ANCESTOR_OF` is no longer an unmapped
+  relationship type: SBM2001 is not reported for it, and it is read as derived-from. The digest of such a loaded
+  document is computed from a model that now holds the edge.
+
 ## Review Disposition
 
 Every finding of the two independent design reviews was accepted or modified, with the reason given. No finding was
