@@ -22,8 +22,8 @@ link inside the folder that leads outside it; FileScope decides on the file that
 
 ### Integration Pattern
 
-The core library references `DemaConsulting.FileScope` with a `PackageReference`. The pinned version is a prerelease, so
-a stable SbomMark package cannot ship before FileScope has a stable release (NuGet warning NU5104; see the roadmap).
+The core library references `DemaConsulting.FileScope` with a `PackageReference` to a stable FileScope release, so the
+stable SbomMark packages carry no prerelease dependency (NuGet warning NU5104; see the roadmap).
 The MSBuild extension needs nothing more: its task runs the bundled `net10.0` or `net11.0` tool out of process
 (decision D9), and the tool carries FileScope.
 

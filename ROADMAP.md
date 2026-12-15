@@ -353,6 +353,5 @@ Planned for releases after 0.1.0 (see *The 0.1.0 Delivery Boundary*):
 - The contracts of the Design Decisions document (D1 to D62) are accepted for 0.1.0 (2026-12-14 and 2026-12-15); a
   change to one of them after the release is a new decision.
 - **FileScope (owner request, 2026-12-09)**: the core library depends on `DemaConsulting.FileScope` for its `net10.0`
-  and `net11.0` builds (decision D12), pinned to a prerelease. A stable SbomMark core package needs FileScope 0.1.0
-  stable, because a stable package cannot depend on a prerelease one (NuGet warning NU5104). The beta can ship with the
-  prerelease.
+  and `net11.0` builds (decision D12). A stable package cannot depend on a prerelease one (NuGet warning NU5104), so
+  the stable SbomMark 0.1.0 depends on the stable FileScope 0.1.0 (released 2026-12-15).

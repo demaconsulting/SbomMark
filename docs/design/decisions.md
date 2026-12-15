@@ -462,8 +462,8 @@ The summary lists every decision, D1 to D62, in order, each with the status that
     links, escapes and hard links; the only new code is SBM3018 (information).
   - *Payload entries* are read in memory from the zip archive and never extracted, so they stay under the lexical rules
     above.
-  - *Release*: the dependency is a prerelease, so a stable SbomMark core package needs a stable FileScope release (NuGet
-    NU5104; see the roadmap).
+  - *Release*: the dependency was a prerelease, so a stable SbomMark core package needed a stable FileScope release
+    (NuGet NU5104; see the roadmap). Resolved 2026-12-15: SbomMark 0.1.0 depends on the stable FileScope 0.1.0.
   - *Non-local file systems*: FileScope accepts only roots on a file system it identifies as local. A root refused only
     for that reason (a network share, FUSE, the overlay file system of a container) is opened again with its
     reduced-guarantees option, still `within` and read-only, so container builds keep complete SBOMs, and one
