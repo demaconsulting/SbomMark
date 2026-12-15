@@ -617,6 +617,53 @@ public class CycloneDxReaderTests
     }
 
     /// <summary>
+    ///     Proves that one licenses entry that holds both a license object and an expression, which CycloneDX 1.6
+    ///     forbids, is reported as SBM1107 and keeps both licenses instead of dropping the object.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_LicenseAndExpressionInOneEntry_WarnsSbm1107KeepsBoth()
+    {
+        // Arrange: a component and a file whose single entry holds an object and an expression
+        var json = SmallDocument(string.Join(",",
+            Library("both", ",\"licenses\":[{\"license\":{\"id\":\"MIT\",\"acknowledgement\":\"declared\"}," +
+                            "\"expression\":\"Apache-2.0 OR BSD-3-Clause\",\"acknowledgement\":\"concluded\"}]"),
+            "{\"type\":\"file\",\"bom-ref\":\"f\",\"name\":\"a.dll\",\"licenses\":[{\"license\":{\"id\":\"MIT\"},\"expression\":\"Apache-2.0\"}]}"));
+
+        // Act
+        var (model, diagnostics) = ReadCycloneDx(json);
+
+        // Assert: one warning each, the component keeps the object and the expression, and the file keeps the
+        // expression and counts the object it has no place for
+        var warning = Assert.Single(diagnostics, d => d.Code == "SBM1107");
+        Assert.Contains("2 occurrence", warning.Message, StringComparison.Ordinal);
+        Assert.Equal("MIT", model.Components["both"].DeclaredLicense.ToString());
+        Assert.Equal("Apache-2.0 OR BSD-3-Clause", model.Components["both"].ConcludedLicense.ToString());
+        Assert.Equal("Apache-2.0", model.Files["f"].ConcludedLicense.ToString());
+        Assert.Equal(1, model.UnmappedCounts["additional file licenses"]);
+    }
+
+    /// <summary>
+    ///     Proves that a file component marked <c>scope: excluded</c>, at top level or nested, is counted as
+    ///     unsupported component scope (a file has no relationship that could carry it) and adds no relationship.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ExcludedFile_CountedUnmapped()
+    {
+        // Arrange: a top-level excluded file, and an excluded file nested in a library
+        var json = SmallDocument(string.Join(",",
+            "{\"type\":\"file\",\"bom-ref\":\"top\",\"name\":\"top.dll\",\"scope\":\"excluded\"}",
+            Library("lib", ",\"components\":[{\"type\":\"file\",\"bom-ref\":\"nested\",\"name\":\"n.dll\",\"scope\":\"excluded\"}]")));
+
+        // Act
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: both are counted and unrestored, and the only depends-on relationships are none
+        Assert.Equal(2, model.UnmappedCounts["component scope"]);
+        Assert.Contains("component scope", model.UnrestoredCategories);
+        Assert.DoesNotContain(model.Relationships, r => r.Kind == RelationshipKind.DependsOn);
+    }
+
+    /// <summary>
     ///     Proves that a component with <c>scope: excluded</c> that no dependency entry reaches gets a build
     ///     depends-on relationship from the subject, and a development one with the SbomMark scope property.
     /// </summary>

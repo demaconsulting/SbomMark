@@ -157,12 +157,14 @@ public sealed class SbomDiagnostic
     ///         <c>Save</c>. Nothing to do.</description></item>
     ///         <item><description><c>SBM1106</c> (info): a CycloneDX 1.7 source was written as 1.6. Returned by
     ///         <c>Save</c>. Nothing to do.</description></item>
-    ///         <item><description><c>SBM1107</c> (warning): the <c>licenses</c> of a CycloneDX component mix license
-    ///         objects with an expression, or hold several expressions, which CycloneDX 1.6 does not allow (it is
-    ///         either license objects or exactly one expression). In <see cref="SbomDocument.LoadDiagnostics"/>.
-    ///         Every entry is read (the license objects and the expressions are joined with AND per acknowledgement),
-    ///         so the license information is kept; a later save writes a valid form and reports SBM2003 when the
-    ///         declared and the concluded licenses cannot both be written. Fix the producer of the file.
+    ///         <item><description><c>SBM1107</c> (warning): the <c>licenses</c> of a CycloneDX component or file are
+    ///         not in a form that CycloneDX 1.6 allows (license objects mixed with an expression, several expressions,
+    ///         or a license object and an expression in one entry; it is either license objects or exactly one
+    ///         expression). In <see cref="SbomDocument.LoadDiagnostics"/>. A component keeps every license (the
+    ///         license objects and the expressions are joined with AND per acknowledgement), so the license
+    ///         information is kept; a file has one license, so it keeps its first and the others are counted in the
+    ///         SBM2006 data of a save. A later save writes a valid form and reports SBM2003 when the declared and the
+    ///         concluded licenses cannot both be written. Fix the producer of the file.
     ///         </description></item>
     ///     </list>
     ///     <para>

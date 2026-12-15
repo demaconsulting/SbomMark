@@ -299,9 +299,9 @@ The input and loading codes (1xxx):
 - **SBM1104** (warning) *(PR 3)*: invalid license expression; the license becomes NOASSERTION.
 - **SBM1105** (info) *(PR 3)*: CycloneDX 1.4 or 1.5 source written as 1.6 (revision).
 - **SBM1106** (info) *(PR 4)*: CycloneDX 1.7 source written as 1.6 (revision) [D24].
-- **SBM1107** (warning): the `licenses` of a CycloneDX component mix license objects with an expression or hold several
-  expressions, which CycloneDX 1.6 does not allow; every entry is read and the warning is returned in the load
-  diagnostics [D57].
+- **SBM1107** (warning): the `licenses` of a CycloneDX component or file mix license objects with an expression, hold
+  several expressions, or hold both in one entry, which CycloneDX 1.6 does not allow; a component keeps every license,
+  a file keeps its first, and the warning is returned in the load diagnostics [D57].
 
 The conversion and writing codes (2xxx):
 

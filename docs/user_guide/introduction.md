@@ -787,9 +787,10 @@ build depends-on relationship from the subject (a development one when the compo
 `sbommark:dependencyScope` with the value `development`). The component is then skipped like any other build-only
 component, and a save writes it as `scope: excluded` with a dependency entry in CycloneDX and as `BUILD_TOOL_OF` (or
 `DEV_DEPENDENCY_OF`) in SPDX, which has no scope on a component, so the conversion keeps the meaning (decision D58).
-`scope: optional` is not evidence that a component does not ship and is treated as runtime. A document without a subject
-and an excluded component that another component contains (a contained component ships with its container) have no
-relationship that could carry the scope: the scope is not kept and a save reports it in `SBM2006` as `component scope`.
+`scope: optional` is not evidence that a component does not ship and is treated as runtime. A document without a
+subject, an excluded component that another component contains (a contained component ships with its container) and a
+`file` component marked excluded have no relationship that could carry the scope: the scope is not kept and a save
+reports it in `SBM2006` as `component scope`.
 
 ## Profiles
 
@@ -2090,11 +2091,13 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
   not an SBOM, or the format or version is not supported.
 - **SBM1101, SBM1102, SBM1104 and SBM1107** (warnings, in `LoadDiagnostics`): dangling references were dropped,
   duplicate element references were renamed, invalid license expressions were replaced by `NOASSERTION`, or the
-  `licenses` of a CycloneDX component mix license objects with an expression (or hold several expressions), which
-  CycloneDX 1.6 does not allow. In that case every entry is still read (the objects and the expressions of one
-  acknowledgement are joined with AND), so no license is dropped and `check` sees all of them, but the source is not
-  valid CycloneDX: a later save writes a valid form, and `SBM2003` tells you when the declared and the concluded license
-  cannot both be written in it (the SPDX output keeps both). Ask the producer of the file to fix it (decision D57).
+  `licenses` of a CycloneDX component or file mix license objects with an expression, hold several expressions, or hold
+  both in one entry, which CycloneDX 1.6 does not allow. A component still keeps every entry (the objects and the
+  expressions of one acknowledgement are joined with AND), so no license is dropped and `check` sees all of them; a
+  file has one license, so it keeps its first and a save reports the others in `SBM2006` as `additional file licenses`.
+  The source is not valid CycloneDX: a later save writes a valid form, and `SBM2003` tells you when the declared and the
+  concluded license cannot both be written in it (the SPDX output keeps both). Ask the producer of the file to fix it
+  (decision D57).
 - **SBM1103, SBM1105 and SBM1106** (information, returned by `Save`): an SPDX 2.2 source was written as SPDX 2.3, or
   a CycloneDX 1.4, 1.5 or 1.7 source was written as CycloneDX 1.6.
 - **SBM2001 to SBM2018** (warnings, returned by `Save`): one warning per kind of data that the target

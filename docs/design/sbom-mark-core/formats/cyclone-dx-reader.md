@@ -139,10 +139,16 @@ are counted per category.
   the component property of the same name. A concluded expression without a provenance gets `Source`, because it was
   concluded by the source document; a concluded license that is not an expression has no provenance.
 - An invalid expression becomes NOASSERTION with SBM1104 naming the element.
-- CycloneDX 1.6 allows either license objects or exactly one expression. A component (or file) whose array has more than
-  one entry and at least one expression is reported as SBM1107 naming the element, and every entry is still read by the
-  rules above [D57]: the license information stays whole for `check`, and the warning says that the source is not valid
-  (dropping or rejecting the licenses instead would give NOASSERTION and false conformance findings).
+- CycloneDX 1.6 allows either license objects or exactly one expression, and each entry is an object or an expression,
+  never both. A component or file with more than one entry and at least one expression, or with an entry that holds
+  both a license object and an expression, is reported as SBM1107 naming the element [D57]. A component still keeps
+  every license by the rules above (an entry with both counts as two entries: the expression with the acknowledgement of
+  the entry, and the object with its own), so the license information stays whole for `check`; the warning says that the
+  source is not valid (dropping or rejecting the licenses instead would give NOASSERTION and false conformance
+  findings). A file has one license: it keeps the first entry (the expression of an entry with both), and each further
+  entry is counted as `additional file licenses`.
+- A file with `scope: excluded` is counted as `component scope` (unrestored), like an excluded component that cannot
+  carry the scope: the scope of the model belongs to relationships between components, which a file has none of [D58].
 
 ##### Relationships and completeness
 

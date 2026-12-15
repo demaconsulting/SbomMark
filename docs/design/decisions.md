@@ -156,8 +156,9 @@ after final signing.
   of identifiers (at least one an `AND`), so that the declared license survives (no `SBM2003`, no `SBM7214`); `OR` and
   `WITH` keep the single expression and `SBM2003`. The reader already joins the objects with `AND`.
 - **D57** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14): A CycloneDX `licenses` array that mixes license
-  objects with an expression (or holds several expressions) is invalid; the reader reports it as the warning `SBM1107`
-  and still reads every entry, so that no license is lost and a later save never changes the meaning silently.
+  objects with an expression (or holds several expressions, or both in one entry) is invalid; the reader reports it as
+  the warning `SBM1107` and still reads every entry of a component (a file keeps its first and counts the rest), so that
+  no license is lost and a later save never changes the meaning silently.
 - **D58** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14): A CycloneDX component with `scope: excluded` that
   no relationship reaches gets a build (or development) depends-on relationship from the subject when it is read, so the
   conformance rules skip it by default, CycloneDX writes it as excluded again and SPDX as `BUILD_TOOL_OF`; this closes
@@ -2274,12 +2275,15 @@ after final signing.
   changed after the user had never been told that the source was not valid.
 - **Decision**:
   1. **Detect.** On reading a component or a file, an array with more than one entry and at least one `expression` (a
-     mix, or several expressions) is reported as the new warning **SBM1107** ("CycloneDX licenses mixed license objects
-     with an expression or held several expressions; every entry was read") in the load diagnostics, naming the
+     mix, or several expressions), or an entry that holds both a `license` object and an `expression` (the schema
+     allows one of the two in an entry), is reported as the new warning **SBM1107** ("CycloneDX licenses were not in a
+     valid form ...; a component keeps every license and a file keeps its first") in the load diagnostics, naming the
      component, in the family of the other load warnings of a source that is not valid (SBM1101, SBM1102 and SBM1104
      are warnings too).
-  2. **Load faithfully, do not reject.** Every entry is read as before: the entries of one acknowledgement are joined
-     with `AND` (D56), and an entry without an acknowledgement is declared (as CycloneDX before 1.6 reads). The model
+  2. **Load faithfully, do not reject.** Every entry of a component is read as before: the entries of one
+     acknowledgement are joined with `AND` (D56), an entry without an acknowledgement is declared (as CycloneDX before
+     1.6 reads), and an entry with both a license object and an expression counts as two entries (the expression with
+     the acknowledgement of the entry, the object with its own). The model
      therefore holds the whole information, so `check` (license policy, BSI SBM7207 and SBM7214) and `verify` see the
      licenses that the document states, and a conversion to SPDX keeps declared and concluded. Rejecting the
      licenses (NOASSERTION, as SBM1104 does for a license that cannot be parsed) would make `check` report a missing
@@ -2291,9 +2295,11 @@ after final signing.
      diagnostic any more: the load warning says that the source is not valid, and the save warning says what could not
      be written.
   4. **Not affected.** Objects only, and exactly one expression, are valid and give no diagnostic.
-  5. **Files.** A file of the model has one license, so the reader takes the first entry of a file (as before); the
+  5. **Files.** A file of the model has one license, so the reader takes the first entry of a file (as before, after an
+     entry with both is split in two, so the expression comes first); the
      entries after the first are now counted as `additional file licenses` (unrestored: every save reports them under
-     SBM2006) instead of being dropped without a word, and a mixed file array gets SBM1107.
+     SBM2006) instead of being dropped without a word, and an invalid file array gets SBM1107. So SBM1107 does not
+     promise that every entry of a file was read.
 - **Alternatives considered**: reject the licenses of the component (rejected, see 2); an error that fails the load
   (rejected, see 2); a new family 2xxx code (rejected: it is a property of the input, which the 1xxx family describes);
   taking only the expression or only the objects (rejected: it picks one side by a guess).
@@ -2332,9 +2338,10 @@ after final signing.
      that any dependency entry already reaches keeps the scope that the entry gives it. The subject is never given a
      relationship to itself.
   6. **Where no relationship can carry the scope**, the scope is not dropped silently: a document without a subject,
-     and an excluded component that is only contained by another component (a contained component ships with its
-     container, D54), are counted as `component scope` (unrestored, so every save reports it in SBM2006), and the
-     component is evaluated as before.
+     an excluded component that is only contained by another component (a contained component ships with its
+     container, D54), and a `file` component marked excluded (a file of the model has no depends-on relationship, and
+     a file is never evaluated by the component rules), are counted as `component scope` (unrestored, so every save
+     reports it in SBM2006), and the element is evaluated as before.
   7. **SbomMark's own output is unchanged**: it always has a dependency entry for every edge, so no component gets a
      synthesized relationship (a test of the existing corpus covers it).
   8. **D54 amended**: the known gap of D54 is closed for CycloneDX; the strict mode is not affected.
