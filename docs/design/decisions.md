@@ -2479,7 +2479,7 @@ after final signing.
 - **Context**: The reviews found that `--validate` ran seven happy paths, which is thin evidence for qualifying the
   installed tool in a regulated environment, that a few inputs were accepted or ignored without a word (an undefined
   `SbomFormat`, `--results` without `--validate`, option lists that the caller still owned), and that two messages did
-  not tell the truth (SBM3006, and the uncoded error of `report` for a package without an SBOM).
+  not tell the truth (SBM3006, and the error of `report` for a package without an SBOM, which had no code).
 - **Decision**:
   1. **Self-validation covers the failure paths.** Ten tests join the seven: each format alone, a package whose file
      was replaced or removed after the embedding (`verify` exits 1), the extraction round trip (the package verifies

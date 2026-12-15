@@ -707,8 +707,8 @@ internal static class Validation
             // Every one of these must be refused as a usage error, before any work is done
             (string Name, string[] Arguments)[] cases =
             [
-                ("an unknown command", ["frobnicate"]),
-                ("an unknown option", ["--frobnicate"]),
+                ("an unknown command", ["no-such-command"]),
+                ("an unknown option", ["--no-such-option"]),
                 ("a command without its input", ["check"]),
                 ("a generate command without a source", ["generate", "--output", output]),
                 ("an option without its value", ["generate", "--nupkg"]),

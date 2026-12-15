@@ -103,18 +103,22 @@ The helpers `RunLogged` (a run whose log is read back), `ExpectSuccess`, `Expect
 `error {code}` line in the log), `IsUsageError` (the run throws `ArgumentException`, which `Program.Main` reports as
 `Error:` with exit code 1) and `WritePolicy` keep them short.
 
-| Test | What it proves |
-| :--- | :------------- |
-| `SbomMarkTool_GenerateSingleFormats` | `--format cyclonedx` and `--format spdx` each write only that file. |
-| `SbomMarkTool_VerifyDetectsModifiedFile` | `verify` exits 1 with an `SBM60xx` error after the assembly of an embedded package was replaced. |
-| `SbomMarkTool_VerifyDetectsRemovedFile` | `verify` exits 1 with an `SBM60xx` error after a file was removed. |
-| `SbomMarkTool_ExtractRoundTrip` | The package verifies against each extracted file (`verify --sbom`), and the extracted file can be reported on. |
-| `SbomMarkTool_NoEmbeddedSbom` | `verify`, `check`, `report` and `extract` each exit 1 with SBM6001 for a package without an SBOM, and `extract` writes nothing. |
-| `SbomMarkTool_CheckFailsOnFinding` | `check` against a policy that denies MIT exits 1 with SBM7301. |
-| `SbomMarkTool_CheckPassesCleanDocument` | `check` against a policy that allows MIT exits 0 with `No findings.` |
-| `SbomMarkTool_CheckRejectsBadInput` | A missing SBOM (SBM1001), an unknown profile (SBM7306) and a missing policy file (SBM7305) exit 1. |
-| `SbomMarkTool_CheckAndReportBothFormats` | `check` (pass and fail) and `report` work for the CycloneDX and the SPDX document. |
-| `SbomMarkTool_UsageErrors` | An unknown command or option, a command without its input, a missing option value, an unknown format and `--results` without `--validate` are refused, and leave no file. |
+- `SbomMarkTool_GenerateSingleFormats`: `--format cyclonedx` and `--format spdx` each write only that file.
+- `SbomMarkTool_VerifyDetectsModifiedFile`: `verify` exits 1 with an `SBM60xx` error after the assembly of an embedded
+  package was replaced.
+- `SbomMarkTool_VerifyDetectsRemovedFile`: `verify` exits 1 with an `SBM60xx` error after a file was removed.
+- `SbomMarkTool_ExtractRoundTrip`: the package verifies against each extracted file (`verify --sbom`), and the
+  extracted file can be reported on.
+- `SbomMarkTool_NoEmbeddedSbom`: `verify`, `check`, `report` and `extract` each exit 1 with SBM6001 for a package
+  without an SBOM, and `extract` writes nothing.
+- `SbomMarkTool_CheckFailsOnFinding`: `check` against a policy that denies MIT exits 1 with SBM7301.
+- `SbomMarkTool_CheckPassesCleanDocument`: `check` against a policy that allows MIT exits 0 with `No findings.`
+- `SbomMarkTool_CheckRejectsBadInput`: a missing SBOM (SBM1001), an unknown profile (SBM7306) and a missing policy file
+  (SBM7305) exit 1.
+- `SbomMarkTool_CheckAndReportBothFormats`: `check` (pass and fail) and `report` work for the CycloneDX and the SPDX
+  document.
+- `SbomMarkTool_UsageErrors`: an unknown command or option, a command without its input, a missing option value, an
+  unknown format and `--results` without `--validate` are refused, and leave no file.
 
 **WriteResultsFile**: Serializes `testResults` to `context.ResultsFile`.
 
