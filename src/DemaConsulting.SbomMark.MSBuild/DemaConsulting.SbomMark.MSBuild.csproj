@@ -26,7 +26,8 @@
     <Title>SbomMark MSBuild</Title>
     <Product>DemaConsulting.SbomMark.MSBuild</Product>
 
-    <!-- Build-time package: consumers get PrivateAssets="all" automatically, so it never flows to their consumers -->
+    <!-- Build-time package: a reference with PrivateAssets="all" (which dotnet add package writes for a development
+         dependency, and a hand-written reference must carry) keeps it out of the dependencies of the consumer's package -->
     <DevelopmentDependency>true</DevelopmentDependency>
 
     <!-- The task assembly is packed into tasks/netstandard2.0/ instead of lib/ (the build output folder of the package is
@@ -152,21 +153,27 @@
     </ItemGroup>
   </Target>
 
-  <!-- Publish the tool (framework-dependent, net10.0) and pack its output into tools/net10.0/. The folder is emptied
-       first, so a file of an earlier publish cannot linger in the package. The symbols stay out of the package: they go
-       to the symbol package (PackSymbols). -->
+  <!-- Publish the tool (framework-dependent, net10.0) and pack its output into tools/net10.0/. The tool was built by the
+       project reference above, so it is published without a build of its own (NoBuild), which keeps this step from
+       writing the build outputs that other builds read. The folder is unique to this build (decision D62), so no other
+       build of the checkout can empty it or fill it while NuGet gathers the files, and it is deleted after the pack
+       (_RemoveToolPublish). The symbols stay out of the package: they go to the symbol package (PackSymbols). -->
   <Target Name="PackSbomMarkTool">
     <PropertyGroup>
-      <_SbomMarkToolPublishDir>$(MSBuildProjectDirectory)\obj\tool-publish\</_SbomMarkToolPublishDir>
+      <_SbomMarkToolPublishDir>$(MSBuildProjectDirectory)\obj\tool-publish\$([System.Guid]::NewGuid())\</_SbomMarkToolPublishDir>
     </PropertyGroup>
-    <RemoveDir Directories="$(_SbomMarkToolPublishDir)" />
     <MSBuild Projects="..\DemaConsulting.SbomMark.Tool\DemaConsulting.SbomMark.Tool.csproj"
              Targets="Publish"
-             Properties="Configuration=$(Configuration);TargetFramework=net10.0;PublishDir=$(_SbomMarkToolPublishDir);SelfContained=false;RuntimeIdentifier=;NoBuild=$(NoBuild)" />
+             Properties="Configuration=$(Configuration);TargetFramework=net10.0;PublishDir=$(_SbomMarkToolPublishDir);SelfContained=false;RuntimeIdentifier=;NoBuild=true" />
     <ItemGroup>
       <_SbomMarkToolFile Include="$(_SbomMarkToolPublishDir)**\*" Exclude="$(_SbomMarkToolPublishDir)**\*.pdb" />
       <TfmSpecificPackageFile Include="@(_SbomMarkToolFile)" PackagePath="tools/net10.0/%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
+  </Target>
+
+  <!-- Deletes the publish folder of this build once the package is made -->
+  <Target Name="_RemoveToolPublish" AfterTargets="Pack" Condition="'$(_SbomMarkToolPublishDir)' != ''">
+    <RemoveDir Directories="$(_SbomMarkToolPublishDir)" ContinueOnError="true" />
   </Target>
 
   <!-- Symbol package content besides the task assembly's own symbols: the portable symbols of the bundled tool and core

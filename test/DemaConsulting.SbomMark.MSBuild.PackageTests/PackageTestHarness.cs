@@ -51,10 +51,25 @@ internal sealed record DotnetResult(int ExitCode, string Output)
 internal sealed class FixtureWorkspace : IDisposable
 {
     /// <summary>
+    ///     How long a <c>dotnet</c> run may take when the caller gives no limit.
+    /// </summary>
+    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    ///     The folder that <see cref="Dispose"/> deletes: <see cref="Root"/>, or a folder above it.
+    /// </summary>
+    private readonly string _cleanupRoot;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="FixtureWorkspace"/> class.
     /// </summary>
     /// <param name="root">The temporary folder.</param>
-    public FixtureWorkspace(string root) => Root = root;
+    /// <param name="cleanupRoot">The folder to delete on disposal, or null for <paramref name="root"/>.</param>
+    public FixtureWorkspace(string root, string? cleanupRoot = null)
+    {
+        Root = root;
+        _cleanupRoot = cleanupRoot ?? root;
+    }
 
     /// <summary>
     ///     Gets the temporary folder.
@@ -122,8 +137,15 @@ internal sealed class FixtureWorkspace : IDisposable
     /// <param name="workingDirectory">The working folder.</param>
     /// <param name="environment">The environment variables to set; a null value removes the variable.</param>
     /// <param name="arguments">The arguments.</param>
+    /// <param name="nodeReuse">True to let MSBuild keep its worker nodes for the next build, as a developer build does.</param>
+    /// <param name="timeout">How long the run may take before it is ended and reported as failed; ten minutes when null.</param>
     /// <returns>The exit code and the combined output.</returns>
-    public static DotnetResult Dotnet(string workingDirectory, IDictionary<string, string?> environment, IReadOnlyList<string> arguments)
+    public static DotnetResult Dotnet(
+        string workingDirectory,
+        IDictionary<string, string?> environment,
+        IReadOnlyList<string> arguments,
+        bool nodeReuse = false,
+        TimeSpan? timeout = null)
     {
         var startInfo = new ProcessStartInfo("dotnet")
         {
@@ -140,7 +162,11 @@ internal sealed class FixtureWorkspace : IDisposable
         // Keep the build server and the terminal logger out of the test, so the process ends with its output
         if (arguments.Count > 0 && arguments[0] is "pack" or "build" or "restore")
         {
-            startInfo.ArgumentList.Add("--disable-build-servers");
+            if (!nodeReuse)
+            {
+                startInfo.ArgumentList.Add("--disable-build-servers");
+            }
+
             startInfo.ArgumentList.Add("-tl:off");
         }
 
@@ -165,11 +191,19 @@ internal sealed class FixtureWorkspace : IDisposable
             }
         }
 
+        // A run that does not end in time (a hung build) is ended and fails the test, so a hang cannot stall the suite
         using var process = Process.Start(startInfo)!;
         var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
+        var output = process.StandardOutput.ReadToEndAsync();
+        if (!process.WaitForExit(timeout ?? DefaultTimeout))
+        {
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
+            return new DotnetResult(-1, $"dotnet {string.Join(" ", arguments)} did not finish within {timeout ?? DefaultTimeout} and was ended.\n{output.Result}{error.Result}");
+        }
+
         process.WaitForExit();
-        return new DotnetResult(process.ExitCode, output + error.Result);
+        return new DotnetResult(process.ExitCode, output.Result + error.Result);
     }
 
     /// <summary>
@@ -179,7 +213,7 @@ internal sealed class FixtureWorkspace : IDisposable
     {
         try
         {
-            Directory.Delete(Root, recursive: true);
+            Directory.Delete(_cleanupRoot, recursive: true);
         }
         catch (IOException)
         {
@@ -247,6 +281,12 @@ internal static class PackageTestHarness
     }
 
     /// <summary>
+    ///     Gets the version of the package under test.
+    /// </summary>
+    internal static string PackageVersion =>
+        Path.GetFileNameWithoutExtension(FindPackage(ResolvePackagesDir())!)[(PackageId.Length + 1)..];
+
+    /// <summary>
     ///     Gets the folder of the test assembly.
     /// </summary>
     internal static string TestBinDirectory => Path.GetDirectoryName(typeof(PackageTestHarness).Assembly.Location)!;
@@ -269,10 +309,22 @@ internal static class PackageTestHarness
     /// <param name="fixture">The fixture folder below <c>Fixtures/</c>.</param>
     /// <param name="extraSources">More NuGet sources, for example the pack output of another project.</param>
     /// <returns>The workspace; dispose it to delete the folder.</returns>
-    internal static FixtureWorkspace Prepare(string fixture, params string[] extraSources)
+    internal static FixtureWorkspace Prepare(string fixture, params string[] extraSources) =>
+        PrepareAt(fixture, null, extraSources);
+
+    /// <summary>
+    ///     Copies a fixture into a folder below a new temporary folder, so that the path of the workspace is
+    ///     controlled: it can hold blanks and characters outside ASCII, as the checkout of a developer may.
+    /// </summary>
+    /// <param name="fixture">The fixture folder below <c>Fixtures/</c>.</param>
+    /// <param name="relativeRoot">The path of the workspace below the temporary folder, or null for the temporary folder.</param>
+    /// <param name="extraSources">More NuGet sources, for example the pack output of another project.</param>
+    /// <returns>The workspace; dispose it to delete the temporary folder.</returns>
+    internal static FixtureWorkspace PrepareAt(string fixture, string? relativeRoot, params string[] extraSources)
     {
         var packagesDir = SkipIfPackageAbsent();
-        var workspace = new FixtureWorkspace(Path.Join(Path.GetTempPath(), $"sbommark-pkg-test-{Guid.NewGuid():N}"));
+        var cleanupRoot = Path.Join(Path.GetTempPath(), $"sbommark-pkg-test-{Guid.NewGuid():N}");
+        var workspace = new FixtureWorkspace(relativeRoot == null ? cleanupRoot : Path.GetFullPath(Path.Join(cleanupRoot, relativeRoot)), cleanupRoot);
         Directory.CreateDirectory(workspace.Root);
         try
         {
