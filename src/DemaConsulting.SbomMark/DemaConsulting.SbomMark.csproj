@@ -107,7 +107,7 @@ Where to start: `SbomGenerator` (generate an SBOM from a package or a folder; th
        System.Text.Json, the serializer and the source generator of SbomMark's own CycloneDX and SPDX JSON types
        (decision D29), is part of the framework; no SBOM format library is referenced. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.4" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.5" />
   </ItemGroup>
 
   <!-- Embedded Resources: the SPDX License List identifiers (Model/spdx-license-list.tsv) and the JSON Schema of
