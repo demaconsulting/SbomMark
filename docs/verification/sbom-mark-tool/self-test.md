@@ -56,5 +56,9 @@ unsupported format is written via `context.WriteError`. This scenario is tested 
 **SelfTestSubsystem_ValidationWorkflow_RunsEveryQualificationTest**: `Validation.Run` is called with a silent context
 that logs to a file; the exit code is 0 and the log lists `SbomMarkTool_VersionDisplay`, `SbomMarkTool_HelpDisplay`,
 `SbomMarkTool_GenerateBothFormats`, `SbomMarkTool_GenerateDeterminism`, `SbomMarkTool_ReportDependencies`,
-`SbomMarkTool_VerifyPackage` and `SbomMarkTool_ExtractSidecars` as passed. This scenario is tested by
+`SbomMarkTool_VerifyPackage`, `SbomMarkTool_ExtractSidecars`, `SbomMarkTool_GenerateSingleFormats`,
+`SbomMarkTool_VerifyDetectsModifiedFile`, `SbomMarkTool_VerifyDetectsRemovedFile`, `SbomMarkTool_ExtractRoundTrip`,
+`SbomMarkTool_NoEmbeddedSbom`, `SbomMarkTool_CheckFailsOnFinding`, `SbomMarkTool_CheckPassesCleanDocument`,
+`SbomMarkTool_CheckRejectsBadInput`, `SbomMarkTool_CheckAndReportBothFormats` and `SbomMarkTool_UsageErrors` as passed,
+and `Total Tests: 17`. This scenario is tested by
 `SelfTestSubsystem_ValidationWorkflow_RunsEveryQualificationTest`.

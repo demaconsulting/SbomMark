@@ -28,7 +28,10 @@ the minimum width of the value column of the information table.
 
 Calls `PrintValidationHeader`, constructs a `TestResults` object named
 `"SbomMark Self-Validation"`, calls `RunVersionTest`, `RunHelpTest`, `RunGenerateTest`,
-`RunDeterminismTest`, `RunReportTest`, `RunVerifyTest` and `RunExtractTest`, prints
+`RunDeterminismTest`, `RunReportTest`, `RunVerifyTest` and `RunExtractTest`, then the ten negative and edge runners
+(`RunGenerateSingleFormatsTest`, `RunVerifyModifiedTest`, `RunVerifyRemovedTest`, `RunExtractRoundTripTest`,
+`RunNoEmbeddedSbomTest`, `RunCheckFailsTest`, `RunCheckPassesTest`, `RunCheckRejectsBadInputTest`,
+`RunBothFormatsTest` and `RunUsageErrorsTest`), prints
 totals (using `WriteError` if any tests failed), and calls `WriteResultsFile` if
 `context.ResultsFile` is set.
 
@@ -93,6 +96,25 @@ recorded through `HandleTestException`.
 first runs `verify`, which must exit with 0, adds an entry to the package and runs `verify` again, which must exit
 with 1. The second runs `extract` into a folder and checks that the CycloneDX file contains the SHA-512 of the package,
 as lowercase hexadecimal text, and that the SPDX file exists.
+
+**The negative and edge runners**: Prove that the tool fails where it must, with stable test names that requirements
+and qualification documents cite (decision D61). Each is a `RunCheck` over a temporary folder with its own fixture.
+The helpers `RunLogged` (a run whose log is read back), `ExpectSuccess`, `ExpectCodedFailure` (exit code 1 and an
+`error {code}` line in the log), `IsUsageError` (the run throws `ArgumentException`, which `Program.Main` reports as
+`Error:` with exit code 1) and `WritePolicy` keep them short.
+
+| Test | What it proves |
+| :--- | :------------- |
+| `SbomMarkTool_GenerateSingleFormats` | `--format cyclonedx` and `--format spdx` each write only that file. |
+| `SbomMarkTool_VerifyDetectsModifiedFile` | `verify` exits 1 with an `SBM60xx` error after the assembly of an embedded package was replaced. |
+| `SbomMarkTool_VerifyDetectsRemovedFile` | `verify` exits 1 with an `SBM60xx` error after a file was removed. |
+| `SbomMarkTool_ExtractRoundTrip` | The package verifies against each extracted file (`verify --sbom`), and the extracted file can be reported on. |
+| `SbomMarkTool_NoEmbeddedSbom` | `verify`, `check`, `report` and `extract` each exit 1 with SBM6001 for a package without an SBOM, and `extract` writes nothing. |
+| `SbomMarkTool_CheckFailsOnFinding` | `check` against a policy that denies MIT exits 1 with SBM7301. |
+| `SbomMarkTool_CheckPassesCleanDocument` | `check` against a policy that allows MIT exits 0 with `No findings.` |
+| `SbomMarkTool_CheckRejectsBadInput` | A missing SBOM (SBM1001), an unknown profile (SBM7306) and a missing policy file (SBM7305) exit 1. |
+| `SbomMarkTool_CheckAndReportBothFormats` | `check` (pass and fail) and `report` work for the CycloneDX and the SPDX document. |
+| `SbomMarkTool_UsageErrors` | An unknown command or option, a command without its input, a missing option value, an unknown format and `--results` without `--validate` are refused, and leave no file. |
 
 **WriteResultsFile**: Serializes `testResults` to `context.ResultsFile`.
 

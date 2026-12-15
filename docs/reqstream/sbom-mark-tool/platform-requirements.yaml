@@ -27,6 +27,17 @@ sections:
           # Tests link to "windows" to ensure results come from Windows platform
           - "windows@SbomMarkTool_VersionDisplay"
           - "windows@SbomMarkTool_HelpDisplay"
+          - "windows@SbomMarkTool_GenerateBothFormats"
+          - "windows@SbomMarkTool_GenerateSingleFormats"
+          - "windows@SbomMarkTool_VerifyDetectsModifiedFile"
+          - "windows@SbomMarkTool_VerifyDetectsRemovedFile"
+          - "windows@SbomMarkTool_ExtractRoundTrip"
+          - "windows@SbomMarkTool_NoEmbeddedSbom"
+          - "windows@SbomMarkTool_CheckFailsOnFinding"
+          - "windows@SbomMarkTool_CheckPassesCleanDocument"
+          - "windows@SbomMarkTool_CheckRejectsBadInput"
+          - "windows@SbomMarkTool_CheckAndReportBothFormats"
+          - "windows@SbomMarkTool_UsageErrors"
 
       - id: SbomMarkTool-Platform-Linux
         title: The tool shall execute successfully on Linux platforms.
@@ -37,6 +48,17 @@ sections:
           # Tests link to "ubuntu" to ensure results come from Linux platform
           - "ubuntu@SbomMarkTool_VersionDisplay"
           - "ubuntu@SbomMarkTool_HelpDisplay"
+          - "ubuntu@SbomMarkTool_GenerateBothFormats"
+          - "ubuntu@SbomMarkTool_GenerateSingleFormats"
+          - "ubuntu@SbomMarkTool_VerifyDetectsModifiedFile"
+          - "ubuntu@SbomMarkTool_VerifyDetectsRemovedFile"
+          - "ubuntu@SbomMarkTool_ExtractRoundTrip"
+          - "ubuntu@SbomMarkTool_NoEmbeddedSbom"
+          - "ubuntu@SbomMarkTool_CheckFailsOnFinding"
+          - "ubuntu@SbomMarkTool_CheckPassesCleanDocument"
+          - "ubuntu@SbomMarkTool_CheckRejectsBadInput"
+          - "ubuntu@SbomMarkTool_CheckAndReportBothFormats"
+          - "ubuntu@SbomMarkTool_UsageErrors"
 
       - id: SbomMarkTool-Platform-MacOS
         title: The tool shall execute successfully on macOS platforms.
@@ -47,6 +69,17 @@ sections:
           # Tests link to "macos" to ensure results come from macOS platform
           - "macos@SbomMarkTool_VersionDisplay"
           - "macos@SbomMarkTool_HelpDisplay"
+          - "macos@SbomMarkTool_GenerateBothFormats"
+          - "macos@SbomMarkTool_GenerateSingleFormats"
+          - "macos@SbomMarkTool_VerifyDetectsModifiedFile"
+          - "macos@SbomMarkTool_VerifyDetectsRemovedFile"
+          - "macos@SbomMarkTool_ExtractRoundTrip"
+          - "macos@SbomMarkTool_NoEmbeddedSbom"
+          - "macos@SbomMarkTool_CheckFailsOnFinding"
+          - "macos@SbomMarkTool_CheckPassesCleanDocument"
+          - "macos@SbomMarkTool_CheckRejectsBadInput"
+          - "macos@SbomMarkTool_CheckAndReportBothFormats"
+          - "macos@SbomMarkTool_UsageErrors"
 
       - id: SbomMarkTool-Platform-Net10
         title: The tool shall support .NET 10 runtime.
@@ -57,6 +90,17 @@ sections:
         tests:
           - "dotnet10.x@SbomMarkTool_VersionDisplay"
           - "dotnet10.x@SbomMarkTool_HelpDisplay"
+          - "dotnet10.x@SbomMarkTool_GenerateBothFormats"
+          - "dotnet10.x@SbomMarkTool_GenerateSingleFormats"
+          - "dotnet10.x@SbomMarkTool_VerifyDetectsModifiedFile"
+          - "dotnet10.x@SbomMarkTool_VerifyDetectsRemovedFile"
+          - "dotnet10.x@SbomMarkTool_ExtractRoundTrip"
+          - "dotnet10.x@SbomMarkTool_NoEmbeddedSbom"
+          - "dotnet10.x@SbomMarkTool_CheckFailsOnFinding"
+          - "dotnet10.x@SbomMarkTool_CheckPassesCleanDocument"
+          - "dotnet10.x@SbomMarkTool_CheckRejectsBadInput"
+          - "dotnet10.x@SbomMarkTool_CheckAndReportBothFormats"
+          - "dotnet10.x@SbomMarkTool_UsageErrors"
 
       - id: SbomMarkTool-Platform-Net11
         title: The tool shall support .NET 11 runtime.
@@ -67,3 +111,14 @@ sections:
         tests:
           - "dotnet11.x@SbomMarkTool_VersionDisplay"
           - "dotnet11.x@SbomMarkTool_HelpDisplay"
+          - "dotnet11.x@SbomMarkTool_GenerateBothFormats"
+          - "dotnet11.x@SbomMarkTool_GenerateSingleFormats"
+          - "dotnet11.x@SbomMarkTool_VerifyDetectsModifiedFile"
+          - "dotnet11.x@SbomMarkTool_VerifyDetectsRemovedFile"
+          - "dotnet11.x@SbomMarkTool_ExtractRoundTrip"
+          - "dotnet11.x@SbomMarkTool_NoEmbeddedSbom"
+          - "dotnet11.x@SbomMarkTool_CheckFailsOnFinding"
+          - "dotnet11.x@SbomMarkTool_CheckPassesCleanDocument"
+          - "dotnet11.x@SbomMarkTool_CheckRejectsBadInput"
+          - "dotnet11.x@SbomMarkTool_CheckAndReportBothFormats"
+          - "dotnet11.x@SbomMarkTool_UsageErrors"

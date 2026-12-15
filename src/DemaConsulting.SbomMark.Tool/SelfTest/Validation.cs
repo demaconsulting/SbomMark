@@ -54,6 +54,11 @@ internal static class Validation
     private static readonly string[] FixtureDocumentNames = [FixtureCycloneDxName, FixtureSpdxName];
 
     /// <summary>
+    ///     The path of the assembly of the fixture package, which the tests that change the package replace.
+    /// </summary>
+    private const string FixtureAssemblyEntry = "lib/net10.0/Fixture.Lib.dll";
+
+    /// <summary>
     ///     Runs self-validation tests and optionally writes results to a file.
     /// </summary>
     /// <param name="context">The context containing command line arguments and program state.</param>
@@ -90,6 +95,18 @@ internal static class Validation
         // Run the verification and extraction tests, which embed into the package that they build
         RunVerifyTest(context, testResults);
         RunExtractTest(context, testResults);
+
+        // Run the negative and edge tests: each proves that the tool fails, and fails the right way, where it must
+        RunGenerateSingleFormatsTest(context, testResults);
+        RunVerifyModifiedTest(context, testResults);
+        RunVerifyRemovedTest(context, testResults);
+        RunExtractRoundTripTest(context, testResults);
+        RunNoEmbeddedSbomTest(context, testResults);
+        RunCheckFailsTest(context, testResults);
+        RunCheckPassesTest(context, testResults);
+        RunCheckRejectsBadInputTest(context, testResults);
+        RunBothFormatsTest(context, testResults);
+        RunUsageErrorsTest(context, testResults);
         var totalTests = testResults.Results.Count;
         var passedTests = testResults.Results.Count(t => t.Outcome == DemaConsulting.TestResults.TestOutcome.Passed);
         var failedTests = testResults.Results.Count(t => t.Outcome == DemaConsulting.TestResults.TestOutcome.Failed);
@@ -464,6 +481,325 @@ internal static class Validation
         });
 
     /// <summary>
+    ///     Runs a test that each output format can be generated alone, and that only the requested one is written.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunGenerateSingleFormatsTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_GenerateSingleFormats", directory =>
+        {
+            // Generate each format alone from the same fixture
+            var fixture = CreateFixture(directory);
+            var cyclonedx = Path.Join(directory, "cyclonedx");
+            var spdx = Path.Join(directory, "spdx");
+            if (RunProgram(GenerateArguments(fixture, cyclonedx, "cyclonedx")) != 0 ||
+                RunProgram(GenerateArguments(fixture, spdx, "spdx")) != 0)
+            {
+                return "Generation of a single format failed";
+            }
+
+            if (!File.Exists(Path.Join(cyclonedx, FixtureCycloneDxName)) || File.Exists(Path.Join(cyclonedx, FixtureSpdxName)))
+            {
+                return "--format cyclonedx did not write exactly the CycloneDX file";
+            }
+
+            return File.Exists(Path.Join(spdx, FixtureSpdxName)) && !File.Exists(Path.Join(spdx, FixtureCycloneDxName))
+                ? null
+                : "--format spdx did not write exactly the SPDX file";
+        });
+
+    /// <summary>
+    ///     Runs a test that verification fails for a package whose file was changed after the SBOMs were embedded.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunVerifyModifiedTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_VerifyDetectsModifiedFile", directory =>
+        {
+            // Embed, then replace the assembly of the package by another one
+            var fixture = CreateEmbeddedFixture(directory);
+            using (var archive = ZipFile.Open(fixture.Package, ZipArchiveMode.Update))
+            {
+                archive.GetEntry(FixtureAssemblyEntry)?.Delete();
+                AddEntry(archive, FixtureAssemblyEntry, [(byte)'M', (byte)'Z', 1, .. new byte[61]]);
+            }
+
+            return ExpectCodedFailure(directory, "A package with a modified file", "SBM60", "verify", fixture.Package);
+        });
+
+    /// <summary>
+    ///     Runs a test that verification fails for a package from which a file was removed after the SBOMs were embedded.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunVerifyRemovedTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_VerifyDetectsRemovedFile", directory =>
+        {
+            // Embed, then delete the readme of the package
+            var fixture = CreateEmbeddedFixture(directory);
+            using (var archive = ZipFile.Open(fixture.Package, ZipArchiveMode.Update))
+            {
+                archive.GetEntry("README.md")?.Delete();
+            }
+
+            return ExpectCodedFailure(directory, "A package with a removed file", "SBM60", "verify", fixture.Package);
+        });
+
+    /// <summary>
+    ///     Runs a test that the SBOMs extracted from a package verify against that package, and can be reported on.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunExtractRoundTripTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_ExtractRoundTrip", directory =>
+        {
+            // Embed and extract, then use each extracted file as the SBOM that the package is verified against
+            var fixture = CreateEmbeddedFixture(directory);
+            var sidecars = Path.Join(directory, "sidecars");
+            if (RunProgram("extract", fixture.Package, "--output", sidecars) != 0)
+            {
+                return "Extraction failed";
+            }
+
+            var cyclonedx = Path.Join(sidecars, FixtureCycloneDxName);
+            var spdx = Path.Join(sidecars, FixtureSpdxName);
+            return ExpectSuccess(directory, "Verification against the extracted CycloneDX file", "verify", fixture.Package, "--sbom", cyclonedx) ??
+                   ExpectSuccess(directory, "Verification against the extracted SPDX file", "verify", fixture.Package, "--sbom", spdx) ??
+                   ExpectSuccess(directory, "The report of the extracted CycloneDX file", "report", cyclonedx, "--output", Path.Join(directory, "round-trip.md")) ??
+                   (File.ReadAllText(Path.Join(directory, "round-trip.md")).Contains("Fixture.Dep", StringComparison.Ordinal)
+                       ? null
+                       : "The report of the extracted file does not list Fixture.Dep");
+        });
+
+    /// <summary>
+    ///     Runs a test that every command that needs an embedded SBOM fails with SBM6001 for a package without one.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunNoEmbeddedSbomTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_NoEmbeddedSbom", directory =>
+        {
+            // The fixture package is not embedded into
+            var fixture = CreateFixture(directory);
+            var sidecars = Path.Join(directory, "sidecars");
+            return ExpectCodedFailure(directory, "Verification", "SBM6001", "verify", fixture.Package) ??
+                   ExpectCodedFailure(directory, "The check", "SBM6001", "check", fixture.Package) ??
+                   ExpectCodedFailure(directory, "The report", "SBM6001", "report", fixture.Package) ??
+                   ExpectCodedFailure(directory, "The extraction", "SBM6001", "extract", fixture.Package, "--output", sidecars) ??
+                   (Directory.Exists(sidecars) ? "The extraction wrote files for a package without an SBOM" : null);
+        });
+
+    /// <summary>
+    ///     Runs a test that a license policy that denies a license of the SBOM fails the check with exit code 1.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunCheckFailsTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_CheckFailsOnFinding", directory =>
+        {
+            // Check the generated SBOM against a policy that denies MIT, the license of every component of the fixture
+            var fixture = CreateFixture(directory);
+            var output = Path.Join(directory, "out");
+            if (RunProgram(GenerateArguments(fixture, output, "cyclonedx")) != 0)
+            {
+                return "Generation failed";
+            }
+
+            var policy = WritePolicy(directory, "deny.yaml", "deny: [MIT]");
+            return ExpectCodedFailure(
+                directory,
+                "The check against a policy that denies MIT",
+                "SBM7301",
+                "check", Path.Join(output, FixtureCycloneDxName), "--policy", policy, "--fail-on", "error");
+        });
+
+    /// <summary>
+    ///     Runs a test that a document without a finding passes the check with exit code 0.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunCheckPassesTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_CheckPassesCleanDocument", directory =>
+        {
+            // Check the generated SBOM against a policy that allows MIT, and gate on any finding
+            var fixture = CreateFixture(directory);
+            var output = Path.Join(directory, "out");
+            if (RunProgram(GenerateArguments(fixture, output, "cyclonedx")) != 0)
+            {
+                return "Generation failed";
+            }
+
+            var policy = WritePolicy(directory, "allow.yaml", "allow: [MIT]");
+            var (exitCode, log) = RunLogged(directory, "check", Path.Join(output, FixtureCycloneDxName), "--policy", policy, "--fail-on", "warning");
+            return exitCode == 0 && log.Contains("No findings.", StringComparison.Ordinal)
+                ? null
+                : $"Exit code {exitCode}, and the log does not say 'No findings.'";
+        });
+
+    /// <summary>
+    ///     Runs a test that a missing SBOM, an unknown profile and a missing policy file fail the check with their codes.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunCheckRejectsBadInputTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_CheckRejectsBadInput", directory =>
+        {
+            var fixture = CreateFixture(directory);
+            var output = Path.Join(directory, "out");
+            if (RunProgram(GenerateArguments(fixture, output, "cyclonedx")) != 0)
+            {
+                return "Generation failed";
+            }
+
+            var document = Path.Join(output, FixtureCycloneDxName);
+            return ExpectCodedFailure(directory, "A missing SBOM file", "SBM1001", "check", Path.Join(directory, "missing.cdx.json")) ??
+                   ExpectCodedFailure(directory, "An unknown profile", "SBM7306", "check", document, "--profile", "no-such-profile") ??
+                   ExpectCodedFailure(directory, "A missing policy file", "SBM7305", "check", document, "--policy", Path.Join(directory, "missing.yaml"));
+        });
+
+    /// <summary>
+    ///     Runs a test that the check and the report accept the SBOMs of both formats.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunBothFormatsTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_CheckAndReportBothFormats", directory =>
+        {
+            var fixture = CreateFixture(directory);
+            var output = Path.Join(directory, "out");
+            if (RunProgram(GenerateArguments(fixture, output)) != 0)
+            {
+                return "Generation failed";
+            }
+
+            var allow = WritePolicy(directory, "allow.yaml", "allow: [MIT]");
+            var deny = WritePolicy(directory, "deny.yaml", "deny: [MIT]");
+            foreach (var name in FixtureDocumentNames)
+            {
+                var document = Path.Join(output, name);
+                var report = Path.Join(directory, name + ".md");
+                var failure =
+                    ExpectSuccess(directory, $"The check of {name} against a policy that allows its license", "check", document, "--policy", allow) ??
+                    ExpectCodedFailure(directory, $"The check of {name} against a policy that denies its license", "SBM7301", "check", document, "--policy", deny, "--fail-on", "error") ??
+                    ExpectSuccess(directory, $"The report of {name}", "report", document, "--output", report) ??
+                    (File.ReadAllText(report).Contains("Fixture.Dep", StringComparison.Ordinal) ? null : $"The report of {name} does not list Fixture.Dep");
+                if (failure != null)
+                {
+                    return failure;
+                }
+            }
+
+            return null;
+        });
+
+    /// <summary>
+    ///     Runs a test that invalid command lines are usage errors, which the tool reports with exit code 1.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunUsageErrorsTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunCheck(context, testResults, "SbomMarkTool_UsageErrors", directory =>
+        {
+            var fixture = CreateFixture(directory);
+            var output = Path.Join(directory, "out");
+            var results = Path.Join(directory, "results.trx");
+
+            // Every one of these must be refused as a usage error, before any work is done
+            (string Name, string[] Arguments)[] cases =
+            [
+                ("an unknown command", ["frobnicate"]),
+                ("an unknown option", ["--frobnicate"]),
+                ("a command without its input", ["check"]),
+                ("a generate command without a source", ["generate", "--output", output]),
+                ("an option without its value", ["generate", "--nupkg"]),
+                ("an unknown format", [.. GenerateArguments(fixture, output, "xml")]),
+                ("an extract command without its folder", ["extract", fixture.Package]),
+                ("--results without --validate", ["--results", results]),
+            ];
+            foreach (var (name, arguments) in cases)
+            {
+                if (!IsUsageError(arguments))
+                {
+                    return $"{name} was not refused as a usage error";
+                }
+            }
+
+            return Directory.Exists(output) || File.Exists(results)
+                ? "A refused command line left files behind"
+                : null;
+        });
+
+    /// <summary>
+    ///     Runs a command and checks that it exits with 0.
+    /// </summary>
+    /// <param name="directory">The temporary folder, which receives the log of the run.</param>
+    /// <param name="what">What the run does, for the failure message.</param>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>Null when it exits with 0; otherwise the reason it failed.</returns>
+    private static string? ExpectSuccess(string directory, string what, params string[] args)
+    {
+        var (exitCode, log) = RunLogged(directory, args);
+        return exitCode == 0 ? null : $"{what} exited with code {exitCode}: {FirstLine(log)}";
+    }
+
+    /// <summary>
+    ///     Runs a command and checks that it exits with 1 and reports an error whose code starts as given.
+    /// </summary>
+    /// <param name="directory">The temporary folder, which receives the log of the run.</param>
+    /// <param name="what">What the run does, for the failure message.</param>
+    /// <param name="code">The code, or the start of the code, that the error must carry.</param>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>Null when it fails as expected; otherwise the reason it did not.</returns>
+    private static string? ExpectCodedFailure(string directory, string what, string code, params string[] args)
+    {
+        var (exitCode, log) = RunLogged(directory, args);
+        if (exitCode != 1)
+        {
+            return $"{what} exited with code {exitCode} instead of 1";
+        }
+
+        return log.Contains($"error {code}", StringComparison.Ordinal)
+            ? null
+            : $"{what} did not report an error {code}: {FirstLine(log)}";
+    }
+
+    /// <summary>
+    ///     Gets the first line of a text, for a failure message.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The first line, or a note that the text is empty.</returns>
+    private static string FirstLine(string text) =>
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? "no output";
+
+    /// <summary>
+    ///     Writes a license policy file.
+    /// </summary>
+    /// <param name="directory">The folder that receives the file.</param>
+    /// <param name="name">The file name.</param>
+    /// <param name="rules">The rules, as YAML lines that follow the schema line.</param>
+    /// <returns>The path of the file.</returns>
+    private static string WritePolicy(string directory, string name, string rules)
+    {
+        var path = Path.Join(directory, name);
+        File.WriteAllText(path, $"schema: sbommark-license-policy/1\n{rules}\nnoassertion: ignore\n");
+        return path;
+    }
+
+    /// <summary>
+    ///     Writes the fixture package and embeds the SBOMs of both formats into it.
+    /// </summary>
+    /// <param name="directory">The folder that receives the files.</param>
+    /// <returns>The fixture files.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the embedding fails.</exception>
+    private static GenerationFixture CreateEmbeddedFixture(string directory)
+    {
+        var fixture = CreateFixture(directory);
+        return RunProgram([.. GenerateArguments(fixture, Path.Join(directory, "out")), "--embed"]) == 0
+            ? fixture
+            : throw new InvalidOperationException("Embedding failed");
+    }
+
+    /// <summary>
     ///     Runs one check in a temporary folder and records its outcome.
     /// </summary>
     /// <param name="context">The context for output.</param>
@@ -517,6 +853,41 @@ internal static class Validation
         using var testContext = Context.Create([.. args, SilentOption]);
         Program.Run(testContext);
         return testContext.ExitCode;
+    }
+
+    /// <summary>
+    ///     Runs the program with arguments, without console output, and returns its exit code and its log.
+    /// </summary>
+    /// <param name="directory">The folder that receives the log file.</param>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>The exit code of the run and everything it wrote, errors included.</returns>
+    private static (int ExitCode, string Log) RunLogged(string directory, params string[] args)
+    {
+        var logFile = Path.Join(directory, $"run-{Guid.NewGuid():N}.log");
+        var exitCode = RunProgram([.. args, "--log", logFile]);
+        return (exitCode, File.Exists(logFile) ? File.ReadAllText(logFile) : string.Empty);
+    }
+
+    /// <summary>
+    ///     Runs the program with arguments and tells whether it refused them as a usage error.
+    /// </summary>
+    /// <param name="args">The command-line arguments.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the arguments were refused with an <see cref="ArgumentException"/>, which
+    ///     <see cref="Program.Main"/> reports as an <c>Error:</c> line with exit code 1; otherwise
+    ///     <see langword="false"/>.
+    /// </returns>
+    private static bool IsUsageError(string[] args)
+    {
+        try
+        {
+            RunProgram(args);
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
     }
 
     /// <summary>
@@ -592,7 +963,7 @@ internal static class Validation
                       </metadata>
                     </package>
                     """));
-            AddEntry(archive, "lib/net10.0/Fixture.Lib.dll", [(byte)'M', (byte)'Z', .. new byte[62]]);
+            AddEntry(archive, FixtureAssemblyEntry, [(byte)'M', (byte)'Z', .. new byte[62]]);
             AddEntry(archive, "README.md", "Fixture library"u8.ToArray());
         }
 
