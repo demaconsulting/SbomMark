@@ -462,8 +462,8 @@ The summary lists every decision, D1 to D62, in order, each with the status that
     links, escapes and hard links; the only new code is SBM3018 (information).
   - *Payload entries* are read in memory from the zip archive and never extracted, so they stay under the lexical rules
     above.
-  - *Release*: the dependency is a prerelease, so a stable SbomMark core package needs a stable FileScope release (NuGet
-    NU5104; see the roadmap).
+  - *Release*: the dependency was a prerelease, so a stable SbomMark core package needed a stable FileScope release
+    (NuGet NU5104; see the roadmap). Resolved 2026-12-15: SbomMark 0.1.0 depends on the stable FileScope 0.1.0.
   - *Non-local file systems*: FileScope accepts only roots on a file system it identifies as local. A root refused only
     for that reason (a network share, FUSE, the overlay file system of a container) is opened again with its
     reduced-guarantees option, still `within` and read-only, so container builds keep complete SBOMs, and one
@@ -1960,7 +1960,8 @@ The summary lists every decision, D1 to D62, in order, each with the status that
   System.Text.Json 10 in Visual Studio's MSBuild is the conflict to avoid).
 - **Consequences**: The core package is smaller and has one behavior on every target. A .NET Framework or .NET 8 project
   can no longer reference the core library as a package (it never had a consumer); it uses the tool or the MSBuild
-  extension. A stable SbomMark core package still waits for a stable FileScope release (NU5104).
+  extension. A stable SbomMark core package waited for a stable FileScope release (NU5104); resolved 2026-12-15 by
+  FileScope 0.1.0.
 
 ### D53. Rollout minors: every output of a bundled project, command help, one SBM3004 per package, and the explained SBM7213 difference
 

@@ -67,7 +67,7 @@
 
   <!-- OTS Software Under Test: the confinement library of the core library (the same version as the core library) -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0' or '$(TargetFramework)' == 'net11.0'">
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0-beta.5" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0" />
   </ItemGroup>
 
   <!-- OTS Software Under Test: the help and results libraries of the tool, which targets net10.0 and net11.0 (the same
