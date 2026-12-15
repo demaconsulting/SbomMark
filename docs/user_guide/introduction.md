@@ -2398,14 +2398,25 @@ package, set `SbomGenerationOptions.PayloadDirectory`, `SubjectName` and `Subjec
 This chapter lists every diagnostic code of the catalog, in order, with its severity, what it means and what to do. A
 code has one fixed severity, so you can filter and gate by code:
 
-- **Info** means that nothing was lost; MSBuild logs it as a message.
+- **Info** is not a failure: the operation completed and the tool exits with 0. Most information means that nothing was
+  lost, but some information says that data was left out or could not be merged (for example `SBM3033` for data that
+  the model has no place for, or `SBM3031` for build-only components of a dependency SBOM), so read the message when
+  the data matters. MSBuild logs it as a message.
 - **Warning** means that the operation completed, but data was dropped or changed, or the SBOM lacks something. The
   tool prints `warning CODE: message` and still exits with 0 (`check --fail-on warning`, the default, exits with 1 on
   any warning or error). MSBuild logs a warning, and `TreatWarningsAsErrors` turns the generation and packaging
   warnings (not the conformance findings `SBM7xxx`) into errors; list a code in `WarningsNotAsErrors` or `NoWarn` to
   keep or silence it.
-- **Error** means that the operation could not produce a result. The tool exits with 1, the library throws an
-  `SbomException` that carries the diagnostic, and MSBuild fails the build.
+- **Error** has two forms, and the form decides what happens:
+  - An error that **stops the operation** (most errors of the 1xxx, 3xxx, 4xxx, 5xxx and 9xxx ranges): the library
+    throws an `SbomException` that carries the diagnostic, the tool exits with 1, and MSBuild fails the build. No
+    result is produced.
+  - An error that is **returned as a finding** (the license policy errors `SBM7301` to `SBM7303` from
+    `SbomDocument.Check`, and the errors `SBM6001` to `SBM6005` that `NupkgSbom.Verify` returns): the call completes and
+    gives you the list, so a caller of the library must inspect the severity of the findings and decide; nothing is
+    thrown. The tool turns them into exit code 1: `verify` on any finding, and `check` when a finding reaches the
+    severity of `--fail-on`. `NupkgSbom.Extract` throws `SBM6001`, where `Verify` returns it. Every other error stops
+    the operation.
 
 `SBM2002` is reserved: it was a warning for relationship comments that CycloneDX cannot hold, and it is no longer
 raised, because the CycloneDX writer keeps them in a component property (decision D59). The code is never reused. The
@@ -2642,14 +2653,18 @@ source format when the data matters, or to accept the loss.
 - **SBM5012** (warning): no SBOM was written for the installer: the administrative image needs Windows and no payload
   folder was given. Remedy: build on Windows, or set `SbomMarkMsiPayloadDirectory` (the tool: `--fallback-folder`).
 - **SBM5013** (error): the SBOM of an installer or of the output of a project has no subject version, or no payload
-  folder. Remedy: set `SbomMarkMsiVersion` (or the `Version` of the project) and the payload folder
-  (`SbomMarkPayloadDirectory`).
+  folder. Remedy: for an installer (WiX), set `SbomMarkMsiVersion` or the `Version` of the project, and, when
+  `SbomMarkMsiInstallSboms` is `true`, `SbomMarkMsiPayloadDirectory` (the folder that the installer harvests its files
+  from). For the output of a project (Visual C++ and other non-SDK-style projects), set `SbomMarkSubjectVersion` or
+  the `Version` of the project, and `SbomMarkPayloadDirectory` or `OutDir` for the folder to describe.
 - **SBM5014** (error): the SBOMs of the output of a project would be written inside the folder that they describe.
   Remedy: write them to another folder.
 
 ## Verification (SBM6xxx)
 
-All are errors; `verify` exits with 1 on any of them.
+All are errors that `NupkgSbom.Verify` **returns** as findings (not thrown; a library caller inspects the list, and an
+empty list means that the SBOMs describe the package), and `verify` exits with 1 on any of them. `Extract` throws
+`SBM6001` instead.
 
 - **SBM6001** (error): the package has no embedded SBOM. `verify`, `check`, `report` and `extract` all report it, with
   exit code 1, and `extract` writes no file. Remedy: embed one (`generate --embed`, or pack with the extension), or
@@ -2690,12 +2705,12 @@ of Delivery*).
   **SBM7213** a deployable form without a distribution URI (set `download`); **SBM7214** no original (declared) license
   expression (set `license`); **SBM7215** no other unique identifier (set `purl` or `cpe`); **SBM7216** no SBOM URI,
   which `Save` writes, so it appears for a loaded document that lacks one.
-- **SBM7301** (error): components use a denied license. Remedy: replace the component, or add an `exceptions` entry with
-  a reason to the license policy.
-- **SBM7302** (error): components use a license that the allow list does not permit. Remedy: replace the component, add
-  the license to `allow`, or add an exception with a reason.
-- **SBM7303** (error): components have no license assertion, which the policy forbids (`noassertion: error`). Remedy:
-  set the license in a decoration.
+- **SBM7301** (error, returned by `Check` as a finding): components use a denied license. Remedy: replace the component,
+  or add an `exceptions` entry with a reason to the license policy.
+- **SBM7302** (error, returned as a finding): components use a license that the allow list does not permit. Remedy:
+  replace the component, add the license to `allow`, or add an exception with a reason.
+- **SBM7303** (error, returned as a finding): components have no license assertion, which the policy forbids
+  (`noassertion: error`). Remedy: set the license in a decoration.
 - **SBM7304** (warning): components have no license assertion (the default of `noassertion`). Remedy: set the license in
   a decoration.
 - **SBM7305** (error): the license policy file is missing or invalid. Remedy: fix the path or the YAML of the policy.

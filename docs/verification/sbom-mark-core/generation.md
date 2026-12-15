@@ -100,21 +100,31 @@ folder; the license is `NOASSERTION` and the diagnostics hold SBM3015. This scen
 license by default, and has the declared license as concluded license with the provenance `declared-copy` when
 `ConcludeFromDeclared` is set. This scenario is tested by `GenerationSubsystem_ConcludedLicense_OnlyWithBasis`.
 
-**Reviewed license conclusions through the whole generation** (decisions D54 and D55): the subsystem is exercised
-through `SbomGenerator.Generate` on the fixture package with a restore graph (the tests of
-`GenerationIntegrationTests.cs`, whose units are verified in *LicenseResolver Verification*). A conclusion for a package
-of the graph is concluded with the provenance `review` and its reason in both formats and satisfies the BSI distribution
-license rule for that package (**SbomMarkCore_Generate_ReviewedConclusion_ConcludedInBothFormatsAndSatisfiesSbm7207**);
-a version range with a declared license guard is applied and recorded, and a guard that no longer matches is SBM3049
-with nothing concluded
-(**SbomMarkCore_Generate_ReviewedConclusion_RangeAndDeclaredGuard_RecordedInBothFormatsOrWarnsSbm3049**); a decoration
-outranks a reviewed conclusion, which outranks the declared copy
-(**SbomMarkCore_Generate_ReviewedConclusion_PrecedenceDecorationThenItemThenDeclaredCopy**); a version that the graph
-does not resolve is SBM3046 and a package that it lacks is SBM3047, while the matching conclusion is still applied
-(**SbomMarkCore_Generate_ReviewedConclusion_StaleAndUnusedWarn**); and an invalid conclusion is SBM3048, thrown before
-the engine reads anything (**SbomMarkCore_Generate_InvalidConclusion_ThrowsSbm3048BeforeEngine**). This scenario is
-tested by those five tests. The folder and installer paths share the same step on the finished model (the subsystem
-requirement `SbomMarkCore-Generation-ReviewedConclusions`); their evidence is the unit tests of the resolver.
+**GenerationSubsystem_ReviewedConclusion_RangeAndDeclaredGuard_AppliedForPackageAndFolder**: A reviewed conclusion for
+`Declared.Pkg` with the version range `[1.0.0, 2.0.0)` and the declared license `apache-2.0` (another spelling) is
+passed to `SbomGenerator.Generate` for the fixture package and for a payload folder that has the same restore graph;
+in both models the package has the concluded license `MIT` with the provenance `review`, the reason and the reviewed
+declared license `Apache-2.0`, and none of SBM3046, SBM3047 and SBM3049 is reported. This scenario is tested by
+`GenerationSubsystem_ReviewedConclusion_RangeAndDeclaredGuard_AppliedForPackageAndFolder`.
+
+**GenerationSubsystem_ReviewedConclusion_StaleUnusedAndChangedDeclared_WarnAndNotApplied**: Conclusions for a version
+that the graph does not resolve, a package that it does not contain and a declared license that the package no longer
+declares give one warning each (SBM3046, SBM3047, SBM3049), and nothing is concluded for the stale ones. This scenario
+is tested by `GenerationSubsystem_ReviewedConclusion_StaleUnusedAndChangedDeclared_WarnAndNotApplied`.
+
+**GenerationSubsystem_ReviewedConclusion_Precedence_DecorationThenItemThenDeclaredCopy**: The declared copy gives the
+provenance `declared-copy`, a reviewed conclusion outranks it (`review`), and a decoration `concluded-license`
+outranks both (`decoration`). This scenario is tested by
+`GenerationSubsystem_ReviewedConclusion_Precedence_DecorationThenItemThenDeclaredCopy`.
+
+**GenerationSubsystem_ReviewedConclusion_Invalid_ThrowsSbm3048**: Two invalid conclusions (a license that is not an
+SPDX expression, and a missing reason) make the generator throw one SBM3048 error each, for a package and for a folder,
+before anything is generated. This scenario is tested by
+`GenerationSubsystem_ReviewedConclusion_Invalid_ThrowsSbm3048`.
+
+The system-level tests of the same behavior (`SbomMarkCore_Generate_ReviewedConclusion_*`, in
+`GenerationIntegrationTests.cs`) verify the formats and the conformance effect and are linked from the system
+requirements; the units are verified in *LicenseResolver Verification*.
 
 **GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl**: A dependency has its authors as supplier (marked as
 inferred) and a manufacturer with its project URL. This scenario is tested by
