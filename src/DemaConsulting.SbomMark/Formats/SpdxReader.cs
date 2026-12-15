@@ -837,8 +837,8 @@ internal static class SpdxReader
         }
 
         /// <summary>
-        ///     Adds an edge, checking the model invariants: depends-on never touches a file, and contains starts at a
-        ///     component.
+        ///     Adds an edge, checking the model invariants: depends-on and derived-from never touch a file, and contains
+        ///     starts at a component.
         /// </summary>
         /// <param name="from">The source key.</param>
         /// <param name="kind">The kind.</param>
@@ -856,7 +856,7 @@ internal static class SpdxReader
             string? sourceType)
         {
             var fileSource = _model.Files.ContainsKey(from);
-            if (fileSource || (kind == RelationshipKind.DependsOn && _model.Files.ContainsKey(to)))
+            if (fileSource || (kind != RelationshipKind.Contains && _model.Files.ContainsKey(to)))
             {
                 _model.CountUnmapped("file relationships");
                 return false;

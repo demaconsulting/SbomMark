@@ -428,6 +428,64 @@ public class DecorationFileReaderTests
     }
 
     /// <summary>
+    ///     Proves that the relationship type <c>derived-from</c> and the data kind are accepted, that a comment is kept
+    ///     on every relationship type, and that a scope on contains or derived-from and an unknown type are SBM4009,
+    ///     with a message that lists the three types (decision D59).
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_DerivedFromCommentAndDataKind_AcceptedAndChecked()
+    {
+        // Act: data components, and one relationship of every type with a comment
+        var data = Read(Header + """
+            components:
+              - { id: lexicon, name: Contoso.Lexicon, kind: data }
+              - { id: wordlist, name: Contoso.Wordlist, kind: data }
+            relationships:
+              - { from: subject, type: contains, to: lexicon, comment: Compiled in as an embedded resource }
+              - { from: lexicon, type: derived-from, to: wordlist, comment: Adapted }
+              - { from: subject, type: depends-on, to: wordlist, comment: Needed }
+            """);
+
+        // Assert: kinds, relationship kinds, no scope on contains and derived-from, and the comments
+        Assert.All(data.Components, c => Assert.Equal(ComponentKind.Data, c.Kind));
+        Assert.Equal(
+            [RelationshipKind.Contains, RelationshipKind.DerivedFrom, RelationshipKind.DependsOn],
+            data.Relationships.Select(r => r.Kind));
+        Assert.Equal([null, null, DependencyScope.Runtime], data.Relationships.Select(r => r.Scope));
+        Assert.Equal(["Compiled in as an embedded resource", "Adapted", "Needed"], data.Relationships.Select(r => r.Comment));
+
+        // Act / Assert: a scope on derived-from, and an unknown type
+        const string components = "components:\n  - { id: a, name: A }\n  - { id: b, name: B }\n";
+        var scope = Assert.Single(Fail(Header + components + "relationships:\n  - { from: a, type: derived-from, to: b, scope: build }\n"));
+        Assert.Equal("SBM4009", scope.Code);
+        Assert.Contains("scope applies only to depends-on", scope.Message, StringComparison.Ordinal);
+        var type = Assert.Single(Fail(Header + components + "relationships:\n  - { from: a, type: adapted-from, to: b }\n"));
+        Assert.Contains("contains, depends-on, derived-from", type.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the JSON Schema lists the three relationship types and the data kind, and says in its own words
+    ///     how a relationship comment is written in each format.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Schema_RelationshipTypesCommentAndDataKind_Documented()
+    {
+        // Act: read the embedded schema as JSON
+        using var schema = System.Text.Json.JsonDocument.Parse(ReadEmbeddedSchema());
+        var definitions = schema.RootElement.GetProperty("definitions");
+        var relationship = definitions.GetProperty("relationship").GetProperty("properties");
+        var kinds = definitions.GetProperty("component").GetProperty("properties").GetProperty("kind");
+
+        // Assert
+        Assert.Equal(
+            ["contains", "depends-on", "derived-from"],
+            relationship.GetProperty("type").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
+        Assert.Contains("sbommark:relationshipComments", relationship.GetProperty("comment").GetProperty("description").GetString(), StringComparison.Ordinal);
+        Assert.Contains("data", kinds.GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
+        Assert.Contains("SBM2019", kinds.GetProperty("description").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a LicenseRef license needs its text, and that the text needs exactly one LicenseRef.
     /// </summary>
     [Fact]

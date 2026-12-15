@@ -220,14 +220,14 @@ internal sealed class FileEntry
 }
 
 /// <summary>
-///     A contains or depends-on edge between two elements of the model.
+///     A contains, depends-on or derived-from edge between two elements of the model.
 /// </summary>
 /// <remarks>
 ///     Immutable. Relationships are compared by (From, Kind, Scope, To) for the canonical order.
 /// </remarks>
 /// <param name="From">The key of the source element.</param>
 /// <param name="Kind">The relationship kind.</param>
-/// <param name="Scope">The dependency scope; null for contains (and for depends-on of unknown scope).</param>
+/// <param name="Scope">The dependency scope; null for contains and derived-from (and for depends-on of unknown scope).</param>
 /// <param name="To">The key of the target element.</param>
 /// <param name="Comment">A free-text comment, or null.</param>
 /// <param name="SourceType">

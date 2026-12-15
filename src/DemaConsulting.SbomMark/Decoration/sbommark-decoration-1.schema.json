@@ -43,6 +43,7 @@
         "name": { "$ref": "#/definitions/text" },
         "version": { "$ref": "#/definitions/text" },
         "kind": {
+          "description": "The component kind. data is CycloneDX type data; SPDX 2.3 has no data purpose, so it is written as primaryPackagePurpose OTHER with the kind in the package comment (information SBM2019).",
           "enum": [
             "application", "library", "framework", "container", "operating-system", "device", "device-driver",
             "firmware", "platform", "archive", "data", "other"
@@ -122,10 +123,19 @@
       "required": ["from", "type", "to"],
       "properties": {
         "from": { "$ref": "#/definitions/text" },
-        "type": { "enum": ["contains", "depends-on"] },
-        "scope": { "$ref": "#/definitions/scope" },
+        "type": {
+          "enum": ["contains", "depends-on", "derived-from"],
+          "description": "contains: the source physically includes the target (an embedded resource, a bundled library). depends-on: the source needs the target. derived-from: the source was adapted or compiled from the target; the target ships as its origin and keeps its own attribution."
+        },
+        "scope": {
+          "$ref": "#/definitions/scope",
+          "description": "Applies to depends-on only; contains and derived-from take no scope."
+        },
         "to": { "$ref": "#/definitions/text" },
-        "comment": { "$ref": "#/definitions/text" }
+        "comment": {
+          "$ref": "#/definitions/text",
+          "description": "A free-text note on the relationship. SPDX writes it as the relationship comment; CycloneDX has no comment field on a dependency, so it is kept in the sbommark:relationshipComments property of the source component and read back."
+        }
       }
     }
   }

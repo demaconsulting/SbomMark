@@ -170,12 +170,20 @@ SBM1004 (see *FormatDetector Design*).
   C is listed in an `assemblies` composition; X carries `sbommark:containedBy=C`, the hint that lets the reader
   recognize the containment [D14].
 - **depends-on** maps to `dependencies[{ref, dependsOn}]`, one entry per component, including empty ones.
-- **Scope**: the target gets `scope: required` if any Runtime (or contains) edge reaches it; otherwise `scope: excluded`
+- **derived-from (D to O)**: O is listed in D's `dependencies[].dependsOn` (so CycloneDX tools see the origin, and O is
+  `required`), and D carries `sbommark:derivedFrom=O`, the hint that lets the reader tell the edge from a plain
+  dependency [D60]. `pedigree.ancestors` is not used: its members are components, not references, and a component
+  cannot repeat the `bom-ref` of the top-level origin.
+- **Scope**: the target gets `scope: required` if any Runtime (or contains, or derived-from) edge reaches it; otherwise
+  `scope: excluded`
   plus `sbommark:dependencyScope=build` if a Build edge reaches it, else `development`. The precedence is runtime over
   build over development. Mixed scopes give SBM2008.
 - **Completeness** maps to `compositions`: one per (aggregate, kind) group, `complete`, `incomplete` or `unknown`,
   listing `dependencies` refs (dependency completeness) and `assemblies` refs (content completeness) [D20].
-- **Relationship.Comment** has no CycloneDX field and is dropped with SBM2002.
+- **Relationship.Comment** has no CycloneDX field on a dependency. The comments of the relationships that start at a
+  component are written as its property `sbommark:relationshipComments`, a JSON array of `{kind, to, comment}` objects
+  in the order of target key, kind and comment, and the reader applies them to the relationships again [D59]. SBM2002
+  is not raised any more.
 - **Unmapped source data** is reported on every save (see *Extension handling in the writers*).
 
 #### CycloneDX reader (1.4 to 1.7)
@@ -189,7 +197,10 @@ SBM1004 (see *FormatDetector Design*).
   alone cannot tell content from an ordinary dependency of the container, so the reader requires both the assembly
   composition and the containment hint that the writer puts on the bundled component.
 - **Other `dependencies`** map to depends-on, with the scope from B's `scope` (`excluded` becomes Build, or Development
-  when B's `sbommark:dependencyScope` property says `development`).
+  when B's `sbommark:dependencyScope` property says `development`). A dependency from A to B where A carries
+  `sbommark:derivedFrom=B` maps to derived-from(A to B) instead [D60], and `sbommark:relationshipComments` of a
+  component is applied to its relationships after the dependencies are read; a malformed value, or a comment for an
+  edge that the document does not have, is counted as unmapped [D59].
 - **`compositions`** map to Completeness (unlisted elements are Unknown).
 - **`metadata.tools`** (legacy or 1.5 and later) maps to Tools (tool services are counted as unmapped). The tool
   components of 1.5 and later are kept whole in the bag and written back for the tools that remain.
@@ -254,7 +265,10 @@ SBM1004 (see *FormatDetector Design*).
   as an explanatory sentence plus the line `sbommark:licenseProvenance={value}` [D5, D23].
 - **Purl and Cpe** map to `externalRefs` (PACKAGE-MANAGER purl, and SECURITY cpe23Type or cpe22Type).
 - **Kind** maps to `primaryPackagePurpose`; kinds that exist only in CycloneDX 1.6 become OTHER plus the comment line
-  `sbommark:kind={type}` and SBM2018.
+  `sbommark:kind={type}` and SBM2018. The data kind is the exception [D59]: it is also OTHER plus the kind line, but
+  the report is the information SBM2019, because SPDX 2.3 has no data purpose (`FILE` is a single independently
+  distributable file and `ARCHIVE` a bundle of files, and an embedded resource is neither), the kind survives in the
+  comment, and the reader restores it, so nothing is lost.
 - **Properties, Classification and SourceRepository** map to `comment` as sorted `name=value` lines. **NoticeText**
   maps to `attributionTexts` [D25].
 - **contains (C to files)** maps to `hasFiles`, `filesAnalyzed: true` and a `packageVerificationCode` (optional in 2.3;
@@ -274,6 +288,11 @@ SBM1004 (see *FormatDetector Design*).
 - **depends-on Development** maps to `B DEV_DEPENDENCY_OF A`.
 - **depends-on Build** maps to `B BUILD_TOOL_OF A` [D6]. A loaded relationship keeps its source type
   (`Relationship.SourceType`) while that type still maps onto the kind and scope of the edge [D21].
+- **derived-from (D to O)** maps to `D DESCENDANT_OF O` [D60]. SPDX 2.3 has no `DERIVED_FROM` (that name is SPDX 3);
+  `DESCENDANT_OF` ("A is a descendant of B: same lineage but postdates") states a derivative work in the direction
+  of the model edge, while `GENERATED_FROM` is the mechanical output of a generator and `VARIANT_OF` leaves the order
+  open. Every relationship, whatever its kind, carries the comment of the model edge as the relationship `comment`
+  [D59].
 - **Restored relationships**: the relationships that the model cannot hold (other types, relationships with the
   document other than DESCRIBES, `NONE` and `NOASSERTION` targets of other types, relationships to other documents,
   relationships of files) are kept in the document bag with the keys of the model and written back; one whose element
@@ -294,6 +313,9 @@ The `spdxVersion` is probed in the raw JSON first.
   target component (D39).
 - **`DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF`, `DEV_TOOL_OF` and `TEST_TOOL_OF`** map to depends-on Development.
 - **`BUILD_TOOL_OF`** maps to depends-on Build.
+- **`DESCENDANT_OF` and `ANCESTOR_OF`** map to derived-from from the descendant to the ancestor (`ANCESTOR_OF` reads
+  from the other side and keeps its type in `SourceType`) [D60]. The package comment line `sbommark:kind=data` maps to
+  the data kind [D59].
 - **`X DEPENDS_ON NONE` and `X DEPENDS_ON NOASSERTION`** map to X DependencyCompleteness Complete and Unknown
   (Incomplete when X also has dependencies).
 - **Known unknowns**: a document that has at least one `DEPENDS_ON NONE` or `DEPENDS_ON NOASSERTION` statement has

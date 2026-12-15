@@ -20,7 +20,7 @@ N/A - standard test environment.
 - A component without a purl is keyed `component:name@version`, and a local license text is stored.
 - Overrides match by purl and by name glob with an exact version, set or clear the supplier, and set licenses
   (concluded with the provenance decoration) and completeness; a scope override reclassifies dependency edges.
-- Relationships are added once, with their comment.
+- Relationships are added once, with their comment; a derived-from relationship is an edge without a scope.
 - Applying a decoration twice gives the same revision digest as once, with no warnings the second time.
 - An unmatched override gives SBM4007 and an unmatched glob SBM4008; collisions, unresolvable references and missing
   license texts give SBM4006, SBM4005 and SBM4009 and leave the model's digest unchanged.
@@ -48,6 +48,11 @@ another gives a package that nothing depends on a development edge from the subj
 **DecorationEngine_Apply_Relationships_ByIdAndPurl**: Relationships from the subject to a decoration component (twice)
 and from the component to a package by purl give one edge each, with the comment and the default scope. This scenario
 is tested by `DecorationEngine_Apply_Relationships_ByIdAndPurl`.
+
+**DecorationEngine_Apply_DerivedFrom_EdgeWithCommentAndNoScope**: A decoration with two data components, a contains
+relationship with a comment, and a derived-from relationship that is written twice (once with a comment) gives one
+derived-from edge without a scope that kept the comment, the contains edge with its comment, and the data kinds. This
+scenario is tested by `DecorationEngine_Apply_DerivedFrom_EdgeWithCommentAndNoScope` (decision D60).
 
 **DecorationEngine_Apply_Twice_SameModel**: A decoration with every operation is applied once to one model and twice
 to another; the revision digests are equal and the second application returns no warning. This scenario is tested by

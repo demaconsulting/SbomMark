@@ -35,6 +35,9 @@ outside the Decoration namespace and the Conformance license policy are checked 
 - A decoration in the generation options is applied with its warnings in the result, a colliding decoration fails the
   generation with SBM4006, and with build-only packages left out a purl override or a `purl:` relationship keeps the
   package it names (shipped after a `scope` override) while a name pattern without a scope keeps nothing.
+- Embedded data that a decoration models (data components contained by the subject and derived from an upstream
+  component, with relationship comments) generates and saves in both formats without a warning, and the BSI file rules
+  do not name it (decisions D59 and D60).
 
 ### Test Scenarios
 
@@ -106,6 +109,15 @@ tested by `DecorationGeneration_Generate_DecorationApplied_WarningsInResult`.
 **DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006**: A decoration component with the purl of a package
 that the build lists fails the generation with one SBM4006. This scenario is tested by
 `DecorationGeneration_Generate_CollidingDecoration_ThrowsSbm4006`.
+
+**DecorationGeneration_Generate_EmbeddedDataDerivedFrom_BothFormatsWithoutWarnings**: A package from the tool-like
+fixture is generated with the BSI profile and a decoration that adds embedded data (data kind, with a creator and
+licenses), contained by the subject with a comment, derived from an upstream data component with a comment; both
+formats are saved, and neither save returns anything at warning level or above, the CycloneDX save returns no 2xxx
+diagnostic and the SPDX save returns only the information SBM2019. CycloneDX has the type `data`, SPDX has the purpose
+`OTHER` and a `DESCENDANT_OF` relationship with its comment, no BSI finding names the embedded content, and the model
+holds a derived-from relationship. This scenario is tested by
+`DecorationGeneration_Generate_EmbeddedDataDerivedFrom_BothFormatsWithoutWarnings` (decisions D59 and D60).
 
 **DecorationGeneration_BuildDependenciesOff_PurlOverridePromotesLeftOutPackage**: With build-only packages left out, an
 override that names the analyzer by purl and sets `scope: runtime` keeps it, as a shipped package; the other build tool

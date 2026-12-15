@@ -135,6 +135,8 @@ internal static class DiagnosticCatalog
             ["SBM2017"] = (SbomSeverity.Warning, "A signature was removed because the document was modified"),
             ["SBM2018"] = (SbomSeverity.Warning,
                 "Component kinds that SPDX cannot represent were written as primaryPackagePurpose OTHER"),
+            ["SBM2019"] = (SbomSeverity.Info,
+                "Data components were written as primaryPackagePurpose OTHER; SPDX has no data purpose and the kind is kept in the package comment"),
 
             // Generation (3xxx)
             ["SBM3001"] = (SbomSeverity.Error, "The assets file is missing or is not a supported version"),

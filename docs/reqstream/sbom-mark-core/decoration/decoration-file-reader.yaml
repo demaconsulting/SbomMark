@@ -57,14 +57,19 @@ sections:
               - id: SbomMarkCore-DecorationFileReader-Validation
                 title: >-
                   The DecorationFileReader class shall validate the values of schema v1 (licenses as SPDX
-                  expressions, purls canonicalized per type, hashes, kinds, scopes, addresses, globs, ids, references
-                  between entries and the text of local licenses), report each problem with the file, line and column,
-                  and report a missing file and invalid YAML with SBM4001.
+                  expressions, purls canonicalized per type, hashes, kinds including data, scopes, addresses, globs,
+                  ids, relationship types (contains, depends-on and derived-from, with a scope only for depends-on),
+                  references between entries and the text of local licenses), report each problem with the file, line
+                  and column, and report a missing file and invalid YAML with SBM4001; and its JSON Schema shall list
+                  the three relationship types and say how a relationship comment is written in each format.
                 justification: |
                   A wrong value in a decoration must fail where it is written, not later in an SBOM that a consumer
-                  rejects. Purl canonicalization follows decision D27 (see the Design Decisions document).
+                  rejects. Purl canonicalization follows decision D27 (see the Design Decisions document). The schema
+                  is the documentation of the file for tools and for a user who reads it (decisions D59 and D60).
                 tests:
                   - DecorationFileReader_Read_InvalidValue_RejectedSbm4009
+                  - DecorationFileReader_Read_DerivedFromCommentAndDataKind_AcceptedAndChecked
+                  - DecorationFileReader_Schema_RelationshipTypesCommentAndDataKind_Documented
                   - DecorationFileReader_Read_ComponentIds_SyntaxAndDuplicates
                   - DecorationFileReader_Read_PurlsAndReferences_CanonicalAndChecked
                   - DecorationFileReader_Read_LicenseRef_NeedsText

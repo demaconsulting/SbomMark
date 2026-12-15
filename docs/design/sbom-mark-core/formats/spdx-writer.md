@@ -111,7 +111,7 @@ Each item names the model data and the SPDX 2.3 package field that receives it:
 - `Kind`: `primaryPackagePurpose`: APPLICATION, LIBRARY, FRAMEWORK, CONTAINER, OPERATING_SYSTEM, DEVICE, FIRMWARE,
   ARCHIVE, FILE, OTHER.
 - A CycloneDX-only `Kind`: `OTHER`, the comment line `sbommark:kind={type}` (for example `platform` or `device-driver`)
-  and SBM2018.
+  and SBM2018. The `data` kind is also `OTHER` with the kind line, but the diagnostic is the information SBM2019 [D59].
 - `NoticeText`: `attributionTexts[0]` [D25].
 - Contained files: `hasFiles`, `filesAnalyzed` and `packageVerificationCode` (see below).
 
@@ -173,6 +173,8 @@ Each item names the model data and the SPDX 2.3 relationship that is written:
   (decision D46). A loaded type of another kind is kept while the target has no linkage.
 - Depends-on `Development`: `{B} DEV_DEPENDENCY_OF {A}` [D6].
 - Depends-on `Build`: `{B} BUILD_TOOL_OF {A}` [D6].
+- Derived-from: `{D} DESCENDANT_OF {O}` from the derived component to its origin [D60]. The comment of any relationship
+  is its `comment` [D59].
 - Dependency completeness `Complete` and no depends-on: `{A} DEPENDS_ON NONE` (known-empty) [D20].
 - Dependency completeness `Complete` with depends-on: no statement.
 - Dependency completeness `Incomplete` or `Unknown`: `{A} DEPENDS_ON NOASSERTION` [D20].
@@ -198,7 +200,9 @@ undefined license reference.
 - **SBM2010**: originators after the first; the number of extra originators, naming the component.
 - **SBM2011**: files without SHA-1; one per file, naming its path.
 - **SBM2012**: file containment of packages with a dropped file; one per package, naming its key.
-- **SBM2018**: CycloneDX-only component kinds; one per component, naming its key.
+- **SBM2018**: CycloneDX-only component kinds other than data; one per component, naming its key.
+- **SBM2019** (information): data components, written as OTHER with the kind line; one per component, naming its key
+  [D59].
 
 **AssignIds** (internal): Assigns the SPDXIDs described above; returns the SPDXID of each component and file key.
 

@@ -100,8 +100,7 @@ internal static class CycloneDxWriter
         bom.Compositions = compositions.Count > 0 ? compositions : null;
         ApplyDocumentBag(bom, graph);
 
-        // Comments on relationships have no CycloneDX field
-        diagnostics.Add("SBM2002", null, model.Relationships.Count(r => r.Comment != null), null);
+        // Relationship comments are written as a component property (decision D59)
         FormatText.ReportUnmapped(model, diagnostics, restore);
         return JsonSerializer.Serialize(bom, CycloneDxJsonContext.Default.CdxBom);
     }
@@ -268,6 +267,10 @@ internal static class CycloneDxWriter
         properties.AddRange(graph.ComponentParents.TryGetValue(component.Key, out var containers)
             ? containers.Select(c => Prop(PropertyNames.ContainedBy, c))
             : []);
+        properties.AddRange(graph.Ancestors.TryGetValue(component.Key, out var ancestors)
+            ? ancestors.Select(a => Prop(PropertyNames.DerivedFrom, a))
+            : []);
+        AddRelationshipComments(properties, component.Key, model);
         properties.AddRange(component.Properties.Select(p => Prop(p.Key, p.Value)));
         result.Properties = SortProperties(properties);
 
@@ -756,6 +759,51 @@ internal static class CycloneDxWriter
     private static CdxProperty Prop(string name, string value) => new() { Name = name, Value = value };
 
     /// <summary>
+    ///     Adds the <c>sbommark:relationshipComments</c> property for the relationships that start at a component and
+    ///     have a comment (decision D59): a CycloneDX dependency has no comment field.
+    /// </summary>
+    /// <remarks>
+    ///     The value is a JSON array of objects with the members <c>kind</c>, <c>to</c> and <c>comment</c>, in the
+    ///     order of the target key, kind and comment, so identical models give identical text.
+    /// </remarks>
+    /// <param name="properties">The component properties, extended in place.</param>
+    /// <param name="key">The component key.</param>
+    /// <param name="model">The model.</param>
+    private static void AddRelationshipComments(List<CdxProperty> properties, string key, SbomModel model)
+    {
+        var commented = model.Relationships
+            .Where(r => r.From == key && r.Comment != null)
+            .Select(r => (r.To, Kind: FormatText.RelationshipKindText(r.Kind), Comment: r.Comment!))
+            .Distinct()
+            .OrderBy(r => r.To, StringComparer.Ordinal)
+            .ThenBy(r => r.Kind, StringComparer.Ordinal)
+            .ThenBy(r => r.Comment, StringComparer.Ordinal)
+            .ToList();
+        if (commented.Count == 0)
+        {
+            return;
+        }
+
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartArray();
+            foreach (var (to, kind, comment) in commented)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("kind", kind);
+                writer.WriteString("to", to);
+                writer.WriteString("comment", comment);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
+
+        properties.Add(Prop(PropertyNames.RelationshipComments, System.Text.Encoding.UTF8.GetString(stream.ToArray())));
+    }
+
+    /// <summary>
     ///     Orders properties by name, then value.
     /// </summary>
     /// <param name="properties">The properties.</param>
@@ -1056,6 +1104,13 @@ internal static class CycloneDxWriter
                 Add(ComponentParents, r.To, r.From);
             }
 
+            // The components that a component is derived from; each is also a dependency entry (decision D59)
+            foreach (var r in model.Relationships.Where(r =>
+                         r.Kind == RelationshipKind.DerivedFrom && model.Components.ContainsKey(r.To)))
+            {
+                Add(Ancestors, r.From, r.To);
+            }
+
             // The scopes of the edges that reach each component; a contains edge ships the target
             foreach (var r in model.Relationships.Where(r => model.Components.ContainsKey(r.To)))
             {
@@ -1101,6 +1156,11 @@ internal static class CycloneDxWriter
         public Dictionary<string, SortedSet<string>> ComponentParents { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>
+        ///     Gets the components that each component is derived from, in ordinal order.
+        /// </summary>
+        public Dictionary<string, SortedSet<string>> Ancestors { get; } = [with(StringComparer.Ordinal)];
+
+        /// <summary>
         ///     Gets the scopes of the edges that reach each component.
         /// </summary>
         public Dictionary<string, SortedSet<DependencyScope>> IncomingScopes { get; } = [with(StringComparer.Ordinal)];
@@ -1122,7 +1182,8 @@ internal static class CycloneDxWriter
             _model.Relationships.Exists(r => r.Kind == RelationshipKind.Contains && r.From == key);
 
         /// <summary>
-        ///     Gets the dependency targets of a component: its depends-on targets and contained components.
+        ///     Gets the dependency targets of a component: its depends-on targets, contained components and the
+        ///     components it is derived from.
         /// </summary>
         /// <param name="key">The component key.</param>
         /// <returns>The target keys in ordinal order.</returns>

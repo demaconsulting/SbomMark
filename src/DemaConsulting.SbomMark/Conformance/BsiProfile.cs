@@ -67,7 +67,12 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         project that this build compiled is exempt from SBM7213 (its hash is the one of its assembly, and it is not
 ///         distributed on its own; decision D51); (5) the logical components of the guideline (3.2.2, which need only the creator,
 ///         name, version, dependencies, licenses and identifiers) are not told apart from other components, so every
-///         component is expected to carry the data of a deployable one. Stateless and thread-safe.
+///         component is expected to carry the data of a deployable one; (6) the exception is content that was
+///         assembled into a file of another component and has no file of its own (an embedded resource, or the data it
+///         was adapted from): clause 3.2.1 says information that is not available because of the way a component is
+///         assembled has to be omitted even if required, for example the hash or filename, so SBM7205, SBM7208 and
+///         SBM7209 do not examine it (decision D59, see <see cref="RuleText.IsAssembledContent"/>). Stateless and
+///         thread-safe.
 ///     </para>
 /// </remarks>
 internal static class BsiProfile
@@ -134,7 +139,7 @@ internal static class BsiProfile
         ConformanceRule.ForComponents(
             "SBM7205",
             ComponentFields + " (Filename of the component)",
-            (_, component) => RuleText.IsBlank(component.FileName)),
+            (model, component) => RuleText.IsBlank(component.FileName) && !RuleText.IsAssembledContent(model, component)),
         ConformanceRule.ForComponents(
             "SBM7206",
             ComponentFields + " (Dependencies on other components)",
@@ -147,13 +152,15 @@ internal static class BsiProfile
         ConformanceRule.ForComponents(
             "SBM7208",
             ComponentFields + " (Hash value of the deployable component)",
-            (model, component) => !IsExemptSubject(model, component) && Sha512Of(component) == null),
+            (model, component) => !IsExemptSubject(model, component) && Sha512Of(component) == null &&
+                                  !RuleText.IsAssembledContent(model, component)),
         ConformanceRule.ForComponents(
             "SBM7209",
             ComponentFields + " (Executable, Archive and Structured properties)",
-            (_, component) => component.Classification.Executable == null ||
-                              component.Classification.Archive == null ||
-                              component.Classification.Structured == null),
+            (model, component) => (component.Classification.Executable == null ||
+                                   component.Classification.Archive == null ||
+                                   component.Classification.Structured == null) &&
+                                  !RuleText.IsAssembledContent(model, component)),
         FormatRule,
         ConformanceRule.ForDocument(
             "SBM7211",

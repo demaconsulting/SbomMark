@@ -306,7 +306,8 @@ The input and loading codes (1xxx):
 The conversion and writing codes (2xxx):
 
 - **SBM2001** (warning) *(PR 3)*: relationship types not representable.
-- **SBM2002** (warning) *(PR 3)*: relationship comments dropped (CycloneDX).
+- **SBM2002** (warning) *(PR 3)*: relationship comments dropped (CycloneDX). No longer raised (D59): the CycloneDX
+  writer keeps them in a component property.
 - **SBM2003** (warning) *(PR 3)*: a license expression dropped under the CycloneDX one-expression rule (the concluded
   expression is kept); not for a conjunction of identifiers, which is written as license objects (D56).
 - **SBM2004** (warning) *(PR 3)*: LicenseRef text inside a compound expression dropped (CycloneDX).
@@ -324,6 +325,8 @@ The conversion and writing codes (2xxx):
 - **SBM2016** (warning) *(PR 4)*: restored relationship to a removed element dropped.
 - **SBM2017** (warning) *(PR 4)*: signature removed because the document was revised [D21].
 - **SBM2018** (warning) *(PR 3)*: component kind not representable in SPDX `primaryPackagePurpose`; written as OTHER.
+- **SBM2019** (info): data components written as SPDX OTHER with the kind in the package comment, which the reader
+  restores; nothing is lost [D59].
 
 The generation codes (3xxx):
 

@@ -41,7 +41,11 @@ N/A - standard test environment.
 - Runtime dependencies are `required`; build and development dependencies are `excluded` with
   `sbommark:dependencyScope`.
 - Completeness is written as compositions grouped by aggregate and kind.
-- Each kind of dropped data (SBM2002 to SBM2008, SBM2013 to SBM2015) gives exactly one warning naming the data.
+- Each kind of dropped data (SBM2003 to SBM2008, SBM2013 to SBM2015) gives exactly one warning naming the data; a
+  relationship comment is not dropped but kept in the `sbommark:relationshipComments` property of its source component
+  (decision D59).
+- The data kind is the type `data` without a kind property, and a derived-from relationship is a dependency entry with
+  the `sbommark:derivedFrom` property on the derived component (decisions D59 and D60).
 
 #### Test Scenarios
 
@@ -86,9 +90,20 @@ the subject, and `Bundled.Tool` carries `sbommark:containedBy` with the subject 
 composition and a `complete` assemblies composition, and the dependency entry of the known-empty `YamlDotNet` has no
 `dependsOn`. This scenario is tested by `CycloneDxWriter_Write_Completeness_GroupedCompositions`.
 
-**CycloneDxWriter_Write_RelationshipComment_WarnsSbm2002WithCount**: The every-drop model is written; exactly one
-SBM2002 warning reports `1 occurrence(s)`. This scenario is tested by
-`CycloneDxWriter_Write_RelationshipComment_WarnsSbm2002WithCount`.
+**CycloneDxWriter_Write_RelationshipComment_KeptInSourceComponentProperty**: The every-drop model gets a second
+commented relationship from the same source; no SBM2002 is returned, the source component has one
+`sbommark:relationshipComments` property that is a JSON array of `kind`, `to` and `comment` objects sorted by the key of
+the target, and both comments are in it with their kinds. This scenario is tested by
+`CycloneDxWriter_Write_RelationshipComment_KeptInSourceComponentProperty` (decision D59).
+
+**CycloneDxWriter_Write_DataKind_TypeDataWithoutKindProperty**: A component of the data kind is written; its type is
+`data`, it has no `sbommark:kind` property and no 2xxx diagnostic is returned. This scenario is tested by
+`CycloneDxWriter_Write_DataKind_TypeDataWithoutKindProperty` (decision D59).
+
+**CycloneDxWriter_Write_DerivedFrom_DependencyEntryAndProperty**: A subject contains a data component that is derived
+from another one; the derived component carries `sbommark:derivedFrom` with the key of its origin, its dependency entry
+lists the origin, and the origin is `required`. This scenario is tested by
+`CycloneDxWriter_Write_DerivedFrom_DependencyEntryAndProperty` (decision D60).
 
 **CycloneDxWriter_Write_TwoCompoundLicenses_WarnsSbm2003**: The every-drop model, whose subject has two licenses that
 cannot share the licenses array, is written; exactly one SBM2003 warning names `pkg:nuget/demo.drops@3.0.0`. This

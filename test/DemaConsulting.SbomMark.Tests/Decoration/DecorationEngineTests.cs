@@ -364,6 +364,36 @@ public class DecorationEngineTests
     }
 
     /// <summary>
+    ///     Proves that a derived-from relationship adds an edge with no scope from the derived component to its source,
+    ///     with the comment, not twice, and that the data kind is applied (decision D59).
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_DerivedFrom_EdgeWithCommentAndNoScope()
+    {
+        // Arrange / Act: embedded data contained by the subject and derived from an upstream source; the last entry repeats the second
+        var model = Package();
+        Apply(model, """
+            components:
+              - { id: lexicon, name: Contoso.Lexicon, version: "1.0", kind: data, purl: "pkg:generic/contoso.lexicon@1.0" }
+              - { id: wordlist, name: Contoso.Wordlist, version: "2024", kind: data, purl: "pkg:generic/contoso.wordlist@2024" }
+            relationships:
+              - { from: subject, type: contains, to: lexicon, comment: Compiled in as an embedded resource }
+              - { from: lexicon, type: derived-from, to: wordlist, comment: Adapted }
+              - { from: lexicon, type: derived-from, to: wordlist }
+            """);
+
+        // Assert: one derived-from edge that kept the comment, the contains edge with its comment, and the kinds
+        var lexicon = "pkg:generic/contoso.lexicon@1.0";
+        var wordlist = "pkg:generic/contoso.wordlist@2024";
+        Assert.Single(model.Relationships, r => r.Kind == RelationshipKind.DerivedFrom);
+        Assert.Contains(new Relationship(lexicon, RelationshipKind.DerivedFrom, null, wordlist, "Adapted"), model.Relationships);
+        Assert.Contains(
+            new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, lexicon, "Compiled in as an embedded resource"),
+            model.Relationships);
+        Assert.Equal([ComponentKind.Data, ComponentKind.Data], new[] { lexicon, wordlist }.Select(k => model.Components[k].Kind));
+    }
+
+    /// <summary>
     ///     Proves that applying the same decoration twice gives the same model as once.
     /// </summary>
     [Fact]

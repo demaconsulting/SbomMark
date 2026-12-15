@@ -43,6 +43,9 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
   subject; other scopes, reached components and the subject get none; an excluded component or file that cannot carry
   the scope is counted.
 - Unmapped data is counted, and the BSI and SbomMark properties written by the writer are read back into fields.
+- The `sbommark:relationshipComments` property is read back as the comments of the relationships of its component, the
+  `sbommark:derivedFrom` properties as derived-from relationships, and a malformed value or a comment for a
+  relationship that the document lacks is counted as unmapped (decisions D59 and D60).
 - The metadata tools are read as an array or an object; enumerated values are read in any letter case and with a
   hyphen or an underscore; a timestamp with an offset is read as UTC in whole seconds; unknown members are ignored
   without a diagnostic; tools of another shape and enumerated values outside the specification fail the read with a
@@ -85,6 +88,20 @@ declared object `Apache-2.0` and three concluded objects (`Apache-2.0`, `BSD-3-C
 `Apache-2.0 AND BSD-3-Clause AND LicenseRef-Contoso` (not the first object, not an `OR`), and the reference keeps its
 text. This scenario is tested by `CycloneDxReader_Read_SeveralLicenseObjectsPerAcknowledgement_JoinedWithAnd`
 (decision D56).
+
+**CycloneDxReader_Read_WriterOutputWithCommentsAndDerivedFrom_RestoresRelationships**: A model in which the subject
+contains a data component with a comment, and that component is derived from another data component with a multi-line
+comment containing quotes, is written and read back; the contains and derived-from relationships have the same
+comments, no depends-on relationship starts at the derived component, both components are of the data kind, no warning
+is returned, nothing is counted as unmapped, and no relationship property stays in the component properties. This
+scenario is tested by `CycloneDxReader_Read_WriterOutputWithCommentsAndDerivedFrom_RestoresRelationships` (decisions
+D59 and D60).
+
+**CycloneDxReader_Read_MalformedOrOrphanRelationshipComments_CountedUnmapped**: An inline document in which the
+subject has a relationship-comments property that is not JSON and a component has a comment for a relationship that is
+not in the document is read; one `malformed relationship comments` and one `relationship comments` occurrence are
+counted and no relationship is invented. This scenario is tested by
+`CycloneDxReader_Read_MalformedOrOrphanRelationshipComments_CountedUnmapped` (decision D59).
 
 **CycloneDxReader_Read_DanglingDependency_WarnsSbm1101**: The CycloneDX 1.5 fixture, which depends on the missing
 `pkg:nuget/Missing@9.9.9`, is read; exactly one SBM1101 warning names the reference, and no relationship leads to it.

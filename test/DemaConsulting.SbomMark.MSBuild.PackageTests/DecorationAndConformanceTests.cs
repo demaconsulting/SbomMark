@@ -742,4 +742,135 @@ public partial class DecorationAndConformanceTests
         using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("SampleLib.*.nupkg"));
         Assert.Equal("1.17.1", SbomJson.Text(SbomJson.Find(cyclonedx, "VendorSdk")!.Value, "version"));
     }
+
+    /// <summary>
+    ///     A decoration file for the <c>EmbeddedData</c> fixture: the two data files that the compiler embeds in the
+    ///     assembly are <c>data</c> components that the subject contains, and both derive from an upstream word list.
+    /// </summary>
+    private const string EmbeddedDataDecoration =
+        "schema: sbommark-decoration/1\n" +
+        "components:\n" +
+        "  - id: lexicon\n" +
+        "    name: Contoso.Lexicon.Data\n" +
+        "    version: \"1.0.0\"\n" +
+        "    kind: data\n" +
+        "    description: The compiled lexicon, an embedded resource of the assembly\n" +
+        "    purl: pkg:generic/contoso.lexicon.data@1.0.0\n" +
+        "    manufacturer: {organization: Contoso, url: \"https://www.contoso.example\"}\n" +
+        "    supplier: {organization: Contoso, url: \"https://www.contoso.example\"}\n" +
+        "    license: MIT\n" +
+        "    concluded-license: MIT\n" +
+        "    dependencies-complete: true\n" +
+        "  - id: weights\n" +
+        "    name: Contoso.Lexicon.Weights\n" +
+        "    version: \"1.0.0\"\n" +
+        "    kind: data\n" +
+        "    description: The trained weights, an embedded resource of the assembly\n" +
+        "    purl: pkg:generic/contoso.lexicon.weights@1.0.0\n" +
+        "    manufacturer: {organization: Contoso, url: \"https://www.contoso.example\"}\n" +
+        "    supplier: {organization: Contoso, url: \"https://www.contoso.example\"}\n" +
+        "    license: MIT\n" +
+        "    concluded-license: MIT\n" +
+        "    dependencies-complete: true\n" +
+        "  - id: wordlist\n" +
+        "    name: Contoso.Wordlist\n" +
+        "    version: \"2024\"\n" +
+        "    kind: data\n" +
+        "    description: The upstream word list that the lexicon and the weights were derived from\n" +
+        "    purl: pkg:generic/contoso.wordlist@2024\n" +
+        "    manufacturer: {organization: Contoso Research, url: \"https://research.contoso.example\"}\n" +
+        "    supplier: {organization: Contoso Research, url: \"https://research.contoso.example\"}\n" +
+        "    license: CC-BY-4.0\n" +
+        "    concluded-license: CC-BY-4.0\n" +
+        "    dependencies-complete: true\n" +
+        "relationships:\n" +
+        "  - {from: subject, type: contains, to: lexicon, comment: Compiled into the assembly as the embedded resource lexicon.bin}\n" +
+        "  - {from: subject, type: contains, to: weights, comment: Compiled into the assembly as the embedded resource weights.bin}\n" +
+        "  - {from: lexicon, type: derived-from, to: wordlist, comment: Adapted and compiled into the binary lexicon format}\n" +
+        "  - {from: weights, type: derived-from, to: wordlist}\n";
+
+    /// <summary>
+    ///     Proves the embedded-data scenario of decision D59: data files that are compiled into the assembly as embedded
+    ///     resources are modeled by a decoration file as <c>data</c> components that the package contains, with an
+    ///     upstream component that they derive from, and a comment on the relationships. The pack succeeds under
+    ///     <c>TreatWarningsAsErrors</c> (before D59 the data kind failed with SBM2018 and the comment with SBM2002),
+    ///     CycloneDX has the type <c>data</c>, and the BSI file rules do not examine content that has no file.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_EmbeddedDataDecoration_SucceedsUnderTreatWarningsAsErrors()
+    {
+        // Arrange: the Contoso.Lexicon sample with its decoration file
+        using var workspace = PackageTestHarness.Prepare("EmbeddedData");
+        File.WriteAllText(workspace.PathOf("sbom-decoration.yaml"), EmbeddedDataDecoration);
+
+        // Act: the decoration file is relative to the project folder
+        var result = workspace.Pack(
+            "Contoso.Lexicon.csproj",
+            "-p:TreatWarningsAsErrors=true",
+            "-p:SbomMarkDecorationFile=sbom-decoration.yaml").Succeeded();
+
+        // Assert: neither of the former failures is reported
+        Assert.DoesNotMatch(@"SBM(2002|2018)", result.Output);
+        var package = workspace.OnlyPackage("Contoso.Lexicon.*.nupkg");
+
+        // Assert: CycloneDX has the data type, the relationship comments on the subject and the derived-from property
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        foreach (var name in new[] { "Contoso.Lexicon.Data", "Contoso.Lexicon.Weights", "Contoso.Wordlist" })
+        {
+            Assert.Equal("data", SbomJson.Text(SbomJson.Find(cyclonedx, name)!.Value, "type"));
+        }
+
+        var comments = Properties(SbomJson.Subject(cyclonedx), "sbommark:relationshipComments").Single()!;
+        Assert.Contains("lexicon.bin", comments, StringComparison.Ordinal);
+        Assert.Contains("weights.bin", comments, StringComparison.Ordinal);
+        var lexicon = SbomJson.Find(cyclonedx, "Contoso.Lexicon.Data")!.Value;
+        Assert.Equal(["pkg:generic/contoso.wordlist@2024"], Properties(lexicon, "sbommark:derivedFrom"));
+        Assert.Contains("Adapted and compiled", Properties(lexicon, "sbommark:relationshipComments").Single(), StringComparison.Ordinal);
+
+        // Assert: SPDX has the OTHER purpose, the kind in the comment, and the relationship comments
+        using var spdx = Spdx(package);
+        var spdxPackage = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => SbomJson.Text(p, "name") == "Contoso.Lexicon.Data");
+        Assert.Equal("OTHER", SbomJson.Text(spdxPackage, "primaryPackagePurpose"));
+        Assert.Contains("sbommark:kind=data", SbomJson.Text(spdxPackage, "comment"), StringComparison.Ordinal);
+        var relationships = spdx.RootElement.GetProperty("relationships").EnumerateArray().ToList();
+        Assert.Equal(
+            "Adapted and compiled into the binary lexicon format",
+            SbomJson.Text(relationships.Single(r => SbomJson.Text(r, "relationshipType") == "DESCENDANT_OF" && SbomJson.Text(r, "comment") != null), "comment"));
+        Assert.Contains(relationships, r => SbomJson.Text(r, "relationshipType") == "CONTAINS" && SbomJson.Text(r, "comment")?.Contains("weights.bin", StringComparison.Ordinal) == true);
+    }
+
+    /// <summary>
+    ///     Proves the BSI treatment of embedded content (decision D59): with no file name or hash of its own the
+    ///     embedded data is not named by SBM7205, SBM7208 or SBM7209, and a component that states a file name in the
+    ///     decoration claims a file of its own and is evaluated by all of them (the strict path).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_EmbeddedDataBsi_ExemptUnlessFileNameStated()
+    {
+        // Arrange: the sample, and a copy of the decoration in which the lexicon states its file name
+        using var workspace = PackageTestHarness.Prepare("EmbeddedData");
+        File.WriteAllText(workspace.PathOf("sbom-decoration.yaml"), EmbeddedDataDecoration);
+        File.WriteAllText(
+            workspace.PathOf("stated.decoration.yaml"),
+            EmbeddedDataDecoration.Replace(
+                "    purl: pkg:generic/contoso.lexicon.data@1.0.0\n",
+                "    purl: pkg:generic/contoso.lexicon.data@1.0.0\n    filename: lexicon.bin\n",
+                StringComparison.Ordinal));
+
+        // Act: pack with each decoration; the sample has no other component
+        var exempt = workspace.Pack("Contoso.Lexicon.csproj", "-p:SbomMarkDecorationFile=sbom-decoration.yaml").Succeeded();
+        var strict = workspace.Pack("Contoso.Lexicon.csproj", "-p:SbomMarkDecorationFile=stated.decoration.yaml").Succeeded();
+
+        // Assert: exempt content is not named by the file rules, the claimed file is named by the hash and property rules
+        string[] fileRules = ["SBM7205", "SBM7208", "SBM7209"];
+        var exemptWarnings = ConformanceWarning().Matches(exempt.Output).Where(m => fileRules.Contains(m.Groups["code"].Value)).ToList();
+        Assert.DoesNotContain(exemptWarnings, m => m.Groups["message"].Value.Contains("Contoso.Lexicon.Data", StringComparison.Ordinal));
+        Assert.DoesNotContain(exemptWarnings, m => m.Groups["message"].Value.Contains("Contoso.Wordlist", StringComparison.Ordinal));
+        var strictWarnings = ConformanceWarning().Matches(strict.Output)
+            .GroupBy(m => m.Groups["code"].Value, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Groups["message"].Value, StringComparer.Ordinal);
+        Assert.Contains("Contoso.Lexicon.Data", strictWarnings["SBM7208"], StringComparison.Ordinal);
+        Assert.Contains("Contoso.Lexicon.Data", strictWarnings["SBM7209"], StringComparison.Ordinal);
+        Assert.DoesNotContain("Contoso.Lexicon.Data", strictWarnings.GetValueOrDefault("SBM7205") ?? string.Empty, StringComparison.Ordinal);
+    }
 }

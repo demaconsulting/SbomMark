@@ -58,6 +58,10 @@
         {
           "name": "sbommark:noticeText",
           "value": "Notice Z\u00FCrich \u002B\u003C\u003E\u0026\u0027\u0022\\ \u0001 \u007F \u00A0 \u2028 \uD83D\uDE00 \u6771\u4EAC\tcolumn\r\nline"
+        },
+        {
+          "name": "sbommark:relationshipComments",
+          "value": "[{\u0022kind\u0022:\u0022depends-on\u0022,\u0022to\u0022:\u0022component:Escape\\u002BPlus@1.0.0\\u002Bbuild\u0022,\u0022comment\u0022:\u0022Comment Z\\u00FCrich \\u002B\\u003C\\u003E\\u0026\\u0027\\u0022\\\\ \\u0001 \\u007F \\u00A0 \\u2028 \\uD83D\\uDE00 \\u6771\\u4EAC\\tcolumn\\r\\nline\u0022}]"
         }
       ]
     },

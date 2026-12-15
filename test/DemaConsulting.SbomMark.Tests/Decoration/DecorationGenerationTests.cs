@@ -93,6 +93,91 @@ public class DecorationGenerationTests
     }
 
     /// <summary>
+    ///     Proves the embedded-data scenario of decision D59 end to end: a decoration adds embedded data that the
+    ///     package contains and the upstream data it was derived from; both formats are written without a warning
+    ///     (data kind, relationship comments, derived-from), and the BSI rules about files do not examine the embedded
+    ///     content, while it is still in scope for the other rules.
+    /// </summary>
+    [Fact]
+    public void DecorationGeneration_Generate_EmbeddedDataDerivedFrom_BothFormatsWithoutWarnings()
+    {
+        // Arrange: embedded data contained by the package, derived from upstream data, each with a creator and licenses
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var options = OptionsWith(package, assets, """
+            components:
+              - id: lexicon
+                name: Contoso.Lexicon.Data
+                version: "1.0"
+                kind: data
+                purl: pkg:generic/contoso.lexicon.data@1.0
+                manufacturer: { organization: Contoso, url: "https://contoso.example" }
+                supplier: { organization: Contoso, url: "https://contoso.example" }
+                license: CC-BY-4.0
+                concluded-license: CC-BY-4.0
+                dependencies-complete: true
+              - id: wordlist
+                name: Contoso.Wordlist
+                version: "2024"
+                kind: data
+                purl: pkg:generic/contoso.wordlist@2024
+                manufacturer: { organization: Contoso Research, url: "https://research.contoso.example" }
+                license: CC-BY-4.0
+                concluded-license: CC-BY-4.0
+                dependencies-complete: true
+            relationships:
+              - { from: subject, type: contains, to: lexicon, comment: Compiled into the assembly as an embedded resource }
+              - { from: lexicon, type: derived-from, to: wordlist, comment: Adapted and compiled into a binary format }
+            """, includeBuild: true);
+        options = new SbomGenerationOptions
+        {
+            PackagePath = options.PackagePath,
+            PackageFolders = options.PackageFolders,
+            Assets = options.Assets,
+            Timestamp = options.Timestamp,
+            IncludeBuildDependencies = true,
+            Decoration = options.Decoration,
+            ConformanceProfiles = ["bsi-tr-03183-2"],
+        };
+
+        // Act: generate, then save in both formats
+        var result = SbomGenerator.Generate(options);
+        var saved = new[] { SbomFormat.CycloneDx, SbomFormat.Spdx }.ToDictionary(
+            format => format,
+            format =>
+            {
+                using var stream = new MemoryStream();
+                var diagnostics = result.Document.Save(stream, format);
+                return (Json: System.Text.Encoding.UTF8.GetString(stream.ToArray()), Diagnostics: diagnostics);
+            });
+
+        // Assert: nothing at warning level or above is returned by either save, which is what TreatWarningsAsErrors
+        // would fail on, and the only information is the SPDX kind note
+        Assert.All(saved.Values, s => Assert.DoesNotContain(s.Diagnostics, d => d.Severity >= SbomSeverity.Warning));
+        Assert.Equal("SBM2019", Assert.Single(saved[SbomFormat.Spdx].Diagnostics, d => d.Code.StartsWith("SBM2", StringComparison.Ordinal)).Code);
+        Assert.DoesNotContain(saved[SbomFormat.CycloneDx].Diagnostics, d => d.Code.StartsWith("SBM2", StringComparison.Ordinal));
+
+        // Assert: CycloneDX has the data type and SPDX the OTHER purpose with a comment on DESCENDANT_OF
+        using var cyclonedx = System.Text.Json.JsonDocument.Parse(saved[SbomFormat.CycloneDx].Json);
+        Assert.Contains(
+            cyclonedx.RootElement.GetProperty("components").EnumerateArray(),
+            c => c.GetProperty("name").GetString() == "Contoso.Lexicon.Data" && c.GetProperty("type").GetString() == "data");
+        using var spdx = System.Text.Json.JsonDocument.Parse(saved[SbomFormat.Spdx].Json);
+        Assert.Contains(
+            spdx.RootElement.GetProperty("packages").EnumerateArray(),
+            p => p.GetProperty("name").GetString() == "Contoso.Lexicon.Data" && p.GetProperty("primaryPackagePurpose").GetString() == "OTHER");
+        Assert.Contains(
+            spdx.RootElement.GetProperty("relationships").EnumerateArray(),
+            r => r.GetProperty("relationshipType").GetString() == "DESCENDANT_OF" &&
+                 r.GetProperty("comment").GetString() == "Adapted and compiled into a binary format");
+
+        // Assert: the BSI file rules do not name the embedded content, which still ships and is examined
+        var bsi = result.Diagnostics.Where(d => d.Code.StartsWith("SBM72", StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(bsi, d => d.Message.Contains("Contoso", StringComparison.Ordinal));
+        Assert.Contains(ModelOf(result).Relationships, r => r.Kind == RelationshipKind.DerivedFrom);
+    }
+
+    /// <summary>
     ///     Proves that a binary that a decoration attributes with a <c>files</c> glob of a component or of an override
     ///     is not reported as unattributed (SBM3016), while a binary that no decoration names still is.
     /// </summary>

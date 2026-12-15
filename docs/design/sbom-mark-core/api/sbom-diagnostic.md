@@ -68,7 +68,8 @@ create them):
 - **SBM1107** (warning): CycloneDX licenses were not in a valid form (objects mixed with an expression, several
   expressions, or both in one entry); a component keeps every license and a file keeps its first (D57).
 - **SBM2001** (warning): Relationship types that the model cannot represent were dropped.
-- **SBM2002** (warning): Relationship comments were dropped; CycloneDX has no field for them.
+- **SBM2002** (warning): Relationship comments were dropped; CycloneDX has no field for them. No longer raised: the
+  CycloneDX writer keeps them in a component property (D59).
 - **SBM2003** (warning): Declared licenses were dropped under the CycloneDX one-expression rule; the concluded license
   is kept. A conjunction of identifiers is not affected: it is written as license objects (D56).
 - **SBM2004** (warning): LicenseRef texts inside compound expressions were dropped.
@@ -86,6 +87,8 @@ create them):
 - **SBM2016** (warning): Restored source data was dropped because the element it refers to is gone.
 - **SBM2017** (warning): A signature was removed because the document was modified.
 - **SBM2018** (warning): Component kinds that SPDX cannot represent were written as `primaryPackagePurpose` OTHER.
+- **SBM2019** (info): Data components were written as `primaryPackagePurpose` OTHER; SPDX has no data purpose and the
+  kind is kept in the package comment (D59).
 - **SBM3001** (error): The assets file is missing or is not a supported version.
 - **SBM3002** (error): An assets file is not bound to a target framework, or the bound target is not in the file.
 - **SBM3003** (warning): Packages were not found in the local package folders.

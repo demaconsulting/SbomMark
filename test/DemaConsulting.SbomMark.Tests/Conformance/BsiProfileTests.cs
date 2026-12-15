@@ -414,4 +414,196 @@ public class BsiProfileTests
         Assert.Contains("Github.Page", finding.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Company.Page", finding.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Creates a component that is complete except for the file-level fields: no file name, no hash, no executable,
+    ///     archive or structured property, as an embedded resource has none.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="id">The name of the component.</param>
+    /// <param name="defect">A further change, or a no-op.</param>
+    /// <returns>The component, which nothing reaches yet.</returns>
+    private static Component EmbeddedComponent(SbomModel model, string id, Action<Component> defect) =>
+        ConformanceFixtures.AddDependency(
+            model,
+            id,
+            c =>
+            {
+                c.FileName = null;
+                c.Classification.Executable = null;
+                c.Classification.Archive = null;
+                c.Classification.Structured = null;
+                c.Kind = ComponentKind.Data;
+                defect(c);
+            },
+            linked: false,
+            hash: false);
+
+    /// <summary>
+    ///     Gets the codes of the BSI findings of a model.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The codes in order.</returns>
+    private static List<string> BsiCodes(SbomModel model) =>
+        [.. ConformanceFixtures.Check(model, ConformanceFixtures.Bsi).Select(d => d.Code)];
+
+    /// <summary>
+    ///     Proves that content that a component with a file contains and that has no file of its own is not examined by
+    ///     the file-level rules SBM7205, SBM7208 and SBM7209, as clause 3.2.1 says that information which is not
+    ///     available because of the way a component is assembled is omitted (decision D59).
+    /// </summary>
+    [Fact]
+    public void BsiProfile_EmbeddedContent_ContainedWithoutFile_ExemptFromFileLevelRules()
+    {
+        // Arrange: an embedded data component that the subject, which has a file name and a hash, contains
+        var model = ConformanceFixtures.ConformantModel();
+        var embedded = EmbeddedComponent(model, "Embedded.Lexicon", _ => { });
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, embedded.Key));
+
+        // Act / Assert: nothing is reported, and in strict mode too, because it ships
+        Assert.Empty(BsiCodes(model));
+        Assert.Empty(ConformanceFixtures.CheckStrict(model, ConformanceFixtures.Bsi));
+    }
+
+    /// <summary>
+    ///     Proves that the same component is evaluated in full when nothing contains it (a plain dependency), because
+    ///     the exemption needs the positive evidence of a containing file.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_EmbeddedContent_OnlyDependedOn_ReportedByFileLevelRules()
+    {
+        // Arrange: the same component, depended on instead of contained
+        var model = ConformanceFixtures.ConformantModel();
+        var component = EmbeddedComponent(model, "Embedded.Lexicon", _ => { });
+        CorpusModels.Depend(model, model.Subject!.Key, component.Key, DependencyScope.Runtime);
+
+        // Act / Assert: the three file-level rules, and nothing else
+        Assert.Equal(["SBM7205", "SBM7208", "SBM7209"], BsiCodes(model));
+    }
+
+    /// <summary>
+    ///     Proves that a container without a file of its own does not give the exemption, and that the container itself
+    ///     is evaluated.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_EmbeddedContent_ContainerWithoutFile_NotExempt()
+    {
+        // Arrange: a container that is itself embedded in nothing (a plain dependency, no file name, hash or files)
+        // contains the component
+        var model = ConformanceFixtures.ConformantModel();
+        var container = EmbeddedComponent(model, "Container.WithoutFile", _ => { });
+        CorpusModels.Depend(model, model.Subject!.Key, container.Key, DependencyScope.Runtime);
+        var embedded = EmbeddedComponent(model, "Embedded.Lexicon", _ => { });
+        model.Relationships.Add(new Relationship(container.Key, RelationshipKind.Contains, null, embedded.Key));
+
+        // Act
+        var findings = ConformanceFixtures.Check(model, ConformanceFixtures.Bsi);
+
+        // Assert: both components are reported by the three rules
+        Assert.Equal(["SBM7205", "SBM7208", "SBM7209"], findings.Select(d => d.Code));
+        Assert.All(findings, d => Assert.Contains("2 affected", d.Message, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves the strict path: a component that states a file name, a hash or contained files has a file of its own,
+    ///     so every rule applies to it even though a component with a file contains it.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_EmbeddedContent_StatesFileNameOrHash_EvaluatedInFull()
+    {
+        // Arrange: contained components that state a file name, a SHA-512, a SHA-256 and a contained file
+        var model = ConformanceFixtures.ConformantModel();
+        var subject = model.Subject!.Key;
+        var named = EmbeddedComponent(model, "Named.Resource", c => c.FileName = "lexicon.bin");
+        var hashed = EmbeddedComponent(model, "Hashed.Resource", c =>
+        {
+            c.Hashes.Add(HashAlgorithmId.Sha512, CorpusModels.Digest("hashed", 64));
+            c.Distribution = new DistributionRef { Url = "https://example.com/hashed.resource" };
+        });
+        var weaker = EmbeddedComponent(model, "Weaker.Resource", c => c.Hashes.Add(HashAlgorithmId.Sha256, CorpusModels.Digest("weaker", 32)));
+        foreach (var component in new[] { named, hashed, weaker })
+        {
+            model.Relationships.Add(new Relationship(subject, RelationshipKind.Contains, null, component.Key));
+        }
+
+        // Act
+        var findings = ConformanceFixtures.Check(model, ConformanceFixtures.Bsi).ToDictionary(d => d.Code, d => d.Message);
+
+        // Assert: the named one lacks a hash and the properties; the hashed one lacks the name and the properties; the
+        // weaker hash is no SHA-512
+        Assert.Equal(["SBM7205", "SBM7208", "SBM7209"], findings.Keys.Order(StringComparer.Ordinal));
+        Assert.Contains("Hashed.Resource", findings["SBM7205"], StringComparison.Ordinal);
+        Assert.Contains("Weaker.Resource", findings["SBM7205"], StringComparison.Ordinal);
+        Assert.DoesNotContain("Named.Resource", findings["SBM7205"], StringComparison.Ordinal);
+        Assert.Contains("Named.Resource", findings["SBM7208"], StringComparison.Ordinal);
+        Assert.Contains("Weaker.Resource", findings["SBM7208"], StringComparison.Ordinal);
+        Assert.DoesNotContain("Hashed.Resource", findings["SBM7208"], StringComparison.Ordinal);
+        Assert.Contains("3 affected", findings["SBM7209"], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the rules that are not file-level still apply to embedded content: the component creator, the
+    ///     licenses and the identifiers are available for it.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_EmbeddedContent_CreatorAndLicenseMissing_StillReported()
+    {
+        // Arrange: embedded content without a creator, a distribution license and a package URL
+        var model = ConformanceFixtures.ConformantModel();
+        var embedded = EmbeddedComponent(model, "Embedded.Lexicon", c =>
+        {
+            c.Manufacturer = null;
+            c.ConcludedLicense = LicenseValue.NoAssertion;
+            c.ConcludedProvenance = null;
+            c.Purl = null;
+        });
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, embedded.Key));
+
+        // Act / Assert: SBM7203, SBM7207 and SBM7215, and none of the file-level rules
+        Assert.Equal(["SBM7203", "SBM7207", "SBM7215"], BsiCodes(model));
+    }
+
+    /// <summary>
+    ///     Proves that the data that embedded content was derived from has no file of its own either: it is exempt
+    ///     through the derived-from edge of embedded content, and, since derived-from is a runtime path, it ships and
+    ///     is evaluated by the other rules (decision D59).
+    /// </summary>
+    [Fact]
+    public void BsiProfile_DerivedFromSource_OfEmbeddedContent_ExemptFromFileLevelRules()
+    {
+        // Arrange: embedded content that the subject contains, derived from a source with no file of its own
+        var model = ConformanceFixtures.ConformantModel();
+        var embedded = EmbeddedComponent(model, "Embedded.Lexicon", _ => { });
+        var source = EmbeddedComponent(model, "Upstream.Wordlist", _ => { });
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, embedded.Key));
+        model.Relationships.Add(new Relationship(embedded.Key, RelationshipKind.DerivedFrom, null, source.Key));
+
+        // Act / Assert: the source ships (a derived-from edge is a runtime path) and is exempt from the file-level
+        // rules, which also holds in strict mode
+        Assert.Empty(BsiCodes(model));
+        Assert.Empty(ConformanceFixtures.CheckStrict(model, ConformanceFixtures.Bsi));
+    }
+
+    /// <summary>
+    ///     Proves that the exemption does not depend on the document being generated: the same embedded content in a
+    ///     document that was saved as CycloneDX and loaded again is exempt too, because the evidence is the structure
+    ///     (a contains or derived-from edge from a container with a file), which the format keeps.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_EmbeddedContent_AfterCycloneDxRoundTrip_StillExempt()
+    {
+        // Arrange: embedded content and its source in a model, saved as CycloneDX and loaded
+        var model = ConformanceFixtures.ConformantModel();
+        var embedded = EmbeddedComponent(model, "Embedded.Lexicon", _ => { });
+        var source = EmbeddedComponent(model, "Upstream.Wordlist", _ => { });
+        model.Relationships.Add(new Relationship(model.Subject!.Key, RelationshipKind.Contains, null, embedded.Key));
+        model.Relationships.Add(new Relationship(embedded.Key, RelationshipKind.DerivedFrom, null, source.Key));
+        var loaded = Load(Save(Document(model), SbomFormat.CycloneDx).Bytes);
+
+        // Act
+        var findings = loaded.Check(new SbomCheckOptions { Profiles = [ConformanceFixtures.Bsi] });
+
+        // Assert
+        Assert.Empty(findings);
+    }
 }

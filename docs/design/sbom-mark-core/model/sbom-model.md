@@ -119,12 +119,14 @@ subsystem interprets the JSON text.
 
 The version, supplier and manufacturer of a file are those of its container and are resolved by the writers [D22].
 
-**Relationship** (immutable record): `From` (`string`), `Kind` (`RelationshipKind`: `Contains`, `DependsOn`),
-`Scope` (`DependencyScope?`: `Runtime`, `Development`, `Build`; null for *contains* and for *depends-on* of unknown
-scope) [D6], `To` (`string`), `Comment` (`string?`) and `SourceType` (`string?`, the SPDX relationship type of a loaded
+**Relationship** (immutable record): `From` (`string`), `Kind` (`RelationshipKind`: `Contains`, `DependsOn`,
+`DerivedFrom`), `Scope` (`DependencyScope?`: `Runtime`, `Development`, `Build`; null for *contains*, for *derived-from*
+and for *depends-on* of unknown scope) [D6], `To` (`string`), `Comment` (`string?`) and `SourceType` (`string?`, the
+SPDX relationship type of a loaded
 relationship when it differs from the type that the SPDX writer derives from the kind and scope, for example
 `BUILD_DEPENDENCY_OF`; a same-family save writes it again [D21]). Records compare by value, so two identical edges are
-equal.
+equal. *Derived-from* states that the source was adapted or compiled from the target, which ships as its origin
+(decision D60); like *depends-on* it never touches a file.
 
 **Party**: `Kind` (`PartyKind`: `Organization`, `Person`; default `Organization`), `Name` (`string`; never empty in a
 canonical model), `Email` and `Url` (`string?`; BSI TR-03183-2 needs one of them for the SBOM creator and the component

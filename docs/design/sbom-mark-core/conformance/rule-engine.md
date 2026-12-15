@@ -29,15 +29,15 @@ returns null when the document passes. A component is named by its name, or by i
 
 **RuleText.NotShipped** (internal static): the keys of the components that do not ship, computed in one pass from two
 reachability sets over the same roots; skipping requires positive evidence. The roots are the described components (the
-subject first) and every component that no relationship reaches, so a flat document without relationships skips
-nothing. The *runtime* traversal follows, from a component that ships, the `Contains` relationships and the `DependsOn`
-relationships with a runtime or no scope (this includes the SPDX `BUILD_DEPENDENCY_OF`, a compile-scope dependency that
-ships), from the dependent to the dependency (both readers normalize the direction of every SPDX type that way, so
-`BUILD_TOOL_OF` becomes a build-scope edge from the dependent to the tool). The *any-path* traversal follows every
-relationship of every kind and scope from every component it reaches, including one that does not ship. A component
-does not ship when the any-path traversal reaches it and the runtime traversal does not, so a runtime dependency of a
-build tool, or a component that a build tool contains, does not ship unless another runtime path reaches it; a
-component of mixed scopes ships. A component that no root reaches by any path (for example a runtime cycle that
+subject first) and every component that no relationship reaches, so a flat document without relationships skips nothing.
+The *runtime* traversal follows, from a component that ships, the `Contains` and `DerivedFrom` relationships and the
+`DependsOn` relationships with a runtime or no scope (this includes the SPDX `BUILD_DEPENDENCY_OF`, a compile-scope
+dependency that ships), from the dependent to the dependency (both readers normalize the direction of every SPDX type
+that way, so `BUILD_TOOL_OF` becomes a build-scope edge from the dependent to the tool). The *any-path* traversal
+follows every relationship of every kind and scope from every component it reaches, including one that does not ship. A
+component does not ship when the any-path traversal reaches it and the runtime traversal does not, so a runtime
+dependency of a build tool, or a component that a build tool contains, does not ship unless another runtime path reaches
+it; a component of mixed scopes ships. A component that no root reaches by any path (for example a runtime cycle that
 nothing reaches) is evaluated, whereas a cycle that only a build edge reaches is skipped. The visited sets end cycles.
 Because the model keeps the
 scope on the relationships, the definition gives the same answer for a generated model and for one loaded from CycloneDX
@@ -46,6 +46,17 @@ The CycloneDX reader closes the former limitation (decision D58): a component wi
 `dependencies` entry reaches gets a build or development relationship from the subject when it is loaded, so this
 definition recognizes it. Only a document without a subject, and an excluded component that a contains relationship
 reaches, still carry no scope.
+
+**RuleText.IsAssembledContent** (internal static): whether a component is content that was assembled into a file of
+another component and has no file of its own (decision D59, BSI TR-03183-2 v2.1.0, 3.2.1). It is true when the
+component has no own-file evidence (a file name, any hash of itself or of its distribution, or a contained file) and a
+`Contains` or `DerivedFrom` edge reaches it from a component that has own-file evidence or is itself assembled content
+(the chain is followed with a visited set, so a cycle ends). The evidence is structural and positive, like the scope of
+delivery: it needs an edge from a container that demonstrably has a file, and a component that states a file name or a
+hash in a decoration claims a file of its own, so it is evaluated by every rule. `BsiProfile` uses it to leave SBM7205,
+SBM7208 and SBM7209 out for such a component; the creator, license, dependency and identifier rules still apply. The
+result is the same for a generated model and for one that was saved as CycloneDX and loaded, because the edges and the
+absence of a hash survive the round trip.
 
 **RuleEngine** (internal static, thread-safe):
 

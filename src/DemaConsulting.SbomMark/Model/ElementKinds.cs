@@ -112,7 +112,7 @@ internal enum FileKind
 }
 
 /// <summary>
-///     The neutral relationship kinds that the model stores as edges.
+///     The neutral relationship kinds that the model stores as edges (contains, depends-on and derived-from).
 /// </summary>
 /// <remarks>
 ///     The third kind, <em>describes</em>, is held by <see cref="SbomModel.DescribedKeys"/> rather than as an edge,
@@ -125,6 +125,12 @@ internal enum RelationshipKind
 
     /// <summary>The source component needs the target component.</summary>
     DependsOn,
+
+    /// <summary>
+    ///     The source component was derived from (adapted from, compiled from) the target component; the target
+    ///     ships as the origin of the source and carries its own attribution (decision D59).
+    /// </summary>
+    DerivedFrom,
 }
 
 /// <summary>

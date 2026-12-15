@@ -506,6 +506,7 @@ sections:
           - SbomMarkCore-Decoration-Reclassify
           - SbomMarkCore-Decoration-Atomic
           - SbomMarkCore-Decoration-Generation
+          - SbomMarkCore-Decoration-EmbeddedData
         tests:
           - SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles
           - SbomMarkCore_Apply_LoadedDocument_SavesAsRevision
@@ -643,6 +644,22 @@ sections:
         tests:
           - SbomMarkCore_Generate_ThirdPartyWithoutConcluded_WarnsSbm7207Once
           - SbomMarkCore_Generate_ConformanceProfiles_NoneOtherAndUnknown
+
+      - id: SbomMarkCore-System-EmbeddedData
+        title: >-
+          The library shall let a decoration model data that a package compiles into its files (the data kind,
+          derived-from relationships and relationship comments), write it in both formats without a warning, read it
+          back, and not ask such content that has no file of its own for a file name, a hash or a file classification.
+        tags: [system]
+        justification: |
+          A library that embeds data files in its assembly, derived from third-party data, must be able to say so in
+          its SBOM and still pack under TreatWarningsAsErrors; BSI TR-03183-2 v2.1.0, 3.2.1, omits what the way of
+          assembly makes unavailable (decisions D60 and D60, see the Design Decisions document).
+        children:
+          - SbomMarkCore-Formats-EmbeddedData
+          - SbomMarkCore-Conformance-EmbeddedContent
+        tests:
+          - DecorationGeneration_Generate_EmbeddedDataDerivedFrom_BothFormatsWithoutWarnings
 
       - id: SbomMarkCore-System-ConformanceDeliveryScope
         title: >-

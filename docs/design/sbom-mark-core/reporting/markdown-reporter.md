@@ -28,7 +28,8 @@ works for SBOMs from other tools):
   as runtime). Whether a component ships comes from the scopes of the edges that reach it.
 - `IsFirstParty`: the component carries the property `sbommark:provenance=built-from-source`, has the concluded-license
   provenance `first-party`, or has the SBOM author organization as supplier.
-- `IsRedistributed`: the component is contained by another component, or contains payload files, or is compiled in as
+- `IsRedistributed`: the component is contained by another component, is the origin of a derived-from edge (the adapted
+  data keeps its own attribution, decision D60), or contains payload files, or is compiled in as
   embedded source (the subject itself is never redistributed).
 
 **StandardLicenseTexts**: `static class` with `Find(string licenseId)` returning the text of an embedded resource or

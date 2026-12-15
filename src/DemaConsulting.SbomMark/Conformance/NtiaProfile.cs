@@ -217,6 +217,66 @@ internal static class RuleText
 
 
     /// <summary>
+    ///     Checks whether a component is content that was assembled into a file of another component and has no file of
+    ///     its own (decision D59): a contains or derived-from edge reaches it from a component that carries a file or
+    ///     is itself such content, and it has no file name, no hash and no contained file.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         BSI TR-03183-2 v2.1.0, 3.2.1: for components that comprise multiple components so that the original
+    ///         components cannot be determined, the original components are listed, and information that is not
+    ///         available because of the way a component is assembled has to be omitted even if it is a required data
+    ///         field, for example the hash or the file name. An embedded resource and the data that it was adapted from
+    ///         are such components. The evidence is structural and positive, as in decision D54: an edge from a
+    ///         container that demonstrably has a file (a file name, a hash or contained files), and nothing that says
+    ///         the component has a file of its own. A component that has a file name, a hash or contained files, or
+    ///         that no such edge reaches, is not assembled content and is evaluated in full; so is a component whose
+    ///         decoration states a <c>filename</c> or <c>hashes</c> (the strict path). The rules of the creator, the
+    ///         licenses, the dependencies and the identifiers are not file-level and still apply.
+    ///     </para>
+    /// </remarks>
+    /// <param name="model">The model.</param>
+    /// <param name="component">The component.</param>
+    /// <returns>True for content without a file of its own inside a component that has one.</returns>
+    public static bool IsAssembledContent(SbomModel model, Component component) =>
+        IsAssembledContentOnChain(model, component, new HashSet<string>(StringComparer.Ordinal));
+
+    /// <summary>
+    ///     Checks whether a component is assembled content, following the container chain without revisiting a
+    ///     component.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="component">The component.</param>
+    /// <param name="visited">The keys on the chain so far, which ends a cycle.</param>
+    /// <returns>True for assembled content.</returns>
+    private static bool IsAssembledContentOnChain(SbomModel model, Component component, HashSet<string> visited)
+    {
+        if (HasOwnFile(model, component) || !visited.Add(component.Key))
+        {
+            return false;
+        }
+
+        return model.Relationships.Any(r =>
+            r.To == component.Key &&
+            r.Kind is RelationshipKind.Contains or RelationshipKind.DerivedFrom &&
+            model.Components.TryGetValue(r.From, out var container) &&
+            (HasOwnFile(model, container) || IsAssembledContentOnChain(model, container, visited)));
+    }
+
+    /// <summary>
+    ///     Checks whether a component demonstrably has a file of its own: a file name, a hash of its deployable form or
+    ///     a hash of itself, or contained files.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="component">The component.</param>
+    /// <returns>True when any of these exists.</returns>
+    private static bool HasOwnFile(SbomModel model, Component component) =>
+        !IsBlank(component.FileName) ||
+        component.Hashes.Count > 0 ||
+        (component.Distribution?.Hashes.Count ?? 0) > 0 ||
+        model.Relationships.Any(r => r.Kind == RelationshipKind.Contains && r.From == component.Key && model.Files.ContainsKey(r.To));
+
+    /// <summary>
     ///     Checks whether a component is the subject of a document that cannot carry the hash of its own deployable
     ///     form: a generated document (the package does not exist yet) or an SBOM that is embedded in the package it
     ///     describes (a file cannot hold its own hash; <c>extract</c> writes sidecars that carry it).

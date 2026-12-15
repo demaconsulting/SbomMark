@@ -77,24 +77,25 @@ documentation of the profile.
 By default every component-level rule of every profile examines the components that ship only (decision D54). A
 component does not ship when the delivered roots reach it through some path but through no runtime path (skipping
 requires positive evidence). The traversals start at the described components and at every component that no
-relationship reaches. A runtime path follows the contains relationships and the depends-on relationships with a runtime
-or no scope, from the dependent to the dependency; a path of any kind follows every relationship, from every component
-that it reaches, including one that does not ship. In the formats the excluded scopes are CycloneDX `scope: excluded` on
-a component that a `dependencies` entry reaches, and SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`,
-`TEST_DEPENDENCY_OF` and `TEST_TOOL_OF`. So a component that only build or development relationships reach does not
-ship, and neither does one that only a component that does not ship reaches (a runtime dependency of a build tool, or
-what a build tool contains); a component that any runtime path from a root reaches ships, and so does one that no root
-reaches at all (a cycle that nothing reaches), because there is no evidence that it does not ship. The model keeps the
-scope on the relationships, so a generated model and a loaded CycloneDX or SPDX document give the same decision. The
-rule engine computes the set once (`RuleText.NotShipped`) and the component rules skip it; the document-level rules, the
-license policy and the SBOM itself are not affected, and the rule codes are unchanged. One SBM7307 information reports
-the number of skipped components and up to five names, so the default cannot hide a finding silently.
-`SbomCheckOptions.IncludeExcluded`, `SbomGenerationOptions.ConformanceIncludeExcluded`, `check --include-excluded`,
-`generate --conformance-include-excluded` and the MSBuild property `SbomMarkConformanceIncludeExcluded` evaluate every
-listed component instead. The default is an interpretation: BSI TR-03183-2 describes the scope of delivery (5.1, 8.1.11)
-but 5.2.2 reads "each component included in an SBOM". This replaces the rule-specific exemption of build-only components
-in SBM7001 and SBM7008 (decision D48). A CycloneDX component with `scope: excluded` that no dependency entry reaches has
-no relationship, so it is evaluated; a model field for the scope would close that gap.
+relationship reaches. A runtime path follows the contains and derived-from relationships and the depends-on
+relationships with a runtime or no scope, from the dependent to the dependency; a path of any kind follows every
+relationship, from every component that it reaches, including one that does not ship. In the formats the excluded scopes
+are CycloneDX `scope: excluded` on a component that a `dependencies` entry reaches, and SPDX `BUILD_TOOL_OF`,
+`DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` and `TEST_TOOL_OF`. So a component that only build or
+development relationships reach does not ship, and neither does one that only a component that does not ship reaches (a
+runtime dependency of a build tool, or what a build tool contains); a component that any runtime path from a root
+reaches ships, and so does one that no root reaches at all (a cycle that nothing reaches), because there is no evidence
+that it does not ship. The model keeps the scope on the relationships, so a generated model and a loaded CycloneDX or
+SPDX document give the same decision. The rule engine computes the set once (`RuleText.NotShipped`) and the component
+rules skip it; the document-level rules, the license policy and the SBOM itself are not affected, and the rule codes are
+unchanged. One SBM7307 information reports the number of skipped components and up to five names, so the default cannot
+hide a finding silently. `SbomCheckOptions.IncludeExcluded`, `SbomGenerationOptions.ConformanceIncludeExcluded`,
+`check --include-excluded`, `generate --conformance-include-excluded` and the MSBuild property
+`SbomMarkConformanceIncludeExcluded` evaluate every listed component instead. The default is an interpretation: BSI
+TR-03183-2 describes the scope of delivery (5.1, 8.1.11) but 5.2.2 reads "each component included in an SBOM". This
+replaces the rule-specific exemption of build-only components in SBM7001 and SBM7008 (decision D48). A CycloneDX
+component with `scope: excluded` that no dependency entry reaches has no relationship, so it is evaluated; a model field
+for the scope would close that gap.
 
 #### Severities
 
@@ -206,6 +207,14 @@ Interpretations, flagged for the owner's review:
    other components) carry only the creator, name, version, dependencies, licenses and identifiers. A model has no
    reliable marker of a logical component, so none is told apart and every component is expected to carry the data of a
    deployable one.
+9. Assembled content is exempt from SBM7205, SBM7208 and SBM7209 (D59, D60): a component that has no file name, hash
+   or contained file and that a *contains* or *derived-from* edge reaches from a component with a file (or from such
+   content) has no file of its own, and BSI TR-03183-2 v2.1.0, 3.2.1, says that information which is unavailable
+   because of the way a component is assembled is omitted even if required (the hash or file name are its examples).
+   The evidence is structural and positive, as in D54, and holds for a loaded document as well, because the edges and
+   the missing hash survive a CycloneDX round trip. A component that states a `filename` or `hashes` in a decoration, or
+   that only a depends-on edge reaches, keeps every rule; the other rules (creator, licenses, completeness, identifiers)
+   always apply.
 
 #### License policy
 

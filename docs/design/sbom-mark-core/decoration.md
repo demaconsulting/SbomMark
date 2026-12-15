@@ -146,10 +146,10 @@ overrides:
     scope: runtime|development|build     # reclassifies the dependency edges that point at the component
 relationships:
   - from: subject|<id>|purl:<purl>
-    type: contains|depends-on
-    scope: runtime|development|build
+    type: contains|depends-on|derived-from   # derived-from: from was adapted or compiled from to [D60]
+    scope: runtime|development|build     # depends-on only
     to: <subject|id|purl:purl>
-    comment: <string>
+    comment: <string>                    # SPDX relationship comment; a CycloneDX component property [D59]
 ```
 
 The file is validated against the embedded JSON Schema. In the `relationships` entries, `from` and `to` take the same

@@ -119,6 +119,10 @@ internal static class CycloneDxReader
             context.ReadDependency(dependency);
         }
 
+        // Derived-from edges and relationship comments (decisions D59 and D60), before the scopes: an edge that reaches
+        // a component also decides whether the component is still unreached
+        context.Finish();
+
         // A component marked excluded that no relationship reaches still does not ship (decision D58)
         context.ApplyComponentScopes(subjectKey);
 
@@ -551,6 +555,17 @@ internal static class CycloneDxReader
         private readonly Dictionary<string, HashSet<string>> _containedByHints = [with(StringComparer.Ordinal)];
 
         /// <summary>
+        ///     The ancestors that each component names in its <c>sbommark:derivedFrom</c> properties (decision D59).
+        /// </summary>
+        private readonly Dictionary<string, HashSet<string>> _derivedFromHints = [with(StringComparer.Ordinal)];
+
+        /// <summary>
+        ///     The relationship comments that components name in their <c>sbommark:relationshipComments</c> properties
+        ///     (source key, kind, target reference, comment), applied by <see cref="Finish"/> (decision D59).
+        /// </summary>
+        private readonly List<(string From, RelationshipKind Kind, string To, string Comment)> _pendingComments = [];
+
+        /// <summary>
         ///     The dependency scope of each component, from its CycloneDX scope and scope property.
         /// </summary>
         private readonly Dictionary<string, DependencyScope> _scopes = [with(StringComparer.Ordinal)];
@@ -684,6 +699,14 @@ internal static class CycloneDxReader
                 {
                     _model.Relationships.Add(new Relationship(from, RelationshipKind.Contains, null, to));
                     _model.Relationships.Add(new Relationship(from, RelationshipKind.DependsOn, DependencyScope.Runtime, to));
+                    continue;
+                }
+
+                // A derived-from edge is added by Finish from the property; its dependency entry only makes the
+                // ancestor visible to CycloneDX tools (decision D59)
+                if (_derivedFromHints.TryGetValue(from, out var ancestors) &&
+                    ancestors.Any(a => TryResolve(a, out var ancestor) && ancestor == to))
+                {
                     continue;
                 }
 
@@ -868,6 +891,12 @@ internal static class CycloneDxReader
                     case PropertyNames.ContainedBy:
                         AddContainedByHint(component, value);
                         break;
+                    case PropertyNames.DerivedFrom:
+                        AddHint(_derivedFromHints, component.Key, value);
+                        break;
+                    case PropertyNames.RelationshipComments:
+                        ReadRelationshipComments(component, property, unmapped);
+                        break;
                     case PropertyNames.LicenseProvenance:
                         component.ConcludedProvenance = FormatText.ParseProvenance(value);
                         break;
@@ -888,15 +917,97 @@ internal static class CycloneDxReader
         /// </summary>
         /// <param name="component">The model component.</param>
         /// <param name="value">The hint value.</param>
-        private void AddContainedByHint(ModelComponent component, string value)
+        private void AddContainedByHint(ModelComponent component, string value) =>
+            AddHint(_containedByHints, component.Key, value);
+
+        /// <summary>
+        ///     Adds a value to the hint set of a component.
+        /// </summary>
+        /// <param name="hints">The hints by component key.</param>
+        /// <param name="key">The component key.</param>
+        /// <param name="value">The hint value.</param>
+        private static void AddHint(Dictionary<string, HashSet<string>> hints, string key, string value)
         {
-            if (!_containedByHints.TryGetValue(component.Key, out var hints))
+            if (!hints.TryGetValue(key, out var set))
             {
-                hints = [with(StringComparer.Ordinal)];
-                _containedByHints[component.Key] = hints;
+                set = [with(StringComparer.Ordinal)];
+                hints[key] = set;
             }
 
-            hints.Add(value);
+            set.Add(value);
+        }
+
+        /// <summary>
+        ///     Reads the <c>sbommark:relationshipComments</c> property of a component into pending comments, which
+        ///     <see cref="Finish"/> applies to the relationships once they exist (decision D59).
+        /// </summary>
+        /// <param name="component">The model component that the relationships start at.</param>
+        /// <param name="property">The property.</param>
+        /// <param name="unmapped">The properties that the model cannot hold, which receives a malformed value.</param>
+        private void ReadRelationshipComments(ModelComponent component, CdxProperty property, List<CdxProperty> unmapped)
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(property.Value ?? string.Empty);
+                var entries = document.RootElement.EnumerateArray()
+                    .Select(e => (
+                        Kind: e.GetProperty("kind").GetString(),
+                        To: e.GetProperty("to").GetString(),
+                        Comment: e.GetProperty("comment").GetString()))
+                    .ToList();
+                if (entries.Exists(e => FormatText.ParseRelationshipKind(e.Kind) == null || e.To == null || e.Comment == null))
+                {
+                    throw new JsonException();
+                }
+
+                _pendingComments.AddRange(entries.Select(e => (component.Key, FormatText.ParseRelationshipKind(e.Kind)!.Value, e.To!, e.Comment!)));
+            }
+            catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException)
+            {
+                // A value that is not the array that the writer writes stays in the property bag
+                _model.CountUnmapped("malformed relationship comments");
+                unmapped.Add(property);
+            }
+        }
+
+        /// <summary>
+        ///     Finishes the read once every component and dependency entry is known: adds the derived-from edges that
+        ///     the <c>sbommark:derivedFrom</c> properties name and applies the relationship comments (decision D59).
+        /// </summary>
+        public void Finish()
+        {
+            foreach (var (from, targets) in _derivedFromHints.OrderBy(h => h.Key, StringComparer.Ordinal))
+            {
+                foreach (var to in targets.OrderBy(t => t, StringComparer.Ordinal)
+                             .Select(t => TryResolve(t, out var resolved) ? resolved : null)
+                             .OfType<string>()
+                             .Where(t => _model.Components.ContainsKey(t) && t != from))
+                {
+                    _model.Relationships.Add(new Relationship(from, RelationshipKind.DerivedFrom, null, to));
+                }
+            }
+
+            foreach (var (fromRef, kind, toRef, comment) in _pendingComments)
+            {
+                var found = false;
+                for (var i = 0; i < _model.Relationships.Count; i++)
+                {
+                    var relationship = _model.Relationships[i];
+                    if (relationship.Kind == kind && relationship.From == fromRef &&
+                        TryResolve(toRef, out var to) && relationship.To == to)
+                    {
+                        _model.Relationships[i] = relationship with { Comment = ModelOrdering.Clean(comment) };
+                        found = true;
+                    }
+                }
+
+                if (!found)
+                {
+                    // The comment names an edge that the document does not have
+                    _model.CountUnmapped("relationship comments");
+                    _model.UnrestoredCategories.Add("relationship comments");
+                }
+            }
         }
 
         /// <summary>

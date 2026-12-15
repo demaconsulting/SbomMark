@@ -683,6 +683,91 @@ winning, and `--variable name=value` wins over every file. A file that is not va
 decoration uses and nothing defines is `SBM4004`. In the MSBuild extension `SbomMarkDecorationFile` and
 `SbomMarkVariableFile` take a list separated by semicolons. SbomMark never runs a compiler to find its version.
 
+## Embedded and Derived Data
+
+A library can compile data files into its assembly as embedded resources (a lexicon, a model, a table of weights), and
+such data often derives from third-party data sources with attribution licenses. The files have no file of their own in
+the package, so a decoration models them as components with the kind `data` that the package contains, and the
+upstream sources as components that they derive from. These are neutral names:
+
+```yaml
+# sbom-decoration.yaml
+schema: sbommark-decoration/1
+components:
+  - id: lexicon
+    name: Contoso.Lexicon.Data
+    version: "1.0.0"
+    kind: data
+    purl: pkg:generic/contoso.lexicon.data@1.0.0
+    manufacturer: { organization: Contoso, url: "https://www.contoso.example" }
+    license: MIT
+    concluded-license: MIT
+    dependencies-complete: true
+  - id: wordlist
+    name: Contoso.Wordlist
+    version: "2024"
+    kind: data
+    purl: pkg:generic/contoso.wordlist@2024
+    manufacturer: { organization: Contoso Research, url: "https://research.contoso.example" }
+    license: CC-BY-4.0
+    concluded-license: CC-BY-4.0
+    dependencies-complete: true
+relationships:
+  - { from: subject, type: contains, to: lexicon, comment: Compiled into the assembly as the embedded resource lexicon.bin }
+  - { from: lexicon, type: derived-from, to: wordlist, comment: Adapted and compiled into the binary lexicon format }
+```
+
+**The kind `data`** is the CycloneDX component type `data`. SPDX 2.3 has no data purpose (`FILE` is one file that can be
+distributed on its own and `ARCHIVE` a bundle of files, and an embedded resource is neither), so SPDX gets the purpose
+`OTHER` with the line `sbommark:kind=data` in the package comment. SbomMark reads that line back, so a document that
+goes through SPDX and back is still `data`. The loss of the purpose is inherent in the format and the kind is kept, so
+it is the information `SBM2019` and not a warning, and the pack passes under `TreatWarningsAsErrors`. The other kinds
+that SPDX cannot represent (`device-driver`, `platform` and so on) stay the warning `SBM2018`.
+
+**Relationships.** `type` is one of:
+
+- `contains`: `from` physically includes `to` (a resource, a bundled library). SPDX `CONTAINS`; CycloneDX `dependsOn`
+  and `sbommark:containedBy`.
+- `depends-on`: `from` needs `to`, with a `scope` of `runtime`, `development` or `build`. SPDX `DEPENDS_ON` and the
+  types of the scopes; CycloneDX `dependsOn`, and `scope: excluded` for build or development.
+- `derived-from`: `from` was adapted or compiled from `to`. SPDX `DESCENDANT_OF`, from the derived component to its
+  origin; CycloneDX `dependsOn` and `sbommark:derivedFrom`.
+
+`contains` says that the bytes are in the file, which is not true of data that was adapted into a different form, so
+use `derived-from` for the upstream source of derived data. SPDX 2.3 has no `DERIVED_FROM` (that is SPDX 3);
+`DESCENDANT_OF` is its lineage type for a derivative work, where `GENERATED_FROM` describes the output of a generator
+and `VARIANT_OF` leaves the order open. CycloneDX has `pedigree.ancestors`, whose members are components and not
+references, so an origin that is also a top-level component cannot be named there; SbomMark writes a dependency entry
+(so that CycloneDX tools see the origin) and the `sbommark:derivedFrom` property, which the reader turns back into the
+relationship. A derived-from source **ships**: it is on a runtime path like a contained component, so the conformance
+rules and the license policy evaluate its license, and the report lists it as redistributed, because the attribution of
+the source applies to the derived data.
+
+**Relationship comments.** `comment` is free text on every relationship type. SPDX writes it as the `comment` of the
+relationship. A CycloneDX dependency has no comment field, so the comments of the relationships that start at a
+component are kept in its property `sbommark:relationshipComments` (a JSON array of `kind`, `to` and `comment`), and
+the reader applies them to the relationships again. Nothing is dropped, so a comment no longer fails the pack
+with `SBM2002`, which is not returned any more.
+
+**BSI rules for content without a file.** BSI TR-03183-2 asks for the file name (`SBM7205`), the SHA-512 of the
+deployable component (`SBM7208`) and the executable, archive and structured properties (`SBM7209`) of a component, but
+clause 3.2.1 says that information that is not available because of the way a component is assembled has to be omitted
+even if it is a required field, and names the hash and the file name. An embedded resource has no file, and neither
+has the data that it was adapted from. SbomMark therefore does not examine **assembled content** with these three rules:
+a component that has no file name, no hash and no contained file of its own, and that a `contains` or `derived-from`
+relationship reaches from a component that has a file (the package, or a library with its payload) or from such
+content. The evidence is positive and structural, like the scope of delivery: a component that only a `depends-on`
+reaches, or whose container has no file, is evaluated in full, and the result is the same for a document that was saved
+and loaded again. The other rules still apply, because the data exists for such content: the creator (`SBM7203`, so give
+the component a `manufacturer` with an address, which is the entity that created the data), the completeness of its
+dependencies (`SBM7206`, `dependencies-complete: true` when it has none), the distribution and original licenses
+(`SBM7207`, `SBM7214`) and the identifiers (`SBM7215`, a `purl`).
+
+**The strict path.** A component that states a `filename` or `hashes` in the decoration claims a file of its own, so it
+is evaluated by every rule: give a `filename`, a SHA-512 (and a `download` address for `SBM7213`) when the data really
+is a file that is delivered. Without these, the exemption applies. An audit that wants every listed component examined,
+build-only ones included, uses `--include-excluded` (see *Scope of Delivery*), which does not change this exemption.
+
 ## Declared Linkage
 
 The decoration key `linkage` (`static`, `dynamic`, `embedded-source` or `none`) on a component or an override states how
@@ -756,7 +841,8 @@ The component rules of every profile (`ntia-2021`, `cisa-2025` and `bsi-tr-03183
 **ship**. Skipping requires positive evidence: a component is not shipped when the traversal from the subject reaches it
 through some path, but through no runtime path. The runtime traversal starts at the subject (and at every
 component that no relationship reaches, so a flat document without relationships skips nothing) and follows the runtime
-and unscoped dependencies and the contains relationships, from the dependent to the dependency. The other traversal
+and unscoped dependencies, the contains relationships and the derived-from relationships (see *Embedded and Derived
+Data*), from the dependent to the dependency. The other traversal
 starts at the same components and follows every relationship, build and development dependencies included, from every
 component that it reaches. A component does not ship when only the second traversal reaches it, which is the case when
 only build or development dependencies reach it (in CycloneDX a component with `scope: excluded` that a `dependencies`
@@ -1876,6 +1962,7 @@ overrides:
 
 Components are added with their files (matched case-sensitively; `*` stays within a folder, `**` crosses folders),
 overrides change the components they match by purl or by name glob (and optional exact version), and relationships
+(`contains`, `depends-on` or `derived-from`, with an optional `comment`; see *Embedded and Derived Data*)
 join the subject, the components of the file and, by `purl:`, the components of the document. The `files` of an
 override move the payload files that match to the first component that the override matches, from whatever contained
 them, so a component that arrived from another SBOM can own the files that it ships. A shipped binary that a `files`
@@ -2104,6 +2191,10 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
   format cannot carry, with a count. Examples are relationship types (SBM2001), source data that the model does not
   carry (SBM2006), hash algorithms that the format does not support (SBM2009) and files without a SHA-1 in SPDX
   (SBM2011). SBM2016 reports restored data whose element is gone, and SBM2017 a signature that a revision removed.
+  SBM2002 (relationship comments) is no longer returned: CycloneDX keeps the comments in a component property.
+- **SBM2019** (information, returned by `Save`): data components were written to SPDX as the purpose `OTHER`, because
+  SPDX 2.3 has no data purpose; the kind is kept in the package comment and read back, so nothing is lost and a build
+  that treats warnings as errors is not affected. See *Embedded and Derived Data*.
 - **SBM4001 to SBM4010** (decoration): errors thrown by `SbomDecoration.Load` and `Parse` (with the file, line and
   column), by `SbomDecoration.LoadVariables` (SBM4010, a variable file) and by `SbomDocument.Apply`, and the warnings
   SBM4007 (an override matched nothing) and SBM4008 (a file pattern matched nothing) that `Apply` returns. See
