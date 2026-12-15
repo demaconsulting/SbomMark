@@ -95,7 +95,7 @@ create them):
 - **SBM3003** (warning): Packages were not found in the local package folders.
 - **SBM3004** (warning): Licenses could not be resolved (SBM3045, information, for components that do not ship).
 - **SBM3005** (info): Licenses were mapped from known URLs.
-- **SBM3006** (warning): The supplier is missing or repeats the assembly name or package id.
+- **SBM3006** (warning): The supplier is missing or repeats the package id or the project name of the assets file.
 - **SBM3007** (error): The payload source is missing or is not a readable archive.
 - **SBM3008** (warning): The payload is empty.
 - **SBM3009** (error): The timestamp is invalid.
@@ -161,7 +161,8 @@ create them):
 - **SBM5001** (error): The pack produced no `.nupkg` package.
 - **SBM5002** (warning): Microsoft.Sbom.Targets is also active in the project.
 - **SBM5003** (warning): A legacy or project identity property conflicts with the package nuspec; the nuspec wins.
-- **SBM5004** (error): The dotnet host that runs the SbomMark tool was not found.
+- **SBM5004** (error): The dotnet host that runs the SbomMark tool was not found (the MSBuild task also raises it when
+  the host has no .NET 10 or later runtime, D62).
 - **SBM5005** (error): The SbomMark tool failed.
 - **SBM5006** (warning): Foreign `_manifest/` entries were kept.
 - **SBM5007** (error): The package is signed; embed the SBOMs before signing.
@@ -172,7 +173,8 @@ create them):
   folder was given.
 - **SBM5013** (error): The SBOM of an installer or of a project output has no subject version, or no payload folder.
 - **SBM5014** (error): The SBOMs of a project output would be written inside the folder that they describe.
-- **SBM6001** (error): The package has no embedded SBOM.
+- **SBM6001** (error): The package has no embedded SBOM (`verify`, `check`, `report` and `extract` report it; `report`
+  and the other package readers report a missing or broken package as SBM3007, D61).
 - **SBM6002** (error): The hash of a file does not match the SBOM.
 - **SBM6003** (error): The package contains files that the SBOM does not list.
 - **SBM6004** (error): The SBOM lists files that the package does not contain.

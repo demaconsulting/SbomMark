@@ -172,9 +172,9 @@ The [User Guide][link-guide] covers everything else:
 
 ## Self-Validation
 
-Run the built-in validation tests, and optionally save the results as TRX (`.trx`) or JUnit (`.xml`). Seven tests check
-`--version` and `--help` and the main package workflow (generate, determinism, report, verify and extract on a fixture
-package), so a passing run is evidence that the installed tool works for that workflow:
+Run the built-in validation tests, and optionally save the results as TRX (`.trx`) or JUnit (`.xml`). Seventeen tests
+check `--version` and `--help` and the package workflow, including the failure paths (generate, verify, extract, check
+and report on a fixture package), so a passing run is evidence that the installed tool works for that workflow:
 
 ```bash
 sbommark --validate

@@ -11,7 +11,7 @@ The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbe
 **0.1.0 is the first stable release.** The phases and PRs below are ordered as they were built; this section says what
 0.1.0 delivers and what stays planned, and the labels of the phases (alpha, pilot, beta) are history.
 
-**Delivered in 0.1.0** (Phases 3 to 8, and the pre-release hardening, decisions D1 to D60):
+**Delivered in 0.1.0** (Phases 3 to 8, and the pre-release hardening, decisions D1 to D62):
 
 - The core library: CycloneDX 1.6 and SPDX 2.3 writers, readers for CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, the
   same-format round trip and revision identity, decoration, the dependency report and the third-party notices, the
@@ -25,14 +25,20 @@ The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbe
 - The scope of delivery and the reviewed license conclusions with version ranges and the declared-license guard (D54,
   D55), CycloneDX license objects (D56), `SBM1107` (D57), component-level excluded scope (D58), embedded data and
   relationship comments (D59), and the derived-from relationship (D60).
+- The readiness hardening of the core library, the tool and the MSBuild extension: seventeen self-validation tests
+  with the failure paths, `--results` only with `--validate`, coded errors of `report`, snapshots of the option lists
+  (D61), parallel packs of one solution, the .NET 10 runtime check (`SBM5004`) and response-file escaping (D62).
 - The user guide, the migration guide, the built-in help, self-validation and the API reference of the core package.
 
 **Planned, not part of 0.1.0** (see *Later* and the notes of the PRs):
 
 - The `decorate`, `merge` and `diff` commands, and generation from a project file with the tool (`--project`).
 - CycloneDX 1.7 writing, an SPDX 3.0.1 writer, and signing of SBOMs.
-- The pilots of a real Visual C++ build and of a real WiX installer that uses `PackageReference`, the discovery of a
+- The pilots of a real Visual C++ build and of a real WiX installer that uses `PackageReference` (a known limitation of
+  0.1.0: the Visual C++ support is verified with stub projects only, decision D62), the discovery of a
   project and its assets file, and the reading of the dependency manifest inside a single-file bundle.
+- Two builds of one checkout at the same time (use one checkout per build; the projects of one solution do pack in
+  parallel).
 - Detectors for further ecosystems (vcpkg, conan, npm, pip, cargo) and a linker-map reader.
 
 The stable package itself waits for the FileScope release (see *Order and Gates*).
@@ -344,8 +350,8 @@ Planned for releases after 0.1.0 (see *The 0.1.0 Delivery Boundary*):
 - PRs 12 to 15 (with 14a to 14d) were sequential and started after the alpha; the owner included them in 0.1.0.
 - PR 10 ran in parallel with the pilots after PR 9.
 - PR 11 waited for the pilots and PR 10.
-- The contracts of the Design Decisions document (D1 to D60) are accepted for 0.1.0 (2026-12-14); a change to one of
-  them after the release is a new decision.
+- The contracts of the Design Decisions document (D1 to D62) are accepted for 0.1.0 (2026-12-14 and 2026-12-15); a
+  change to one of them after the release is a new decision.
 - **FileScope (owner request, 2026-12-09)**: the core library depends on `DemaConsulting.FileScope` for its `net10.0`
   and `net11.0` builds (decision D12), pinned to a prerelease. A stable SbomMark core package needs FileScope 0.1.0
   stable, because a stable package cannot depend on a prerelease one (NuGet warning NU5104). The beta can ship with the

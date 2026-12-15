@@ -66,8 +66,8 @@ compliance evidence is generated automatically on every CI run.
 - **Build machine**: the **.NET 10 SDK** or later (.NET 11 works too), on Windows, Linux or macOS. It installs the
   tool, and its runtime runs `sbommark` and the bundled tool of the MSBuild extension.
 - **MSBuild extension**: MSBuild 17.8 or later (the task targets `netstandard2.0`, so Visual Studio MSBuild and
-  `dotnet msbuild` both load it), and the .NET 10 runtime for the bundled tool (`SBM5004` when the `dotnet` host is
-  not found).
+  `dotnet msbuild` both load it), and the .NET 10 runtime for the bundled tool (`SBM5004` when the `dotnet` host
+  has no .NET 10 or later runtime).
 - **Core library**: a process on .NET 10 or .NET 11, because the library targets `net10.0` and `net11.0`.
 - **The software that you describe**: anything. SBOMs describe packages, folders and installers of any target, such as
   .NET Framework, native programs and firmware; only the build machine needs .NET 10.
@@ -322,9 +322,19 @@ Example validation report:
 ✓ SbomMarkTool_ReportDependencies - Passed
 ✓ SbomMarkTool_VerifyPackage - Passed
 ✓ SbomMarkTool_ExtractSidecars - Passed
+✓ SbomMarkTool_GenerateSingleFormats - Passed
+✓ SbomMarkTool_VerifyDetectsModifiedFile - Passed
+✓ SbomMarkTool_VerifyDetectsRemovedFile - Passed
+✓ SbomMarkTool_ExtractRoundTrip - Passed
+✓ SbomMarkTool_NoEmbeddedSbom - Passed
+✓ SbomMarkTool_CheckFailsOnFinding - Passed
+✓ SbomMarkTool_CheckPassesCleanDocument - Passed
+✓ SbomMarkTool_CheckRejectsBadInput - Passed
+✓ SbomMarkTool_CheckAndReportBothFormats - Passed
+✓ SbomMarkTool_UsageErrors - Passed
 
-Total Tests: 7
-Passed: 7
+Total Tests: 17
+Passed: 17
 Failed: 0
 ```
 
@@ -344,12 +354,34 @@ small fixture package in a temporary folder, so they need no network access and 
   package is changed.
 - **`SbomMarkTool_ExtractSidecars`** - `extract` writes the sidecar SBOMs, and the CycloneDX file carries the SHA-512
   of the package.
+- **`SbomMarkTool_GenerateSingleFormats`** - `generate --format cyclonedx` and `--format spdx` each write only the
+  requested format.
+- **`SbomMarkTool_VerifyDetectsModifiedFile`** and **`SbomMarkTool_VerifyDetectsRemovedFile`** - `verify` fails with an
+  error code and exit code 1 after a file of the embedded package was replaced, and after one was removed.
+- **`SbomMarkTool_ExtractRoundTrip`** - the package verifies against each extracted SBOM file, and the extracted file
+  can be reported on.
+- **`SbomMarkTool_NoEmbeddedSbom`** - `verify`, `check`, `report` and `extract` on a package without an embedded SBOM
+  each fail with `SBM6001` and exit code 1, and `extract` writes no file.
+- **`SbomMarkTool_CheckFailsOnFinding`** - `check` against a license policy that denies the license of the package
+  exits with 1 and reports `SBM7301`.
+- **`SbomMarkTool_CheckPassesCleanDocument`** - `check` against a policy that allows the license exits with 0 and has
+  no findings.
+- **`SbomMarkTool_CheckRejectsBadInput`** - `check` with a missing SBOM file, an unknown profile and a missing policy
+  file exits with 1 and reports `SBM1001`, `SBM7306` and `SBM7305`.
+- **`SbomMarkTool_CheckAndReportBothFormats`** - `check` and `report` work on the CycloneDX and the SPDX SBOM alike.
+- **`SbomMarkTool_UsageErrors`** - an unknown command, an unknown option, a command without its input, a missing
+  option value, an unknown format and `--results` without `--validate` are refused as argument errors, and a refused
+  command line leaves no file behind.
 
-The coverage boundary is these seven tests: the happy paths of `generate`, `report`, `verify` and `extract` and the
-detection of a changed package. They do not exercise `check`, folder and installer generation, malformed inputs,
-every option or the exit-code thresholds, so a passing run shows that the installed tool works for the main package
-workflow and is not a substitute for the tests of the repository. This list changes with the validation suite; the
-report of your installed version is the authority.
+The failure tests check the exit code and the code of the error that the run logged, so a command that fails for
+another reason does not pass.
+
+The coverage boundary is these seventeen tests: the main paths and the failure paths of `generate`, `verify`,
+`extract`, `check` and `report` for a package, in both formats. They do not exercise folder and installer generation,
+the Windows Installer fallback, response files or the help-card catalog; the test suite of the repository covers those
+(decision D61), so cite it where you need them. A passing run shows that the installed tool works for the package
+workflow and fails where it should. This list changes with the validation suite; the report of your installed version
+is the authority.
 
 ## Silent Mode
 
@@ -2460,11 +2492,13 @@ source format when the data matters, or to accept the loss.
   decoration override (`license` or `concluded-license`), or review the package and add an `SbomMarkConclude` item.
 - **SBM3005** (info): licenses were mapped from known license URLs, as concluded licenses. Remedy: none; correct it with
   a decoration if the mapping is wrong.
-- **SBM3006** (warning): the supplier is missing, or repeats the assembly name, the package id or the project name,
-  which is a name and not an organization. Remedy: set the supplier (`--supplier`, `SbomMarkSupplier`).
+- **SBM3006** (warning): the supplier is missing, or repeats the package id or the project name of the assets file,
+  which is a name and not an organization (the SDK defaults the authors to the assembly name, which is usually one of
+  the two). Remedy: set the supplier (`--supplier`, `SbomMarkSupplier`) to the organization that ships the package.
 - **SBM3007** (error): the package or folder is missing, the package is not a readable zip archive or has no nuspec
-  with an id and a version, or a folder lacks its subject name and version. Remedy: check the path and that the file is
-  a complete `.nupkg`; give a folder `--subject-name` and `--subject-version`.
+  with an id and a version, or a folder lacks its subject name and version. The commands that read a package (`verify`,
+  `check`, `extract` and `report`) report a missing or broken package with this code. Remedy: check the path and that
+  the file is a complete `.nupkg`; give a folder `--subject-name` and `--subject-version`.
 - **SBM3008** (warning): the payload is empty. Remedy: check that you named the right package or folder and that it was
   built; it is expected when a decoration supplies all the content.
 - **SBM3009** (error): the timestamp is invalid. Remedy: use an ISO 8601 date and time in UTC, or whole epoch seconds.
@@ -2593,8 +2627,10 @@ source format when the data matters, or to accept the loss.
   to SbomMark*).
 - **SBM5003** (warning): a name or version that you expect (`--expected-name`, `--expected-version`, or a legacy
   property) differs from the nuspec. The nuspec wins. Remedy: fix the property, or the package that was packed.
-- **SBM5004** (error): the `dotnet` host that runs the SbomMark tool was not found. Remedy: install the .NET 10
-  runtime on the build machine.
+- **SBM5004** (error): the `dotnet` host that runs the SbomMark tool was not found, or it has no .NET 10 or later
+  runtime (`Microsoft.NETCore.App`); the message names the runtimes that it found. The task checks before it starts the
+  tool. A host that cannot list its runtimes is not rejected, and a failure of the tool is then `SBM5005`. Remedy:
+  install the .NET 10 runtime on the build machine, or run the build with a host that has it.
 - **SBM5005** (error): the SbomMark tool failed. Remedy: read the diagnostics before it in the build log.
 - **SBM5006** (warning): foreign `_manifest/` entries of the package were kept, such as the SPDX 2.2 manifest of
   `Microsoft.Sbom.Targets`. Remedy: none, or remove the other generator.
@@ -2615,8 +2651,9 @@ source format when the data matters, or to accept the loss.
 
 All are errors; `verify` exits with 1 on any of them.
 
-- **SBM6001** (error): the package has no embedded SBOM. Remedy: embed one (`generate --embed`, or pack with the
-  extension), or verify against a file with `--sbom`.
+- **SBM6001** (error): the package has no embedded SBOM. `verify`, `check`, `report` and `extract` all report it, with
+  exit code 1, and `extract` writes no file. Remedy: embed one (`generate --embed`, or pack with the extension), or
+  verify against a file with `--sbom`.
 - **SBM6002** (error): the hash of a file does not match the SBOM, so the package changed after the SBOM was made.
   Remedy: rebuild the package, or investigate the change.
 - **SBM6003** (error): the package contains files that the SBOM does not list. Remedy: regenerate the SBOMs.

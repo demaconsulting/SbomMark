@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D60. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D62. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -22,7 +22,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D60, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D62, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -189,6 +189,15 @@ The summary lists every decision, D1 to D60, in order, each with the status that
 - **D60** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14): A derived-from relationship (SPDX
   `DESCENDANT_OF`, CycloneDX `dependsOn` plus the property `sbommark:derivedFrom`) for data adapted from an upstream
   source; the source ships, so its attribution applies.
+- **D61** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14; accepted for 0.1.0): The 0.1.0 readiness review of
+  the core library and the tool: seventeen self-validation tests that cover the failure paths, `--results` only with
+  `--validate`, `report` reading a package like the other commands (SBM6001, SBM3007), validated format lists,
+  snapshots of the option lists, and the truthful text of SBM3006.
+- **D62** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14; accepted for 0.1.0): Builds of one checkout: a
+  private publish folder per pack, no lock between build processes (parallel packs of one solution are supported, two
+  builds of one checkout are not), settings that a response file cannot carry go on the command line, a missing .NET 10
+  runtime is SBM5004, real Visual Studio and C++ builds are a known limitation, and the development dependency is not
+  private unless the reference says so.
 
 ## Decisions
 
@@ -2510,6 +2519,7 @@ The summary lists every decision, D1 to D60, in order, each with the status that
 
 - **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. Fixes the findings of the 0.1.0 readiness
   reviews of the core library and the tool, except the prerelease FileScope dependency, which stays an owner decision.
+  **Accepted for 0.1.0** (2026-12-15): the owner directed and approved this decision, and 0.1.0 adopts it.
 - **Context**: The reviews found that `--validate` ran seven happy paths, which is thin evidence for qualifying the
   installed tool in a regulated environment, that a few inputs were accepted or ignored without a word (an undefined
   `SbomFormat`, `--results` without `--validate`, option lists that the caller still owned), and that two messages did
@@ -2561,7 +2571,8 @@ The summary lists every decision, D1 to D60, in order, each with the status that
 ### D62. Builds of one checkout: isolate the publish step, no cross-process lock; settings that a response file cannot carry go on the command line
 
 - **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. The 0.1.0 readiness review of the MSBuild
-  extension (B-01, S-01 to S-06). Renumber if needed: another branch of the same review may have taken the number.
+  extension (B-01, S-01 to S-06). **Accepted for 0.1.0** (2026-12-15): the owner directed and approved this decision,
+  and 0.1.0 adopts it.
 - **Context**: Two findings concern the pack. (a) Two `dotnet pack` runs against one checkout shared the folder
   `obj/tool-publish/`, which `PackSbomMarkTool` emptied and filled with a publish of the tool that also rebuilt the
   tool; a run could remove the folder under the other one (observed: "Could not find a part of the path", and a pack

@@ -69,7 +69,7 @@ later pull request does. The generation and the embedding exist (`SbomMarkEmbedN
 on a copy of the MSBuild package, that the generated notices cover its SBOM.
 
 The design decisions that fix the contracts of SbomMark (file paths, formats, property names, identity and defaults)
-are recorded in the *Design Decisions* chapter at the end of this document. Every decision D1 to D60 is Approved or
+are recorded in the *Design Decisions* chapter at the end of this document. Every decision D1 to D62 is Approved or
 Accepted: the decisions that were Proposed or Revised during development are Accepted for 0.1.0 (2026-12-14).
 
 The following topics are out of scope:
