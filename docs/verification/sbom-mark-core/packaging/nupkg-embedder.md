@@ -55,6 +55,10 @@ package bytes are those of the first embedding. This scenario is tested by
 document throws `ArgumentNullException`, and a missing package is SBM3007. This scenario is tested by
 `NupkgEmbedder_Embed_BadInput_Rejected`.
 
+**NupkgEmbedder_Embed_UndefinedFormat_RejectedPackageUntouched**: A format value that is not defined, alone or mixed
+with a defined one, throws `ArgumentOutOfRangeException` and the package bytes are unchanged; a duplicate of a defined
+format is accepted. This scenario is tested by `NupkgEmbedder_Embed_UndefinedFormat_RejectedPackageUntouched`.
+
 **NupkgEmbedder_Embed_NotAZipArchive_ErrorSbm3007**: A text file named `.nupkg` is SBM3007 and is left as it was, with
 no temporary file. This scenario is tested by `NupkgEmbedder_Embed_NotAZipArchive_ErrorSbm3007`.
 

@@ -41,9 +41,20 @@ public sealed class SbomAssetsBinding
     public string Path { get; init; } = string.Empty;
 
     /// <summary>
-    ///     Gets the target frameworks of the file that the package is built for, for example <c>net10.0</c>.
+    ///     The snapshot of <see cref="TargetFrameworks"/>.
     /// </summary>
-    public IReadOnlyList<string> TargetFrameworks { get; init; } = [];
+    private IReadOnlyList<string> _targetFrameworks = [];
+
+    /// <summary>
+    ///     Gets the target frameworks of the file that the package is built for, for example <c>net10.0</c>. The values
+    ///     are copied when the property is set, so a later change of the caller's list has no effect.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> TargetFrameworks
+    {
+        get => _targetFrameworks;
+        init => _targetFrameworks = SbomGenerationOptions.Snapshot(value, nameof(TargetFrameworks));
+    }
 
     /// <summary>
     ///     Gets the runtime identifier of the targets, or null when the targets have none.

@@ -166,9 +166,16 @@ file holds the `generate` command line one argument per line with a comment, a b
 with a blank; both SBOM files are written there. This scenario is tested by
 `SbomMarkTool_Generate_ResponseFile_ReadsArguments`.
 
-**SbomMarkTool_Validate_AllTestsPass**: `--validate` exits with code 0, reports `Failed: 0` and shows all seven
-qualification tests (version, help, generation, determinism, report, verification and extraction) as passed. This
-scenario is tested by `SbomMarkTool_Validate_AllTestsPass`.
+**SbomMarkTool_Validate_AllTestsPass**: `--validate` exits with code 0, reports `Failed: 0` and `Total Tests: 17`, and
+shows all seventeen qualification tests as passed: version, help, generation, determinism, report, verification and
+extraction, and the ten negative and edge tests (each format alone, a modified and a removed file, the extraction round
+trip, a package without an SBOM, a failing and a passing check, bad input to the check, both formats, and usage errors).
+This scenario is tested by `SbomMarkTool_Validate_AllTestsPass`.
+
+**SbomMarkTool_ResultsWithoutValidate_Refused_ReturnsOneAndWritesNothing**: The built tool is run with
+`--results <file>` and no `--validate`; the exit code is 1, the output says that the option can only be used with
+`--validate`, and no file is written. This scenario is tested by
+`SbomMarkTool_ResultsWithoutValidate_Refused_ReturnsOneAndWritesNothing`.
 
 **SbomMarkTool_Check_BsiFailing_ExitsOne**: A deficient CycloneDX file and a conformant one are written to a scratch
 folder and checked against the BSI profile with the built tool; the deficient one exits with 1 and prints SBM7201 with

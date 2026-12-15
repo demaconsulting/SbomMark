@@ -286,10 +286,10 @@ public class ReportCommandTests
     }
 
     /// <summary>
-    ///     Test that a package without an embedded SBOM is a data error.
+    ///     Test that a package without an embedded SBOM is reported as SBM6001 with exit code 1 and writes no document.
     /// </summary>
     [Fact]
-    public void ReportCommand_Run_NupkgWithoutSbom_ThrowsInvalidDataException()
+    public void ReportCommand_Run_NupkgWithoutSbom_ReportsSbm6001AndExitsOne()
     {
         // Arrange: a package with only a readme
         using var folder = new TestFolder();
@@ -299,10 +299,38 @@ public class ReportCommandTests
             GenerationFixture.AddEntry(archive, "readme.txt", [1]);
         }
 
-        // Act and assert: the report fails with a message that names the manifest folder
-        var exception = Assert.Throws<InvalidDataException>(
-            () => CommandRunner.Run(ReportCommand.Run, folder, out _, "report", package));
-        Assert.Contains("_manifest/", exception.Message);
+        var output = folder.Combine("report.md");
+
+        // Act: report on the package
+        var exitCode = CommandRunner.Run(ReportCommand.Run, folder, out var log, "report", package, "--output", output);
+
+        // Assert: the error carries the code that check, verify and extract use, and no document is written
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error SBM6001:", log);
+        Assert.Contains("Plain.1.0.0.nupkg", log);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a package that does not exist or is not a zip archive is reported as SBM3007 with exit code 1.
+    /// </summary>
+    [Fact]
+    public void ReportCommand_Run_MissingOrBrokenPackage_ReportsSbm3007AndExitsOne()
+    {
+        // Arrange: a missing package and a file that only has the extension of a package
+        using var folder = new TestFolder();
+        var broken = folder.Combine("Broken.1.0.0.nupkg");
+        File.WriteAllText(broken, "this is not a zip archive");
+
+        // Act: report on each
+        var missingExit = CommandRunner.Run(ReportCommand.Run, folder, out var missingLog, "report", folder.Combine("Missing.1.0.0.nupkg"));
+        var brokenExit = CommandRunner.Run(ReportCommand.Run, folder, out var brokenLog, "report", broken);
+
+        // Assert: both are coded errors, not a plain exception
+        Assert.Equal(1, missingExit);
+        Assert.Contains("error SBM3007:", missingLog);
+        Assert.Equal(1, brokenExit);
+        Assert.Contains("error SBM3007:", brokenLog);
     }
 
     /// <summary>

@@ -331,6 +331,29 @@ public class NupkgEmbedderTests
     }
 
     /// <summary>
+    ///     Proves that a format value that is not defined is rejected before the package is touched, whether it stands
+    ///     alone or is mixed with a defined one, while duplicate defined formats are accepted.
+    /// </summary>
+    [Fact]
+    public void NupkgEmbedder_Embed_UndefinedFormat_RejectedPackageUntouched()
+    {
+        // Arrange
+        using var fixture = new EmbedFixture();
+        var before = File.ReadAllBytes(fixture.Package);
+
+        // Act and assert: an undefined value alone would otherwise embed nothing and still replace the package
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions { Formats = [(SbomFormat)99] }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions { Formats = [SbomFormat.Spdx, (SbomFormat)(-1)] }));
+        Assert.Equal(before, File.ReadAllBytes(fixture.Package));
+
+        // Duplicates of a defined format are harmless
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions { Formats = [SbomFormat.Spdx, SbomFormat.Spdx] });
+        Assert.NotNull(NupkgSbom.ReadEmbedded(fixture.Package));
+    }
+
+    /// <summary>
     ///     Proves that a file that is not a zip archive is reported as SBM3007 and left untouched.
     /// </summary>
     [Fact]

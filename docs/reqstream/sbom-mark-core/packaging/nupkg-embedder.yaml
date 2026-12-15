@@ -51,12 +51,14 @@ sections:
               - id: SbomMarkCore-NupkgEmbedder-InvalidInput
                 title: >-
                   The NupkgEmbedder class shall reject a file that is not a zip archive with SBM3007, and an empty list
-                  of formats and a missing package, without changing the package.
+                  of formats, a format that is not a defined value and a missing package, without changing the package.
                 justification: |
-                  A package that cannot be read must never be reported as embedded into.
+                  A package that cannot be read must never be reported as embedded into, and an undefined format must
+                  not replace the package with one that holds no SBOM.
                 tests:
                   - NupkgEmbedder_Embed_NotAZipArchive_ErrorSbm3007
                   - NupkgEmbedder_Embed_BadInput_Rejected
+                  - NupkgEmbedder_Embed_UndefinedFormat_RejectedPackageUntouched
 
               - id: SbomMarkCore-NupkgEmbedder-EntryTimes
                 title: >-

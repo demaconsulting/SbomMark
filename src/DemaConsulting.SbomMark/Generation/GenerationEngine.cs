@@ -462,7 +462,7 @@ internal sealed class GenerationEngine
         var supplierName = Clean(_options.Supplier) ?? nuspec.Authors;
         var url = Clean(_options.ManufacturerUrl) ?? nuspec.ProjectUrl ?? nuspec.RepositoryUrl;
 
-        // A supplier that only repeats the assembly name or the package id is not a real supplier
+        // A supplier that only repeats the package id or the project name of the assets file is not a real supplier
         if (supplierName == null ||
             string.Equals(supplierName, nuspec.Id, StringComparison.OrdinalIgnoreCase) ||
             (assets?.ProjectName != null && string.Equals(supplierName, assets.ProjectName, StringComparison.OrdinalIgnoreCase)))

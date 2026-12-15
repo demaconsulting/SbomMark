@@ -967,6 +967,48 @@ public class IntegrationTests
         Assert.Contains("SbomMarkTool_ExtractSidecars - Passed", output);
         Assert.Contains("SbomMarkTool_VersionDisplay - Passed", output);
         Assert.Contains("SbomMarkTool_HelpDisplay - Passed", output);
+
+        // Assert: so did the negative and edge tests, which prove that the tool fails where it must
+        foreach (var name in new[]
+                 {
+                     "GenerateSingleFormats", "VerifyDetectsModifiedFile", "VerifyDetectsRemovedFile", "ExtractRoundTrip",
+                     "NoEmbeddedSbom", "CheckFailsOnFinding", "CheckPassesCleanDocument", "CheckRejectsBadInput",
+                     "CheckAndReportBothFormats", "UsageErrors"
+                 })
+        {
+            Assert.Contains($"SbomMarkTool_{name} - Passed", output);
+        }
+
+        Assert.Contains("Total Tests: 17", output);
+    }
+
+    /// <summary>
+    ///     Test that a results file without --validate is refused with exit code 1, in the built tool, and is not
+    ///     silently ignored.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_ResultsWithoutValidate_Refused_ReturnsOneAndWritesNothing()
+    {
+        // Arrange: a results path that must stay unused
+        var resultsFile = Path.Join(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.trx");
+
+        try
+        {
+            // Act: name a results file without asking for self-validation
+            var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--results", resultsFile);
+
+            // Assert: a one-line error, exit code 1 and no file
+            Assert.Equal(1, exitCode);
+            Assert.Contains("--results (--result) can only be used with --validate", output);
+            Assert.False(File.Exists(resultsFile));
+        }
+        finally
+        {
+            if (File.Exists(resultsFile))
+            {
+                File.Delete(resultsFile);
+            }
+        }
     }
 
     /// <summary>

@@ -59,7 +59,7 @@ any global option, and has options of its own.
 | `--silent` | Hide console output. Errors still set exit code 1. |
 | `--log <file>` | Also write the output to a file. A missing folder is created. |
 | `--validate` | Run the self-tests; see [[self-validation]]. |
-| `--results <file>` | Write the self-test results as `.trx` or `.xml`. `--result` also works. |
+| `--results <file>` | Write the self-test results as `.trx` or `.xml`. `--result` also works. Only with `--validate`. |
 | `--depth <n>` | First heading level of Markdown output, 1 to 6; default 1. |
 | `--msbuild-diagnostics` | Print diagnostics as `SbomMark : <severity> <code>: <message>`. |
 | `@<file>` | Read arguments from a response file. |
@@ -80,8 +80,9 @@ path is relative to the folder of the file that names it, up to 8 levels.
 An argument that starts with `@@` is the literal argument without its
 first `@`. A missing file is an error ([[#missing-response-file]]).
 
-**Errors.** An unknown argument, or an option without its value, prints
-`Error: ...` and exits 1 ([[#unknown-option]]). These errors are found
+**Errors.** An unknown argument, an option without its value, or `--results`
+without `--validate` prints `Error: ...` and exits 1 ([[#unknown-option]]).
+These errors are found
 before `--silent` and `--log` take effect, so they are always printed and
 never logged. Errors found later, such as a results file that cannot be
 written, follow `--silent` and `--log`, and also exit 1.

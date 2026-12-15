@@ -21,7 +21,9 @@ instead of corrupting it.
 
 **SbomEmbedOptions**: `public sealed class` whose members are `init`-only — `Formats` (the formats to embed, both by
 default), `Notices` (an `SbomNoticesOptions`, or null for no notices entry) and `CancellationToken` (a member of the
-options so that the method has no optional parameter). The types are tracked in `PublicAPI.Unshipped.txt` [D15].
+options so that the method has no optional parameter). `Formats` is copied when it is set, must not be empty and
+must hold defined `SbomFormat` values only (`ArgumentOutOfRangeException` otherwise, before the package is touched,
+D61). The types are tracked in `PublicAPI.Unshipped.txt` [D15].
 
 #### Key Methods
 
@@ -49,7 +51,8 @@ file per requested format, into a folder that it creates. Forwards to `NupkgExtr
 #### Error Handling
 
 - A null argument throws `ArgumentNullException`, and an empty path (or an empty folder name or format list where they
-  apply) throws `ArgumentException`, before the package is touched.
+  apply) throws `ArgumentException`, and a format that is not a defined `SbomFormat` throws
+  `ArgumentOutOfRangeException`, before the package is touched.
 - `SbomException` with SBM3007 when the package is missing or is not a zip archive, SBM5007 when it is signed (embedding
   only), SBM5009 when another process holds it, SBM6001 when it embeds no SBOM of a requested format (extraction),
   SBM1002 to SBM1004 when an embedded SBOM is invalid, or SBM9001 on an internal error.

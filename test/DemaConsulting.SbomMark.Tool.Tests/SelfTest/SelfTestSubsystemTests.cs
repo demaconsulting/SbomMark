@@ -49,7 +49,7 @@ public class SelfTestSubsystemTests
 
     /// <summary>
     ///     Test that the self-test subsystem runs every qualification test (version, help, generation, determinism,
-    ///     report, verification and extraction) and that all of them pass.
+    ///     report, verification, extraction, and the negative and edge tests) and that all of them pass.
     /// </summary>
     [Fact]
     public void SelfTestSubsystem_ValidationWorkflow_RunsEveryQualificationTest()
@@ -66,18 +66,24 @@ public class SelfTestSubsystemTests
                 exitCode = context.ExitCode;
             }
 
-            // Assert: all seven tests are listed as passed
+            // Assert: all seventeen tests are listed as passed
             var log = File.ReadAllText(logFile);
             Assert.Equal(0, exitCode);
             foreach (var name in new[]
                      {
                          "SbomMarkTool_VersionDisplay", "SbomMarkTool_HelpDisplay", "SbomMarkTool_GenerateBothFormats",
                          "SbomMarkTool_GenerateDeterminism", "SbomMarkTool_ReportDependencies", "SbomMarkTool_VerifyPackage",
-                         "SbomMarkTool_ExtractSidecars"
+                         "SbomMarkTool_ExtractSidecars", "SbomMarkTool_GenerateSingleFormats",
+                         "SbomMarkTool_VerifyDetectsModifiedFile", "SbomMarkTool_VerifyDetectsRemovedFile",
+                         "SbomMarkTool_ExtractRoundTrip", "SbomMarkTool_NoEmbeddedSbom", "SbomMarkTool_CheckFailsOnFinding",
+                         "SbomMarkTool_CheckPassesCleanDocument", "SbomMarkTool_CheckRejectsBadInput",
+                         "SbomMarkTool_CheckAndReportBothFormats", "SbomMarkTool_UsageErrors"
                      })
             {
                 Assert.Contains($"{name} - Passed", log);
             }
+
+            Assert.Contains("Total Tests: 17", log);
         }
         finally
         {

@@ -107,6 +107,10 @@ inferred) and a manufacturer with its project URL. This scenario is tested by
 **GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006**: A subject whose supplier equals its package id gets the
 warning SBM3006. This scenario is tested by `GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006`.
 
+**GenerationSubsystem_SupplierEqualsAssetsProjectName_WarnsSbm3006**: A subject whose supplier equals the project name
+of the assets file, which differs from its package id, gets the warning SBM3006 and the message names the project name.
+This scenario is tested by `GenerationSubsystem_SupplierEqualsAssetsProjectName_WarnsSbm3006`.
+
 **GenerationSubsystem_PeFile_Executable**: A payload file that starts with `MZ` is classified as executable. This
 scenario is tested by `GenerationSubsystem_PeFile_Executable`.
 

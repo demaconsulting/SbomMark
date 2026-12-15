@@ -55,13 +55,14 @@ YAML and has no network code; a tool that does adds the parser exceptions it use
 - *Preconditions*: `context` is not null.
 - *Postconditions*: Exactly one handler has been called.
 
-Inspects flags in priority order: (1) if `context.Version` is true, calls
-`context.WriteLine(Version)` and returns; (2) calls `PrintBanner`, unless a command was given without `--help`
-or `--validate` (a command may write a document to standard output); (3) if `context.Help` is
-true, calls `PrintHelp` and returns; (4) if `context.Validate` is true, calls
-`Validation.Run(context)`; (5) if `context.Command` is set, calls the `Run` method of the command that it names
-(`GenerateCommand`, `ReportCommand`, `CheckCommand`, `VerifyCommand` or `ExtractCommand`); (6) otherwise calls
-`RunToolLogic(context)`.
+Refuses a results file without self-validation first: if `context.ResultsFile` is set and `context.Validate` is not, it
+throws an `ArgumentException` ("--results (--result) can only be used with --validate"), which `Main` reports as
+`Error:` with exit code 1 (D61); nothing else runs. Then inspects flags in priority order: (1) if `context.Version` is
+true, calls `context.WriteLine(Version)` and returns; (2) calls `PrintBanner`, unless a command was given without
+`--help` or `--validate` (a command may write a document to standard output); (3) if `context.Help` is true, calls
+`PrintHelp` and returns; (4) if `context.Validate` is true, calls `Validation.Run(context)`; (5) if `context.Command` is
+set, calls the `Run` method of the command that it names (`GenerateCommand`, `ReportCommand`, `CheckCommand`,
+`VerifyCommand` or `ExtractCommand`); (6) otherwise calls `RunToolLogic(context)`.
 
 **PrintBanner**: Writes the tool name, version, and copyright line to `context`.
 

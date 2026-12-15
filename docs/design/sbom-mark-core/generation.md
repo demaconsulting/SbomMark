@@ -90,18 +90,18 @@ complete catalog.
   SBOM or its role is not valid, or the file could not be read) and SBM3048 (a reviewed license conclusion is not
   valid; thrown before the engine runs).
 - *Warnings*: SBM3003 (package not in the local package folders), SBM3004 (license unresolved, for a component that
-  ships), SBM3006 (supplier missing or equal to the assembly name or package id), SBM3008 (payload empty), SBM3010
-  (subject license not declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file text
-  not found), SBM3016 (a shipped binary cannot be attributed to a component), SBM3017 (a component has no resolvable
-  version), SBM3019 (a `*.deps.json` file of a folder cannot be read), SBM3020 (links in a folder were not followed),
-  SBM3021 (a package folder that only the assets file names is not trusted and was skipped), SBM3022 (installer evidence
-  that is not the installed bytes), SBM3028 (a named detector cannot apply and was ignored), SBM3029 (an SBOM of a
-  dependency is not valid or too large), SBM3030 (an SBOM of a dependency does not describe it), SBM3032 (the format
-  reader warned while reading it), SBM3036 (a `packages.config` file or the folder of its packages could not be used
-  completely), SBM3037 (the folder of a package holds another version than the file lists), SBM3046 (a reviewed license
-  conclusion names a version or version range that the graph does not resolve and was not applied), SBM3047 (a reviewed
-  conclusion names a package that is not in the graph) and SBM3049 (a reviewed conclusion whose declared license the
-  package no longer declares was not applied).
+  ships), SBM3006 (supplier missing or equal to the package id or the assets project name), SBM3008 (payload empty),
+  SBM3010 (subject license not declared), SBM3014 (assets graph does not match the packed nuspec), SBM3015 (license file
+  text not found), SBM3016 (a shipped binary cannot be attributed to a component), SBM3017 (a component has no
+  resolvable version), SBM3019 (a `*.deps.json` file of a folder cannot be read), SBM3020 (links in a folder were not
+  followed), SBM3021 (a package folder that only the assets file names is not trusted and was skipped), SBM3022
+  (installer evidence that is not the installed bytes), SBM3028 (a named detector cannot apply and was ignored), SBM3029
+  (an SBOM of a dependency is not valid or too large), SBM3030 (an SBOM of a dependency does not describe it), SBM3032
+  (the format reader warned while reading it), SBM3036 (a `packages.config` file or the folder of its packages could not
+  be used completely), SBM3037 (the folder of a package holds another version than the file lists), SBM3046 (a reviewed
+  license conclusion names a version or version range that the graph does not resolve and was not applied), SBM3047 (a
+  reviewed conclusion names a package that is not in the graph) and SBM3049 (a reviewed conclusion whose declared
+  license the package no longer declares was not applied).
 - *Information*: SBM3005 (license mapped from a known URL), SBM3045 (license unresolved, for a build-only or
   development component), SBM3013 (build-only packages left out because
   `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left

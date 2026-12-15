@@ -97,11 +97,15 @@ sections:
 
               - id: SbomMarkTool-ReportCommand-NoSbom
                 title: >-
-                  The ReportCommand class shall reject a package without an SBOM with an error.
+                  The ReportCommand class shall report a package without an embedded SBOM as the error SBM6001, and a
+                  package that is missing or is not a zip archive as the error SBM3007, write no document and exit
+                  with code 1.
                 justification: |
-                  A bad input must produce a clear error instead of an empty document.
+                  A bad input must produce a clear, coded error, as for check, verify and extract, instead of an
+                  empty document or an error without a code.
                 tests:
-                  - ReportCommand_Run_NupkgWithoutSbom_ThrowsInvalidDataException
+                  - ReportCommand_Run_NupkgWithoutSbom_ReportsSbm6001AndExitsOne
+                  - ReportCommand_Run_MissingOrBrokenPackage_ReportsSbm3007AndExitsOne
 
               - id: SbomMarkTool-ReportCommand-UnreadableSbom
                 title: >-

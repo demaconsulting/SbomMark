@@ -18,7 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using System.IO.Compression;
 using System.Text;
 using DemaConsulting.SbomMark.Tool.Cli;
 using DemaConsulting.SbomMark.Tool.Utilities;
@@ -42,23 +41,18 @@ internal static class ReportCommand
     internal const string Name = "report";
 
     /// <summary>
-    ///     The folder of a package that holds the embedded SBOMs.
-    /// </summary>
-    private const string ManifestFolder = "_manifest/";
-
-    /// <summary>
     ///     Runs the command.
     /// </summary>
     /// <param name="context">The context that holds the options and receives the output.</param>
     /// <remarks>
     ///     The input is an SBOM file, or a <c>.nupkg</c> package whose embedded SBOM is used. The heading depth is
     ///     the global <c>--depth</c> option. With <c>--notices</c> the notices are written and the report options
-    ///     are ignored. An error diagnostic sets the exit code of the context to 1 and writes no document.
+    ///     are ignored. An error diagnostic (a missing or unreadable input, SBM3007, or a package that embeds no SBOM,
+    ///     SBM6001) sets the exit code of the context to 1 and writes no document.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when the input is missing or an option has an invalid value.</exception>
-    /// <exception cref="IOException">Thrown when the package or the output file cannot be read or written.</exception>
-    /// <exception cref="InvalidDataException">Thrown when the package is not a zip archive or holds no SBOM.</exception>
+    /// <exception cref="IOException">Thrown when the output file cannot be written.</exception>
     public static void Run(Context context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -87,6 +81,13 @@ internal static class ReportCommand
         try
         {
             var document = Load(input);
+            if (document == null)
+            {
+                // SBM6001: the same finding and exit code as for check, verify and extract
+                context.WriteCodedError("SBM6001", $"The package has no embedded SBOM ({Path.GetFileName(input)})");
+                return;
+            }
+
             foreach (var diagnostic in document.LoadDiagnostics)
             {
                 context.WriteDiagnostic(diagnostic, useErrorStream: true);
@@ -124,36 +125,14 @@ internal static class ReportCommand
     ///     Loads the SBOM of an input: the file itself, or the SBOM embedded in a package.
     /// </summary>
     /// <param name="input">The path of an SBOM file or a <c>.nupkg</c> package.</param>
-    /// <returns>The document.</returns>
-    /// <exception cref="SbomException">Thrown when the SBOM cannot be loaded.</exception>
-    /// <exception cref="IOException">Thrown when the package does not exist or cannot be read.</exception>
-    /// <exception cref="InvalidDataException">Thrown when the package is not a zip archive or holds no SBOM.</exception>
-    private static SbomDocument Load(string input)
-    {
-        if (!input.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
-        {
-            return SbomDocument.Load(input);
-        }
-
-        if (!File.Exists(input))
-        {
-            throw new FileNotFoundException($"Package '{input}' was not found");
-        }
-
-        // Prefer the CycloneDX SBOM, then SPDX, then any other JSON file of the manifest folder
-        using var archive = ZipFile.OpenRead(input);
-        var candidates = archive.Entries
-            .Where(e => e.FullName.StartsWith(ManifestFolder, StringComparison.OrdinalIgnoreCase) &&
-                        e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(e => e.FullName, StringComparer.Ordinal)
-            .ToList();
-        var entry = candidates.FirstOrDefault(e => e.FullName.EndsWith(".cdx.json", StringComparison.OrdinalIgnoreCase)) ??
-                    candidates.FirstOrDefault(e => e.FullName.EndsWith(".spdx.json", StringComparison.OrdinalIgnoreCase)) ??
-                    candidates.FirstOrDefault() ??
-                    throw new InvalidDataException($"Package '{input}' holds no SBOM in its {ManifestFolder} folder");
-        using var stream = entry.Open();
-        return SbomDocument.Load(stream);
-    }
+    /// <returns>The document, or null when the package embeds no SBOM.</returns>
+    /// <exception cref="SbomException">
+    ///     Thrown when the SBOM cannot be loaded, or the package is missing or is not a zip archive (SBM3007).
+    /// </exception>
+    private static SbomDocument? Load(string input) =>
+        input.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase)
+            ? NupkgSbom.ReadEmbedded(input)
+            : SbomDocument.Load(input);
 
     /// <summary>
     ///     Parses the value of <c>--group</c>.

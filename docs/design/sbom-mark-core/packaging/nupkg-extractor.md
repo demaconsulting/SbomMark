@@ -24,7 +24,8 @@ the hash.
 - *Returns*: the diagnostics of the writers.
 - *Preconditions*: The package exists and is a zip archive; the folder name and the format list are not empty.
 - *Postconditions*: The folder holds one file per requested format; the package is unchanged.
-- *Errors*: `ArgumentException` for an empty folder name or format list; `SbomException` with SBM3007 (package missing
+- *Errors*: `ArgumentException` for an empty folder name or format list; `ArgumentOutOfRangeException` for a format that
+  is not a defined `SbomFormat` (so it is not reported as a missing SBOM); `SbomException` with SBM3007 (package missing
   or not a zip archive), SBM6001 (no embedded SBOM of a requested format) or SBM1002 to SBM1004 (invalid SBOM).
 
 The steps are:

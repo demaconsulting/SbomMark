@@ -36,6 +36,11 @@ subject `Fixture.Lib` and saves as CycloneDX with no diagnostics. A call with th
 `ArgumentException`, and a call with null options throws `ArgumentNullException`. This scenario is tested by
 `ApiSubsystem_Generate_FromFixtureFiles_Succeeds`.
 
+**ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed**: Options and a binding are created from lists that are
+emptied afterwards; they keep their values, the lists that they expose are read-only, and a null list throws
+`ArgumentNullException`. The embed options behave the same. This scenario is tested by
+`ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed`.
+
 **GenerationSubsystem_Folder_BothFormatsRoundTrip**: A publish folder is described and both formats round trip. This
 scenario is tested by `GenerationSubsystem_Folder_BothFormatsRoundTrip`.
 

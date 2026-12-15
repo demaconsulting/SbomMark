@@ -145,7 +145,8 @@ sections:
 
               - id: SbomMarkTool-Context-Diagnostics
                 title: >-
-                  The Context class shall write a diagnostic of an SBOM operation as a line with its severity and code,
+                  The Context class shall write a diagnostic of an SBOM operation, and an error with a code that the
+                  tool found itself, as a line with its severity and code,
                   prefixed with the origin SbomMark in the MSBuild canonical format when requested, count an error
                   diagnostic as an error, and write a warning to standard error on request.
                 justification: |
@@ -154,6 +155,7 @@ sections:
                 tests:
                   - Context_WriteDiagnostic_Error_WritesErrorLineAndSetsExitCode
                   - Context_WriteDiagnostic_Warning_KeepsExitCodeZeroAndHonorsErrorStream
+                  - Context_WriteCodedError_PlainAndMsbuild_WritesErrorLineAndSetsExitCode
 
               - id: SbomMarkTool-Context-CommandOptions
                 title: >-

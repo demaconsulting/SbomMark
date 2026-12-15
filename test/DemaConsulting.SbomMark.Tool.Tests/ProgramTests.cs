@@ -60,7 +60,7 @@ public class ProgramTests
     }
 
     /// <summary>
-    ///     Test that Run with help flag displays usage information.
+    ///     Test that Run with help flag displays usage information, including the `--result` alias of `--results`.
     /// </summary>
     [Fact]
     public void Program_Run_WithHelpFlag_DisplaysUsageInformation()
@@ -82,6 +82,7 @@ public class ProgramTests
             Assert.Contains("Options:", output);
             Assert.Contains("--version", output);
             Assert.Contains("--help", output);
+            Assert.Contains("--results, --result <file>", output);
             Assert.Contains($"{HelpCommand.ToolName} help [topic]", output);
             Assert.EndsWith(HelpCommand.Default.Footer, output.TrimEnd());
             Assert.Equal(0, context.ExitCode);
@@ -89,6 +90,47 @@ public class ProgramTests
         finally
         {
             Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a results file without --validate is a usage error, with exit code 1, no results file and no
+    ///     other action, for every spelling of the option and with the other actions.
+    /// </summary>
+    /// <param name="option">The spelling of the option.</param>
+    /// <param name="other">An argument that selects another action, or an empty string for none.</param>
+    [Theory]
+    [InlineData("--results", "")]
+    [InlineData("--result", "")]
+    [InlineData("--results", "--version")]
+    [InlineData("--results", "--help")]
+    public void Program_Main_ResultsWithoutValidate_ReportsUsageErrorAndWritesNothing(string option, string other)
+    {
+        // Arrange: a results path and a captured console
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        var resultsFile = Path.Join(Path.GetTempPath(), $"results_without_validate_{Guid.NewGuid()}.trx");
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+            var args = other.Length == 0 ? new[] { option, resultsFile } : [option, resultsFile, other];
+
+            // Act
+            var result = Program.Main(args);
+
+            // Assert: a one-line error, exit code 1, no file, and no action ran
+            Assert.Equal(1, result);
+            Assert.Equal("Error: --results (--result) can only be used with --validate", errWriter.ToString().Trim());
+            Assert.False(File.Exists(resultsFile));
+            Assert.DoesNotContain("SbomMark version", outWriter.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
         }
     }
 

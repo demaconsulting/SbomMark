@@ -199,4 +199,22 @@ public class NupkgExtractorTests
         Assert.Throws<ArgumentNullException>(() => NupkgSbom.Extract(fixture.Package, output, null!));
         Assert.False(Directory.Exists(output));
     }
+
+    /// <summary>
+    ///     Proves that a format value that is not defined is rejected as out of range, not reported as a missing SBOM,
+    ///     and that nothing is written.
+    /// </summary>
+    [Fact]
+    public void NupkgExtractor_Extract_UndefinedFormat_RejectedWritesNothing()
+    {
+        // Arrange: a package that embeds both formats, so that only the undefined value can be at fault
+        using var fixture = new EmbedFixture();
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions());
+        var output = Path.Join(fixture.Folder, "undefined");
+
+        // Act and assert: the undefined value alone, and mixed with a defined one
+        Assert.Throws<ArgumentOutOfRangeException>(() => NupkgSbom.Extract(fixture.Package, output, [(SbomFormat)99]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NupkgSbom.Extract(fixture.Package, output, [SbomFormat.Spdx, (SbomFormat)(-1)]));
+        Assert.False(Directory.Exists(output));
+    }
 }

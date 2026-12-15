@@ -74,6 +74,15 @@ internal static class NupkgExtractor
             throw new ArgumentException("At least one format is required.", nameof(formats));
         }
 
+        // Reject an undefined value, which would otherwise be reported as a missing SBOM
+        if (formats.Any(f => !Enum.IsDefined(f)))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(formats),
+                formats.First(f => !Enum.IsDefined(f)),
+                "The format is not a defined SbomFormat value.");
+        }
+
         var fullPath = NupkgVerifier.RequireFile(packagePath);
         var sboms = NupkgVerifier.ReadAll(fullPath);
 

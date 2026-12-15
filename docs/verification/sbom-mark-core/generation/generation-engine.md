@@ -61,10 +61,13 @@ frameworks recorded per package. This scenario is tested by `GenerationSubsystem
 unknown completeness and SBM3014. This scenario is tested by
 `GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned`.
 
-**GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl** and
-**GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006**: The supplier and manufacturer rules and SBM3006. These
-scenarios are tested by `GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl` and
-`GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006`.
+**GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl**,
+**GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006** and
+**GenerationSubsystem_SupplierEqualsAssetsProjectName_WarnsSbm3006**: The supplier and manufacturer rules and SBM3006
+(a supplier equal to the package id or to the project name of the assets file). These
+scenarios are tested by `GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl`,
+`GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006` and
+`GenerationSubsystem_SupplierEqualsAssetsProjectName_WarnsSbm3006`.
 
 **GenerationSubsystem_SubjectNeverItsOwnDependency**, **GenerationSubsystem_UnresolvedVersion_WarnsSbm3017** and
 **GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent**: The subject is never its own dependency, an

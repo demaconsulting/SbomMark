@@ -489,6 +489,34 @@ sections:
           The version and help output are the first thing that a qualification checks.
         tests:
           - SbomMarkTool_Validate_AllTestsPass
+
+      - id: SbomMarkTool-System-SelfValidationNegative
+        title: >-
+          The self-validation shall cover the failure paths of the commands: a modified or incomplete package, a
+          failing and a passing check, invalid input, a package without an embedded SBOM, both formats, and the
+          refusal of invalid command lines.
+        tags: [system]
+        justification: |
+          A qualification of happy paths proves only that the tool can succeed. A gate that never fails is no gate, so
+          the evidence shows each failure path with its exit code, and each test has a stable name that requirements
+          and qualification documents cite.
+        children:
+          - SbomMarkTool-SelfTest-NegativeEvidence
+        tests:
+          - SbomMarkTool_Validate_AllTestsPass
+
+      - id: SbomMarkTool-System-ResultsRequiresValidate
+        title: >-
+          The tool shall refuse a `--results` or `--result` option without `--validate` as an error with exit code 1.
+        tags: [system]
+        justification: |
+          Only self-validation writes a results file, so an option that nothing would honor must not be silently
+          ignored: a pipeline that expects evidence must see the failure.
+        children:
+          - SbomMarkTool-Program-ResultsRequiresValidate
+        tests:
+          - SbomMarkTool_ResultsWithoutValidate_Refused_ReturnsOneAndWritesNothing
+
       - id: SbomMarkTool-System-MsbuildDiagnosticFormat
         title: >-
           The tool shall print diagnostics in the MSBuild canonical format, with their SBM codes, when the

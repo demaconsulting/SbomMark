@@ -106,3 +106,83 @@ sections:
                   needing input files from the user.
                 tests:
                   - Validation_Run_WithSilentContext_PassesVerifyAndExtractTests
+
+              - id: SbomMarkTool-Validation-SingleFormats
+                title: >-
+                  The Validation class shall run a test that generates each output format alone from the package that
+                  it builds, and checks that only the requested format is written.
+                justification: |
+                  Build systems ask for one format, and a tool that writes the other one as well, or none, must not
+                  qualify.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
+
+              - id: SbomMarkTool-Validation-VerifyTampering
+                title: >-
+                  The Validation class shall run tests that change an embedded package after the embedding, by replacing
+                  a file and by removing a file, and check that verification fails with an error code and exit code 1.
+                justification: |
+                  Verification is only evidence when it is seen to fail: a verifier that cannot detect a modified or
+                  missing file would pass every package.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
+
+              - id: SbomMarkTool-Validation-ExtractRoundTrip
+                title: >-
+                  The Validation class shall run a test that extracts the SBOMs of an embedded package and checks that
+                  the package verifies against each extracted file and that the extracted file can be reported on.
+                justification: |
+                  The release process publishes the extracted files, so they must describe the package that they were
+                  taken from.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
+
+              - id: SbomMarkTool-Validation-NoEmbeddedSbom
+                title: >-
+                  The Validation class shall run a test that runs the verify, check, report and extract commands on a
+                  package without an embedded SBOM, and checks that each fails with SBM6001 and exit code 1 and that
+                  the extraction writes no file.
+                justification: |
+                  A package without an SBOM must never look like a package that was checked, so every command that
+                  needs one must fail the same way.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
+
+              - id: SbomMarkTool-Validation-CheckGate
+                title: >-
+                  The Validation class shall run tests that check an SBOM against a license policy that denies its
+                  license (exit code 1 with SBM7301), against one that allows it (exit code 0, no findings), and with a
+                  missing SBOM file, an unknown profile and a missing policy file (exit code 1 with their codes).
+                justification: |
+                  The check is a build gate, so qualification must show that it both fails and passes when it should,
+                  and that bad input never passes.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
+
+              - id: SbomMarkTool-Validation-BothFormats
+                title: >-
+                  The Validation class shall run a test that checks and reports the SBOMs of both formats.
+                justification: |
+                  Consumers use either format, so the commands must work for the CycloneDX and the SPDX document alike.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
+
+              - id: SbomMarkTool-Validation-UsageErrors
+                title: >-
+                  The Validation class shall run a test that an unknown command, an unknown option, a command without
+                  its input, a missing option value, an unknown format and a results file without self-validation are
+                  refused as argument errors, and that a refused command line leaves no file behind.
+                justification: |
+                  A wrong command line must fail before any work is done, and must not produce output that looks like
+                  evidence.
+                tests:
+                  - Validation_Run_WithSilentContext_PassesNegativeAndEdgeTests
+
+              - id: SbomMarkTool-Validation-StableNames
+                title: >-
+                  The Validation class shall record every test in the results file under a stable name, so that a
+                  requirements file can cite it as evidence.
+                justification: |
+                  Requirements traceability cites tests by name, so a renamed or missing test must be visible.
+                tests:
+                  - Validation_Run_WithTrxResultsFile_ListsNegativeAndEdgeTestsByName
