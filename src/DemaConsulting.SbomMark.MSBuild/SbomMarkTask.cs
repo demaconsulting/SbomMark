@@ -375,14 +375,14 @@ public sealed class SbomMarkTask : ToolTask
         var arguments = new List<string>();
         if (!string.IsNullOrWhiteSpace(Msi))
         {
-            arguments.AddRange(["generate", "--msi", Msi!]);
+            arguments.AddRange(["generate", "--msi", Escape(Msi!)]);
             AddOption(arguments, "--fallback-folder", FallbackFolder);
             AddInstallerSubject(arguments);
             arguments.Add("--msbuild-diagnostics");
         }
         else if (!string.IsNullOrWhiteSpace(PayloadFolder))
         {
-            arguments.AddRange(["generate", "--folder", PayloadFolder!]);
+            arguments.AddRange(["generate", "--folder", Escape(PayloadFolder!)]);
             if (InstallerPayload)
             {
                 arguments.Add("--msi-payload");
@@ -393,7 +393,7 @@ public sealed class SbomMarkTask : ToolTask
         }
         else
         {
-            arguments.AddRange(["generate", "--nupkg", Package ?? string.Empty, "--embed", "--msbuild-diagnostics"]);
+            arguments.AddRange(["generate", "--nupkg", Escape(Package ?? string.Empty), "--embed", "--msbuild-diagnostics"]);
         }
 
         // The restore graph of a package, and of the project that a folder or an installer was built from (decision D45)
@@ -434,9 +434,15 @@ public sealed class SbomMarkTask : ToolTask
     {
         try
         {
-            return string.IsNullOrWhiteSpace(SettingsFile) || !File.Exists(SettingsFile)
-                ? []
-                : SbomMarkWriteSettings.ReadLiteralArguments(File.ReadAllText(SettingsFile, System.Text.Encoding.UTF8));
+            if (string.IsNullOrWhiteSpace(SettingsFile) || !File.Exists(SettingsFile))
+            {
+                return [];
+            }
+
+            // The pairs are an option and its value; the value is escaped like every other argument, because the tool
+            // expands an argument that starts with @ on the command line too
+            return [.. SbomMarkWriteSettings.ReadLiteralArguments(File.ReadAllText(SettingsFile, System.Text.Encoding.UTF8))
+                .Select((argument, index) => index % 2 == 1 ? Escape(argument) : argument)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -444,6 +450,14 @@ public sealed class SbomMarkTask : ToolTask
             return [];
         }
     }
+
+    /// <summary>
+    ///     Escapes an argument that the tool would read as a response file (see
+    ///     <see cref="SbomMarkWriteSettings.EscapeResponseValue"/>).
+    /// </summary>
+    /// <param name="argument">The argument.</param>
+    /// <returns>The argument as the tool must receive it.</returns>
+    private static string Escape(string argument) => SbomMarkWriteSettings.EscapeResponseValue(argument);
 
     /// <inheritdoc />
     protected override string GenerateFullPathToTool() => ResolveHost() ?? ToolName;
@@ -628,7 +642,7 @@ public sealed class SbomMarkTask : ToolTask
         }
 
         arguments.Add("--assets");
-        arguments.Add(spec);
+        arguments.Add(Escape(spec));
     }
 
     /// <summary>
@@ -694,7 +708,7 @@ public sealed class SbomMarkTask : ToolTask
             // The tool reads an argument that starts with @ as a response file; @@ is the literal
             var text = value!.Trim();
             arguments.Add(option);
-            arguments.Add(text.StartsWith('@') ? "@" + text : text);
+            arguments.Add(Escape(text));
         }
     }
 

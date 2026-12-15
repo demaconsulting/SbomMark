@@ -166,6 +166,7 @@ sections:
               - SbomMarkWriteSettings_ReadLiteralArguments_OtherLines_Ignored
               - SbomMarkTask_BuildToolArguments_LiteralSettings_FollowResponseFile
               - SbomMarkTask_BuildToolArguments_ValueStartsWithAt_Escaped
+              - SbomMarkTask_BuildToolArguments_EveryValueStartsWithAt_Escaped
 
           - id: SbomMarkMsbuild-SbomMarkTask-ConformanceIncludeExcluded
             title: >-

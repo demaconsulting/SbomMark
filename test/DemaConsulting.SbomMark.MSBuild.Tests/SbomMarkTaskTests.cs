@@ -122,14 +122,53 @@ public class SbomMarkTaskTests
 
             // Assert: the response file, then the two pairs; the quoted command line keeps each one argument
             Assert.Equal(
-                ["generate", "--nupkg", "Lib.nupkg", "--embed", "--msbuild-diagnostics", "@" + settings, "--supplier", "#1 Software", "--author", "@Author\nTwo"],
+                ["generate", "--nupkg", "Lib.nupkg", "--embed", "--msbuild-diagnostics", "@" + settings, "--supplier", "#1 Software", "--author", "@@Author\nTwo"],
                 arguments);
-            Assert.Contains("\"@Author\nTwo\"", task.CreateCommandLine(), StringComparison.Ordinal);
+            Assert.Contains("\"@@Author\nTwo\"", task.CreateCommandLine(), StringComparison.Ordinal);
         }
         finally
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///     Proves that every value that the task takes from the build and hands to the tool is escaped when it starts with
+    ///     <c>@</c>: the package, the installer, the payload folder, the subject, the assets file and the packages
+    ///     folder (the items name full paths, which never start with <c>@</c>), so that a file or folder name that starts with <c>@</c> is not read as a response file.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_BuildToolArguments_EveryValueStartsWithAt_Escaped()
+    {
+        // Arrange: a package, then an installer, then a payload folder, each with a name that starts with @
+        var package = new SbomMarkTask
+        {
+            Package = "@pkg/Lib.nupkg",
+            SettingsFile = "s.rsp",
+            AssetsFile = "@obj/project.assets.json",
+            PackagesDirectory = "@packages"
+        };
+        var msi = new SbomMarkTask { Msi = "@Setup.msi", SettingsFile = "s.rsp", FallbackFolder = "@fallback", SubjectName = "@Name", SubjectVersion = "@1.0" };
+        var folder = new SbomMarkTask { PayloadFolder = "@payload", SettingsFile = "s.rsp" };
+
+        // Act
+        var packageArguments = package.BuildToolArguments();
+        var msiArguments = msi.BuildToolArguments();
+        var folderArguments = folder.BuildToolArguments();
+
+        // Assert: only the response file that the task names itself keeps its single @
+        Assert.Equal(
+            [
+                "generate", "--nupkg", "@@pkg/Lib.nupkg", "--embed", "--msbuild-diagnostics",
+                "--assets", "@@obj/project.assets.json",
+                "--packages-dir", "@@packages",
+                "@s.rsp"
+            ],
+            packageArguments);
+        Assert.Equal(
+            ["generate", "--msi", "@@Setup.msi", "--fallback-folder", "@@fallback", "--subject-name", "@@Name", "--subject-version", "@@1.0", "--msbuild-diagnostics", "@s.rsp"],
+            msiArguments);
+        Assert.Equal(["generate", "--folder", "@@payload", "--msbuild-diagnostics", "@s.rsp"], folderArguments);
     }
 
     /// <summary>

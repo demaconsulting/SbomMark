@@ -82,8 +82,9 @@ seconds); a host that lists no `Microsoft.NETCore.App` runtime of version 10 or 
 versions that it has, and the tool is not started (decision D62). A host that cannot answer (it does not start, fails or
 is too slow) is not rejected: the tool is started, and its failure is SBM5005. Otherwise it runs
 `dotnet {ToolDllPath} generate --nupkg {Package} --embed --msbuild-diagnostics --assets ... --output ... --report-file ... --notices-file ... @{SettingsFile} [literal settings]`,
-with each argument quoted when it has blanks, quotes, semicolons or line breaks, and a value of the task that starts
-with `@` written as `@@`. The literal settings are the `#!literal` lines of the settings file (see
+with each argument quoted when it has blanks, quotes, semicolons or line breaks, and every value that the task hands to
+the tool (the package, installer, payload folder, subject, assets, folders and the literal settings) written with a
+second `@` when it starts with one. The literal settings are the `#!literal` lines of the settings file (see
 `SbomMarkWriteSettings`). The `--assets` value of the project is
 `{AssetsFile};tfm={TargetFrameworks joined by commas}[;rid={RuntimeIdentifier}]`, and each extra assets item adds one
 with its own metadata.

@@ -90,6 +90,13 @@ command line quotes the value with the line break. This scenario is tested by
 **SbomMarkTask_BuildToolArguments_ValueStartsWithAt_Escaped**: A sidecar folder that starts with `@` is passed as `@@`.
 This scenario is tested by `SbomMarkTask_BuildToolArguments_ValueStartsWithAt_Escaped`.
 
+**SbomMarkTask_BuildToolArguments_EveryValueStartsWithAt_Escaped**: The package, the installer, the payload folder, the
+fallback folder, the subject name and version, the assets file, the packages folder and, in the literal settings, a
+value that starts with `@` and holds a line break are passed with a second `@`; only the response file that the task
+names itself keeps its single `@`. This scenario is tested by
+`SbomMarkTask_BuildToolArguments_EveryValueStartsWithAt_Escaped` and
+`SbomMarkTask_BuildToolArguments_LiteralSettings_FollowResponseFile`.
+
 **SbomMarkTask_Execute_FailureWithDeleteOnFailure_DeletesPackageUnlessSigned**: Packages given to a task whose tool runs
 under a real host and fails: the one run with `DeletePackageOnFailure` is deleted together with its `.snupkg`, the one
 run without it stays, and a package with the `.signature.p7s` entry stays although the flag is set; the log has the

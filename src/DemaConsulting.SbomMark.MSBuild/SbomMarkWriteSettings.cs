@@ -401,7 +401,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         {
             builder.Append(setting.Option).Append('\n');
         }
-        else if (setting.Value.StartsWith('#') || setting.Value.IndexOfAny(['\r', '\n']) >= 0)
+        else if (setting.Value.StartsWith("#", StringComparison.Ordinal) || setting.Value.IndexOfAny(['\r', '\n']) >= 0)
         {
             builder.Append(LiteralPrefix).Append(Uri.EscapeDataString(setting.Option)).Append(' ')
                 .Append(Uri.EscapeDataString(setting.Value)).Append('\n');
@@ -409,9 +409,19 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         else
         {
             builder.Append(setting.Option).Append('\n');
-            builder.Append(setting.Value.StartsWith('@') ? "@" + setting.Value : setting.Value).Append('\n');
+            builder.Append(EscapeResponseValue(setting.Value)).Append('\n');
         }
     }
+
+    /// <summary>
+    ///     Escapes a value for the response file format of the tool, which reads an argument that starts with <c>@</c> as
+    ///     the name of another response file and takes <c>@@</c> for a literal <c>@</c>. The rule holds for a line of a
+    ///     response file and for an argument of the command line alike.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The value, with a second <c>@</c> in front when it starts with one.</returns>
+    internal static string EscapeResponseValue(string value) =>
+        value.StartsWith("@", StringComparison.Ordinal) ? "@" + value : value;
 
     /// <summary>
     ///     One setting of the tool: an option, with its value unless it is a flag.
