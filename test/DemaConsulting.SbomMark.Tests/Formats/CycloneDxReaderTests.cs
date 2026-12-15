@@ -160,6 +160,46 @@ public class CycloneDxReaderTests
     }
 
     /// <summary>
+    ///     Proves that a dependency entry that hints explain is not read as a further dependency when the same pair has both
+    ///     a contains and a derived-from relationship: the round trip gives exactly the two relationships with their
+    ///     comments (decision D60), and the single-hint cases keep their established reading (derived-from alone gives
+    ///     exactly the edge, contains alone gives the edge and the runtime dependency of decision D14).
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_HintedPair_ExplainedEntryAddsNoDependsOn()
+    {
+        // Arrange: three pairs from one container: contains and derived-from, derived-from only, contains only
+        var source = CorpusModels.Minimal("1.0.0");
+        var container = CorpusModels.AddPackage(source, "Contoso.Container", "1.0.0", "Contoso");
+        var both = CorpusModels.AddPackage(source, "Contoso.Both", "1.0.0", "Contoso");
+        var derivedOnly = CorpusModels.AddPackage(source, "Contoso.DerivedOnly", "1.0.0", "Contoso");
+        var containsOnly = CorpusModels.AddPackage(source, "Contoso.ContainsOnly", "1.0.0", "Contoso");
+        source.Relationships.Add(new Relationship(source.Subject!.Key, RelationshipKind.Contains, null, container.Key));
+        source.Relationships.Add(new Relationship(container.Key, RelationshipKind.Contains, null, both.Key, "Included"));
+        source.Relationships.Add(new Relationship(container.Key, RelationshipKind.DerivedFrom, null, both.Key, "Adapted"));
+        source.Relationships.Add(new Relationship(container.Key, RelationshipKind.DerivedFrom, null, derivedOnly.Key, "Origin"));
+        source.Relationships.Add(new Relationship(container.Key, RelationshipKind.Contains, null, containsOnly.Key));
+
+        // Act: write and read back
+        var (model, _) = ReadCycloneDx(WriteCycloneDx(source).Root.GetRawText());
+        List<Relationship> From(string to) => model.Relationships.Where(r => r.From == container.Key && r.To == to).ToList();
+
+        // Assert: both hints explain the entry, so no dependency is added; the single hints read as before
+        Assert.Equal(
+            [
+                new Relationship(container.Key, RelationshipKind.Contains, null, both.Key, "Included"),
+                new Relationship(container.Key, RelationshipKind.DerivedFrom, null, both.Key, "Adapted"),
+            ],
+            From(both.Key).OrderBy(r => r.Kind));
+        Assert.Equal(
+            [new Relationship(container.Key, RelationshipKind.DerivedFrom, null, derivedOnly.Key, "Origin")],
+            From(derivedOnly.Key));
+        Assert.Equal(
+            [RelationshipKind.Contains, RelationshipKind.DependsOn],
+            From(containsOnly.Key).Select(r => r.Kind).Order());
+    }
+
+    /// <summary>
     ///     Proves that a named license with a text becomes a license reference with an extracted license, and that a
     ///     lowercase listed id is canonicalized.
     /// </summary>

@@ -363,9 +363,8 @@ public class FormatsSubsystemTests
             "Contoso.Lexicon.Data|DerivedFrom|Contoso.Wordlist|Adapted",
             "Demo.Minimal|Contains|Contoso.Lexicon.Data|Embedded resource",
         ];
-        foreach (var bytes in new[] { firstCycloneDx.Bytes, spdx.Bytes, secondCycloneDx.Bytes })
+        foreach (var loaded in new[] { firstCycloneDx.Bytes, spdx.Bytes, secondCycloneDx.Bytes }.Select(bytes => Load(bytes).Model))
         {
-            var loaded = Load(bytes).Model;
             var facts = loaded.Relationships
                 .Where(r => r.Kind != RelationshipKind.DependsOn)
                 .Select(r => string.Join('|', loaded.Components[r.From].Name, r.Kind, loaded.Components[r.To].Name, r.Comment))

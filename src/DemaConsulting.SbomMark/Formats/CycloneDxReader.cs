@@ -693,19 +693,27 @@ internal static class CycloneDxReader
                     continue;
                 }
 
-                // A bundled component: the container is an assembly and the target names it (decision D14)
+                // The hints that explain the entry: derived-from is added by Finish from the property, and its dependency
+                // entry only makes the ancestor visible to CycloneDX tools (decision D60)
+                var derived = _derivedFromHints.TryGetValue(from, out var ancestors) &&
+                              ancestors.Any(a => TryResolve(a, out var ancestor) && ancestor == to);
+
+                // A bundled component: the container is an assembly and the target names it (decision D14). The
+                // runtime depends-on of that rule stands for an entry that nothing else explains, so an entry that a
+                // derived-from hint explains too is not read as a further dependency
                 if (_assemblies.Contains(from) &&
                     _containedByHints.TryGetValue(to, out var containers) && containers.Contains(from))
                 {
                     _model.Relationships.Add(new Relationship(from, RelationshipKind.Contains, null, to));
-                    _model.Relationships.Add(new Relationship(from, RelationshipKind.DependsOn, DependencyScope.Runtime, to));
+                    if (!derived)
+                    {
+                        _model.Relationships.Add(new Relationship(from, RelationshipKind.DependsOn, DependencyScope.Runtime, to));
+                    }
+
                     continue;
                 }
 
-                // A derived-from edge is added by Finish from the property; its dependency entry only makes the
-                // ancestor visible to CycloneDX tools (decision D59)
-                if (_derivedFromHints.TryGetValue(from, out var ancestors) &&
-                    ancestors.Any(a => TryResolve(a, out var ancestor) && ancestor == to))
+                if (derived)
                 {
                     continue;
                 }

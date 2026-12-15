@@ -654,7 +654,7 @@ sections:
         justification: |
           A library that embeds data files in its assembly, derived from third-party data, must be able to say so in
           its SBOM and still pack under TreatWarningsAsErrors; BSI TR-03183-2 v2.1.0, 3.2.1, omits what the way of
-          assembly makes unavailable (decisions D60 and D60, see the Design Decisions document).
+          assembly makes unavailable (decisions D59 and D60, see the Design Decisions document).
         children:
           - SbomMarkCore-Formats-EmbeddedData
           - SbomMarkCore-Conformance-EmbeddedContent

@@ -198,7 +198,9 @@ SBM1004 (see *FormatDetector Design*).
   composition and the containment hint that the writer puts on the bundled component.
 - **Other `dependencies`** map to depends-on, with the scope from B's `scope` (`excluded` becomes Build, or Development
   when B's `sbommark:dependencyScope` property says `development`). A dependency from A to B where A carries
-  `sbommark:derivedFrom=B` maps to derived-from(A to B) instead [D60], and `sbommark:relationshipComments` of a
+  `sbommark:derivedFrom=B` maps to derived-from(A to B) instead [D60]; when the same pair is also contained, the entry
+  is explained by both hints and reads as contains and derived-from only, without the runtime depends-on of D14 [D60],
+  and `sbommark:relationshipComments` of a
   component is applied to its relationships after the dependencies are read; a malformed value, or a comment for an
   edge that the document does not have, is counted as unmapped [D59].
 - **`compositions`** map to Completeness (unlisted elements are Unknown).

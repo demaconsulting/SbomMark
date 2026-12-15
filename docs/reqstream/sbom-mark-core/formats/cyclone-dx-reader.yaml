@@ -75,6 +75,7 @@ sections:
                   the same relationships back, which the SPDX writer then writes natively (decisions D59 and D60).
                 tests:
                   - CycloneDxReader_Read_WriterOutputWithCommentsAndDerivedFrom_RestoresRelationships
+                  - CycloneDxReader_Read_HintedPair_ExplainedEntryAddsNoDependsOn
                   - CycloneDxReader_Read_MalformedOrOrphanRelationshipComments_CountedUnmapped
 
               - id: SbomMarkCore-CycloneDxReader-References

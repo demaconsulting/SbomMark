@@ -97,6 +97,12 @@ is returned, nothing is counted as unmapped, and no relationship property stays 
 scenario is tested by `CycloneDxReader_Read_WriterOutputWithCommentsAndDerivedFrom_RestoresRelationships` (decisions
 D59 and D60).
 
+**CycloneDxReader_Read_HintedPair_ExplainedEntryAddsNoDependsOn**: A container contains and is derived from one
+component (with comments), is derived from a second, and contains a third; the model is written and read back. The first
+pair gives exactly the contains and the derived-from relationship with their comments and no depends-on, the second
+exactly the derived-from relationship, and the third the contains relationship plus the runtime depends-on of decision
+D14. This scenario is tested by `CycloneDxReader_Read_HintedPair_ExplainedEntryAddsNoDependsOn` (decision D60).
+
 **CycloneDxReader_Read_MalformedOrOrphanRelationshipComments_CountedUnmapped**: An inline document in which the
 subject has a relationship-comments property that is not JSON and a component has a comment for a relationship that is
 not in the document is read; one `malformed relationship comments` and one `relationship comments` occurrence are
