@@ -361,6 +361,30 @@ public class GenerationSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a subject supplier that repeats the project name of the assets file (which differs from the
+    ///     package id) is warned about (SBM3006), and that the message names the project name condition.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_SupplierEqualsAssetsProjectName_WarnsSbm3006()
+    {
+        // Arrange: a nuspec whose authors are the project name of the assets file ("Fixture.Lib"), not the package id
+        using var fixture = new PackageFixture();
+        var (_, assets) = DeclaredDependencies(fixture);
+        var package = fixture.WriteNupkg(
+            "distinct.1.0.0.nupkg",
+            PackageFixture.Nuspec("Distinct.Id", "1.0.0", "<authors>Fixture.Lib</authors><license type=\"expression\">MIT</license>"),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Distinct.Id.dll"] = PackageFixture.Binary("distinct") },
+            "Distinct.Id.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(Options(package, assets));
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics, d => d.Code == "SBM3006");
+        Assert.Contains("project name", diagnostic.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     ///     Proves that a PE file is classified as executable.
     /// </summary>
     [Fact]

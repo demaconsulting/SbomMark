@@ -19,8 +19,8 @@ The unit is in `NupkgEmbedder.cs`. The public entry point `NupkgSbom.Embed` (in 
 `_manifest/notices/THIRD-PARTY-NOTICES.md`), the signature entry name `.signature.p7s`, and the DOS time range
 (1980-01-01 to 2107-12-31 at two-second resolution).
 
-**SbomEmbedOptions**: `sealed class` with `init`-only members: `Formats` (default CycloneDX and SPDX, never empty),
-`Notices` (`SbomNoticesOptions`, or null for no notices) and `CancellationToken`.
+**SbomEmbedOptions**: `sealed class` with `init`-only members: `Formats` (default CycloneDX and SPDX, never empty,
+copied when it is set), `Notices` (`SbomNoticesOptions`, or null for no notices) and `CancellationToken`.
 
 #### Key Methods
 
@@ -32,7 +32,9 @@ The unit is in `NupkgEmbedder.cs`. The public entry point `NupkgSbom.Embed` (in 
 - *Preconditions*: The path names an existing zip file that is not a symbol package (`.snupkg` or `.symbols.nupkg`).
 - *Postconditions*: The package holds the requested owned entries after all its other entries, which are byte for byte
   what they were; or the package is exactly as it was and no temporary file is left.
-- *Errors*: `ArgumentException` for an empty path, a symbol package or an empty format list; `SbomException` with
+- *Errors*: `ArgumentException` for an empty path, a symbol package or an empty format list;
+  `ArgumentOutOfRangeException` for a format that is not a defined `SbomFormat` (checked before the package is opened,
+  so an undefined value can never replace the package with one that embeds nothing); `SbomException` with
   SBM3007 (missing or not a zip), SBM5007 (signed) or SBM5009 (in use); `OperationCanceledException`.
 
 The steps of `Embed` are:

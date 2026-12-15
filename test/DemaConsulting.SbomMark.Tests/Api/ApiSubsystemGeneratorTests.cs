@@ -58,4 +58,49 @@ public class ApiSubsystemGeneratorTests
         Assert.Throws<ArgumentException>(() => SbomGenerator.Generate(new SbomGenerationOptions { PackagePath = package, Assets = options.Assets, SubjectKind = "gadget" }));
         Assert.Throws<ArgumentNullException>(() => SbomGenerator.Generate(null!));
     }
+
+    /// <summary>
+    ///     Proves that the generation options and the embed options keep a read-only snapshot of every list that the
+    ///     caller gave, so that a later change of the caller's list has no effect, and that a null list is rejected.
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed()
+    {
+        // Arrange: lists that are emptied after the options are created
+        var folders = new List<string> { "packages" };
+        var names = new List<string> { "Assembly.Name" };
+        var bindings = new List<SbomAssetsBinding> { new() { Path = "project.assets.json" } };
+        var frameworks = new List<string> { "net10.0" };
+        var formats = new List<SbomFormat> { SbomFormat.Spdx };
+        var options = new SbomGenerationOptions { PackageFolders = folders, AssemblyNames = names, Assets = bindings };
+        var binding = new SbomAssetsBinding { Path = "other.json", TargetFrameworks = frameworks };
+        var embed = new SbomEmbedOptions { Formats = formats };
+
+        // Act: change the callers' lists
+        folders.Clear();
+        names.Clear();
+        bindings.Clear();
+        frameworks.Clear();
+        formats.Clear();
+
+        // Assert: the options kept their values, and the lists they expose cannot be changed
+        Assert.Equal(["packages"], options.PackageFolders);
+        Assert.Equal(["Assembly.Name"], options.AssemblyNames);
+        Assert.Single(options.Assets);
+        Assert.Equal(["net10.0"], binding.TargetFrameworks);
+        Assert.Equal([SbomFormat.Spdx], embed.Formats);
+        Assert.True(((ICollection<string>)options.PackageFolders).IsReadOnly);
+        Assert.True(((ICollection<SbomFormat>)embed.Formats).IsReadOnly);
+
+        // Assert: null lists are rejected
+        Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { Detectors = null! });
+        Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { DetectorPlugins = null! });
+        Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { Decorations = null! });
+        Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { InputSboms = null! });
+        Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { LicenseConclusions = null! });
+        Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { PackagesConfigs = null! });
+        Assert.Throws<ArgumentNullException>(() => new SbomGenerationOptions { PublishedProjects = null! });
+        Assert.Throws<ArgumentNullException>(() => new SbomAssetsBinding { TargetFrameworks = null! });
+        Assert.Throws<ArgumentNullException>(() => new SbomEmbedOptions { Formats = null! });
+    }
 }

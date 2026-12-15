@@ -233,8 +233,9 @@ public sealed class SbomDiagnostic
     ///         information <c>SBM3045</c>.</description></item>
     ///         <item><description><c>SBM3005</c> (info): licenses were mapped from known license URLs.
     ///         </description></item>
-    ///         <item><description><c>SBM3006</c> (warning): the supplier is missing or repeats the assembly name or
-    ///         package id. Set <see cref="SbomGenerationOptions.Supplier"/>.</description></item>
+    ///         <item><description><c>SBM3006</c> (warning): the supplier is missing or repeats the package id or the project
+    ///         name of the assets file (the SDK defaults the authors to the assembly name, which is usually one of them).
+    ///         Set <see cref="SbomGenerationOptions.Supplier"/>.</description></item>
     ///         <item><description><c>SBM3007</c> (error, thrown): the package or folder is missing, the package is not a
     ///         readable zip archive (the message names the cause), the package has no nuspec with an id and version, or a
     ///         folder lacks its subject name and version.</description></item>

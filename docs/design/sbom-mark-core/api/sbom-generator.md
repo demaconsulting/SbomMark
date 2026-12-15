@@ -23,7 +23,13 @@ methods of `SbomDocument`, see *SbomDocument Design*). The embedding class `Nupk
 **SbomGenerator**: `public static class`, stateless and thread-safe.
 
 **SbomGenerationOptions**: `public sealed class` whose members are `init`-only; the package identity always comes from
-the nuspec inside the package [D10], so there is no name or version member.
+the nuspec inside the package [D10], so there is no name or version member. Every list member (`Assets`,
+`PackageFolders`, `PackagesConfigs`, `AssemblyNames`, `PublishedProjects`, `Detectors`, `DetectorPlugins`,
+`Decorations`, `InputSboms`, `LicenseConclusions` and `ConformanceProfiles`, and `SbomAssetsBinding.TargetFrameworks`)
+copies the list that it is given into a read-only collection when it is set, so a later change of the caller's list
+has no effect on a run, and a null list throws `ArgumentNullException` (D61). The property types stay
+`IReadOnlyList<T>`, so every initializer still compiles. The elements are not copied; they are immutable or init-only
+data.
 
 - `PackagePath`: `string?` — the produced `.nupkg`; required unless `PayloadDirectory` is set.
 - `PayloadDirectory`: `string?` — a folder of files to describe instead of a package; `SubjectName` and

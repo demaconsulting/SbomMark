@@ -47,6 +47,10 @@ CycloneDX is SBM6001 and no folder is created. This scenario is tested by
 folder name and null arguments are rejected and nothing is written. This scenario is tested by
 `NupkgExtractor_Extract_BadInput_Rejected`.
 
+**NupkgExtractor_Extract_UndefinedFormat_RejectedWritesNothing**: A format value that is not defined, alone or mixed
+with a defined one, throws `ArgumentOutOfRangeException` (not SBM6001) and nothing is written. This scenario is tested
+by `NupkgExtractor_Extract_UndefinedFormat_RejectedWritesNothing`.
+
 **NupkgExtractor_Extract_BothFormatsTwice_PackageBytesUnchanged**: Two extractions of a package into different folders,
 one for both formats and one for SPDX only, leave the bytes of the package as they were. This scenario is tested by
 `NupkgExtractor_Extract_BothFormatsTwice_PackageBytesUnchanged`.

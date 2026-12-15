@@ -83,7 +83,8 @@ internal static class NupkgEmbedder
     /// <param name="options">The embed options.</param>
     /// <param name="beforeReplace">A seam for tests: called after the copy is complete and before it replaces the package.</param>
     /// <returns>The diagnostics of the writers and of the embedding.</returns>
-    /// <exception cref="ArgumentException">Thrown when the path is invalid or the list of formats is empty.</exception>
+    /// <exception cref="ArgumentException">Thrown when the path or the options are invalid or the list of formats is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the list of formats holds a value that is not a defined <see cref="SbomFormat"/>.</exception>
     /// <exception cref="OperationCanceledException">Thrown when the token is cancelled.</exception>
     /// <exception cref="SbomException">Thrown with an error diagnostic when the package cannot be embedded into.</exception>
     public static IReadOnlyList<SbomDiagnostic> Embed(
@@ -107,6 +108,15 @@ internal static class NupkgEmbedder
         if (options.Formats.Count == 0)
         {
             throw new ArgumentException("At least one format is required.", nameof(options));
+        }
+
+        // Reject an undefined value before the package is touched; it would otherwise embed nothing for it
+        if (options.Formats.Any(f => !Enum.IsDefined(f)))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.Formats.First(f => !Enum.IsDefined(f)),
+                "The format is not a defined SbomFormat value.");
         }
 
         var fullPath = Path.GetFullPath(packagePath);

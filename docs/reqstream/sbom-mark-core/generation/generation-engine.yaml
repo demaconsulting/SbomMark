@@ -89,6 +89,7 @@ sections:
                   - GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned
                   - GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl
                   - GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006
+                  - GenerationSubsystem_SupplierEqualsAssetsProjectName_WarnsSbm3006
                   - GenerationSubsystem_SubjectNeverItsOwnDependency
                   - GenerationSubsystem_UnresolvedVersion_WarnsSbm3017
                   - GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent

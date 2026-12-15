@@ -173,7 +173,17 @@ public sealed class SbomGenerationOptions
     ///     the file that has the runtime identifier of the binding (several targets are the error SBM3002). See the remarks
     ///     of the class for how to obtain the file.
     /// </summary>
-    public IReadOnlyList<SbomAssetsBinding> Assets { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomAssetsBinding> Assets
+    {
+        get => _assets;
+        init => _assets = Snapshot(value, nameof(Assets));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="Assets"/>.
+    /// </summary>
+    private IReadOnlyList<SbomAssetsBinding> _assets = [];
 
     /// <summary>
     ///     Gets the package folders of the NuGet configuration of the build: the global packages folder and the
@@ -182,7 +192,17 @@ public sealed class SbomGenerationOptions
     ///     for package files; a package folder that only the assets file names is refused with the warning SBM3021
     ///     unless <see cref="TrustAssetsPackageFolders"/> is set. The default is none.
     /// </summary>
-    public IReadOnlyList<string> PackageFolders { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> PackageFolders
+    {
+        get => _packageFolders;
+        init => _packageFolders = Snapshot(value, nameof(PackageFolders));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="PackageFolders"/>.
+    /// </summary>
+    private IReadOnlyList<string> _packageFolders = [];
 
     /// <summary>
     ///     Gets whether the package folders that the assets files name are trusted as they are. The default is false:
@@ -199,7 +219,17 @@ public sealed class SbomGenerationOptions
     ///     from their nuspec files in the folder of the restored packages (see <see cref="PackagesDirectory"/>).
     ///     A file that is missing or malformed is the warning SBM3036.
     /// </summary>
-    public IReadOnlyList<string> PackagesConfigs { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> PackagesConfigs
+    {
+        get => _packagesConfigs;
+        init => _packagesConfigs = Snapshot(value, nameof(PackagesConfigs));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="PackagesConfigs"/>.
+    /// </summary>
+    private IReadOnlyList<string> _packagesConfigs = [];
 
     /// <summary>
     ///     Gets the folder that holds the packages that <see cref="PackagesConfigs"/> lists (the folder that
@@ -218,7 +248,17 @@ public sealed class SbomGenerationOptions
     ///     binary with one of these names is the project's own and is not reported as unattributed (SBM3016). The
     ///     default is none, in which case the package id and the project name of the assets file are used.
     /// </summary>
-    public IReadOnlyList<string> AssemblyNames { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> AssemblyNames
+    {
+        get => _assemblyNames;
+        init => _assemblyNames = Snapshot(value, nameof(AssemblyNames));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="AssemblyNames"/>.
+    /// </summary>
+    private IReadOnlyList<string> _assemblyNames = [];
 
     /// <summary>
     ///     Gets the names of the projects that are published as packages in the same release. An entry is the package id,
@@ -233,7 +273,17 @@ public sealed class SbomGenerationOptions
     ///     a dependency (a sibling that is packed in the same release) needs no entry: it has the version that the
     ///     nuspec declares for it.
     /// </summary>
-    public IReadOnlyList<string> PublishedProjects { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> PublishedProjects
+    {
+        get => _publishedProjects;
+        init => _publishedProjects = Snapshot(value, nameof(PublishedProjects));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="PublishedProjects"/>.
+    /// </summary>
+    private IReadOnlyList<string> _publishedProjects = [];
 
     /// <summary>
     ///     Gets the names of the detectors that find the dependencies of a package, or an empty list for the default.
@@ -253,7 +303,17 @@ public sealed class SbomGenerationOptions
     ///     a folder, <c>project-assets</c> for a folder without an assets file, or <c>packages-config</c> without a file)
     ///     is ignored with the warning SBM3028.
     /// </summary>
-    public IReadOnlyList<string> Detectors { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<string> Detectors
+    {
+        get => _detectors;
+        init => _detectors = Snapshot(value, nameof(Detectors));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="Detectors"/>.
+    /// </summary>
+    private IReadOnlyList<string> _detectors = [];
 
     /// <summary>
     ///     Gets the detectors that library users add to the standard ones (see <see cref="ISbomDetector"/>). They run
@@ -261,7 +321,17 @@ public sealed class SbomGenerationOptions
     ///     The MSBuild extension and the tool never load plugins: they select standard detectors by name only. The
     ///     default is none.
     /// </summary>
-    public IReadOnlyList<ISbomDetector> DetectorPlugins { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<ISbomDetector> DetectorPlugins
+    {
+        get => _detectorPlugins;
+        init => _detectorPlugins = Snapshot(value, nameof(DetectorPlugins));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="DetectorPlugins"/>.
+    /// </summary>
+    private IReadOnlyList<ISbomDetector> _detectorPlugins = [];
 
     /// <summary>
     ///     Gets whether build-time and development-only packages are recorded. The default is true.
@@ -316,7 +386,17 @@ public sealed class SbomGenerationOptions
     ///     an <c>id</c> is local to its file. An override of a later decoration sees the components that an earlier one
     ///     added.
     /// </summary>
-    public IReadOnlyList<SbomDecoration> Decorations { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomDecoration> Decorations
+    {
+        get => _decorations;
+        init => _decorations = Snapshot(value, nameof(Decorations));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="Decorations"/>.
+    /// </summary>
+    private IReadOnlyList<SbomDecoration> _decorations = [];
 
     /// <summary>
     ///     Gets the SBOMs of other tools that are named as evidence, each with the role of its root (decision D38): the
@@ -325,7 +405,17 @@ public sealed class SbomGenerationOptions
     ///     folder and an installer alike, and merged by the rules of embedded SBOMs. A file that is named but cannot be
     ///     used is the error SBM3041. See <see cref="SbomInputSbom"/> for the roles.
     /// </summary>
-    public IReadOnlyList<SbomInputSbom> InputSboms { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomInputSbom> InputSboms
+    {
+        get => _inputSboms;
+        init => _inputSboms = Snapshot(value, nameof(InputSboms));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="InputSboms"/>.
+    /// </summary>
+    private IReadOnlyList<SbomInputSbom> _inputSboms = [];
 
     /// <summary>
     ///     Gets the reviewed license conclusions of single packages (decisions D54 and D55); the default is none. Each is
@@ -337,7 +427,17 @@ public sealed class SbomGenerationOptions
     ///     anything is generated); a stale one is the warning SBM3046, an unused one the warning SBM3047 and one whose
     ///     declared license changed the warning SBM3049. See <see cref="SbomLicenseConclusion"/>.
     /// </summary>
-    public IReadOnlyList<SbomLicenseConclusion> LicenseConclusions { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomLicenseConclusion> LicenseConclusions
+    {
+        get => _licenseConclusions;
+        init => _licenseConclusions = Snapshot(value, nameof(LicenseConclusions));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="LicenseConclusions"/>.
+    /// </summary>
+    private IReadOnlyList<SbomLicenseConclusion> _licenseConclusions = [];
 
     /// <summary>
     ///     Gets the decorations of the run in the order in which they are applied: <see cref="Decoration"/> first, then
@@ -371,12 +471,23 @@ public sealed class SbomGenerationOptions
     public IReadOnlyList<string> ConformanceProfiles
     {
         get => _conformanceProfiles;
-        init => _conformanceProfiles = new System.Collections.ObjectModel.ReadOnlyCollection<string>(
-            [.. value ?? throw new ArgumentNullException(nameof(value))]);
+        init => _conformanceProfiles = Snapshot(value, nameof(ConformanceProfiles));
     }
 
     /// <summary>
     ///     The snapshot of the conformance profile names.
     /// </summary>
     private IReadOnlyList<string> _conformanceProfiles = ["bsi-tr-03183-2"];
+
+    /// <summary>
+    ///     Copies a list that a caller gave into a read-only snapshot, so that a later change of the caller's list
+    ///     cannot change an options object that is in use (the options are immutable and thread-safe once created).
+    /// </summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="value">The list that the caller gave.</param>
+    /// <param name="name">The name of the property that is set.</param>
+    /// <returns>The read-only copy.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is null.</exception>
+    internal static IReadOnlyList<T> Snapshot<T>(IReadOnlyList<T>? value, string name) =>
+        new System.Collections.ObjectModel.ReadOnlyCollection<T>([.. value ?? throw new ArgumentNullException(name)]);
 }

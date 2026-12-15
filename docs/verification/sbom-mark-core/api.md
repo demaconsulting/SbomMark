@@ -55,6 +55,10 @@ path, one assets binding, a timestamp text and the subject kind) and fixture fil
 package and saves as CycloneDX without diagnostics, an unknown subject kind throws `ArgumentException`, and null options
 throw `ArgumentNullException`. This scenario is tested by `ApiSubsystem_Generate_FromFixtureFiles_Succeeds`.
 
+**ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed**: The generation, embed and binding options keep a
+read-only snapshot of the lists that the caller gave, and reject a null list. This scenario is tested by
+`ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed`.
+
 **ApiSubsystem_Package_Embed_AddsBothSbomsToPackage**: `NupkgSbom.Embed` is called on a generated package with its
 document; no error diagnostic is returned and the package holds the CycloneDX and the SPDX entry under `_manifest/`.
 This scenario is tested by `ApiSubsystem_Package_Embed_AddsBothSbomsToPackage`.

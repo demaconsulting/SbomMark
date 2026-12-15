@@ -16,12 +16,16 @@ sections:
               - id: SbomMarkCore-SbomGenerator-Generate
                 title: >-
                   The SbomGenerator class shall generate a document and its diagnostics from options that hold only
-                  data, and shall reject missing options and an unknown subject kind with argument errors.
+                  data, shall copy every list of the options (and of an assets binding) and of the embed options when
+                  it is set so that a later change of the caller's list has no effect, and shall reject missing options
+                  and an unknown subject kind with argument errors.
                 justification: |
                   The options are data, so that the MSBuild extension, the tool and other embedders call one generator,
-                  and a wrong call is a programming error that must not look like an input problem.
+                  and a wrong call is a programming error that must not look like an input problem. A list that the
+                  caller still owns must not change a run that is in progress.
                 tests:
                   - ApiSubsystem_Generate_FromFixtureFiles_Succeeds
+                  - ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed
 
               - id: SbomMarkCore-SbomGenerator-Folder
                 title: >-

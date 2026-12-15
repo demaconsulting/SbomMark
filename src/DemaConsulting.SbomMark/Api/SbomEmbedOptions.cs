@@ -29,9 +29,21 @@ namespace DemaConsulting.SbomMark;
 public sealed class SbomEmbedOptions
 {
     /// <summary>
-    ///     Gets the formats to embed. The default is CycloneDX and SPDX; the list must not be empty.
+    ///     The snapshot of the formats.
     /// </summary>
-    public IReadOnlyList<SbomFormat> Formats { get; init; } = [SbomFormat.CycloneDx, SbomFormat.Spdx];
+    private IReadOnlyList<SbomFormat> _formats = [SbomFormat.CycloneDx, SbomFormat.Spdx];
+
+    /// <summary>
+    ///     Gets the formats to embed. The default is CycloneDX and SPDX; the list must not be empty and every value must
+    ///     be a defined <see cref="SbomFormat"/> (<see cref="NupkgSbom.Embed"/> throws otherwise). The values are copied
+    ///     when the property is set, so a later change of the caller's list has no effect.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomFormat> Formats
+    {
+        get => _formats;
+        init => _formats = SbomGenerationOptions.Snapshot(value, nameof(Formats));
+    }
 
     /// <summary>
     ///     Gets the token that cancels the embedding before the package is replaced. A cancelled embedding leaves the

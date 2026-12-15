@@ -51,8 +51,7 @@ public sealed class SbomCheckOptions
     public IReadOnlyList<string> Profiles
     {
         get => _profiles;
-        init => _profiles = new System.Collections.ObjectModel.ReadOnlyCollection<string>(
-            [.. value ?? throw new ArgumentNullException(nameof(value))]);
+        init => _profiles = SbomGenerationOptions.Snapshot(value, nameof(Profiles));
     }
 
     /// <summary>
