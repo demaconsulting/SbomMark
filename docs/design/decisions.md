@@ -155,6 +155,13 @@ after final signing.
   concluded license as acknowledged license objects, one per identifier, when each is a single identifier or an `AND`
   of identifiers (at least one an `AND`), so that the declared license survives (no `SBM2003`, no `SBM7214`); `OR` and
   `WITH` keep the single expression and `SBM2003`. The reader already joins the objects with `AND`.
+- **D57** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14): A CycloneDX `licenses` array that mixes license
+  objects with an expression (or holds several expressions) is invalid; the reader reports it as the warning `SBM1107`
+  and still reads every entry, so that no license is lost and a later save never changes the meaning silently.
+- **D58** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14): A CycloneDX component with `scope: excluded` that
+  no relationship reaches gets a build (or development) depends-on relationship from the subject when it is read, so the
+  conformance rules skip it by default, CycloneDX writes it as excluded again and SPDX as `BUILD_TOOL_OF`; this closes
+  the known gap of D54.
 
 ## Decisions
 
@@ -1992,7 +1999,9 @@ after final signing.
   6. **Known gap.** The model keeps the scope on relationships, never on a component. A CycloneDX component with
      `scope: excluded` that no `dependencies` entry reaches has no relationship in the model, is not recognized as not
      shipped and is evaluated. Fixing it needs a model field and changes of the reader, the writers and the revision
-     digest; it is recorded as a follow-up and not part of D54. The strict mode is not affected.
+     digest; it is recorded as a follow-up and not part of D54. The strict mode is not affected. *Amended by D58:* the
+     CycloneDX reader gives such a component a build or development relationship from the subject, so it is recognized
+     and no model field is needed.
 - **Rationale and sources (scope)**: BSI TR-03183-2 v2.1.0 (20 August 2025): 5.1 requires the recursive resolution of
   dependencies "for each component included in the scope of delivery ... at least up to and including the first
   component that is outside the scope of delivery"; 8.1.11 defines the scope of delivery as "all parts of software ...
@@ -2254,6 +2263,97 @@ after final signing.
   license objects as a conjunction follow the reader of this repository (D23); that a list of objects means `AND` is
   SbomMark's reading, **not verified** against a CycloneDX specification statement in this session, while `OR` can
   only be expressed with an `expression`.
+
+### D57. A CycloneDX licenses array that mixes license objects with an expression is read whole and reported (SBM1107)
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. It refines D22, D23 and D56.
+- **Context**: CycloneDX 1.6 `licenses` is either an array of `license` objects or an array of exactly one `expression`
+  (D56). The reader accepted any array silently. A document from another tool that mixes the forms (for example a
+  declared `MIT` object next to a concluded `A OR B` expression) was loaded, and a later save, which has to choose a
+  valid form, wrote the single concluded expression with `SBM2003` and dropped `MIT`, so the meaning of the document
+  changed after the user had never been told that the source was not valid.
+- **Decision**:
+  1. **Detect.** On reading a component or a file, an array with more than one entry and at least one `expression` (a
+     mix, or several expressions) is reported as the new warning **SBM1107** ("CycloneDX licenses mixed license objects
+     with an expression or held several expressions; every entry was read") in the load diagnostics, naming the
+     component, in the family of the other load warnings of a source that is not valid (SBM1101, SBM1102 and SBM1104
+     are warnings too).
+  2. **Load faithfully, do not reject.** Every entry is read as before: the entries of one acknowledgement are joined
+     with `AND` (D56), and an entry without an acknowledgement is declared (as CycloneDX before 1.6 reads). The model
+     therefore holds the whole information, so `check` (license policy, BSI SBM7207 and SBM7214) and `verify` see the
+     licenses that the document states, and a conversion to SPDX keeps declared and concluded. Rejecting the
+     licenses (NOASSERTION, as SBM1104 does for a license that cannot be parsed) would make `check` report a missing
+     license that the document has and would make `verify` and the license rules meaningless for the component;
+     rejecting the document (an error) would make every file of such a producer unusable, although the information is
+     recoverable. The warning, which fails `TreatWarningsAsErrors` builds that load such input, is the notice.
+  3. **A later save** writes a valid form: license objects when D56 applies, otherwise the single concluded expression,
+     with the existing `SBM2003` when a declared license cannot also be written. Nothing is changed without a
+     diagnostic any more: the load warning says that the source is not valid, and the save warning says what could not
+     be written.
+  4. **Not affected.** Objects only, and exactly one expression, are valid and give no diagnostic.
+  5. **Files.** A file of the model has one license, so the reader takes the first entry of a file (as before); the
+     entries after the first are now counted as `additional file licenses` (unrestored: every save reports them under
+     SBM2006) instead of being dropped without a word, and a mixed file array gets SBM1107.
+- **Alternatives considered**: reject the licenses of the component (rejected, see 2); an error that fails the load
+  (rejected, see 2); a new family 2xxx code (rejected: it is a property of the input, which the 1xxx family describes);
+  taking only the expression or only the objects (rejected: it picks one side by a guess).
+- **Consequences**: A document with a mixed array loads with a warning instead of silently; the license information of
+  the model is the same as before this decision. The SBM1107 title and the list of load diagnostics in the user guide
+  and the API documentation name the code. A new catalog entry is added.
+
+### D58. A component-level `scope: excluded` that no relationship reaches is kept as a build relationship from the subject
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. It closes the known gap of D54 (decision 1,
+  item 6) and refines D6 and D54.
+- **Context**: D54 decides that a component is not shipped from the relationships of the model (a depends-on with the
+  scope build or development). The model keeps the scope on relationships, never on a component, so a CycloneDX
+  component that another generator marks `scope: excluded`, but that no `dependencies` entry reaches, had no
+  relationship, was a root of the delivery traversal and was evaluated as shipped by the conformance rules, in
+  contradiction with the evidence in the document.
+- **Decision**:
+  1. **Synthesize, do not add a field.** After the dependency entries are read, the CycloneDX reader gives every
+     component with `scope: excluded` that no relationship reaches one `depends-on` relationship from the subject with
+     the scope the component would have had on an edge (`Build`, or `Development` with the property
+     `sbommark:dependencyScope`). No model field, no change of the revision digest and no change of the conformance
+     rules were needed: `RuleText.NotShipped` (D54), the report, the license resolver and both writers already treat
+     such a relationship as "not shipped".
+  2. **Why this and not a component field.** A field would have to be honored by the rules, the report, the decoration
+     engine (which reclassifies scope on relationships), both writers and the digest, and SPDX would have to turn it
+     into a relationship anyway because SPDX has no component-level scope. The relationship is also what SPDX needs.
+  3. **Round trip.** CycloneDX writes the component as `scope: excluded` (with the scope property) and adds it to the
+     dependencies of the subject, which a second read finds already in place, so the result is stable. The first save
+     of a document that had no entry for the component adds that entry, as every save normalizes the graph (the
+     digest is of the model, which is the same after the load).
+  4. **CycloneDX to SPDX.** SPDX has no component scope; the relationship is written as `BUILD_TOOL_OF` (or
+     `DEV_DEPENDENCY_OF`) from the component to the subject, so the meaning ("not part of what is delivered") survives
+     the conversion and SPDX `check` gives the same decision (a test proves it).
+  5. **Positive evidence only (D54).** Only `excluded` is evidence. `optional` means "may not be installed", not that
+     the component is outside the delivery, and stays runtime, as does a missing scope and `required`. A component
+     that any dependency entry already reaches keeps the scope that the entry gives it. The subject is never given a
+     relationship to itself.
+  6. **Where no relationship can carry the scope**, the scope is not dropped silently: a document without a subject,
+     and an excluded component that is only contained by another component (a contained component ships with its
+     container, D54), are counted as `component scope` (unrestored, so every save reports it in SBM2006), and the
+     component is evaluated as before.
+  7. **SbomMark's own output is unchanged**: it always has a dependency entry for every edge, so no component gets a
+     synthesized relationship (a test of the existing corpus covers it).
+  8. **D54 amended**: the known gap of D54 is closed for CycloneDX; the strict mode is not affected.
+- **Alternatives considered**: a `Scope` field on `Component` (rejected, see 2); synthesizing the relationship from the
+  document root without a subject (rejected: there is no component to depend on it, and inventing one would be a
+  guess); treating `optional` as not shipped (rejected: not positive evidence); reporting each synthesized relationship
+  with a diagnostic (rejected: it is the intended reading of the source, not a loss).
+- **Consequences**: A document with a build tool in `components`, marked `excluded`, and no `dependencies` is no longer
+  evaluated against the component rules by default; one `SBM7307` names it, and `--include-excluded` evaluates it. A
+  saved copy of such a document has a dependency entry that the source lacked. CycloneDX to SPDX conversion writes
+  a `BUILD_TOOL_OF` relationship for it.
+- **Rationale and sources**: The CycloneDX 1.6 JSON schema (the copy in
+  `test/DemaConsulting.SbomMark.Tests/Fixtures/Schemas/cyclonedx/`, checked on 2026-12-14) defines `excluded` as
+  "components that ... document component usage for test and other non-runtime purposes" that "are not reachable within
+  a call graph at runtime", and `optional` as "optional at runtime", "not capable of being called due to them not being
+  installed or otherwise accessible by any means". An optional component is one that a deployment may or may not
+  install, so it can be part of what is delivered; that is why `optional` is not treated as positive evidence of not
+  shipping (D54), while `excluded` states that the component is for non-runtime purposes. SPDX 2.3 11.1 defines
+  `BUILD_TOOL_OF` (D54).
 
 ## Review Disposition
 

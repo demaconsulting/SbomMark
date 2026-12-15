@@ -169,6 +169,52 @@ public class ConformanceSubsystemTests
     }
 
     /// <summary>
+    ///     Gets a CycloneDX document from another generator: a component marked <c>scope: excluded</c> with no
+    ///     <c>dependencies</c> entry that reaches it.
+    /// </summary>
+    /// <returns>The document bytes.</returns>
+    private static byte[] ExcludedWithoutDependencyEntry() => System.Text.Encoding.UTF8.GetBytes(
+        "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1," +
+        "\"metadata\":{\"timestamp\":\"2025-01-01T00:00:00Z\",\"component\":{\"type\":\"application\",\"bom-ref\":\"app\"," +
+        "\"name\":\"App\",\"version\":\"1.0.0\",\"supplier\":{\"name\":\"Acme\",\"url\":[\"https://acme.example\"]}}}," +
+        "\"components\":[{\"type\":\"library\",\"bom-ref\":\"tool\",\"name\":\"Analyzer.One\",\"version\":\"1.0.0\"," +
+        "\"scope\":\"excluded\"}],\"dependencies\":[{\"ref\":\"app\"}]}");
+
+    /// <summary>
+    ///     Proves that a component with <c>scope: excluded</c> that no dependency entry reaches is skipped by
+    ///     default and evaluated with the strict option, and that it is still skipped after a round trip through
+    ///     CycloneDX (<c>scope: excluded</c> and a dependency entry) and through SPDX (<c>BUILD_TOOL_OF</c>).
+    /// </summary>
+    [Fact]
+    public void ConformanceSubsystem_DeliveryScope_ExcludedWithoutDependencyEntry_SkippedByDefaultEvaluatedStrict()
+    {
+        // Arrange: the foreign document, and its CycloneDX and SPDX copies
+        var original = Load(ExcludedWithoutDependencyEntry());
+        var cyclone = Save(original, SbomFormat.CycloneDx).Bytes;
+        var spdx = Save(original, SbomFormat.Spdx).Bytes;
+        var documents = new[] { ("original", original), ("cyclonedx", Load(cyclone)), ("spdx", Load(spdx)) };
+        var profiles = new[] { ConformanceFixtures.Ntia, ConformanceFixtures.Cisa };
+
+        // Act / Assert: the analyzer is skipped by default and named by the strict evaluation, in every copy
+        foreach (var (name, document) in documents)
+        {
+            var findings = document.Check(new SbomCheckOptions { Profiles = profiles });
+            Assert.True(findings.Any(f => f.Code == "SBM7307" && f.Message.Contains("Analyzer.One", StringComparison.Ordinal)), $"{name}: skipped");
+            Assert.DoesNotContain(findings, f => f.Code != "SBM7307" && f.Message.Contains("Analyzer.One", StringComparison.Ordinal));
+            var strict = document.Check(new SbomCheckOptions { Profiles = profiles, IncludeExcluded = true });
+            Assert.DoesNotContain(strict, f => f.Code == "SBM7307");
+            Assert.True(strict.Any(f => f.Code == "SBM7001" && f.Message.Contains("Analyzer.One", StringComparison.Ordinal)), $"{name}: strict");
+        }
+
+        // The CycloneDX copy says it again, and the SPDX copy says it as a build tool of the subject
+        using var json = System.Text.Json.JsonDocument.Parse(cyclone);
+        var tool = json.RootElement.GetProperty("components").EnumerateArray()
+            .Single(c => c.GetProperty("name").GetString() == "Analyzer.One");
+        Assert.Equal("excluded", tool.GetProperty("scope").GetString());
+        Assert.Contains("BUILD_TOOL_OF", System.Text.Encoding.UTF8.GetString(spdx), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Gets a model with a runtime dependency and a build-only analyzer that fails the NTIA supplier rule, the CISA
     ///     license rule and the BSI creator rule.
     /// </summary>

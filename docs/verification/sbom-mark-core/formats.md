@@ -37,6 +37,8 @@ operating system of the CI build. No other setup is required.
 ### Acceptance Criteria
 
 - All integration tests pass with zero failures.
+- A CycloneDX component with mixed license forms is reported and keeps every license, and a CycloneDX component with
+  `scope: excluded` and no dependency entry is written as excluded in CycloneDX and as `BUILD_TOOL_OF` in SPDX.
 - CycloneDX output nests files under their container, keeps bundled components at top level with the container's
   dependency and assembly composition, acknowledges licenses and keeps the concluded license under the one-expression
   rule, writes completeness as compositions, and uses the BSI taxonomy literals including
@@ -126,6 +128,19 @@ is tested by `FormatsSubsystem_ReadCycloneDx_AssemblyComposition_MappedToContain
 **FormatsSubsystem_ReadCycloneDx_LegacyToolsAndManufacture_Mapped**: The CycloneDX 1.4 fixture is detected and read;
 the single tool is `legacy-generator`, the subject's manufacturer is `Legacy Manufacturing Inc.`, and the source format
 is CycloneDX 1.4. This scenario is tested by `FormatsSubsystem_ReadCycloneDx_LegacyToolsAndManufacture_Mapped`.
+
+**FormatsSubsystem_ReadCycloneDx_MixedLicenseForms_ReportedAndNeverSilentlyChanged**: A CycloneDX document whose
+library has a declared object `MIT` and a concluded expression `Apache-2.0 OR BSD-3-Clause` in one `licenses` array is
+loaded: one SBM1107 warning is in the load diagnostics. Saved as SPDX it has `licenseDeclared` `MIT` and
+`licenseConcluded` the expression; saved as CycloneDX it has the one concluded expression and the warning SBM2003, which
+says that the declared license cannot be written there. This scenario is tested by
+`FormatsSubsystem_ReadCycloneDx_MixedLicenseForms_ReportedAndNeverSilentlyChanged` (decision D57).
+
+**FormatsSubsystem_ReadCycloneDx_ExcludedWithoutDependencyEntry_WrittenInBothFormats**: A CycloneDX document with an
+excluded library and no dependencies is read; the model has a build relationship from the subject to it, the written
+CycloneDX has `scope: excluded` and lists the library in the dependencies of the subject, and the written SPDX has one
+`BUILD_TOOL_OF` relationship. This scenario is tested by
+`FormatsSubsystem_ReadCycloneDx_ExcludedWithoutDependencyEntry_WrittenInBothFormats` (decision D58).
 
 **FormatsSubsystem_ReadSpdx_DependsOnNone_KnownEmpty**: The annotated SPDX fixture is detected and read; the runtime
 package has complete dependency completeness and no *depends-on* relationship. This scenario is tested by

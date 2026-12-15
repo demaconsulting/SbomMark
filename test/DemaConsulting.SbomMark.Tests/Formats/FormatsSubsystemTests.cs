@@ -820,4 +820,70 @@ public class FormatsSubsystemTests
         Assert.DoesNotContain(SpdxRelationships(dropped, "SPDXRef-App", "GENERATED_FROM", null), _ => true);
         Assert.Contains(droppedDiagnostics, d => d.Code == "SBM2016" && d.Severity == SbomSeverity.Warning);
     }
+
+    /// <summary>
+    ///     Proves that a CycloneDX component marked <c>scope: excluded</c> that no dependency entry reaches is kept
+    ///     as a build relationship from the subject, and is written again as <c>scope: excluded</c> with a dependency
+    ///     entry in CycloneDX and as <c>BUILD_TOOL_OF</c> in SPDX, which has no scope on a component.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_ReadCycloneDx_ExcludedWithoutDependencyEntry_WrittenInBothFormats()
+    {
+        // Arrange: a foreign document with an excluded build tool and no dependencies
+        var source = "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1," +
+                     "\"metadata\":{\"timestamp\":\"2025-01-01T00:00:00Z\",\"component\":{\"type\":\"application\"," +
+                     "\"bom-ref\":\"app\",\"name\":\"App\",\"version\":\"1.0.0\"}}," +
+                     "\"components\":[{\"type\":\"library\",\"bom-ref\":\"tool\",\"name\":\"Tool\",\"version\":\"2.0.0\"," +
+                     "\"scope\":\"excluded\"}]}";
+
+        // Act: read it and write both formats
+        var (model, _) = FormatsTestSupport.ReadCycloneDx(source);
+        var (cyclone, _) = FormatsTestSupport.WriteCycloneDx(model);
+        var (spdx, _) = FormatsTestSupport.WriteSpdx(model);
+
+        // Assert: the model has the build relationship; CycloneDX says excluded again and lists the dependency; SPDX
+        // names the tool as a build tool of the application
+        Assert.Contains(new Relationship("app", RelationshipKind.DependsOn, DependencyScope.Build, "tool"), model.Relationships);
+        var tool = cyclone.GetProperty("components").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "Tool");
+        Assert.Equal("excluded", tool.GetProperty("scope").GetString());
+        var entry = cyclone.GetProperty("dependencies").EnumerateArray().Single(d => d.GetProperty("ref").GetString() == "app");
+        Assert.Equal(["tool"], entry.GetProperty("dependsOn").EnumerateArray().Select(e => e.GetString()).ToArray());
+        Assert.Single(SpdxRelationships(spdx, null, "BUILD_TOOL_OF", null));
+    }
+
+    /// <summary>
+    ///     Proves that a CycloneDX component whose <c>licenses</c> mix a declared license object with a concluded
+    ///     expression is reported when it is loaded (SBM1107), keeps both licenses in the model, is written to SPDX
+    ///     with both, and is written to CycloneDX in a valid form with the one-expression warning SBM2003.
+    /// </summary>
+    [Fact]
+    public void FormatsSubsystem_ReadCycloneDx_MixedLicenseForms_ReportedAndNeverSilentlyChanged()
+    {
+        // Arrange: a document from another tool with a declared MIT object and a concluded OR expression
+        var source = Encoding.UTF8.GetBytes(
+            "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1," +
+            "\"metadata\":{\"timestamp\":\"2025-01-01T00:00:00Z\",\"component\":{\"type\":\"application\",\"bom-ref\":\"app\"," +
+            "\"name\":\"App\",\"version\":\"1.0.0\"}},\"components\":[{\"type\":\"library\",\"bom-ref\":\"lib\",\"name\":\"Lib\"," +
+            "\"version\":\"1.0.0\",\"licenses\":[{\"license\":{\"id\":\"MIT\",\"acknowledgement\":\"declared\"}}," +
+            "{\"expression\":\"Apache-2.0 OR BSD-3-Clause\",\"acknowledgement\":\"concluded\"}]}]," +
+            "\"dependencies\":[{\"ref\":\"app\",\"dependsOn\":[\"lib\"]}]}");
+
+        // Act: load, and save in both formats
+        var document = Load(source);
+        var (cyclone, cycloneDiagnostics) = Save(document, SbomFormat.CycloneDx);
+        var (spdx, _) = Save(document, SbomFormat.Spdx);
+
+        // Assert: the load warning, the whole information in SPDX, and a valid CycloneDX form with SBM2003
+        Assert.Single(document.LoadDiagnostics, d => d.Code == "SBM1107" && d.Severity == SbomSeverity.Warning);
+        using var spdxJson = JsonDocument.Parse(spdx);
+        var package = spdxJson.RootElement.GetProperty("packages").EnumerateArray()
+            .Single(p => p.GetProperty("name").GetString() == "Lib");
+        Assert.Equal("MIT", package.GetProperty("licenseDeclared").GetString());
+        Assert.Equal("Apache-2.0 OR BSD-3-Clause", package.GetProperty("licenseConcluded").GetString());
+        Assert.Contains(cycloneDiagnostics, d => d.Code == "SBM2003");
+        using var cycloneJson = JsonDocument.Parse(cyclone);
+        var licenses = cycloneJson.RootElement.GetProperty("components").EnumerateArray()
+            .Single(c => c.GetProperty("name").GetString() == "Lib").GetProperty("licenses").EnumerateArray().ToList();
+        Assert.Equal("Apache-2.0 OR BSD-3-Clause", Assert.Single(licenses).GetProperty("expression").GetString());
+    }
 }

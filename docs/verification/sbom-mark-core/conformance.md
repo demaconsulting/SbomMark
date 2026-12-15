@@ -29,6 +29,8 @@ N/A - standard test environment of the core test project.
   information; a CycloneDX `scope: excluded` component and an SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`,
   `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF` component give the same decision, `BUILD_DEPENDENCY_OF` ships, and the strict
   option evaluates every listed component.
+- A CycloneDX component with `scope: excluded` that no `dependencies` entry reaches gets the same decision, in the
+  loaded document and in its CycloneDX and SPDX copies.
 
 ### Test Scenarios
 
@@ -70,3 +72,10 @@ name.
 **ConformanceSubsystem_DeliveryScope_IncludeExcluded_EvaluatesAll**: A loaded CycloneDX document with a build-only
 analyzer has only information findings by default, and SBM7001 and SBM7203 name the analyzer with the strict option.
 This scenario is tested by the test of the same name.
+
+**ConformanceSubsystem_DeliveryScope_ExcludedWithoutDependencyEntry_SkippedByDefaultEvaluatedStrict**: A CycloneDX
+document from another generator marks a library `scope: excluded` and has no `dependencies` entry that reaches it. In
+the loaded document, in its CycloneDX copy and in its SPDX copy, the NTIA and CISA check skips the library with one
+SBM7307 and no other finding names it, and the strict option gives SBM7001 for it and no SBM7307. The CycloneDX copy
+has `scope: excluded` on the library, and the SPDX copy has `BUILD_TOOL_OF` (decision D58). This scenario is tested by
+the test of the same name.

@@ -509,4 +509,179 @@ public class CycloneDxReaderTests
         Assert.DoesNotContain("citations", model.Extensions!.Members.Keys);
         Assert.DoesNotContain("patentAssertions", model.Extensions.Members["services"], StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Gets a small CycloneDX 1.6 document for the license and scope tests.
+    /// </summary>
+    /// <param name="components">The JSON of the members of <c>components</c>.</param>
+    /// <param name="dependencies">The JSON of the members of <c>dependencies</c>.</param>
+    /// <param name="subject">Whether the metadata has a subject component.</param>
+    /// <returns>The document text.</returns>
+    private static string SmallDocument(string components, string dependencies = "", bool subject = true) =>
+        "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1," +
+        "\"metadata\":{\"timestamp\":\"2025-01-01T00:00:00Z\"" +
+        (subject ? ",\"component\":{\"type\":\"application\",\"bom-ref\":\"app\",\"name\":\"App\",\"version\":\"1.0.0\"}" : string.Empty) +
+        "},\"components\":[" + components + "],\"dependencies\":[" + dependencies + "]}";
+
+    /// <summary>
+    ///     Gets a library component with the given members.
+    /// </summary>
+    /// <param name="id">The <c>bom-ref</c> and name.</param>
+    /// <param name="members">More JSON members, with a leading comma, or empty.</param>
+    /// <returns>The component JSON.</returns>
+    private static string Library(string id, string members = "") =>
+        "{\"type\":\"library\",\"bom-ref\":\"" + id + "\",\"name\":\"" + id + "\",\"version\":\"1.0.0\"" + members + "}";
+
+    /// <summary>
+    ///     Proves that a licenses array that mixes a license object with an expression, which CycloneDX 1.6 forbids,
+    ///     is reported as SBM1107 and read whole, so that the declared and the concluded license are both kept.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_MixedLicenseForms_WarnsSbm1107AndKeepsEveryEntry()
+    {
+        // Arrange: a declared MIT object next to a concluded OR expression
+        var json = SmallDocument(Library("mixed",
+            ",\"licenses\":[{\"license\":{\"id\":\"MIT\",\"acknowledgement\":\"declared\"}}," +
+            "{\"expression\":\"Apache-2.0 OR BSD-3-Clause\",\"acknowledgement\":\"concluded\"}]"));
+
+        // Act
+        var (model, diagnostics) = ReadCycloneDx(json);
+
+        // Assert: one warning naming the component, and neither license is dropped
+        var warning = Assert.Single(diagnostics, d => d.Code == "SBM1107");
+        Assert.Equal(SbomSeverity.Warning, warning.Severity);
+        Assert.Contains("mixed", warning.Message, StringComparison.Ordinal);
+        Assert.Equal("MIT", model.Components["mixed"].DeclaredLicense.ToString());
+        Assert.Equal("Apache-2.0 OR BSD-3-Clause", model.Components["mixed"].ConcludedLicense.ToString());
+    }
+
+    /// <summary>
+    ///     Proves that several expressions in one licenses array are reported as SBM1107 and joined with AND.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_SeveralExpressions_WarnsSbm1107AndJoinsWithAnd()
+    {
+        // Arrange: two expressions of the same acknowledgement
+        var json = SmallDocument(Library("two", ",\"licenses\":[{\"expression\":\"MIT\"},{\"expression\":\"Apache-2.0\"}]"));
+
+        // Act
+        var (model, diagnostics) = ReadCycloneDx(json);
+
+        // Assert
+        Assert.Single(diagnostics, d => d.Code == "SBM1107");
+        Assert.Equal("MIT AND Apache-2.0", model.Components["two"].DeclaredLicense.ToString());
+    }
+
+    /// <summary>
+    ///     Proves that the valid license forms (objects only, one expression, one object) give no SBM1107.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ValidLicenseForms_NoSbm1107()
+    {
+        // Arrange: two license objects, one expression and one object
+        var json = SmallDocument(string.Join(",",
+            Library("objects", ",\"licenses\":[{\"license\":{\"id\":\"MIT\"}},{\"license\":{\"id\":\"Apache-2.0\"}}]"),
+            Library("expression", ",\"licenses\":[{\"expression\":\"MIT OR Apache-2.0\"}]"),
+            Library("single", ",\"licenses\":[{\"license\":{\"id\":\"MIT\"}}]")));
+
+        // Act
+        var (model, diagnostics) = ReadCycloneDx(json);
+
+        // Assert: no diagnostic, and the licenses read as before
+        Assert.DoesNotContain(diagnostics, d => d.Code == "SBM1107");
+        Assert.Equal("MIT AND Apache-2.0", model.Components["objects"].DeclaredLicense.ToString());
+        Assert.Equal("MIT OR Apache-2.0", model.Components["expression"].DeclaredLicense.ToString());
+        Assert.Equal("MIT", model.Components["single"].DeclaredLicense.ToString());
+    }
+
+    /// <summary>
+    ///     Proves that a file component with more than one license entry is reported when it mixes forms, and that the
+    ///     entries after the first, which a file cannot hold, are counted instead of being dropped silently.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_FileWithSeveralLicenses_ReportedAndCounted()
+    {
+        // Arrange: a file with a license object and an expression, and one with two objects
+        var json = SmallDocument(
+            "{\"type\":\"file\",\"bom-ref\":\"f1\",\"name\":\"a.dll\",\"licenses\":[{\"license\":{\"id\":\"MIT\"}},{\"expression\":\"Apache-2.0\"}]}," +
+            "{\"type\":\"file\",\"bom-ref\":\"f2\",\"name\":\"b.dll\",\"licenses\":[{\"license\":{\"id\":\"MIT\"}},{\"license\":{\"id\":\"Apache-2.0\"}}]}");
+
+        // Act
+        var (model, diagnostics) = ReadCycloneDx(json);
+
+        // Assert: one SBM1107 for the mixed file, and two entries counted and unrestored
+        Assert.Single(diagnostics, d => d.Code == "SBM1107");
+        Assert.Equal("MIT", model.Files["f1"].ConcludedLicense.ToString());
+        Assert.Equal(2, model.UnmappedCounts["additional file licenses"]);
+        Assert.Contains("additional file licenses", model.UnrestoredCategories);
+    }
+
+    /// <summary>
+    ///     Proves that a component with <c>scope: excluded</c> that no dependency entry reaches gets a build
+    ///     depends-on relationship from the subject, and a development one with the SbomMark scope property.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ExcludedWithoutDependencyEntry_BuildRelationshipFromSubject()
+    {
+        // Arrange: two excluded components, one with the development property, and no dependencies
+        var json = SmallDocument(string.Join(",",
+            Library("tool", ",\"scope\":\"excluded\""),
+            Library("tester", ",\"scope\":\"excluded\",\"properties\":[{\"name\":\"sbommark:dependencyScope\",\"value\":\"development\"}]")));
+
+        // Act
+        var (model, diagnostics) = ReadCycloneDx(json);
+
+        // Assert: one relationship each, with the scope, and nothing unmapped
+        Assert.Contains(new Relationship("app", RelationshipKind.DependsOn, DependencyScope.Build, "tool"), model.Relationships);
+        Assert.Contains(new Relationship("app", RelationshipKind.DependsOn, DependencyScope.Development, "tester"), model.Relationships);
+        Assert.Equal(2, model.Relationships.Count);
+        Assert.False(model.UnmappedCounts.ContainsKey("component scope"));
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that no relationship is added for components that a dependency entry already reaches, for the
+    ///     other scopes (<c>required</c>, <c>optional</c> and none).
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ScopeOtherCases_NoRelationshipAdded()
+    {
+        // Arrange: an excluded component that an entry reaches, and required, optional and unscoped ones
+        var json = SmallDocument(string.Join(",",
+            Library("reached", ",\"scope\":\"excluded\""),
+            Library("required", ",\"scope\":\"required\""),
+            Library("optional", ",\"scope\":\"optional\""),
+            Library("plain")),
+            "{\"ref\":\"app\",\"dependsOn\":[\"reached\"]}");
+
+        // Act
+        var (model, _) = ReadCycloneDx(json);
+
+        // Assert: only the relationship of the dependency entry, with the build scope
+        var relationship = Assert.Single(model.Relationships);
+        Assert.Equal(new Relationship("app", RelationshipKind.DependsOn, DependencyScope.Build, "reached"), relationship);
+    }
+
+    /// <summary>
+    ///     Proves that an excluded component that a contained-component relationship reaches, or that is in a document
+    ///     without a subject, is counted as unmapped data instead of being dropped silently.
+    /// </summary>
+    [Fact]
+    public void CycloneDxReader_Read_ExcludedWithoutPlaceForScope_CountedUnmapped()
+    {
+        // Arrange: an excluded component nested in a library, and an excluded one in a document without a subject
+        var nested = SmallDocument(Library("outer", ",\"components\":[" + Library("inner", ",\"scope\":\"excluded\"") + "]"));
+        var noSubject = SmallDocument(Library("tool", ",\"scope\":\"excluded\""), subject: false);
+
+        // Act
+        var (nestedModel, _) = ReadCycloneDx(nested);
+        var (noSubjectModel, _) = ReadCycloneDx(noSubject);
+
+        // Assert: counted and unrestored, with no depends-on relationship
+        Assert.Equal(1, nestedModel.UnmappedCounts["component scope"]);
+        Assert.Contains("component scope", nestedModel.UnrestoredCategories);
+        Assert.DoesNotContain(nestedModel.Relationships, r => r.Kind == RelationshipKind.DependsOn);
+        Assert.Equal(1, noSubjectModel.UnmappedCounts["component scope"]);
+        Assert.Empty(noSubjectModel.Relationships);
+    }
 }

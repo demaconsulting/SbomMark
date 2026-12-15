@@ -30,6 +30,35 @@ sections:
                   - CycloneDxReader_Read_BsiAndSbomMarkProperties_RestoreFields
                   - CycloneDxReader_Read_InvalidLicense_WarnsSbm1104NoAssertion
 
+              - id: SbomMarkCore-CycloneDxReader-LicenseForm
+                title: >-
+                  The CycloneDxReader class shall report a licenses array that mixes license objects with an expression,
+                  or holds several expressions, as the warning SBM1107 and shall still read every entry, and shall count
+                  the licenses of a file after the first instead of dropping them silently.
+                justification: |
+                  CycloneDX 1.6 allows either license objects or exactly one expression. A document from another tool
+                  that breaks this must not lose license information on load, because a later save would change its
+                  meaning without notice; the warning tells the user that the source is not valid (decision D57).
+                tests:
+                  - CycloneDxReader_Read_MixedLicenseForms_WarnsSbm1107AndKeepsEveryEntry
+                  - CycloneDxReader_Read_SeveralExpressions_WarnsSbm1107AndJoinsWithAnd
+                  - CycloneDxReader_Read_ValidLicenseForms_NoSbm1107
+                  - CycloneDxReader_Read_FileWithSeveralLicenses_ReportedAndCounted
+
+              - id: SbomMarkCore-CycloneDxReader-ComponentScope
+                title: >-
+                  The CycloneDxReader class shall read a component with `scope: excluded` that no relationship reaches
+                  as a build (or, with the SbomMark scope property, development) depends-on relationship from the
+                  subject, leave the other scopes and the components that a dependency entry reaches unchanged, and
+                  count an excluded component that cannot carry the scope instead of dropping it silently.
+                justification: |
+                  The model keeps the scope on relationships, so an excluded component without a dependency entry
+                  would otherwise be evaluated as shipped by the conformance rules (decisions D54 and D58).
+                tests:
+                  - CycloneDxReader_Read_ExcludedWithoutDependencyEntry_BuildRelationshipFromSubject
+                  - CycloneDxReader_Read_ScopeOtherCases_NoRelationshipAdded
+                  - CycloneDxReader_Read_ExcludedWithoutPlaceForScope_CountedUnmapped
+
               - id: SbomMarkCore-CycloneDxReader-References
                 title: >-
                   The CycloneDxReader class shall drop references to missing elements (SBM1101) and rename a repeated

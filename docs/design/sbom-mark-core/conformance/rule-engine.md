@@ -42,8 +42,10 @@ nothing reaches) is evaluated, whereas a cycle that only a build edge reaches is
 Because the model keeps the
 scope on the relationships, the definition gives the same answer for a generated model and for one loaded from CycloneDX
 (`scope: excluded`) or SPDX (`BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF`, `TEST_TOOL_OF`).
-The limitation: a CycloneDX component with `scope: excluded` that no `dependencies` entry reaches has no relationship,
-so it is not recognized.
+The CycloneDX reader closes the former limitation (decision D58): a component with `scope: excluded` that no
+`dependencies` entry reaches gets a build or development relationship from the subject when it is loaded, so this
+definition recognizes it. Only a document without a subject, and an excluded component that a contains relationship
+reaches, still carry no scope.
 
 **RuleEngine** (internal static, thread-safe):
 
