@@ -86,6 +86,8 @@ sections:
         children:
           - SbomMarkCore-Api-DetectFormat
           - SbomMarkCore-Formats-ReadCycloneDx
+          - SbomMarkCore-Formats-ReadLicenseForms
+          - SbomMarkCore-Formats-ReadComponentScope
           - SbomMarkCore-Formats-ReadSpdx
           - SbomMarkCore-Formats-FormatAdapters
         tests:

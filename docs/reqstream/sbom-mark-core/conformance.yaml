@@ -69,6 +69,7 @@ sections:
               - ConformanceSubsystem_DeliveryScope_EveryProfile_SkipsExcludedByDefault
               - ConformanceSubsystem_DeliveryScope_CycloneDxExcludedAndSpdxBuildToolOf_SameDecision
               - ConformanceSubsystem_DeliveryScope_IncludeExcluded_EvaluatesAll
+              - ConformanceSubsystem_DeliveryScope_ExcludedWithoutDependencyEntry_SkippedByDefaultEvaluatedStrict
 
           - id: SbomMarkCore-Conformance-LicensePolicy
             title: >-

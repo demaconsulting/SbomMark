@@ -45,9 +45,9 @@ namespace DemaConsulting.SbomMark;
 ///     </para>
 ///     <list type="bullet">
 ///         <item><description>1xxx, loading an SBOM. SBM1001 to SBM1004 are thrown (file not found, not JSON, not an
-///         SBOM, unsupported format or version). SBM1101, SBM1102 and SBM1104 are warnings in
+///         SBOM, unsupported format or version). SBM1101, SBM1102, SBM1104 and SBM1107 are warnings in
 ///         <see cref="SbomDocument.LoadDiagnostics"/> (dangling references dropped, duplicate references renamed,
-///         invalid license expressions replaced by NOASSERTION). SBM1103, SBM1105 and SBM1106 are information
+///         invalid license expressions replaced by NOASSERTION, a mixed CycloneDX licenses array read whole). SBM1103, SBM1105 and SBM1106 are information
 ///         returned by <c>Save</c> when a document that was loaded in an older version of the same family is saved
 ///         (SPDX 2.2 as 2.3, CycloneDX 1.4 and 1.5 or 1.7 as 1.6).</description></item>
 ///         <item><description>2xxx, returned by <c>Save</c>: data that the target format cannot carry was dropped or
@@ -157,6 +157,15 @@ public sealed class SbomDiagnostic
     ///         <c>Save</c>. Nothing to do.</description></item>
     ///         <item><description><c>SBM1106</c> (info): a CycloneDX 1.7 source was written as 1.6. Returned by
     ///         <c>Save</c>. Nothing to do.</description></item>
+    ///         <item><description><c>SBM1107</c> (warning): the <c>licenses</c> of a CycloneDX component or file are
+    ///         not in a form that CycloneDX 1.6 allows (license objects mixed with an expression, several expressions,
+    ///         or a license object and an expression in one entry; it is either license objects or exactly one
+    ///         expression). In <see cref="SbomDocument.LoadDiagnostics"/>. A component keeps every license (the
+    ///         license objects and the expressions are joined with AND per acknowledgement), so the license
+    ///         information is kept; a file has one license, so it keeps its first and the others are counted in the
+    ///         SBM2006 data of a save. A later save writes a valid form and reports SBM2003 when the declared and the
+    ///         concluded licenses cannot both be written. Fix the producer of the file.
+    ///         </description></item>
     ///     </list>
     ///     <para>
     ///         2xxx, data that the target format of <c>Save</c> cannot carry (all warnings, returned by <c>Save</c>;

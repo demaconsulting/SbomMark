@@ -36,6 +36,12 @@ project (`CopyToOutputDirectory`), and the tests locate them with `TestSupport.F
   provenance, and a loaded conclusion without one gets the source provenance.
 - Dangling references (SBM1101), duplicate `bom-ref` values (SBM1102) and invalid license expressions (SBM1104) are
   reported, and the model stays consistent.
+- A licenses array that mixes license objects with an expression, holds several expressions, or has an entry with both,
+  is reported (SBM1107); a component keeps every license; the valid forms are not reported; a file keeps its first
+  license and counts the others.
+- A component with `scope: excluded` that no relationship reaches gets a build (or development) relationship from the
+  subject; other scopes, reached components and the subject get none; an excluded component or file that cannot carry
+  the scope is counted.
 - Unmapped data is counted, and the BSI and SbomMark properties written by the writer are read back into fields.
 - The metadata tools are read as an array or an object; enumerated values are read in any letter case and with a
   hyphen or an underscore; a timestamp with an offset is read as UTC in whole seconds; unknown members are ignored
@@ -91,6 +97,50 @@ This scenario is tested by `CycloneDxReader_Read_DanglingDependency_WarnsSbm1101
 **CycloneDxReader_Read_InvalidLicense_WarnsSbm1104NoAssertion**: The CycloneDX 1.4 fixture is read; the declared
 license of `bad-license-14` is NOASSERTION, and exactly one SBM1104 warning names the component. This scenario is
 tested by `CycloneDxReader_Read_InvalidLicense_WarnsSbm1104NoAssertion`.
+
+**CycloneDxReader_Read_MixedLicenseForms_WarnsSbm1107AndKeepsEveryEntry**: An inline component with a declared object
+`MIT` and a concluded expression `Apache-2.0 OR BSD-3-Clause` in one `licenses` array is read; exactly one SBM1107
+warning names it, and the declared license is `MIT` and the concluded license the expression, so nothing is dropped.
+This scenario is tested by `CycloneDxReader_Read_MixedLicenseForms_WarnsSbm1107AndKeepsEveryEntry` (decision D57).
+
+**CycloneDxReader_Read_SeveralExpressions_WarnsSbm1107AndJoinsWithAnd**: A component with the expressions `MIT` and
+`Apache-2.0` in one array gives one SBM1107 and the declared license `MIT AND Apache-2.0`. This scenario is tested by
+`CycloneDxReader_Read_SeveralExpressions_WarnsSbm1107AndJoinsWithAnd`.
+
+**CycloneDxReader_Read_ValidLicenseForms_NoSbm1107**: Components with two license objects, with one expression and
+with one object give no SBM1107 and the licenses they gave before. This scenario is tested by
+`CycloneDxReader_Read_ValidLicenseForms_NoSbm1107`.
+
+**CycloneDxReader_Read_FileWithSeveralLicenses_ReportedAndCounted**: A file with an object and an expression gives one
+SBM1107 and keeps the first entry as its license, and a second file with two objects; the two entries after the first
+are counted as `additional file licenses` and are unrestored. This scenario is tested by
+`CycloneDxReader_Read_FileWithSeveralLicenses_ReportedAndCounted`.
+
+**CycloneDxReader_Read_LicenseAndExpressionInOneEntry_WarnsSbm1107KeepsBoth**: A component whose single entry holds a
+declared object `MIT` and a concluded expression `Apache-2.0 OR BSD-3-Clause`, and a file whose single entry holds an
+object `MIT` and the expression `Apache-2.0`, are read; one SBM1107 counts two occurrences, the component keeps `MIT`
+as its declared and the expression as its concluded license, and the file keeps the expression and counts the object as
+one `additional file licenses`. This scenario is tested by
+`CycloneDxReader_Read_LicenseAndExpressionInOneEntry_WarnsSbm1107KeepsBoth`.
+
+**CycloneDxReader_Read_ExcludedWithoutDependencyEntry_BuildRelationshipFromSubject**: An inline document with two
+excluded components that no `dependencies` entry reaches, one with the property `sbommark:dependencyScope` of
+`development`, is read; the subject depends on them with the build and the development scope, no other relationship
+exists, nothing is counted as unmapped and there is no diagnostic. This scenario is tested by
+`CycloneDxReader_Read_ExcludedWithoutDependencyEntry_BuildRelationshipFromSubject` (decision D58).
+
+**CycloneDxReader_Read_ScopeOtherCases_NoRelationshipAdded**: An excluded component that a dependency entry reaches,
+and components that are `required`, `optional` and unscoped, are read; the only relationship is the one of the entry,
+with the build scope. This scenario is tested by `CycloneDxReader_Read_ScopeOtherCases_NoRelationshipAdded`.
+
+**CycloneDxReader_Read_ExcludedWithoutPlaceForScope_CountedUnmapped**: An excluded component nested in a library, and
+an excluded component in a document without a subject, are read; each is counted as `component scope` (unrestored) and
+no depends-on relationship is added. This scenario is tested by
+`CycloneDxReader_Read_ExcludedWithoutPlaceForScope_CountedUnmapped`.
+
+**CycloneDxReader_Read_ExcludedFile_CountedUnmapped**: A top-level `file` component and a `file` component nested in a
+library, both `scope: excluded`, are read; both are counted as `component scope` (unrestored) and no depends-on
+relationship is added. This scenario is tested by `CycloneDxReader_Read_ExcludedFile_CountedUnmapped`.
 
 **CycloneDxReader_Read_Services_CountedUnmapped**: The CycloneDX 1.5 fixture, which has one service, is read; the
 `services` category of `UnmappedCounts` is 1. This scenario is tested by

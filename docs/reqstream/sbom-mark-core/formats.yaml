@@ -176,6 +176,33 @@ sections:
               - FormatsSubsystem_ReadCycloneDx_DuplicateBomRef_WarnsSbm1102
               - FormatsSubsystem_WriteSpdx_CollidingIds_MadeUnique
 
+          - id: SbomMarkCore-Formats-ReadLicenseForms
+            title: >-
+              The Formats subsystem shall read a CycloneDX component whose licenses mix license objects with an
+              expression without losing a license, report it as a warning, and write it in a valid form in both
+              formats.
+            justification: |
+              A document from another tool that breaks the CycloneDX one-expression rule must not change meaning on a
+              later save without notice (decision D57, see the Design Decisions document).
+            children:
+              - SbomMarkCore-CycloneDxReader-LicenseForm
+            tests:
+              - FormatsSubsystem_ReadCycloneDx_MixedLicenseForms_ReportedAndNeverSilentlyChanged
+
+          - id: SbomMarkCore-Formats-ReadComponentScope
+            title: >-
+              The Formats subsystem shall keep the `scope: excluded` of a CycloneDX component that no dependency entry
+              reaches as a build relationship from the subject, so that CycloneDX writes it as excluded again and SPDX
+              writes it as `BUILD_TOOL_OF`.
+            justification: |
+              The model keeps the scope on relationships, and the delivery scope of the conformance rules is computed
+              from them, so a component-level scope must survive loading and both writers (decision D58, see the Design
+              Decisions document).
+            children:
+              - SbomMarkCore-CycloneDxReader-ComponentScope
+            tests:
+              - FormatsSubsystem_ReadCycloneDx_ExcludedWithoutDependencyEntry_WrittenInBothFormats
+
           - id: SbomMarkCore-Formats-KeepSourceRelationshipType
             title: >-
               The Formats subsystem shall keep the original type of unchanged loaded SPDX relationships when it saves

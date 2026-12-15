@@ -59,7 +59,9 @@ top-level `components`, then the metadata, then all `compositions` (they decide 
   type becomes a component contained by its parent. A top-level `file` component is contained by the subject.
   Elements nested in a file belong to the file's container.
 - **Files**: the path is the `name` without a leading `./` or `/`; the hashes, `copyright`, the first license entry
-  (as the concluded license) and the BSI classification properties are read. The version, supplier, manufacturer,
+  (as the concluded license) and the BSI classification properties are read; a file has one license, so each further
+  license entry is counted as `additional file licenses` (unrestored, reported by every save) instead of being dropped
+  silently. The version, supplier, manufacturer,
   `bsi:component:filename` and `sbommark:versionSource` of a file are derived on write and are not read; other file
   properties are counted as `file properties`.
 
@@ -107,7 +109,15 @@ Each item names the CycloneDX data and the model field that receives it:
 - `sbommark:noticeText`: `NoticeText`.
 - `sbommark:containedBy`: a containment hint (see below).
 - `scope` and `sbommark:dependencyScope`: the scope of edges to the component: `excluded` gives `Development` when the
-  property is `development`, else `Build`; any other scope gives `Runtime`.
+  property is `development`, else `Build`; any other scope gives `Runtime` (`optional` is not evidence that a component
+  does not ship). The model keeps the scope on relationships only, so after the dependencies are read,
+  `ApplyComponentScopes` gives every `excluded` component that no relationship reaches one depends-on relationship with
+  that scope from the subject [D58]. That is the relationship that the conformance rules, the report and both writers
+  already understand: CycloneDX writes `scope: excluded` and a dependency entry again, and SPDX, which has no scope on
+  a component, writes `BUILD_TOOL_OF` or `DEV_DEPENDENCY_OF`. A document without a subject, and an excluded component
+  that only a contains relationship reaches (a contained component ships with its container), cannot carry the scope:
+  it is counted as `component scope` (unrestored). A component that a depends-on relationship reaches is not touched,
+  and neither is the subject.
 - Other properties: `Properties`; a repeated name keeps the first value and counts as `repeated properties`.
 
 `pedigree`, `evidence`, `releaseNotes`, `modelCard`, `cryptoProperties`, `data`, `swid`, `signature` and `publisher`
@@ -129,6 +139,16 @@ are counted per category.
   the component property of the same name. A concluded expression without a provenance gets `Source`, because it was
   concluded by the source document; a concluded license that is not an expression has no provenance.
 - An invalid expression becomes NOASSERTION with SBM1104 naming the element.
+- CycloneDX 1.6 allows either license objects or exactly one expression, and each entry is an object or an expression,
+  never both. A component or file with more than one entry and at least one expression, or with an entry that holds
+  both a license object and an expression, is reported as SBM1107 naming the element [D57]. A component still keeps
+  every license by the rules above (an entry with both counts as two entries: the expression with the acknowledgement of
+  the entry, and the object with its own), so the license information stays whole for `check`; the warning says that the
+  source is not valid (dropping or rejecting the licenses instead would give NOASSERTION and false conformance
+  findings). A file has one license: it keeps the first entry (the expression of an entry with both), and each further
+  entry is counted as `additional file licenses`.
+- A file with `scope: excluded` is counted as `component scope` (unrestored), like an excluded component that cannot
+  carry the scope: the scope of the model belongs to relationships between components, which a file has none of [D58].
 
 ##### Relationships and completeness
 
@@ -184,8 +204,8 @@ save reports it.
   value of the wrong kind, or an enumerated value outside the specification); `SbomDocument.Load` turns it into
   SBM1003. Any other unexpected exception, such as a `FormatException` for a timestamp that is not a date or for an
   invalid `base64` license text, is wrapped in SBM9001 by `SbomDocument.Load` (see *Api Design*).
-- Mapping problems never fail the read: dangling references give SBM1101, duplicate `bom-ref` values SBM1102 and
-  invalid license expressions SBM1104, all warnings; unmapped data is counted.
+- Mapping problems never fail the read: dangling references give SBM1101, duplicate `bom-ref` values SBM1102 and invalid
+  license expressions SBM1104 and a licenses array of mixed form SBM1107, all warnings; unmapped data is counted.
 
 #### Dependencies
 

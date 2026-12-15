@@ -43,7 +43,9 @@ namespace DemaConsulting.SbomMark.Formats;
 ///     <para>
 ///         Data the model has no field for is counted per category in <see cref="SbomModel.UnmappedCounts"/> and
 ///         reported on save. Dangling references are dropped (SBM1101), duplicate <c>bom-ref</c> values are renamed
-///         (SBM1102), and invalid license expressions become NOASSERTION (SBM1104). Stateless and thread-safe.
+///         (SBM1102), invalid license expressions become NOASSERTION (SBM1104), and a licenses array that mixes license
+///         objects with an expression, several expressions, or an entry with both is read (a component whole, a file
+///         by its first license) and reported (SBM1107). Stateless and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class CycloneDxReader
@@ -52,6 +54,11 @@ internal static class CycloneDxReader
     ///     The acknowledgement of a concluded license.
     /// </summary>
     private const string Concluded = "concluded";
+
+    /// <summary>
+    ///     The unmapped-data category of a component-level <c>scope: excluded</c> that no relationship can carry.
+    /// </summary>
+    private const string ComponentScopeCategory = "component scope";
 
     /// <summary>
     ///     Reads a detected CycloneDX document.
@@ -111,6 +118,9 @@ internal static class CycloneDxReader
         {
             context.ReadDependency(dependency);
         }
+
+        // A component marked excluded that no relationship reaches still does not ship (decision D58)
+        context.ApplyComponentScopes(subjectKey);
 
         CountUnmapped(bom, model);
         KeepDocument(bom, model, is17);
@@ -685,6 +695,46 @@ internal static class CycloneDxReader
         }
 
         /// <summary>
+        ///     Keeps the component-level <c>scope: excluded</c> that no relationship carries (decision D58).
+        /// </summary>
+        /// <remarks>
+        ///     The model keeps the scope on relationships, so the scope of a component reaches the model only through
+        ///     the dependency entries that point at it. A component that is excluded and that no relationship reaches
+        ///     (typical for a document from a generator that lists the build tools in <c>components</c> without
+        ///     <c>dependencies</c>) gets one build or development depends-on relationship from the subject, which is
+        ///     what the conformance rules (<c>RuleText.NotShipped</c>), the report and both writers already
+        ///     understand: CycloneDX writes <c>scope: excluded</c> again and SPDX writes <c>BUILD_TOOL_OF</c> or
+        ///     <c>DEV_DEPENDENCY_OF</c>. A document without a subject, and a component that a contains relationship
+        ///     reaches (a contained component ships with its container), has no relationship that could carry the
+        ///     scope, so it is counted as unmapped data instead of being dropped without a word. <c>optional</c> is not
+        ///     evidence that a component does not ship and stays runtime.
+        /// </remarks>
+        /// <param name="subjectKey">The subject key, or null when the document has no subject.</param>
+        public void ApplyComponentScopes(string? subjectKey)
+        {
+            var reached = _model.Relationships.Select(r => r.To).ToHashSet(StringComparer.Ordinal);
+            var hasSubject = subjectKey != null && _model.Components.ContainsKey(subjectKey);
+            foreach (var key in _model.Components.Keys.ToList())
+            {
+                // Edges that name the component already carry its scope
+                if (key == subjectKey || !_scopes.TryGetValue(key, out var scope) || scope == DependencyScope.Runtime ||
+                    _model.Relationships.Exists(r => r.To == key && r.Kind == RelationshipKind.DependsOn))
+                {
+                    continue;
+                }
+
+                if (!hasSubject || reached.Contains(key))
+                {
+                    _model.CountUnmapped(ComponentScopeCategory);
+                    _model.UnrestoredCategories.Add(ComponentScopeCategory);
+                    continue;
+                }
+
+                _model.Relationships.Add(new Relationship(subjectKey!, RelationshipKind.DependsOn, scope, key));
+            }
+        }
+
+        /// <summary>
         ///     Reads a component that is not a file.
         /// </summary>
         /// <param name="source">The CycloneDX component.</param>
@@ -745,11 +795,27 @@ internal static class CycloneDxReader
             _model.Files[key] = file;
             ReadHashes(source.Hashes, file.Hashes);
 
-            // A file has one concluded license; the first license entry is taken
-            var license = source.Licenses?.FirstOrDefault();
-            if (license != null)
+            // A file has one concluded license; the first license entry is taken and the others are counted, not
+            // dropped silently (a file of the model has no place for them)
+            CheckLicenseForm(source.Licenses, key);
+            var entries = SplitCombined(source.Licenses);
+            if (entries.Count > 0)
             {
-                file.ConcludedLicense = ReadLicenseValue(license, key);
+                file.ConcludedLicense = ReadLicenseValue(entries[0], key);
+            }
+
+            if (entries.Count > 1)
+            {
+                _model.CountUnmapped("additional file licenses", entries.Count - 1);
+                _model.UnrestoredCategories.Add("additional file licenses");
+            }
+
+            // The model keeps the scope on relationships, which a file cannot have: a file that is marked excluded is
+            // counted, not dropped silently (decision D58)
+            if (source.Scope == "excluded")
+            {
+                _model.CountUnmapped(ComponentScopeCategory);
+                _model.UnrestoredCategories.Add(ComponentScopeCategory);
             }
 
             // The classification is read; the file name and version source are derived on write
@@ -885,20 +951,82 @@ internal static class CycloneDxReader
         }
 
         /// <summary>
+        ///     Reports a <c>licenses</c> array that CycloneDX 1.6 does not allow (decision D57).
+        /// </summary>
+        /// <remarks>
+        ///     The schema allows either an array of <c>license</c> objects or an array of exactly one
+        ///     <c>expression</c>, and each entry is a <c>license</c> object or an <c>expression</c>, never both. A
+        ///     document from another tool can mix them, hold several expressions, or put both in one entry. The
+        ///     entries of a component are still read whole (never dropped), because dropping some would silently
+        ///     change the license information that <c>check</c> and <c>verify</c> work on; a file keeps its first
+        ///     license and counts the others (see <see cref="ReadFile"/>). The warning SBM1107 says that the source is
+        ///     not valid, so that nobody trusts the written form of such a component without looking.
+        /// </remarks>
+        /// <param name="licenses">The license entries, or null.</param>
+        /// <param name="key">The element key, for the diagnostic.</param>
+        private void CheckLicenseForm(List<CdxLicenseChoice>? licenses, string key)
+        {
+            if (licenses != null &&
+                (licenses.Exists(choice => choice.License != null && choice.Expression != null) ||
+                 (licenses.Count > 1 && licenses.Exists(choice => choice.Expression != null))))
+            {
+                _diagnostics.Add("SBM1107", key);
+            }
+        }
+
+        /// <summary>
+        ///     Splits an entry that holds both a license object and an expression into two entries, so that neither
+        ///     is dropped.
+        /// </summary>
+        /// <remarks>
+        ///     The expression keeps the acknowledgement of the entry and the 1.7 extension members; the license object
+        ///     keeps its own acknowledgement, else the one of the entry. Valid entries are returned as they are.
+        /// </remarks>
+        /// <param name="licenses">The license entries, or null.</param>
+        /// <returns>The entries, each with a license object or an expression, in document order.</returns>
+        private static List<CdxLicenseChoice> SplitCombined(List<CdxLicenseChoice>? licenses)
+        {
+            var result = new List<CdxLicenseChoice>();
+            foreach (var choice in licenses ?? [])
+            {
+                if (choice.License != null && choice.Expression != null)
+                {
+                    result.Add(new CdxLicenseChoice
+                    {
+                        Expression = choice.Expression,
+                        Acknowledgement = choice.Acknowledgement,
+                        Extensions = choice.Extensions,
+                    });
+                    result.Add(new CdxLicenseChoice { License = choice.License, Acknowledgement = choice.Acknowledgement });
+                }
+                else
+                {
+                    result.Add(choice);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
         ///     Reads the licenses of a component into the declared and concluded values.
         /// </summary>
         /// <remarks>
         ///     Entries without an acknowledgement (CycloneDX before 1.6) count as declared. Several entries of one
         ///     acknowledgement are joined with AND, because each of them applies; this is how the writer's license
-        ///     objects for a conjunction come back as the declared and the concluded expression (decision D56).
+        ///     objects for a conjunction come back as the declared and the concluded expression (decision D56). A
+        ///     mixed array (license objects with an expression, several expressions, or an entry with both) is not
+        ///     valid CycloneDX; it is read the same way, an entry with both counting as two entries, and reported as
+        ///     SBM1107 (decision D57).
         /// </remarks>
         /// <param name="licenses">The license entries, or null.</param>
         /// <param name="component">The model component.</param>
         private void ReadLicenses(List<CdxLicenseChoice>? licenses, ModelComponent component)
         {
+            CheckLicenseForm(licenses, component.Key);
             var declared = new List<LicenseValue>();
             var concluded = new List<LicenseValue>();
-            foreach (var choice in licenses ?? [])
+            foreach (var choice in SplitCombined(licenses))
             {
                 if (_is17 && choice.Extensions is { } extensions &&
                     (extensions.ContainsKey("expressionDetails") || extensions.ContainsKey("licensing")))
