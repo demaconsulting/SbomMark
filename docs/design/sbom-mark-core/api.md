@@ -452,7 +452,7 @@ extension, which logs them with the same codes (the catalog holds all of them, s
   project names (no other guessed path).
 - **SBM5002** (warning): `Microsoft.Sbom.Targets` is also active.
 - **SBM5003** (warning): legacy or project identity property conflicts with the nuspec; the nuspec wins.
-- **SBM5004** (error): `dotnet` not found.
+- **SBM5004** (error): no `dotnet` host was found, or the host has no .NET 10 or later runtime.
 - **SBM5005** (error): tool failed.
 - **SBM5006** (warning): foreign `_manifest/` entries kept.
 - **SBM5007** (error): signed package; embed before signing.

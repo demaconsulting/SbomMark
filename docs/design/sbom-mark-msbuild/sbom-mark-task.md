@@ -46,7 +46,12 @@ supplier, that Microsoft.Sbom.Targets does not read it but SbomMark still uses i
 (the texts hold whether or not Microsoft.Sbom.Targets is still referenced), and writes the settings file. The warning is
 an error when the warning controls say so (see *SbomMarkTask output handling*), and the task then fails. The file has
 three comment lines (the version of the task assembly, which is the package version, and the effective
-`SOURCE_DATE_EPOCH`) and then one command-line argument per line in a fixed order, the response file format of the tool.
+`SOURCE_DATE_EPOCH`) and then the settings, one option and one value per line in a fixed order, the response file format
+of the tool. The format cannot carry every value, so the task writes the exceptions as the format allows (decision
+D62): a value that starts with `@` is written with the escape `@@`; a value that starts with `#` (a line that the tool
+drops as a comment) or holds a line break (which ends an argument) is not written as an argument but as the comment
+line `#!literal {option} {value}`, both percent-encoded, which `SbomMarkTask` puts on the command line after the
+response file.
 The file is written, with its folder, only when it does not exist or its content differs, so its time stamp stays an
 input of the incremental build. A file that cannot be written is the error SBM5005. `Formats` maps to `--format` (`all`
 for both formats, the single format, or the text as written when it is not a known format, which the tool then reports);
@@ -72,11 +77,16 @@ and version joined by a dot with every character that a file name cannot hold re
 names the files of a folder subject.
 
 **SbomMarkTask.Execute**: finds the `dotnet` host (the `DotNetHostPath` override, `DOTNET_HOST_PATH`, `DOTNET_ROOT`,
-then `PATH`); none is the error SBM5004. Otherwise it runs
-`dotnet {ToolDllPath} generate --nupkg {Package} --embed --msbuild-diagnostics --assets ... --output ... --report-file
-... --notices-file ... @{SettingsFile}`, with each argument quoted when it has blanks, quotes or semicolons. The
-`--assets` value of the project is `{AssetsFile};tfm={TargetFrameworks joined by commas}[;rid={RuntimeIdentifier}]`,
-and each extra assets item adds one with its own metadata.
+then `PATH`); none is the error SBM5004. It then asks the host for its runtimes (`dotnet --list-runtimes`, at most 30
+seconds); a host that lists no `Microsoft.NETCore.App` runtime of version 10 or later is the error SBM5004 too, with the
+versions that it has, and the tool is not started (decision D62). A host that cannot answer (it does not start, fails or
+is too slow) is not rejected: the tool is started, and its failure is SBM5005. Otherwise it runs
+`dotnet {ToolDllPath} generate --nupkg {Package} --embed --msbuild-diagnostics --assets ... --output ... --report-file ... --notices-file ... @{SettingsFile} [literal settings]`,
+with each argument quoted when it has blanks, quotes, semicolons or line breaks, and a value of the task that starts
+with `@` written as `@@`. The literal settings are the `#!literal` lines of the settings file (see
+`SbomMarkWriteSettings`). The `--assets` value of the project is
+`{AssetsFile};tfm={TargetFrameworks joined by commas}[;rid={RuntimeIdentifier}]`, and each extra assets item adds one
+with its own metadata.
 
 `Msi` and `PayloadFolder` change the command: `dotnet {ToolDllPath} generate --msi {Msi} [--fallback-folder ...]
 --subject-name ... --subject-version ... --msbuild-diagnostics [--output ...] @{SettingsFile}`, or `generate --folder

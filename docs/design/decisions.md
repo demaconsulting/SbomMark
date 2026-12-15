@@ -2524,6 +2524,51 @@ after final signing.
   are part of the 0.1.0 contract. `report` on a package no longer reads a non-standard manifest layout that the
   library does not know: it reads what `NupkgSbom.ReadEmbedded` reads, as the other commands do.
 
+### D62. Builds of one checkout: isolate the publish step, no cross-process lock; settings that a response file cannot carry go on the command line
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. The 0.1.0 readiness review of the MSBuild
+  extension (B-01, S-01 to S-06). Renumber if needed: another branch of the same review may have taken the number.
+- **Context**: Two findings concern the pack. (a) Two `dotnet pack` runs against one checkout shared the folder
+  `obj/tool-publish/`, which `PackSbomMarkTool` emptied and filled with a publish of the tool that also rebuilt the
+  tool; a run could remove the folder under the other one (observed: "Could not find a part of the path", and a pack
+  that stayed running in the review). (b) The settings file is a response file of the tool, which drops a line that
+  starts with `#` and reads a line that starts with `@` as another response file, and ends an argument at a line break.
+- **Decision**:
+  1. **The publish step is private to a build.** `PackSbomMarkTool` publishes the tool into `obj/tool-publish/{guid}/`
+     and publishes it with `NoBuild=true`: the project reference already built the tool, so the step only reads the
+     build outputs and writes its own folder. The folder is deleted after `Pack` (`_RemoveToolPublish`).
+  2. **No lock between build processes.** A lock was built and tried: an exclusive open of a lock file around the
+     self-host build, released by the operating system when its process ends, with `Yield` while waiting. It made the
+     solution pack hang, even within one build: a build node runs one project at a time, and the section that holds
+     the lock builds projects that other projects, waiting for the lock, are part of. A lock that can wait for a
+     project that waits for it cannot be made safe without restructuring the self-host build, so the support
+     statement is narrower instead: the projects of one solution are packed in parallel (`-m`) and that is tested
+     (`SbomMarkMsbuild_Pack_SolutionInParallel_CompletesWithEveryPackageEmbedded`); two builds of one checkout at
+     the same time are not supported, because the SDK itself writes the shared `obj/` and `bin/` folders of each
+     project (the nuspec, the API report of the core library) and fails with a file error when two builds meet.
+     Use one checkout per build (a CI job has one).
+  3. **A setting that a response file cannot carry** is written as a comment line, `#!literal {option} {value}` with
+     the option and the value percent-encoded, and the task puts the pair on the command line after the response
+     file. The values are those that start with `#` or hold a line break. A value that starts with `@` is written
+     with the escape `@@` that the tool has, and so is a value of the task itself. The tool needs no change.
+  4. **A missing .NET 10 runtime is SBM5004**, as the documentation said: the task asks the host for its runtimes
+     (`dotnet --list-runtimes`) and rejects it, before it starts the tool, when none is a `Microsoft.NETCore.App` of
+     version 10 or later. A host that cannot answer is not rejected: the tool is started, and its failure is SBM5005.
+  5. **Real Visual Studio and C++ builds** are a known limitation of 0.1.0: the `vcxproj` support (`packages.config`,
+     `PackageReference`, `OutDir`, `IntDir`, `ConfigurationType`) is verified with stub projects only, and a pilot
+     confirms it. No test with Visual Studio is built for 0.1.0.
+  6. **The development dependency is not automatically private.** An ordinary `PackageReference` written by hand
+     makes the extension a dependency of the package that is packed; `dotnet add package` writes
+     `PrivateAssets="all"`, and a hand-written reference must too. The package tests cover both.
+- **Alternatives considered**: a lock around the whole pack (rejected for the deadlock in 2, and a failed build would
+  leave the lock to a reused node); a lock only around the publish (rejected: the publish no longer shares anything);
+  escaping `#` in the tool's response file parser (rejected for this review: it is a change of the tool and of its
+  contract; the command line carries the value as well).
+- **Consequences**: the settings file of a project whose setting starts with `#` or holds a line break has a literal
+  line, and the incremental build sees it as any other change. The node reuse of MSBuild with `SbomMarkTaskHost` is
+  tested with a copy of the task assembly that the next build replaces; without the task host the assembly stays
+  locked in a kept node, which depends on the operating system and is not asserted.
+
 ## Review Disposition
 
 Every finding of the two independent design reviews was accepted or modified, with the reason given. No finding was

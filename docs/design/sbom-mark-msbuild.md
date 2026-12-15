@@ -74,7 +74,9 @@ a multi-targeting project is handled once, in the outer build where pack runs. `
   gives an error when an output is missing. The package tests are outside `src/` and consume the packed extension.
 - **Task host** (decision D47): with `SbomMarkTaskHost` set to `true` the two `UsingTask` elements use
   `TaskFactory="TaskHostFactory"`, so the tasks run in a process that ends with the build and a reused MSBuild node
-  never holds the task assembly. The default is `false`: a consumer loads the assembly from the NuGet cache.
+  never holds the task assembly. The default is `false`: a consumer loads the assembly from the NuGet cache. The
+  test replaces a copy of the task assembly between two parallel packs with node reuse on; that a kept node locks
+  the assembly without the task host depends on the operating system and is not asserted.
 - **Bundled projects**: a package that ships the output of another project passes the restore data of that project as
   an `@(SbomMarkAssetsFile)` item with `Bundled="true"` (decision D47); the task passes the full path of every file
   item, so a relative `Include` is resolved against the project. The MSBuild package of this repository does
@@ -190,8 +192,15 @@ Build (Microsoft.Cpp.targets: ... Link)
 - **Recording the build tools** (`SbomMarkRecordBuildTools`, default `false`): writes a decoration with the MSBuild
   version (`MSBuildVersion`) and the toolset (`VCToolsVersion`, else `PlatformToolset`) as build-scope components of
   the subject, using only the properties that the build defines. The file is rewritten only when its content changes.
-- **Out of process**: the tool still needs a .NET 10 host (`DOTNET_HOST_PATH`, `PATH` or `DOTNET_ROOT`; SBM5004
-  otherwise), which a Visual Studio build image may lack.
+- **Out of process**: the tool still needs a .NET 10 or later runtime. The task finds the `dotnet` host
+  (`DOTNET_HOST_PATH`, `PATH` or `DOTNET_ROOT`) and asks it for its runtimes before it starts the tool; SBM5004 is
+  reported when there is no host, and when the host has no `Microsoft.NETCore.App` runtime of version 10 or later (the
+  message names the versions that it has). A Visual Studio build image may lack the runtime (decision D62).
+- **Builds of one checkout** (decision D62): the projects of one solution are packed in parallel (`-m`). The publish
+  step of the self-hosted pack writes a folder of its own (`obj/tool-publish/{guid}/`, deleted after `Pack`) and
+  publishes without a build, so it shares nothing with another pack. Two builds of one checkout at the same time are
+  not supported: the SDK writes the `obj/` and `bin/` folders of every project, and a lock between the builds was tried
+  and deadlocks (a build node runs one project at a time).
 
 ### Package Layout
 
@@ -210,9 +219,10 @@ The package is a development dependency with this layout:
   packages from their SBOMs (decisions D16 and D25; the dogfooding is a later pull request).
 
 The package has no `lib/` folder and no NuGet dependencies, so nothing from it is compiled against or flows to the
-packages its consumers publish. A consumer that references it as an ordinary `PackageReference` marks it
-`PrivateAssets="all"` (as `dotnet add package` does for a development dependency), so the package never appears in
-the nuspec of the consumer.
+packages its consumers publish, as long as the reference is private. `dotnet add package` writes the reference with
+`PrivateAssets="all"`, because the package is a development dependency; a reference that is written by hand must carry
+the attribute too, because NuGet does not apply it by itself: an ordinary `PackageReference` makes the extension a
+dependency of the consumer's package (decision D62).
 
 ## External Interfaces
 

@@ -21,10 +21,12 @@ N/A - standard test environment. The test project references `Microsoft.Build.Fr
   options and the settings file, and are quoted for the command line only when needed.
 - The arguments of an installer name the MSI or the payload folder, the fallback folder and the subject, and no
   package option; a task without exactly one input is SBM5005.
-- A missing `dotnet` host is SBM5004, a tool error line without a code is SBM5005, and a failed tool without an error in
-  the log is SBM5005 with its exit code.
-- The settings file has one argument per line, changes when the epoch or any setting changes, and keeps its time stamp
-  when nothing changes; each dead property that is set is SBM5011.
+- A missing `dotnet` host, and a host without a .NET 10 or later runtime, are SBM5004 (the package stays), a host that
+  cannot list its runtimes is not rejected, a tool error line without a code is SBM5005, and a failed tool without an
+  error in the log is SBM5005 with its exit code.
+- The settings file has one option and one value per line, changes when the epoch or any setting changes, and keeps its
+  time stamp when nothing changes; each dead property that is set is SBM5011. A value that starts with `@` is escaped,
+  and a value that starts with `#` or holds a line break reaches the tool on the command line.
 
 ### Test Scenarios
 
@@ -71,6 +73,23 @@ quotes the package, the assets value and the settings file. This scenario is tes
 **SbomMarkTask_Execute_HostMissing_ErrorSbm5004**: With an environment that names no host, `Execute` returns `false` and
 logs the one error SBM5004. This scenario is tested by `SbomMarkTask_Execute_HostMissing_ErrorSbm5004`.
 
+**SbomMarkTask_Execute_HostWithoutRuntime10_ErrorSbm5004**: A stand-in host that lists only `Microsoft.NETCore.App`
+runtimes older than 10 (an ASP.NET runtime of 10 does not count), or none, makes `Execute` return `false` with the one
+error SBM5004, which names the requirement, the versions that the host has and `DOTNET_ROOT`; the package stays and
+the tool is not started. This scenario is tested by `SbomMarkTask_Execute_HostWithoutRuntime10_ErrorSbm5004`.
+
+**SbomMarkTask_Execute_HostWithRuntime10OrUnknown_StartsTool**: A stand-in host that lists a runtime of version 10 or
+later, and one that fails to list its runtimes, are not rejected: the tool is started, and its failure is SBM5005, not
+SBM5004. This scenario is tested by `SbomMarkTask_Execute_HostWithRuntime10OrUnknown_StartsTool`.
+
+**SbomMarkTask_BuildToolArguments_LiteralSettings_FollowResponseFile**: A settings file with a supplier that starts
+with `#` and an author with a line break gives, after the response file, the two option and value pairs, and the
+command line quotes the value with the line break. This scenario is tested by
+`SbomMarkTask_BuildToolArguments_LiteralSettings_FollowResponseFile`.
+
+**SbomMarkTask_BuildToolArguments_ValueStartsWithAt_Escaped**: A sidecar folder that starts with `@` is passed as `@@`.
+This scenario is tested by `SbomMarkTask_BuildToolArguments_ValueStartsWithAt_Escaped`.
+
 **SbomMarkTask_Execute_FailureWithDeleteOnFailure_DeletesPackageUnlessSigned**: Packages given to a task whose tool runs
 under a real host and fails: the one run with `DeletePackageOnFailure` is deleted together with its `.snupkg`, the one
 run without it stays, and a package with the `.signature.p7s` entry stays although the flag is set; the log has the
@@ -102,6 +121,19 @@ messages stay as they are. This scenario is tested by
 **SbomMarkTask_ReportToolFailure_NoErrorLogged_ErrorSbm5005**: A failed tool that logged no error gives SBM5005; one
 that logged an error does not get a second. This scenario is tested by
 `SbomMarkTask_ReportToolFailure_NoErrorLogged_ErrorSbm5005`.
+
+**SbomMarkWriteSettings_BuildContent_ValueStartsWithAt_EscapedWithDoubleAt**: A supplier that starts with `@` is a line
+that starts with `@@` in the file, the argument list is unchanged, and no literal line is written. This scenario is
+tested by `SbomMarkWriteSettings_BuildContent_ValueStartsWithAt_EscapedWithDoubleAt`.
+
+**SbomMarkWriteSettings_BuildContent_ValueNeedsLiteral_WrittenAsLiteralCommentLine**: A supplier that starts with `#`,
+is only `#`, or holds a line break (LF or CR LF) is neither the option nor the value as a line of the file, but one
+`#!literal` comment line that decodes to the same option and value; the next setting is a line as before. This scenario
+is tested by `SbomMarkWriteSettings_BuildContent_ValueNeedsLiteral_WrittenAsLiteralCommentLine`.
+
+**SbomMarkWriteSettings_ReadLiteralArguments_OtherLines_Ignored**: Comments and options that are not literal lines are
+not read as literal arguments, and a malformed literal line is ignored. This scenario is tested by
+`SbomMarkWriteSettings_ReadLiteralArguments_OtherLines_Ignored`.
 
 **SbomMarkWriteSettings_BuildArguments_AllSettingsSet_MapsToToolOptions**: Every setting maps to its option, in the
 fixed order, with the formats as `all` and the supplier without its prefix. This scenario is tested by
