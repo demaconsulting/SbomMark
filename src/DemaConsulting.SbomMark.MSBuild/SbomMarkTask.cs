@@ -48,6 +48,24 @@ public sealed class SbomMarkTask : ToolTask
     private const string ConformanceCodePrefix = "SBM7";
 
     /// <summary>
+    ///     The oldest major version of the .NET runtime that runs the tool (the tool targets net10.0 and rolls forward).
+    /// </summary>
+    internal const int RequiredRuntimeMajor = 10;
+
+    /// <summary>
+    ///     How long the host may take to list its runtimes, in milliseconds.
+    /// </summary>
+    private const int RuntimeListTimeoutMilliseconds = 30_000;
+
+    /// <summary>
+    ///     A line of the output of <c>dotnet --list-runtimes</c> that names a <c>Microsoft.NETCore.App</c> runtime.
+    /// </summary>
+    private static readonly Regex RuntimeLine = new(
+        @"^Microsoft\.NETCore\.App (?<major>\d+)\.",
+        RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
     ///     A warning line of the tool in the MSBuild canonical format, split around the word <c>warning</c>.
     /// </summary>
     private static readonly Regex ToolWarningLine = new(
@@ -236,7 +254,8 @@ public sealed class SbomMarkTask : ToolTask
             return false;
         }
 
-        if (ResolveHost() == null)
+        var host = ResolveHost();
+        if (host == null)
         {
             Log.LogError(
                 null,
@@ -248,6 +267,26 @@ public sealed class SbomMarkTask : ToolTask
                 0,
                 0,
                 "The dotnet host that runs the SbomMark tool was not found. Install the .NET 10 runtime or set DOTNET_HOST_PATH.");
+            return false;
+        }
+
+        // A host without a .NET 10 runtime would start the tool and fail with an unspecific error of the host
+        var runtimes = ListRuntimeMajors(host);
+        if (runtimes != null && !runtimes.Any(major => major >= RequiredRuntimeMajor))
+        {
+            Log.LogError(
+                null,
+                "SBM5004",
+                null,
+                null,
+                0,
+                0,
+                0,
+                0,
+                "The dotnet host '{0}' has no .NET {1} or later runtime (installed Microsoft.NETCore.App major versions: {2}), which the SbomMark tool needs. Install the .NET {1} runtime, or set DOTNET_HOST_PATH or DOTNET_ROOT to a .NET installation that has it.",
+                host,
+                RequiredRuntimeMajor,
+                runtimes.Count == 0 ? "none" : string.Join(", ", runtimes.Distinct().OrderBy(major => major)));
             return false;
         }
 
@@ -381,7 +420,29 @@ public sealed class SbomMarkTask : ToolTask
         AddOption(arguments, "--report-file", ReportFile);
         AddOption(arguments, "--notices-file", NoticesFile);
         arguments.Add("@" + SettingsFile);
+
+        // The values that a response file cannot carry follow it (a value that starts with #, or holds a line break)
+        arguments.AddRange(ReadLiteralArguments());
         return arguments;
+    }
+
+    /// <summary>
+    ///     Reads the arguments that the settings file asks for on the command line.
+    /// </summary>
+    /// <returns>The arguments; empty when the settings file is not there.</returns>
+    private IReadOnlyList<string> ReadLiteralArguments()
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(SettingsFile) || !File.Exists(SettingsFile)
+                ? []
+                : SbomMarkWriteSettings.ReadLiteralArguments(File.ReadAllText(SettingsFile, System.Text.Encoding.UTF8));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The tool reports the settings file that it cannot read
+            return [];
+        }
     }
 
     /// <inheritdoc />
@@ -571,6 +632,56 @@ public sealed class SbomMarkTask : ToolTask
     }
 
     /// <summary>
+    ///     Lists the major versions of the <c>Microsoft.NETCore.App</c> runtimes that a <c>dotnet</c> host can run, by
+    ///     asking it (<c>dotnet --list-runtimes</c>).
+    /// </summary>
+    /// <param name="host">The path of the host.</param>
+    /// <returns>
+    ///     The major versions, empty when the host has no runtime; null when the host could not be asked (it did not
+    ///     start, failed or took too long), in which case the tool is started anyway and reports what is wrong.
+    /// </returns>
+    internal static IReadOnlyList<int>? ListRuntimeMajors(string host)
+    {
+        try
+        {
+            var startInfo = new System.Diagnostics.ProcessStartInfo(host, "--list-runtimes")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            using var process = System.Diagnostics.Process.Start(startInfo);
+            if (process == null)
+            {
+                return null;
+            }
+
+            // Read both streams without blocking, so that a host that fills one of them cannot stall the wait
+            var output = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(RuntimeListTimeoutMilliseconds))
+            {
+                process.Kill();
+                return null;
+            }
+
+            process.WaitForExit();
+            return process.ExitCode != 0
+                ? null
+                : RuntimeLine.Matches(output.Result)
+                    .Cast<Match>()
+                    .Select(match => int.Parse(match.Groups["major"].Value, System.Globalization.CultureInfo.InvariantCulture))
+                    .ToList();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or
+                                       NotSupportedException or OverflowException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     ///     Adds an option and its value when the value is not empty.
     /// </summary>
     /// <param name="arguments">The arguments.</param>
@@ -580,19 +691,21 @@ public sealed class SbomMarkTask : ToolTask
     {
         if (!string.IsNullOrWhiteSpace(value))
         {
+            // The tool reads an argument that starts with @ as a response file; @@ is the literal
+            var text = value!.Trim();
             arguments.Add(option);
-            arguments.Add(value!.Trim());
+            arguments.Add(text.StartsWith('@') ? "@" + text : text);
         }
     }
 
     /// <summary>
-    ///     Quotes an argument for the command line when it has blanks, quotes or semicolons.
+    ///     Quotes an argument for the command line when it has blanks, quotes, semicolons or line breaks.
     /// </summary>
     /// <param name="argument">The argument.</param>
     /// <returns>The argument as the command line carries it.</returns>
     internal static string Quote(string argument)
     {
-        if (argument.Length > 0 && argument.IndexOfAny([' ', '\t', '"', ';']) < 0)
+        if (argument.Length > 0 && argument.IndexOfAny([' ', '\t', '"', ';', '\r', '\n']) < 0)
         {
             return argument;
         }

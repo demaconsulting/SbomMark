@@ -101,6 +101,174 @@ public class SbomMarkTaskTests
     }
 
     /// <summary>
+    ///     Proves that the settings that a response file cannot carry (a value that starts with <c>#</c>, or holds a line
+    ///     break) follow the response file on the command line, in file order, and that the settings that it carries do
+    ///     not.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_BuildToolArguments_LiteralSettings_FollowResponseFile()
+    {
+        // Arrange: a settings file as the settings task writes it, with a supplier that starts with #
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-literal-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var settings = Path.Join(folder, "settings.rsp");
+            File.WriteAllText(settings, new SbomMarkWriteSettings { Supplier = "#1 Software", Author = "@Author\nTwo" }.BuildContent(null));
+            var task = new SbomMarkTask { Package = "Lib.nupkg", SettingsFile = settings };
+
+            // Act
+            var arguments = task.BuildToolArguments();
+
+            // Assert: the response file, then the two pairs; the quoted command line keeps each one argument
+            Assert.Equal(
+                ["generate", "--nupkg", "Lib.nupkg", "--embed", "--msbuild-diagnostics", "@" + settings, "--supplier", "#1 Software", "--author", "@Author\nTwo"],
+                arguments);
+            Assert.Contains("\"@Author\nTwo\"", task.CreateCommandLine(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a value of the task itself that starts with <c>@</c> is passed with the escape of the response
+    ///     file format, so that the tool does not take it for a response file.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_BuildToolArguments_ValueStartsWithAt_Escaped()
+    {
+        // Arrange
+        var task = new SbomMarkTask { Package = "Lib.nupkg", SettingsFile = "s.rsp", SidecarDirectory = "@sidecars" };
+
+        // Act
+        var arguments = task.BuildToolArguments();
+
+        // Assert
+        Assert.Equal(
+            ["generate", "--nupkg", "Lib.nupkg", "--embed", "--msbuild-diagnostics", "--output", "@@sidecars", "@s.rsp"],
+            arguments);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>dotnet</c> host without a .NET 10 or later runtime is reported as the error SBM5004 that
+    ///     names the runtimes that it has, before the tool is started, and that the package stays.
+    /// </summary>
+    /// <param name="runtimes">The output of the stand-in host for <c>--list-runtimes</c>.</param>
+    /// <param name="expectedVersions">The versions that the error names.</param>
+    [Theory]
+    [InlineData("Microsoft.NETCore.App 8.0.11 [/dotnet/shared/Microsoft.NETCore.App]\nMicrosoft.NETCore.App 9.0.2 [/dotnet/shared/Microsoft.NETCore.App]\nMicrosoft.AspNetCore.App 10.0.0 [/dotnet/shared/Microsoft.AspNetCore.App]", "8, 9")]
+    [InlineData("", "none")]
+    public void SbomMarkTask_Execute_HostWithoutRuntime10_ErrorSbm5004(string runtimes, string expectedVersions)
+    {
+        // Arrange: a stand-in host that lists only runtimes older than 10 (an ASP.NET runtime of 10 does not run the tool)
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-runtime-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var package = Path.Join(folder, "Lib.1.0.0.nupkg");
+            WriteZip(package, "lib/a.dll");
+            var engine = new RecordingBuildEngine();
+            var task = new SbomMarkTask
+            {
+                BuildEngine = engine,
+                ToolDllPath = "tool.dll",
+                Package = package,
+                SettingsFile = "s.rsp",
+                DeletePackageOnFailure = true,
+                DotNetHostPath = CreateStandInHost(folder, runtimes, 0),
+            };
+
+            // Act
+            var result = task.Execute();
+
+            // Assert: SBM5004 names the host, the requirement and what is installed, and nothing else was reported
+            Assert.False(result);
+            var error = Assert.Single(engine.Errors);
+            Assert.Equal("SBM5004", error.Code);
+            Assert.Contains(".NET 10 or later runtime", error.Message, StringComparison.Ordinal);
+            Assert.Contains("versions: " + expectedVersions, error.Message, StringComparison.Ordinal);
+            Assert.Contains("DOTNET_ROOT", error.Message, StringComparison.Ordinal);
+            Assert.True(File.Exists(package));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a host with a .NET 10 or later runtime, or one that cannot say what it has, is not rejected with
+    ///     SBM5004: the tool is started, and what goes wrong then is its own error (SBM5005).
+    /// </summary>
+    /// <param name="runtimes">The output of the stand-in host for <c>--list-runtimes</c>.</param>
+    /// <param name="exitCode">The exit code of the stand-in host.</param>
+    [Theory]
+    [InlineData("Microsoft.NETCore.App 10.0.1 [/dotnet/shared/Microsoft.NETCore.App]", 1)]
+    [InlineData("Microsoft.NETCore.App 8.0.11 [/dotnet/shared/Microsoft.NETCore.App]\nMicrosoft.NETCore.App 11.0.0 [/dotnet/shared/Microsoft.NETCore.App]", 1)]
+    [InlineData("Microsoft.NETCore.App 8.0.11 [/dotnet/shared/Microsoft.NETCore.App]", 7)]
+    public void SbomMarkTask_Execute_HostWithRuntime10OrUnknown_StartsTool(string runtimes, int exitCode)
+    {
+        // Arrange: the stand-in host lists its runtimes and exits with the given code for --list-runtimes; the tool
+        // start (any other arguments) exits with 1
+        var folder = Path.Join(Path.GetTempPath(), $"sbommark-runtime-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var engine = new RecordingBuildEngine();
+            var task = new SbomMarkTask
+            {
+                BuildEngine = engine,
+                ToolDllPath = "tool.dll",
+                Package = "Lib.nupkg",
+                SettingsFile = "s.rsp",
+                DotNetHostPath = CreateStandInHost(folder, runtimes, exitCode),
+            };
+
+            // Act
+            var result = task.Execute();
+
+            // Assert: the tool failed (exit code 1), which is not a host problem
+            Assert.False(result);
+            Assert.DoesNotContain(engine.Errors, error => error.Code == "SBM5004");
+            Assert.Contains(engine.Errors, error => error.Code == "SBM5005");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Writes a stand-in for the <c>dotnet</c> host: for <c>--list-runtimes</c> it prints the given lines and exits
+    ///     with the given code, for any other arguments (the start of the tool) it exits with 1.
+    /// </summary>
+    /// <param name="folder">The folder for the stand-in.</param>
+    /// <param name="runtimes">The lines to print, separated by line feeds.</param>
+    /// <param name="listExitCode">The exit code for <c>--list-runtimes</c>.</param>
+    /// <returns>The path of the stand-in.</returns>
+    private static string CreateStandInHost(string folder, string runtimes, int listExitCode)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var path = Path.Join(folder, "dotnet-stand-in.cmd");
+            var echoes = string.Concat(runtimes.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => $"echo {line}\r\n"));
+            File.WriteAllText(path, $"@echo off\r\nif \"%~1\"==\"--list-runtimes\" (\r\n{echoes}exit /b {listExitCode}\r\n)\r\nexit /b 1\r\n");
+            return path;
+        }
+
+        var script = Path.Join(folder, "dotnet-stand-in");
+        File.WriteAllText(script, $"#!/bin/sh\nif [ \"$1\" = \"--list-runtimes\" ]; then\ncat <<'EOF'\n{runtimes}\nEOF\nexit {listExitCode}\nfi\nexit 1\n");
+        using (var chmod = System.Diagnostics.Process.Start("chmod", ["+x", script]))
+        {
+            chmod.WaitForExit();
+        }
+
+        return script;
+    }
+
+    /// <summary>
     ///     Proves that the optional inputs leave their options out.
     /// </summary>
     [Fact]

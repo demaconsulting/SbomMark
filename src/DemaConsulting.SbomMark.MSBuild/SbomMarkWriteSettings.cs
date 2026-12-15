@@ -42,6 +42,12 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     private static readonly string[] SupplierPrefixes = ["Organization:", "Person:"];
 
     /// <summary>
+    ///     The start of a comment line of the settings file that carries an argument for the command line (see
+    ///     <see cref="AppendSetting"/>).
+    /// </summary>
+    internal const string LiteralPrefix = "#!literal ";
+
+    /// <summary>
     ///     Gets or sets the path of the settings file to write.
     /// </summary>
     [Required]
@@ -343,21 +349,91 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         {
             builder.Append("# selection: ").Append(fact).Append('\n');
         }
-        foreach (var argument in BuildArguments())
+        foreach (var setting in BuildSettings())
         {
-            builder.Append(argument).Append('\n');
+            AppendSetting(builder, setting);
         }
 
         return builder.ToString();
     }
 
     /// <summary>
+    ///     Decodes the literal-argument lines that the settings file holds: the options with the values that a response
+    ///     file cannot carry (see <see cref="AppendSetting"/>), for the task that runs the tool to put on the command line.
+    /// </summary>
+    /// <param name="content">The content of the settings file.</param>
+    /// <returns>The arguments, an option followed by its value, in file order.</returns>
+    internal static IReadOnlyList<string> ReadLiteralArguments(string content)
+    {
+        var arguments = new List<string>();
+        foreach (var line in content.Split('\n'))
+        {
+            if (!line.StartsWith(LiteralPrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var parts = line.Substring(LiteralPrefix.Length).Trim().Split(' ');
+            if (parts.Length == 2)
+            {
+                arguments.Add(Uri.UnescapeDataString(parts[0]));
+                arguments.Add(Uri.UnescapeDataString(parts[1]));
+            }
+        }
+
+        return arguments;
+    }
+
+    /// <summary>
+    ///     Writes one setting in the response file format of the tool: an option and its value on lines of their own.
+    ///     The tool reads a line that starts with <c>#</c> as a comment, a line that starts with <c>@</c> as the name of
+    ///     another response file (<c>@@</c> stands for a literal <c>@</c>), and a line break as the end of the argument,
+    ///     and it has no escape for the first and the last. A value that starts with <c>@</c> is written with the escape.
+    ///     A value that starts with <c>#</c> or holds a line break is not written as an argument: it is written as a comment
+    ///     line, <see cref="LiteralPrefix"/> and the percent-encoded option and value, which the task that runs the tool
+    ///     reads and puts on the command line after the response file (<see cref="ReadLiteralArguments"/>).
+    /// </summary>
+    /// <param name="builder">The file content.</param>
+    /// <param name="setting">The setting.</param>
+    private static void AppendSetting(StringBuilder builder, ToolSetting setting)
+    {
+        if (setting.Value == null)
+        {
+            builder.Append(setting.Option).Append('\n');
+        }
+        else if (setting.Value.StartsWith('#') || setting.Value.IndexOfAny(['\r', '\n']) >= 0)
+        {
+            builder.Append(LiteralPrefix).Append(Uri.EscapeDataString(setting.Option)).Append(' ')
+                .Append(Uri.EscapeDataString(setting.Value)).Append('\n');
+        }
+        else
+        {
+            builder.Append(setting.Option).Append('\n');
+            builder.Append(setting.Value.StartsWith('@') ? "@" + setting.Value : setting.Value).Append('\n');
+        }
+    }
+
+    /// <summary>
+    ///     One setting of the tool: an option, with its value unless it is a flag.
+    /// </summary>
+    /// <param name="Option">The option name.</param>
+    /// <param name="Value">The value, or null for a flag.</param>
+    private readonly record struct ToolSetting(string Option, string? Value);
+
+    /// <summary>
     ///     Builds the command-line arguments that the settings stand for.
     /// </summary>
     /// <returns>The arguments, in a fixed order.</returns>
-    internal IReadOnlyList<string> BuildArguments()
+    internal IReadOnlyList<string> BuildArguments() =>
+        [.. BuildSettings().SelectMany(setting => setting.Value == null ? [setting.Option] : new[] { setting.Option, setting.Value })];
+
+    /// <summary>
+    ///     Builds the settings as options with their values, so that the response file can treat each value on its own.
+    /// </summary>
+    /// <returns>The settings, in a fixed order.</returns>
+    private List<ToolSetting> BuildSettings()
     {
-        var arguments = new List<string>();
+        var arguments = new List<ToolSetting>();
         Add(arguments, "--format", FormatArgument());
         Add(arguments, "--supplier", StripSupplierPrefix(Supplier));
         Add(arguments, "--author", Author);
@@ -598,12 +674,11 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     /// <param name="arguments">The arguments.</param>
     /// <param name="option">The option name.</param>
     /// <param name="value">The value, or null.</param>
-    private static void Add(List<string> arguments, string option, string? value)
+    private static void Add(List<ToolSetting> arguments, string option, string? value)
     {
         if (!string.IsNullOrWhiteSpace(value))
         {
-            arguments.Add(option);
-            arguments.Add(value!.Trim());
+            arguments.Add(new ToolSetting(option, value!.Trim()));
         }
     }
 
@@ -613,11 +688,11 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     /// <param name="arguments">The arguments.</param>
     /// <param name="option">The option name.</param>
     /// <param name="set">Whether the flag is set.</param>
-    private static void AddFlag(List<string> arguments, string option, bool set)
+    private static void AddFlag(List<ToolSetting> arguments, string option, bool set)
     {
         if (set)
         {
-            arguments.Add(option);
+            arguments.Add(new ToolSetting(option, null));
         }
     }
 
