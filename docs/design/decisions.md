@@ -2472,6 +2472,58 @@ after final signing.
   relationship type: SBM2001 is not reported for it, and it is read as derived-from. The digest of such a loaded
   document is computed from a model that now holds the edge.
 
+### D61. The 0.1.0 readiness review of the core library and the tool: qualification evidence and input contracts
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. Fixes the findings of the 0.1.0 readiness
+  reviews of the core library and the tool, except the prerelease FileScope dependency, which stays an owner decision.
+- **Context**: The reviews found that `--validate` ran seven happy paths, which is thin evidence for qualifying the
+  installed tool in a regulated environment, that a few inputs were accepted or ignored without a word (an undefined
+  `SbomFormat`, `--results` without `--validate`, option lists that the caller still owned), and that two messages did
+  not tell the truth (SBM3006, and the uncoded error of `report` for a package without an SBOM).
+- **Decision**:
+  1. **Self-validation covers the failure paths.** Ten tests join the seven: each format alone, a package whose file
+     was replaced or removed after the embedding (`verify` exits 1), the extraction round trip (the package verifies
+     against each extracted file), a package without an embedded SBOM (SBM6001 from `verify`, `check`, `report` and
+     `extract`, and no file from `extract`), a `check` that fails on a denied license (SBM7301, exit 1) and one that
+     passes (exit 0), bad input to `check` (SBM1001, SBM7306, SBM7305), `check` and `report` of both formats, and the
+     usage errors. Each is generated in its own temporary folder from a fixture that the tool writes (no input files),
+     takes milliseconds, and is a result of the TRX file under a stable name that starts with `SbomMarkTool_`. A failure
+     test checks the exit code and the code of the error that the run logged, so a command that fails for another reason
+     does not pass. Folder generation, the MSI fallback, response files and the help-card catalog stay covered by the
+     tool tests of the repository; the self-validation does not duplicate them (a regulated user who needs them cites
+     the test suite).
+  2. **`--results` needs `--validate`.** Only self-validation writes a results file, so naming one without `--validate`
+     (also with `--help` or `--version`) is an argument error: `Error: --results (--result) can only be used with
+     --validate`, exit code 1, and nothing else runs. The check is in `Program.Run`, not in `Context.Create`, so that
+     the parser stays a parser. The short help lists the alias as `--results, --result <file>`: the alias is accepted
+     and documented, the DEMA tools that came after the first generation show it the same way (YamlLint, ApiMark,
+     NuGetInstaller), and a tool that has no installed base does not need to hide a legacy spelling.
+  3. **`report` reads a package like the other commands.** It uses `NupkgSbom.ReadEmbedded`, so a missing or broken
+     package is SBM3007 and a package without an embedded SBOM is SBM6001 (exit code 1), the codes of `verify` and
+     `extract`. The tool writes the SBM6001 line itself (`Context.WriteCodedError`, with the MSBuild origin when
+     requested) because the public API gives it no diagnostic object for a null result; `check` uses the same method.
+  4. **Format lists are validated.** `NupkgSbom.Embed` and `NupkgSbom.Extract` throw `ArgumentOutOfRangeException` for
+     a value that is not a defined `SbomFormat`, before the package is touched, as `SbomDocument.Save` and the format
+     registry already do. A duplicate of a defined format is harmless.
+  5. **Options are snapshots.** The list properties of `SbomGenerationOptions`, `SbomEmbedOptions` and
+     `SbomAssetsBinding.TargetFrameworks` copy the list into a read-only collection when they are set (as
+     `SbomCheckOptions.Profiles` already did), and a null list is an `ArgumentNullException` at that point. The property
+     types stay `IReadOnlyList<T>` and every initializer (a collection expression or a list) still compiles, so the API
+     is source-compatible; only the later change of the caller's list stops having an effect. The elements are not
+     copied: `SbomDecoration`, `SbomInputSbom` and the other element types are immutable or init-only data.
+  6. **SBM3006 says what it checks.** The title now reads "the supplier is missing or repeats the package id or the
+     project name of the assets file", which is what the generator compares (the SDK defaults the authors to the
+     assembly name, which is usually one of the two).
+- **Alternatives considered**: Narrowing the qualification claim instead of widening the suite (rejected: the claim is
+  the point of `--validate`); a warning instead of an error for `--results` alone (rejected: a pipeline that expects
+  evidence must fail); removing the `--result` alias (rejected: it is documented and tested, and removing it is a
+  breaking change for no gain); exposing the options as immutable collection types (rejected: it breaks source
+  compatibility for callers that assign a `List<T>`).
+- **Consequences**: `Validation.Run` reports 17 tests; requirements that cite the self-validation results by platform
+  (`SbomMarkTool-Platform-*`) cite the new tests too. The text of SBM3006 and the exceptions of `Embed` and `Extract`
+  are part of the 0.1.0 contract. `report` on a package no longer reads a non-standard manifest layout that the
+  library does not know: it reads what `NupkgSbom.ReadEmbedded` reads, as the other commands do.
+
 ## Review Disposition
 
 Every finding of the two independent design reviews was accepted or modified, with the reason given. No finding was

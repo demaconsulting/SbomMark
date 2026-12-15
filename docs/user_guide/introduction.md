@@ -161,7 +161,8 @@ sbommark report My.Lib.1.0.0.cdx.json --notices --output notices.md
 `--depth <n>` sets the heading level of the title and the other headings follow it. Options: `--title <text>`,
 `--group none|license|supplier`, `--third-party-only`, `--dependencies direct|all` and `--build-dependencies`, which
 lists build-time and development-only components in a separate section. `--notices` writes the third-party notices
-instead (every redistributed component, without versions); only `--depth`, `--title` and `--output` apply to it.
+instead (every redistributed component, without versions); only `--depth`, `--title` and `--output` apply to it. A
+package that embeds no SBOM is the error `SBM6001`, and a package that is missing or is not a zip archive is `SBM3007`.
 
 ## Command Diagnostics
 
@@ -224,7 +225,8 @@ To save validation results to a file:
 sbommark --validate --results results.trx
 ```
 
-The `--result` option is an accepted alias for `--results`.
+The `--result` option is an accepted alias for `--results`. The option works only together with `--validate`; without
+it the tool stops with an error and exit code 1.
 
 When a validation test fails, the tool exits with a non-zero exit code, so a CI step that runs the
 validation fails with it.
@@ -2271,10 +2273,12 @@ var findings = NupkgSbom.Verify(package);
 NupkgSbom.Extract(package, "release", [SbomFormat.CycloneDx, SbomFormat.Spdx]);
 ```
 
-All three only read the package, so they work on a signed package. To describe a folder instead of a package, set
-`SbomGenerationOptions.PayloadDirectory`, `SubjectName` and `SubjectVersion`; the components come from the `*.deps.json`
-files of the folder and from the `packages.config` files that `PackagesConfigs` names (with `PackagesDirectory`), which
-also work for a package and for an installer.
+All three only read the package, so they work on a signed package. `Embed` and `Extract` throw
+`ArgumentOutOfRangeException` for a format that is not a defined `SbomFormat`. The options copy the lists that you give
+them when you set them, so a later change of your list has no effect on the run. To describe a folder instead of a
+package, set `SbomGenerationOptions.PayloadDirectory`, `SubjectName` and `SubjectVersion`; the components come from the
+`*.deps.json` files of the folder and from the `packages.config` files that `PackagesConfigs` names (with
+`PackagesDirectory`), which also work for a package and for an installer.
 
 # Examples
 
