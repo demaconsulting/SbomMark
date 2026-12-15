@@ -34,18 +34,19 @@ The command is stateless: a static class with no instance state. Its input is th
   SBOM cannot be loaded, the diagnostics of the `SbomException` are reported through `Context.WriteFailure`,
   `Context.ExitCode` is 1 and nothing is written.
 
-The command loads the SBOM, writes the report into memory, and then writes the memory to its destination, so that
-a failure leaves no partial file. An input that ends in `.nupkg` is opened as a zip archive and the SBOM is the
-entry under `_manifest/` that ends in `.cdx.json`, else `.spdx.json`, else any other `.json` (entries in ordinal
-order). This is the reader of this change; the package reader of the Packaging subsystem replaces it later.
+The command loads the SBOM, writes the report into memory, and then writes the memory to its destination, so that a
+failure leaves no partial file. An input that ends in `.nupkg` is read with `NupkgSbom.ReadEmbedded`, which prefers the
+CycloneDX SBOM under `_manifest/`, then SPDX, then any other SBOM of the folder.
 
 #### Error Handling
 
 A bad argument throws `ArgumentException`: anything but one input, an invalid `--group` or `--dependencies` value.
-A package that does not exist throws `FileNotFoundException`, one that is not a zip archive or holds no SBOM throws
-`InvalidDataException`, and an output file that cannot be written throws an `IOException`; `Program.Main` reports
-all of them as expected errors with exit code 1. An SBOM that is missing or invalid is a `SbomException` with coded
-diagnostics (for example SBM1001), which the command reports before it returns.
+An output file that cannot be written throws an `IOException`; `Program.Main` reports it as an expected error with exit
+code 1. An SBOM or package that is missing or unreadable is a `SbomException` with coded diagnostics (for example
+SBM1001 for an SBOM file, SBM3007 for a package that does not exist or is not a zip archive), which the command reports
+before it returns. A package that embeds no SBOM is reported by the command itself as the error SBM6001
+(`Context.WriteCodedError`), the finding that `check`, `verify` and `extract` give for the same package, and
+`Context.ExitCode` is 1.
 
 #### Dependencies
 

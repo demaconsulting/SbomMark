@@ -99,7 +99,7 @@ internal static class CheckCommand
             if (document == null)
             {
                 // SBM6001: the package embeds no SBOM of the family that the check applies to
-                context.WriteError($"error SBM6001: The package has no embedded CycloneDX SBOM ({Path.GetFileName(input)})");
+                context.WriteCodedError("SBM6001", $"The package has no embedded CycloneDX SBOM ({Path.GetFileName(input)})");
                 return;
             }
 

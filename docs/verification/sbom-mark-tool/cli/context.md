@@ -229,6 +229,11 @@ This scenario is tested by `Context_WriteDiagnostic_Error_WritesErrorLineAndSets
 output, or to standard error on request, and the exit code stays 0. This scenario is tested by
 `Context_WriteDiagnostic_Warning_KeepsExitCodeZeroAndHonorsErrorStream`.
 
+**Context_WriteCodedError_PlainAndMsbuild_WritesErrorLineAndSetsExitCode**: an error with a code that the tool found
+itself is written as `error SBM6001: ...` and, with `--msbuild-diagnostics`, as `SbomMark : error SBM6001: ...`; the
+exit code becomes 1, and a null code or message throws `ArgumentNullException`. This scenario is tested by
+`Context_WriteCodedError_PlainAndMsbuild_WritesErrorLineAndSetsExitCode`.
+
 **Context_Create_CheckCommand_ParsesInputAndOptions**: `Context.Create` is called with `--silent`, the command `check`,
 an input, two `--profile` options, `--policy` and a global `--depth` after the command; `Command` is `check`,
 `Arguments` holds the input, `GetOptions` returns both profiles in order and `GetOption` the last, an option that was

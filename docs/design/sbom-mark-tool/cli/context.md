@@ -110,6 +110,14 @@ generated documents.
 **WriteFailure**: Writes the diagnostics of a `SbomException`, or its message when it carries none, so that
 `ExitCode` becomes 1.
 
+**WriteCodedError**: Writes an error that has an SBM code but no `SbomDiagnostic`, because the tool found it itself (the
+package without an embedded SBOM of `check` and `report`, SBM6001).
+
+- *Parameters*: `string code`, `string message` (`ArgumentNullException` when null).
+- *Returns*: `void`.
+- *Postconditions*: The line is `error {code}: {message}`, with the origin `SbomMark : ` in front with
+  `--msbuild-diagnostics`, as for an error of `WriteDiagnostic`; it goes through `WriteError`, so `ExitCode` becomes 1.
+
 **FormatDiagnostic** (static): Formats a diagnostic as `severity CODE: message`, then ` (location)` when it has a
 location and ` [clause]` when it has a clause, without the MSBuild origin.
 

@@ -44,9 +44,13 @@ dependency `Fixture.Transitive`; `--dependencies all` does. This scenario is tes
 **ReportCommand_Run_NupkgInput_ReadsEmbeddedSbom**: a `.nupkg` that holds the SPDX SBOM under `_manifest/` is
 reported; the report names `Fixture.Dep`. This scenario is tested by `ReportCommand_Run_NupkgInput_ReadsEmbeddedSbom`.
 
-**ReportCommand_Run_NupkgWithoutSbom_ThrowsInvalidDataException**: a `.nupkg` without an SBOM throws an
-`InvalidDataException` that names `_manifest/`. This scenario is tested by
-`ReportCommand_Run_NupkgWithoutSbom_ThrowsInvalidDataException`.
+**ReportCommand_Run_NupkgWithoutSbom_ReportsSbm6001AndExitsOne**: a `.nupkg` without an SBOM gives `error SBM6001:`
+that names the package, exit code 1 and no output file. This scenario is tested by
+`ReportCommand_Run_NupkgWithoutSbom_ReportsSbm6001AndExitsOne`.
+
+**ReportCommand_Run_MissingOrBrokenPackage_ReportsSbm3007AndExitsOne**: a `.nupkg` that does not exist and one that is
+not a zip archive each give `error SBM3007:` and exit code 1. This scenario is tested by
+`ReportCommand_Run_MissingOrBrokenPackage_ReportsSbm3007AndExitsOne`.
 
 **ReportCommand_Run_MissingSbomFile_ReportsErrorAndExitsOne**: a file that does not exist gives `error SBM1001:` and
 exit code 1. This scenario is tested by `ReportCommand_Run_MissingSbomFile_ReportsErrorAndExitsOne`.

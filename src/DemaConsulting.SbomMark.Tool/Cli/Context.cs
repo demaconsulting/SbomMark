@@ -803,6 +803,26 @@ internal sealed class Context : IDisposable
 
         return diagnostic.Clause == null ? line : $"{line} [{diagnostic.Clause}]";
     }
+
+    /// <summary>
+    ///     Writes an error that has an SBM code but no <see cref="SbomDiagnostic"/>, because the tool found it itself.
+    /// </summary>
+    /// <param name="code">The code, such as <c>SBM6001</c>.</param>
+    /// <param name="message">The message.</param>
+    /// <remarks>
+    ///     The line has the shape that <see cref="WriteDiagnostic"/> gives an error: <c>error {code}: {message}</c>,
+    ///     with the MSBuild origin in front in the MSBuild canonical format. <see cref="ExitCode"/> becomes 1.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="code"/> or <paramref name="message"/> is null.</exception>
+    public void WriteCodedError(string code, string message)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        ArgumentNullException.ThrowIfNull(message);
+
+        var line = $"error {code}: {message}";
+        WriteError(MsbuildDiagnostics ? $"{DiagnosticOrigin} : {line}" : line);
+    }
+
     /// <summary>
     ///     Writes the diagnostics of a failed SBOM operation, or its message when it carries none.
     /// </summary>

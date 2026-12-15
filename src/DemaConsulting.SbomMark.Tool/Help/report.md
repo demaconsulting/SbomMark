@@ -64,4 +64,5 @@ other than `--depth`, `--title`, and `--output` do not apply to it;
 [[#notices]] shows the call.
 
 **Errors.** A missing or unreadable input gives an error line with its
-code and exit code 1, as [[#missing]] shows.
+code and exit code 1, as [[#missing]] shows. A package that embeds no SBOM is
+`SBM6001`, as for `check`, `verify` and `extract`.

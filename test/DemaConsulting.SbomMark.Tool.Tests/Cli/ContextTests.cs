@@ -797,6 +797,41 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that an error with a code that the tool found itself is written as an error line, in the MSBuild format
+    ///     when requested, and sets the exit code.
+    /// </summary>
+    [Fact]
+    public void Context_WriteCodedError_PlainAndMsbuild_WritesErrorLineAndSetsExitCode()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var logFile = folder.Combine("context.log");
+
+        // Act: write it plainly and in the MSBuild format
+        using (var plain = Context.Create(["--silent", "--log", logFile]))
+        {
+            Assert.Equal(0, plain.ExitCode);
+            plain.WriteCodedError("SBM6001", "The package has no embedded SBOM (a.nupkg)");
+            Assert.Equal(1, plain.ExitCode);
+        }
+
+        var plainLog = File.ReadAllText(logFile);
+        using (var msbuild = Context.Create(["--silent", "--msbuild-diagnostics", "--log", logFile]))
+        {
+            msbuild.WriteCodedError("SBM6001", "The package has no embedded SBOM (a.nupkg)");
+            Assert.Equal(1, msbuild.ExitCode);
+            Assert.Throws<ArgumentNullException>(() => msbuild.WriteCodedError(null!, "message"));
+            Assert.Throws<ArgumentNullException>(() => msbuild.WriteCodedError("SBM6001", null!));
+        }
+
+        var msbuildLog = File.ReadAllText(logFile);
+
+        // Assert: the same shape as the line of a diagnostic
+        Assert.Equal("error SBM6001: The package has no embedded SBOM (a.nupkg)", plainLog.Trim());
+        Assert.Equal("SbomMark : error SBM6001: The package has no embedded SBOM (a.nupkg)", msbuildLog.Trim());
+    }
+
+    /// <summary>
     ///     Test that a warning diagnostic leaves the exit code alone and can be directed to the error output.
     /// </summary>
     [Fact]

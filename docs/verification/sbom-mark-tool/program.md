@@ -33,9 +33,16 @@ appear, the banner prefix does not appear, and exit code is 0, confirming versio
 with no banner. This scenario is tested by `Program_Run_WithVersionFlag_DisplaysVersionOnly`.
 
 **Program_Run_WithHelpFlag_DisplaysUsageInformation**: `Program.Run` is called with a context
-from `["--help"]`; the output contains "Usage:", "Options:", "--version", "--help", and the
+from `["--help"]`; the output contains "Usage:", "Options:", "--version", "--help", the
+`--results, --result <file>` line, and the
 `help [topic]` usage line, ends with the pointer to the help command, and exit code is 0. This
 scenario is tested by `Program_Run_WithHelpFlag_DisplaysUsageInformation`.
+
+**Program_Main_ResultsWithoutValidate_ReportsUsageErrorAndWritesNothing**: `Program.Main` is invoked with `--results` or
+`--result` and a path, alone and together with `--version` or `--help`, and without `--validate`; standard error is
+exactly `Error: --results (--result) can only be used with --validate`, the exit code is 1, no file is written and no
+other action (no banner) runs. This scenario is tested by
+`Program_Main_ResultsWithoutValidate_ReportsUsageErrorAndWritesNothing`.
 
 **Program_Run_WithValidateFlag_RunsValidation**: `Program.Run` is called with a context from
 `["--validate"]`; the output contains "Total Tests:" and exit code is 0, confirming the

@@ -139,10 +139,18 @@ internal static class Program
     ///     Dispatch is priority-ordered: version check first, then help, then self-validation, then the
     ///     command, then main tool logic. Only the highest-priority matching action is executed per invocation.
     ///     The banner is printed for every action except the version query and a command, whose standard
-    ///     output may be a generated document.
+    ///     output may be a generated document. A results file is written only by self-validation, so
+    ///     <c>--results</c> without <c>--validate</c> is refused before anything else happens.
     /// </remarks>
+    /// <exception cref="ArgumentException">Thrown when a results file is named without <c>--validate</c>.</exception>
     public static void Run(Context context)
     {
+        // A results file that no action writes would be silently ignored, so it is a usage error
+        if (context.ResultsFile != null && !context.Validate)
+        {
+            throw new ArgumentException("--results (--result) can only be used with --validate");
+        }
+
         // Priority 1: Version query
         if (context.Version)
         {
@@ -254,7 +262,7 @@ internal static class Program
         context.WriteLine("  -?, -h, --help             Display this help message");
         context.WriteLine("  --silent                   Suppress console output");
         context.WriteLine("  --validate                 Run self-validation");
-        context.WriteLine("  --results <file>           Write validation results to file (.trx or .xml)");
+        context.WriteLine("  --results, --result <file> Write validation results to file (.trx or .xml)");
         context.WriteLine("  --depth <#>                Set heading depth for markdown output (default: 1)");
         context.WriteLine("  --log <file>               Write output to log file");
         context.WriteLine("  --msbuild-diagnostics      Print diagnostics in the MSBuild canonical format");
