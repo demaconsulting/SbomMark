@@ -1960,7 +1960,8 @@ The summary lists every decision, D1 to D62, in order, each with the status that
   System.Text.Json 10 in Visual Studio's MSBuild is the conflict to avoid).
 - **Consequences**: The core package is smaller and has one behavior on every target. A .NET Framework or .NET 8 project
   can no longer reference the core library as a package (it never had a consumer); it uses the tool or the MSBuild
-  extension. A stable SbomMark core package still waits for a stable FileScope release (NU5104).
+  extension. A stable SbomMark core package waited for a stable FileScope release (NU5104); resolved 2026-12-15 by
+  FileScope 0.1.0.
 
 ### D53. Rollout minors: every output of a bundled project, command help, one SBM3004 per package, and the explained SBM7213 difference
 
