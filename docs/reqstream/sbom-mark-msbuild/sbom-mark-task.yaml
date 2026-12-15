@@ -112,12 +112,17 @@ sections:
               - SbomMarkWriteSettings_Execute_DeadPropertyTreatWarningsAsErrors_ErrorSbm5011
           - id: SbomMarkMsbuild-SbomMarkTask-ToolHost
             title: >-
-              The SbomMarkTask class shall report a missing dotnet host as SBM5004.
+              The SbomMarkTask class shall report a missing dotnet host, and a host that has no .NET 10 or later
+              runtime, as SBM5004.
             justification: |
-              A build without a host must fail with a clear code instead of a process error.
+              A build without a host or without the runtime that the tool needs must fail with a clear code instead of
+              a process error of the host (decision D62). A host that cannot say which runtimes it has is not
+              rejected: the tool is started and reports its own failure.
             tests:
               - SbomMarkTask_Execute_HostMissing_ErrorSbm5004
               - SbomMarkTask_ResolveHost_OverrideAndEnvironment_FindsHost
+              - SbomMarkTask_Execute_HostWithoutRuntime10_ErrorSbm5004
+              - SbomMarkTask_Execute_HostWithRuntime10OrUnknown_StartsTool
 
           - id: SbomMarkMsbuild-SbomMarkTask-ToolFailure
             title: >-
@@ -145,6 +150,23 @@ sections:
               - SbomMarkWriteSettings_BuildArguments_NothingSet_NoArguments
               - SbomMarkWriteSettings_BuildArguments_Formats_MappedToFormatOption
               - SbomMarkWriteSettings_StripSupplierPrefix_Supplier_PrefixRemoved
+
+          - id: SbomMarkMsbuild-SbomMarkTask-SettingValues
+            title: >-
+              The SbomMarkWriteSettings and SbomMarkTask classes shall pass a setting whose value starts with # or @ or
+              holds a line break to the tool unchanged.
+            justification: |
+              The tool reads the settings file as a response file, which drops a line that starts with #, reads a line
+              that starts with @ as the name of another file and ends an argument at a line break. The task escapes @
+              as the format allows and passes the other values on the command line after the response file, so the
+              tool needs no change (decision D62).
+            tests:
+              - SbomMarkWriteSettings_BuildContent_ValueStartsWithAt_EscapedWithDoubleAt
+              - SbomMarkWriteSettings_BuildContent_ValueNeedsLiteral_WrittenAsLiteralCommentLine
+              - SbomMarkWriteSettings_ReadLiteralArguments_OtherLines_Ignored
+              - SbomMarkTask_BuildToolArguments_LiteralSettings_FollowResponseFile
+              - SbomMarkTask_BuildToolArguments_ValueStartsWithAt_Escaped
+              - SbomMarkTask_BuildToolArguments_EveryValueStartsWithAt_Escaped
 
           - id: SbomMarkMsbuild-SbomMarkTask-ConformanceIncludeExcluded
             title: >-

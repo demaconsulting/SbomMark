@@ -242,12 +242,57 @@ sections:
           - SbomMarkMsbuild_Pack_SignedPackage_ErrorSbm5007
 
       - id: SbomMarkMsbuild-System-NoDependencyFlow
-        title: The package shall add no NuGet dependency to the consumers of the packages that reference it.
+        title: >-
+          The package shall add no NuGet dependency to the consumers of the packages that reference it with
+          PrivateAssets="all", which is the reference that dotnet add package writes.
         tags: [system]
         justification: |
-          SbomMark is a build-time tool, so it must never become a dependency of the packages it is used on.
+          SbomMark is a build-time tool, so it must never become a dependency of the packages it is used on. The
+          package is a development dependency, but NuGet applies PrivateAssets="all" only when dotnet add package
+          writes the reference, so a reference that is written by hand has to carry it, and without it the package
+          does flow (decision D62); the tests show both.
         tests:
           - SbomMarkMsbuild_Pack_ConsumerNuspec_HasNoSbomMarkDependency
+          - SbomMarkMsbuild_Pack_PrivateAssetsReference_ExtensionDoesNotFlow
+          - SbomMarkMsbuild_AddPackage_WritesPrivateAssets_ExtensionDoesNotFlow
+          - SbomMarkMsbuild_Pack_OrdinaryPackageReference_ExtensionFlowsAsDependency
+
+      - id: SbomMarkMsbuild-System-ParallelPack
+        title: >-
+          SbomMarkMsbuild shall embed the SBOMs in the package of every project of a solution that is packed in
+          parallel, and the pack shall finish.
+        tags: [system]
+        justification: |
+          A solution pack with several build nodes is the default of a developer build and of CI. The projects pack
+          and run the hook at the same time, so the hook must share no state between projects. The test is bounded in
+          time, so a hang fails it (decision D62).
+        tests:
+          - SbomMarkMsbuild_Pack_SolutionInParallel_CompletesWithEveryPackageEmbedded
+
+      - id: SbomMarkMsbuild-System-SettingValues
+        title: >-
+          SbomMarkMsbuild shall pass the value of a setting to the tool as it was given, also when it starts with # or
+          @.
+        tags: [system]
+        justification: |
+          The settings reach the tool in a response file, which drops a line that starts with # and reads a line that
+          starts with @ as another response file, so a supplier such as "#1 Software" would be lost or fail the build
+          (decision D62).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-SettingValues
+        tests:
+          - SbomMarkMsbuild_Pack_SupplierWithSpecialFirstCharacter_ReachesToolWhole
+
+      - id: SbomMarkMsbuild-System-UnicodePaths
+        title: >-
+          SbomMarkMsbuild shall embed the SBOMs and write the sidecar, report and notices files in a checkout whose path
+          holds blanks and characters outside ASCII.
+        tags: [system]
+        justification: |
+          A developer's checkout path is not ASCII or free of blanks, and the paths reach the tool in a response file
+          and on a command line.
+        tests:
+          - SbomMarkMsbuild_Pack_UnicodeAndSpacePath_WritesEveryOutput
 
       - id: SbomMarkMsbuild-System-ThirdPartyNotices
         title: >-
@@ -378,6 +423,7 @@ sections:
           cache and gains nothing from the extra process.
         tests:
           - SbomMarkMsbuild_Pack_TaskHost_SbomsAreTheSameAsInProcess
+          - SbomMarkMsbuild_Pack_TaskHostWithNodeReuse_NextBuildReplacesTaskAssembly
 
       - id: SbomMarkMsbuild-System-SelfHosting
         title: >-

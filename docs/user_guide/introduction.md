@@ -939,6 +939,12 @@ is a development dependency and needs a .NET 10 or later runtime, because it run
 <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="x.y.z" PrivateAssets="all" />
 ```
 
+`dotnet add package` writes `PrivateAssets="all"` by itself, because the package is a development dependency. A
+reference that you write by hand must carry it: without it, NuGet makes the extension a dependency of the package that
+you pack, and every consumer of that package restores it. If the .NET host has no .NET 10 or later runtime, the pack
+fails with `SBM5004` and names the runtimes that it found. Projects of one solution are packed in parallel without a
+problem; two builds of one checkout at the same time are not supported (use one checkout per build).
+
 The SBOM describes the package that NuGet reports as the output of the pack, so it is correct for single-target,
 multi-target, `PackAsTool` (also with a runtime identifier per package) and `NuspecFile` projects, for
 `GeneratePackageOnBuild` and for `dotnet pack --no-build`. The identity of the package (id and version) always comes

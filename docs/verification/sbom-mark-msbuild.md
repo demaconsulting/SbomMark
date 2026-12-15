@@ -302,6 +302,42 @@ tested by `SbomMarkMsbuild_Pack_BundledToolWithoutEvidence_ReportsUnattributedBi
 bundled tool and Newtonsoft.Json their purls, so the extra assets item and its metadata reach the task in the task host
 process. This scenario is tested by `SbomMarkMsbuild_Pack_TaskHost_SbomsAreTheSameAsInProcess`.
 
+**SbomMarkMsbuild_Pack_TaskHostWithNodeReuse_NextBuildReplacesTaskAssembly**: A parallel solution pack with MSBuild node
+reuse on loads the task assembly from a copy in the workspace (`SbomMarkTaskAssembly`) with `SbomMarkTaskHost=true`; the
+copy is then replaced, which does not fail, and a second pack with a changed supplier regenerates the SBOMs (the first
+has the first supplier and the second only the second one). That a kept node locks the assembly without the task host
+depends on the operating system and is not asserted. The nodes that the run leaves end by themselves when idle. This
+scenario is tested by `SbomMarkMsbuild_Pack_TaskHostWithNodeReuse_NextBuildReplacesTaskAssembly`.
+
+**SbomMarkMsbuild_Pack_SolutionInParallel_CompletesWithEveryPackageEmbedded**: The tool-shaped fixture, packed as a
+solution with four build nodes within the time limit of the harness (ten minutes, after which the run is ended and
+fails), gives the library and the tool their packages with both SBOMs, the tool records the library by its package
+identity, the internal library has no package, and no SBM3016 is reported. Two builds of one checkout at the same time
+are not part of the contract (decision D62). This scenario is tested by
+`SbomMarkMsbuild_Pack_SolutionInParallel_CompletesWithEveryPackageEmbedded`.
+
+**SbomMarkMsbuild_Pack_SupplierWithSpecialFirstCharacter_ReachesToolWhole**: A supplier that starts with `#`, with `@`
+or with `@@`, and an author that starts with `#`, are not lines of the settings file; the real tool reads them and the
+SBOM holds them as given. This scenario is tested by
+`SbomMarkMsbuild_Pack_SupplierWithSpecialFirstCharacter_ReachesToolWhole`.
+
+**SbomMarkMsbuild_Pack_UnicodeAndSpacePath_WritesEveryOutput**: The `Direct` fixture in a workspace below
+`build space/Δ checkout`, with a sidecar folder, a report and a notices file whose names hold a blank and a Greek
+letter, gets its SBOMs in the package, byte-identical sidecars and both documents; the settings file is in the
+intermediate folder. This scenario is tested by `SbomMarkMsbuild_Pack_UnicodeAndSpacePath_WritesEveryOutput`.
+
+**SbomMarkMsbuild_Pack_OrdinaryPackageReference_ExtensionFlowsAsDependency**: A hand-written reference without
+`PrivateAssets` makes the extension a dependency in the nuspec of the packed project. This scenario is tested by
+`SbomMarkMsbuild_Pack_OrdinaryPackageReference_ExtensionFlowsAsDependency`.
+
+**SbomMarkMsbuild_Pack_PrivateAssetsReference_ExtensionDoesNotFlow**: A reference with `PrivateAssets="all"` leaves the
+extension out of the nuspec. This scenario is tested by
+`SbomMarkMsbuild_Pack_PrivateAssetsReference_ExtensionDoesNotFlow`.
+
+**SbomMarkMsbuild_AddPackage_WritesPrivateAssets_ExtensionDoesNotFlow**: `dotnet add package` writes the reference with
+`PrivateAssets` set to `all`, and the project then packs without the extension as a dependency. This scenario is tested
+by `SbomMarkMsbuild_AddPackage_WritesPrivateAssets_ExtensionDoesNotFlow`.
+
 **SbomMarkMsbuild_Package_Layout (self-hosting)**: The package layout check (FileAssert, after the three packages were
 packed with the self-hosted hook) requires the CycloneDX and the SPDX manifest in each package. The build also runs
 `sbommark verify`, `sbommark check --profile ntia-2021` and `sbommark check --profile bsi-tr-03183-2 --fail-on error` on
@@ -553,7 +589,11 @@ payload does not list, and the detector `project-assets` for the package that bo
 package is absent, and the changed build regenerates the SBOMs. The assets file has one target, so no framework is
 named. This scenario is tested by `SbomMarkMsbuild_BuildWixProject_AssetsFile_AddsRestoreGraph`.
 
-### Unverified Without a Real C++ Build
+### Known Limitation of 0.1.0: Real Visual Studio and C++ Builds
+
+The `packages.config` and `PackageReference` hooks of native projects are verified with stub projects only, and no test
+builds a real `vcxproj` with Visual Studio (decision D62). The support claim of 0.1.0 for them is the contract that the
+stubs prove; the points below stay unverified until a pilot builds a real project.
 
 The stub proves the hook, the settings, the tool call and the SBOM, and runs on every platform. It cannot prove how
 Visual Studio and `Microsoft.Cpp.targets` behave, so these points are guesses until the pilot with a real `vcxproj`:

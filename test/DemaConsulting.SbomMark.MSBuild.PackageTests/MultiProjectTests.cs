@@ -149,6 +149,69 @@ public class MultiProjectTests
     }
 
     /// <summary>
+    ///     Proves that a solution pack builds and packs the projects in parallel (<c>-m</c>, the default of a developer
+    ///     build and of CI) and finishes: every packable project gets its package and its embedded
+    ///     SBOMs, and the tool, which bundles the library, records the library by its package identity. The run is
+    ///     bounded in time, so a hang in the parallel pack fails the test instead of stalling the suite (decision D62).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_SolutionInParallel_CompletesWithEveryPackageEmbedded()
+    {
+        // Arrange and act: pack the solution with several build nodes, within a time limit
+        using var workspace = PackageTestHarness.Prepare("ToolShaped");
+        var result = workspace.Pack("Sample.slnx", FixedTimestamp, "-m:4").Succeeded();
+
+        // Assert: both packable projects have their package and SBOMs; the internal library has none
+        foreach (var id in new[] { "Sample.Lib", "Sample.Tool" })
+        {
+            var package = workspace.OnlyPackage($"{id}.*.nupkg");
+            using var cyclonedx = PackageTestHarness.CycloneDx(package);
+            Assert.Equal(id, SbomJson.Text(SbomJson.Subject(cyclonedx), "name"));
+            Assert.Contains(SbomJson.SpdxEntry, PackageTestHarness.EntryNames(package));
+        }
+
+        Assert.Empty(workspace.Packages("Sample.Core.*.nupkg"));
+        using var tool = PackageTestHarness.CycloneDx(workspace.OnlyPackage("Sample.Tool.*.nupkg"));
+        Assert.Equal("pkg:nuget/Sample.Lib@2.0.0", SbomJson.Text(SbomJson.Find(tool, "Sample.Lib")!.Value, "purl"));
+        Assert.DoesNotContain("SBM3016", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the task host (<c>SbomMarkTaskHost</c>, decision D47) lets the next build replace the task
+    ///     assembly while MSBuild keeps its worker nodes: a parallel solution pack runs with node reuse and loads the task
+    ///     assembly from a copy in the workspace, the copy is then replaced (which fails where a kept node holds the file),
+    ///     and a second pack with a changed input regenerates the SBOMs from the replaced assembly.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_TaskHostWithNodeReuse_NextBuildReplacesTaskAssembly()
+    {
+        // Arrange: a copy of the task assembly of the package under test, which the project loads through SbomMarkTaskAssembly
+        using var workspace = PackageTestHarness.Prepare("ToolShaped");
+        var package = PackageTestHarness.FindPackage(PackageTestHarness.ResolvePackagesDir())!;
+        var copy = workspace.PathOf("task/DemaConsulting.SbomMark.MSBuild.dll");
+        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        File.WriteAllBytes(copy, PackageTestHarness.EntryBytes(package, "tasks/netstandard2.0/DemaConsulting.SbomMark.MSBuild.dll"));
+        string[] Arguments(string supplier) =>
+        [
+            "pack", "Sample.slnx", "--configuration", "Release", "--output", workspace.PackageFolder, "-m:4", FixedTimestamp,
+            "-p:SbomMarkTaskHost=true", $"-p:SbomMarkTaskAssembly={copy}", $"-p:SbomMarkSupplier={supplier}"
+        ];
+
+        // Act: pack with node reuse, replace the assembly, pack again with a changed supplier
+        FixtureWorkspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), Arguments("First Corp"), nodeReuse: true).Succeeded();
+        var first = PackageTestHarness.EntryText(workspace.OnlyPackage("Sample.Lib.*.nupkg"), SbomJson.CycloneDxEntry);
+        File.WriteAllBytes(copy, PackageTestHarness.EntryBytes(package, "tasks/netstandard2.0/DemaConsulting.SbomMark.MSBuild.dll"));
+        File.SetLastWriteTimeUtc(copy, DateTime.UtcNow.AddMinutes(1));
+        FixtureWorkspace.Dotnet(workspace.Root, new Dictionary<string, string?>(), Arguments("Second Corp"), nodeReuse: true).Succeeded();
+
+        // Assert: no lock failure, and the second pack ran the task again
+        Assert.Contains("First Corp", first, StringComparison.Ordinal);
+        var second = PackageTestHarness.EntryText(workspace.OnlyPackage("Sample.Lib.*.nupkg"), SbomJson.CycloneDxEntry);
+        Assert.Contains("Second Corp", second, StringComparison.Ordinal);
+        Assert.DoesNotContain("First Corp", second, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the tool package still has the files that the SDK packs, so that SbomMark changes nothing but
     ///     the manifest entries.
     /// </summary>

@@ -1,0 +1,6 @@
+<Solution>
+  <!-- The three projects of the tool-shaped fixture, so that a solution pack builds and packs them in parallel -->
+  <Project Path="Sample.Core/Sample.Core.csproj" />
+  <Project Path="Sample.Lib/Sample.Lib.csproj" />
+  <Project Path="Sample.Tool/Sample.Tool.csproj" />
+</Solution>

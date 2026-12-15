@@ -440,6 +440,71 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that a value that starts with <c>@</c> is written with the escape of the response file format
+    ///     (<c>@@</c>), so that the tool does not take it for the name of another response file, and that an ordinary
+    ///     value is written as it is.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildContent_ValueStartsWithAt_EscapedWithDoubleAt()
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings { Supplier = "@Acme Corp", Author = "Plain Author" };
+
+        // Act
+        var content = task.BuildContent(null);
+
+        // Assert: the argument list is unchanged, the file has the escape
+        Assert.Equal(["--supplier", "@Acme Corp", "--author", "Plain Author"], task.BuildArguments());
+        Assert.EndsWith("--supplier\n@@Acme Corp\n--author\nPlain Author\n", content, StringComparison.Ordinal);
+        Assert.Empty(SbomMarkWriteSettings.ReadLiteralArguments(content));
+    }
+
+    /// <summary>
+    ///     Proves that a value that starts with <c>#</c> (which the tool would drop as a comment) or holds a line break
+    ///     (which would end the argument) is not a line of the argument list but a literal-argument comment line with the
+    ///     percent-encoded option and value, which decodes to the same arguments.
+    /// </summary>
+    /// <param name="value">The value of the supplier.</param>
+    [Theory]
+    [InlineData("#1 Software")]
+    [InlineData("#")]
+    [InlineData("Line one\nline two")]
+    [InlineData("Line one\r\n#line two")]
+    public void SbomMarkWriteSettings_BuildContent_ValueNeedsLiteral_WrittenAsLiteralCommentLine(string value)
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings { Supplier = value, Author = "Plain Author" };
+
+        // Act
+        var content = task.BuildContent(null);
+
+        // Assert: no line of the file is the option or the value, and the literal line decodes to the argument pair
+        var lines = content.Split('\n');
+        Assert.DoesNotContain("--supplier", lines);
+        Assert.All(lines.Where(line => !line.StartsWith('#') && line.Length > 0), line => Assert.DoesNotContain("\r", line, StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.StartsWith(SbomMarkWriteSettings.LiteralPrefix + "--supplier ", StringComparison.Ordinal));
+        Assert.Equal(["--supplier", value.Trim()], SbomMarkWriteSettings.ReadLiteralArguments(content));
+        Assert.EndsWith("--author\nPlain Author\n", content, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the literal-argument lines are not read from lines that only look like them and that a malformed
+    ///     line is ignored.
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_ReadLiteralArguments_OtherLines_Ignored()
+    {
+        // Arrange
+        var content = "# comment\n--supplier\n#!literal --author %23x\n#!literal broken\n#!literal --kind library\n";
+
+        // Act
+        var arguments = SbomMarkWriteSettings.ReadLiteralArguments(content);
+
+        // Assert
+        Assert.Equal(["--author", "#x", "--kind", "library"], arguments);
+    }
+
+    /// <summary>
     ///     Proves that the content has comment lines for the tool version and the epoch, so that a change of either
     ///     changes the file, and that the arguments follow one per line with LF line endings.
     /// </summary>
