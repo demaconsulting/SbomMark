@@ -416,6 +416,12 @@ sections:
               - SbomMarkCore-LicenseResolver-ConclusionDiagnostics
               - SbomMarkCore-LicenseResolver-VersionRanges
               - SbomMarkCore-LicenseResolver-DeclaredGuard
+            tests:
+              - SbomMarkCore_Generate_ReviewedConclusion_ConcludedInBothFormatsAndSatisfiesSbm7207
+              - SbomMarkCore_Generate_ReviewedConclusion_RangeAndDeclaredGuard_RecordedInBothFormatsOrWarnsSbm3049
+              - SbomMarkCore_Generate_ReviewedConclusion_PrecedenceDecorationThenItemThenDeclaredCopy
+              - SbomMarkCore_Generate_ReviewedConclusion_StaleAndUnusedWarn
+              - SbomMarkCore_Generate_InvalidConclusion_ThrowsSbm3048BeforeEngine
 
           - id: SbomMarkCore-Generation-EmbeddedSboms
             title: >-
