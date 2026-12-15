@@ -14,6 +14,12 @@
 #   macos@TestName        - proves the test passed on a macOS platform
 #   dotnet10.x@TestName   - proves the self-validation test ran with .NET 10.x runtime
 #   dotnet11.x@TestName   - proves the self-validation test ran with .NET 11.x runtime
+#
+# The dotnet10.x and dotnet11.x labels are not target framework names (net10.0, net11.0): ReqStream matches the
+# prefix against the name of the result file, and the build workflow writes the self-validation results of each
+# integration job as artifacts/validation-{os}-dotnet{10.x|11.x}.trx (the integration job matrix). The unit tests
+# produce net10.0 and net11.0 result files instead, which contain no SbomMarkTool_* self-validation test, so a
+# net10.0@ or net11.0@ prefix on these tests would match no result and leave the requirement unsatisfied.
 
 sections:
   - title: SbomMarkTool Requirements

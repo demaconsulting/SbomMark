@@ -68,8 +68,9 @@ create them):
 - **SBM1107** (warning): CycloneDX licenses were not in a valid form (objects mixed with an expression, several
   expressions, or both in one entry); a component keeps every license and a file keeps its first (D57).
 - **SBM2001** (warning): Relationship types that the model cannot represent were dropped.
-- **SBM2002** (warning): Relationship comments were dropped; CycloneDX has no field for them. No longer raised: the
-  CycloneDX writer keeps them in a component property (D59).
+- **SBM2002** (warning): Relationship comments were dropped; CycloneDX has no field for them. **Reserved, not
+  raised**: the CycloneDX writer keeps the comments in the component property `sbommark:relationshipComments` and the
+  reader restores them (D59). The entry stays in the catalog so that the code is never reused for another finding.
 - **SBM2003** (warning): Declared licenses were dropped under the CycloneDX one-expression rule; the concluded license
   is kept. A conjunction of identifiers is not affected: it is written as license objects (D56).
 - **SBM2004** (warning): LicenseRef texts inside compound expressions were dropped.
@@ -94,7 +95,7 @@ create them):
 - **SBM3003** (warning): Packages were not found in the local package folders.
 - **SBM3004** (warning): Licenses could not be resolved (SBM3045, information, for components that do not ship).
 - **SBM3005** (info): Licenses were mapped from known URLs.
-- **SBM3006** (warning): The supplier is missing or repeats the assembly name or package id.
+- **SBM3006** (warning): The supplier is missing or repeats the package id or the project name of the assets file.
 - **SBM3007** (error): The payload source is missing or is not a readable archive.
 - **SBM3008** (warning): The payload is empty.
 - **SBM3009** (error): The timestamp is invalid.
@@ -105,13 +106,48 @@ create them):
 - **SBM3014** (warning): The assets graph does not match the packed nuspec: restore is stale or the nuspec is
   hand-written.
 - **SBM3015** (warning): License file texts were not found.
-- **SBM3016** (warning): Shipped binaries cannot be attributed to a component.
+- **SBM3016** (warning): Shipped binaries and static libraries cannot be attributed to a component.
 - **SBM3017** (warning): Components have no resolvable version.
-- **SBM3018** (information): Reduced file-access guarantees were used for package folders on a file system that is not
+- **SBM3018** (info): Reduced file-access guarantees were used for package folders on a file system that is not
   classified as local.
 - **SBM3019** (warning): A `*.deps.json` file of the folder could not be read; its components are missing.
 - **SBM3020** (warning): Links in the folder were not followed and are not part of the payload.
 - **SBM3021** (warning): A package folder named only by the assets file is not trusted and was skipped.
+- **SBM3022** (warning): The installer SBOM hashes the payload files, which are not verified against the installed
+  bytes (fallback evidence).
+- **SBM3023** (info): The installer SBOM describes the payload folder that is bound into the installer.
+- **SBM3024** (error): A detector is not known, or its name is not valid or is used twice.
+- **SBM3025** (warning): A detector reported a problem, or returned data that was skipped.
+- **SBM3026** (error): A detector failed.
+- **SBM3027** (info): A detector reported a value that differs from the one that the SBOM keeps.
+- **SBM3028** (warning): A detector that the selection names cannot apply to the subject or has no evidence, and was
+  ignored.
+- **SBM3029** (warning): An SBOM that a dependency package carries is not valid or too large and was not merged.
+- **SBM3030** (warning): An SBOM that a dependency package carries does not describe that package and was not merged.
+- **SBM3031** (info): Build-only components of the SBOMs that dependency packages carry were left out.
+- **SBM3032** (warning): Reading an SBOM that a dependency package carries, or an input SBOM, reported a problem with
+  its data.
+- **SBM3033** (info): Reading an SBOM that a dependency package carries, or an input SBOM, reported information, or
+  data that the model has no place for was not merged.
+- **SBM3034** (info): A standard detector was skipped because the evidence that it reads was not supplied.
+- **SBM3035** (info): The dependencies of the package come from its nuspec alone, so their completeness is unknown.
+- **SBM3036** (warning): A `packages.config` file or the folder of its packages could not be used completely.
+- **SBM3037** (warning): The folder of a package of `packages.config` holds another version than the file lists.
+- **SBM3038** (info): No dependency group of a nuspec matches the target framework of its `packages.config` entry; the
+  groups were combined.
+- **SBM3039** (info): How packages are linked was inferred from their content or payload, not declared.
+- **SBM3040** (info): The folder of the packages of a `packages.config` file that was read.
+- **SBM3041** (error): An input SBOM or its role is not valid, or the file could not be read.
+- **SBM3042** (info): An input SBOM was merged: its root, its role and the components that it added.
+- **SBM3043** (info): A single-file bundle holds its dependency manifest inside the executable, which is not read; name
+  the `project.assets.json` of the project to list its dependencies.
+- **SBM3044** (error): An entry of the published projects has no id, or names a version that is not a package version.
+- **SBM3045** (info): Licenses of build-only or development components could not be resolved.
+- **SBM3046** (warning): A reviewed license conclusion names a version or version range that the dependency graph does
+  not resolve, and was not applied.
+- **SBM3047** (warning): A reviewed license conclusion names a package that is not in the dependency graph.
+- **SBM3048** (error): A reviewed license conclusion is not valid.
+- **SBM3049** (warning): A reviewed license conclusion was not applied (its declared license changed).
 - **SBM4001** (error): The decoration file was not found or is not valid YAML.
 - **SBM4002** (error): The decoration schema version is not supported.
 - **SBM4003** (error): The decoration file has an unknown key or a forbidden YAML construct.
@@ -121,11 +157,55 @@ create them):
 - **SBM4007** (info): A decoration override matched no component.
 - **SBM4008** (warning): A decoration file pattern matched no file.
 - **SBM4009** (error): A decoration value is invalid.
+- **SBM4010** (error): A variable file is missing or not valid.
+- **SBM5001** (error): The pack produced no `.nupkg` package.
+- **SBM5002** (warning): Microsoft.Sbom.Targets is also active in the project.
+- **SBM5003** (warning): A legacy or project identity property conflicts with the package nuspec; the nuspec wins.
+- **SBM5004** (error): The dotnet host that runs the SbomMark tool was not found (the MSBuild task also raises it when
+  the host has no .NET 10 or later runtime, D62).
+- **SBM5005** (error): The SbomMark tool failed.
+- **SBM5006** (warning): Foreign `_manifest/` entries were kept.
+- **SBM5007** (error): The package is signed; embed the SBOMs before signing.
+- **SBM5009** (error): The package is in use by another process.
+- **SBM5010** (info): A stale temporary file of an earlier run was removed.
+- **SBM5011** (warning): A dead `SBOMPackage*` property is set; Microsoft.Sbom.Targets ignores it.
+- **SBM5012** (warning): No SBOM was written for the installer: an administrative image needs Windows, and no payload
+  folder was given.
+- **SBM5013** (error): The SBOM of an installer or of a project output has no subject version, or no payload folder.
+- **SBM5014** (error): The SBOMs of a project output would be written inside the folder that they describe.
+- **SBM6001** (error): The package has no embedded SBOM (`verify`, `check`, `report` and `extract` report it; `report`
+  and the other package readers report a missing or broken package as SBM3007, D61).
+- **SBM6002** (error): The hash of a file does not match the SBOM.
+- **SBM6003** (error): The package contains files that the SBOM does not list.
+- **SBM6004** (error): The SBOM lists files that the package does not contain.
+- **SBM6005** (error): The embedded CycloneDX and SPDX SBOMs disagree.
+- **SBM7001** to **SBM7008** (warning): The NTIA 2021 rules: components have no supplier (7001), name (7002), version
+  (7003), unique identifier (7004) or including dependency relationship (7005); the SBOM names no author (7006) or has
+  no timestamp (7007); components have no dependencies and no statement of completeness (7008).
+- **SBM7101** to **SBM7104** (warning): The CISA 2025 draft rules: components have no hash (7101) or license (7102);
+  the SBOM names no generation tool (7103) or records no generation context (7104).
+- **SBM7201** to **SBM7216** (warning): The BSI TR-03183-2 v2.1.0 rules: the creator has neither an email address nor a
+  URL (7201); no timestamp (7202); components have no creator with an email address or a URL (7203), no name or
+  version (7204), no file name (7205), no statement of completeness (7206), no distribution license (7207), no SHA-512
+  of the deployable form (7208) or lack the executable, archive or structured property (7209); the format or version
+  is not accepted (7210); the SBOM contains vulnerability data (7211); components point to a repository that is not
+  recorded as the source URI (7212), have a deployable form without a distribution URI (7213), no original license
+  expression (7214) or no other unique identifier (7215); the SBOM has no SBOM URI (7216).
+- **SBM7301** (error): Components use a denied license.
+- **SBM7302** (error): Components use a license that the allow list does not permit.
+- **SBM7303** (error): Components have no license assertion, which the license policy forbids.
+- **SBM7304** (warning): Components have no license assertion.
+- **SBM7305** (error): The license policy file is missing or invalid.
+- **SBM7306** (error): The conformance profile is not known.
+- **SBM7307** (info): Conformance rules did not evaluate components that do not ship.
 - **SBM9001** (error): An internal error occurred.
 
-The remaining codes of the designed catalog (see *Api Design*) are added with the PRs that raise them. The generation
-codes (SBM3001 to SBM3021) are raised by the Generation subsystem, each with a detail that names what was affected (a
-path, a package id, a binary or a value).
+The codes are in ordinal order and have no gaps except SBM5008, which was never assigned. SBM2002 is reserved. The
+catalog is the single source: when a PR adds, changes or retires a code, it updates this list and the *Diagnostics
+Reference* chapter of the user guide, which gives every code its meaning, severity and remedy. The generation codes
+(SBM3001 to SBM3049) are raised by the Generation subsystem, each with a detail that names what was affected (a path, a
+package id, a binary or a value); the SBM5xxx codes come from the MSBuild extension and the tool, except SBM5003,
+SBM5006, SBM5007, SBM5009 and SBM5010, which the library raises.
 
 #### Key Methods
 

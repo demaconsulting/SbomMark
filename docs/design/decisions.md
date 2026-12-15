@@ -1,82 +1,90 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D45. They fix file paths, file formats, property names, identity and
-defaults, which are expensive to change once `0.1.0-beta.1` ships to the fleet. The guiding principle is **start strict
-and relax additively**. Decisions with the status Proposed or Revised await owner sign-off in the design pull request.
+This document records the contract decisions D1 to D62. They fix file paths, file formats, property names, identity and
+defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
+additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
+development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
+are **Accepted for 0.1.0** as of 2026-12-14 (their status lines keep the earlier label for the history).
 
-The decisions incorporate the owner decisions of 2026-12-09, 2026-12-10 and 2026-12-11 and the two independent design
-reviews (design soundness; standards fidelity).
+The decisions incorporate the owner decisions of 2026-12-09 to 2026-12-14, the two independent design reviews (design
+soundness; standards fidelity) and the findings of the pilot rollouts. Statements about a beta, a pilot or a build
+order inside a decision are history; the current behavior is the one in the user guide, the design documents and the
+requirements.
 
 ## Status Legend
 
 - **Approved (owner)**: decided by the owner; the design implements it.
-- **Revised (from review)**: the recommendation changed or was extended in response to a review finding.
-- **Proposed**: a recommendation awaiting owner sign-off in the design pull request (new, or unchanged from the
-  original recommendation).
+- **Accepted (orchestrator, owner-delegated)**: decided under the authority that the owner delegated, within the owner
+  decisions; the design implements it.
+- **Accepted for 0.1.0**: a decision that was Proposed (a recommendation, new or unchanged from the original) or
+  Revised (changed or extended in response to a review finding) and that the owner approved for the 0.1.0 release on
+  2026-12-14.
 
 ## Summary
 
-- **D1** (**Approved (owner)**, rationale Revised): Manifest paths in the `.nupkg`. Use
+The summary lists every decision, D1 to D62, in order, each with the status that the decision has now.
+
+- **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
   `.sha256`.
-- **D2** (Revised): Pack hook. After `Pack`, embed into the produced `.nupkg`; the pack output item is required, with no
-  guessed path.
-- **D3** (Revised): Decoration file format. YAML (JSON accepted), strict v1 profile, string scalars unless the schema
-  types them.
-- **D4** (Revised): SPDX version string. Always write `SPDX-2.3`; 2.2 to 2.3 is a revision (new namespace, information
-  diagnostic).
-- **D5** (Revised): License from `licenseUrl` or a license file. NuGet's expression URL is declared; other table URLs
-  are concluded; license files carry their text and a content-hashed `LicenseRef`.
+- **D2** (Accepted for 0.1.0): Pack hook. After `Pack`, embed into the produced `.nupkg`; the pack output item is
+  required, with no guessed path.
+- **D3** (Accepted for 0.1.0): Decoration file format. YAML (JSON accepted), strict v1 profile, string scalars unless
+  the schema types them.
+- **D4** (Accepted for 0.1.0): SPDX version string. Always write `SPDX-2.3`; 2.2 to 2.3 is a revision (new namespace,
+  information diagnostic).
+- **D5** (Accepted for 0.1.0): License from `licenseUrl` or a license file. NuGet's expression URL is declared; other
+  table URLs are concluded; license files carry their text and a content-hashed `LicenseRef`.
 - **D6** (**Approved (owner)**): Capturing and classifying all dependencies. The SBOM records every dependency (direct
   and transitive, shipped, bundled and build-only) by default; each is classified from shipping evidence, so consumers
   can tell shipped from build-only; including build-time components is configurable (default include); Build maps to
   `BUILD_TOOL_OF`; every shipped binary maps to a component.
-- **D7** (Revised): Timestamp source. `SbomMarkTimestamp`, then NuGet `DeterministicTimestamp`, then
+- **D7** (Accepted for 0.1.0): Timestamp source. `SbomMarkTimestamp`, then NuGet `DeterministicTimestamp`, then
   `SOURCE_DATE_EPOCH`, then now; zip entry times are copied from NuGet's own entries.
-- **D8** (**Approved (owner)**, details Revised): SBOM identity (CycloneDX `serialNumber`, SPDX namespace). UUIDv5 over
-  the artifact type and the package identity including the version; the format is excluded; DEMA sets its own namespace
-  base.
+- **D8** (**Approved (owner)**, details accepted for 0.1.0): SBOM identity (CycloneDX `serialNumber`, SPDX namespace).
+  UUIDv5 over the artifact type and the package identity including the version; the format is excluded; DEMA sets its
+  own namespace base.
 - **D9** (**Approved (owner)**, amended by D52): Core target frameworks. Originally `netstandard2.0;net10.0;net11.0`;
   since D52 the core targets `net10.0;net11.0` only. MSBuild still runs the tool out of process.
-- **D10** (Revised): `Microsoft.Sbom.Targets` properties. The identity comes from the produced nuspec; both spellings
-  of the properties (`SbomGeneration*` and the dead `SBOMPackage*`) are accepted, the dead names with a warning, and
-  only cross-checked; the supplier properties are honored.
-- **D11** (Revised): Supplier and manufacturer of dependencies. Supplier from `authors` (marked inferred); manufacturer
-  `{authors, projectUrl}`; decorations can correct either or declare it unknown.
-- **D12** (Revised): Payload entries and path safety. Exclude the OPC parts, the signature, `_manifest/**` and
-  directory entries (case-insensitively); reject unsafe or case-colliding paths. Amended 2026-12-09 (owner request):
+- **D10** (Accepted for 0.1.0): `Microsoft.Sbom.Targets` properties. The identity comes from the produced nuspec; both
+  spellings of the properties (`SbomGeneration*` and the dead `SBOMPackage*`) are accepted, the dead names with a
+  warning, and only cross-checked; the supplier properties are honored.
+- **D11** (Accepted for 0.1.0): Supplier and manufacturer of dependencies. Supplier from `authors` (marked inferred);
+  manufacturer `{authors, projectUrl}`; decorations can correct either or declare it unknown.
+- **D12** (Accepted for 0.1.0): Payload entries and path safety. Exclude the OPC parts, the signature, `_manifest/**`
+  and directory entries (case-insensitively); reject unsafe or case-colliding paths. Amended 2026-12-09 (owner request):
   confined reads of untrusted package paths through FileScope on `net10.0` and `net11.0`.
-- **D13** (Proposed): Diagnostic code format. `SBM` + 4 digits, grouped by area.
-- **D14** (Revised): CycloneDX containment. Files nested under their container; bundled components at top level and in
-  the container's `dependsOn`, plus `compositions` assemblies.
-- **D15** (Proposed): Public API discipline. Everything stays in `PublicAPI.Unshipped.txt` until 1.0.
-- **D16** (Revised): Dogfooding bootstrap. The first beta is built with the pinned, pilot-proven alpha; fresh packages
-  are tested separately.
-- **D17** (Revised): PR breakdown. 9 SbomMark PRs: Core split in two, generation and MSBuild split in two, the pilot
-  alpha after the CLI is complete.
-- **D18** (Proposed): CLI exit codes. 0 pass; 1 error or failed gate; 2 unknown help topic.
-- **D19** (Proposed; new, was blocking): Artifact lifecycle. Failure-atomic replace; exclusive lock; SbomMark owns
-exactly two entries (plus the notices entry when requested, D25); no `.snupkg` changes; artifact-hash sidecars only
-after final signing.
-- **D20** (Proposed; new, was blocking): Input authority and completeness. One authoritative source per fact; explicit
-  TFM/RID binding per assets file; cross-check against the nuspec; unknown and known-empty graphs are distinct.
-- **D21** (Proposed; new, was blocking): Revision and preservation. Defined origin and revision states; upgrades and
-  edits are revisions; no-op keeps the identity; foreign ids kept; signatures removed on change.
-- **D22** (**Approved (owner)**, details Proposed): BSI TR-03183-2 v2.1.0 population and conformance. Populate every
-  derivable BSI field always; a BSI check at generation (warnings) and as a `check` profile; CycloneDX only.
+- **D13** (Accepted for 0.1.0): Diagnostic code format. `SBM` + 4 digits, grouped by area.
+- **D14** (Accepted for 0.1.0): CycloneDX containment. Files nested under their container; bundled components at top
+  level and in the container's `dependsOn`, plus `compositions` assemblies.
+- **D15** (Accepted for 0.1.0): Public API discipline. Everything stays in `PublicAPI.Unshipped.txt` until 1.0.
+- **D16** (Accepted for 0.1.0): Dogfooding bootstrap. The first pre-release was built with the pinned, pilot-proven
+  alpha; fresh packages are tested separately.
+- **D17** (Accepted for 0.1.0): PR breakdown. 9 SbomMark PRs: Core split in two, generation and MSBuild split in two,
+  the pilot alpha after the CLI is complete.
+- **D18** (Accepted for 0.1.0): CLI exit codes. 0 pass; 1 error or failed gate; 2 unknown help topic.
+- **D19** (Accepted for 0.1.0): Artifact lifecycle. Failure-atomic replace; exclusive lock; SbomMark owns exactly two
+  entries (plus the notices entry when requested, D25); no `.snupkg` changes; artifact-hash sidecars only after final
+  signing.
+- **D20** (Accepted for 0.1.0): Input authority and completeness. One authoritative source per fact; explicit TFM/RID
+  binding per assets file; cross-check against the nuspec; unknown and known-empty graphs are distinct.
+- **D21** (Accepted for 0.1.0): Revision and preservation. Defined origin and revision states; upgrades and edits are
+  revisions; no-op keeps the identity; foreign ids kept; signatures removed on change.
+- **D22** (**Approved (owner)**, details accepted for 0.1.0): BSI TR-03183-2 v2.1.0 population and conformance. Populate
+  every derivable BSI field always; a BSI check at generation (warnings) and as a `check` profile; CycloneDX only.
 - **D23** (**Approved (owner)**): Concluded (distribution) license. Not set for
   third-party packages by default; set from decorations, the URL table, first-party subjects, or an explicit opt-in that
   copies declared with provenance.
-- **D24** (Proposed; new): CycloneDX 1.7 input. Read 1.7; write 1.6 only, with warnings for 1.7-only data.
-- **D25** (**Approved (owner)**; details Proposed): Markdown reports and third-party notices generated from the SBOM.
-  Never hand-maintain dependency lists, versions or notices. A dependency report (name, version, license, supplier and
-  purl, with grouping and filtering) and third-party notices (names, licenses and the required texts, without
-  versions) are generated from the SBOM by the CLI `report` command and by MSBuild at build time; the notices can be
-  embedded in the package.
+- **D24** (Accepted for 0.1.0): CycloneDX 1.7 input. Read 1.7; write 1.6 only, with warnings for 1.7-only data.
+- **D25** (**Approved (owner)**; details accepted for 0.1.0): Markdown reports and third-party notices generated from
+  the SBOM. Never hand-maintain dependency lists, versions or notices. A dependency report (name, version, license,
+  supplier and purl, with grouping and filtering) and third-party notices (names, licenses and the required texts,
+  without versions) are generated from the SBOM by the CLI `report` command and by MSBuild at build time; the notices
+  can be embedded in the package.
 - **D26** (**Approved (owner)**): SBOM signing. No signing in v1 (0.x): embedded SBOMs rely on the NuGet package
   signature; sidecars on release attestations; JSF is revisited later.
-- **D27** (Proposed; new): Identifier normalization and uniqueness. Canonicalize purls per type; deduplicate NuGet ids
-  case-insensitively; normalized versions; `repository_url` for non-nuget.org feeds; enforce unique `bom-ref` and
+- **D27** (Accepted for 0.1.0): Identifier normalization and uniqueness. Canonicalize purls per type; deduplicate NuGet
+  ids case-insensitively; normalized versions; `repository_url` for non-nuget.org feeds; enforce unique `bom-ref` and
   SPDXID.
 - **D28** (**Approved (owner)**): Multi-project repositories and first-party components. Packable project
   references that become package dependencies are NuGet dependency components; bundled project references are
@@ -86,8 +94,8 @@ after final signing.
 - **D29** (**Approved (owner)**): Format types are SbomMark's own. CycloneDX and SPDX JSON are read and written through
   SbomMark's own internal models of the official schemas; no project references a third-party SBOM format library or
   a package under a fee agreement or EULA; internal format adapters are the extension point for new serializations.
-- **D30** (**Revised**, PR 10): Installer SBOMs hash the bytes that the MSI installs, taken from its administrative
-  image (`msiexec /a`); anything else is labeled as fallback evidence.
+- **D30** (Accepted for 0.1.0, PR 10): Installer SBOMs hash the bytes that the MSI installs, taken from its
+  administrative image (`msiexec /a`); anything else is labeled as fallback evidence.
 - **D31** (**Approved (owner)**): Detectors. Dependency detection is an extension point of the core library: a
   detector turns one kind of evidence into components, dependency edges and provenance. SbomMark ships standard
   detectors (the `project.assets.json` logic first) and a public plugin interface; each component records the
@@ -117,9 +125,15 @@ after final signing.
   through one graph stage that the package engine shares; SBM3028 is only for a named detector that cannot apply.
 - **D42** (**Accepted (orchestrator, owner-delegated)**, 2026-12-11, PR 14b): What PR 14b infers (linkage, development
   scope, extraction of `_manifest`, the repository boundary) where D35 and D36 leave it open.
+- **D43** (**Accepted (orchestrator, owner-delegated)**, 2026-12-11, PR 14c): Roles of input SBOMs, scopes, declared
+  linkage and shared decoration.
+- **D44** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12, PR 14d): The MSBuild hook for projects that are
+  not SDK-style (on by default, no second opt-in switch).
 - **D45** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12, PR 15): The restore graph of a folder or an
   installer (`--assets`), the hooks that pass it (WiX and vcxproj with `PackageReference`), and the information for a
   single-file bundle.
+- **D46** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12): Hardening of the reads of untrusted package data
+  and the single source of the link type (the Phase 8 review).
 - **D47** (**Accepted (owner)**, 2026-12-12): SbomMark embeds its own SBOMs with its own pack hook, built from the
   working tree (self-hosting, in place of Microsoft.Sbom.Targets). The restore data of a bundled project
   (`SbomAssetsBinding.Bundled`) attributes everything that a package ships under `tools/`; a published sibling takes the
@@ -137,6 +151,10 @@ after final signing.
 - **D50** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12): An unresolved license of a build-only or
   development component is the information SBM3045, not the warning SBM3004, so the repository needs no
   `WarningsNotAsErrors` stopgap; the build scripts fail on a failed pack and stop stale MSBuild nodes first.
+- **D51** (**Accepted (orchestrator, owner-delegated)**, 2026-12-12): A bundled tool is found by every name of its
+  project (the file name and the `AssemblyName`, not only the package id), an internal project gets a generic package
+  URL and the hash of its assembly, SBM3004 is evaluated after the decoration, SBM4007 is information, and a failed
+  generation deletes the package that it was given.
 - **D52** (**Approved (owner)**, 2026-12-13): The core library targets `net10.0;net11.0` only. `netstandard2.0` is
   dropped from the core (reverses the core target of D9); the MSBuild task stays `netstandard2.0`.
 - **D53** (**Accepted (orchestrator, owner-delegated)**, 2026-12-13): The rollout minors: a bundled project owns every
@@ -163,12 +181,30 @@ after final signing.
   no relationship reaches gets a build (or development) depends-on relationship from the subject when it is read, so the
   conformance rules skip it by default, CycloneDX writes it as excluded again and SPDX as `BUILD_TOOL_OF`; this closes
   the known gap of D54.
+- **D59** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14): Embedded data: the `data` kind is written as
+  `primaryPackagePurpose` OTHER in SPDX with the kind in the package comment (SBM2019, information), relationship
+  comments are kept in CycloneDX in a component property (SBM2002 is no longer raised), and assembled content (a
+  component reached by a `contains` or `derived-from` edge, with no file of its own) is exempt from SBM7205, SBM7208
+  and SBM7209.
+- **D60** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14): A derived-from relationship (SPDX
+  `DESCENDANT_OF`, CycloneDX `dependsOn` plus the property `sbommark:derivedFrom`) for data adapted from an upstream
+  source; the source ships, so its attribution applies.
+- **D61** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14; accepted for 0.1.0): The 0.1.0 readiness review of
+  the core library and the tool: seventeen self-validation tests that cover the failure paths, `--results` only with
+  `--validate`, `report` reading a package like the other commands (SBM6001, SBM3007), validated format lists,
+  snapshots of the option lists, and the truthful text of SBM3006.
+- **D62** (**Accepted (orchestrator, owner-delegated)**, 2026-12-14; accepted for 0.1.0): Builds of one checkout: a
+  private publish folder per pack, no lock between build processes (parallel packs of one solution are supported, two
+  builds of one checkout are not), settings that a response file cannot carry go on the command line, a missing .NET 10
+  runtime is SBM5004, real Visual Studio and C++ builds are a known limitation, and the development dependency is not
+  private unless the reference says so.
 
 ## Decisions
 
 ### D1. Manifest paths inside the `.nupkg`
 
-- **Status**: **Approved (owner)**; rationale Revised.
+- **Status**: **Approved (owner)**; rationale Revised. **Accepted for 0.1.0** (2026-12-14): the revised rationale is
+  adopted.
 - **Options**:
   1. `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`.
   2. Keep `_manifest/spdx_2.2/` (with 2.3 content).
@@ -184,7 +220,7 @@ after final signing.
 
 ### D2. Hook point in the pack pipeline
 
-- **Status**: Revised.
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14).
 - **Options**:
   1. Post-`Pack`, in place (read the produced `.nupkg`, embed).
   2. Pre-nuspec injection (predict the payload from items).
@@ -207,7 +243,7 @@ after final signing.
 
 ### D3. Decoration file format
 
-- **Status**: Revised.
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14).
 - **Recommendation**: **YAML 1.2 (JSON accepted), with a strict v1 profile**:
   - **Scalar typing**: every scalar is a string, except keys that the v1 schema types as boolean (only `true` and
     `false`) or integer (`[0-9]+`). No YAML core-schema resolution, so `version: 1.10` stays `"1.10"`, and `NO` is not
@@ -222,7 +258,7 @@ after final signing.
 
 ### D4. SPDX version string and 2.2 input
 
-- **Status**: Revised.
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14).
 - **Recommendation**: Always write `SPDX-2.3` (the library cannot write anything else: experiment E3). **Saving a 2.2
   source is a revision (D21)**: it gets a new `documentNamespace` and an information diagnostic (SBM1103).
 - **Why**: SPDX 2.3 clause 6.5 requires a new namespace when a document changes, and the version change is a change.
@@ -231,7 +267,7 @@ after final signing.
 
 ### D5. License from `licenseUrl` or a license file
 
-- **Status**: Revised.
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14).
 - **Recommendation**: Three rules:
   1. **`https://licenses.nuget.org/{expr}`** is NuGet's encoding of an author-declared expression, so it becomes the
      **declared** license.
@@ -291,7 +327,7 @@ after final signing.
 
 ### D7. Timestamp source
 
-- **Status**: Revised.
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14).
 - **Precedence**: `SbomMarkTimestamp`, then NuGet `DeterministicTimestamp` (when it is a date or epoch value, not
   `true` or `false`), then `SOURCE_DATE_EPOCH`, then now. Values are whole seconds UTC; the accepted epoch range is
   `[0, 9999999999]`.
@@ -306,7 +342,8 @@ after final signing.
 
 ### D8. SBOM identity
 
-- **Status**: **Approved (owner)**; details Revised.
+- **Status**: **Approved (owner)**; details Revised. **Accepted for 0.1.0** (2026-12-14): the revised details are
+  adopted.
 - **Owner decision**: The CycloneDX `serialNumber` is deterministic and derived from the package identity,
   **including the version**. The SPDX `documentNamespace` follows the same principle.
 - **Derivation**:
@@ -364,7 +401,8 @@ after final signing.
 
 ### D10. `Microsoft.Sbom.Targets` migration properties
 
-- **Status**: Revised (the review disagreed); extended by the verified finding below.
+- **Status**: Revised (the review disagreed); extended by the verified finding below. **Accepted for 0.1.0**
+  (2026-12-14).
 - **Recommendation**: **The subject identity (id, version) comes from the produced package's `.nuspec`**
   (authoritative, and correct for `NuspecFile` and `NuspecProperties`).
   - `SBOMPackageName`, `SBOMPackageVersion`, `SbomGenerationPackageName` and `SbomGenerationPackageVersion` are only
@@ -387,7 +425,7 @@ after final signing.
 
 ### D11. Supplier and manufacturer of NuGet dependencies
 
-- **Status**: Revised.
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14).
 - **Recommendation**:
   - **Supplier** = `Organization: {authors}` with property `sbommark:supplierSource=inferred` (SPDX: noted in the
     package `comment`).
@@ -401,7 +439,7 @@ after final signing.
 
 ### D12. Payload entries and path safety
 
-- **Status**: Revised.
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14).
 - **Excluded** (compared `OrdinalIgnoreCase`, as NuGet's `PackageHelper` does): `[Content_Types].xml`, `_rels/**`,
   `package/**`, `.signature.p7s`, `_manifest/**` and directory entries (names that end in `/`). The `.nuspec` is
   included.
@@ -434,14 +472,14 @@ after final signing.
 
 ### D13. Diagnostic code format
 
-- **Status**: Proposed (unchanged).
+- **Status**: Proposed (unchanged). **Accepted for 0.1.0** (2026-12-14).
 - **Recommendation**: `SBM` + 4 digits, grouped by area (1xxx read, 2xxx write, 3xxx generate, 4xxx decoration, 5xxx
   MSBuild and packaging, 6xxx verify, 7xxx conformance, 9xxx internal). This matches the MSBuild convention for
   `NoWarn`.
 
 ### D14. CycloneDX containment
 
-- **Status**: Revised.
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14).
 - **Recommendation**:
   - **Files**: nested in the `components` of their container (`metadata.component.components` for the subject's own
     files). This is standard assembly nesting, and graph tools do not need files at top level.
@@ -457,21 +495,23 @@ after final signing.
 
 ### D15. Public API release discipline
 
-- **Status**: Proposed (unchanged).
+- **Status**: Proposed (unchanged). **Accepted for 0.1.0** (2026-12-14).
 - **Recommendation**: Everything stays in `PublicAPI.Unshipped.txt` until 1.0. The analyzer still forces every API
   change into the diff.
 
 ### D16. Dogfooding bootstrap
 
-- **Status**: Revised.
-- **Recommendation**: The first beta's own packages are built with the **pinned, pilot-proven `0.1.0-alpha`** of
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14). The bootstrap is historical: 0.1.0 itself is built with
+  the pinned, pilot-proven pre-release (D47), as this decision records.
+- **Recommendation**: The first pre-release's own packages are built with the **pinned, pilot-proven `0.1.0-alpha`** of
   `DemaConsulting.SbomMark.MSBuild`. Before the alpha, the SbomMark repository keeps `Microsoft.Sbom.Targets`.
   Separately, CI **tests the freshly built distributed packages**: the package tests consume the produced `.nupkg`
   files from a local feed and run the validators on the result.
 
 ### D17. PR breakdown
 
-- **Status**: Revised.
+- **Status**: Revised. **Accepted for 0.1.0** (2026-12-14). The breakdown is historical; ROADMAP.md records what 0.1.0
+  delivers.
 - **Recommendation**: Nine SbomMark PRs (see ROADMAP.md at the repository root):
   1. PR 3, Core native dual-format.
   2. PR 4, Core foreign round trip and revision.
@@ -487,7 +527,9 @@ after final signing.
 
 ### D18. CLI exit codes
 
-- **Status**: Proposed (unchanged).
+- **Status**: Proposed (unchanged). **Accepted for 0.1.0** (2026-12-14): the owner directed and approved this exit-code
+  contract during development, and 0.1.0 is the release that adopts it (`check --fail-on` and the help exit code 2
+  implement it).
 - **Recommendation**: 0 = pass; 1 = error or failed gate; 2 = unknown help topic.
 - **Implementation (PR 8)**: `check` exits 1 when a finding reaches the severity of `--fail-on` (`warning` by default,
   so that any finding fails the gate; `error` fails only on errors), and when the input, a profile name or the policy
@@ -497,7 +539,7 @@ after final signing.
 
 ### D19. Artifact lifecycle
 
-- **Status**: Proposed (new; blocking in review).
+- **Status**: Proposed (new; blocking in review). **Accepted for 0.1.0** (2026-12-14).
 - **Atomic replacement**: Copy the package to `{package}.sbommark-{pid}.tmp` **in the same directory**, embed into the
   copy, flush, then `File.Replace` or rename over the original. On any failure the original is untouched and the
   temporary file is deleted.
@@ -521,7 +563,7 @@ after final signing.
 
 ### D20. Input authority and completeness
 
-- **Status**: Proposed (new; blocking in review).
+- **Status**: Proposed (new; blocking in review). **Accepted for 0.1.0** (2026-12-14).
 - **Authoritative sources**:
   - **Payload files, hashes, file names**: the produced artifact.
   - **Subject id, version, declared license, description, project URL, repository**: the `.nuspec` inside the produced
@@ -551,7 +593,7 @@ after final signing.
 
 ### D21. Revision and preservation
 
-- **Status**: Proposed (new; blocking in review).
+- **Status**: Proposed (new; blocking in review). **Accepted for 0.1.0** (2026-12-14).
 - **Origin state**: A model is either **Generated** (no source format; `SbomDocument.Format` is null until saved) or
   **Loaded** (source family and version, and source identity: serial and version, or namespace).
 - **Revision triggers**: Any of: a decoration applied; a version upgrade (2.2 to 2.3, 1.4/1.5/1.7 to 1.6); an artifact
@@ -581,12 +623,13 @@ after final signing.
 
 ### D22. BSI TR-03183-2 v2.1.0 population and conformance
 
-- **Status**: **Approved (owner)**; details Proposed.
+- **Status**: **Approved (owner)**; details Proposed. **Accepted for 0.1.0** (2026-12-14): the details below are
+  adopted.
 - **Owner decision**:
   - Populate every BSI-required field that can be derived.
   - Check conformance both as build diagnostics during generation and as a `check` profile.
   - The check applies to CycloneDX; SPDX 2.3 can never conform, because BSI requires SPDX 3.0.1 or later.
-- **Proposed details**:
+- **Details (accepted for 0.1.0)**:
   - **Always or opt-in**: **Always** write the BSI fields and `bsi:*` properties. BSI section 3.1 permits additional
     data, and a single output shape is simpler.
   - **SBOM creator**: `metadata.manufacturer {name, url, contact.email}`: `SbomMarkAuthor` (default: the supplier),
@@ -670,7 +713,7 @@ after final signing.
 
 ### D24. CycloneDX 1.7 input
 
-- **Status**: Proposed (new; review finding M3).
+- **Status**: Proposed (new; review finding M3). **Accepted for 0.1.0** (2026-12-14).
 - **Recommendation**: Read CycloneDX 1.7 (the library models it, BSI accepts "1.6 or higher", and dotnet-CycloneDX
   writes 1.7 by default). Write 1.6 only. Saving a 1.7 source is a revision (D21) with SBM1106 (information), and
   1.7-only data (for example Streebog hashes, `expressionDetails`) is reported with SBM2006. Writing 1.7 is a later
@@ -687,6 +730,7 @@ after final signing.
 ### D25. Markdown reports and third-party notices generated from the SBOM
 
 - **Status**: **Approved (owner)** (new direction of 2026-12-09); details Proposed. Originally review finding M4.
+  **Accepted for 0.1.0** (2026-12-14): the details below are adopted.
 - **Owner decision**: SbomMark produces Markdown from an SBOM for inclusion in documentation, so that DEMA never
   hand-maintains dependency lists, versions or third-party notices again. A hand-written notices file with versions was
   invalidated by the next Dependabot bump, and an SBOM is always current. Two documents are generated, both from the
@@ -715,7 +759,7 @@ after final signing.
   3. The options are independent: for example `all` with build components listed gives the full graph in two sections.
   4. The third-party notices ignore these options: they always cover every redistributed component, direct and
      transitive, because redistributed code needs its notice whatever its depth.
-- **Proposed details**:
+- **Details (accepted for 0.1.0)**:
   1. The report generator is a Core capability (the Reporting subsystem) with a public entry point on `SbomDocument`
      that takes an options object. The CLI `report` command, the MSBuild generation and other embedders all use it.
   2. The notice and license texts come from the SBOM itself: the generator records the text of each package's license
@@ -745,7 +789,7 @@ after final signing.
 
 ### D27. Identifier normalization and uniqueness
 
-- **Status**: Proposed (new; review findings M6 and M7).
+- **Status**: Proposed (new; review findings M6 and M7). **Accepted for 0.1.0** (2026-12-14).
 - **Recommendation**:
   - **Purls** are canonicalized per type: `github` lowercases the namespace and name; `nuget` preserves case but keys
     are deduplicated case-insensitively across assets files, using the NuGet-normalized version. `repository_url` is
@@ -820,11 +864,11 @@ after final signing.
   only their schema validators use JsonSchema.Net; SbomMark uses only their serializers. Shipping or building against
   such a package would place obligations on DEMA and on every consumer of the core package.
 - **Decision**:
-  1. SbomMark reads and writes CycloneDX 1.6 JSON (reading 1.4 to 1.6) and SPDX 2.3 JSON (reading 2.2 and 2.3)
-     through its own internal models. The models are authored from the specifications and the official JSON schemas:
-     CycloneDX `bom-1.6.schema.json` (CycloneDX/specification commit
-     `55343ba19dee1785acf1ce9191540d5fd7b590db`) and SPDX `schemas/spdx-schema.json` (spdx/spdx-spec tag `v2.3`).
-     They are serialized with System.Text.Json source generation.
+  1. SbomMark reads CycloneDX 1.4 to 1.7 JSON (D24) and writes CycloneDX 1.6 JSON, and it reads SPDX 2.2 and 2.3 JSON
+     and writes SPDX 2.3 JSON, through its own internal models. The models are authored from the specifications and the
+     official JSON schemas: CycloneDX `bom-1.6.schema.json` (CycloneDX/specification commit
+     `55343ba19dee1785acf1ce9191540d5fd7b590db`) and SPDX `schemas/spdx-schema.json` (spdx/spdx-spec tag `v2.3`). They
+     are serialized with System.Text.Json source generation.
   2. The output is byte-identical to the output of the library implementation, and every schema-valid document reads
      to the same model with the same diagnostics. Golden files generated on the library implementation prove it on
      `net481`, `net10.0` and `net11.0`.
@@ -854,8 +898,7 @@ after final signing.
 
 ### D30. Installer SBOMs and the evidence of an MSI
 
-- **Status**: Revised in PR 10, after the spike that the roadmap requires; awaits owner sign-off with the other
-  decisions.
+- **Status**: Revised in PR 10, after the spike that the roadmap requires. **Accepted for 0.1.0** (2026-12-14).
 - **Problem**: An MSI holds its files in cabinets, and a build may compress, split or sign them. A hash that is not
   that of the installed bytes is misleading evidence, and a document cannot hold its own hash or that of the installer
   that carries it.
@@ -2476,6 +2519,7 @@ after final signing.
 
 - **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. Fixes the findings of the 0.1.0 readiness
   reviews of the core library and the tool, except the prerelease FileScope dependency, which stays an owner decision.
+  **Accepted for 0.1.0** (2026-12-15): the owner directed and approved this decision, and 0.1.0 adopts it.
 - **Context**: The reviews found that `--validate` ran seven happy paths, which is thin evidence for qualifying the
   installed tool in a regulated environment, that a few inputs were accepted or ignored without a word (an undefined
   `SbomFormat`, `--results` without `--validate`, option lists that the caller still owned), and that two messages did
@@ -2527,7 +2571,8 @@ after final signing.
 ### D62. Builds of one checkout: isolate the publish step, no cross-process lock; settings that a response file cannot carry go on the command line
 
 - **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-14. The 0.1.0 readiness review of the MSBuild
-  extension (B-01, S-01 to S-06). Renumber if needed: another branch of the same review may have taken the number.
+  extension (B-01, S-01 to S-06). **Accepted for 0.1.0** (2026-12-15): the owner directed and approved this decision,
+  and 0.1.0 adopts it.
 - **Context**: Two findings concern the pack. (a) Two `dotnet pack` runs against one checkout shared the folder
   `obj/tool-publish/`, which `PackSbomMarkTool` emptied and filled with a publish of the tool that also rebuilt the
   tool; a run could remove the folder under the other one (observed: "Could not find a part of the path", and a pack

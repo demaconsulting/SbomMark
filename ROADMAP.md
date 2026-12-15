@@ -6,6 +6,43 @@ model updates. The roadmap carries no dates.
 
 The scaffold (PR 1) and the requirements and design (PR 2) come first. The numbering below continues from them.
 
+## The 0.1.0 Delivery Boundary
+
+**0.1.0 is the first stable release.** The phases and PRs below are ordered as they were built; this section says what
+0.1.0 delivers and what stays planned, and the labels of the phases (alpha, pilot, beta) are history.
+
+**Delivered in 0.1.0** (Phases 3 to 8, and the pre-release hardening, decisions D1 to D62):
+
+- The core library: CycloneDX 1.6 and SPDX 2.3 writers, readers for CycloneDX 1.4 to 1.7 and SPDX 2.2 and 2.3, the
+  same-format round trip and revision identity, decoration, the dependency report and the third-party notices, the
+  conformance profiles (NTIA 2021, CISA 2025 draft, BSI TR-03183-2 v2.1.0) and the license policy (PRs 3 to 8).
+- Generation for packages, folders and Windows Installer (MSI) packages, verification and extraction of sidecar SBOMs,
+  and the MSBuild extension with its WiX and non-SDK-style project hooks (PRs 5 to 10, 14d and 15).
+- The detectors (PRs 12 to 15): the extension point, the standard detectors (`project-assets`, `nuspec`,
+  `packages-config`, `embedded-sbom` and `input-sbom`), native and hand-packed packages, `packages.config`,
+  input SBOMs with roles, and the restore graph of a folder or an installer (decisions D31 to D46).
+- The pilot hardening (decisions D47 to D53, among them the single target `net10.0;net11.0` of decision D52).
+- The scope of delivery and the reviewed license conclusions with version ranges and the declared-license guard (D54,
+  D55), CycloneDX license objects (D56), `SBM1107` (D57), component-level excluded scope (D58), embedded data and
+  relationship comments (D59), and the derived-from relationship (D60).
+- The readiness hardening of the core library, the tool and the MSBuild extension: seventeen self-validation tests
+  with the failure paths, `--results` only with `--validate`, coded errors of `report`, snapshots of the option lists
+  (D61), parallel packs of one solution, the .NET 10 runtime check (`SBM5004`) and response-file escaping (D62).
+- The user guide, the migration guide, the built-in help, self-validation and the API reference of the core package.
+
+**Planned, not part of 0.1.0** (see *Later* and the notes of the PRs):
+
+- The `decorate`, `merge` and `diff` commands, and generation from a project file with the tool (`--project`).
+- CycloneDX 1.7 writing, an SPDX 3.0.1 writer, and signing of SBOMs.
+- The pilots of a real Visual C++ build and of a real WiX installer that uses `PackageReference` (a known limitation of
+  0.1.0: the Visual C++ support is verified with stub projects only, decision D62), the discovery of a
+  project and its assets file, and the reading of the dependency manifest inside a single-file bundle.
+- Two builds of one checkout at the same time (use one checkout per build; the projects of one solution do pack in
+  parallel).
+- Detectors for further ecosystems (vcpkg, conan, npm, pip, cargo) and a linker-map reader.
+
+The stable package itself waits for the FileScope release (see *Order and Gates*).
+
 ## Requirements by PR
 
 PR 2 holds the design only. Each requirement is introduced in the PR that implements and tests it, so that every
@@ -31,7 +68,8 @@ Notes:
 - The SPDX license list and the license expression parser.
 - CycloneDX 1.6 and SPDX 2.3 writers, each producing its format natively from the model, with canonical ordering,
   stable bytes and the package-identity rule.
-- Readers for CycloneDX 1.4 to 1.6 and SPDX 2.2 and 2.3. Unmapped data is counted and reported, not yet restored.
+- Readers for CycloneDX 1.4 to 1.6 (1.7 arrives with PR 4) and SPDX 2.2 and 2.3. Data that the target format cannot
+  carry is counted and reported; PR 4 restores it when the document is saved in its own format.
 - The first public API (`SbomDocument`, `ComponentInfo`, diagnostics), tracked by the public API analyzer.
 - Core targets `net10.0` and `net11.0` (since decision D52; it began as `netstandard2.0`, `net10.0` and `net11.0` with a
   `net481` test leg on Windows).
@@ -156,7 +194,9 @@ arrive with generation (PR 5) and the MSBuild integration (PR 6), not with the l
 
 ---
 
-## Phase 7: Pilot and Beta
+## Phase 7: Pilot and Beta (delivered; history)
+
+The pilots and the beta are done; 0.1.0 is the stable release that follows them.
 
 ### Pilots
 
@@ -187,13 +227,13 @@ One pilot SBOM is also imported into Dependency-Track, and the result recorded.
 
 ---
 
-## Phase 8: Detectors (post-alpha)
+## Phase 8: Detectors (delivered in 0.1.0)
 
 Dependency detection becomes an extension point, and the standard detectors arrive one capability at a time (decision
 D31); referenced SBOMs are merged, not linked (decision D32). The owner adopted the design of the native-package stories
 on 2026-12-11 (decisions D33 to D40), which splits the later PRs into five parts that each deliver one capability.
-These PRs follow the alpha (PR 9) and run in parallel
-with the pilots and the beta unless the owner moves them. The order below is the owner's.
+These PRs followed the alpha (PR 9) and ran in parallel
+with the pilots and the beta. The order below was the owner's.
 
 ### PR 12: Detector extension point
 
@@ -294,6 +334,8 @@ with the pilots and the beta unless the owner moves them. The order below is the
 
 ## Later
 
+Planned for releases after 0.1.0 (see *The 0.1.0 Delivery Boundary*):
+
 - The `decorate`, `merge` and `diff` commands.
 - CycloneDX 1.7 writing.
 - An SPDX 3.0.1 writer, for the profiles that require it.
@@ -304,13 +346,12 @@ with the pilots and the beta unless the owner moves them. The order below is the
 
 ## Order and Gates
 
-- PRs 3 to 9 are sequential.
-- PRs 12 to 15 (with 14a to 14d) are sequential and start after the alpha; they do not gate the beta unless the owner
-  decides so.
-- PR 10 can run in parallel with the pilots after PR 9.
-- PR 11 waits for the pilots and PR 10.
-- Owner sign-off on the design decisions (see the Design Decisions document) is needed before the contracts they fix
-  ship in the beta.
+- PRs 3 to 9 were sequential.
+- PRs 12 to 15 (with 14a to 14d) were sequential and started after the alpha; the owner included them in 0.1.0.
+- PR 10 ran in parallel with the pilots after PR 9.
+- PR 11 waited for the pilots and PR 10.
+- The contracts of the Design Decisions document (D1 to D62) are accepted for 0.1.0 (2026-12-14 and 2026-12-15); a
+  change to one of them after the release is a new decision.
 - **FileScope (owner request, 2026-12-09)**: the core library depends on `DemaConsulting.FileScope` for its `net10.0`
   and `net11.0` builds (decision D12), pinned to a prerelease. A stable SbomMark core package needs FileScope 0.1.0
   stable, because a stable package cannot depend on a prerelease one (NuGet warning NU5104). The beta can ship with the

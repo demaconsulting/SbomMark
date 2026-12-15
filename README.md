@@ -20,11 +20,12 @@
 SbomMark generates CycloneDX and SPDX software bills of materials (SBOMs) during .NET builds and embeds them in NuGet
 packages and installers. A core library, an MSBuild extension and a command-line tool share one engine.
 
-> **Early development.** SBOM generation for packages, folders and Windows Installer (MSI) packages, embedding in a
-> package, verification and extraction, conformance checks, decoration, the dependency report and the third-party
-> notices work in the library, the tool and the MSBuild extension. The `decorate`, `merge` and `diff` commands, writing
-> CycloneDX 1.7, SPDX 3.0.1 output, signing of SBOMs and generation from a project file with `sbommark` are planned, not
-> current behavior; see the roadmap.
+SbomMark 0.1.0 is the first stable release. SBOM generation for packages, folders and Windows Installer (MSI) packages,
+embedding in a package, verification and extraction, conformance checks, decoration, the dependency report and the
+third-party notices work in the library, the tool and the MSBuild extension. The `decorate`, `merge` and `diff`
+commands, writing CycloneDX 1.7, SPDX 3.0.1 output, signing of SBOMs and generation from a project file with
+`sbommark` are planned for later releases, not current behavior; the [roadmap][link-roadmap] separates what 0.1.0
+delivers from what is planned.
 
 The diagram below follows a package from `dotnet pack` to verification: SbomMark reads the package identity, the
 dependencies and the payload, generates the SBOMs, embeds them in the package, and later verifies the package against
@@ -78,6 +79,38 @@ The core library targets `net10.0` and `net11.0`:
 dotnet add package DemaConsulting.SbomMark
 ```
 
+## Prerequisites
+
+| Where | What you need |
+| ----- | ------------- |
+| Build machine | The **.NET 10 SDK** or later; Windows, Linux or macOS |
+| MSBuild extension | MSBuild 17.8 or later, and the .NET 10 runtime for the bundled tool |
+| Core library | A process on .NET 10 or .NET 11 |
+| The software you describe | Anything: .NET Framework, native programs, firmware, installers |
+| Windows Installer (MSI) payload hashes | Windows (other systems use the payload folder as fallback evidence) |
+
+## Quick Start
+
+Add SBOMs to a package and release them in five steps; the [user guide][link-guide-quickstart] explains each one:
+
+```bash
+# 1. Reference the MSBuild extension from the project that you pack
+dotnet add package DemaConsulting.SbomMark.MSBuild
+
+# 2. Pack: the CycloneDX and SPDX SBOMs are generated and embedded under _manifest/
+dotnet pack -c Release -o artifacts
+
+# 3. Verify the embedded SBOMs against the package files, and check them for conformance
+sbommark verify artifacts/My.Lib.1.0.0.nupkg
+sbommark check artifacts/My.Lib.1.0.0.nupkg --fail-on error
+
+# 4. Sign the package last: SbomMark refuses to change a signed package
+dotnet nuget sign artifacts/My.Lib.1.0.0.nupkg --certificate-path cert.pfx
+
+# 5. Extract the sidecar SBOMs, which carry the SHA-512 of the signed package, for the release
+sbommark extract artifacts/My.Lib.1.0.0.nupkg --output release
+```
+
 ## Getting Started
 
 ```bash
@@ -101,8 +134,8 @@ The exit code is `0` on success and non-zero for an unknown argument or a failed
 step.
 
 The core library writes CycloneDX 1.6 and SPDX 2.3 natively from one model, never by conversion, and loads CycloneDX
-1.4 to 1.6 and SPDX 2.2 and 2.3 SBOMs from other tools, detecting the format by content. Load an SBOM in either format
-and save it in the other:
+1.4 to 1.7 and SPDX 2.2 and 2.3 SBOMs from other tools, detecting the format by content (1.7 data that 1.6 cannot hold
+is reported when the document is saved). Load an SBOM in either format and save it in the other:
 
 ```csharp
 using DemaConsulting.SbomMark;
@@ -129,6 +162,7 @@ network access. For example, the `SbomDocument` page lists how to load, check, d
 The [User Guide][link-guide] covers everything else:
 
 - [Command-line options][link-guide-options]
+- [Diagnostics reference][link-guide-diagnostics]: every `SBM` code with its meaning and remedy
 - [The core library: formats, diagnostics and document identity][link-guide-core]
 - [Built-in help][link-guide-help]
 - [Self-validation and the validation report][link-guide-validation]
@@ -138,8 +172,9 @@ The [User Guide][link-guide] covers everything else:
 
 ## Self-Validation
 
-Run the built-in validation tests, and optionally save the results as TRX (`.trx`) or JUnit (`.xml`). The tests check
-the `--version` and `--help` output, so a passing run is evidence that the installed tool works:
+Run the built-in validation tests, and optionally save the results as TRX (`.trx`) or JUnit (`.xml`). Seventeen tests
+check `--version` and `--help` and the package workflow, including the failure paths (generate, verify, extract, check
+and report on a fixture package), so a passing run is evidence that the installed tool works for that workflow:
 
 ```bash
 sbommark --validate
@@ -196,6 +231,9 @@ By contributing to this project, you agree that your contributions will be licen
 [link-apimark]: https://github.com/demaconsulting/ApiMark
 [link-guide]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md
 [link-guide-options]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#command-line-options
+[link-guide-quickstart]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#quick-start
+[link-guide-diagnostics]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#diagnostics-reference
+[link-roadmap]: https://github.com/demaconsulting/SbomMark/blob/main/ROADMAP.md
 [link-guide-help]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#built-in-help
 [link-guide-validation]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#self-validation
 [link-guide-silent]: https://github.com/demaconsulting/SbomMark/blob/main/docs/user_guide/introduction.md#silent-mode

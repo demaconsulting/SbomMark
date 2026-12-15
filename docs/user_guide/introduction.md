@@ -21,14 +21,15 @@ them in NuGet packages and installers. It is delivered as three packages that sh
 Framework applications, native programs, firmware, installers and more. The MSBuild extension runs the bundled tool,
 so the project that it packs can target any framework.
 
-SbomMark is in early development. The core library loads CycloneDX and SPDX SBOMs and saves them in either format (see
-*Core Library*); the MSBuild extension embeds the SBOMs of a project in its package during `dotnet pack` and describes
-WiX installers (see *MSBuild Extension*); the tool generates the SBOMs of a built package, a folder or an installer,
-writes the dependency report and the notices, checks SBOMs for conformance, and verifies packages and extracts sidecar
-SBOMs from them. The decoration of SBOMs is covered below. The `decorate`, `merge` and `diff` commands, writing
-CycloneDX 1.7, SPDX 3.0.1 output, signing of SBOMs and generation from a project file with the tool are planned, not
-current behavior. This guide describes the command-line tool, the MSBuild extension and the core library as they are
-today.
+SbomMark 0.1.0 is the first stable release, and this guide describes what it delivers. The core library loads
+CycloneDX and SPDX SBOMs and saves them in either format (see *Core Library*); the MSBuild extension embeds the SBOMs
+of a project in its package during `dotnet pack` and describes WiX installers (see *MSBuild Extension*); the tool
+generates the SBOMs of a built package, a folder or an installer, writes the dependency report and the notices, checks
+SBOMs for conformance, and verifies packages and extracts sidecar SBOMs from them. The decoration of SBOMs is covered
+below. The `decorate`, `merge` and `diff` commands, writing CycloneDX 1.7, SPDX 3.0.1 output, signing of SBOMs and
+generation from a project file with the tool are planned for later releases and are not current behavior (the
+repository roadmap separates what 0.1.0 delivers from what is planned). This guide describes the command-line tool, the
+MSBuild extension and the core library as they are in 0.1.0.
 
 ## Scope
 
@@ -60,12 +61,56 @@ compliance evidence is generated automatically on every CI run.
 
 # Installation
 
-.NET 10 is needed on the build system to run the tool, but SbomMark builds SBOMs for essentially anything: .NET
-Framework applications, native programs, firmware, installers and more. Install the tool globally using the .NET CLI:
+## Prerequisites
+
+- **Build machine**: the **.NET 10 SDK** or later (.NET 11 works too), on Windows, Linux or macOS. It installs the
+  tool, and its runtime runs `sbommark` and the bundled tool of the MSBuild extension.
+- **MSBuild extension**: MSBuild 17.8 or later (the task targets `netstandard2.0`, so Visual Studio MSBuild and
+  `dotnet msbuild` both load it), and the .NET 10 runtime for the bundled tool (`SBM5004` when the `dotnet` host
+  has no .NET 10 or later runtime).
+- **Core library**: a process on .NET 10 or .NET 11, because the library targets `net10.0` and `net11.0`.
+- **The software that you describe**: anything. SBOMs describe packages, folders and installers of any target, such as
+  .NET Framework, native programs and firmware; only the build machine needs .NET 10.
+- **Windows Installer (MSI)**: the administrative image of an installer needs Windows; other systems describe the
+  payload folder as fallback evidence (`SBM3022`) or write no SBOM (`SBM5012`).
+- **Network**: not needed. Generation reads the package, the assets file and the local NuGet package folders.
+
+## Install the Tool
+
+Install the tool globally using the .NET CLI:
 
 ```bash
 dotnet tool install -g DemaConsulting.SbomMark.Tool
 ```
+
+## Quick Start
+
+The path from a project to a verified, signed package with release SBOMs has five steps:
+
+```bash
+# 1. Reference the MSBuild extension from the project that you pack (a development dependency)
+dotnet add package DemaConsulting.SbomMark.MSBuild
+
+# 2. Pack: the CycloneDX and the SPDX SBOM are generated and embedded in the package under _manifest/
+dotnet pack -c Release -o artifacts
+
+# 3. Verify that the embedded SBOMs describe the files of the package, and check them for conformance
+sbommark verify artifacts/My.Lib.1.0.0.nupkg
+sbommark check artifacts/My.Lib.1.0.0.nupkg --fail-on error
+
+# 4. Sign the package (SbomMark refuses a signed package, so embed first and sign last)
+dotnet nuget sign artifacts/My.Lib.1.0.0.nupkg --certificate-path cert.pfx
+
+# 5. Extract the sidecar SBOMs, which carry the SHA-512 of the signed package, for the release
+sbommark extract artifacts/My.Lib.1.0.0.nupkg --output release
+```
+
+Make sure that the reference is a development dependency
+(`<PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="x.y.z" PrivateAssets="all" />`) and set
+`SbomMarkSupplier` to the organization that ships the package. A project that is not packed by MSBuild uses
+`sbommark generate` on the package, a folder or an installer instead of step 1 and 2; see *Generate SBOMs*. The first
+`check` findings tell you what the SBOM lacks (licenses of dependencies, for example); see *Checking an SBOM* and
+*Starting a New Project*.
 
 # Usage
 
@@ -124,8 +169,11 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
 - `--build-dependencies include|exclude` (default `include`) and `--conclude-from-declared`, which copies the declared
   license of third-party packages to the concluded license: a policy assertion, not a review (see *Reviewed License
   Conclusions*)
-- `--conclude-license "id=<id>[&version=<v>]&license=<spdx>&reason=<text>"` (repeatable) records the license that a
-  person concluded for one package after reviewing it (see *Reviewed License Conclusions*). Percent-encode every value
+- `--conclude-license "id=<id>[&version=<v>]&license=<spdx>&reason=<text>[&declared=<spdx>]"` (repeatable) records the
+  license that a person concluded for one package after reviewing it (see *Reviewed License Conclusions*). `version`
+  is a version or a NuGet version range, and the optional `declared` is the license that the package declared when it
+  was reviewed: it is compared with the declared license of the package before any decoration, and a mismatch means
+  the review is stale, so the conclusion is not applied and `SBM3049` says what changed. Percent-encode every value
   (`;`, `&`, `=` and `%` in a reason become `%3B`, `%26`, `%3D` and `%25`) and quote the argument, because `&` ends a
   shell command
 - `--decoration <file>` (repeatable, applied in order) applies decoration files to the generated SBOMs, and
@@ -138,6 +186,11 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
   SBOM; each failed rule is printed as one warning with the number of affected components (see
   *Checking an SBOM*). The component rules skip the components that do not ship, and one information `SBM7307` counts
   them; `--conformance-include-excluded` evaluates them as well
+- `--expected-name <id>` and `--expected-version <version>` cross-check the identity of the package. The identity
+  always comes from the nuspec inside the package, so these options never set it: a value that differs from the nuspec
+  is the warning `SBM5003` (the nuspec wins), which a build that passes the id and version it expects, as the MSBuild
+  extension does, uses to find a stale or mismatched package. They apply only with `--nupkg`; with `--folder` or
+  `--msi` they are an argument error (name those subjects with `--subject-name` and `--subject-version`)
 - `--timestamp`, `--deterministic-timestamp`, `--namespace-base` and `--random-identity` control the identity of the
   document; the same inputs and the same time stamp give identical files
 - `--embed` embeds the SBOMs into the package instead of writing files (add `--output` to also write byte copies), and
@@ -264,18 +317,71 @@ Example validation report:
 
 ✓ SbomMarkTool_VersionDisplay - Passed
 ✓ SbomMarkTool_HelpDisplay - Passed
+✓ SbomMarkTool_GenerateBothFormats - Passed
+✓ SbomMarkTool_GenerateDeterminism - Passed
+✓ SbomMarkTool_ReportDependencies - Passed
+✓ SbomMarkTool_VerifyPackage - Passed
+✓ SbomMarkTool_ExtractSidecars - Passed
+✓ SbomMarkTool_GenerateSingleFormats - Passed
+✓ SbomMarkTool_VerifyDetectsModifiedFile - Passed
+✓ SbomMarkTool_VerifyDetectsRemovedFile - Passed
+✓ SbomMarkTool_ExtractRoundTrip - Passed
+✓ SbomMarkTool_NoEmbeddedSbom - Passed
+✓ SbomMarkTool_CheckFailsOnFinding - Passed
+✓ SbomMarkTool_CheckPassesCleanDocument - Passed
+✓ SbomMarkTool_CheckRejectsBadInput - Passed
+✓ SbomMarkTool_CheckAndReportBothFormats - Passed
+✓ SbomMarkTool_UsageErrors - Passed
 
-Total Tests: 2
-Passed: 2
+Total Tests: 17
+Passed: 17
 Failed: 0
 ```
 
 ### Validation Tests
 
-Each test proves specific functionality works correctly:
+Each test proves specific functionality works correctly. The generation, report, verify and extract tests build a
+small fixture package in a temporary folder, so they need no network access and leave nothing behind:
 
 - **`SbomMarkTool_VersionDisplay`** - `--version` outputs a valid version string.
 - **`SbomMarkTool_HelpDisplay`** - `--help` outputs usage and options information.
+- **`SbomMarkTool_GenerateBothFormats`** - `generate` writes a CycloneDX and an SPDX SBOM of the fixture package, and
+  both load.
+- **`SbomMarkTool_GenerateDeterminism`** - two `generate` runs with the same inputs and time stamp write
+  byte-identical files.
+- **`SbomMarkTool_ReportDependencies`** - `report` names the dependency of the fixture package.
+- **`SbomMarkTool_VerifyPackage`** - after `generate --embed`, `verify` passes on the package, and fails after the
+  package is changed.
+- **`SbomMarkTool_ExtractSidecars`** - `extract` writes the sidecar SBOMs, and the CycloneDX file carries the SHA-512
+  of the package.
+- **`SbomMarkTool_GenerateSingleFormats`** - `generate --format cyclonedx` and `--format spdx` each write only the
+  requested format.
+- **`SbomMarkTool_VerifyDetectsModifiedFile`** and **`SbomMarkTool_VerifyDetectsRemovedFile`** - `verify` fails with an
+  error code and exit code 1 after a file of the embedded package was replaced, and after one was removed.
+- **`SbomMarkTool_ExtractRoundTrip`** - the package verifies against each extracted SBOM file, and the extracted file
+  can be reported on.
+- **`SbomMarkTool_NoEmbeddedSbom`** - `verify`, `check`, `report` and `extract` on a package without an embedded SBOM
+  each fail with `SBM6001` and exit code 1, and `extract` writes no file.
+- **`SbomMarkTool_CheckFailsOnFinding`** - `check` against a license policy that denies the license of the package
+  exits with 1 and reports `SBM7301`.
+- **`SbomMarkTool_CheckPassesCleanDocument`** - `check` against a policy that allows the license exits with 0 and has
+  no findings.
+- **`SbomMarkTool_CheckRejectsBadInput`** - `check` with a missing SBOM file, an unknown profile and a missing policy
+  file exits with 1 and reports `SBM1001`, `SBM7306` and `SBM7305`.
+- **`SbomMarkTool_CheckAndReportBothFormats`** - `check` and `report` work on the CycloneDX and the SPDX SBOM alike.
+- **`SbomMarkTool_UsageErrors`** - an unknown command, an unknown option, a command without its input, a missing
+  option value, an unknown format and `--results` without `--validate` are refused as argument errors, and a refused
+  command line leaves no file behind.
+
+The failure tests check the exit code and the code of the error that the run logged, so a command that fails for
+another reason does not pass.
+
+The coverage boundary is these seventeen tests: the main paths and the failure paths of `generate`, `verify`,
+`extract`, `check` and `report` for a package, in both formats. They do not exercise folder and installer generation,
+the Windows Installer fallback, response files or the help-card catalog; the test suite of the repository covers those
+(decision D61), so cite it where you need them. A passing run shows that the installed tool works for the package
+workflow and fails where it should. This list changes with the validation suite; the report of your installed version
+is the authority.
 
 ## Silent Mode
 
@@ -2178,7 +2284,8 @@ var result = SbomGenerator.Generate(new SbomGenerationOptions
 Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fixed severity (`Info`, `Warning` or
 `Error`), a message and, when known, a location. A conformance finding also has the clause of its specification in
 `Clause`. Its text form is `CODE: message`, followed by the location in parentheses. A load that fails throws an
-`SbomException` whose `Diagnostics` hold the error. The codes reported today:
+`SbomException` whose `Diagnostics` hold the error. The summary below groups the codes by area; the chapter
+*Diagnostics Reference* lists every code with its severity, meaning and remedy:
 
 - **SBM7001 to SBM7307**: conformance and license policy findings, returned by `SbomDocument.Check` (see below). The
   information `SBM7307` says that the component rules skipped components that do not ship.
@@ -2241,12 +2348,12 @@ The CycloneDX serial number and the SPDX document namespace identify an SBOM.
 - **Loaded SBOMs**: saving in the same format family keeps the source identity (the CycloneDX serial number and
   version, or the SPDX document namespace). Saving in the other family derives the identity from the source identity,
   so repeated saves give the same result.
-- **Generated SBOMs** (generation arrives in a later release): the serial number and the namespace are derived from the
+- **Generated SBOMs**: the serial number and the namespace are derived from the
   artifact type and the package identity, including its version, and both files of one package share the same UUID.
   This deliberately deviates from the CycloneDX recommendation of a unique serial number for every generated BOM: a
   rebuild of the same package version gives the same identity, which keeps builds reproducible. A published package id
   and version cannot be published again on nuget.org, so two different SBOMs with the same identity do not ship
-  together. An opt-in for random identifiers comes with generation.
+  together. `--random-identity` (the tool) and `SbomGenerationOptions.RandomIdentity` opt in to random identifiers.
 
 ## Embedding SBOMs in a Package
 
@@ -2286,6 +2393,338 @@ package, set `SbomGenerationOptions.PayloadDirectory`, `SubjectName` and `Subjec
 `*.deps.json` files of the folder and from the `packages.config` files that `PackagesConfigs` names (with
 `PackagesDirectory`), which also work for a package and for an installer.
 
+# Diagnostics Reference
+
+This chapter lists every diagnostic code of the catalog, in order, with its severity, what it means and what to do. A
+code has one fixed severity, so you can filter and gate by code:
+
+- **Info** is not a failure: the operation completed and the tool exits with 0. Most information means that nothing was
+  lost, but some information says that data was left out or could not be merged (for example `SBM3033` for data that
+  the model has no place for, or `SBM3031` for build-only components of a dependency SBOM), so read the message when
+  the data matters. MSBuild logs it as a message.
+- **Warning** means that the operation completed, but data was dropped or changed, or the SBOM lacks something. The
+  tool prints `warning CODE: message` and still exits with 0 (`check --fail-on warning`, the default, exits with 1 on
+  any warning or error). MSBuild logs a warning, and `TreatWarningsAsErrors` turns the generation and packaging
+  warnings (not the conformance findings `SBM7xxx`) into errors; list a code in `WarningsNotAsErrors` or `NoWarn` to
+  keep or silence it.
+- **Error** has two forms, and the form decides what happens:
+  - An error that **stops the operation** (most errors of the 1xxx, 3xxx, 4xxx, 5xxx and 9xxx ranges): the library
+    throws an `SbomException` that carries the diagnostic, the tool exits with 1, and MSBuild fails the build. No
+    result is produced.
+  - An error that is **returned as a finding** (the license policy errors `SBM7301` to `SBM7303` from
+    `SbomDocument.Check`, and the errors `SBM6001` to `SBM6005` that `NupkgSbom.Verify` returns): the call completes and
+    gives you the list, so a caller of the library must inspect the severity of the findings and decide; nothing is
+    thrown. The tool turns them into exit code 1: `verify` on any finding, and `check` when a finding reaches the
+    severity of `--fail-on`. `NupkgSbom.Extract` throws `SBM6001`, where `Verify` returns it. Every other error stops
+    the operation.
+
+`SBM2002` is reserved: it was a warning for relationship comments that CycloneDX cannot hold, and it is no longer
+raised, because the CycloneDX writer keeps them in a component property (decision D59). The code is never reused. The
+code `SBM5008` was never assigned.
+
+## Reading and Loading (SBM1xxx)
+
+- **SBM1001** (error): the SBOM file was not found. Remedy: check the path and the working directory.
+- **SBM1002** (error): the input is not valid JSON. Remedy: the file is truncated or is not JSON (SbomMark reads JSON
+  only); regenerate or download it again.
+- **SBM1003** (error): the input is valid JSON, but it is not a CycloneDX or an SPDX SBOM. Remedy: check that the file
+  is an SBOM and not another JSON document; the message names what is missing.
+- **SBM1004** (error): the format or the version is not supported (CycloneDX 1.3 and earlier, SPDX 2.1 and earlier,
+  SPDX 3.0). Remedy: produce the SBOM in CycloneDX 1.4 to 1.7 or SPDX 2.2 or 2.3.
+- **SBM1101** (warning): dangling references were dropped: a relationship or dependency named an element that the
+  document does not have. Remedy: nothing in SbomMark; ask the producer of the SBOM to fix it.
+- **SBM1102** (warning): duplicate element references (`bom-ref` or SPDX identifiers) were renamed so that each is
+  unique. Remedy: ask the producer of the SBOM to fix it; the message names the renamed elements.
+- **SBM1103** (info): an SPDX 2.2 source was written as SPDX 2.3; the save is a revision with a new namespace. Remedy:
+  none.
+- **SBM1104** (warning): an invalid license expression was replaced by `NOASSERTION`. Remedy: write a valid SPDX license
+  expression in the source, or state the license in a decoration.
+- **SBM1105** (info): a CycloneDX 1.4 or 1.5 source was written as CycloneDX 1.6. Remedy: none.
+- **SBM1106** (info): a CycloneDX 1.7 source was written as CycloneDX 1.6; data that 1.6 cannot hold is reported as
+  `SBM2006`. Remedy: none.
+- **SBM1107** (warning): the `licenses` of a CycloneDX component or file mix license objects with an expression, hold
+  several expressions, or both in one entry, which CycloneDX 1.6 does not allow. A component still keeps every license,
+  and a file keeps its first. Remedy: ask the producer of the file to write either license objects or exactly one
+  expression; a later save writes a valid form (decision D57).
+
+## Saving and Converting (SBM2xxx)
+
+These warnings come from `Save`, one per kind of data with a count, when the target format cannot carry data of the
+source. Saving in the format of the source keeps the data, so the remedy for the warnings below is to save in the
+source format when the data matters, or to accept the loss.
+
+- **SBM2001** (warning): relationship types that the model cannot represent were dropped. Remedy: save in the source
+  format to keep them.
+- **SBM2002** (warning, reserved): not raised any more; see above.
+- **SBM2003** (warning): the declared license was dropped, because CycloneDX allows one license expression and the
+  concluded license is kept. Remedy: use a single identifier or a conjunction of identifiers (`AND`), which is written
+  as license objects and keeps both (decision D56), or read the SPDX output, which keeps both.
+- **SBM2004** (warning): `LicenseRef` texts inside compound expressions were dropped, because CycloneDX 1.6 cannot carry
+  them. Remedy: use a single license for the component, or read the SPDX output.
+- **SBM2005** (warning): extra described elements are not marked as described in CycloneDX, which has one subject.
+  Remedy: describe one element, or accept.
+- **SBM2006** (warning): source data that the model does not carry was dropped (the message names the kind and the
+  count, such as `services`, `annotations` or `component scope`). Remedy: save in the source format to keep it.
+- **SBM2007** (warning): files with more than one container were nested under the first one, because CycloneDX nests a
+  file in one component. Remedy: accept; the SPDX output keeps every containment.
+- **SBM2008** (warning): mixed dependency scopes were collapsed to one scope per component: one component is both
+  shipped and build-only in the graph. Remedy: look at that component and check whether it ships; a package that only
+  the build uses can hide behind it.
+- **SBM2009** (warning): hash algorithms that the target format does not support were dropped. Remedy: provide SHA-1,
+  SHA-256 or SHA-512, which both formats carry.
+- **SBM2010** (warning): extra originators were dropped, because SPDX holds one. Remedy: accept; CycloneDX keeps them.
+- **SBM2011** (warning): files without a SHA-1 hash were dropped, because SPDX requires one for a file. Remedy: provide
+  a SHA-1 for the files, or accept.
+- **SBM2012** (warning): packages were written with `filesAnalyzed` false, so their file containment is not written.
+  Remedy: accept, or save in the source format.
+- **SBM2013** (warning): extra creating organizations were dropped, because CycloneDX holds one. Remedy: accept.
+- **SBM2014** (warning): the creation comment was dropped, because CycloneDX has no field for it. Remedy: accept.
+- **SBM2015** (warning): file types were dropped, because CycloneDX has no field for them. Remedy: accept.
+- **SBM2016** (warning): restored source data was dropped because the element that it refers to is gone, for example
+  after a decoration removed it. Remedy: none, or keep the element.
+- **SBM2017** (warning): a CycloneDX signature was removed, because the document was modified and the signature no
+  longer matches. Remedy: sign after the last change (SbomMark does not sign SBOMs in 0.1.0).
+- **SBM2018** (warning): component kinds that SPDX cannot represent were written as `primaryPackagePurpose` `OTHER`.
+  Remedy: accept, or use a kind that SPDX has a purpose for.
+- **SBM2019** (info): data components were written as `primaryPackagePurpose` `OTHER`, because SPDX 2.3 has no data
+  purpose; the kind is kept in the package comment and read back. Remedy: none (decision D59).
+
+## Generation (SBM3xxx)
+
+- **SBM3001** (error): the restore graph runs, because the `project-assets` detector is selected or by default for a
+  package with `--assets`, and no assets file is bound, or the file is missing or not a supported version. Remedy:
+  restore the project and pass `--assets obj/project.assets.json`.
+- **SBM3002** (error): an assets file is not bound to a target framework, or the bound target is not in the file.
+  Remedy: name a target that the file has, for example `"obj/project.assets.json;tfm=net10.0"`.
+- **SBM3003** (warning): packages were not found in the local package folders, so their license and supplier are
+  unknown; the SBOM lists the dependency with its version range. Remedy: restore first, or add the folder with
+  `--package-folder`.
+- **SBM3004** (warning): the license of a component that ships could not be resolved. Remedy: state it in a
+  decoration override (`license` or `concluded-license`), or review the package and add an `SbomMarkConclude` item.
+- **SBM3005** (info): licenses were mapped from known license URLs, as concluded licenses. Remedy: none; correct it with
+  a decoration if the mapping is wrong.
+- **SBM3006** (warning): the supplier is missing, or repeats the package id or the project name of the assets file,
+  which is a name and not an organization (the SDK defaults the authors to the assembly name, which is usually one of
+  the two). Remedy: set the supplier (`--supplier`, `SbomMarkSupplier`) to the organization that ships the package.
+- **SBM3007** (error): the package or folder is missing, the package is not a readable zip archive or has no nuspec
+  with an id and a version, or a folder lacks its subject name and version. The commands that read a package (`verify`,
+  `check`, `extract` and `report`) report a missing or broken package with this code. Remedy: check the path and that
+  the file is a complete `.nupkg`; give a folder `--subject-name` and `--subject-version`.
+- **SBM3008** (warning): the payload is empty. Remedy: check that you named the right package or folder and that it was
+  built; it is expected when a decoration supplies all the content.
+- **SBM3009** (error): the timestamp is invalid. Remedy: use an ISO 8601 date and time in UTC, or whole epoch seconds.
+- **SBM3010** (warning): the package does not declare a license. Remedy: declare one in the project
+  (`PackageLicenseExpression`) or set it with a decoration override on the subject.
+- **SBM3011** (error): the namespace base is invalid. Remedy: use an absolute `http` or `https` URI without a query or a
+  fragment.
+- **SBM3012** (error): a payload path is unsafe (it leaves the package) or differs from another only by case. Remedy:
+  fix the package; treat a package from an untrusted source with care.
+- **SBM3013** (info): build-only packages were left out of the SBOM, because of `--build-dependencies exclude`. Remedy:
+  none, or use `include` (the default) to list them.
+- **SBM3014** (warning): the assets graph does not match the packed nuspec: the restore is stale, the assets file
+  belongs to another project, or the nuspec is hand-written. Remedy: restore again, pack, and bind the right assets
+  file.
+- **SBM3015** (warning): license file texts were not found. Remedy: restore the packages so that their license files are
+  in the package folders, or state the license in a decoration.
+- **SBM3016** (warning): shipped binaries and static libraries cannot be attributed to a component. Remedy: name the
+  output assemblies with `--assembly-name`, bind the project of a bundled tool with `;bundled`, or add a decoration
+  component whose `files` glob matches the binaries.
+- **SBM3017** (warning): components have no resolvable version. Remedy: give the project a version, or name it with
+  `--published-project id=version`.
+- **SBM3018** (info): reduced file-access guarantees were used for package folders on a file system that is not
+  classified as local. Remedy: none; use a local disk for the strongest guarantees.
+- **SBM3019** (warning): a `*.deps.json` file of the folder could not be read, so its components are missing. Remedy:
+  repair or rebuild the file, or add the dependencies with `--assets` or `--packages-config`.
+- **SBM3020** (warning): links in the folder were not followed and are not part of the payload. Remedy: put the real
+  files into the folder, as `dotnet publish` does.
+- **SBM3021** (warning): a package folder that only the assets file names is not trusted and was skipped. Remedy: add
+  the NuGet folder with `--package-folder`, or use `--trust-assets-package-folders` for a file that you control.
+- **SBM3022** (warning): the SBOM of an installer hashes the payload files, which are not verified against the
+  installed bytes (fallback evidence). Remedy: build on Windows, where the administrative image of the installer is
+  made and hashed.
+- **SBM3023** (info): the SBOM of an installer describes the payload folder that is bound into the installer. Remedy:
+  none.
+- **SBM3024** (error): a detector is not known, or the name of a plugin is not valid, is used twice or is the name of a
+  standard detector. Remedy: use `project-assets`, `packages-config`, `nuspec` or `embedded-sbom` (or `input-sbom` for
+  merged files), each once.
+- **SBM3025** (warning): a detector reported a problem, or returned a component without a valid package URL or a
+  dependency that is not a component; that data was skipped. Remedy: read the message and fix the evidence or the
+  plugin.
+- **SBM3026** (error): a detector plugin threw an exception; the message names the detector. Remedy: fix the plugin, or
+  leave it out.
+- **SBM3027** (info): a detector reported a value (a license, a description or a home page) that differs from the one
+  that the SBOM keeps; the message names both and the component property `sbommark:conflict` records it. Remedy: none,
+  or correct the value with a decoration.
+- **SBM3028** (warning): a detector that you named cannot apply and was ignored (`nuspec` needs a package,
+  `project-assets` needs a package or an assets file, `packages-config` needs a file). Remedy: remove it from the
+  `--detector` list, or supply its evidence.
+- **SBM3029** (warning): an SBOM that a dependency package carries could not be read or is too large and was not merged;
+  generation uses the other evidence. Remedy: ask the owner of that package for a valid SBOM.
+- **SBM3030** (warning): an SBOM that a dependency package carries does not describe that package (no root, several
+  roots, another package as root, or another hash) and was not merged. Remedy: ask the owner of that package.
+- **SBM3031** (info): the build-only components of the SBOMs that dependency packages carry were left out; they do not
+  flow to a consumer. Remedy: none.
+- **SBM3032** (warning): reading an SBOM that a dependency package carries, or an input SBOM, reported a warning of the
+  format reader (an invalid license, dangling references); the message names the document and the reader code. Remedy:
+  see the code in this chapter (`SBM1101`, `SBM1102`, `SBM1104`, `SBM1107`) and fix the source.
+- **SBM3033** (info): reading such an SBOM reported information, or data that the model has no place for was not
+  merged. Remedy: none.
+- **SBM3034** (info): a standard detector was skipped because the evidence that it reads was not supplied (the restore
+  graph without an assets file; the `nuspec` detector runs in its place). Remedy: pass `--assets` for the complete
+  graph.
+- **SBM3035** (info): the dependencies of the package come from its nuspec alone, so their completeness is unknown.
+  Remedy: pass `--assets`, or assert `dependencies-complete` in a decoration.
+- **SBM3036** (warning): a `packages.config` file or the folder of its packages could not be used completely (a file
+  that is missing, too large or malformed, an entry without a valid id or version, a packages folder that does not
+  exist). Remedy: fix the file or the `--packages-dir` folder; the run goes on with the others.
+- **SBM3037** (warning): the folder of a package of `packages.config` holds another version than the file lists, so it
+  was not used for that entry. Remedy: restore the packages again.
+- **SBM3038** (info): no dependency group of the nuspec of a package matches the target framework of its
+  `packages.config` entry, so all groups were combined and the completeness is unknown. Remedy: none.
+- **SBM3039** (info): how packages are linked was inferred from their content or payload and not declared; each
+  component says the basis in `sbommark:linkageBasis`. Remedy: declare the linkage in a decoration where the inference
+  is wrong.
+- **SBM3040** (info): the folder of the packages of a `packages.config` file that the run read, and how it was found.
+  Remedy: none.
+- **SBM3041** (error): an input SBOM that you named cannot be used: its role or scope is not valid, the file is missing,
+  too large or not a supported SBOM, it describes no component or several, or its root is the subject under another
+  role. Remedy: fix the `--input-sbom` value or the file; a named file is evidence, so it never falls back silently.
+- **SBM3042** (info): an input SBOM was merged; the message names the file, its root, its role and the components that
+  it added. Remedy: none.
+- **SBM3043** (info): a folder or an installer holds a single-file bundle, which keeps its dependency manifest inside
+  the executable, so its dependencies are not listed. Remedy: pass the `project.assets.json` of the project with
+  `--assets`.
+- **SBM3044** (error): an entry of the published projects has no id, or names a version that is not a package version
+  (for example `My.Lib=latest`). Remedy: write `id` or `id=version` with a real version.
+- **SBM3045** (info): the license of a build-only or development component could not be resolved; nothing of it ships.
+  Remedy: none; the same finding for a component that ships is `SBM3004`.
+- **SBM3046** (warning): a reviewed license conclusion names a version or a version range that the dependency graph does
+  not resolve, so the review is stale and it was not applied. Remedy: review the new version and update the item.
+- **SBM3047** (warning): a reviewed license conclusion names a package that is not in the dependency graph. Remedy:
+  remove the item, or ignore it in a project that does not use the package.
+- **SBM3048** (error): a reviewed license conclusion is not valid: no package id, no license, a license that is not an
+  SPDX expression (or is a `LicenseRef-`), no reason, a version that is neither a version nor a range, a duplicate, or
+  overlapping ranges. Remedy: fix the item that the message names; nothing is generated.
+- **SBM3049** (warning): a reviewed license conclusion names a declared license that the package no longer declares, so
+  the review is stale and the conclusion was not applied to that component. Remedy: review the package again and update
+  the `Declared` and `License` values.
+
+## Decoration (SBM4xxx)
+
+- **SBM4001** (error): the decoration file was not found or is not valid YAML. Remedy: check the path and the YAML; the
+  message gives the line and column.
+- **SBM4002** (error): the schema is missing or is not `sbommark-decoration/1`. Remedy: start the file with
+  `schema: sbommark-decoration/1`.
+- **SBM4003** (error): an unknown key or a forbidden YAML construct (an anchor, an alias, a tag, a merge key, a
+  duplicate key or a second document). Remedy: remove or correct what the message names.
+- **SBM4004** (error): a `${name}` variable is not defined. Remedy: define it with `--variable` or a variable file.
+- **SBM4005** (error): a relationship reference matches nothing, or `subject` is used in a document without a subject.
+  Remedy: name an element that exists.
+- **SBM4006** (error): a component id is used twice, or a component collides with an element of the document. Remedy:
+  give the component a unique id.
+- **SBM4007** (info): an override matched no component. Expected in a decoration file that several projects share.
+  Remedy: none, or correct the `match` if it should have matched.
+- **SBM4008** (warning): a `files` pattern matched no file. Remedy: correct the glob, or remove it.
+- **SBM4009** (error): a value is invalid; the message names the key. Remedy: correct the value.
+- **SBM4010** (error): a variable file is missing, too large, not valid JSON or not one of its two shapes, or has an
+  invalid name or a value that is not a string. Remedy: write a flat JSON object of strings, or a VersionMark capture.
+
+## MSBuild and Packaging (SBM5xxx)
+
+- **SBM5001** (error): the pack produced no `.nupkg` package. Remedy: check that the project is packable and the pack
+  succeeded.
+- **SBM5002** (warning): `Microsoft.Sbom.Targets` is also active in the project (`GenerateSBOM` is `true`). Remedy:
+  remove `Microsoft.Sbom.Targets` and the `GenerateSBOM` property once you have compared the results (see *Migrating
+  to SbomMark*).
+- **SBM5003** (warning): a name or version that you expect (`--expected-name`, `--expected-version`, or a legacy
+  property) differs from the nuspec. The nuspec wins. Remedy: fix the property, or the package that was packed.
+- **SBM5004** (error): the `dotnet` host that runs the SbomMark tool was not found, or it has no .NET 10 or later
+  runtime (`Microsoft.NETCore.App`); the message names the runtimes that it found. The task checks before it starts the
+  tool. A host that cannot list its runtimes is not rejected, and a failure of the tool is then `SBM5005`. Remedy:
+  install the .NET 10 runtime on the build machine, or run the build with a host that has it.
+- **SBM5005** (error): the SbomMark tool failed. Remedy: read the diagnostics before it in the build log.
+- **SBM5006** (warning): foreign `_manifest/` entries of the package were kept, such as the SPDX 2.2 manifest of
+  `Microsoft.Sbom.Targets`. Remedy: none, or remove the other generator.
+- **SBM5007** (error): the package is signed. Remedy: embed the SBOMs before signing.
+- **SBM5009** (error): the package is in use by another process. Remedy: close what holds it, and retry.
+- **SBM5010** (info): a stale temporary file of an earlier run was removed. Remedy: none.
+- **SBM5011** (warning): a dead `SBOMPackage*` property is set, which `Microsoft.Sbom.Targets` ignores. Remedy: remove
+  it, or set the matching `SbomMark*` property.
+- **SBM5012** (warning): no SBOM was written for the installer: the administrative image needs Windows and no payload
+  folder was given. Remedy: build on Windows, or set `SbomMarkMsiPayloadDirectory` (the tool: `--fallback-folder`).
+- **SBM5013** (error): the SBOM of an installer or of the output of a project has no subject version, or no payload
+  folder. Remedy: for an installer (WiX), set `SbomMarkMsiVersion` or the `Version` of the project, and, when
+  `SbomMarkMsiInstallSboms` is `true`, `SbomMarkMsiPayloadDirectory` (the folder that the installer harvests its files
+  from). For the output of a project (Visual C++ and other non-SDK-style projects), set `SbomMarkSubjectVersion` or
+  the `Version` of the project, and `SbomMarkPayloadDirectory` or `OutDir` for the folder to describe.
+- **SBM5014** (error): the SBOMs of the output of a project would be written inside the folder that they describe.
+  Remedy: write them to another folder.
+
+## Verification (SBM6xxx)
+
+All are errors that `NupkgSbom.Verify` **returns** as findings (not thrown; a library caller inspects the list, and an
+empty list means that the SBOMs describe the package), and `verify` exits with 1 on any of them. `Extract` throws
+`SBM6001` instead.
+
+- **SBM6001** (error): the package has no embedded SBOM. `verify`, `check`, `report` and `extract` all report it, with
+  exit code 1, and `extract` writes no file. Remedy: embed one (`generate --embed`, or pack with the extension), or
+  verify against a file with `--sbom`.
+- **SBM6002** (error): the hash of a file does not match the SBOM, so the package changed after the SBOM was made.
+  Remedy: rebuild the package, or investigate the change.
+- **SBM6003** (error): the package contains files that the SBOM does not list. Remedy: regenerate the SBOMs.
+- **SBM6004** (error): the SBOM lists files that the package does not contain. Remedy: regenerate the SBOMs.
+- **SBM6005** (error): the embedded CycloneDX and SPDX SBOMs disagree. Remedy: regenerate both from the same run.
+
+## Conformance and License Policy (SBM7xxx)
+
+The rule findings of the profiles are warnings, and they name the number of affected components. SbomMark flags
+information that is missing and never invents it. The component rules evaluate the components that ship (see *Scope
+of Delivery*).
+
+- **SBM7001** to **SBM7008** (warning), profile `ntia-2021`: **SBM7001** components have no supplier (set the supplier,
+  or a decoration `supplier`); **SBM7002** no name (fix the source SBOM); **SBM7003** no version (give the component
+  a `version`); **SBM7004** no unique identifier (give it a `purl` or a `cpe`); **SBM7005** a component that no
+  dependency relationship includes (add a `depends-on` relationship from the subject); **SBM7006** the SBOM names no
+  author (set the author); **SBM7007** the SBOM has no timestamp (set the timestamp); **SBM7008** a component has no
+  dependencies and no statement whether that is complete (set `dependencies-complete` in a decoration).
+- **SBM7101** to **SBM7104** (warning), profile `cisa-2025`: **SBM7101** components have no hash (give added
+  components `hashes`; for the package itself, `extract` writes SBOMs that carry its hash); **SBM7102** no license (set
+  `license` in a decoration); **SBM7103** the SBOM names no generation tool (SBOMs that SbomMark generates name it);
+  **SBM7104** the SBOM records no generation context (SBOMs that SbomMark generates record it).
+- **SBM7201** to **SBM7216** (warning), profile `bsi-tr-03183-2`: **SBM7201** the creator has neither an email address
+  nor a URL (set the author email or URL); **SBM7202** no timestamp (set it); **SBM7203** components have no creator
+  with an email address or a URL (set the manufacturer URL, or a decoration `manufacturer`); **SBM7204** no name or no
+  version (fix the source); **SBM7205** no file name (set `filename` in a decoration); **SBM7206** no statement of
+  whether the dependencies and contents are complete (set `dependencies-complete`); **SBM7207** no distribution
+  (concluded) license (set `concluded-license`, add a reviewed `SbomMarkConclude` item, or use
+  `SbomMarkConcludeFromDeclared` as a policy); **SBM7208** no SHA-512 of the deployable form (set `hashes.sha512`, or
+  `extract` for the package); **SBM7209** no executable, archive or structured property (no decoration key sets it:
+  leave the profile out when it does not apply); **SBM7210** the format or version is not accepted (an SPDX 2.x
+  document always gets it; use CycloneDX); **SBM7211** the SBOM contains vulnerability data, which the guideline
+  excludes (remove it); **SBM7212** a source repository that is not recorded as the source URI (set `source`);
+  **SBM7213** a deployable form without a distribution URI (set `download`); **SBM7214** no original (declared) license
+  expression (set `license`); **SBM7215** no other unique identifier (set `purl` or `cpe`); **SBM7216** no SBOM URI,
+  which `Save` writes, so it appears for a loaded document that lacks one.
+- **SBM7301** (error, returned by `Check` as a finding): components use a denied license. Remedy: replace the component,
+  or add an `exceptions` entry with a reason to the license policy.
+- **SBM7302** (error, returned as a finding): components use a license that the allow list does not permit. Remedy:
+  replace the component, add the license to `allow`, or add an exception with a reason.
+- **SBM7303** (error, returned as a finding): components have no license assertion, which the policy forbids
+  (`noassertion: error`). Remedy: set the license in a decoration.
+- **SBM7304** (warning): components have no license assertion (the default of `noassertion`). Remedy: set the license in
+  a decoration.
+- **SBM7305** (error): the license policy file is missing or invalid. Remedy: fix the path or the YAML of the policy.
+- **SBM7306** (error): the conformance profile is not known; the message lists the known names. Remedy: use
+  `ntia-2021`, `cisa-2025`, `bsi-tr-03183-2` or `none`.
+- **SBM7307** (info): the component rules did not evaluate components that do not ship (build and development
+  dependencies, CycloneDX `scope: excluded`); the message gives the count and up to five names. Remedy: none, or
+  evaluate them with `--include-excluded` (`check`) or `--conformance-include-excluded` (`generate`).
+
+## Internal (SBM9xxx)
+
+- **SBM9001** (error): an internal error occurred; the inner exception has the cause. Remedy: report it, with the
+  command and the message, as an issue of the SbomMark repository.
+
 # Examples
 
 ## Example 1: Basic Usage
@@ -2308,4 +2747,21 @@ sbommark --silent --log tool-output.log
 
 ## References
 
-N/A
+External specifications and guidelines that this guide relies on:
+
+- CycloneDX Specification, version 1.6 (ECMA-424), OWASP CycloneDX: <https://cyclonedx.org/docs/1.6/json/>. SbomMark
+  reads versions 1.4 to 1.7 and writes 1.6.
+- SPDX Specification, version 2.3, The Linux Foundation: <https://spdx.github.io/spdx-spec/v2.3/>. SbomMark reads
+  versions 2.2 and 2.3 and writes 2.3.
+- The Minimum Elements For a Software Bill of Materials (SBOM), U.S. Department of Commerce, National
+  Telecommunications and Information Administration (NTIA), July 2021:
+  <https://www.ntia.gov/report/2021/minimum-elements-software-bill-materials-sbom>.
+- 2025 Minimum Elements for a Software Bill of Materials (SBOM), draft for comment, Cybersecurity and Infrastructure
+  Security Agency (CISA), August 2025:
+  <https://www.cisa.gov/resources-tools/resources/2025-minimum-elements-software-bill-materials-sbom>.
+- BSI TR-03183-2: Cyber Resilience Requirements for Manufacturers and Products, Part 2: Software Bill of Materials
+  (SBOM), version 2.1.0, German Federal Office for Information Security (BSI):
+  <https://www.bsi.bund.de/DE/Themen/Unternehmen-und-Organisationen/Standards-und-Zertifizierung/Technische-Richtlinien/TR-nach-Thema-sortiert/tr03183/TR-03183_node.html>.
+- NuGet license expressions (the `license` element of the nuspec and `PackageLicenseExpression`), Microsoft:
+  <https://learn.microsoft.com/en-us/nuget/reference/nuspec#license>, built on the SPDX license expression syntax
+  (SPDX Specification 2.3, Annex D).

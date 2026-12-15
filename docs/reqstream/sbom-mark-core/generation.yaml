@@ -416,6 +416,11 @@ sections:
               - SbomMarkCore-LicenseResolver-ConclusionDiagnostics
               - SbomMarkCore-LicenseResolver-VersionRanges
               - SbomMarkCore-LicenseResolver-DeclaredGuard
+            tests:
+              - GenerationSubsystem_ReviewedConclusion_RangeAndDeclaredGuard_AppliedForPackageAndFolder
+              - GenerationSubsystem_ReviewedConclusion_StaleUnusedAndChangedDeclared_WarnAndNotApplied
+              - GenerationSubsystem_ReviewedConclusion_Precedence_DecorationThenItemThenDeclaredCopy
+              - GenerationSubsystem_ReviewedConclusion_Invalid_ThrowsSbm3048
 
           - id: SbomMarkCore-Generation-EmbeddedSboms
             title: >-
