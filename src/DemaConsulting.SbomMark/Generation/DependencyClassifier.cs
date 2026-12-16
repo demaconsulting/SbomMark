@@ -512,7 +512,9 @@ internal static class DependencyClassifier
     /// <param name="claimed">The payload paths that are claimed; receives the paths that the projects claim.</param>
     /// <remarks>
     ///     A project's assemblies are payload binaries with the same file name, and the files that describe them sit next
-    ///     to them: the dependency manifest, the runtime configuration and the documentation file.
+    ///     to them: the dependency manifest, the runtime configuration and the documentation file. A satellite assembly
+    ///     is a <c>{name}.resources.dll</c> in a culture folder directly below a folder that holds the assembly
+    ///     (decision D67).
     /// </remarks>
     private static void ClaimProjectFiles(
         SortedDictionary<string, DependencyNode> nodes,
@@ -530,24 +532,77 @@ internal static class DependencyClassifier
         {
             foreach (var name in node.AssemblyNames.Where(byLeaf.ContainsKey))
             {
+                // The folders of the copies of the assembly that this project claims; a satellite is only valid below one
+                var mainFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var path in byLeaf[name].Where(e => e.Content.IsBinary && claimed.Add(e.Path)).Select(e => e.Path).ToList())
                 {
                     node.Files.Add(path);
+                    mainFolders.Add(FolderOf(path));
                     node.Files.AddRange(SiblingDescriptions(path)
                         .Where(byPath.ContainsKey)
                         .Select(sibling => byPath[sibling].Path)
                         .Where(sibling => claimed.Add(sibling)));
                 }
 
-                // The satellite assemblies of the project (the resources of a culture) are its own outputs too, under the
-                // culture folders of the assembly (decision D67); they are never the hash of the project
+                // The satellite assemblies of the project (the resources of a culture) are its own outputs too, but only
+                // in a culture folder directly below a folder that holds the assembly (decision D67); a file of that name
+                // anywhere else is not a satellite of this project. They are never the hash of the project
                 var stem = Path.GetFileNameWithoutExtension(name);
                 if (name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && byLeaf.TryGetValue(stem + ".resources.dll", out var satellites))
                 {
-                    node.Files.AddRange(satellites.Where(e => e.Content.IsBinary && claimed.Add(e.Path)).Select(e => e.Path));
+                    node.Files.AddRange(satellites
+                        .Where(e => e.Content.IsBinary && IsSatelliteOf(e.Path, mainFolders) && claimed.Add(e.Path))
+                        .Select(e => e.Path));
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Tells whether a payload path is in a culture folder directly below one of the folders of an assembly.
+    /// </summary>
+    /// <param name="path">The payload path of the candidate satellite file.</param>
+    /// <param name="mainFolders">The folders (with the trailing separator, empty at the root) of the assembly.</param>
+    /// <returns>True when the file sits in a single culture-named folder whose parent is one of the folders.</returns>
+    /// <remarks>
+    ///     A file at the root, beside the assembly, in an unrelated folder or deeper than one folder is not a satellite.
+    ///     A folder that looks like a culture name but is not one passes the check; the file name and the parent folder
+    ///     still tie it to the assembly.
+    /// </remarks>
+    private static bool IsSatelliteOf(string path, HashSet<string> mainFolders)
+    {
+        // The file must sit in a folder, which must itself sit below the folder of the assembly
+        var leafStart = path.LastIndexOfAny(['/', '\\']);
+        if (leafStart < 0)
+        {
+            return false;
+        }
+
+        var cultureFolder = path.Substring(0, leafStart);
+        var cultureStart = cultureFolder.LastIndexOfAny(['/', '\\']) + 1;
+        var culture = cultureFolder.Substring(cultureStart);
+        var parent = cultureFolder.Substring(0, cultureStart);
+        return IsCultureName(culture) && mainFolders.Contains(parent);
+    }
+
+    /// <summary>
+    ///     Tells whether a folder name has the form of a culture name (such as <c>de</c>, <c>fr-CA</c> or <c>zh-Hans</c>).
+    /// </summary>
+    /// <param name="segment">The folder name.</param>
+    /// <returns>True for a language of two or three letters followed by parts of two to eight letters or digits.</returns>
+    /// <remarks>
+    ///     A plain syntax check, not a lookup in the culture data of the operating system, so the result of a run is
+    ///     the same on every machine (reproducible SBOMs).
+    /// </remarks>
+    private static bool IsCultureName(string segment)
+    {
+        var parts = segment.Split('-');
+        if (parts[0].Length is < 2 or > 3 || !parts[0].All(char.IsAsciiLetter))
+        {
+            return false;
+        }
+
+        return parts.Skip(1).All(p => p.Length is >= 2 and <= 8 && p.All(char.IsAsciiLetterOrDigit));
     }
 
     /// <summary>

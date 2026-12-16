@@ -595,19 +595,23 @@ public class PayloadOwnershipTests
     }
 
     /// <summary>
-    ///     Proves that the hash of a bundled library is that of its assembly only: the documentation, the symbols and a
-    ///     satellite assembly belong to the library (so its contents stay complete and the subject does not own them), but
-    ///     they are not its deployable form.
+    ///     Proves that the hash of a bundled library is that of its assembly only: the documentation, the symbols and the
+    ///     satellite assemblies (in culture folders next to the assembly, with and without a region) belong to the library
+    ///     (so its contents stay complete and the subject does not own them), but they are not its deployable form.
     /// </summary>
     [Fact]
     public void PayloadOwnership_BundledLibraryWithDocsSymbolsAndSatellite_HashesTheAssemblyOnly()
     {
-        // Arrange: a satellite assembly of the library in a culture folder
+        // Arrange: satellite assemblies of the library in culture folders
         using var fixture = new PackageFixture();
         var result = GenerateBundlingATool(
             fixture,
             published: true,
-            extraFiles: new Dictionary<string, byte[]> { ["tools/net10.0/any/de/Contoso.Docs.Core.resources.dll"] = PackageFixture.Binary("core-de") });
+            extraFiles: new Dictionary<string, byte[]>
+            {
+                ["tools/net10.0/any/de/Contoso.Docs.Core.resources.dll"] = PackageFixture.Binary("core-de"),
+                ["tools/net10.0/any/fr-CA/Contoso.Docs.Core.resources.dll"] = PackageFixture.Binary("core-fr-ca"),
+            });
         var model = ModelOf(result);
         var core = Find(model, "Contoso.Docs.Core");
 
@@ -617,10 +621,50 @@ public class PayloadOwnershipTests
             Assert.True(ContainsFile(model, core, "tools/net10.0/any/Contoso.Docs.Core." + file), file);
         }
 
-        Assert.True(ContainsFile(model, core, "tools/net10.0/any/de/Contoso.Docs.Core.resources.dll"));
-        Assert.False(ContainsFile(model, SubjectOf(model), "tools/net10.0/any/de/Contoso.Docs.Core.resources.dll"));
+        foreach (var satellite in new[] { "de", "fr-CA" })
+        {
+            var path = $"tools/net10.0/any/{satellite}/Contoso.Docs.Core.resources.dll";
+            Assert.True(ContainsFile(model, core, path), path);
+            Assert.False(ContainsFile(model, SubjectOf(model), path), path);
+        }
+
         AssertStatesBuildEvidence(core, "Contoso.Docs.Core.dll", "core");
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+    }
+
+    /// <summary>
+    ///     Proves that a file named like a satellite assembly of a bundled library is the library's only in a culture
+    ///     folder directly below the folder of its assembly: at the root, in an unrelated folder, beside the assembly, too
+    ///     deep or in a folder that is not a culture it is not the library's (it stays with the subject, decision D67).
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledLibrarySatelliteOutsideCultureFolder_IsNotClaimedByTheProject()
+    {
+        // Arrange: files named like the satellite of the library, none of them in a culture folder of its assembly
+        var strays = new[]
+        {
+            "Contoso.Docs.Core.resources.dll",
+            "other/de/Contoso.Docs.Core.resources.dll",
+            "tools/net10.0/any/Contoso.Docs.Core.resources.dll",
+            "tools/net10.0/any/de/extra/Contoso.Docs.Core.resources.dll",
+            "tools/net10.0/any/net10.0/Contoso.Docs.Core.resources.dll",
+        };
+        using var fixture = new PackageFixture();
+        var result = GenerateBundlingATool(
+            fixture,
+            published: true,
+            extraFiles: strays.Select((p, i) => (p, i)).ToDictionary(x => x.p, x => PackageFixture.Binary("stray-" + x.i)));
+        var model = ModelOf(result);
+        var core = Find(model, "Contoso.Docs.Core");
+
+        // Assert: the library does not own any of them, the subject does (a payload file that nobody owns is the subject's)
+        foreach (var path in strays)
+        {
+            Assert.False(ContainsFile(model, core, path), path);
+            Assert.True(ContainsFile(model, SubjectOf(model), path), path);
+        }
+
+        AssertStatesBuildEvidence(core, "Contoso.Docs.Core.dll", "core");
     }
 
     /// <summary>

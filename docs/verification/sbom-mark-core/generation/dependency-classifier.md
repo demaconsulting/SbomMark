@@ -112,6 +112,13 @@ tested by the test of the same name.
 its project file name gives it the `pkg:nuget` identity of its package id. This scenario is tested by the test of the
 same name.
 
-**PayloadOwnership_BundledLibraryWithDocsSymbolsAndSatellite_HashesTheAssemblyOnly**: A satellite assembly
-(`de/{name}.resources.dll`) of a bundled project is claimed by the project with its documentation and symbols, and is
-not the subject's. This scenario is tested by the test of the same name (decision D67).
+**PayloadOwnership_BundledLibraryWithDocsSymbolsAndSatellite_HashesTheAssemblyOnly**: The satellite assemblies
+(`de/{name}.resources.dll` and `fr-CA/{name}.resources.dll`, in culture folders next to the assembly) of a bundled
+project are claimed by the project with its documentation and symbols, and are not the subject's. This scenario is
+tested by the test of the same name (decision D67).
+
+**PayloadOwnership_BundledLibrarySatelliteOutsideCultureFolder_IsNotClaimedByTheProject**: A file named like a satellite
+assembly of a bundled project (`{name}.resources.dll`) at the root of the payload, in an unrelated folder, beside the
+assembly, too deep below the assembly's folder or in a folder that is not a culture is not claimed by the project: the
+subject keeps it, and the project's statements are unchanged. This scenario is tested by the test of the same name
+(decision D67).

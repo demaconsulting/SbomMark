@@ -1217,7 +1217,8 @@ form):
 
 - **Completeness.** Its dependencies are `complete` on the basis of the restore graph, and its contents are `complete`
   on the basis of the payload: the files of the project are those that the build attributed to it (its assembly, the
-  documentation, the symbols, the manifests and its satellite assemblies), and every other binary is owned by another
+  documentation, the symbols, the manifests and its satellite assemblies in the culture folders next to the assembly),
+  and every other binary is owned by another
   component or reported (`SBM3016`). The claim is decided on the final graph, after the plugins and the decorations,
   with the rule that the SBOMs of *Embedded SBOMs of Dependencies* use: a decoration that adds a dependency, a component
   or a file to the project, or a plugin that gives it a dependency, drops the claim for that list (the component stays

@@ -2851,7 +2851,11 @@ The summary lists every decision, D1 to D67, in order, each with the status that
      same basis: its **dependencies** `complete` when the node's own dependency completeness is `complete` (the restore
      graph; the `packages.config` flow and any other unknown stays unknown), and its **contents** `complete`, because
      the files of the project are those that the build attributed to it by exact name (D51, D53, and, new here, its
-     satellite assemblies `{name}.resources.dll`). The two statements are **recorded, not applied** when the component
+     satellite assemblies: a `{name}.resources.dll` in a culture folder directly below the folder of its assembly). Only
+     a file in a single folder named like a culture (for example `de` or `fr-CA`) whose parent folder holds the
+     assembly of the project is a satellite; a file of that name anywhere else (at the root, beside the assembly, in
+     an unrelated folder or deeper) is not the project's and stays with its other owner or the subject. The two
+     statements are **recorded, not applied** when the component
      is created: the stage stores them on the component as a `CarriedCompleteness` (the record of D63, with the listed
      dependencies and the listed contents of that moment, and two flags: `CountsFiles` and `FromBuild`), and sets the
      component to `unknown`.
@@ -2887,8 +2891,8 @@ The summary lists every decision, D1 to D67, in order, each with the status that
      published project without a hash keeps the name and classification of its `.nupkg`. The identity of the component
      (the purl) is unchanged. As a side effect `SBM7205` and `SBM7209` no longer report a bundled internal project,
      which had no file name before.
-  6. **Provenance.** Two component properties record where the statements come from, in the vocabulary of
-     `sbommark:supplierSource` and `sbommark:linkageBasis`; they are written and read generically in both formats (a
+  6. **Provenance.** Two component properties record where the statements come from, `sbommark:completenessSource`
+     and `sbommark:hashSource`; they are written and read generically in both formats (a
      CycloneDX property, a `name=value` line of the SPDX package comment), so no writer or reader changes:
 
      - `sbommark:completenessSource` with the value `build`: written when the final-graph decision applied at least
