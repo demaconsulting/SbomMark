@@ -503,6 +503,19 @@ the capture. This scenario is tested by the test of the same name.
 **SbomMarkMsbuild_Pack_InputSbomItem_MergesVendoredCode**: A `SbomMarkInputSbom` item with the role `contained` merges
 the vendored component into the embedded SBOM. This scenario is tested by the test of the same name.
 
+**SbomMarkMsbuild_Pack_ConsumerOfLibraryWithRuntimeDependencies_MergesGraphCompletenessSupplierAndProvenance**: The
+`EmbeddedMerge` fixture packs three libraries into one feed (`Contoso.Primitives`, `Contoso.Formatting`, which
+references it, and `Contoso.Widgets`, which references `Contoso.Formatting` and `Newtonsoft.Json` and states the
+supplier `Contoso Ltd.`), each with its SBOMs, and the `EmbeddedMergeConsumer` fixture packs a tool that restores
+`Contoso.Widgets` from the feed. The consumer's CycloneDX SBOM has `Contoso.Widgets` depending on `Contoso.Formatting`
+and `Newtonsoft.Json` and `Contoso.Formatting` on `Contoso.Primitives`; the three Contoso libraries are listed in the
+`complete` compositions for both their dependencies and their assemblies and `Newtonsoft.Json`, which carries no SBOM,
+is not in the assemblies; `Contoso.Widgets` has the supplier `Contoso Ltd.` with `sbommark:supplierSource`
+`embedded-sbom` (and `Newtonsoft.Json` the supplier inferred from its authors); `sbommark:sourceSbom` is the package
+URL, `cyclonedx-1.6`, `_manifest/cyclonedx_1.6/manifest.cdx.json` and the `serialNumber` of the library's own SBOM, with
+no date; and the SPDX package carries the supplier source and the source entry as comment lines. This scenario is tested
+by the test of the same name.
+
 **SbomMarkMsbuild_BuildNonSdkProject_PackagesConfig_WritesSbomsAfterBuild**: The `PackagesConfig` fixture, a stub with
 the shape of a Visual C++ project (properties `ConfigurationType`, `TargetName`, `OutDir` and `IntDir`; the props and
 targets of the extracted extension imported as a `packages.config` install does; a `Build` target that copies a prebuilt

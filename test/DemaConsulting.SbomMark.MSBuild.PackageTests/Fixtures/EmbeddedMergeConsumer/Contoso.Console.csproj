@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The consumer of the embedded-merge fixture: a PackAsTool application that restores Contoso.Widgets from the
+       local feed and so ships the assemblies of Contoso.Widgets, Contoso.Formatting, Contoso.Primitives and
+       Newtonsoft.Json. The tests replace the version of the PackageReference with the version they packed and the
+       0.0.0 version of the extension with the version of the package under test. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>contoso-console</ToolCommandName>
+    <IsPackable>true</IsPackable>
+    <Authors>Contoso Console Team</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+    <PackageReference Include="Contoso.Widgets" Version="1.0.0" />
+  </ItemGroup>
+
+</Project>
