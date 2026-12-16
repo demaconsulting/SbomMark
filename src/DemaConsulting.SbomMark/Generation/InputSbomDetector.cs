@@ -393,16 +393,13 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
         }
 
         EmbeddedSbomDetector.ReportReading(state, name, readerDiagnostics, model);
-        var isCycloneDx = detected.Format.Family == FormatFamily.CycloneDx;
-        var format = (isCycloneDx ? "CycloneDX " : "SPDX ") + detected.Format.Version;
-        var created = model.Timestamp?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         return new EmbeddedSbom(
             model,
-            isCycloneDx ? EmbeddedSbomKind.SbomMarkCycloneDx : EmbeddedSbomKind.SbomMarkSpdx,
+            detected.Format.Family == FormatFamily.CycloneDx ? EmbeddedSbomKind.SbomMarkCycloneDx : EmbeddedSbomKind.SbomMarkSpdx,
             name,
             roots[0],
-            format,
-            created);
+            EmbeddedSbomDetector.FormatToken(detected.Format),
+            EmbeddedSbomDetector.DocumentIdentity(model, content));
     }
 
     /// <summary>

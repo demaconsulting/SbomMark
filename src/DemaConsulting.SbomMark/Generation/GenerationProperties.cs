@@ -139,9 +139,12 @@ internal static class GenerationProperties
     public const string InputSbomDetector = "input-sbom";
 
     /// <summary>
-    ///     The SBOMs that a merged component came from (decisions D32 and D38): one entry per source, sorted and
-    ///     separated by <c>; </c>, each the package URL of the dependency that carried the SBOM (or the file name of an
-    ///     input SBOM), then the format and the creation time of the document in parentheses.
+    ///     The SBOMs that a merged component came from (decisions D32, D38 and D63): one entry per source, sorted and
+    ///     separated by <c>; </c>, each four fields separated by single spaces: the package URL of the dependency that
+    ///     carried the SBOM (or the file name of an input SBOM), the format (<c>cyclonedx-1.6</c>, <c>spdx-2.3</c>), the
+    ///     path of the document inside the package, and the stable identity of the document (its serial number or
+    ///     namespace, else <c>sha256:</c> and its hash). No field holds a time. A space, a semicolon, a percent sign or a
+    ///     control character inside a field is written as <c>%XX</c>.
     /// </summary>
     public const string SourceSbom = "sbommark:sourceSbom";
 

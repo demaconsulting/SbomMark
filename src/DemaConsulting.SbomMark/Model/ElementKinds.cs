@@ -176,6 +176,9 @@ internal enum ValueSource
 
     /// <summary>Set by the caller (MSBuild properties or command-line options).</summary>
     Caller,
+
+    /// <summary>Taken from the SBOM that a dependency package carries (decision D63).</summary>
+    EmbeddedSbom,
 }
 
 /// <summary>

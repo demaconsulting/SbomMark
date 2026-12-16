@@ -209,9 +209,9 @@ internal static class CycloneDxWriter
         };
 
         // Supplier provenance (decision D11) and kind
-        if (component.Supplier?.Source == ValueSource.Inferred)
+        if (component.Supplier != null && FormatText.SupplierSourceText(component.Supplier.Source) is { } supplierSource)
         {
-            properties.Add(Prop(PropertyNames.SupplierSource, "inferred"));
+            properties.Add(Prop(PropertyNames.SupplierSource, supplierSource));
         }
 
         if (component.Supplier?.Kind == PartyKind.Person)

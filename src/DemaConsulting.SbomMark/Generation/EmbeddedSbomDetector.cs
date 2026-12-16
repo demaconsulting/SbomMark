@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Globalization;
+using System.Security.Cryptography;
 using DemaConsulting.SbomMark.Formats;
 using DemaConsulting.SbomMark.Model;
 
@@ -47,15 +48,24 @@ internal enum EmbeddedSbomKind
 /// <param name="Kind">The kind of the document.</param>
 /// <param name="Path">The package-relative path of the document.</param>
 /// <param name="RootKey">The key of the root component in the model.</param>
-/// <param name="Format">The format and version, for example <c>CycloneDX 1.6</c>.</param>
-/// <param name="Created">The creation time of the document, formatted in UTC, or null.</param>
+/// <param name="Format">The format and version as the provenance writes them, for example <c>cyclonedx-1.6</c>.</param>
+/// <param name="Id">
+///     The stable identity of the document: its CycloneDX <c>serialNumber</c> or SPDX <c>documentNamespace</c>, or
+///     <c>sha256:</c> and the hash of the document when it has neither (decision D63). It holds no timestamp.
+/// </param>
+/// <param name="RootIsPackage">
+///     True when the root of the document names the package that carried it with exactly its id and version (the
+///     document makes its statements about this package); false for the placeholder versions that the SPDX 2.2 of
+///     Microsoft.Sbom.Targets accepts, and for an input SBOM (decision D63).
+/// </param>
 internal sealed record EmbeddedSbom(
     SbomModel Model,
     EmbeddedSbomKind Kind,
     string Path,
     string RootKey,
     string Format,
-    string? Created);
+    string Id,
+    bool RootIsPackage = false);
 
 /// <summary>
 ///     The standard detector <c>embedded-sbom</c> (decisions D31 and D32): for each dependency that flows to a
@@ -309,9 +319,41 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
         }
 
         ReportReading(state, label, readerDiagnostics, model);
-        var format = (detected.Format.Family == FormatFamily.CycloneDx ? "CycloneDX " : "SPDX ") + detected.Format.Version;
-        var created = model.Timestamp?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-        return new EmbeddedSbom(model, kind, location.Path, rootKey, format, created);
+        var root = model.Components[rootKey];
+        return new EmbeddedSbom(
+            model,
+            kind,
+            location.Path,
+            rootKey,
+            FormatToken(detected.Format),
+            DocumentIdentity(model, content),
+            RootMatches(root, node));
+    }
+
+    /// <summary>
+    ///     Gets the format of a document as the provenance writes it: the family and the version in lowercase, for
+    ///     example <c>cyclonedx-1.6</c> or <c>spdx-2.3</c> (decision D63).
+    /// </summary>
+    /// <param name="format">The format of the document.</param>
+    /// <returns>The text.</returns>
+    internal static string FormatToken(FormatId format) =>
+        (format.Family == FormatFamily.CycloneDx ? "cyclonedx-" : "spdx-") + format.Version;
+
+    /// <summary>
+    ///     Gets the stable identity of a document: its CycloneDX <c>serialNumber</c> or SPDX <c>documentNamespace</c>,
+    ///     else <c>sha256:</c> and the hash of its bytes. The identity holds no timestamp, so a rebuild of the document
+    ///     that SbomMark wrote keeps it (a generated document derives it from the artifact type and the package
+    ///     identity, decision D8) (decision D63).
+    /// </summary>
+    /// <param name="model">The model of the document.</param>
+    /// <param name="content">The bytes of the document.</param>
+    /// <returns>The identity.</returns>
+    internal static string DocumentIdentity(SbomModel model, byte[] content)
+    {
+        var declared = model.SourceIdentity?.SerialNumber ?? model.SourceIdentity?.SpdxNamespace;
+        return string.IsNullOrWhiteSpace(declared)
+            ? "sha256:" + ContentHashes.ToHex(CryptographicOperations.HashData(HashAlgorithmName.SHA256, content))
+            : declared.Trim();
     }
 
     /// <summary>

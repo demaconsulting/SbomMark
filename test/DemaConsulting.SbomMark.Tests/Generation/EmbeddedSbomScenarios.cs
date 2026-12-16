@@ -40,8 +40,14 @@ internal static class EmbeddedSbomScenarios
     /// <summary>The package URL of the vendor package.</summary>
     public const string VendorPurl = "pkg:nuget/Vendor.Lib@2.0.0";
 
-    /// <summary>The source entry that the CycloneDX SBOM of the vendor gives its components.</summary>
-    public const string VendorCycloneDxSource = VendorPurl + " (CycloneDX 1.6, 2026-01-02T03:04:05Z)";
+    /// <summary>The stable identity (serial number) of the CycloneDX SBOM of the vendor, derived from its package identity.</summary>
+    public const string VendorCycloneDxId = "urn:uuid:060624e1-9ff0-54e7-a380-37042e3a67e9";
+
+    /// <summary>The source entry that the CycloneDX SBOM of the vendor gives its components: no timestamp (decision D63).</summary>
+    public const string VendorCycloneDxSource = VendorPurl + " cyclonedx-1.6 _manifest/cyclonedx_1.6/manifest.cdx.json " + VendorCycloneDxId;
+
+    /// <summary>The source entry that the SPDX 2.3 SBOM of the vendor gives its components.</summary>
+    public const string VendorSpdxSource = VendorPurl + " spdx-2.3 _manifest/spdx_2.3/manifest.spdx.json https://spdx.org/spdxdocs/Vendor.Lib-2.0.0-060624e1-9ff0-54e7-a380-37042e3a67e9";
 
     /// <summary>
     ///     Gets the bytes of the assembly of the vendor package.
@@ -71,8 +77,10 @@ internal static class EmbeddedSbomScenarios
     ///     Generates the SBOM of the vendor package with SbomMark, the way a vendor embeds it.
     /// </summary>
     /// <param name="rootHash">The hash to give the root component, or null for none.</param>
+    /// <param name="supplier">The supplier that the caller states for the vendor package, or null to infer it from the authors.</param>
+    /// <param name="timestamp">The timestamp of the document, or null for the fixed one.</param>
     /// <returns>The document, with concluded licenses for the declared ones.</returns>
-    public static SbomDocument VendorSbom(string? rootHash = null)
+    public static SbomDocument VendorSbom(string? rootHash = null, string? supplier = null, string? timestamp = null)
     {
         using var vendor = new PackageFixture();
         vendor.AddCachedPackage("Vendor.Core", "1.0.0", "<authors>Core Authors</authors><description>Core of the vendor</description><license type=\"expression\">Apache-2.0</license>", new Dictionary<string, byte[]> { ["lib/net10.0/Vendor.Core.dll"] = PackageFixture.Binary("core") });
@@ -97,7 +105,8 @@ internal static class EmbeddedSbomScenarios
             PackagePath = package,
             PackageFolders = [vendor.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
-            Timestamp = GenerationScenarios.Timestamp,
+            Timestamp = timestamp ?? GenerationScenarios.Timestamp,
+            Supplier = supplier,
             ConcludeFromDeclared = true,
         }).Document;
         if (rootHash != null)
