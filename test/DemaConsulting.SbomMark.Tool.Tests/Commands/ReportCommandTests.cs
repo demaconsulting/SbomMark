@@ -172,6 +172,7 @@ public class ReportCommandTests
               "supplier": { "name": "Acme" }, "licenses": [ { "expression": "MIT" } ],
               "properties": [ { "name": "sbommark:provenance", "value": "built-from-source" } ] },
             { "type": "library", "bom-ref": "zed", "name": "Zed.Lib", "version": "2.0.0",
+              "purl": "pkg:nuget/Zed.Lib@2.0.0",
               "supplier": { "name": "Zed Corp" }, "licenses": [ { "expression": "MIT" } ] },
             { "type": "library", "bom-ref": "beta", "name": "Beta.Lib", "version": "3.0.0",
               "supplier": { "name": "Beta Inc" }, "licenses": [ { "expression": "Apache-2.0" } ] },
@@ -256,6 +257,28 @@ public class ReportCommandTests
         var shipped = with.IndexOf("| Zed.Lib |", StringComparison.Ordinal);
         var build = with.IndexOf("| Build.Tool |", StringComparison.Ordinal);
         Assert.True(shipped >= 0 && build > shipped);
+    }
+
+    /// <summary>
+    ///     Test that the table has no Purl column by default and gets one with --purl.
+    /// </summary>
+    [Fact]
+    public void ReportCommand_Run_Purl_AddsPurlColumnOnlyWhenAsked()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var sbom = WriteOptionsSbom(folder);
+
+        // Act
+        CommandRunner.Run(ReportCommand.Run, folder, out var without, "report", sbom);
+        CommandRunner.Run(ReportCommand.Run, folder, out var with, "report", sbom, "--purl");
+
+        // Assert: the default table ends with the supplier, and --purl adds the code span of the purl
+        Assert.Contains("| Name | Version | License | Supplier |", without, StringComparison.Ordinal);
+        Assert.DoesNotContain("Purl", without, StringComparison.Ordinal);
+        Assert.DoesNotContain("pkg:nuget", without, StringComparison.Ordinal);
+        Assert.Contains("| Name | Version | License | Supplier | Purl |", with, StringComparison.Ordinal);
+        Assert.Contains("| Zed.Lib | 2.0.0 | MIT | Zed Corp | `pkg:nuget/Zed.Lib@2.0.0` |", with, StringComparison.Ordinal);
     }
 
     /// <summary>

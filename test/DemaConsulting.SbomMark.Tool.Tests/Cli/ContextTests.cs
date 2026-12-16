@@ -604,13 +604,14 @@ public class ContextTests
     {
         // Act: parse a report command line with a global option before the command
         using var context = Context.Create(
-            ["--depth", "2", "report", "sbom.cdx.json", "--build-dependencies", "--third-party-only", "--group", "license"]);
+            ["--depth", "2", "report", "sbom.cdx.json", "--build-dependencies", "--third-party-only", "--purl", "--group", "license"]);
 
         // Assert: the input, the flags and the global depth are known; --build-dependencies has no value here
         Assert.Equal("report", context.Command);
         Assert.Equal(["sbom.cdx.json"], context.Arguments);
         Assert.True(context.HasFlag("--build-dependencies"));
         Assert.True(context.HasFlag("--third-party-only"));
+        Assert.True(context.HasFlag("--purl"));
         Assert.Equal("license", context.GetOption("--group"));
         Assert.Equal(2, context.HeadingDepth);
     }

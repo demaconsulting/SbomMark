@@ -328,6 +328,7 @@ dependency of the consumer's package (decision D62).
 - `SbomMarkReportIncludeBuildDependencies`: `false`; `true` lists the build-time and development-only components in a
   separate section of the report. It is independent of `SbomMarkIncludeBuildDependencies`, which decides what the SBOM
   holds.
+- `SbomMarkReportPurl`: `false`; `true` adds a Purl column to the tables of the report (decision D64).
 - `SbomMarkNoticesFile`: none; when set, the third-party notices are written there during the build.
 - `SbomMarkNoticesDepth`: `1`; the heading depth of the notices file and of the embedded notices.
 - `SbomMarkEmbedNotices`: `false`; `true` embeds the notices into the package as

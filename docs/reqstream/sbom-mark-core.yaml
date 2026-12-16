@@ -577,16 +577,17 @@ sections:
       - id: SbomMarkCore-System-DependencyReport
         title: >-
           The library shall render an SBOM as a Markdown dependency report: a table of components with name, version,
-          license, supplier and purl, at a chosen heading depth, with options to group the components, to list only
-          third-party components, to list direct dependencies only (the default) or direct and transitive
-          dependencies, and to list the build-time and development-only components (off by default) in a separate
-          section.
+          license and supplier (and, only when asked, purl), at a chosen heading depth, with options to group the
+          components, to list only third-party components, to list direct dependencies only (the default) or direct and
+          transitive dependencies, and to list the build-time and development-only components (off by default) in a
+          separate section.
         tags: [system]
         justification: |
           DEMA never hand-maintains dependency lists or versions: OTS design documents, user guides and release notes
           include the generated report, so a dependency update cannot invalidate them. By default the report lists
           the direct, shipped dependencies that people chose; the full graph stays one option away and is always in
-          the SBOM. The listing of build-time components is independent of whether the SBOM contains them. The rule
+          the SBOM. The listing of build-time components is independent of whether the SBOM contains them. The table
+          is short by default for documents, and the purl of every component is in the SBOM (decision D64). The rule
           is decision D25, an owner decision (see the Design Decisions document).
         children:
           - SbomMarkCore-Reporting-DependencyReport
@@ -598,6 +599,7 @@ sections:
           - SbomMarkCore-Reporting-ReportOptions
           - SbomMarkCore-Reporting-ReportTransitive
           - SbomMarkCore-Reporting-ReportBuildDependencies
+          - SbomMarkCore-Reporting-ReportPurl
           - SbomMarkCore-Reporting-ReportOptionCombination
         tests:
           - SbomMarkCore_Report_Golden_MatchesExpected

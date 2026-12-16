@@ -84,9 +84,9 @@ shows. The same inputs and the same time stamp give identical files.
 
 **Embedding.** `--embed` embeds the SBOMs into the package instead of writing files, as [[#embed]] shows, and
 `--embed-notices` adds the third-party notices. The package is replaced atomically; a signed package is refused, so
-embed before you sign. `--report-file` and `--notices-file`
-write the dependency report and the notices of the package, with `--report-group`, `--report-dependencies`,
-`--report-third-party-only`, `--report-build-dependencies`, `--depth` (the report) and `--notices-depth`.
+embed before you sign. `--report-file` and `--notices-file` write the dependency report and the notices of the package,
+with the `--report-*` options `group`, `dependencies`, `third-party-only`, `build-dependencies` and `purl`,
+`--depth` (the report) and `--notices-depth`.
 
 **Folders.** `--folder <dir>` describes a folder of files instead of a package, such as the output of `dotnet publish`
 ([[#folder]]); `--subject-name` and `--subject-version` name its subject, and the output files are named

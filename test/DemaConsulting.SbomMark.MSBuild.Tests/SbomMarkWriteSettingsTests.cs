@@ -329,6 +329,7 @@ public class SbomMarkWriteSettingsTests
             ReportDependencies = "all",
             ReportThirdPartyOnly = "true",
             ReportIncludeBuildDependencies = "true",
+            ReportPurl = "true",
             ExpectedName = "Sample.Lib",
             ExpectedVersion = "2.0.0",
             PackageFolders = @"/nuget/packages/;/fallback/;/nuget/packages/;",
@@ -369,7 +370,8 @@ public class SbomMarkWriteSettingsTests
                 "--report-group", "license",
                 "--report-dependencies", "all",
                 "--report-third-party-only",
-                "--report-build-dependencies"
+                "--report-build-dependencies",
+                "--report-purl"
             ],
             arguments);
     }

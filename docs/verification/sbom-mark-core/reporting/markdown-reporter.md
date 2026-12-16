@@ -17,7 +17,8 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- Grouping gives one table per license or per supplier, and `ThirdPartyOnly` leaves out first-party components.
+- Grouping gives one table per license or per supplier, `ThirdPartyOnly` leaves out first-party components, and the Purl
+  column is in every table only with `IncludePurl`.
 - A heading depth outside 1 to 6 is rejected.
 - A package that redistributes nothing gets a notices document that says so.
 - The output has LF line endings and one final line feed, and is the same on every call.
@@ -32,6 +33,14 @@ order (BSD-3-Clause before MIT) and each has its own table, two tables in all. T
 **MarkdownReporter_Report_GroupBySupplier_OneTablePerSupplier**: The report is grouped by supplier; the group headings
 name the suppliers (`Jb Evain` and `Sam Harwell`). This scenario is tested by
 `MarkdownReporter_Report_GroupBySupplier_OneTablePerSupplier`.
+
+**MarkdownReporter_Report_IncludePurl_GroupedTablesHavePurlColumn**: With `IncludePurl` and grouping by license, both
+tables have the header with the Purl column and its separator, and a row ends with its purl as a code span. This
+scenario is tested by `MarkdownReporter_Report_IncludePurl_GroupedTablesHavePurlColumn`.
+
+**MarkdownReporter_Report_Default_GroupedTablesHaveNoPurlColumn**: By default, with grouping by supplier and the
+build-time section, every table row has four cells and the report holds no purl. This scenario is tested by
+`MarkdownReporter_Report_Default_GroupedTablesHaveNoPurlColumn`.
 
 **MarkdownReporter_Report_ThirdPartyOnly_ExcludesFirstParty**: With `ThirdPartyOnly`, the first-party project
 `Fixture.Core` is not listed and `Mono.Cecil` is. This scenario is tested by

@@ -8,8 +8,8 @@ The `Reporting` subsystem renders an SBOM as Markdown for inclusion in documenta
 decision). DEMA never hand-maintains dependency lists, versions or third-party notices: they are generated from the
 SBOM, so they cannot go stale when a dependency is updated. The subsystem produces two documents:
 
-- the **dependency report**, a table of components with name, version, license, supplier and purl, for OTS design
-  documents, user guides and release notes;
+- the **dependency report**, a table of components with name, version, license and supplier (and, on request, purl),
+  for OTS design documents, user guides and release notes;
 - the **third-party notices**, the names, licenses and required notice or license texts of the redistributed
   components, **without versions**, which refer to the embedded SBOMs for the exact versions.
 
@@ -37,11 +37,12 @@ PR 6.
   - `Dependencies`: `Direct` (the default) lists direct dependencies only, `All` lists direct and transitive
     dependencies;
   - `IncludeBuildDependencies`: default false; when true, build-time and development-only components are listed in a
-    separate section after the shipped components.
+    separate section after the shipped components;
+  - `IncludePurl`: default false; when true, every table has a last column Purl (decision D64).
 
   Backs `sbommark report <sbom|nupkg> [--output <md>] [--depth n] [--title t] [--group none|license|supplier]
-  [--third-party-only] [--dependencies direct|all] [--build-dependencies]`, where an input `.nupkg` is read through
-  `NupkgSbom.ReadEmbedded` (see *Packaging Design*).
+  [--third-party-only] [--dependencies direct|all] [--build-dependencies] [--purl]`, where an input `.nupkg` is read
+  through `NupkgSbom.ReadEmbedded` (see *Packaging Design*).
 - *Constraints*: Does not modify the document. A `Depth` outside 1 to 6 throws `ArgumentOutOfRangeException`, and a null
   argument throws `ArgumentNullException`.
 
@@ -61,10 +62,9 @@ PR 6.
 
 The report has a title and a summary, then a section of the shipped components, and, when asked, a second section of
 the build and development components. Each section is one table (or one table per group). Each row is a component,
-with the columns name, version, license, supplier and purl, and the table shows the SPDX license expression as given
-by the document. The rows are sorted by name and then by version (ordinal order), and the groups by their key, so the
-report
-is deterministic and its golden files are stable.
+with the columns name, version, license and supplier (and purl, when `IncludePurl` is set), and the table shows the SPDX
+license expression as given by the document. The rows are sorted by name and then by version (ordinal order), and the
+groups by their key, so the report is deterministic and its golden files are stable.
 
 - *Dependencies*: `Direct` (the default) lists the components that the subject depends on or contains directly, which
   is what a design document or user guide should name; the dependencies of a first-party component (a project built

@@ -61,7 +61,41 @@ public partial class MarkdownReporterTests
 
         // Assert: BSD-3-Clause before MIT, one table each
         Assert.True(report.IndexOf("### BSD-3-Clause", StringComparison.Ordinal) < report.IndexOf("### MIT", StringComparison.Ordinal));
+        Assert.Equal(2, report.Split('\n').Count(l => l == "| Name | Version | License | Supplier |"));
+    }
+
+    /// <summary>
+    ///     Proves that every grouped table has the purl column when the options ask for it.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Report_IncludePurl_GroupedTablesHavePurlColumn()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var report = Report(ToolDocument(fixture), new SbomReportOptions { GroupBy = SbomReportGrouping.License, IncludePurl = true });
+
+        // Assert: both tables have the column, and a row ends with its purl
         Assert.Equal(2, report.Split('\n').Count(l => l == "| Name | Version | License | Supplier | Purl |"));
+        Assert.Equal(2, report.Split('\n').Count(l => l == "| --- | --- | --- | --- | --- |"));
+        Assert.Contains("| Mono.Cecil | 0.11.6 | MIT | Jb Evain | `pkg:nuget/Mono.Cecil@0.11.6` |\n", report, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that no grouped table has the purl column by default.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Report_Default_GroupedTablesHaveNoPurlColumn()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var report = Report(ToolDocument(fixture), new SbomReportOptions { GroupBy = SbomReportGrouping.Supplier, IncludeBuildDependencies = true });
+
+        // Assert: every table row has four cells, and the table separator has four columns
+        var rows = report.Split('\n').Where(l => l.StartsWith("| ", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(rows);
+        Assert.DoesNotContain("Purl", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("pkg:", report, StringComparison.Ordinal);
+        Assert.All(rows, row => Assert.Equal(5, row.Count(c => c == '|')));
     }
 
     /// <summary>
@@ -336,7 +370,7 @@ public partial class MarkdownReporterTests
         // Assert: nothing starts a table row except the rows of the report, and the pipes are escaped
         Assert.All(
             report.Split('\n').Where(l => l.StartsWith('|')),
-            row => Assert.Equal(6, row.Replace("\\|", string.Empty).Count(c => c == '|')));
+            row => Assert.Equal(5, row.Replace("\\|", string.Empty).Count(c => c == '|')));
         Assert.Contains("evil\\|name \\# Injected heading \\- injected item \\[x\\](javascript:alert(1)) \\<script\\>", report, StringComparison.Ordinal);
     }
 

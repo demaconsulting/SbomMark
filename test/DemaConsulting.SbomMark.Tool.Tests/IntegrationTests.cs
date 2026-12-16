@@ -1213,6 +1213,30 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the Purl column appears only with --purl, in the built tool.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Report_Purl_AddsPurlColumnOnlyWhenAsked()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var sbom = Commands.ReportCommandTests.WriteOptionsSbom(folder);
+
+        // Act
+        var plain = Runner.Run(out var without, "dotnet", _dllPath, "report", sbom);
+        var purl = Runner.Run(out var with, "dotnet", _dllPath, "report", sbom, "--purl");
+
+        // Assert
+        Assert.Equal(0, plain);
+        Assert.Contains("| Name | Version | License | Supplier |", without);
+        Assert.DoesNotContain("Purl", without);
+        Assert.DoesNotContain("pkg:nuget/Zed.Lib@2.0.0", without);
+        Assert.Equal(0, purl);
+        Assert.Contains("| Supplier | Purl |", with);
+        Assert.Contains("`pkg:nuget/Zed.Lib@2.0.0`", with);
+    }
+
+    /// <summary>
     ///     Test that the check command evaluates the license policy and fails on a denied license, in the built tool.
     /// </summary>
     [Fact]

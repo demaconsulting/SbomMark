@@ -194,7 +194,7 @@ sections:
           - id: SbomMarkTool-Commands-ReportOptions
             title: >-
               The Commands subsystem shall apply the report options of the Reporting subsystem (grouping, third-party
-              filter, dependencies and build-time components) that the caller gives to the report command.
+              filter, dependencies, build-time components and purl column) that the caller gives to the report command.
             justification: |
               The command line exposes every report option with the library defaults.
             children:
@@ -202,6 +202,7 @@ sections:
               - SbomMarkTool-ReportCommand-ThirdPartyOnly
               - SbomMarkTool-ReportCommand-Dependencies
               - SbomMarkTool-ReportCommand-BuildDependencies
+              - SbomMarkTool-ReportCommand-Purl
             tests:
               - CommandsSubsystem_Report_Options_GroupAndDependenciesChangeReport
 

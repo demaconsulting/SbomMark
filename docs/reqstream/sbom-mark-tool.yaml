@@ -425,6 +425,16 @@ sections:
         tests:
           - SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport
 
+      - id: SbomMarkTool-System-ReportPurl
+        title: >-
+          The tool shall leave the purl column out of the dependency report tables, and add it only when asked.
+        tags: [system]
+        justification: |
+          The tables are short for build-notes documents, and anyone who needs the purl can read the SBOM (decision
+          D64).
+        tests:
+          - SbomMarkTool_Report_Purl_AddsPurlColumnOnlyWhenAsked
+
       - id: SbomMarkTool-System-SelfValidation
         title: >-
           The self-validation shall cover the generation of both SBOM formats from a small package.

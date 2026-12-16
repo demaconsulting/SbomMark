@@ -51,7 +51,8 @@ development-only components when they are listed) and names the components with 
 section *Shipped Components* and, only when `IncludeBuildDependencies` is set, a section *Build-Time and Development
 Dependencies*, each one level below the title. A component is listed when it is direct (or when `Dependencies` is `All`)
 and, with `ThirdPartyOnly`, when it is not first-party. Each section is a table with the columns Name, Version,
-License, Supplier and Purl, or one table per group when `GroupBy` is license or supplier (a group heading is one level
+License and Supplier, and, only when `IncludePurl` is set, Purl (the purl as a code span; decision D64), or one table
+per group when `GroupBy` is license or supplier (a group heading is one level
 below the section heading). Rows are ordered by name, then version, then key, and groups by their key, in ordinal order.
 The license shown is the concluded license when there is one, else the declared license. A missing value is a dash, and
 every text of the model is rendered through `MarkdownText` (see *Untrusted Text*).

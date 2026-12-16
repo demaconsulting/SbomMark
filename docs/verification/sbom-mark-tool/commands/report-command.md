@@ -18,8 +18,8 @@ N/A - standard test environment.
 - `--depth` and `--title` set the title; `--dependencies all` and `--notices` change the content.
 - A package input is read through its embedded SBOM.
 - A wrong input or option value is an error with a descriptive message.
-- `--group`, `--third-party-only` and `--build-dependencies` change the report as the options say, and have no effect
-  without them.
+- `--group`, `--third-party-only`, `--build-dependencies` and `--purl` change the report as the options say, and have no
+  effect without them.
 
 #### Test Scenarios
 
@@ -71,3 +71,7 @@ tested by `ReportCommand_Run_ThirdPartyOnly_LeavesOutFirstParty`.
 **ReportCommand_Run_BuildDependencies_AddsSeparateSection**: The build tool of the same SBOM is a table row only with
 `--build-dependencies`, and after the shipped components. This scenario is tested by
 `ReportCommand_Run_BuildDependencies_AddsSeparateSection`.
+
+**ReportCommand_Run_Purl_AddsPurlColumnOnlyWhenAsked**: The default report of the same SBOM has the header Name,
+Version, License and Supplier and no purl; with `--purl` the header has the Purl column and the row of `Zed.Lib` ends
+with its purl as a code span. This scenario is tested by `ReportCommand_Run_Purl_AddsPurlColumnOnlyWhenAsked`.

@@ -183,6 +183,11 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? ReportIncludeBuildDependencies { get; set; }
 
     /// <summary>
+    ///     Gets or sets whether the report table has a Purl column. The default report leaves it out.
+    /// </summary>
+    public string? ReportPurl { get; set; }
+
+    /// <summary>
     ///     Gets or sets the conformance profiles that are evaluated at generation, separated by semicolons, or <c>none</c>.
     /// </summary>
     public string? Conformance { get; set; }
@@ -525,6 +530,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         Add(arguments, "--report-dependencies", ReportDependencies);
         AddFlag(arguments, "--report-third-party-only", IsTrue(ReportThirdPartyOnly));
         AddFlag(arguments, "--report-build-dependencies", IsTrue(ReportIncludeBuildDependencies));
+        AddFlag(arguments, "--report-purl", IsTrue(ReportPurl));
         return arguments;
     }
 

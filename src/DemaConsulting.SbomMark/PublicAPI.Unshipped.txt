@@ -122,6 +122,8 @@ DemaConsulting.SbomMark.SbomReportOptions.GroupBy.get -> DemaConsulting.SbomMark
 DemaConsulting.SbomMark.SbomReportOptions.GroupBy.init -> void
 DemaConsulting.SbomMark.SbomReportOptions.IncludeBuildDependencies.get -> bool
 DemaConsulting.SbomMark.SbomReportOptions.IncludeBuildDependencies.init -> void
+DemaConsulting.SbomMark.SbomReportOptions.IncludePurl.get -> bool
+DemaConsulting.SbomMark.SbomReportOptions.IncludePurl.init -> void
 DemaConsulting.SbomMark.SbomReportOptions.SbomReportOptions() -> void
 DemaConsulting.SbomMark.SbomReportOptions.ThirdPartyOnly.get -> bool
 DemaConsulting.SbomMark.SbomReportOptions.ThirdPartyOnly.init -> void

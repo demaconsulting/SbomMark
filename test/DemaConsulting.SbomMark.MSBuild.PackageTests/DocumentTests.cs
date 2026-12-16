@@ -135,6 +135,29 @@ public class DocumentTests
     }
 
     /// <summary>
+    ///     Proves that the report has no purl column by default and gets one with the purl property.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ReportPurl_AddsPurlColumnOnlyWhenAsked()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("ToolShaped");
+        var plain = workspace.PathOf("docs/plain.md");
+        var withPurl = workspace.PathOf("docs/purl.md");
+        workspace.Pack("Sample.Tool/Sample.Tool.csproj", $"-p:SbomMarkReportFile={plain}").Succeeded();
+
+        // Act
+        workspace.Pack("Sample.Tool/Sample.Tool.csproj", $"-p:SbomMarkReportFile={withPurl}", "-p:SbomMarkReportPurl=true").Succeeded();
+
+        // Assert: the column and the purl of a package only with the property
+        Assert.Contains("| Name | Version | License | Supplier |", File.ReadAllText(plain), StringComparison.Ordinal);
+        Assert.DoesNotContain("Purl", File.ReadAllText(plain), StringComparison.Ordinal);
+        Assert.DoesNotContain("pkg:nuget", File.ReadAllText(plain), StringComparison.Ordinal);
+        Assert.Contains("| Supplier | Purl |", File.ReadAllText(withPurl), StringComparison.Ordinal);
+        Assert.Contains("`pkg:nuget/Newtonsoft.Json@13.0.3`", File.ReadAllText(withPurl), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the third-party notices are written to the named file, cover the transitive third-party
     ///     component whatever the report options say, and carry no versions.
     /// </summary>

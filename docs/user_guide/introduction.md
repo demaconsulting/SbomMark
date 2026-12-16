@@ -197,8 +197,8 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
   `--embed-notices` adds the third-party notices; the package is replaced atomically, so a failure or Ctrl+C leaves it
   as it was. Embed before signing: a signed package is refused (`SBM5007`)
 - `--report-file <file>` and `--notices-file <file>` write the dependency report and the notices, with
-  `--report-group`, `--report-dependencies`, `--report-third-party-only`, `--report-build-dependencies`, `--depth` (the
-  report) and `--notices-depth`
+  `--report-group`, `--report-dependencies`, `--report-third-party-only`, `--report-build-dependencies`,
+  `--report-purl`, `--depth` (the report) and `--notices-depth`
 
 ## Dependency Report and Notices
 
@@ -213,9 +213,11 @@ sbommark report My.Lib.1.0.0.cdx.json --notices --output notices.md
 
 `--depth <n>` sets the heading level of the title and the other headings follow it. Options: `--title <text>`,
 `--group none|license|supplier`, `--third-party-only`, `--dependencies direct|all` and `--build-dependencies`, which
-lists build-time and development-only components in a separate section. `--notices` writes the third-party notices
-instead (every redistributed component, without versions); only `--depth`, `--title` and `--output` apply to it. A
-package that embeds no SBOM is the error `SBM6001`, and a package that is missing or is not a zip archive is `SBM3007`.
+lists build-time and development-only components in a separate section. The tables have the columns Name, Version,
+License and Supplier; `--purl` adds a Purl column (the purl of every component is in the SBOM itself). `--notices`
+writes the third-party notices instead (every redistributed component, without versions); only `--depth`, `--title` and
+`--output` apply to it. A package that embeds no SBOM is the error `SBM6001`, and a package that is missing or is not a
+zip archive is `SBM3007`.
 
 ## Command Diagnostics
 
@@ -1101,6 +1103,7 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkReportGrouping`, `SbomMarkReportThirdPartyOnly` (default: `none`, `false`): how the report groups and filters
 - `SbomMarkReportDependencies` (default: `direct`): `all` adds the transitive dependencies
 - `SbomMarkReportIncludeBuildDependencies` (default: `false`): list build-time components in a separate section
+- `SbomMarkReportPurl` (default: `false`): `true` adds a Purl column to the tables of the report
 - `SbomMarkConformance` (default: `bsi-tr-03183-2`): the conformance profiles that are evaluated on the generated SBOM,
   separated by semicolons (`ntia-2021`, `cisa-2025`, `bsi-tr-03183-2`), or `none` to turn the check off
 - `SbomMarkConformanceIncludeExcluded` (default: `false`): `true` also evaluates the components that do not ship (build

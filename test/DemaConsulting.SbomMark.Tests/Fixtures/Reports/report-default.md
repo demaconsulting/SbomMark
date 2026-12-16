@@ -4,6 +4,6 @@ This report lists the direct dependencies of Fixture.Lib 1.0.0: 1 shipped compon
 
 ## Shipped Components
 
-| Name | Version | License | Supplier | Purl |
-| --- | --- | --- | --- | --- |
-| Declared.Pkg | 1.0.0 | Apache-2.0 | Declared Authors | `pkg:nuget/Declared.Pkg@1.0.0` |
+| Name | Version | License | Supplier |
+| --- | --- | --- | --- |
+| Declared.Pkg | 1.0.0 | Apache-2.0 | Declared Authors |

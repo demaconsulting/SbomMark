@@ -106,7 +106,7 @@ internal static class MarkdownReporter
             text.Append('\n').Append(Wrap(note, string.Empty)).Append('\n');
         }
 
-        WriteSection(text, depth + 1, "Shipped Components", shipped, options.GroupBy, string.Empty, "No shipped dependencies are listed.");
+        WriteSection(text, depth + 1, "Shipped Components", shipped, options.GroupBy, string.Empty, "No shipped dependencies are listed.", options.IncludePurl);
         if (options.IncludeBuildDependencies)
         {
             WriteSection(
@@ -116,7 +116,8 @@ internal static class MarkdownReporter
                 buildOnly,
                 options.GroupBy,
                 " (build-time)",
-                "No build-time or development-only dependencies are listed.");
+                "No build-time or development-only dependencies are listed.",
+                options.IncludePurl);
         }
 
         writer.Write(Finish(text));
@@ -265,6 +266,7 @@ internal static class MarkdownReporter
     /// <param name="grouping">The grouping.</param>
     /// <param name="groupSuffix">The suffix of the group headings, which keeps them unique across sections.</param>
     /// <param name="emptyText">The text for an empty section.</param>
+    /// <param name="includePurl">True to add the Purl column to the tables.</param>
     private static void WriteSection(
         StringBuilder text,
         int depth,
@@ -272,7 +274,8 @@ internal static class MarkdownReporter
         List<Component> components,
         SbomReportGrouping grouping,
         string groupSuffix,
-        string emptyText)
+        string emptyText,
+        bool includePurl)
     {
         text.Append('\n').Append(Heading(depth, title)).Append('\n');
         if (components.Count == 0)
@@ -283,7 +286,7 @@ internal static class MarkdownReporter
 
         if (grouping == SbomReportGrouping.None)
         {
-            WriteTable(text, components);
+            WriteTable(text, components, includePurl);
             return;
         }
 
@@ -294,7 +297,7 @@ internal static class MarkdownReporter
         foreach (var group in groups)
         {
             text.Append(Heading(depth + 1, group.Key + groupSuffix)).Append('\n');
-            WriteTable(text, group.ToList());
+            WriteTable(text, group.ToList(), includePurl);
             text.Append('\n');
         }
 
@@ -307,10 +310,11 @@ internal static class MarkdownReporter
     /// </summary>
     /// <param name="text">The output.</param>
     /// <param name="components">The components, which are sorted here.</param>
-    private static void WriteTable(StringBuilder text, List<Component> components)
+    /// <param name="includePurl">True to add the Purl column.</param>
+    private static void WriteTable(StringBuilder text, List<Component> components, bool includePurl)
     {
-        text.Append("| Name | Version | License | Supplier | Purl |\n");
-        text.Append("| --- | --- | --- | --- | --- |\n");
+        text.Append(includePurl ? "| Name | Version | License | Supplier | Purl |\n" : "| Name | Version | License | Supplier |\n");
+        text.Append(includePurl ? "| --- | --- | --- | --- | --- |\n" : "| --- | --- | --- | --- |\n");
         foreach (var component in components
                      .OrderBy(c => c.Name, StringComparer.Ordinal)
                      .ThenBy(c => c.Version, StringComparer.Ordinal)
@@ -319,9 +323,13 @@ internal static class MarkdownReporter
             text.Append("| ").Append(Cell(component.Name))
                 .Append(" | ").Append(Cell(component.Version))
                 .Append(" | ").Append(Cell(LicenseText(component)))
-                .Append(" | ").Append(Cell(component.Supplier?.Name))
-                .Append(" | ").Append(MarkdownText.CodeSpan(component.Purl?.ToString(), inTableCell: true))
-                .Append(" |\n");
+                .Append(" | ").Append(Cell(component.Supplier?.Name));
+            if (includePurl)
+            {
+                text.Append(" | ").Append(MarkdownText.CodeSpan(component.Purl?.ToString(), inTableCell: true));
+            }
+
+            text.Append(" |\n");
         }
     }
 

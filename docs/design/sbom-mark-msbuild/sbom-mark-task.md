@@ -21,8 +21,8 @@ property, so that an empty property needs no special case:
   `DecorationVariables` and `DecorationVariableItems`, and the items `InputSboms` (the `SbomMarkInputSbom` items with
   their `Role` and `Scope` metadata) and `Conclusions` (the `SbomMarkConclude` items with their `Version`, `Declared`,
   `License` and `Reason` metadata, decisions D54 and D55);
-- the report settings `ReportDepth`, `ReportGrouping`, `ReportDependencies`, `ReportThirdPartyOnly` and
-  `ReportIncludeBuildDependencies`;
+- the report settings `ReportDepth`, `ReportGrouping`, `ReportDependencies`, `ReportThirdPartyOnly`,
+  `ReportIncludeBuildDependencies` and `ReportPurl`;
 - the cross-check values `ExpectedName` and `ExpectedVersion`, the dead properties `DeadPackageName`,
   `DeadPackageVersion` and `DeadPackageSupplier`, and the warning controls `TreatWarningsAsErrors`,
   `WarningsNotAsErrors` and `NoWarn`.
