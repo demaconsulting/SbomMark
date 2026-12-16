@@ -104,7 +104,8 @@ Each item names the CycloneDX data and the model field that receives it:
 - `bsi:component:effectiveLicense`: not read; it is derived from the concluded license on write. The earlier spelling
   of the name is read and ignored in the same way, so a re-saved document has only the spelling of the guideline.
 - `sbommark:kind`: `Kind` = `Archive` for `archive`, else `Other`.
-- `sbommark:supplierSource`, `sbommark:supplierKind`: `Supplier.Source`, `Supplier.Kind` (when there is a supplier).
+- `sbommark:supplierSource`, `sbommark:supplierKind`: `Supplier.Source` (`inferred`, `embedded-sbom`, else `Declared`),
+  `Supplier.Kind` (when there is a supplier).
 - `sbommark:licenseProvenance`: `ConcludedProvenance`.
 - `sbommark:noticeText`: `NoticeText`.
 - `sbommark:containedBy`: a containment hint (see below).

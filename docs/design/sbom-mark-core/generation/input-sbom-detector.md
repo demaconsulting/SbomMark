@@ -45,7 +45,8 @@ not valid, else null. The default role is `contained`. The scope of a dependency
    components only, declared licenses without concluded ones, the model's data wins, a conflict is SBM3027 and
    `sbommark:conflict`, and the edges inside the tree have the scope of the role (so a build tool's parts are not
    shipped code). Every contributed component records the detector `input-sbom` and `sbommark:sourceSbom` with the file
-   name (without its folder), the format and the creation time.
+   name (without its folder), the format token, the file name as the path and the stable identity of the document
+   (decision D63: no creation time).
 5. The link roles set `sbommark:linkage` (`static` or `dynamic`) and `sbommark:linkageBasis` `declared` on the root; a
    declaration outranks an inference (decision D43). The information SBM3042 names the file, the root, the role, the
    number of components that were added and the number of build-only components that were left out.

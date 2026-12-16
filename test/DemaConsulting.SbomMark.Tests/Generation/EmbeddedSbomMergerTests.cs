@@ -92,17 +92,34 @@ public class EmbeddedSbomMergerTests
         public void DependsOn(string from, string to, DependencyScope scope = DependencyScope.Runtime) =>
             Referenced.Relationships.Add(new Relationship(from, RelationshipKind.DependsOn, scope, to));
 
+        /// <summary>Gets or sets whether the root of the SBOM names the package exactly (what the detector checks).</summary>
+        public bool RootIsPackage { get; set; } = true;
+
         /// <summary>
         ///     Merges the referenced SBOM.
         /// </summary>
         /// <param name="kind">The kind of the SBOM.</param>
         /// <param name="declared">The package ids that the nuspec declares, or null.</param>
         /// <returns>The number of components that were left out.</returns>
-        public int Merge(EmbeddedSbomKind kind = EmbeddedSbomKind.SbomMarkCycloneDx, params string[]? declared) =>
+        public int Merge(EmbeddedSbomKind kind = EmbeddedSbomKind.SbomMarkCycloneDx, params string[]? declared)
+        {
+            var excluded = MergeOnly(kind, declared);
+            EmbeddedSbomMerger.ApplyCarried(Model);
+            return excluded;
+        }
+
+        /// <summary>
+        ///     Merges the referenced SBOM and leaves the completeness statements undecided, as they are until the graph is
+        ///     final (the test then adds its own edges and calls <see cref="EmbeddedSbomMerger.ApplyCarried"/>).
+        /// </summary>
+        /// <param name="kind">The kind of the SBOM.</param>
+        /// <param name="declared">The package ids that the nuspec declares, or null.</param>
+        /// <returns>The number of components that were left out.</returns>
+        public int MergeOnly(EmbeddedSbomKind kind = EmbeddedSbomKind.SbomMarkCycloneDx, params string[]? declared) =>
             EmbeddedSbomMerger.Merge(
                 new MergeTarget(Model, Diagnostics, (from, kindOf, scope, to) => Edges.Add(from + " -> " + kindOf + " " + scope + " -> " + to)),
                 Dependency,
-                new EmbeddedSbom(Referenced, kind, "_manifest/x.json", "root", "CycloneDX 1.6", "2026-01-02T03:04:05Z"),
+                new EmbeddedSbom(Referenced, kind, "_manifest/x.json", "root", "cyclonedx-1.6", "urn:uuid:11111111-2222-3333-4444-555555555555", RootIsPackage),
                 declared == null || declared.Length == 0 ? null : new HashSet<string>(declared, StringComparer.OrdinalIgnoreCase),
                 "pkg:nuget/Dep.Pkg@1.0.0");
 
@@ -155,7 +172,7 @@ public class EmbeddedSbomMergerTests
         var merged = fixture.Get("pkg:nuget/New.Pkg@2.0.0");
         Assert.Equal("pkg:nuget/new.pkg@2.0.0", merged.Key);
         Assert.Equal("New Supplier", merged.Supplier?.Name);
-        Assert.Equal(ValueSource.Declared, merged.Supplier?.Source);
+        Assert.Equal(ValueSource.Inferred, merged.Supplier?.Source);
         Assert.Equal("MIT", merged.DeclaredLicense.ToString());
         Assert.Equal("A new package", merged.Description);
         Assert.Equal(new string('b', 128), merged.Hashes[HashAlgorithmId.Sha512]);
@@ -304,7 +321,7 @@ public class EmbeddedSbomMergerTests
         var fixture = new Fixture();
         var known = Fixture.AddTo(fixture.Model, "pkg:nuget/Known.Pkg@1.0.0", "Known.Pkg");
         known.DeclaredLicense = LicenseValue.Parse("Apache-2.0");
-        known.Supplier = new Party { Name = "Kept Supplier", Source = ValueSource.Inferred };
+        known.Supplier = new Party { Name = "Kept Supplier", Source = ValueSource.Caller };
         known.Hashes.Add(HashAlgorithmId.Sha512, new string('a', 128));
         known.DependencyCompleteness = Completeness.Complete;
         var source = fixture.Add("k", "pkg:nuget/Known.Pkg@1.0.0", "Known.Pkg");
@@ -343,7 +360,7 @@ public class EmbeddedSbomMergerTests
         // Arrange: one known component with a supplier, one without
         var fixture = new Fixture();
         var withSupplier = Fixture.AddTo(fixture.Model, "pkg:nuget/Has.Supplier@1.0.0", "Has.Supplier");
-        withSupplier.Supplier = new Party { Name = "Kept Supplier", Source = ValueSource.Inferred };
+        withSupplier.Supplier = new Party { Name = "Kept Supplier", Source = ValueSource.Caller };
         var without = Fixture.AddTo(fixture.Model, "pkg:nuget/No.Supplier@1.0.0", "No.Supplier");
         fixture.Add("a", "pkg:nuget/Has.Supplier@1.0.0", "Has.Supplier").Supplier = new Party { Name = "Other Supplier" };
         fixture.Add("b", "pkg:nuget/No.Supplier@1.0.0", "No.Supplier").Supplier = new Party { Name = "Filled Supplier" };
@@ -381,7 +398,7 @@ public class EmbeddedSbomMergerTests
         EmbeddedSbomMerger.Merge(
             new MergeTarget(fixture.Model, fixture.Diagnostics, (_, _, _, _) => { }),
             fixture.Dependency,
-            new EmbeddedSbom(second.Referenced, EmbeddedSbomKind.SbomMarkSpdx, "p", "root", "SPDX 2.3", null),
+            new EmbeddedSbom(second.Referenced, EmbeddedSbomKind.SbomMarkSpdx, "p", "root", "spdx-2.3", "https://spdx.org/spdxdocs/other-1"),
             null,
             "pkg:nuget/Other.Dep@2.0.0");
 
@@ -390,7 +407,8 @@ public class EmbeddedSbomMergerTests
         Assert.Equal("MIT", merged.DeclaredLicense.ToString());
         Assert.Equal("declaredLicense=BSD-3-Clause", merged.Properties["sbommark:conflict"]);
         Assert.Equal(
-            "pkg:nuget/Dep.Pkg@1.0.0 (CycloneDX 1.6, 2026-01-02T03:04:05Z); pkg:nuget/Other.Dep@2.0.0 (SPDX 2.3)",
+            "pkg:nuget/Dep.Pkg@1.0.0 cyclonedx-1.6 _manifest/x.json urn:uuid:11111111-2222-3333-4444-555555555555; " +
+            "pkg:nuget/Other.Dep@2.0.0 spdx-2.3 p https://spdx.org/spdxdocs/other-1",
             merged.Properties["sbommark:sourceSbom"]);
         Assert.Equal("embedded-sbom", merged.Properties["sbommark:detector"]);
     }
@@ -446,7 +464,7 @@ public class EmbeddedSbomMergerTests
         fixture.Merge();
 
         // Assert
-        const string source = "pkg:nuget/Dep.Pkg@1.0.0 (CycloneDX 1.6, 2026-01-02T03:04:05Z)";
+        const string source = "pkg:nuget/Dep.Pkg@1.0.0 cyclonedx-1.6 _manifest/x.json urn:uuid:11111111-2222-3333-4444-555555555555";
         Assert.Equal("embedded-sbom,project-assets", fixture.Dependency.Properties["sbommark:detector"]);
         Assert.Equal("embedded-sbom,project-assets", known.Properties["sbommark:detector"]);
         Assert.Equal("embedded-sbom", fixture.Get("pkg:nuget/New.Pkg@1.0.0").Properties["sbommark:detector"]);
@@ -612,5 +630,324 @@ public class EmbeddedSbomMergerTests
         var component = new Component { Key = "k", Name = name, Version = version, Purl = purl };
 
         Assert.Equal(expected, EmbeddedSbomMerger.IdentityOf(component));
+    }
+
+    /// <summary>
+    ///     Proves decision D63 (completeness): what the SBOM positively states about the package itself, its dependencies
+    ///     and its contents, is carried onto the component of the dependency when the model states nothing and the merged
+    ///     graph lists no dependency and no contained component that the SBOM does not list.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_CompleteStatements_CarriedOntoTheDependency()
+    {
+        // Arrange: the SBOM says complete for the dependencies and the contents of its root, which lists A and contains B
+        var fixture = new Fixture();
+        var root = fixture.Referenced.Components["root"];
+        root.DependencyCompleteness = Completeness.Complete;
+        root.ContentCompleteness = Completeness.Complete;
+        fixture.Add("a", "pkg:nuget/A@1.0.0", "A");
+        fixture.Add("b", "pkg:generic/b@1.0.0", "b");
+        fixture.DependsOn("root", "a");
+        fixture.Referenced.Relationships.Add(new Relationship("root", RelationshipKind.Contains, null, "b"));
+
+        // The model has the same dependency from the restore graph and a file that the build attributed by its bytes
+        fixture.Model.Relationships.Add(new Relationship(fixture.Dependency.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, PackageUrl.Parse("pkg:nuget/A@1.0.0").Key));
+        Fixture.AddTo(fixture.Model, "pkg:nuget/A@1.0.0", "A");
+        fixture.Model.Files["file:tools/Dep.Pkg.dll"] = new FileEntry { Key = "file:tools/Dep.Pkg.dll", Path = "tools/Dep.Pkg.dll" };
+        fixture.Model.Relationships.Add(new Relationship(fixture.Dependency.Key, RelationshipKind.Contains, null, "file:tools/Dep.Pkg.dll"));
+
+        // Act
+        fixture.Merge();
+
+        // Assert
+        Assert.Equal(Completeness.Complete, fixture.Dependency.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, fixture.Dependency.ContentCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that an incomplete statement of the SBOM is carried too (it is a statement), without a check of the
+    ///     graph, and that an unknown of the SBOM carries nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("Incomplete", "Incomplete")]
+    [InlineData("Unknown", "Unknown")]
+    public void EmbeddedSbomMerger_Merge_IncompleteOrUnknownStatement_CarriesOnlyWhatIsStated(string statedText, string expectedText)
+    {
+        // Arrange: the model lists a dependency that the SBOM does not
+        var stated = Enum.Parse<Completeness>(statedText);
+        var expected = Enum.Parse<Completeness>(expectedText);
+        var fixture = new Fixture();
+        var root = fixture.Referenced.Components["root"];
+        root.DependencyCompleteness = stated;
+        root.ContentCompleteness = stated;
+        Fixture.AddTo(fixture.Model, "pkg:nuget/Extra@1.0.0", "Extra");
+        fixture.Model.Relationships.Add(new Relationship(fixture.Dependency.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, PackageUrl.Parse("pkg:nuget/Extra@1.0.0").Key));
+
+        // Act
+        fixture.Merge();
+
+        // Assert
+        Assert.Equal(expected, fixture.Dependency.DependencyCompleteness);
+        Assert.Equal(expected, fixture.Dependency.ContentCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that a statement of the model is never downgraded or replaced: the model's complete stays when the SBOM
+    ///     says incomplete, and the model's incomplete stays when the SBOM says complete.
+    /// </summary>
+    [Theory]
+    [InlineData("Complete", "Incomplete")]
+    [InlineData("Incomplete", "Complete")]
+    public void EmbeddedSbomMerger_Merge_StatementOfTheModel_Wins(string ownText, string statedText)
+    {
+        // Arrange
+        var own = Enum.Parse<Completeness>(ownText);
+        var stated = Enum.Parse<Completeness>(statedText);
+        var fixture = new Fixture();
+        var root = fixture.Referenced.Components["root"];
+        root.DependencyCompleteness = stated;
+        root.ContentCompleteness = stated;
+        fixture.Dependency.DependencyCompleteness = own;
+        fixture.Dependency.ContentCompleteness = own;
+
+        // Act
+        fixture.Merge();
+
+        // Assert
+        Assert.Equal(own, fixture.Dependency.DependencyCompleteness);
+        Assert.Equal(own, fixture.Dependency.ContentCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves the rule for a graph that adds to the list of the SBOM: a complete dependency list does not stay
+    ///     complete when the merged graph holds a dependency that the SBOM does not list, and a contents list does not
+    ///     when the dependency contains a component that the SBOM does not list; each relation is decided alone.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_GraphAddsToTheList_StatementIsNotCarried()
+    {
+        // Arrange: complete in the SBOM for both; the model adds a dependency, and a contained component is also extra
+        var fixture = new Fixture();
+        var root = fixture.Referenced.Components["root"];
+        root.DependencyCompleteness = Completeness.Complete;
+        root.ContentCompleteness = Completeness.Complete;
+        fixture.Add("a", "pkg:nuget/A@1.0.0", "A");
+        fixture.DependsOn("root", "a");
+        Fixture.AddTo(fixture.Model, "pkg:nuget/Extra@1.0.0", "Extra");
+        fixture.Model.Relationships.Add(new Relationship(fixture.Dependency.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, PackageUrl.Parse("pkg:nuget/Extra@1.0.0").Key));
+
+        // Act: the dependencies differ, the contents (none on either side) agree
+        fixture.Merge();
+
+        // Assert
+        Assert.Equal(Completeness.Unknown, fixture.Dependency.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, fixture.Dependency.ContentCompleteness);
+
+        // Arrange: the model contains a component that the SBOM does not list
+        var contents = new Fixture();
+        contents.Referenced.Components["root"].ContentCompleteness = Completeness.Complete;
+        Fixture.AddTo(contents.Model, "pkg:generic/extra@1.0.0", "extra");
+        contents.Model.Relationships.Add(new Relationship(contents.Dependency.Key, RelationshipKind.Contains, null, PackageUrl.Parse("pkg:generic/extra@1.0.0").Key));
+
+        // Act
+        contents.Merge();
+
+        // Assert
+        Assert.Equal(Completeness.Unknown, contents.Dependency.ContentCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that the statements are carried only when the root of the SBOM names the package exactly, and not for
+    ///     the settings of an input SBOM.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_RootNotExactlyThePackageOrInputSbom_NothingIsCarried()
+    {
+        // Arrange: a root with a placeholder version (RootIsPackage false) and an input SBOM
+        var placeholder = new Fixture { RootIsPackage = false };
+        placeholder.Referenced.Components["root"].DependencyCompleteness = Completeness.Complete;
+        var input = new Fixture();
+        input.Referenced.Components["root"].DependencyCompleteness = Completeness.Complete;
+
+        // Act
+        placeholder.Merge();
+        EmbeddedSbomMerger.Merge(
+            new MergeTarget(input.Model, input.Diagnostics, (_, _, _, _) => { }),
+            input.Dependency,
+            new EmbeddedSbom(input.Referenced, EmbeddedSbomKind.SbomMarkCycloneDx, "vendor.cdx.json", "root", "cyclonedx-1.6", "urn:uuid:1", true),
+            null,
+            "vendor.cdx.json",
+            new MergeSettings(GenerationProperties.InputSbomDetector, "input SBOM", false, true, DependencyScope.Runtime));
+        EmbeddedSbomMerger.ApplyCarried(input.Model);
+
+        // Assert
+        Assert.Equal(Completeness.Unknown, placeholder.Dependency.DependencyCompleteness);
+        Assert.Equal(Completeness.Unknown, input.Dependency.DependencyCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves decision D63 (supplier): a supplier that the SBOM states replaces a supplier that the build inferred
+    ///     from the authors, and gets the source <c>EmbeddedSbom</c>; a supplier that the SBOM itself inferred stays
+    ///     inferred; a supplier of the caller, of a decoration or declared by a detector is kept.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_StatedSupplier_ReplacesInferredAndIsAttributedToTheSbom()
+    {
+        // Arrange: four known packages with different suppliers of the model, and one that the SBOM lists alone
+        var fixture = new Fixture();
+        var inferred = Fixture.AddTo(fixture.Model, "pkg:nuget/Inferred.Pkg@1.0.0", "Inferred.Pkg");
+        inferred.Supplier = new Party { Name = "Authors", Source = ValueSource.Inferred };
+        var caller = Fixture.AddTo(fixture.Model, "pkg:nuget/Caller.Pkg@1.0.0", "Caller.Pkg");
+        caller.Supplier = new Party { Name = "Caller Corp", Source = ValueSource.Caller };
+        var decorated = Fixture.AddTo(fixture.Model, "pkg:nuget/Decorated.Pkg@1.0.0", "Decorated.Pkg");
+        decorated.Supplier = new Party { Name = "Decorated Corp", Source = ValueSource.Decorated };
+        var sbomInferred = Fixture.AddTo(fixture.Model, "pkg:nuget/Guess.Pkg@1.0.0", "Guess.Pkg");
+        sbomInferred.Supplier = new Party { Name = "Authors", Source = ValueSource.Inferred };
+        foreach (var (key, name) in new[] { ("i", "Inferred.Pkg"), ("c", "Caller.Pkg"), ("d", "Decorated.Pkg"), ("n", "New.Pkg") })
+        {
+            fixture.Add(key, "pkg:nuget/" + name + "@1.0.0", name).Supplier = new Party { Name = "Stated Corp", Source = ValueSource.Declared };
+            fixture.DependsOn("root", key);
+        }
+
+        fixture.Add("g", "pkg:nuget/Guess.Pkg@1.0.0", "Guess.Pkg").Supplier = new Party { Name = "Other Authors", Source = ValueSource.Inferred };
+        fixture.DependsOn("root", "g");
+
+        // Act
+        fixture.Merge();
+
+        // Assert
+        Assert.Equal(("Stated Corp", ValueSource.EmbeddedSbom), (inferred.Supplier.Name, inferred.Supplier.Source));
+        Assert.Equal(("Caller Corp", ValueSource.Caller), (caller.Supplier.Name, caller.Supplier.Source));
+        Assert.Equal(("Decorated Corp", ValueSource.Decorated), (decorated.Supplier.Name, decorated.Supplier.Source));
+        Assert.Equal(("Authors", ValueSource.Inferred), (sbomInferred.Supplier.Name, sbomInferred.Supplier.Source));
+        var created = fixture.Get("pkg:nuget/New.Pkg@1.0.0").Supplier!;
+        Assert.Equal(("Stated Corp", ValueSource.EmbeddedSbom), (created.Name, created.Source));
+        Assert.DoesNotContain(fixture.Diagnostics.ToList(), d => d.Code == "SBM3027");
+    }
+
+    /// <summary>
+    ///     Proves that the entry of the provenance has no time, escapes the separators inside a field, and is the same
+    ///     for the same document whenever it is read.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_SourceEntry_FieldsAreStableAndEscaped()
+    {
+        // Arrange
+        var referenced = new SbomModel { Timestamp = DateTimeOffset.Parse("2026-01-02T03:04:05Z", System.Globalization.CultureInfo.InvariantCulture) };
+        var sbom = new EmbeddedSbom(referenced, EmbeddedSbomKind.SbomMarkSpdx, "_manifest/my docs/a;b.spdx.json", "root", "spdx-2.3", "https://spdx.org/spdxdocs/x%1");
+        var later = sbom with { Model = new SbomModel { Timestamp = DateTimeOffset.Parse("2027-05-06T07:08:09Z", System.Globalization.CultureInfo.InvariantCulture) } };
+
+        // Act
+        var entry = EmbeddedSbomMerger.SourceEntry("my file.json", sbom);
+
+        // Assert: four fields on single spaces, the separators escaped, and the time of the document is no input
+        Assert.Equal("my%20file.json spdx-2.3 _manifest/my%20docs/a%3Bb.spdx.json https://spdx.org/spdxdocs/x%251", entry);
+        Assert.Equal(entry, EmbeddedSbomMerger.SourceEntry("my file.json", later));
+        Assert.Equal(4, entry.Split(' ').Length);
+    }
+
+    /// <summary>
+    ///     Proves that the escape is percent-encoding of the UTF-8 bytes, exactly <c>%XX</c> for each byte, and that
+    ///     <c>ParseSourceEntry</c> gives the fields back: white space and controls above ASCII (a no-break space, an em
+    ///     space, a next-line control) become two or three byte sequences, and letters with accents and characters above
+    ///     U+FFFF (a surrogate pair) stay as they are and survive the round trip.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_SourceEntry_Utf8PercentEncodingRoundTripsNonAsciiAndAstral()
+    {
+        // Arrange: fields with a no-break space (C2 A0), an em space (E2 80 83), a next line (C2 85), a tab, a semicolon,
+        // a percent sign, an accented letter and an emoji (a surrogate pair)
+        var path = "_manifest/caf\u00E9/\uD83D\uDE00 x\u00A0y\u2003z\u0085;%\t.json";
+        var identity = "urn:uuid:\u00E9\uD83D\uDE00";
+        var sbom = new EmbeddedSbom(new SbomModel(), EmbeddedSbomKind.SbomMarkCycloneDx, path, "root", "cyclonedx-1.6", identity);
+
+        // Act
+        var entry = EmbeddedSbomMerger.SourceEntry("pkg:nuget/Contoso.Widgets@1.0.0", sbom);
+        var fields = EmbeddedSbomMerger.ParseSourceEntry(entry);
+
+        // Assert: two hex digits for every byte, no code unit above FF in the encoding, and the fields come back
+        Assert.Equal(
+            "pkg:nuget/Contoso.Widgets@1.0.0 cyclonedx-1.6 _manifest/caf\u00E9/\uD83D\uDE00%20x%C2%A0y%E2%80%83z%C2%85%3B%25%09.json urn:uuid:\u00E9\uD83D\uDE00",
+            entry);
+        Assert.Equal(["pkg:nuget/Contoso.Widgets@1.0.0", "cyclonedx-1.6", path, identity], fields);
+        Assert.Matches(@"^[^%]*(%[0-9A-F]{2}[^%]*)*$", entry);
+
+        // A percent sign that does not start a valid escape is kept as it is, and an entry of 0.1.0 is a sentence
+        Assert.Equal(["50%", "%zz", "%4"], EmbeddedSbomMerger.ParseSourceEntry("50% %zz %4"));
+    }
+
+    /// <summary>
+    ///     Proves decision D63 (final graph): the statements that the SBOM made are decided after the merge, so an edge
+    ///     that a plugin, a later detector or a decoration adds to the dependency after it drops a carried
+    ///     <c>complete</c> back to unknown, for the dependencies and for the contents each on its own.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_ApplyCarried_GraphGrowsAfterTheMerge_CompleteStatementIsDropped()
+    {
+        // Arrange: complete for both in the SBOM, which lists A and contains nothing; the merge alone agrees with it
+        var fixture = new Fixture();
+        var root = fixture.Referenced.Components["root"];
+        root.DependencyCompleteness = Completeness.Complete;
+        root.ContentCompleteness = Completeness.Complete;
+        fixture.Add("a", "pkg:nuget/A@1.0.0", "A");
+        fixture.DependsOn("root", "a");
+        fixture.MergeOnly();
+
+        // Act: a later step adds a dependency, and a contained component, that the SBOM does not list
+        Fixture.AddTo(fixture.Model, "pkg:nuget/Extra@1.0.0", "Extra");
+        fixture.Model.Relationships.Add(new Relationship(fixture.Dependency.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, PackageUrl.Parse("pkg:nuget/Extra@1.0.0").Key));
+        EmbeddedSbomMerger.ApplyCarried(fixture.Model);
+
+        // Assert: the dependencies are unknown now, the contents (nothing was added) are complete
+        Assert.Equal(Completeness.Unknown, fixture.Dependency.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, fixture.Dependency.ContentCompleteness);
+        Assert.Null(fixture.Dependency.Carried);
+
+        // Arrange: the same, with a contained component added later
+        var contents = new Fixture();
+        contents.Referenced.Components["root"].ContentCompleteness = Completeness.Complete;
+        contents.MergeOnly();
+        Fixture.AddTo(contents.Model, "pkg:generic/extra@1.0.0", "extra");
+        contents.Model.Relationships.Add(new Relationship(contents.Dependency.Key, RelationshipKind.Contains, null, PackageUrl.Parse("pkg:generic/extra@1.0.0").Key));
+
+        // Act
+        EmbeddedSbomMerger.ApplyCarried(contents.Model);
+
+        // Assert
+        Assert.Equal(Completeness.Unknown, contents.Dependency.ContentCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that a statement that is made after the merge, by a decoration for example, wins over the one that was
+    ///     recorded, in either direction, and that an incomplete statement of the SBOM is applied to a graph that grew.
+    /// </summary>
+    [Theory]
+    [InlineData("Complete", "Complete")]
+    [InlineData("Incomplete", "Incomplete")]
+    public void EmbeddedSbomMerger_ApplyCarried_StatementMadeAfterTheMerge_Wins(string statedByOthersText, string expectedText)
+    {
+        // Arrange: complete in the SBOM, an extra edge in the graph, and a statement of the model made after the merge
+        var statedByOthers = Enum.Parse<Completeness>(statedByOthersText);
+        var fixture = new Fixture();
+        fixture.Referenced.Components["root"].DependencyCompleteness = Completeness.Complete;
+        fixture.MergeOnly();
+        Fixture.AddTo(fixture.Model, "pkg:nuget/Extra@1.0.0", "Extra");
+        fixture.Model.Relationships.Add(new Relationship(fixture.Dependency.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, PackageUrl.Parse("pkg:nuget/Extra@1.0.0").Key));
+        fixture.Dependency.DependencyCompleteness = statedByOthers;
+
+        // Act
+        EmbeddedSbomMerger.ApplyCarried(fixture.Model);
+
+        // Assert
+        Assert.Equal(Enum.Parse<Completeness>(expectedText), fixture.Dependency.DependencyCompleteness);
+
+        // An incomplete statement of the SBOM is applied even though the graph grew
+        var incomplete = new Fixture();
+        incomplete.Referenced.Components["root"].DependencyCompleteness = Completeness.Incomplete;
+        incomplete.MergeOnly();
+        Fixture.AddTo(incomplete.Model, "pkg:nuget/Extra@1.0.0", "Extra");
+        incomplete.Model.Relationships.Add(new Relationship(incomplete.Dependency.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, PackageUrl.Parse("pkg:nuget/Extra@1.0.0").Key));
+        EmbeddedSbomMerger.ApplyCarried(incomplete.Model);
+        Assert.Equal(Completeness.Incomplete, incomplete.Dependency.DependencyCompleteness);
     }
 }

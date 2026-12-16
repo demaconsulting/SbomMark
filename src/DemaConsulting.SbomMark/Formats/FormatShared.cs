@@ -77,7 +77,10 @@ internal static class PropertyNames
     /// <summary>SbomMark: the model kind when the CycloneDX type differs (<c>archive</c>, <c>other</c>).</summary>
     public const string Kind = "sbommark:kind";
 
-    /// <summary>SbomMark: <c>inferred</c> when the supplier was inferred (decision D11).</summary>
+    /// <summary>
+    ///     SbomMark: <c>inferred</c> when the supplier was inferred (decision D11), <c>embedded-sbom</c> when it came from
+    ///     the SBOM that a dependency carries (decision D63).
+    /// </summary>
     public const string SupplierSource = "sbommark:supplierSource";
 
     /// <summary>SbomMark: <c>person</c> when the supplier is a person.</summary>
@@ -153,6 +156,30 @@ internal static class FormatText
     ///     The unmapped-data category (and the name of the kept member) of the annotations of an SPDX document or element.
     /// </summary>
     public const string Annotations = "annotations";
+
+    /// <summary>
+    ///     Gets the value of the property <c>sbommark:supplierSource</c> for the source of a supplier.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <returns><c>inferred</c> or <c>embedded-sbom</c>; null for the other sources, which are not written (decision D11).</returns>
+    public static string? SupplierSourceText(Model.ValueSource source) => source switch
+    {
+        Model.ValueSource.Inferred => "inferred",
+        Model.ValueSource.EmbeddedSbom => "embedded-sbom",
+        _ => null,
+    };
+
+    /// <summary>
+    ///     Parses the value of the property <c>sbommark:supplierSource</c>.
+    /// </summary>
+    /// <param name="text">The value.</param>
+    /// <returns>The source; <see cref="Model.ValueSource.Declared"/> for a value that is not known.</returns>
+    public static Model.ValueSource ParseSupplierSource(string? text) => text switch
+    {
+        "inferred" => Model.ValueSource.Inferred,
+        "embedded-sbom" => Model.ValueSource.EmbeddedSbom,
+        _ => Model.ValueSource.Declared,
+    };
 
     /// <summary>
     ///     Gets the text of a license provenance (decision D23).

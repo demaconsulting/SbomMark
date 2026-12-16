@@ -640,6 +640,20 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_InputSbomItem_MergesVendoredCode
 
+      - id: SbomMarkMsbuild-System-EmbeddedMerge
+        title: >-
+          SbomMarkMsbuild shall merge the SBOM that a library package carries into the SBOMs of a package that consumes
+          it: the dependency graph of the library (its direct and transitive runtime dependencies), the completeness
+          and the supplier that the library states (supplier source embedded-sbom), and a provenance entry with the
+          format, the path and the stable identity of the library's SBOM and no time.
+        tags: [system]
+        justification: |
+          A consumer of a library must see what the library is made of and what it states about itself, with provenance
+          that does not change on every upstream rebuild (decisions D32 and D63). The test packs a library with real
+          runtime dependencies, one of them transitive, and a tool that consumes it.
+        tests:
+          - SbomMarkMsbuild_Pack_ConsumerOfLibraryWithRuntimeDependencies_MergesGraphCompletenessSupplierAndProvenance
+
       - id: SbomMarkMsbuild-System-PackagesConfigHook
         title: >-
           For a project that is not SDK-style and has a packages.config, SbomMarkMsbuild shall write CycloneDX and SPDX

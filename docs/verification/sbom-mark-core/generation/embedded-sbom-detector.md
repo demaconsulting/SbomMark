@@ -51,6 +51,12 @@ The test that exceeds the size limit writes a file of 16 MiB.
   naming only the restore graph does not merge, and naming only the embedded SBOM detector warns.
 - The provenance is a CycloneDX property and an SPDX comment line in both formats; two runs on fixtures of the same
   content give identical bytes.
+- The source entry names the format, the path and the stable identity of the SBOM (its serial number or namespace, else
+  the hash of the document), holds no time, does not change when the vendor rebuilds the SBOM with another timestamp,
+  and is read back unchanged from both formats (decision D63).
+- The statements that the SBOM makes about its package (completeness, supplier with the source `embedded-sbom`) are
+  carried onto the dependency and written in both formats; the placeholder root of a Microsoft manifest carries none
+  (decision D63).
 
 #### Test Scenarios
 
@@ -103,6 +109,34 @@ file that the folder lacks merges. These scenarios are tested by the tests of th
 **EmbeddedSbomDetector_BuildOnlyDependency_SbomNotRead**: A folder that the options do not trust is refused with SBM3021
 and nothing comes from an SBOM; the broken SBOM of a private asset is not reported. These scenarios are tested by the
 tests of the same names.
+
+**EmbeddedSbomDetector_Provenance_StableAndReadBackFromBothFormats**: The vendor SBOM is built at two times and embedded
+in each format; the source entry of a merged component is the same for both builds, holds no time, and is read back
+unchanged from the saved CycloneDX and SPDX documents.
+**EmbeddedSbomDetector_DocumentIdentity_WithoutSerialNumberOrNamespace_IsTheHashOfTheDocument**: a document without an
+identity is identified by `sha256:` and the hash of its bytes. These scenarios are tested by the tests of the same
+names.
+
+**EmbeddedSbomDetector_Completeness_StatedByTheSbom_CarriedOntoTheDependency**: The vendor SBOM states complete
+dependencies and contents; without it the contents of the dependency are unknown, with it they are complete, a component
+that only the SBOM lists keeps its own claim, and the composition of the written CycloneDX lists the dependency under
+`assemblies`. **EmbeddedSbomDetector_StatedSupplier_ReplacesInferredAndIsAttributedToTheEmbeddedSbom**: A vendor that
+states its supplier replaces the supplier inferred from the authors, with the source `embedded-sbom` in both formats and
+after a reload; a vendor that does not state one gives the supplier from its own authors, also attributed to the SBOM;
+without an SBOM the supplier stays inferred; a supplier that the SBOM infers stays inferred. These scenarios are tested
+by the tests of the same names.
+
+**EmbeddedSbomDetector_Completeness_DecorationAddsToTheGraph_CarriedStatementIsRevalidated**: The statements that the
+library's SBOM made are decided after the decorations. A decoration that gives the library a contained component, or (in
+the package-list flow, where the restore graph does not state the dependencies) a dependency, that the SBOM does not
+list takes the complete statement back, so the component stays unknown; without the decoration the statement is
+carried; a decoration that states `dependencies-complete` keeps it. This scenario is tested by the test of the same
+name.
+
+**EmbeddedSbomDetector_RootMatches_PrereleaseAndMetadata_ComparedByNuGetEquality**: The root names the package by name
+and version or by a NuGet package URL; `1.0.0-beta.01`, `1.0.0-BETA.1`, `1.0.0+build.5` and `1.0.0.0` are the same
+version as `1.0.0-beta.1` or `1.0.0`, and `1.0.0-beta.2` and `1.0.0-beta` are not. This scenario is tested by the test
+of the same name, for each pair.
 
 **EmbeddedSbomDetector_Selection_DefaultOnAndNoSbomMeansUnchangedBytes**,
 **EmbeddedSbomDetector_Provenance_WrittenInBothFormats** and **EmbeddedSbomDetector_Merge_SameInputsSameBytes**: The

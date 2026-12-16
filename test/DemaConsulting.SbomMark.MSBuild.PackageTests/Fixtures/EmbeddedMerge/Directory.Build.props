@@ -1,0 +1,21 @@
+<Project>
+
+  <!-- Shared settings of the embedded-merge fixture (decision D63): three packable libraries, Contoso.Widgets (the
+       library whose embedded SBOM is merged), Contoso.Formatting and Contoso.Primitives, so that Contoso.Widgets has
+       two direct runtime dependencies (Contoso.Formatting and Newtonsoft.Json) and one transitive dependency
+       (Contoso.Primitives, through Contoso.Formatting). Every project embeds its own SBOMs. The tests replace the 0.0.0
+       version of the extension with the version of the package under test. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
+    <Authors>Contoso Widgets Team</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

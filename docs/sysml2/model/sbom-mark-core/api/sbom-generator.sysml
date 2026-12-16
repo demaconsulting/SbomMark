@@ -2,6 +2,7 @@ package SbomMarkCore_SbomGenerator {
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
     private import SbomMarkCore_DecorationEngine::*;
+    private import SbomMarkCore_EmbeddedSbomMerger::*;
     private import SbomMarkCore_FolderEngine::*;
     private import SbomMarkCore_GenerationEngine::*;
     private import SbomMarkCore_RuleEngine::*;
@@ -24,8 +25,10 @@ package SbomMarkCore_SbomGenerator {
     dependency SbomGenerator to GenerationEngine;
     dependency SbomGenerator to FolderEngine;
 
-    // Applies the decoration of the options, and evaluates the conformance profiles on the finished document
+    // Applies the decoration of the options, decides the completeness that embedded SBOMs stated on the final graph, and
+    // evaluates the conformance profiles on the finished document
     dependency SbomGenerator to DecorationEngine;
+    dependency SbomGenerator to EmbeddedSbomMerger;
     dependency SbomGenerator to RuleEngine;
 
     // Wraps the generated model in a document, and reports coded diagnostics

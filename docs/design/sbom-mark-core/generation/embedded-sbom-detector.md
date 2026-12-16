@@ -15,7 +15,13 @@ record that carry a checked SBOM to the merger.
 
 `EmbeddedSbomDetector` is a `sealed class` that implements `IPostClassificationDetector` (see *DetectorSelection
 Design*); it is stateless. `EmbeddedSbom` holds the model that the reader of the format built (with the keys of the
-source document), the kind, the path, the key of the root, the format text (`CycloneDX 1.6`) and the creation time.
+source document), the kind, the path, the key of the root, the format token (`cyclonedx-1.6`, `spdx-2.3`), the stable
+identity of the document (`Id`) and whether the root names the package exactly (`RootIsPackage`, the strict
+`RootMatches`, which is false for the placeholder root version that the SPDX 2.2 of Microsoft.Sbom.Targets is accepted
+with). The creation time of the document is not kept: it would change the provenance on every upstream rebuild (decision
+D63). The `Id` is the CycloneDX `serialNumber` or the SPDX `documentNamespace` of the document (a document that SbomMark
+wrote derives it from the artifact type and the package identity, decision D8, so it is the same after a rebuild), else
+`sha256:` and the hash of the bytes of the document.
 
 The standard locations are fixed, in the order of preference:
 
@@ -62,10 +68,11 @@ SBM3031.
    how the document is read.
 3. **Root**: the document must describe exactly one component (CycloneDX `metadata.component`, the target of the SPDX
    DESCRIBES relationship), else SBM3030. The root must be the dependency (`RootMatches`). A root that has a package URL
-   is identified by it: a NuGet package URL must name the package (id compared ignoring letter case, version compared
-   normalized), and any other package URL, or one that is not valid, is a different identity and a mismatch (an SBOM
-   with a valid `pkg:generic/attacker@1.0` root cannot pass for the package by its display name and version). Only a
-   root without a package URL is matched by name and normalized version.
+   is identified by it: a NuGet package URL must name the package (id compared ignoring letter case, version compared by
+   NuGet equality, so that `1.0.0-beta.01` and `1.0.0-beta.1` are the same version), and any other package URL, or one
+   that is not valid, is a different identity and a mismatch (an SBOM with a valid `pkg:generic/attacker@1.0` root
+   cannot pass for the package by its display name and version). Only a root without a package URL is matched by name
+   and version, compared the same way.
 4. **Microsoft roots**: the root of Microsoft.Sbom.Targets has a swid package URL, which is no identity, and the tool
    writes it before the version of the build is final. For the `MicrosoftSpdx` kind a root that has no package URL or
    the swid URL (a NuGet URL is compared in step 3 and any other URL is a mismatch; neither falls back) and whose name

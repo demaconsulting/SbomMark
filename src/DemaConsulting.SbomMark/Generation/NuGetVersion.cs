@@ -122,6 +122,20 @@ internal sealed class NuGetVersion : IComparable<NuGetVersion>, IEquatable<NuGet
         TryParse(text, out var version) ? version.ToNormalizedString() : text.Trim();
 
     /// <summary>
+    ///     Checks whether two version texts are the same version by NuGet's rules: equal by precedence, so that a
+    ///     numeric release label without its leading zeros and a label in another case are the same
+    ///     (<c>1.0.0-Beta.01</c> and <c>1.0.0-beta.1</c>), and build metadata and a zero fourth part do not count. Text
+    ///     that is not a version is compared as trimmed text without regard to case.
+    /// </summary>
+    /// <param name="left">The first version text.</param>
+    /// <param name="right">The second version text.</param>
+    /// <returns>True when both texts are the same version.</returns>
+    public static bool AreEqual(string? left, string? right) =>
+        TryParse(left, out var first) && TryParse(right, out var second)
+            ? first.Equals(second)
+            : string.Equals(left?.Trim(), right?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     ///     Renders the normalized form.
     /// </summary>
     /// <returns>The normalized version.</returns>

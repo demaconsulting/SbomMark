@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D62. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D64. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -22,7 +22,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D62, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D64, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -198,6 +198,12 @@ The summary lists every decision, D1 to D62, in order, each with the status that
   builds of one checkout are not), settings that a response file cannot carry go on the command line, a missing .NET 10
   runtime is SBM5004, real Visual Studio and C++ builds are a known limitation, and the development dependency is not
   private unless the reference says so.
+- **D63** (**Accepted (orchestrator, owner-delegated)**, 2026-12-15; for 0.1.1): The quality of the merge of an embedded
+  SBOM (refines D32, D40 and D20): the completeness that the SBOM states about its own package is recorded by the merge
+  and decided on the final graph, after the plugins and the decorations (a complete statement only while that graph adds
+  nothing to the list that it called complete, our own statement never replaced), a supplier that the SBOM states gets
+  the supplier source `embedded-sbom` and replaces one that was only inferred, and `sbommark:sourceSbom` is four stable
+  fields (source, format, path, document identity; UTF-8 percent-encoded) without the time of the SBOM.
 - **D64** (**Accepted (owner)**, 2026-12-15; for 0.1.1): The dependency report table has the columns Name, Version,
   License and Supplier; the Purl column is opt-in (`--purl`, `--report-purl`, `SbomMarkReportPurl`,
   `SbomReportOptions.IncludePurl`).
@@ -1033,7 +1039,8 @@ The summary lists every decision, D1 to D62, in order, each with the status that
 
 - **Status**: **Approved (owner)** (2026-12-10). Implemented by PR 13, as item 1 of D31 (see the *PR 13 implementation
   note* in the consequences). Refined 2026-12-11 by D39 (the root rule of Microsoft's SPDX) and D40 (the discovery
-  globs, the supplier).
+  globs, the supplier). Refined 2026-12-15 by D63 (the completeness and the supplier of the dependency itself, and the
+  stable form of `sbommark:sourceSbom`).
 - **Problem**: A dependency package can carry its own SBOM (`_manifest/`), and that SBOM knows what NuGet cannot: the
   components that the dependency bundles (native binaries, embedded or vendored code, repackaged tools). A BOM-Link or
   an SPDX `externalDocumentRef` to it would leave that knowledge outside the generated document. External references
@@ -2617,6 +2624,98 @@ The summary lists every decision, D1 to D62, in order, each with the status that
   line, and the incremental build sees it as any other change. The node reuse of MSBuild with `SbomMarkTaskHost` is
   tested with a copy of the task assembly that the next build replaces; without the task host the assembly stays
   locked in a kept node, which depends on the operating system and is not asserted.
+
+### D63. What an embedded SBOM states about its own package is carried, and the provenance is stable
+
+- **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-15, for the 0.1.1 patch release. It refines D32
+  (the merge), D40 (the supplier) and D20 (completeness). No public API changes: the new `ValueSource` member, the
+  `EmbeddedSbom` record and the merger settings are internal, and D63 adds nothing to `PublicAPI.Unshipped.txt`.
+- **Context**: The first transitive pilot (five tools that pack against two libraries which embed SbomMark 0.1.0 SBOMs)
+  showed three weaknesses of the merge. (1) The embedded SBOMs of the libraries state `complete` for their dependencies
+  and assemblies, but the merged library component stayed `unknown`, so BSI `SBM7206` persisted. (2) The supplier source
+  stayed `inferred` although the embedded SBOM states the supplier. (3) `sbommark:sourceSbom` was a sentence with the
+  creation time of the source SBOM, so it changed on every upstream rebuild even when nothing else did.
+- **Decision**:
+  1. **Completeness of the dependency itself.** The statements that the embedded SBOM makes about its root are carried
+     onto the component of the dependency, separately for the dependencies (CycloneDX
+     `compositions` with `dependencies`; SPDX known-empty and `NOASSERTION` relationships) and the contents
+     (CycloneDX `assemblies`; SPDX has no equivalent, so nothing is carried there). The rule:
+     - **Decided on the final graph.** The merge only *records* the statements on the component (the internal
+       `Component.Carried`); `SbomGenerator.Generate` decides them once, after the engine (the detectors, the plugins of
+       D31) and the decorations (D13 and following) have added every edge, by `EmbeddedSbomMerger.ApplyCarried`. A
+       decision at merge time would keep a `complete` on a component that a plugin, a later detector or a decoration
+       then gives another dependency or part (found by the review of PR 57). A decoration that states the completeness
+       of the dependency (`dependencies-complete`) wins over the recorded statement, whichever way it says.
+     - It applies only when the root of the SBOM names the package with exactly its id and version (the strict root
+       match of D32, not the placeholder-version leniency of the SPDX 2.2 of Microsoft.Sbom.Targets: such a root says
+       nothing about this version), and not to an input SBOM (D38). The version is compared by NuGet equality, not by
+       text: `1.0.0-beta.01`, `1.0.0-BETA.1` and `1.0.0-beta.1` are one version, and so are `1.0.0+build` and `1.0.0.0`
+       and `1.0.0`.
+     - **Positive evidence only** (the care of D54): only a statement is carried; an unknown (a missing claim, a
+       `not_specified` aggregate) carries nothing.
+     - **Our statement wins** (D20, D32): a completeness that the model holds at the end (complete or incomplete, from
+       the restore graph, a decoration or a detector) is never replaced and never downgraded. In practice the restore
+       graph makes the dependencies of a package complete already, so the dependency statement matters for the flows
+       whose graph is unknown (the nuspec detector, `packages.config`), and the contents statement matters in every
+       flow.
+     - **An incomplete statement is carried as it is**: a list that the SBOM calls incomplete stays incomplete with more
+       entries, so no check is needed.
+     - **A complete statement is carried only while our final graph adds nothing to the list it called complete.**
+       In the final model, every dependency (depends-on edge to a component) of the dependency must be a
+       direct dependency of the root of the SBOM, whatever the scope of that edge (the SBOM's complete list includes its
+       build-only entries, which we do not merge); for the contents, every component that the dependency contains must
+       be a component that the root contains. The merge adds the edges of the SBOM, so the graph is a superset of the
+       SBOM's list: the check fails exactly when we hold evidence of a dependency or part that the SBOM does not list.
+       "Complete" means that the list is all there is, and our extra entry shows that it is not for this build (another
+       resolved version, an assets file or a decoration that adds something): the component stays unknown, which is the
+       safe answer, and a person can state it in a decoration. Files are not compared: the files that the build
+       attributed to the dependency by identical bytes (D48) are files of the dependency, not a list of its contents,
+       and the assemblies statement stands beside them (without this exception a tool that bundles a library could never
+       carry it, which is the case that the pilot showed).
+  2. **Supplier source.** The vocabulary of `sbommark:supplierSource` was `inferred` (a guess from the authors) and, by
+     omission, declared. It gains **`embedded-sbom`** (the model's `ValueSource.EmbeddedSbom`), written and read in both
+     formats. A supplier that is taken from an embedded SBOM gets it, for a created component and for the dependency.
+     Precedence: a supplier of the caller, of a decoration or declared by a detector is never replaced (D40: a missing
+     supplier is filled, a different one is no conflict); a supplier of the model that was only **inferred** is replaced
+     by the supplier that the SBOM states, because a stated supplier is stronger than the authors of the nuspec; a
+     supplier that the SBOM itself marks as inferred stays `inferred` and replaces nothing (the SBOM is the source but
+     its own statement is a guess). An input SBOM keeps the source declared and replaces nothing.
+  3. **Provenance.** `sbommark:sourceSbom` keeps its name and its multi-value form (entries sorted and separated by
+     `; `), and **changes its value**: each entry is four fields on single spaces, `{source} {format} {path} {id}`: the
+     package URL of the dependency (the file name of an input SBOM), the format token (`cyclonedx-1.6`, `spdx-2.3`,
+     `spdx-2.2`), the path of the document in the package (the file name of an input SBOM), and the stable identity of
+     the document: its CycloneDX `serialNumber` or SPDX `documentNamespace`, else `sha256:` and the hash of its bytes. A
+     document that SbomMark wrote derives its identity from the artifact type and the package identity (D8), so a
+     rebuild keeps it. There is no timestamp. A space, a semicolon, a percent sign or a control character inside a field
+     is written as percent-encoded UTF-8, exactly `%XX` for each byte of the character (a no-break space is `%C2%A0`;
+     other characters, accented letters and characters above U+FFFF included, stay as they are), and a reader decodes
+     the same way (`EmbeddedSbomMerger.ParseSourceEntry`). Example:
+     `pkg:nuget/Contoso.Widgets@1.2.0 cyclonedx-1.6 _manifest/cyclonedx_1.6/manifest.cdx.json urn:uuid:5b1d...`. Both
+     writers write it as before (a CycloneDX property, a `name=value` line of the SPDX package comment) and both readers
+     read it back as a component property.
+  4. **Per-field attribution is future work.** A property that lists which fields of a component came from the SBOM
+     needs the merge to record, for every fill, what it filled; the two statements that matter for conformance
+     (the supplier and the completeness) are attributed by `supplierSource` and by the completeness itself, so a
+     per-field list is left for a later release.
+- **Change of a documented value**: the format of the value of `sbommark:sourceSbom` changes from the sentence of 0.1.0
+  (`{purl} ({format} {version}, {created})`) to the four fields. It is a component property, not public API, so a patch
+  release may change it; the change is documented in the user guide, and a reader that parsed the sentence must read
+  the four fields. Documents that 0.1.0 wrote are read as before (the property is carried as text: neither the readers
+  nor `check` and `verify` parse it, and a test reads, verifies and rewrites a document that holds the sentence), and
+  the next merge writes the new form.
+- **Alternatives considered**: carrying `complete` without the graph check (rejected: it would assert a list that our
+  own evidence contradicts); carrying only a statement that agrees exactly with our own, or never when our graph has a
+  dependency of its own (rejected for files: the files that the build attributed by hash are why the pilot's libraries
+  were containers); carrying `unknown` or making `unknown` explicit (rejected: no evidence); keeping the creation time
+  in a separate property (rejected: it churns exactly as the sentence did, and the identity says which document it was);
+  a new property for each field of the provenance (`sbommark:sourceSbomFormat`, and so on: rejected, parallel
+  multi-valued properties cannot be matched per entry); a hash of every document as its identity (rejected as the
+  default: a hash changes with the timestamp inside the document, which is the churn that this decision removes).
+- **Consequences**: A package that consumes SbomMark-built libraries no longer reports `SBM7206` for them when they
+  state their completeness (a library built with an older SbomMark that states it does too). The SBOM of a consumer
+  changes with the upgrade: the supplier source of the merged components and the form of `sbommark:sourceSbom`; the
+  bytes of a consumer differ from 0.1.0 and are reproducible again for a given set of dependencies. A dependency that
+  carries no SBOM, or an SBOM that states nothing, is unchanged.
 
 ### D64. The dependency report has no Purl column by default
 

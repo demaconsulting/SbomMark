@@ -29,6 +29,11 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 **NupkgVerifier_Verify_UntouchedPackage_NoFindings**: A package that embeds its SBOMs is verified without a finding.
 This scenario is tested by `NupkgVerifier_Verify_UntouchedPackage_NoFindings`.
 
+**NupkgVerifier_Verify_ProvenanceSentenceOf010_NoFindingsAndReadBackUnchanged**: A package whose embedded SBOM holds the
+`sbommark:sourceSbom` sentence that SbomMark 0.1.0 wrote is verified without a finding, and the readers of both formats
+give the sentence back unchanged (decision D63: the property is text, not parsed). This scenario is tested by
+`NupkgVerifier_Verify_ProvenanceSentenceOf010_NoFindingsAndReadBackUnchanged`.
+
 **NupkgVerifier_Verify_ChangedFile_ErrorSbm6002NamesFile**: After a file is replaced, one SBM6002 error names the file.
 This scenario is tested by `NupkgVerifier_Verify_ChangedFile_ErrorSbm6002NamesFile`.
 

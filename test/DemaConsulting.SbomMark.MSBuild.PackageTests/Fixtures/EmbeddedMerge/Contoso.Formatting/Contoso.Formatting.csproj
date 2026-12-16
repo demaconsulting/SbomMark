@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A direct dependency of Contoso.Widgets that has a dependency of its own (Contoso.Primitives). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Contoso.Primitives\Contoso.Primitives.csproj" />
+  </ItemGroup>
+
+</Project>

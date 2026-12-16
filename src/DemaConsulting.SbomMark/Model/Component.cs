@@ -167,7 +167,28 @@ internal sealed class Component
     ///     D21).
     /// </summary>
     public ExtensionBag? Extensions { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the completeness statements that an embedded SBOM made about this component, which is its root,
+    ///     until the graph is final and they are decided (decision D63), or null. Not part of the document: the writers
+    ///     never see it, because the generator decides it before the document is made.
+    /// </summary>
+    public CarriedCompleteness? Carried { get; set; }
 }
+
+/// <summary>
+///     What an SBOM states about the dependencies and the contents of its own root (decision D63), kept until the merged
+///     graph is final, when it is decided whether the statements hold for that graph.
+/// </summary>
+/// <param name="Dependencies">The statement about the dependencies; unknown when the SBOM makes none.</param>
+/// <param name="ListedDependencies">The identities of the components that the root depends on, whatever the scope.</param>
+/// <param name="Contents">The statement about the contents; unknown when the SBOM makes none.</param>
+/// <param name="ListedContents">The identities of the components that the root contains.</param>
+internal sealed record CarriedCompleteness(
+    Completeness Dependencies,
+    IReadOnlySet<string> ListedDependencies,
+    Completeness Contents,
+    IReadOnlySet<string> ListedContents);
 
 /// <summary>
 ///     A payload file of the neutral model.

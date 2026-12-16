@@ -150,14 +150,17 @@ attribution stay in the engine and work on the combined model.
 - The standard detector `embedded-sbom` (`EmbeddedSbomDetector` and `EmbeddedSbomMerger`, decision D32) runs after the
   dependencies are classified. For each dependency package that flows to a consumer and comes from a trusted package
   folder, it reads the SBOM in the `_manifest/` folder of the package (SbomMark's CycloneDX 1.6 and SPDX 2.3, then the
-  SPDX 2.2 of Microsoft.Sbom.Targets, then any other `*.cdx.json` or `*.spdx.json` below `_manifest/`, decision D40;
-  one per package, in that order), checks that it describes the package (the root,
-  the package hash and the file hashes), and merges its runtime components beneath the dependency: the declared
-  licenses are copied and the concluded licenses never, build-only components are left out (SBM3031), the data that
-  the build evidence has wins and a different value is reported (SBM3027, `sbommark:conflict`), and each component
-  records the source (`sbommark:sourceSbom`). A malformed or mismatched SBOM is the warning SBM3029 or SBM3030 and the
-  generation falls back to the other detectors. It is on by default and changes nothing for a package that carries no
-  SBOM.
+  SPDX 2.2 of Microsoft.Sbom.Targets, then any other `*.cdx.json` or `*.spdx.json` below `_manifest/`, decision D40; one
+  per package, in that order), checks that it describes the package (the root, the package hash and the file hashes),
+  and merges its runtime components beneath the dependency: the declared licenses are copied and the concluded licenses
+  never, build-only components are left out (SBM3031), the data that the build evidence has wins and a different value
+  is reported (SBM3027, `sbommark:conflict`), and each component records the source (`sbommark:sourceSbom`: the format,
+  the path and the stable identity of the document, no time, decision D63). What the SBOM states about the package
+  itself is carried onto the dependency: its completeness (recorded by the merge and decided on the final graph, after
+  the plugins and the decorations: a complete statement stays only while the graph adds nothing to what it called
+  complete) and its supplier (`sbommark:supplierSource=embedded-sbom`). A malformed or mismatched SBOM is the warning
+  SBM3029 or SBM3030 and the generation falls back to the other detectors. It is on by default and changes nothing for a
+  package that carries no SBOM.
 - The standard detector `input-sbom` (`InputSbomDetector`, decisions D38 and D43) runs after `embedded-sbom` and merges
   the SBOMs that the caller names in `SbomGenerationOptions.InputSboms` (tool `--input-sbom`, MSBuild item
   `SbomMarkInputSbom`), with the role of the root: `contained` (a component that the subject contains, with its tree),

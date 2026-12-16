@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
+using System.Text;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Generation;
@@ -108,7 +110,7 @@ internal static class EmbeddedSbomMerger
         string sourcePurl,
         MergeSettings settings)
     {
-        var source = sourcePurl + " (" + sbom.Format + (sbom.Created == null ? string.Empty : ", " + sbom.Created) + ")";
+        var source = SourceEntry(sourcePurl, sbom);
         var referenced = sbom.Model;
         var keyOf = referenced.Components.Values.ToDictionary(c => c.Key, IdentityOf, StringComparer.Ordinal);
         keyOf[sbom.RootKey] = dependency.Key;
@@ -140,9 +142,214 @@ internal static class EmbeddedSbomMerger
 
         AddEdges(target, outgoing, keyOf, map, settings.InnerScope);
 
+        // What the SBOM states about the package itself is recorded now and decided when the graph is final (decision D63)
+        if (settings.CarryCompleteness && sbom.RootIsPackage)
+        {
+            RecordCompleteness(dependency, sbom, keyOf);
+        }
+
         // The build-only components: the ones that the root does not reach, without the dependency itself
         return referenced.Components.Keys.Count(k => !reached.Contains(k) && keyOf[k] != dependency.Key && keyOf[k] != subjectKey);
     }
+
+    /// <summary>
+    ///     Gets the entry of the property <c>sbommark:sourceSbom</c> for an SBOM (decision D63): the source (the package
+    ///     URL of the dependency, or the file name of an input SBOM), the format (<c>cyclonedx-1.6</c>), the path of the
+    ///     document in the package and the stable identity of the document, separated by single spaces. No field holds a
+    ///     time, so the entry does not change when the document is rebuilt with the same identity.
+    /// </summary>
+    /// <param name="source">The source label.</param>
+    /// <param name="sbom">The SBOM.</param>
+    /// <returns>The entry, on one line, without a space or a <c>; </c> inside a field.</returns>
+    internal static string SourceEntry(string source, EmbeddedSbom sbom) =>
+        string.Join(" ", new[] { source, sbom.Format, sbom.Path, sbom.Id }.Select(EscapeField));
+
+    /// <summary>
+    ///     Escapes a field of an entry of <c>sbommark:sourceSbom</c>: the percent sign, white space, controls and the
+    ///     semicolon (which separates the entries) are written as percent-encoded UTF-8, one <c>%XX</c> for each byte of
+    ///     the character, so that the entry splits on single spaces and <see cref="ParseSourceEntry"/> gives the field
+    ///     back. Every other character, whatever its script, stays as it is.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    /// <returns>The escaped field.</returns>
+    private static string EscapeField(string field)
+    {
+        var text = new StringBuilder(field.Length);
+        foreach (var rune in field.EnumerateRunes())
+        {
+            if (rune.Value is '%' or ';' || Rune.IsWhiteSpace(rune) || Rune.IsControl(rune))
+            {
+                foreach (var b in Encoding.UTF8.GetBytes(rune.ToString()))
+                {
+                    text.Append('%').Append(b.ToString("X2", CultureInfo.InvariantCulture));
+                }
+            }
+            else
+            {
+                text.Append(rune);
+            }
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>
+    ///     Reads an entry of <c>sbommark:sourceSbom</c> back into its four fields: the source, the format, the path and the
+    ///     identity of the document. The entry is split on single spaces and each field is percent-decoded as UTF-8, the
+    ///     inverse of the writer (decision D63). A <c>%</c> that does not start a valid <c>%XX</c> stays as it is.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The fields; fewer than four when the entry has fewer (an entry that 0.1.0 wrote is a sentence).</returns>
+    internal static string[] ParseSourceEntry(string entry) =>
+        [.. entry.Split(' ').Select(UnescapeField)];
+
+    /// <summary>
+    ///     Decodes a field that <see cref="EscapeField"/> wrote.
+    /// </summary>
+    /// <param name="field">The escaped field.</param>
+    /// <returns>The field.</returns>
+    private static string UnescapeField(string field)
+    {
+        var bytes = new List<byte>(field.Length);
+        var i = 0;
+        while (i < field.Length)
+        {
+            if (field[i] == '%' && TryHexByte(field, i + 1, out var value))
+            {
+                bytes.Add(value);
+                i += 3;
+            }
+            else
+            {
+                // A character that stayed as it is: both halves when it is a surrogate pair (above U+FFFF)
+                var length = char.IsHighSurrogate(field[i]) && i + 1 < field.Length && char.IsLowSurrogate(field[i + 1]) ? 2 : 1;
+                bytes.AddRange(Encoding.UTF8.GetBytes(field.Substring(i, length)));
+                i += length;
+            }
+        }
+
+        return Encoding.UTF8.GetString([.. bytes]);
+    }
+
+    /// <summary>
+    ///     Reads two hexadecimal digits.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="index">The index of the first digit.</param>
+    /// <param name="value">The byte.</param>
+    /// <returns>True when both digits are there.</returns>
+    private static bool TryHexByte(string text, int index, out byte value)
+    {
+        value = 0;
+        return index + 1 < text.Length &&
+               byte.TryParse(text.AsSpan(index, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
+    }
+
+    /// <summary>
+    ///     Records the completeness statements that the SBOM makes about its root, the package that carried it, on the
+    ///     component of the dependency, to be decided by <see cref="ApplyCarried"/> when the graph is final (decision D63).
+    /// </summary>
+    /// <remarks>
+    ///     The statements are not applied here: a plugin, a later detector or a decoration can still add a dependency or a
+    ///     contained component to the dependency, and a <c>complete</c> that the SBOM stated for its own list must not stay
+    ///     on a graph that has grown. Only a statement that the SBOM makes (complete or incomplete) is recorded, never an
+    ///     unknown. The first SBOM merged for a component wins.
+    /// </remarks>
+    /// <param name="dependency">The component of the dependency.</param>
+    /// <param name="sbom">The SBOM, whose root is the dependency.</param>
+    /// <param name="keyOf">The identity of each component of the SBOM by its key.</param>
+    private static void RecordCompleteness(Component dependency, EmbeddedSbom sbom, Dictionary<string, string> keyOf)
+    {
+        var root = sbom.Model.Components[sbom.RootKey];
+        if (dependency.Carried != null ||
+            (root.DependencyCompleteness == Completeness.Unknown && root.ContentCompleteness == Completeness.Unknown))
+        {
+            return;
+        }
+
+        dependency.Carried = new CarriedCompleteness(
+            root.DependencyCompleteness,
+            SourceTargets(sbom, RelationshipKind.DependsOn, keyOf),
+            root.ContentCompleteness,
+            SourceTargets(sbom, RelationshipKind.Contains, keyOf));
+    }
+
+    /// <summary>
+    ///     Decides the recorded completeness statements on the final graph and applies them (decision D63).
+    /// </summary>
+    /// <remarks>
+    ///     Called once, after every step that can add an edge (the detectors, the plugins and the decorations). A statement
+    ///     of the model, whatever it says, is kept and never downgraded (decision D20): a statement is applied only where
+    ///     the model still says unknown, so a decoration that states the completeness of the dependency wins. A statement
+    ///     of <c>incomplete</c> is applied as it is (a list that is not all there is stays so with more entries). A
+    ///     statement of <c>complete</c> is applied only while the graph lists no dependency that the SBOM does not list
+    ///     (the SBOM then says that its list is all there is, and the graph has added nothing to it); the same holds for
+    ///     the contents with the components that the dependency contains. The files that the build attributed to the
+    ///     dependency by their identical bytes are not a list of the contents: they are files of the dependency by hash,
+    ///     and the statement of the SBOM about the assemblies stands beside them.
+    /// </remarks>
+    /// <param name="model">The model with the final graph.</param>
+    public static void ApplyCarried(SbomModel model)
+    {
+        foreach (var component in model.Components.Values.Where(c => c.Carried != null))
+        {
+            var carried = component.Carried!;
+            component.Carried = null;
+            component.DependencyCompleteness = Decided(
+                component.DependencyCompleteness,
+                carried.Dependencies,
+                () => TargetsOf(model.Relationships, component.Key, RelationshipKind.DependsOn, model.Components).IsSubsetOf(carried.ListedDependencies));
+            component.ContentCompleteness = Decided(
+                component.ContentCompleteness,
+                carried.Contents,
+                () => TargetsOf(model.Relationships, component.Key, RelationshipKind.Contains, model.Components).IsSubsetOf(carried.ListedContents));
+        }
+    }
+
+    /// <summary>
+    ///     Decides the completeness of one relation of the dependency: a statement of the model stays, a statement of the
+    ///     SBOM replaces an unknown when it is incomplete or when the final graph lists nothing that the SBOM does not.
+    /// </summary>
+    /// <param name="own">The completeness in the model.</param>
+    /// <param name="stated">The completeness that the SBOM states.</param>
+    /// <param name="graphAgrees">Checks that the final graph adds nothing to the list of the SBOM.</param>
+    /// <returns>The completeness to keep.</returns>
+    private static Completeness Decided(Completeness own, Completeness stated, Func<bool> graphAgrees) =>
+        own == Completeness.Unknown && stated != Completeness.Unknown && (stated == Completeness.Incomplete || graphAgrees())
+            ? stated
+            : own;
+
+    /// <summary>
+    ///     Gets the components that a component of the model relates to.
+    /// </summary>
+    /// <param name="relationships">The relationships of the model.</param>
+    /// <param name="from">The key of the component.</param>
+    /// <param name="kind">The kind of the relationship.</param>
+    /// <param name="components">The components of the model; a file or a dangling target is not one of them.</param>
+    /// <returns>The keys of the targets.</returns>
+    private static HashSet<string> TargetsOf(
+        IEnumerable<Relationship> relationships,
+        string from,
+        RelationshipKind kind,
+        IDictionary<string, Component> components) =>
+        relationships
+            .Where(r => r.From == from && r.Kind == kind && components.ContainsKey(r.To))
+            .Select(r => r.To)
+            .ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Gets the identities of the components that the root of the SBOM relates to, whatever the scope of the edge:
+    ///     what the SBOM states complete covers the build-only entries as well.
+    /// </summary>
+    /// <param name="sbom">The SBOM.</param>
+    /// <param name="kind">The kind of the relationship.</param>
+    /// <param name="keyOf">The identity of each component of the SBOM by its key.</param>
+    /// <returns>The identities of the targets.</returns>
+    private static HashSet<string> SourceTargets(EmbeddedSbom sbom, RelationshipKind kind, Dictionary<string, string> keyOf) =>
+        sbom.Model.Relationships
+            .Where(r => r.From == sbom.RootKey && r.Kind == kind && keyOf.ContainsKey(r.To))
+            .Select(r => keyOf[r.To])
+            .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     ///     Merges one component of the SBOM into the model: it enhances the component of the model that has the same
@@ -346,7 +553,7 @@ internal static class EmbeddedSbomMerger
             FileName = source.FileName,
             SourceRepository = source.SourceRepository,
             Homepage = source.Homepage,
-            Supplier = Clone(source.Supplier),
+            Supplier = CloneSupplier(source.Supplier, context.Settings),
             Manufacturer = Clone(source.Manufacturer),
 
             // The completeness is the claim of the referenced SBOM; a missing claim is unknown (decision D20)
@@ -371,7 +578,8 @@ internal static class EmbeddedSbomMerger
     /// <summary>
     ///     Combines a referenced component into a component that the model already has: the model's data wins, gaps are
     ///     filled, and a different concrete value is reported and recorded (decisions D20 and D32). The concluded
-    ///     license, the completeness and the properties of the model are never touched.
+    ///     license and the properties of the model are never touched, and neither is the completeness (the statements
+    ///     about the dependency itself are recorded and decided on the final graph, see <see cref="ApplyCarried"/>).
     /// </summary>
     /// <param name="context">The merge in progress.</param>
     /// <param name="existing">The component of the model.</param>
@@ -390,10 +598,13 @@ internal static class EmbeddedSbomMerger
         existing.FileName ??= source.FileName;
 
         // A supplier is named differently by every author, so a different one is no conflict (decision D40): only a gap
-        // is filled
-        if (existing.Supplier == null && GenerationEngine.Clean(source.Supplier?.Name) != null)
+        // is filled. A supplier that the build only inferred from the authors of the nuspec gives way to the supplier
+        // that the SBOM of the package states (decision D63); a supplier of the caller, of a decoration or of a
+        // detector is never replaced
+        if (GenerationEngine.Clean(source.Supplier?.Name) != null &&
+            (existing.Supplier == null || StatedSupplierReplaces(context.Settings, existing.Supplier, source.Supplier!)))
         {
-            existing.Supplier = Clone(source.Supplier);
+            existing.Supplier = CloneSupplier(source.Supplier, context.Settings);
         }
 
         existing.Manufacturer ??= Clone(source.Manufacturer);
@@ -587,6 +798,38 @@ internal static class EmbeddedSbomMerger
         : new Party { Kind = party.Kind, Name = party.Name, Email = party.Email, Url = party.Url, Source = ValueSource.Declared };
 
     /// <summary>
+    ///     Copies the supplier of an SBOM into the model with the source that says where it came from (decision D63): the
+    ///     source of the merge, except that a supplier that the SBOM itself marks as inferred stays inferred, because that
+    ///     is what the SBOM states.
+    /// </summary>
+    /// <param name="supplier">The supplier of the SBOM, or null.</param>
+    /// <param name="settings">The settings of the merge.</param>
+    /// <returns>The copy, or null.</returns>
+    private static Party? CloneSupplier(Party? supplier, MergeSettings settings)
+    {
+        var copy = Clone(supplier);
+        if (copy != null)
+        {
+            copy.Source = supplier!.Source == ValueSource.Inferred ? ValueSource.Inferred : settings.SupplierSource;
+        }
+
+        return copy;
+    }
+
+    /// <summary>
+    ///     Checks whether the supplier that an SBOM states replaces the supplier that the model has: only for an embedded
+    ///     SBOM, only when the model's supplier is inferred, and only when the SBOM does not infer its own (decision D63).
+    /// </summary>
+    /// <param name="settings">The settings of the merge.</param>
+    /// <param name="kept">The supplier of the model.</param>
+    /// <param name="offered">The supplier of the SBOM.</param>
+    /// <returns>True to replace the supplier of the model.</returns>
+    private static bool StatedSupplierReplaces(MergeSettings settings, Party kept, Party offered) =>
+        settings.SupplierSource == ValueSource.EmbeddedSbom &&
+        kept.Source == ValueSource.Inferred &&
+        offered.Source != ValueSource.Inferred;
+
+    /// <summary>
     ///     Puts a value on one line, so that it can be written as a property value in both formats.
     /// </summary>
     /// <param name="value">The value.</param>
@@ -641,18 +884,27 @@ internal sealed record MergeTarget(
 /// <param name="RootIsSubject">True when the root of the SBOM is the subject, so that the edges of the subject are followed.</param>
 /// <param name="CopyRootHashes">True to copy the hashes and the distribution of the root into the component of the root.</param>
 /// <param name="InnerScope">The scope of the dependency edges between the components that the SBOM brings.</param>
+/// <param name="CarryCompleteness">
+///     True to carry the completeness statements about the root onto the component of the root (decision D63).
+/// </param>
+/// <param name="SupplierSource">
+///     The source that a supplier taken from the SBOM gets; <see cref="ValueSource.EmbeddedSbom"/> also lets a stated
+///     supplier replace one that the build inferred (decision D63).
+/// </param>
 internal sealed record MergeSettings(
     string DetectorName,
     string KindText,
     bool RootIsSubject,
     bool CopyRootHashes,
-    DependencyScope InnerScope)
+    DependencyScope InnerScope,
+    bool CarryCompleteness = false,
+    ValueSource SupplierSource = ValueSource.Declared)
 {
     /// <summary>
     ///     Gets the settings of an SBOM that a dependency package carries.
     /// </summary>
     public static MergeSettings Embedded { get; } =
-        new(GenerationProperties.EmbeddedSbomDetector, "embedded SBOM", false, true, DependencyScope.Runtime);
+        new(GenerationProperties.EmbeddedSbomDetector, "embedded SBOM", false, true, DependencyScope.Runtime, true, ValueSource.EmbeddedSbom);
 
     /// <summary>
     ///     Describes the source of an SBOM in a message.

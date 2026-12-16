@@ -82,7 +82,7 @@ CreationInfo
 
 ToolInfo        { Name; Version?; Vendor? }
 Party           { Kind: PartyKind {Organization, Person}; Name; Email?; Url?; Source: ValueSource }
-ValueSource     { Declared, Inferred, Decorated, Caller }                                   [D11]
+ValueSource     { Declared, Inferred, Decorated, Caller, EmbeddedSbom }                     [D11, D63]
 
 Element keys    ordinal strings.
                 Generated: the canonical purl for packages (NuGet: id lowercased for the key only [D27]);

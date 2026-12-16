@@ -403,9 +403,9 @@ internal static class SpdxWriter
 
         // Data without an SPDX field goes to sorted name=value comment lines
         AddClassification(comment, component.Classification);
-        if (component.Supplier?.Source == ValueSource.Inferred)
+        if (component.Supplier != null && FormatText.SupplierSourceText(component.Supplier.Source) is { } supplierSource)
         {
-            comment.Add(PropertyNames.SupplierSource + "=inferred");
+            comment.Add(PropertyNames.SupplierSource + "=" + supplierSource);
         }
 
         if (component.SourceRepository != null)

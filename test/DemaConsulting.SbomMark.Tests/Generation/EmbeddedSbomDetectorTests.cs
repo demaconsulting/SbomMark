@@ -150,7 +150,7 @@ public partial class EmbeddedSbomDetectorTests
         var zlib = Find(model, "Native.Zlib");
         Assert.Equal("Zlib", zlib.DeclaredLicense.ToString());
         Assert.False(zlib.ConcludedLicense.IsExpression);
-        Assert.Equal(VendorPurl + " (SPDX 2.3, 2026-01-02T03:04:05Z)", zlib.Properties["sbommark:sourceSbom"]);
+        Assert.Equal(VendorSpdxSource, zlib.Properties["sbommark:sourceSbom"]);
         Assert.DoesNotContain(model.Components.Values, c => c.Name == "Build.Tool");
         Assert.Contains("1 occurrence", result.Diagnostics.Single(d => d.Code == "SBM3031").Message, StringComparison.Ordinal);
     }
@@ -184,7 +184,9 @@ public partial class EmbeddedSbomDetectorTests
         Assert.Equal("Zlib", zlib.DeclaredLicense.ToString());
         Assert.False(zlib.ConcludedLicense.IsExpression);
         Assert.Contains(model.Relationships, r => r.From == Find(model, "Vendor.Lib").Key && r.Kind == RelationshipKind.Contains && r.To == zlib.Key);
-        Assert.Equal(VendorPurl + " (SPDX 2.2, 2026-08-15T08:39:43Z)", zlib.Properties["sbommark:sourceSbom"]);
+        Assert.Equal(
+            VendorPurl + " spdx-2.2 _manifest/spdx_2.2/manifest.spdx.json http://spdx.org/spdxdocs/Vendor.Lib/Vendor.Lib/2.0.0/aB3dEfGhIjKlMnOpQrStUw",
+            zlib.Properties["sbommark:sourceSbom"]);
 
         // Microsoft.Sbom.Targets is not declared by the nuspec of the dependency: a private asset of its build
         Assert.DoesNotContain(model.Components.Values, c => c.Name == "Microsoft.Sbom.Targets");
@@ -233,7 +235,10 @@ public partial class EmbeddedSbomDetectorTests
         Assert.Equal(["Consumer.App", "DemaConsulting.TestResults"], model.Components.Values.Select(c => c.Name).OrderBy(n => n, StringComparer.Ordinal));
         var dependency = Find(model, "DemaConsulting.TestResults");
         Assert.Equal("embedded-sbom,project-assets", dependency.Properties["sbommark:detector"]);
-        Assert.Equal("pkg:nuget/DemaConsulting.TestResults@1.5.0 (SPDX 2.2, 2026-02-19T21:09:43Z)", dependency.Properties["sbommark:sourceSbom"]);
+        Assert.Equal(Completeness.Unknown, dependency.ContentCompleteness);
+        Assert.Equal(
+            "pkg:nuget/DemaConsulting.TestResults@1.5.0 spdx-2.2 _manifest/spdx_2.2/manifest.spdx.json http://spdx.org/spdxdocs/DemaConsulting.TestResults/DemaConsulting.TestResults/0.0.0/72tPZ-KRAkKbCgcat2OCOQ",
+            dependency.Properties["sbommark:sourceSbom"]);
         Assert.Contains("6 occurrence", result.Diagnostics.Single(d => d.Code == "SBM3031").Message, StringComparison.Ordinal);
         Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030" or "SBM3032" or "SBM3033");
     }
@@ -353,6 +358,40 @@ public partial class EmbeddedSbomDetectorTests
     }
 
     /// <summary>
+    ///     Proves that the root of an SBOM is matched to the package by NuGet's version equality, not by the text: a
+    ///     pre-release label with a leading zero or in another case, build metadata and a zero fourth part name the same
+    ///     version, and another pre-release does not.
+    /// </summary>
+    /// <param name="rootVersion">The version of the root.</param>
+    /// <param name="packageVersion">The version of the package, as the restore graph names it.</param>
+    /// <param name="useLocator">True to name the root by a package URL, false by its name and version.</param>
+    /// <param name="accepted">Whether the root is the package.</param>
+    [Theory]
+    [InlineData("1.0.0-beta.01", "1.0.0-beta.1", false, true)]
+    [InlineData("1.0.0-beta.01", "1.0.0-beta.1", true, true)]
+    [InlineData("1.0.0-BETA.1", "1.0.0-beta.1", false, true)]
+    [InlineData("1.0.0-BETA.1", "1.0.0-beta.1", true, true)]
+    [InlineData("1.0.0+build.5", "1.0.0", true, true)]
+    [InlineData("1.0.0.0", "1.0.0", false, true)]
+    [InlineData("1.0.0-beta.2", "1.0.0-beta.1", false, false)]
+    [InlineData("1.0.0-beta.2", "1.0.0-beta.1", true, false)]
+    [InlineData("1.0.0-beta", "1.0.0", true, false)]
+    public void EmbeddedSbomDetector_RootMatches_PrereleaseAndMetadata_ComparedByNuGetEquality(string rootVersion, string packageVersion, bool useLocator, bool accepted)
+    {
+        // Arrange
+        var root = new Component { Key = "root", Name = "Vendor.Lib", Version = rootVersion };
+        if (useLocator)
+        {
+            root.Purl = "pkg:nuget/Vendor.Lib@" + rootVersion.Replace("+", "%2B", StringComparison.Ordinal);
+        }
+
+        var node = new DependencyNode { Id = "Vendor.Lib", Version = packageVersion };
+
+        // Act and assert
+        Assert.Equal(accepted, EmbeddedSbomDetector.RootMatches(root, node));
+    }
+
+    /// <summary>
     ///     Proves that what the reader found in a used SBOM is reported with the package: an invalid license is the
     ///     warning SBM3032 (and the document is still merged), and data that the model has no place for is the
     ///     information SBM3033.
@@ -442,11 +481,14 @@ public partial class EmbeddedSbomDetectorTests
         var third = Generate(fixture, package, assets);
 
         // Assert: one SBOM per package, by the preference order
-        Assert.EndsWith("(CycloneDX 1.6, 2026-01-02T03:04:05Z)", Find(all, "Native.Zlib").Properties["sbommark:sourceSbom"], StringComparison.Ordinal);
+        Assert.EndsWith(VendorCycloneDxId, Find(all, "Native.Zlib").Properties["sbommark:sourceSbom"], StringComparison.Ordinal);
         Assert.DoesNotContain(all.Components.Values, c => c.Name == "Core.Helper");
-        Assert.EndsWith("(SPDX 2.3, 2026-01-02T03:04:05Z)", Find(ModelOf(second), "Native.Zlib").Properties["sbommark:sourceSbom"], StringComparison.Ordinal);
+        Assert.Contains(" spdx-2.3 _manifest/spdx_2.3/manifest.spdx.json ", Find(ModelOf(second), "Native.Zlib").Properties["sbommark:sourceSbom"], StringComparison.Ordinal);
         Assert.Equal(["SBM3029"], second.Diagnostics.Where(d => d.Code == "SBM3029").Select(d => d.Code));
-        Assert.EndsWith("(SPDX 2.2, 2026-08-15T08:39:43Z)", Find(ModelOf(third), "zlib").Properties["sbommark:sourceSbom"], StringComparison.Ordinal);
+        Assert.EndsWith(
+            " spdx-2.2 _manifest/spdx_2.2/manifest.spdx.json http://spdx.org/spdxdocs/Vendor.Lib/Vendor.Lib/2.0.0/aB3dEfGhIjKlMnOpQrStUw",
+            Find(ModelOf(third), "zlib").Properties["sbommark:sourceSbom"],
+            StringComparison.Ordinal);
         Assert.Contains("2 occurrence", third.Diagnostics.Single(d => d.Code == "SBM3029").Message, StringComparison.Ordinal);
     }
 
@@ -670,6 +712,189 @@ public partial class EmbeddedSbomDetectorTests
     }
 
     /// <summary>
+    ///     Proves decision D63 (provenance): the entry names the format, the path in the package and the stable identity
+    ///     of the document, holds no time, does not change when the vendor rebuilds its SBOM with another timestamp, and
+    ///     is read back unchanged from both formats.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Provenance_StableAndReadBackFromBothFormats()
+    {
+        // Arrange: the same vendor SBOM built at two times
+        string Entry(string timestamp, SbomFormat saved, SbomFormat embedded)
+        {
+            using var fixture = new PackageFixture();
+            var (package, assets, vendorFolder) = Consumer(fixture);
+            Place(vendorFolder, VendorSbom(timestamp: timestamp), embedded);
+            var result = Generate(fixture, package, assets);
+            var loaded = TestSupport.Load(TestSupport.Save(result.Document, saved).Bytes);
+            return Find(ModelOf(result), "Native.Zlib").Properties["sbommark:sourceSbom"] +
+                   "|" + loaded.Model.Components.Values.Single(c => c.Name == "Native.Zlib").Properties["sbommark:sourceSbom"];
+        }
+
+        // Act
+        var early = Entry("2026-01-02T03:04:05Z", SbomFormat.CycloneDx, SbomFormat.CycloneDx);
+        var late = Entry("2027-06-07T08:09:10Z", SbomFormat.CycloneDx, SbomFormat.CycloneDx);
+        var spdxEarly = Entry("2026-01-02T03:04:05Z", SbomFormat.Spdx, SbomFormat.Spdx);
+        var spdxLate = Entry("2027-06-07T08:09:10Z", SbomFormat.Spdx, SbomFormat.Spdx);
+
+        // Assert: no time, equal across the rebuilds, and the readers give back what the writers wrote
+        Assert.Equal(VendorCycloneDxSource + "|" + VendorCycloneDxSource, early);
+        Assert.Equal(early, late);
+        Assert.Equal(VendorSpdxSource + "|" + VendorSpdxSource, spdxEarly);
+        Assert.Equal(spdxEarly, spdxLate);
+        Assert.DoesNotContain("2026", early, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a document without a serial number or namespace is identified by the hash of its bytes.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_DocumentIdentity_WithoutSerialNumberOrNamespace_IsTheHashOfTheDocument()
+    {
+        // Arrange
+        var bytes = Encoding.UTF8.GetBytes("{}");
+
+        // Act
+        var identity = EmbeddedSbomDetector.DocumentIdentity(new SbomModel(), bytes);
+
+        // Assert
+        Assert.Equal("sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", identity);
+    }
+
+    /// <summary>
+    ///     Proves decision D63 (supplier): the supplier that the SBOM of a dependency states replaces the supplier that the
+    ///     build inferred from the authors, is attributed to the embedded SBOM in both formats and reads back; a supplier
+    ///     that the SBOM itself inferred (a component that is not the package) stays inferred.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_StatedSupplier_ReplacesInferredAndIsAttributedToTheEmbeddedSbom()
+    {
+        // Arrange: the vendor states Contoso Ltd.; the consumer's nuspec names Vendor Inc as author (the inferred supplier)
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, VendorSbom(supplier: "Contoso Ltd."), SbomFormat.CycloneDx);
+
+        // Act
+        var result = Generate(fixture, package, assets);
+        var model = ModelOf(result);
+        var (cdx, _) = TestSupport.SaveJson(model, SbomFormat.CycloneDx);
+        var (spdx, _) = TestSupport.SaveJson(model, SbomFormat.Spdx);
+        var reloaded = TestSupport.Load(TestSupport.Save(result.Document, SbomFormat.CycloneDx).Bytes).Model;
+        var reloadedSpdx = TestSupport.Load(TestSupport.Save(result.Document, SbomFormat.Spdx).Bytes).Model;
+
+        // Assert: the dependency takes the supplier that the vendor stated; the component that only the SBOM lists keeps
+        // what the SBOM says about it, which is inferred from its authors
+        var lib = Find(model, "Vendor.Lib").Supplier!;
+        Assert.Equal(("Contoso Ltd.", ValueSource.EmbeddedSbom), (lib.Name, lib.Source));
+        Assert.Equal(ValueSource.EmbeddedSbom, Find(reloaded, "Vendor.Lib").Supplier!.Source);
+        Assert.Equal(ValueSource.EmbeddedSbom, Find(reloadedSpdx, "Vendor.Lib").Supplier!.Source);
+        Assert.Equal(
+            ["embedded-sbom"],
+            TestSupport.Properties(TestSupport.AllCdxComponents(cdx).First(c => TestSupport.Text(c, "name") == "Vendor.Lib"), "sbommark:supplierSource"));
+        Assert.Contains("sbommark:supplierSource=embedded-sbom", TestSupport.Text(TestSupport.SpdxPackage(spdx, "Vendor.Lib"), "comment")!.Split('\n'));
+        var zlib = Find(model, "Native.Zlib").Supplier!;
+        Assert.Equal(("Zlib Authors", ValueSource.Inferred), (zlib.Name, zlib.Source));
+
+        // The vendor SBOM that takes the supplier of its own package from the authors states it as the supplier of the
+        // package (declared), so the consumer's inferred guess gives way to it too
+        using var authors = new PackageFixture();
+        var (package2, assets2, vendorFolder2) = Consumer(authors);
+        Place(vendorFolder2, VendorSbom(), SbomFormat.CycloneDx);
+        var fromAuthors = Find(ModelOf(Generate(authors, package2, assets2)), "Vendor.Lib").Supplier!;
+        Assert.Equal(("Vendor Inc", ValueSource.EmbeddedSbom), (fromAuthors.Name, fromAuthors.Source));
+
+        // Without an SBOM the supplier stays inferred from the authors
+        using var plain = new PackageFixture();
+        var (package3, assets3, _) = Consumer(plain);
+        var guessed = Find(ModelOf(Generate(plain, package3, assets3)), "Vendor.Lib").Supplier!;
+        Assert.Equal(("Vendor Inc", ValueSource.Inferred), (guessed.Name, guessed.Source));
+    }
+
+    /// <summary>
+    ///     Proves decision D63 (completeness): the statements that the SBOM of a dependency makes about the package itself
+    ///     are carried onto the component, so that a consumer is no longer told that the completeness of its contents is
+    ///     unknown; a component that only the SBOM lists keeps its own claim, and a root that does not name the package
+    ///     exactly (the placeholder version of Microsoft.Sbom.Targets) carries nothing.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Completeness_StatedByTheSbom_CarriedOntoTheDependency()
+    {
+        // Arrange: the vendor SBOM states complete dependencies and contents for Vendor.Lib
+        using var fixture = new PackageFixture();
+        var (package, assets, vendorFolder) = Consumer(fixture);
+        Place(vendorFolder, VendorSbom(), SbomFormat.CycloneDx);
+        using var plain = new PackageFixture();
+        var (plainPackage, plainAssets, _) = Consumer(plain);
+
+        // Act
+        var model = ModelOf(Generate(fixture, package, assets));
+        var withoutSbom = ModelOf(Generate(plain, plainPackage, plainAssets));
+        var (cdx, _) = TestSupport.SaveJson(model, SbomFormat.CycloneDx);
+
+        // Assert: without the SBOM the contents of the dependency are unknown, with it they are complete
+        Assert.Equal(Completeness.Unknown, Find(withoutSbom, "Vendor.Lib").ContentCompleteness);
+        var vendorLib = Find(model, "Vendor.Lib");
+        Assert.Equal(Completeness.Complete, vendorLib.ContentCompleteness);
+        Assert.Equal(Completeness.Complete, vendorLib.DependencyCompleteness);
+        Assert.Equal(Completeness.Unknown, Find(model, "Vendor.Core").ContentCompleteness);
+
+        // The composition of the written document says so (the dependencies and the assemblies aggregates)
+        var assemblies = TestSupport.Array(cdx, "compositions")
+            .Where(c => TestSupport.Text(c, "aggregate") == "complete" && c.TryGetProperty("assemblies", out _))
+            .SelectMany(c => c.GetProperty("assemblies").EnumerateArray().Select(a => a.GetString()))
+            .ToList();
+        Assert.Contains(vendorLib.Key, assemblies);
+    }
+
+    /// <summary>
+    ///     Proves decision D63 (final graph): a decoration that adds a contained component to a merged library, or a
+    ///     dependency to it, is applied after the merge and takes back the <c>complete</c> that the library's SBOM stated
+    ///     for the list that the decoration has grown; a list that the decoration leaves alone keeps the statement, and
+    ///     a decoration that states the completeness itself wins.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Completeness_DecorationAddsToTheGraph_CarriedStatementIsRevalidated()
+    {
+        // Arrange: the library states complete dependencies and contents; the decoration adds a part that it contains
+        const string header = "schema: sbommark-decoration/1\n";
+        var addsContent = SbomDecoration.Parse(
+            header + "components:\n  - id: extra\n    name: Extra Part\n    version: \"1.0\"\n" +
+            "relationships:\n  - { from: \"purl:pkg:nuget/Vendor.Lib@2.0.0\", type: contains, to: extra }\n",
+            "extra.yaml",
+            null);
+        var addsDependency = SbomDecoration.Parse(
+            header + "components:\n  - id: extra\n    name: Extra Part\n    version: \"1.0\"\n" +
+            "relationships:\n  - { from: \"purl:pkg:nuget/Vendor.Lib@2.0.0\", type: depends-on, to: extra }\n",
+            "extra-dependency.yaml",
+            null);
+        var states = SbomDecoration.Parse(
+            header + "components:\n  - id: extra\n    name: Extra Part\n    version: \"1.0\"\n" +
+            "relationships:\n  - { from: \"purl:pkg:nuget/Vendor.Lib@2.0.0\", type: depends-on, to: extra }\n" +
+            "overrides:\n  - { match: { purl: \"pkg:nuget/Vendor.Lib@2.0.0\" }, dependencies-complete: true }\n",
+            "states.yaml",
+            null);
+        Completeness Run(SbomDecoration? decoration, bool contents, params string[] detectors)
+        {
+            using var fixture = new PackageFixture();
+            var (package, assets, vendorFolder) = Consumer(fixture);
+            Place(vendorFolder, VendorSbom(), SbomFormat.CycloneDx);
+            var lib = Find(ModelOf(Generate(fixture, package, assets, decoration, detectors)), "Vendor.Lib");
+            return contents ? lib.ContentCompleteness : lib.DependencyCompleteness;
+        }
+
+        // Act and assert: the contents. Without a decoration the library's statement is carried; with a part that the
+        // library does not list it is not, whatever the order of the steps
+        Assert.Equal(Completeness.Complete, Run(null, true));
+        Assert.Equal(Completeness.Unknown, Run(addsContent, true));
+
+        // The dependencies, from the package list (the nuspec detector), where the graph is not known: the statement of
+        // the library is carried; a dependency that the decoration adds drops it; a decoration that states it keeps it
+        Assert.Equal(Completeness.Complete, Run(null, false, "nuspec", "embedded-sbom"));
+        Assert.Equal(Completeness.Unknown, Run(addsDependency, false, "nuspec", "embedded-sbom"));
+        Assert.Equal(Completeness.Complete, Run(states, false, "nuspec", "embedded-sbom"));
+    }
+
+    /// <summary>
     ///     Proves that the merge is deterministic: two runs on fixtures of the same content give the same bytes in
     ///     both formats, and the license of the merged component is the same in both.
     /// </summary>
@@ -746,9 +971,7 @@ public partial class EmbeddedSbomDetectorTests
         var result = Generate(fixture, package, assets);
 
         // Assert: the standard document was used and the other file was never read
-        Assert.Equal(
-            VendorPurl + " (SPDX 2.3, 2026-01-02T03:04:05Z)",
-            Find(ModelOf(result), "Native.Zlib").Properties["sbommark:sourceSbom"]);
+        Assert.Equal(VendorSpdxSource, Find(ModelOf(result), "Native.Zlib").Properties["sbommark:sourceSbom"]);
         Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM3029" or "SBM3030");
     }
 

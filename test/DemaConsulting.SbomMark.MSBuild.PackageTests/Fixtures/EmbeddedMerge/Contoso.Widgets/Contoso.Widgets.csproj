@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The library whose embedded SBOM is merged: two direct runtime dependencies (Contoso.Formatting and
+       Newtonsoft.Json) and one transitive one (Contoso.Primitives). The supplier is stated by the caller. -->
+  <PropertyGroup>
+    <SbomMarkSupplier>Contoso Ltd.</SbomMarkSupplier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <ProjectReference Include="..\Contoso.Formatting\Contoso.Formatting.csproj" />
+  </ItemGroup>
+
+</Project>

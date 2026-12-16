@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The transitive dependency of Contoso.Widgets: a leaf library with no dependencies of its own. -->
+
+</Project>

@@ -105,6 +105,10 @@ subsystem interprets the JSON text.
   (known-empty) is distinct from an unknown set.
 - `Properties`: `SortedDictionary<string, string>` — additional properties (`sbommark:*` and properties read through
   from a source), by name in ordinal order.
+- `Carried`: `CarriedCompleteness?` — internal and transient (decision D63): the completeness statements that an
+  embedded SBOM made about this component, which was its root, with the identities that the root listed; recorded by the
+  merge and decided and cleared by `EmbeddedSbomMerger.ApplyCarried` on the final graph, so that it is null in every
+  model that a writer sees.
 
 **FileEntry**:
 
@@ -130,7 +134,8 @@ equal. *Derived-from* states that the source was adapted or compiled from the ta
 
 **Party**: `Kind` (`PartyKind`: `Organization`, `Person`; default `Organization`), `Name` (`string`; never empty in a
 canonical model), `Email` and `Url` (`string?`; BSI TR-03183-2 needs one of them for the SBOM creator and the component
-creator) and `Source` (`ValueSource`: `Declared`, `Inferred`, `Decorated`, `Caller`; default `Declared`) [D11].
+creator) and `Source` (`ValueSource`: `Declared`, `Inferred`, `Decorated`, `Caller`, `EmbeddedSbom`; default `Declared`)
+[D11, D63].
 
 **CreationInfo**: `Organizations` and `Persons` (`List<Party>`; the first organization is the BSI SBOM creator),
 `Tools` (`List<ToolInfo>`), `Lifecycle` (`LifecyclePhase?`), `Context` (`string?`, the CISA generation context) and

@@ -137,3 +137,35 @@ sections:
                 tests:
                   - EmbeddedSbomDetector_Merge_SameInputsSameBytes
                   - EmbeddedSbomDetector_Provenance_WrittenInBothFormats
+
+              - id: SbomMarkCore-EmbeddedSbomDetector-Provenance
+                title: >-
+                  The EmbeddedSbomDetector class shall identify the document that it merged by its CycloneDX
+                  serialNumber or SPDX documentNamespace, or, when it has neither, by sha256: and the hash of its bytes,
+                  and shall give the provenance entry the format (cyclonedx-1.6, spdx-2.3), the path in the package and
+                  that identity, so that the entry is the same when the vendor rebuilds the document with another
+                  timestamp and is read back unchanged from both formats.
+                justification: |
+                  The provenance of a merged component must not churn on every upstream rebuild (decision D63); the
+                  identity of a document that SbomMark wrote derives from its package identity (decision D8), and a
+                  hash identifies the documents of other tools that have no identity.
+                tests:
+                  - EmbeddedSbomDetector_Provenance_StableAndReadBackFromBothFormats
+                  - EmbeddedSbomDetector_DocumentIdentity_WithoutSerialNumberOrNamespace_IsTheHashOfTheDocument
+                  - EmbeddedSbomDetector_SeveralSboms_OnePerPackageByPreference
+
+              - id: SbomMarkCore-EmbeddedSbomDetector-Statements
+                title: >-
+                  The EmbeddedSbomDetector class shall carry the completeness statements and the supplier that an
+                  embedded SBOM makes about its own package onto the component of the dependency, only for an SBOM whose
+                  root names the package exactly, and shall not carry them for the SPDX 2.2 of Microsoft.Sbom.Targets
+                  with a placeholder root version.
+                justification: |
+                  A consumer of a library that states what it is complete about must not report it as unknown (decision
+                  D63); a root that only the name identifies makes no statement about this version.
+                tests:
+                  - EmbeddedSbomDetector_Completeness_StatedByTheSbom_CarriedOntoTheDependency
+                  - EmbeddedSbomDetector_Completeness_DecorationAddsToTheGraph_CarriedStatementIsRevalidated
+                  - EmbeddedSbomDetector_RootMatches_PrereleaseAndMetadata_ComparedByNuGetEquality
+                  - EmbeddedSbomDetector_StatedSupplier_ReplacesInferredAndIsAttributedToTheEmbeddedSbom
+                  - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut

@@ -36,7 +36,7 @@ internal static class InputSbomScenarios
     public const string VendorFileName = "vendor-sdk.manifest.spdx.json";
 
     /// <summary>The provenance entry that the components of the vendor SBOM record.</summary>
-    public const string VendorSource = VendorFileName + " (SPDX 2.3, 2026-01-02T03:04:05Z)";
+    public const string VendorSource = VendorFileName + " spdx-2.3 " + VendorFileName + " https://example.org/spdxdocs/vendor/1";
 
     /// <summary>
     ///     Builds an SPDX 2.3 package object.

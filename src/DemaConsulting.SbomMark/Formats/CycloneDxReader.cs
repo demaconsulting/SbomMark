@@ -891,7 +891,7 @@ internal static class CycloneDxReader
                         component.Kind = value == "archive" ? ComponentKind.Archive : ComponentKind.Other;
                         break;
                     case PropertyNames.SupplierSource when component.Supplier != null:
-                        component.Supplier.Source = value == "inferred" ? ValueSource.Inferred : ValueSource.Declared;
+                        component.Supplier.Source = FormatText.ParseSupplierSource(value);
                         break;
                     case PropertyNames.SupplierKind when component.Supplier != null:
                         component.Supplier.Kind = value == "person" ? PartyKind.Person : PartyKind.Organization;

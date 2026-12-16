@@ -944,7 +944,7 @@ internal static class SpdxReader
                     component.Classification.Structured = value == PropertyNames.Structured;
                     break;
                 case PropertyNames.SupplierSource when component.Supplier != null:
-                    component.Supplier.Source = value == "inferred" ? ValueSource.Inferred : ValueSource.Declared;
+                    component.Supplier.Source = FormatText.ParseSupplierSource(value);
                     break;
                 case PropertyNames.SourceRepository:
                     component.SourceRepository = value;
