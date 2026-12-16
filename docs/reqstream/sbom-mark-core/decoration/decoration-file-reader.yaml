@@ -117,3 +117,17 @@ sections:
                   (decision D48).
                 tests:
                   - DecorationFileReader_Read_OverrideFiles_AcceptedAndValidated
+
+              - id: SbomMarkCore-DecorationFileReader-OverrideSourceDescription
+                title: >-
+                  The DecorationFileReader class shall accept the keys source and description in an override, count
+                  each as a value that the override sets, and report a source that is not an absolute http, https or
+                  git address and a description that is empty or blank as SBM4009 with the file, line and column.
+                justification: |
+                  The schema of the decoration file gains the keys, and the reader and the schema must agree; an
+                  address that no consumer can follow must fail where it is written (decision D65, see the Design
+                  Decisions document).
+                tests:
+                  - DecorationFileReader_Read_OverrideSourceAndDescription_AcceptedAndKept
+                  - DecorationFileReader_Read_OverrideSource_NotAbsoluteHttpHttpsOrGit_RejectedSbm4009WithPosition
+                  - DecorationFileReader_Read_OverrideDescription_EmptyOrBlank_RejectedSbm4009

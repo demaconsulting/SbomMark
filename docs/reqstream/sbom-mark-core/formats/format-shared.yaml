@@ -40,6 +40,17 @@ sections:
                   - FormatShared_FormatText_WholeSeconds_DropsFractionAndTakesUnspecifiedAsUtc
                   - FormatShared_FormatText_ReportUnmapped_ByCategoryAndFamily_ReportsOnlyUnrestored
 
+              - id: SbomMarkCore-FormatShared-SupplierSource
+                title: >-
+                  The FormatShared unit shall convert the source of a supplier to the text of the property
+                  sbommark:supplierSource (inferred, embedded-sbom or decoration) and back, write nothing for the other
+                  sources, and read an unknown text as declared.
+                justification: |
+                  The writers and the readers must agree on the vocabulary of the supplier source, so that a supplier
+                  that a decoration set is not lost on a round trip (decisions D11, D63 and D65).
+                tests:
+                  - FormatShared_FormatText_SupplierSource_WrittenSourcesRoundTrip
+
               - id: SbomMarkCore-FormatShared-KeyAllocation
                 title: >-
                   The FormatShared unit shall allocate the element keys of a read as the source references verbatim,

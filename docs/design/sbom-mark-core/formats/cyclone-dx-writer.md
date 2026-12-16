@@ -88,7 +88,8 @@ Each item names the model data and the CycloneDX 1.6 field that receives it:
 - `Kind`: `type`; `Archive` and `Other` become `library` plus `sbommark:kind=archive` or `sbommark:kind=other`.
 - `Group`, `Name`, `Version`, `Description`, `Copyright`, `Purl`, `Cpe`: the same-named fields.
 - `Supplier`: `supplier {name, url[], contact[{email}]}`; `sbommark:supplierSource=inferred` when the source is
-  `Inferred` [D11] and `sbommark:supplierSource=embedded-sbom` when it is `EmbeddedSbom` [D63];
+  `Inferred` [D11], `sbommark:supplierSource=embedded-sbom` when it is `EmbeddedSbom` [D63] and
+  `sbommark:supplierSource=decoration` when it is `Decorated` [D65];
   `sbommark:supplierKind=person` for a person.
 - `Manufacturer`: `manufacturer {name, url[], contact[{email}]}`.
 - `Originators`: `authors[{name, email}]`.

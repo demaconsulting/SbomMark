@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D64. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D65. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -22,7 +22,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D64, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D65, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -207,6 +207,9 @@ The summary lists every decision, D1 to D64, in order, each with the status that
 - **D64** (**Accepted (owner)**, 2026-12-15; for 0.1.1): The dependency report table has the columns Name, Version,
   License and Supplier; the Purl column is opt-in (`--purl`, `--report-purl`, `SbomMarkReportPurl`,
   `SbomReportOptions.IncludePurl`).
+- **D65** (**Accepted**, 2026-12-15; for 0.1.2): Decoration overrides can set `source` (an absolute http, https or git
+  address) and `description`, which replace the detected values (extends D3; no new diagnostic, SBM4009); a supplier
+  that a decoration sets is tagged `sbommark:supplierSource=decoration` (extends D11 and D63; fixes the 0.1.1 gap).
 
 ## Decisions
 
@@ -2679,7 +2682,8 @@ The summary lists every decision, D1 to D64, in order, each with the status that
      supplier is filled, a different one is no conflict); a supplier of the model that was only **inferred** is replaced
      by the supplier that the SBOM states, because a stated supplier is stronger than the authors of the nuspec; a
      supplier that the SBOM itself marks as inferred stays `inferred` and replaces nothing (the SBOM is the source but
-     its own statement is a guess). An input SBOM keeps the source declared and replaces nothing.
+     its own statement is a guess). An input SBOM keeps the source declared and replaces nothing. D65 adds the value
+     `decoration` for a supplier that a decoration file set; it is never replaced either.
   3. **Provenance.** `sbommark:sourceSbom` keeps its name and its multi-value form (entries sorted and separated by
      `; `), and **changes its value**: each entry is four fields on single spaces, `{source} {format} {path} {id}`: the
      package URL of the dependency (the file name of an input SBOM), the format token (`cyclonedx-1.6`, `spdx-2.3`,
@@ -2735,6 +2739,39 @@ The summary lists every decision, D1 to D64, in order, each with the status that
 - **Consequences**: `SbomReportOptions.IncludePurl` is added to `PublicAPI.Unshipped.txt` (an addition, no change of
   a shipped member). A document that includes the report with the old five columns changes when it is generated
   again; it passes `--purl` or sets `SbomMarkReportPurl` to keep them.
+
+### D65. Decoration overrides can set the source repository and the description
+
+- **Status**: **Accepted**, 2026-12-15, for the 0.1.2 patch release. It extends the override keys of D3 (additive; the
+  schema stays `sbommark-decoration/1`).
+- **Context**: A source-only package such as Polyfill has the nuspec author `Polyfill` and no repository metadata, so
+  the BSI profile reports SBM7212. An adopter has to credit the real author and say how the package is used, but the
+  override keys (match, supplier, manufacturer, license, concluded-license, dependencies-complete, linkage, scope and
+  files) cannot set the source repository or the description, while the components of a decoration can.
+- **Decision**: (1) An override `source` (an absolute http, https or git address; SBM4009 otherwise) sets the source
+  repository of the component, and an override `description` (not empty after trimming; SBM4009 otherwise) sets its
+  description. (2) The override replaces the detected value, as `supplier` does; an override without the key leaves the
+  value, so that applying the decoration twice gives the same document. (3) The output does not change: CycloneDX
+  writes the `vcs` and `source-distribution` references (D22) and the `description`; SPDX writes the package
+  `description` and the comment line `sbommark:sourceRepository=` (SPDX 2.3 has no VCS reference type, and
+  `downloadLocation` stays the distribution address). (4) There is no provenance property for `source` and
+  `description`, because only the supplier (`sbommark:supplierSource`) and the concluded license have one, so none is
+  added. (5) There is no new diagnostic:
+  SBM4009 is the code of every invalid decoration value. (6) **Supplier provenance (a fix of a 0.1.1 gap).** The model
+  already marked a supplier that a decoration sets (an override or a component) as `ValueSource.Decorated`, but the
+  writers dropped it, because the vocabulary of `sbommark:supplierSource` knew only `inferred` (D11) and
+  `embedded-sbom` (D63). It gains **`decoration`**, written and read in both formats like the two others (a CycloneDX
+  property, a `sbommark:supplierSource=decoration` line of the SPDX package comment). It follows D63: a decorated
+  supplier is never replaced by the supplier of an embedded SBOM (only an inferred one is), and a document that is
+  loaded again keeps it. Only the supplier has the property; the manufacturer and the other values of an override have
+  no source mark, and an older reader treats the unknown value as declared.
+- **Alternatives considered**: a new SBM40xx code (rejected: SBM4009 covers invalid values, with file, line and
+  column); writing the source to SPDX `downloadLocation` or `sourceInfo` (rejected: other meaning, and it would change
+  D22); tightening the `source` of a decoration component to the same schemes (rejected here: it could reject files
+  that load today; possible later); a provenance property (rejected: a new format contract without a consumer).
+- **Consequences**: An adopter clears SBM7212 for a source-only package from the decoration file. A file that uses the
+  keys on an override is rejected with SBM4003 by SbomMark 0.1.1 and older. A `git@host:path` address is not absolute
+  and is rejected; the form `git://host/path` or the https address of the repository is used. No public API changes.
 
 ## Review Disposition
 

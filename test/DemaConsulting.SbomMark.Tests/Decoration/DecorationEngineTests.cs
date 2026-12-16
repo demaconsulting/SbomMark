@@ -249,6 +249,44 @@ public class DecorationEngineTests
     }
 
     /// <summary>
+    ///     Proves that an override <c>source</c> and <c>description</c> replace the detected values, that an override
+    ///     without a key keeps the value, and that applying the decoration twice gives the same model.
+    /// </summary>
+    [Fact]
+    public void DecorationEngine_Apply_OverrideSourceAndDescription_ReplaceDetectedValues()
+    {
+        // Arrange: two packages whose values were detected (for example from the package metadata)
+        var model = Package();
+        var first = CorpusModels.AddPackage(model, "Contoso.First", "1.0.0", "Detected Author");
+        first.SourceRepository = "https://example.com/detected/first";
+        first.Description = "Detected description of the first package.";
+        var second = CorpusModels.AddPackage(model, "Contoso.Second", "1.0.0", "Detected Author");
+        second.SourceRepository = "https://example.com/detected/second";
+        second.Description = "Detected description of the second package.";
+        const string Text = """
+            overrides:
+              - match: { name: "Contoso.First" }
+                source: https://github.com/contoso/first
+                description: A description from the decoration.
+              - match: { name: "Contoso.Second" }
+                source: https://github.com/contoso/second
+            """;
+
+        // Act
+        var warnings = Apply(model, Text);
+        var firstApplied = (first.SourceRepository, first.Description);
+        var secondApplied = (second.SourceRepository, second.Description);
+        Apply(model, Text);
+
+        // Assert: replaced, kept where the key is absent, and idempotent
+        Assert.Empty(warnings);
+        Assert.Equal(("https://github.com/contoso/first", "A description from the decoration."), firstApplied);
+        Assert.Equal(("https://github.com/contoso/second", "Detected description of the second package."), secondApplied);
+        Assert.Equal(firstApplied, (first.SourceRepository, first.Description));
+        Assert.Equal(secondApplied, (second.SourceRepository, second.Description));
+    }
+
+    /// <summary>
     ///     Proves that a decoration that sets the concluded license replaces a reviewed conclusion and removes its reason
     ///     (decision D54), so that a stale reason does not remain.
     /// </summary>

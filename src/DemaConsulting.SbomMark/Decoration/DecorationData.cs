@@ -242,6 +242,17 @@ internal sealed class DecorationOverride
     public string? Linkage { get; set; }
 
     /// <summary>
+    ///     Gets or sets the absolute http, https or git address of the source repository, which replaces the detected
+    ///     one, or null to leave it as is.
+    /// </summary>
+    public string? Source { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the description, which replaces the detected one, or null to leave it as is.
+    /// </summary>
+    public string? Description { get; set; }
+
+    /// <summary>
     ///     Gets the payload path globs of the files that the first matched component contains (the files move to it from
     ///     whatever contained them).
     /// </summary>

@@ -131,3 +131,15 @@ sections:
                 tests:
                   - DecorationEngine_Apply_ConcludedLicenseOverride_ReplacesReviewedConclusionAndRemovesReason
                   - DecorationEngine_Apply_OtherOverride_KeepsReviewedConclusion
+
+              - id: SbomMarkCore-DecorationEngine-OverrideSourceDescription
+                title: >-
+                  The DecorationEngine class shall let the source and the description of an override replace the source
+                  repository and the description of every component that the override matches, whether the value was
+                  detected or came from an earlier decoration, and keep the value when the override does not state it.
+                justification: |
+                  A source-only package has no repository metadata, and the person who knows the real author and the
+                  use of the package must be able to state them, as for the supplier (decision D65, see the Design
+                  Decisions document).
+                tests:
+                  - DecorationEngine_Apply_OverrideSourceAndDescription_ReplaceDetectedValues

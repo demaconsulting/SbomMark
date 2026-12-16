@@ -16,6 +16,8 @@ N/A - standard test environment. The tests use no file system.
 
 - All unit tests pass with zero failures.
 - Every license provenance round trips through its text, and an unknown text parses to nothing.
+- The supplier sources inferred, embedded SBOM and decoration round trip through the text of
+  `sbommark:supplierSource`; the other sources are not written and an unknown text is declared (decision D65).
 - An empty loaded license is NOASSERTION without a finding, a valid expression is parsed, and an invalid expression is
   NOASSERTION with SBM1104.
 - A loaded time is a UTC timestamp in whole seconds.
@@ -32,6 +34,11 @@ N/A - standard test environment. The tests use no file system.
 **FormatShared_FormatText_Provenance_RoundTripsEveryValue**: Every provenance gives a text that parses back to the same
 provenance, `UrlTable` gives `url-table`, and an unknown or missing text parses to nothing. This scenario is tested by
 `FormatShared_FormatText_Provenance_RoundTripsEveryValue`.
+
+**FormatShared_FormatText_SupplierSource_WrittenSourcesRoundTrip**: `Inferred`, `EmbeddedSbom` and `Decorated` give
+`inferred`, `embedded-sbom` and `decoration` and parse back to the same source, `Declared` and `Caller` give no text,
+and an unknown or missing text parses as `Declared`. This scenario is tested by
+`FormatShared_FormatText_SupplierSource_WrittenSourcesRoundTrip`.
 
 **FormatShared_FormatText_ReadLicense_EmptyValidAndInvalid_ParsesOrReports**: A blank license is NOASSERTION, `MIT` is
 parsed, and an invalid expression is NOASSERTION with exactly one SBM1104. This scenario is tested by

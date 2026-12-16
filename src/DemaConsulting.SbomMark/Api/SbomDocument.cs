@@ -398,6 +398,10 @@ public sealed class SbomDocument
     ///         example a package whose license a generator concluded; set <c>concluded-license</c> to change it.
     ///     </para>
     ///     <para>
+    ///         An override <c>source</c> and an override <c>description</c> replace the source repository and the
+    ///         description of the component, whether they were detected or came from an earlier decoration.
+    ///     </para>
+    ///     <para>
     ///         Applying a decoration to a loaded document is a revision: the document is identified
     ///         as modified when the decoration changed something, and as unchanged when it did not. The read-only
     ///         view is rebuilt, so <see cref="Components"/> and <see cref="Subject"/> reflect the result; objects of

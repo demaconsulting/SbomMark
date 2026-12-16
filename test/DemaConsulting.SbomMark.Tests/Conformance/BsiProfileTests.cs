@@ -416,6 +416,37 @@ public class BsiProfileTests
     }
 
     /// <summary>
+    ///     Proves that an override <c>source</c> of a decoration sets the source repository, so that a component with a
+    ///     source hosting home page and no repository is no longer reported as SBM7212.
+    /// </summary>
+    [Fact]
+    public void BsiProfile_SourceUri_SetByDecorationOverride_NoSbm7212()
+    {
+        // Arrange: a component with a GitHub home page and no repository
+        var model = ConformanceFixtures.ConformantModel();
+        ConformanceFixtures.AddDependency(model, "Github.Page", c =>
+        {
+            c.Homepage = "https://www.github.com/example/github.page";
+            c.SourceRepository = null;
+        }, true, true);
+        var document = Document(model);
+        var options = new SbomCheckOptions { Profiles = [ConformanceFixtures.Bsi] };
+
+        // Act / Assert: the finding exists before the decoration, which proves that the test can fail
+        Assert.Equal("SBM7212", Assert.Single(document.Check(options)).Code);
+
+        // Act: apply an override that sets the source address
+        var warnings = document.Apply(SbomDecoration.Parse(
+            "schema: sbommark-decoration/1\noverrides:\n  - match: { name: Github.Page }\n    source: https://github.com/example/github.page\n",
+            "test.yaml",
+            null));
+
+        // Assert: no warning, and the finding is gone
+        Assert.Empty(warnings);
+        Assert.Empty(document.Check(options));
+    }
+
+    /// <summary>
     ///     Creates a component that is complete except for the file-level fields: no file name, no hash, no executable,
     ///     archive or structured property, as an embedded resource has none.
     /// </summary>

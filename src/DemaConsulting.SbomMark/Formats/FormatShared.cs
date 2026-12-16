@@ -79,7 +79,8 @@ internal static class PropertyNames
 
     /// <summary>
     ///     SbomMark: <c>inferred</c> when the supplier was inferred (decision D11), <c>embedded-sbom</c> when it came from
-    ///     the SBOM that a dependency carries (decision D63).
+    ///     the SBOM that a dependency carries (decision D63), <c>decoration</c> when a decoration file set it (decision
+    ///     D65).
     /// </summary>
     public const string SupplierSource = "sbommark:supplierSource";
 
@@ -161,11 +162,15 @@ internal static class FormatText
     ///     Gets the value of the property <c>sbommark:supplierSource</c> for the source of a supplier.
     /// </summary>
     /// <param name="source">The source.</param>
-    /// <returns><c>inferred</c> or <c>embedded-sbom</c>; null for the other sources, which are not written (decision D11).</returns>
+    /// <returns>
+    ///     <c>inferred</c>, <c>embedded-sbom</c> or <c>decoration</c>; null for the other sources, which are not written
+    ///     (decisions D11, D63 and D65).
+    /// </returns>
     public static string? SupplierSourceText(Model.ValueSource source) => source switch
     {
         Model.ValueSource.Inferred => "inferred",
         Model.ValueSource.EmbeddedSbom => "embedded-sbom",
+        Model.ValueSource.Decorated => "decoration",
         _ => null,
     };
 
@@ -178,6 +183,7 @@ internal static class FormatText
     {
         "inferred" => Model.ValueSource.Inferred,
         "embedded-sbom" => Model.ValueSource.EmbeddedSbom,
+        "decoration" => Model.ValueSource.Decorated,
         _ => Model.ValueSource.Declared,
     };
 

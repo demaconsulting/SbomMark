@@ -126,8 +126,8 @@ SBM1004 (see *FormatDetector Design*).
   or `sbommark:kind=other`.
 - **Group, Name, Version, Description, Copyright, Purl and Cpe** map to the same-named fields.
 - **Supplier** maps to `supplier {name, url[], contact[]}`; `Source=Inferred` adds the property
-  `sbommark:supplierSource=inferred` [D11] (`embedded-sbom` for a supplier taken from an embedded SBOM [D63]), and a
-  person supplier adds `sbommark:supplierKind=person`.
+  `sbommark:supplierSource=inferred` [D11] (`embedded-sbom` for a supplier taken from an embedded SBOM [D63],
+  `decoration` for a supplier that a decoration set [D65]), and a person supplier adds `sbommark:supplierKind=person`.
 - **Manufacturer** maps to `manufacturer {name, url[], contact[]}` (BSI).
 - **Originators** map to `authors[]`.
 - **Hashes** map to `hashes[]`.

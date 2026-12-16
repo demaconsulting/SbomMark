@@ -32,6 +32,7 @@ sections:
                   - BsiProfile_Container_UnknownContentCompleteness_ReportsSbm7206
                   - BsiProfile_SourceUri_OnlyWhenHomePageIsSourceHost_Reported
                   - BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack
+                  - BsiProfile_SourceUri_SetByDecorationOverride_NoSbm7212
                   - BsiProfile_CompiledProject_WithoutPackageUrl_IsNotReportedBySbm7215
                   - BsiProfile_LoadedDocument_ClaimingCompiledProvenance_IsStillReportedBySbm7215
                   - BsiProfile_LoadedDocument_EarlierPropertySpellingAndExtendedReference_Preserved

@@ -98,6 +98,10 @@ component has a `source-distribution` reference with its repository address. Aft
 loaded document still has the source repository, so a source hosting home page raises no SBM7212. This scenario is
 tested by `BsiProfile_SourceUri_WrittenAsSourceDistribution_AndReadBack`.
 
+**BsiProfile_SourceUri_SetByDecorationOverride_NoSbm7212**: A component with a GitHub home page and no repository
+gives SBM7212; after a decoration override sets its `source`, the same check gives no finding and the application gives
+no warning. This scenario is tested by `BsiProfile_SourceUri_SetByDecorationOverride_NoSbm7212` (decision D65).
+
 **BsiProfile_SubjectWithoutHash_EmbeddedDocumentExempt**: A loaded document whose subject has no SHA-512 gets SBM7208,
 and the same document marked as the SBOM that a package embeds gets nothing, as does the generated subject under the
 CISA profile (SBM7101). This scenario is tested by the test of the same name (decision D48).
