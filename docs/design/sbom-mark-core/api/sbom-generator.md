@@ -153,7 +153,10 @@ read), then calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for
 reviewed conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046, SBM3047 and SBM3049 join the
 diagnostics in code order; decisions D54 and D55), applies the
 decoration with `DecorationEngine.ApplyAll` for `Decoration` and `Decorations` (step 11 of the pipeline, before the
-model is canonicalized), wraps the model in an `SbomDocument` with no load diagnostics, and evaluates
+model is canonicalized), decides the completeness statements that embedded SBOMs made about their packages on the final
+graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63: after the plugins and the decorations, so that a
+decoration that adds an edge or states the completeness is respected), wraps the model in an `SbomDocument` with no load
+diagnostics, and evaluates
 `ConformanceProfiles` on the document with `RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`,
 decision D54: by default the components that do not ship are skipped and one SBM7307 information reports them); the
 decoration warnings and the conformance warnings are added to the diagnostics.
@@ -175,6 +178,8 @@ decoration warnings and the conformance warnings are added to the diagnostics.
 - **GenerationEngine** — the pipeline of a package (see *GenerationEngine Design*).
 - **FolderEngine** — the pipeline of a folder, with or without installer evidence (see *FolderEngine Design*).
 - **DecorationEngine** — applies the decoration of the options (see *DecorationEngine Design*).
+- **EmbeddedSbomMerger** — `ApplyCarried` decides the completeness that embedded SBOMs stated (see *EmbeddedSbomMerger
+  Design*).
 - **RuleEngine** — evaluates the conformance profiles (see *RuleEngine Design*).
 - **SbomDocument** — the wrapper of the generated model (see *SbomDocument Design*).
 - **SbomDiagnostic** — `SbomException`, the diagnostics and the catalog.

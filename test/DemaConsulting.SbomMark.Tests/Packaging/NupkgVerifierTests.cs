@@ -21,6 +21,7 @@
 using System.Text;
 using DemaConsulting.SbomMark.Model;
 using DemaConsulting.SbomMark.Packaging;
+using DemaConsulting.SbomMark.Tests.Corpus;
 
 namespace DemaConsulting.SbomMark.Tests.Packaging;
 
@@ -29,6 +30,33 @@ namespace DemaConsulting.SbomMark.Tests.Packaging;
 /// </summary>
 public class NupkgVerifierTests
 {
+    /// <summary>
+    ///     Proves that a package that embeds the provenance that SbomMark 0.1.0 wrote, a sentence with the creation time
+    ///     in <c>sbommark:sourceSbom</c>, is read, verified and written again without a finding and with the sentence
+    ///     unchanged in both formats: the readers carry the value as text and do not parse it (decision D63).
+    /// </summary>
+    [Fact]
+    public void NupkgVerifier_Verify_ProvenanceSentenceOf010_NoFindingsAndReadBackUnchanged()
+    {
+        // Arrange: the sentence of 0.1.0 on the subject of the document that the package embeds
+        const string sentence = "pkg:nuget/Contoso.Widgets@1.2.0 (CycloneDX 1.6, 2026-01-02T03:04:05Z)";
+        using var fixture = new EmbedFixture();
+        fixture.Document.Model.Subject!.Properties["sbommark:sourceSbom"] = sentence;
+        NupkgSbom.Embed(fixture.Package, fixture.Document, new SbomEmbedOptions());
+
+        // Act
+        var findings = NupkgSbom.Verify(fixture.Package);
+        var embedded = NupkgSbom.ReadEmbedded(fixture.Package)!;
+        var cdx = TestSupport.Load(TestSupport.Save(fixture.Document, SbomFormat.CycloneDx).Bytes).Model.Subject;
+        var spdx = TestSupport.Load(TestSupport.Save(fixture.Document, SbomFormat.Spdx).Bytes).Model.Subject;
+
+        // Assert
+        Assert.Empty(findings);
+        Assert.Equal(sentence, embedded.Model.Subject!.Properties["sbommark:sourceSbom"]);
+        Assert.Equal(sentence, cdx?.Properties["sbommark:sourceSbom"]);
+        Assert.Equal(sentence, spdx?.Properties["sbommark:sourceSbom"]);
+    }
+
     /// <summary>
     ///     Proves that a package whose payload is untouched has no findings.
     /// </summary>

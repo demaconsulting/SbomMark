@@ -2180,7 +2180,12 @@ report and the notices like any other component. The rules:
   a contained component that the SBOM does not list, the list is no longer the one that the library called complete, and
   the component stays unknown (state it in a decoration when you have verified it). An *incomplete* statement is carried
   as it is. Files that your build attributed to the dependency by their bytes do not count against a complete statement
-  about the assemblies. Components that only the SBOM lists keep their own statement, as before.
+  about the assemblies. Components that only the SBOM lists keep their own statement, as before. The decision is made
+  once, after the decorations are applied (and after any plugin), on the graph as it is then: a decoration that adds a
+  dependency or a contained component to the library takes the *complete* statement back (the component stays
+  unknown), and a decoration that states `dependencies-complete` itself always wins, whichever way it says.
+  The version of the package and the version that the SBOM names are compared as NuGet does, so a pre-release such as
+  `1.0.0-beta.01` is the package `1.0.0-beta.1`.
   Dependencies without an SBOM of their own, such as a plain third-party package, stay unknown for the contents.
 - **Provenance**: every component that the SBOM contributed to, the dependency included, lists `embedded-sbom` in
   `sbommark:detector` and the source in `sbommark:sourceSbom`. The value of `sbommark:sourceSbom` is one entry per
@@ -2190,13 +2195,15 @@ report and the notices like any other component. The rules:
   `documentNamespace`, or `sha256:` and the hash of the document when it has neither. For example
   `pkg:nuget/Contoso.Widgets@1.2.0 cyclonedx-1.6 _manifest/cyclonedx_1.6/manifest.cdx.json urn:uuid:7a1c...`. The entry
   holds no time, so it does not change when the dependency's SBOM is rebuilt with the same identity; a space, a
-  semicolon, a percent sign or a control character inside a field is written as `%XX`. **Change in 0.1.1**: 0.1.0 wrote
-  a sentence with the creation time of the SBOM
+  semicolon, a percent sign or a control character inside a field is written as percent-encoded UTF-8, exactly `%XX` for
+  each byte of the character (a no-break space is `%C2%A0`; accented letters and other characters stay as they are).
+  **Change in 0.1.1**: 0.1.0 wrote a sentence with the creation time of the SBOM
   (`pkg:nuget/Contoso.Widgets@1.2.0 (CycloneDX 1.6, 2026-01-02T03:04:05Z)`), which changed on every rebuild of the
-  dependency; a tool that read that sentence must read the four fields now. Both are CycloneDX properties and
-  `name=value` lines in the SPDX package comment, and both are read back when the document is loaded. Which fields of a
-  component came from the SBOM is not recorded per field: the supplier source and the completeness say it for those two,
-  and the rest follows the precedence above.
+  dependency; a tool that read that sentence must read the four fields now. Packages and documents that 0.1.0 wrote
+  still load, verify and extract as before: the readers and `check` and `verify` carry the property as text. Both are
+  CycloneDX properties and `name=value` lines in the SPDX package comment, and both are read back when the document is
+  loaded. Which fields of a component came from the SBOM is not recorded per field: the supplier source and the
+  completeness say it for those two, and the rest follows the precedence above.
 - **Trust and fallback**: an SBOM is read only from a package in a trusted package folder, with a size limit of 16 MiB.
   A document that is malformed, not supported or too large is the warning `SBM3029`; one that does not describe the
   package (no or several roots, another package, a package hash or a file hash that differs from the restored package)

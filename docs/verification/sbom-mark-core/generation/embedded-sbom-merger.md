@@ -76,9 +76,15 @@ semicolon and an identity with a percent sign give an entry of four fields on si
 and the entry is the same for a document with another creation time. This scenario is tested by the test of the same
 name.
 
+**EmbeddedSbomMerger_SourceEntry_Utf8PercentEncodingRoundTripsNonAsciiAndAstral**: A path with a no-break space, an em
+space, a next-line control, a tab, a semicolon, a percent sign, an accented letter and an emoji (a surrogate pair) is
+written with exactly `%XX` for each UTF-8 byte of the characters that need it (`%C2%A0`, `%E2%80%83`, `%C2%85`), the
+accented letter and the emoji stay as they are, and `ParseSourceEntry` gives the four fields back; a `%` that starts no
+valid escape stays. This scenario is tested by the test of the same name.
+
 **EmbeddedSbomMerger_Merge_CompleteStatements_CarriedOntoTheDependency**: The SBOM states complete dependencies and
 contents for its root; the model lists the same dependency and a file that the build attributed by its bytes; both
-statements are carried. This scenario is tested by the test of the same name.
+statements are carried once the carried statements are decided. This scenario is tested by the test of the same name.
 
 **EmbeddedSbomMerger_Merge_IncompleteOrUnknownStatement_CarriesOnlyWhatIsStated**: An incomplete statement is carried
 although the model lists a dependency that the SBOM does not, an unknown statement carries nothing. This scenario is
@@ -91,6 +97,15 @@ model's incomplete against a complete one. This scenario is tested by the test o
 the model lists a dependency that the SBOM does not (the contents, which agree, are carried), and a complete contents
 list is not carried when the dependency contains a component that the SBOM does not list. This scenario is tested by the
 test of the same name.
+
+**EmbeddedSbomMerger_ApplyCarried_GraphGrowsAfterTheMerge_CompleteStatementIsDropped**: The statements are recorded by
+the merge and decided afterwards: a dependency or a contained component that is added to the dependency after the merge
+(by a plugin, a later detector or a decoration) takes the complete statement back for that relation only, and nothing is
+left recorded. This scenario is tested by the test of the same name.
+
+**EmbeddedSbomMerger_ApplyCarried_StatementMadeAfterTheMerge_Wins**: A completeness that the model gets after the merge
+(complete or incomplete, as a decoration states it) is kept against the recorded statement, and an incomplete statement
+of the SBOM is applied to a graph that grew. This scenario is tested by the test of the same name, for both values.
 
 **EmbeddedSbomMerger_Merge_RootNotExactlyThePackageOrInputSbom_NothingIsCarried**: A root that does not name the
 package exactly, and the settings of an input SBOM, carry no statement. This scenario is tested by the test of the same

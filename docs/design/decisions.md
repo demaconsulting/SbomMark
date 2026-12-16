@@ -199,11 +199,11 @@ The summary lists every decision, D1 to D64, in order, each with the status that
   runtime is SBM5004, real Visual Studio and C++ builds are a known limitation, and the development dependency is not
   private unless the reference says so.
 - **D63** (**Accepted (orchestrator, owner-delegated)**, 2026-12-15; for 0.1.1): The quality of the merge of an embedded
-  SBOM (refines D32, D40 and D20): the completeness that the SBOM states about its own package is carried onto the
-  dependency (a complete statement only while the merged graph adds nothing to the list that it called complete, our own
-  statement never replaced), a supplier that the SBOM states gets the supplier source `embedded-sbom` and replaces one
-  that was only inferred, and `sbommark:sourceSbom` is four stable fields (source, format, path, document identity)
-  without the time of the SBOM.
+  SBOM (refines D32, D40 and D20): the completeness that the SBOM states about its own package is recorded by the merge
+  and decided on the final graph, after the plugins and the decorations (a complete statement only while that graph adds
+  nothing to the list that it called complete, our own statement never replaced), a supplier that the SBOM states gets
+  the supplier source `embedded-sbom` and replaces one that was only inferred, and `sbommark:sourceSbom` is four stable
+  fields (source, format, path, document identity; UTF-8 percent-encoded) without the time of the SBOM.
 - **D64** (**Accepted (owner)**, 2026-12-15; for 0.1.1): The dependency report table has the columns Name, Version,
   License and Supplier; the Purl column is opt-in (`--purl`, `--report-purl`, `SbomMarkReportPurl`,
   `SbomReportOptions.IncludePurl`).
@@ -2629,30 +2629,39 @@ The summary lists every decision, D1 to D64, in order, each with the status that
 
 - **Status**: **Accepted (orchestrator, owner-delegated)**, 2026-12-15, for the 0.1.1 patch release. It refines D32
   (the merge), D40 (the supplier) and D20 (completeness). No public API changes: the new `ValueSource` member, the
-  `EmbeddedSbom` record and the merger settings are internal, and `PublicAPI.Unshipped.txt` stays empty.
+  `EmbeddedSbom` record and the merger settings are internal, and D63 adds nothing to `PublicAPI.Unshipped.txt`.
 - **Context**: The first transitive pilot (five tools that pack against two libraries which embed SbomMark 0.1.0 SBOMs)
   showed three weaknesses of the merge. (1) The embedded SBOMs of the libraries state `complete` for their dependencies
   and assemblies, but the merged library component stayed `unknown`, so BSI `SBM7206` persisted. (2) The supplier source
   stayed `inferred` although the embedded SBOM states the supplier. (3) `sbommark:sourceSbom` was a sentence with the
   creation time of the source SBOM, so it changed on every upstream rebuild even when nothing else did.
 - **Decision**:
-  1. **Completeness of the dependency itself.** After the merge, the statements that the embedded SBOM makes about its
-     root are carried onto the component of the dependency, separately for the dependencies (CycloneDX
+  1. **Completeness of the dependency itself.** The statements that the embedded SBOM makes about its root are carried
+     onto the component of the dependency, separately for the dependencies (CycloneDX
      `compositions` with `dependencies`; SPDX known-empty and `NOASSERTION` relationships) and the contents
      (CycloneDX `assemblies`; SPDX has no equivalent, so nothing is carried there). The rule:
+     - **Decided on the final graph.** The merge only *records* the statements on the component (the internal
+       `Component.Carried`); `SbomGenerator.Generate` decides them once, after the engine (the detectors, the plugins of
+       D31) and the decorations (D13 and following) have added every edge, by `EmbeddedSbomMerger.ApplyCarried`. A
+       decision at merge time would keep a `complete` on a component that a plugin, a later detector or a decoration
+       then gives another dependency or part (found by the review of PR 57). A decoration that states the completeness
+       of the dependency (`dependencies-complete`) wins over the recorded statement, whichever way it says.
      - It applies only when the root of the SBOM names the package with exactly its id and version (the strict root
        match of D32, not the placeholder-version leniency of the SPDX 2.2 of Microsoft.Sbom.Targets: such a root says
-       nothing about this version), and not to an input SBOM (D38).
+       nothing about this version), and not to an input SBOM (D38). The version is compared by NuGet equality, not by
+       text: `1.0.0-beta.01`, `1.0.0-BETA.1` and `1.0.0-beta.1` are one version, and so are `1.0.0+build` and `1.0.0.0`
+       and `1.0.0`.
      - **Positive evidence only** (the care of D54): only a statement is carried; an unknown (a missing claim, a
        `not_specified` aggregate) carries nothing.
-     - **Our statement wins** (D20, D32): a completeness that the model already holds (complete or incomplete, from the
-       restore graph, a decoration or a detector) is never replaced and never downgraded. In practice the restore graph
-       makes the dependencies of a package complete already, so the dependency statement matters for the flows whose
-       graph is unknown (the nuspec detector, `packages.config`), and the contents statement matters in every flow.
+     - **Our statement wins** (D20, D32): a completeness that the model holds at the end (complete or incomplete, from
+       the restore graph, a decoration or a detector) is never replaced and never downgraded. In practice the restore
+       graph makes the dependencies of a package complete already, so the dependency statement matters for the flows
+       whose graph is unknown (the nuspec detector, `packages.config`), and the contents statement matters in every
+       flow.
      - **An incomplete statement is carried as it is**: a list that the SBOM calls incomplete stays incomplete with more
        entries, so no check is needed.
-     - **A complete statement is carried only while our merged graph adds nothing to the list it called complete.**
-       After the merge, every dependency (depends-on edge to a component) of the dependency in the model must be a
+     - **A complete statement is carried only while our final graph adds nothing to the list it called complete.**
+       In the final model, every dependency (depends-on edge to a component) of the dependency must be a
        direct dependency of the root of the SBOM, whatever the scope of that edge (the SBOM's complete list includes its
        build-only entries, which we do not merge); for the contents, every component that the dependency contains must
        be a component that the root contains. The merge adds the edges of the SBOM, so the graph is a superset of the
@@ -2678,7 +2687,9 @@ The summary lists every decision, D1 to D64, in order, each with the status that
      the document: its CycloneDX `serialNumber` or SPDX `documentNamespace`, else `sha256:` and the hash of its bytes. A
      document that SbomMark wrote derives its identity from the artifact type and the package identity (D8), so a
      rebuild keeps it. There is no timestamp. A space, a semicolon, a percent sign or a control character inside a field
-     is written as `%XX`. Example:
+     is written as percent-encoded UTF-8, exactly `%XX` for each byte of the character (a no-break space is `%C2%A0`;
+     other characters, accented letters and characters above U+FFFF included, stay as they are), and a reader decodes
+     the same way (`EmbeddedSbomMerger.ParseSourceEntry`). Example:
      `pkg:nuget/Contoso.Widgets@1.2.0 cyclonedx-1.6 _manifest/cyclonedx_1.6/manifest.cdx.json urn:uuid:5b1d...`. Both
      writers write it as before (a CycloneDX property, a `name=value` line of the SPDX package comment) and both readers
      read it back as a component property.
@@ -2689,8 +2700,9 @@ The summary lists every decision, D1 to D64, in order, each with the status that
 - **Change of a documented value**: the format of the value of `sbommark:sourceSbom` changes from the sentence of 0.1.0
   (`{purl} ({format} {version}, {created})`) to the four fields. It is a component property, not public API, so a patch
   release may change it; the change is documented in the user guide, and a reader that parsed the sentence must read
-  the four fields. Documents that 0.1.0 wrote are read as before (the property is carried as text), and the next merge
-  writes the new form.
+  the four fields. Documents that 0.1.0 wrote are read as before (the property is carried as text: neither the readers
+  nor `check` and `verify` parse it, and a test reads, verifies and rewrites a document that holds the sentence), and
+  the next merge writes the new form.
 - **Alternatives considered**: carrying `complete` without the graph check (rejected: it would assert a list that our
   own evidence contradicts); carrying only a statement that agrees exactly with our own, or never when our graph has a
   dependency of its own (rejected for files: the files that the build attributed by hash are why the pilot's libraries

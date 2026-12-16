@@ -165,5 +165,7 @@ sections:
                   D63); a root that only the name identifies makes no statement about this version.
                 tests:
                   - EmbeddedSbomDetector_Completeness_StatedByTheSbom_CarriedOntoTheDependency
+                  - EmbeddedSbomDetector_Completeness_DecorationAddsToTheGraph_CarriedStatementIsRevalidated
+                  - EmbeddedSbomDetector_RootMatches_PrereleaseAndMetadata_ComparedByNuGetEquality
                   - EmbeddedSbomDetector_StatedSupplier_ReplacesInferredAndIsAttributedToTheEmbeddedSbom
                   - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut

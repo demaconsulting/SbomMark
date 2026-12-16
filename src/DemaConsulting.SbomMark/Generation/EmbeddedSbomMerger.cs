@@ -142,10 +142,10 @@ internal static class EmbeddedSbomMerger
 
         AddEdges(target, outgoing, keyOf, map, settings.InnerScope);
 
-        // What the SBOM states about the package itself (decision D63)
+        // What the SBOM states about the package itself is recorded now and decided when the graph is final (decision D63)
         if (settings.CarryCompleteness && sbom.RootIsPackage)
         {
-            CarryCompleteness(target.Model, dependency, sbom, keyOf);
+            RecordCompleteness(dependency, sbom, keyOf);
         }
 
         // The build-only components: the ones that the root does not reach, without the dependency itself
@@ -166,22 +166,27 @@ internal static class EmbeddedSbomMerger
 
     /// <summary>
     ///     Escapes a field of an entry of <c>sbommark:sourceSbom</c>: the percent sign, white space, controls and the
-    ///     semicolon (which separates the entries) become <c>%XX</c>, so that the entry splits on single spaces.
+    ///     semicolon (which separates the entries) are written as percent-encoded UTF-8, one <c>%XX</c> for each byte of
+    ///     the character, so that the entry splits on single spaces and <see cref="ParseSourceEntry"/> gives the field
+    ///     back. Every other character, whatever its script, stays as it is.
     /// </summary>
     /// <param name="field">The field.</param>
     /// <returns>The escaped field.</returns>
     private static string EscapeField(string field)
     {
         var text = new StringBuilder(field.Length);
-        foreach (var c in field)
+        foreach (var rune in field.EnumerateRunes())
         {
-            if (c is '%' or ';' || char.IsWhiteSpace(c) || char.IsControl(c))
+            if (rune.Value is '%' or ';' || Rune.IsWhiteSpace(rune) || Rune.IsControl(rune))
             {
-                text.Append('%').Append(((int)c).ToString("X2", CultureInfo.InvariantCulture));
+                foreach (var b in Encoding.UTF8.GetBytes(rune.ToString()))
+                {
+                    text.Append('%').Append(b.ToString("X2", CultureInfo.InvariantCulture));
+                }
             }
             else
             {
-                text.Append(c);
+                text.Append(rune.ToString());
             }
         }
 
@@ -189,47 +194,127 @@ internal static class EmbeddedSbomMerger
     }
 
     /// <summary>
-    ///     Carries the completeness statements that the SBOM makes about its subject, the package that carried it, onto
-    ///     the component of the dependency (decision D63).
+    ///     Reads an entry of <c>sbommark:sourceSbom</c> back into its four fields: the source, the format, the path and the
+    ///     identity of the document. The entry is split on single spaces and each field is percent-decoded as UTF-8, the
+    ///     inverse of the writer (decision D63). A <c>%</c> that does not start a valid <c>%XX</c> stays as it is.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The fields; fewer than four when the entry has fewer (an entry that 0.1.0 wrote is a sentence).</returns>
+    internal static string[] ParseSourceEntry(string entry) =>
+        [.. entry.Split(' ').Select(UnescapeField)];
+
+    /// <summary>
+    ///     Decodes a field that <see cref="EscapeField"/> wrote.
+    /// </summary>
+    /// <param name="field">The escaped field.</param>
+    /// <returns>The field.</returns>
+    private static string UnescapeField(string field)
+    {
+        var bytes = new List<byte>(field.Length);
+        var i = 0;
+        while (i < field.Length)
+        {
+            if (field[i] == '%' && TryHexByte(field, i + 1, out var value))
+            {
+                bytes.Add(value);
+                i += 3;
+            }
+            else
+            {
+                // A character that stayed as it is: both halves when it is a surrogate pair (above U+FFFF)
+                var length = char.IsHighSurrogate(field[i]) && i + 1 < field.Length && char.IsLowSurrogate(field[i + 1]) ? 2 : 1;
+                bytes.AddRange(Encoding.UTF8.GetBytes(field.Substring(i, length)));
+                i += length;
+            }
+        }
+
+        return Encoding.UTF8.GetString([.. bytes]);
+    }
+
+    /// <summary>
+    ///     Reads two hexadecimal digits.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="index">The index of the first digit.</param>
+    /// <param name="value">The byte.</param>
+    /// <returns>True when both digits are there.</returns>
+    private static bool TryHexByte(string text, int index, out byte value)
+    {
+        value = 0;
+        return index + 1 < text.Length &&
+               byte.TryParse(text.AsSpan(index, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
+    }
+
+    /// <summary>
+    ///     Records the completeness statements that the SBOM makes about its root, the package that carried it, on the
+    ///     component of the dependency, to be decided by <see cref="ApplyCarried"/> when the graph is final (decision D63).
     /// </summary>
     /// <remarks>
-    ///     Only a statement that the SBOM makes (complete or incomplete) is carried, never an unknown, and a statement of
-    ///     the model, whatever it says, is kept (decision D20). A statement about the dependencies holds for the merged
-    ///     graph only when the graph lists no dependency that the SBOM does not list (the SBOM then says that its list is
-    ///     all there is, and the graph has added nothing to it); the same holds for the contents with the components that
-    ///     the dependency contains. The files that the build attributed to the dependency by their identical bytes are not
-    ///     a list of the contents: they are files of the dependency by hash, and the statement of the SBOM about the
-    ///     assemblies stands beside them.
+    ///     The statements are not applied here: a plugin, a later detector or a decoration can still add a dependency or a
+    ///     contained component to the dependency, and a <c>complete</c> that the SBOM stated for its own list must not stay
+    ///     on a graph that has grown. Only a statement that the SBOM makes (complete or incomplete) is recorded, never an
+    ///     unknown. The first SBOM merged for a component wins.
     /// </remarks>
-    /// <param name="model">The model, with the merged graph.</param>
     /// <param name="dependency">The component of the dependency.</param>
     /// <param name="sbom">The SBOM, whose root is the dependency.</param>
     /// <param name="keyOf">The identity of each component of the SBOM by its key.</param>
-    private static void CarryCompleteness(SbomModel model, Component dependency, EmbeddedSbom sbom, Dictionary<string, string> keyOf)
+    private static void RecordCompleteness(Component dependency, EmbeddedSbom sbom, Dictionary<string, string> keyOf)
     {
         var root = sbom.Model.Components[sbom.RootKey];
-        dependency.DependencyCompleteness = Carried(
-            dependency.DependencyCompleteness,
+        if (dependency.Carried != null ||
+            (root.DependencyCompleteness == Completeness.Unknown && root.ContentCompleteness == Completeness.Unknown))
+        {
+            return;
+        }
+
+        dependency.Carried = new CarriedCompleteness(
             root.DependencyCompleteness,
-            () => TargetsOf(model.Relationships, dependency.Key, RelationshipKind.DependsOn, model.Components)
-                .IsSubsetOf(SourceTargets(sbom, RelationshipKind.DependsOn, keyOf)));
-        dependency.ContentCompleteness = Carried(
-            dependency.ContentCompleteness,
+            SourceTargets(sbom, RelationshipKind.DependsOn, keyOf),
             root.ContentCompleteness,
-            () => TargetsOf(model.Relationships, dependency.Key, RelationshipKind.Contains, model.Components)
-                .IsSubsetOf(SourceTargets(sbom, RelationshipKind.Contains, keyOf)));
+            SourceTargets(sbom, RelationshipKind.Contains, keyOf));
+    }
+
+    /// <summary>
+    ///     Decides the recorded completeness statements on the final graph and applies them (decision D63).
+    /// </summary>
+    /// <remarks>
+    ///     Called once, after every step that can add an edge (the detectors, the plugins and the decorations). A statement
+    ///     of the model, whatever it says, is kept and never downgraded (decision D20): a statement is applied only where
+    ///     the model still says unknown, so a decoration that states the completeness of the dependency wins. A statement
+    ///     of <c>incomplete</c> is applied as it is (a list that is not all there is stays so with more entries). A
+    ///     statement of <c>complete</c> is applied only while the graph lists no dependency that the SBOM does not list
+    ///     (the SBOM then says that its list is all there is, and the graph has added nothing to it); the same holds for
+    ///     the contents with the components that the dependency contains. The files that the build attributed to the
+    ///     dependency by their identical bytes are not a list of the contents: they are files of the dependency by hash,
+    ///     and the statement of the SBOM about the assemblies stands beside them.
+    /// </remarks>
+    /// <param name="model">The model with the final graph.</param>
+    public static void ApplyCarried(SbomModel model)
+    {
+        foreach (var component in model.Components.Values.Where(c => c.Carried != null))
+        {
+            var carried = component.Carried!;
+            component.Carried = null;
+            component.DependencyCompleteness = Decided(
+                component.DependencyCompleteness,
+                carried.Dependencies,
+                () => TargetsOf(model.Relationships, component.Key, RelationshipKind.DependsOn, model.Components).IsSubsetOf(carried.ListedDependencies));
+            component.ContentCompleteness = Decided(
+                component.ContentCompleteness,
+                carried.Contents,
+                () => TargetsOf(model.Relationships, component.Key, RelationshipKind.Contains, model.Components).IsSubsetOf(carried.ListedContents));
+        }
     }
 
     /// <summary>
     ///     Decides the completeness of one relation of the dependency: a statement of the model stays, a statement of the
-    ///     SBOM replaces an unknown when it is incomplete (a list that is not all there is stays so with more entries) or
-    ///     when the merged graph lists nothing that the SBOM does not.
+    ///     SBOM replaces an unknown when it is incomplete or when the final graph lists nothing that the SBOM does not.
     /// </summary>
     /// <param name="own">The completeness in the model.</param>
     /// <param name="stated">The completeness that the SBOM states.</param>
-    /// <param name="graphAgrees">Checks that the merged graph adds nothing to the list of the SBOM.</param>
+    /// <param name="graphAgrees">Checks that the final graph adds nothing to the list of the SBOM.</param>
     /// <returns>The completeness to keep.</returns>
-    private static Completeness Carried(Completeness own, Completeness stated, Func<bool> graphAgrees) =>
+    private static Completeness Decided(Completeness own, Completeness stated, Func<bool> graphAgrees) =>
         own == Completeness.Unknown && stated != Completeness.Unknown && (stated == Completeness.Incomplete || graphAgrees())
             ? stated
             : own;
@@ -494,7 +579,7 @@ internal static class EmbeddedSbomMerger
     ///     Combines a referenced component into a component that the model already has: the model's data wins, gaps are
     ///     filled, and a different concrete value is reported and recorded (decisions D20 and D32). The concluded
     ///     license and the properties of the model are never touched, and neither is the completeness (the statements
-    ///     about the dependency itself are carried after the merge, see <see cref="CarryCompleteness"/>).
+    ///     about the dependency itself are recorded and decided on the final graph, see <see cref="ApplyCarried"/>).
     /// </summary>
     /// <param name="context">The merge in progress.</param>
     /// <param name="existing">The component of the model.</param>

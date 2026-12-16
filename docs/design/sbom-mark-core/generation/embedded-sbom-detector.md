@@ -68,10 +68,11 @@ SBM3031.
    how the document is read.
 3. **Root**: the document must describe exactly one component (CycloneDX `metadata.component`, the target of the SPDX
    DESCRIBES relationship), else SBM3030. The root must be the dependency (`RootMatches`). A root that has a package URL
-   is identified by it: a NuGet package URL must name the package (id compared ignoring letter case, version compared
-   normalized), and any other package URL, or one that is not valid, is a different identity and a mismatch (an SBOM
-   with a valid `pkg:generic/attacker@1.0` root cannot pass for the package by its display name and version). Only a
-   root without a package URL is matched by name and normalized version.
+   is identified by it: a NuGet package URL must name the package (id compared ignoring letter case, version compared by
+   NuGet equality, so that `1.0.0-beta.01` and `1.0.0-beta.1` are the same version), and any other package URL, or one
+   that is not valid, is a different identity and a mismatch (an SBOM with a valid `pkg:generic/attacker@1.0` root
+   cannot pass for the package by its display name and version). Only a root without a package URL is matched by name
+   and version, compared the same way.
 4. **Microsoft roots**: the root of Microsoft.Sbom.Targets has a swid package URL, which is no identity, and the tool
    writes it before the version of the build is final. For the `MicrosoftSpdx` kind a root that has no package URL or
    the swid URL (a NuGet URL is compared in step 3 and any other URL is a mismatch; neither falls back) and whose name

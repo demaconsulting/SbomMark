@@ -126,6 +126,18 @@ after a reload; a vendor that does not state one gives the supplier from its own
 without an SBOM the supplier stays inferred; a supplier that the SBOM infers stays inferred. These scenarios are tested
 by the tests of the same names.
 
+**EmbeddedSbomDetector_Completeness_DecorationAddsToTheGraph_CarriedStatementIsRevalidated**: The statements that the
+library's SBOM made are decided after the decorations. A decoration that gives the library a contained component, or (in
+the package-list flow, where the restore graph does not state the dependencies) a dependency, that the SBOM does not
+list takes the complete statement back, so the component stays unknown; without the decoration the statement is
+carried; a decoration that states `dependencies-complete` keeps it. This scenario is tested by the test of the same
+name.
+
+**EmbeddedSbomDetector_RootMatches_PrereleaseAndMetadata_ComparedByNuGetEquality**: The root names the package by name
+and version or by a NuGet package URL; `1.0.0-beta.01`, `1.0.0-BETA.1`, `1.0.0+build.5` and `1.0.0.0` are the same
+version as `1.0.0-beta.1` or `1.0.0`, and `1.0.0-beta.2` and `1.0.0-beta` are not. This scenario is tested by the test
+of the same name, for each pair.
+
 **EmbeddedSbomDetector_Selection_DefaultOnAndNoSbomMeansUnchangedBytes**,
 **EmbeddedSbomDetector_Provenance_WrittenInBothFormats** and **EmbeddedSbomDetector_Merge_SameInputsSameBytes**: The
 default, the explicit restore graph and the embedded detector alone; the property names and values in CycloneDX and the

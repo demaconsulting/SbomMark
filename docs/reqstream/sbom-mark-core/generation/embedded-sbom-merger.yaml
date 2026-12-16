@@ -93,16 +93,18 @@ sections:
                   - EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst
                   - EmbeddedSbomMerger_Merge_DifferentSupplier_IsNoConflictAndGapIsFilled
                   - EmbeddedSbomMerger_SourceEntry_FieldsAreStableAndEscaped
+                  - EmbeddedSbomMerger_SourceEntry_Utf8PercentEncodingRoundTripsNonAsciiAndAstral
 
               - id: SbomMarkCore-EmbeddedSbomMerger-Completeness
                 title: >-
-                  The EmbeddedSbomMerger class shall carry the completeness statements that an embedded SBOM makes
-                  about its own root, the dependency, onto the component of the dependency when the root names the
-                  package with exactly its id and version: a statement of complete or incomplete about the dependencies
-                  or the contents replaces an unknown of the model, a complete statement only when the merged graph
-                  lists no dependency (or no contained component) that the SBOM does not list, an unknown statement
-                  carries nothing, and a statement of the model, whatever it says, is never replaced or downgraded; an
-                  input SBOM carries nothing.
+                  The EmbeddedSbomMerger class shall record the completeness statements that an embedded SBOM makes
+                  about its own root, the dependency, when the root names the package with exactly its id and version
+                  (compared by NuGet version equality), and shall apply them on the final graph, after the plugins and
+                  the decorations: a statement of complete or incomplete about the dependencies or the contents replaces
+                  an unknown of the model, a complete statement only when the final graph lists no dependency (or no
+                  contained component) that the SBOM does not list, an unknown statement carries nothing, and a
+                  statement of the model, whatever it says and whoever made it (a decoration included), is never
+                  replaced or downgraded; an input SBOM carries nothing.
                 justification: |
                   A library states that its dependency list and its contents are complete, and the consuming SBOM
                   would otherwise say unknown for them, which BSI TR-03183-2 reports (SBM7206). A complete list that
@@ -114,6 +116,8 @@ sections:
                   - EmbeddedSbomMerger_Merge_StatementOfTheModel_Wins
                   - EmbeddedSbomMerger_Merge_GraphAddsToTheList_StatementIsNotCarried
                   - EmbeddedSbomMerger_Merge_RootNotExactlyThePackageOrInputSbom_NothingIsCarried
+                  - EmbeddedSbomMerger_ApplyCarried_GraphGrowsAfterTheMerge_CompleteStatementIsDropped
+                  - EmbeddedSbomMerger_ApplyCarried_StatementMadeAfterTheMerge_Wins
 
               - id: SbomMarkCore-EmbeddedSbomMerger-Supplier
                 title: >-

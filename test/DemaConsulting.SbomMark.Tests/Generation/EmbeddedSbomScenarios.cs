@@ -191,6 +191,18 @@ internal static class EmbeddedSbomScenarios
     /// <param name="detectors">The detector names, or none for the default.</param>
     /// <returns>The result.</returns>
     public static SbomGenerationResult Generate(PackageFixture fixture, string package, string assets, params string[] detectors) =>
+        Generate(fixture, package, assets, null, detectors);
+
+    /// <summary>
+    ///     Generates the consumer SBOM with a decoration.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <param name="package">The consumer package.</param>
+    /// <param name="assets">The assets file.</param>
+    /// <param name="decoration">The decoration, or null for none.</param>
+    /// <param name="detectors">The detector names, or none for the default.</param>
+    /// <returns>The result.</returns>
+    public static SbomGenerationResult Generate(PackageFixture fixture, string package, string assets, SbomDecoration? decoration, params string[] detectors) =>
         SbomGenerator.Generate(new SbomGenerationOptions
         {
             PackagePath = package,
@@ -198,6 +210,7 @@ internal static class EmbeddedSbomScenarios
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             Timestamp = GenerationScenarios.Timestamp,
             Detectors = detectors,
+            Decoration = decoration,
         });
 
     /// <summary>

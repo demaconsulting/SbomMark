@@ -105,6 +105,10 @@ subsystem interprets the JSON text.
   (known-empty) is distinct from an unknown set.
 - `Properties`: `SortedDictionary<string, string>` — additional properties (`sbommark:*` and properties read through
   from a source), by name in ordinal order.
+- `Carried`: `CarriedCompleteness?` — internal and transient (decision D63): the completeness statements that an
+  embedded SBOM made about this component, which was its root, with the identities that the root listed; recorded by the
+  merge and decided and cleared by `EmbeddedSbomMerger.ApplyCarried` on the final graph, so that it is null in every
+  model that a writer sees.
 
 **FileEntry**:
 

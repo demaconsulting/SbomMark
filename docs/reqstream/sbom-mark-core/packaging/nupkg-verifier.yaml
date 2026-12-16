@@ -19,6 +19,7 @@ sections:
                   A verification must pass a package that is as its SBOM says, also when it is signed.
                 tests:
                   - NupkgVerifier_Verify_UntouchedPackage_NoFindings
+                  - NupkgVerifier_Verify_ProvenanceSentenceOf010_NoFindingsAndReadBackUnchanged
                   - NupkgVerifier_Verify_SignedPackage_NoFindings
 
               - id: SbomMarkCore-NupkgVerifier-ChangedFile

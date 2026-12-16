@@ -358,6 +358,40 @@ public partial class EmbeddedSbomDetectorTests
     }
 
     /// <summary>
+    ///     Proves that the root of an SBOM is matched to the package by NuGet's version equality, not by the text: a
+    ///     pre-release label with a leading zero or in another case, build metadata and a zero fourth part name the same
+    ///     version, and another pre-release does not.
+    /// </summary>
+    /// <param name="rootVersion">The version of the root.</param>
+    /// <param name="packageVersion">The version of the package, as the restore graph names it.</param>
+    /// <param name="useLocator">True to name the root by a package URL, false by its name and version.</param>
+    /// <param name="accepted">Whether the root is the package.</param>
+    [Theory]
+    [InlineData("1.0.0-beta.01", "1.0.0-beta.1", false, true)]
+    [InlineData("1.0.0-beta.01", "1.0.0-beta.1", true, true)]
+    [InlineData("1.0.0-BETA.1", "1.0.0-beta.1", false, true)]
+    [InlineData("1.0.0-BETA.1", "1.0.0-beta.1", true, true)]
+    [InlineData("1.0.0+build.5", "1.0.0", true, true)]
+    [InlineData("1.0.0.0", "1.0.0", false, true)]
+    [InlineData("1.0.0-beta.2", "1.0.0-beta.1", false, false)]
+    [InlineData("1.0.0-beta.2", "1.0.0-beta.1", true, false)]
+    [InlineData("1.0.0-beta", "1.0.0", true, false)]
+    public void EmbeddedSbomDetector_RootMatches_PrereleaseAndMetadata_ComparedByNuGetEquality(string rootVersion, string packageVersion, bool useLocator, bool accepted)
+    {
+        // Arrange
+        var root = new Component { Key = "root", Name = "Vendor.Lib", Version = rootVersion };
+        if (useLocator)
+        {
+            root.Purl = "pkg:nuget/Vendor.Lib@" + rootVersion.Replace("+", "%2B", StringComparison.Ordinal);
+        }
+
+        var node = new DependencyNode { Id = "Vendor.Lib", Version = packageVersion };
+
+        // Act and assert
+        Assert.Equal(accepted, EmbeddedSbomDetector.RootMatches(root, node));
+    }
+
+    /// <summary>
     ///     Proves that what the reader found in a used SBOM is reported with the package: an invalid license is the
     ///     warning SBM3032 (and the document is still merged), and data that the model has no place for is the
     ///     information SBM3033.
@@ -810,6 +844,54 @@ public partial class EmbeddedSbomDetectorTests
             .SelectMany(c => c.GetProperty("assemblies").EnumerateArray().Select(a => a.GetString()))
             .ToList();
         Assert.Contains(vendorLib.Key, assemblies);
+    }
+
+    /// <summary>
+    ///     Proves decision D63 (final graph): a decoration that adds a contained component to a merged library, or a
+    ///     dependency to it, is applied after the merge and takes back the <c>complete</c> that the library's SBOM stated
+    ///     for the list that the decoration has grown; a list that the decoration leaves alone keeps the statement, and
+    ///     a decoration that states the completeness itself wins.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomDetector_Completeness_DecorationAddsToTheGraph_CarriedStatementIsRevalidated()
+    {
+        // Arrange: the library states complete dependencies and contents; the decoration adds a part that it contains
+        const string header = "schema: sbommark-decoration/1\n";
+        var addsContent = SbomDecoration.Parse(
+            header + "components:\n  - id: extra\n    name: Extra Part\n    version: \"1.0\"\n" +
+            "relationships:\n  - { from: \"purl:pkg:nuget/Vendor.Lib@2.0.0\", type: contains, to: extra }\n",
+            "extra.yaml",
+            null);
+        var addsDependency = SbomDecoration.Parse(
+            header + "components:\n  - id: extra\n    name: Extra Part\n    version: \"1.0\"\n" +
+            "relationships:\n  - { from: \"purl:pkg:nuget/Vendor.Lib@2.0.0\", type: depends-on, to: extra }\n",
+            "extra-dependency.yaml",
+            null);
+        var states = SbomDecoration.Parse(
+            header + "components:\n  - id: extra\n    name: Extra Part\n    version: \"1.0\"\n" +
+            "relationships:\n  - { from: \"purl:pkg:nuget/Vendor.Lib@2.0.0\", type: depends-on, to: extra }\n" +
+            "overrides:\n  - { match: { purl: \"pkg:nuget/Vendor.Lib@2.0.0\" }, dependencies-complete: true }\n",
+            "states.yaml",
+            null);
+        Completeness Run(SbomDecoration? decoration, bool contents, params string[] detectors)
+        {
+            using var fixture = new PackageFixture();
+            var (package, assets, vendorFolder) = Consumer(fixture);
+            Place(vendorFolder, VendorSbom(), SbomFormat.CycloneDx);
+            var lib = Find(ModelOf(Generate(fixture, package, assets, decoration, detectors)), "Vendor.Lib");
+            return contents ? lib.ContentCompleteness : lib.DependencyCompleteness;
+        }
+
+        // Act and assert: the contents. Without a decoration the library's statement is carried; with a part that the
+        // library does not list it is not, whatever the order of the steps
+        Assert.Equal(Completeness.Complete, Run(null, true));
+        Assert.Equal(Completeness.Unknown, Run(addsContent, true));
+
+        // The dependencies, from the package list (the nuspec detector), where the graph is not known: the statement of
+        // the library is carried; a dependency that the decoration adds drops it; a decoration that states it keeps it
+        Assert.Equal(Completeness.Complete, Run(null, false, "nuspec", "embedded-sbom"));
+        Assert.Equal(Completeness.Unknown, Run(addsDependency, false, "nuspec", "embedded-sbom"));
+        Assert.Equal(Completeness.Complete, Run(states, false, "nuspec", "embedded-sbom"));
     }
 
     /// <summary>

@@ -450,7 +450,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
 
         return string.Equals(name, node.Id, StringComparison.OrdinalIgnoreCase) &&
                version != null &&
-               string.Equals(NuGetVersion.Normalize(version), node.Version, StringComparison.OrdinalIgnoreCase);
+               NuGetVersion.AreEqual(version, node.Version);
     }
 
     /// <summary>
@@ -486,11 +486,11 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
 
         // The tool is also run with the real version of the build, which leaves a root with a swid package URL and the
         // version of the package (decision D39)
-        if (NuGetVersion.TryParse(root.Version, out _) &&
-            string.Equals(NuGetVersion.Normalize(root.Version), node.Version, StringComparison.OrdinalIgnoreCase))
+        if (NuGetVersion.TryParse(root.Version, out _) && NuGetVersion.AreEqual(root.Version, node.Version))
         {
             return true;
         }
+
         return model.Relationships.Any(r => r.From == rootKey &&
                                             r.Kind == RelationshipKind.DependsOn &&
                                             model.Components.TryGetValue(r.To, out var listed) &&
@@ -498,7 +498,7 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
                                             string.Equals(purl!.Type, "nuget", StringComparison.Ordinal) &&
                                             purl.Version != null &&
                                             string.Equals(purl.Name, node.Id, StringComparison.OrdinalIgnoreCase) &&
-                                            string.Equals(NuGetVersion.Normalize(purl.Version), node.Version, StringComparison.OrdinalIgnoreCase));
+                                            NuGetVersion.AreEqual(purl.Version, node.Version));
     }
 
     /// <summary>

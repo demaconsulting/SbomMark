@@ -156,7 +156,8 @@ attribution stay in the engine and work on the combined model.
   never, build-only components are left out (SBM3031), the data that the build evidence has wins and a different value
   is reported (SBM3027, `sbommark:conflict`), and each component records the source (`sbommark:sourceSbom`: the format,
   the path and the stable identity of the document, no time, decision D63). What the SBOM states about the package
-  itself is carried onto the dependency: its completeness (when the merged graph adds nothing to what it called
+  itself is carried onto the dependency: its completeness (recorded by the merge and decided on the final graph, after
+  the plugins and the decorations: a complete statement stays only while the graph adds nothing to what it called
   complete) and its supplier (`sbommark:supplierSource=embedded-sbom`). A malformed or mismatched SBOM is the warning
   SBM3029 or SBM3030 and the generation falls back to the other detectors. It is on by default and changes nothing for a
   package that carries no SBOM.

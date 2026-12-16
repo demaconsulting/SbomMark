@@ -77,18 +77,23 @@ The rules, in the order in which they apply:
    (`sbommark:sourceSbom`: the entries sorted and separated by `; `, each four fields on single spaces: the package URL
    of the dependency (or the file name of an input SBOM), the format (`cyclonedx-1.6`, `spdx-2.3`), the path of the
    document in the package and the stable identity of the document). No field holds a time. A space, a semicolon, a
-   percent sign or a control character inside a field is written as `%XX`.
+   percent sign or a control character inside a field is written as percent-encoded UTF-8, exactly `%XX` for each byte
+   of the character (`ParseSourceEntry` decodes it the same way); other characters stay as they are.
 7. **Completeness of the dependency** (decision D63): when the settings carry it (the embedded SBOM, not an input SBOM)
-   and the root of the SBOM names the package with exactly its id and version (`EmbeddedSbom.RootIsPackage`), the
-   statements of the SBOM about its root are carried onto the component of the dependency, for the dependencies and the
-   contents separately. Only a statement counts: an unknown of the SBOM carries nothing. A statement of the model
-   (anything but unknown) is never replaced or downgraded. An *incomplete* statement is carried as it is. A *complete*
-   statement is carried only when the merged graph adds nothing to the list that the SBOM called complete: every
-   dependency (depends-on edge to a component) of the dependency in the model, after the merge, is a direct dependency
-   of the root of the SBOM, whatever the scope of that edge (the build-only entries are part of what the SBOM called
-   complete); for the contents, every component that the dependency contains is a component that the root contains.
-   Files are not compared: the files that the build attributed to the dependency by their identical bytes are files of
-   the dependency, not a list of its contents, and the statement of the SBOM about the assemblies stands beside them.
+   and the root of the SBOM names the package with exactly its id and version (`EmbeddedSbom.RootIsPackage`, compared by
+   NuGet version equality), the merge *records* the statements of the SBOM about its root on the component of the
+   dependency (`Component.Carried`: the two statements and the identities that the root lists). It decides nothing yet,
+   because a plugin, a later detector or a decoration can still add a dependency or a contained component. The decision
+   is `ApplyCarried`, which `SbomGenerator.Generate` calls once on the final model, after the decorations. It acts per
+   relation, for the dependencies and the contents separately. Only a statement counts: an unknown of the SBOM carries
+   nothing. A statement of the model at that time (anything but unknown, so also one that a decoration made) is never
+   replaced or downgraded. An *incomplete* statement is applied as it is. A *complete* statement is applied only when
+   the final graph adds nothing to the list that the SBOM called complete: every dependency (depends-on edge to a
+   component) of the dependency in the final model is a direct dependency of the root of the SBOM, whatever the scope of
+   that edge (the build-only entries are part of what the SBOM called complete); for the contents, every component that
+   the dependency contains is a component that the root contains. Files are not compared: the files that the build
+   attributed to the dependency by their identical bytes are files of the dependency, not a list of its contents, and
+   the statement of the SBOM about the assemblies stands beside them.
 
 The components are handled in the order of their identity, so the result does not depend on the order of the SBOM. The
 merge does not open the SBOMs of the components inside the SBOM (the SBOM holds the closure), file entries are not
