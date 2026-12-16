@@ -18,8 +18,8 @@ test.
 ### Acceptance Criteria
 
 - All integration tests pass with zero failures.
-- The report is a table with the columns name, version, license, supplier and purl, and the heading depth offsets every
-  heading.
+- The report is a table with the columns name, version, license and supplier, with a purl column only when asked, and
+  the heading depth offsets every heading.
 - By default the report lists the direct, shipped dependencies only; the transitive dependencies and the build-time
   components appear only when asked, independently of each other.
 - The notices contain no component version, write each license text once with the components that use it, and include
@@ -35,9 +35,13 @@ and grouping by license so that every heading level appears; every heading of th
 first report two levels deeper, in the same order. This scenario is tested by
 `ReportingSubsystem_Depth_OffsetsAllHeadings`.
 
-**ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplierPurl**: The report holds a table whose header is Name,
-Version, License, Supplier and Purl, and a complete row for Mono.Cecil with its version, license, supplier and purl.
-This scenario is tested by `ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplierPurl`.
+**ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplier**: The report holds a table whose header is Name,
+Version, License and Supplier, a complete row for Mono.Cecil with its version, license and supplier, and no purl
+anywhere. This scenario is tested by `ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplier`.
+
+**ReportingSubsystem_Report_IncludePurl_AddsPurlColumn**: With `IncludePurl`, the header is Name, Version, License,
+Supplier and Purl, and the row of Mono.Cecil ends with its purl as a code span. This scenario is tested by
+`ReportingSubsystem_Report_IncludePurl_AddsPurlColumn`.
 
 **ReportingSubsystem_Default_ListsDirectShippedOnly**: The default report lists the bundled packages that the
 first-party project chose and does not list the build tools. This scenario is tested by

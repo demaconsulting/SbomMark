@@ -85,6 +85,14 @@ sections:
                 tests:
                   - ReportCommand_Run_BuildDependencies_AddsSeparateSection
 
+              - id: SbomMarkTool-ReportCommand-Purl
+                title: >-
+                  The ReportCommand class shall add a Purl column to the report tables only with --purl.
+                justification: |
+                  The tables are short by default for documents, and the purl stays one option away (decision D64).
+                tests:
+                  - ReportCommand_Run_Purl_AddsPurlColumnOnlyWhenAsked
+
               - id: SbomMarkTool-ReportCommand-Input
                 title: >-
                   The ReportCommand class shall read the SBOM from an SBOM file or from the SBOM embedded under

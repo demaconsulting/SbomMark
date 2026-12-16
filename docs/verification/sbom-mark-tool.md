@@ -228,6 +228,10 @@ third-party and a build-time component is reported with `--group license`, `--th
 `--build-dependencies`; each option changes the report and none of them does without it. This scenario is tested by
 `SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport`.
 
+**SbomMarkTool_Report_Purl_AddsPurlColumnOnlyWhenAsked**: The built tool reports a hand-written SBOM with and without
+`--purl`; the Purl column and the purl of `Zed.Lib` appear only with the option. This scenario is tested by
+`SbomMarkTool_Report_Purl_AddsPurlColumnOnlyWhenAsked`.
+
 **SbomMarkTool_Check_DeniedLicensePolicy_ExitsOne**: An SBOM with a GPL-3.0-only dependency is checked with a policy
 that denies it; the tool prints `error SBM7301:` and exits with 1. This scenario is tested by
 `SbomMarkTool_Check_DeniedLicensePolicy_ExitsOne`.

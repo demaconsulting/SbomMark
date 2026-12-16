@@ -350,12 +350,12 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal)
                     {
                         "--random-identity", "--conclude-from-declared", "--embed", "--embed-notices", "--msi-payload",
-                        "--report-third-party-only", "--report-build-dependencies", "--trust-assets-package-folders",
+                        "--report-third-party-only", "--report-build-dependencies", "--report-purl", "--trust-assets-package-folders",
                         "--conformance-include-excluded"
                     }),
                 ["report"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--output", "--title", "--group", "--dependencies" },
-                    new HashSet<string>(StringComparer.Ordinal) { "--notices", "--third-party-only", "--build-dependencies" }),
+                    new HashSet<string>(StringComparer.Ordinal) { "--notices", "--third-party-only", "--build-dependencies", "--purl" }),
                 ["check"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--profile", "--policy", "--report", "--fail-on" },
                     new HashSet<string>(StringComparer.Ordinal) { "--include-excluded" }),

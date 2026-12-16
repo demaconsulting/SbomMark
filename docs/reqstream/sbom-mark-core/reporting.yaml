@@ -15,15 +15,15 @@ sections:
           - id: SbomMarkCore-Reporting-DependencyReport
             title: >-
               The Reporting subsystem shall render the dependency report as a Markdown table of components with name,
-              version, license, supplier and purl.
+              version, license and supplier, and without a purl column unless asked.
             justification: |
               The report is included in OTS design documents, user guides and release notes, so the same columns must
-              be there every time.
+              be there every time. The table is kept short for documents; the purl is in the SBOM (decision D64).
             children:
               - SbomMarkCore-MarkdownReporter-Output
               - SbomMarkCore-MarkdownReporter-UntrustedText
             tests:
-              - ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplierPurl
+              - ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplier
 
           - id: SbomMarkCore-Reporting-ReportOrder
             title: >-
@@ -102,6 +102,17 @@ sections:
               The build tools remain available when a document needs them, and are never mixed with what ships.
             tests:
               - ReportingSubsystem_IncludeBuildDependencies_AddsSeparateSection
+
+          - id: SbomMarkCore-Reporting-ReportPurl
+            title: >-
+              The Reporting subsystem shall add a purl column to the tables of the dependency report only when asked.
+            justification: |
+              Most documents do not need the purl, and anyone who does can read the SBOM; the option keeps it
+              available for the documents that want it (decision D64).
+            children:
+              - SbomMarkCore-MarkdownReporter-Purl
+            tests:
+              - ReportingSubsystem_Report_IncludePurl_AddsPurlColumn
 
           - id: SbomMarkCore-Reporting-ReportOptionCombination
             title: >-

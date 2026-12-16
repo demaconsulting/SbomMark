@@ -51,7 +51,9 @@ and `--build-dependencies` lists build-time and development-only
 components in a separate section, as [[#all]] shows. `--group license` or
 `--group supplier` makes one table per license or supplier, and
 `--third-party-only` leaves out the package itself and its first-party
-components. `--title <text>` replaces the title.
+components. `--title <text>` replaces the title. The tables have the
+columns Name, Version, License and Supplier; `--purl` adds a Purl column,
+for a reader who has no SBOM at hand.
 
 **Heading depth.** `--depth <n>` (1 to 6, default 1) sets the level of
 the title; every other heading is relative to it, so the text fits under

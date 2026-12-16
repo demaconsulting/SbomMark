@@ -228,6 +228,29 @@ public class GenerateCommandEmbedTests
     }
 
     /// <summary>
+    ///     Test that the report of generate has no Purl column by default and gets one with --report-purl.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ReportPurl_AddsPurlColumnOnlyWhenAsked()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+        var without = folder.Combine("without.md");
+        var with = folder.Combine("with.md");
+
+        // Act
+        CommandRunner.Run(GenerateCommand.Run, folder, out _, EmbedArguments(fixture, "--report-file", without, "--output", folder.Combine("out")));
+        CommandRunner.Run(GenerateCommand.Run, folder, out _, EmbedArguments(fixture, "--report-file", with, "--report-purl", "--output", folder.Combine("out2")));
+
+        // Assert
+        Assert.Contains("| Name | Version | License | Supplier |", File.ReadAllText(without), StringComparison.Ordinal);
+        Assert.DoesNotContain("Purl", File.ReadAllText(without), StringComparison.Ordinal);
+        Assert.Contains("| Name | Version | License | Supplier | Purl |", File.ReadAllText(with), StringComparison.Ordinal);
+        Assert.Contains("`pkg:nuget/Fixture.Dep@1.2.3`", File.ReadAllText(with), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that an expected identity that differs from the nuspec gives the warning SBM5003.
     /// </summary>
     [Fact]

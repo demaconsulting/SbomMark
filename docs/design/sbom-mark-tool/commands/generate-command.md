@@ -84,7 +84,8 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   `--embed`), `--expected-name` and `--expected-version` (the legacy identity that the nuspec is checked against);
 - `--report-file <file>` and `--notices-file <file>` (write the dependency report and the notices), the report options
   `--report-group none|license|supplier`, `--report-dependencies direct|all`, `--report-third-party-only` and
-  `--report-build-dependencies`, and `--notices-depth <1-6>`; the global `--depth` is the heading depth of the report.
+  `--report-build-dependencies` and `--report-purl`, and `--notices-depth <1-6>`; the global `--depth` is the heading
+  depth of the report.
 
 #### Key Methods
 

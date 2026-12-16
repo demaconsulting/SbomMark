@@ -221,6 +221,8 @@ public sealed class SbomReportOptions                                           
     public SbomReportDependencies Dependencies { get; init; } = SbomReportDependencies.Direct;
     // lists build and development components in a separate section (default false)
     public bool IncludeBuildDependencies { get; init; }
+    // adds a Purl column to the tables (default false) [D64]
+    public bool IncludePurl { get; init; }
 }
 
 public sealed class SbomNoticesOptions                                              // PR 5 [D25]

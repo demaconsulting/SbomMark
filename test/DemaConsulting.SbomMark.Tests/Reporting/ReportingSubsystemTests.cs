@@ -50,19 +50,36 @@ public class ReportingSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that the report is a table with the columns name, version, license, supplier and purl.
+    ///     Proves that the report is a table with the columns name, version, license and supplier, and no purl.
     /// </summary>
     [Fact]
-    public void ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplierPurl()
+    public void ReportingSubsystem_Report_ColumnsNameVersionLicenseSupplier()
     {
         // Arrange / Act
         using var fixture = new PackageFixture();
         var report = Report(ToolDocument(fixture));
 
-        // Assert: the header and one complete row
-        Assert.Contains("| Name | Version | License | Supplier | Purl |", report, StringComparison.Ordinal);
-        Assert.Contains("| Mono.Cecil | 0.11.6 | MIT | Jb Evain | `pkg:nuget/Mono.Cecil@0.11.6` |", report, StringComparison.Ordinal);
+        // Assert: the header and one complete row, and no purl anywhere
+        Assert.Contains("| Name | Version | License | Supplier |\n| --- | --- | --- | --- |\n", report, StringComparison.Ordinal);
+        Assert.Contains("| Mono.Cecil | 0.11.6 | MIT | Jb Evain |\n", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("Purl", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("pkg:", report, StringComparison.Ordinal);
         Assert.EndsWith("|\n", report, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the purl column is added when the options ask for it, and only then.
+    /// </summary>
+    [Fact]
+    public void ReportingSubsystem_Report_IncludePurl_AddsPurlColumn()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var report = Report(ToolDocument(fixture), new SbomReportOptions { IncludePurl = true });
+
+        // Assert: the header and one complete row with the purl as a code span
+        Assert.Contains("| Name | Version | License | Supplier | Purl |\n| --- | --- | --- | --- | --- |\n", report, StringComparison.Ordinal);
+        Assert.Contains("| Mono.Cecil | 0.11.6 | MIT | Jb Evain | `pkg:nuget/Mono.Cecil@0.11.6` |\n", report, StringComparison.Ordinal);
     }
 
     /// <summary>

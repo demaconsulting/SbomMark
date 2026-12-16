@@ -360,6 +360,17 @@ sections:
           A design document names the dependencies of other parties.
         tests:
           - SbomMarkMsbuild_Pack_ReportThirdPartyOnly_LeavesFirstPartyOut
+
+      - id: SbomMarkMsbuild-System-ReportPurl
+        title: >-
+          SbomMarkMsbuild shall leave the purl column out of the dependency report by default and add it when the
+          project sets SbomMarkReportPurl to true.
+        tags: [system]
+        justification: |
+          The tables are short for build-notes documents, and the purl stays one property away (decision D64).
+        tests:
+          - SbomMarkMsbuild_Pack_ReportPurl_AddsPurlColumnOnlyWhenAsked
+
       - id: SbomMarkMsbuild-System-BuildDependencies
         title: >-
           SbomMarkMsbuild shall include the build-time and development-only dependencies in the SBOMs by default and

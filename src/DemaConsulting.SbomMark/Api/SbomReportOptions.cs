@@ -87,6 +87,12 @@ public sealed class SbomReportOptions
     ///     shipped components. The default is false.
     /// </summary>
     public bool IncludeBuildDependencies { get; init; }
+
+    /// <summary>
+    ///     Gets whether the tables have a Purl column. The default is false, so that the tables stay short
+    ///     (Name, Version, License and Supplier); the package URL stays in the SBOM.
+    /// </summary>
+    public bool IncludePurl { get; init; }
 }
 
 /// <summary>

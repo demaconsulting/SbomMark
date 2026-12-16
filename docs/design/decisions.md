@@ -198,6 +198,9 @@ The summary lists every decision, D1 to D62, in order, each with the status that
   builds of one checkout are not), settings that a response file cannot carry go on the command line, a missing .NET 10
   runtime is SBM5004, real Visual Studio and C++ builds are a known limitation, and the development dependency is not
   private unless the reference says so.
+- **D64** (**Accepted (owner)**, 2026-12-15; for 0.1.1): The dependency report table has the columns Name, Version,
+  License and Supplier; the Purl column is opt-in (`--purl`, `--report-purl`, `SbomMarkReportPurl`,
+  `SbomReportOptions.IncludePurl`).
 
 ## Decisions
 
@@ -2614,6 +2617,25 @@ The summary lists every decision, D1 to D62, in order, each with the status that
   line, and the incremental build sees it as any other change. The node reuse of MSBuild with `SbomMarkTaskHost` is
   tested with a copy of the task assembly that the next build replaces; without the task host the assembly stays
   locked in a kept node, which depends on the operating system and is not asserted.
+
+### D64. The dependency report has no Purl column by default
+
+- **Status**: **Accepted (owner)**, 2026-12-15, for the 0.1.1 patch release. It changes the default of the table of
+  decision D25.
+- **Context**: The table of the dependency report had the columns Name, Version, License, Supplier and Purl. The
+  report is included in build-notes PDFs, where the long purls make the table wide, and anyone who needs the purl of
+  a component can read the SBOM, which always has it.
+- **Decision**: The default table has the columns Name, Version, License and Supplier. The Purl column is added only
+  when asked: `sbommark report --purl`, `sbommark generate --report-purl`, the MSBuild property `SbomMarkReportPurl`
+  (default `false`, the task setting `ReportPurl`) and the report option `SbomReportOptions.IncludePurl` (default
+  `false`). The option is independent of the other report options, applies to every table (also the grouped ones and
+  the build-time section) and writes the purl as a code span, as before. The SBOM and the notices are not affected.
+- **Alternatives considered**: dropping the column without an option (rejected: documents that list the purls, such
+  as security reviews, lose it); an option that removes it (rejected: the short table is what most documents want, so
+  it is the default).
+- **Consequences**: `SbomReportOptions.IncludePurl` is added to `PublicAPI.Unshipped.txt` (an addition, no change of
+  a shipped member). A document that includes the report with the old five columns changes when it is generated
+  again; it passes `--purl` or sets `SbomMarkReportPurl` to keep them.
 
 ## Review Disposition
 

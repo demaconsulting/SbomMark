@@ -475,7 +475,8 @@ internal static class GenerateCommand
             GroupBy = ReportCommand.ParseGrouping(context.GetOption("--report-group")),
             ThirdPartyOnly = context.HasFlag("--report-third-party-only"),
             Dependencies = ReportCommand.ParseDependencies(context.GetOption("--report-dependencies")),
-            IncludeBuildDependencies = context.HasFlag("--report-build-dependencies")
+            IncludeBuildDependencies = context.HasFlag("--report-build-dependencies"),
+            IncludePurl = context.HasFlag("--report-purl")
         };
         return new DocumentOptions(context.GetOption("--report-file"), context.GetOption("--notices-file"), report, notices);
     }

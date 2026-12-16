@@ -492,6 +492,10 @@ heading by default, a `MIT` group with `SbomMarkReportGrouping=license` and supp
 report and not of the report with `SbomMarkReportThirdPartyOnly=true`, while a third-party package stays. This scenario
 is tested by `SbomMarkMsbuild_Pack_ReportThirdPartyOnly_LeavesFirstPartyOut`.
 
+**SbomMarkMsbuild_Pack_ReportPurl_AddsPurlColumnOnlyWhenAsked**: The report of the tool-shaped package has the columns
+Name, Version, License and Supplier by default, and with `SbomMarkReportPurl=true` a Purl column with the purl of
+`Newtonsoft.Json`. This scenario is tested by `SbomMarkMsbuild_Pack_ReportPurl_AddsPurlColumnOnlyWhenAsked`.
+
 **SbomMarkMsbuild_Pack_SeveralDecorationFilesAndVariableFile_Combined**: `SbomMarkDecorationFile` lists two files and
 `SbomMarkVariableFile` a VersionMark capture; the embedded SBOM holds the component of each file with the versions of
 the capture. This scenario is tested by the test of the same name.

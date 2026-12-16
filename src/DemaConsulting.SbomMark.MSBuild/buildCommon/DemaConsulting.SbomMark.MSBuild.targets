@@ -59,6 +59,7 @@
     <SbomMarkReportDependencies Condition="'$(SbomMarkReportDependencies)' == ''">direct</SbomMarkReportDependencies>
     <SbomMarkReportThirdPartyOnly Condition="'$(SbomMarkReportThirdPartyOnly)' == ''">false</SbomMarkReportThirdPartyOnly>
     <SbomMarkReportIncludeBuildDependencies Condition="'$(SbomMarkReportIncludeBuildDependencies)' == ''">false</SbomMarkReportIncludeBuildDependencies>
+    <SbomMarkReportPurl Condition="'$(SbomMarkReportPurl)' == ''">false</SbomMarkReportPurl>
     <SbomMarkNoticesDepth Condition="'$(SbomMarkNoticesDepth)' == ''">1</SbomMarkNoticesDepth>
     <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
     <SbomMarkConformanceIncludeExcluded Condition="'$(SbomMarkConformanceIncludeExcluded)' == ''">false</SbomMarkConformanceIncludeExcluded>
@@ -259,6 +260,7 @@
                            ReportDependencies="$(SbomMarkReportDependencies)"
                            ReportThirdPartyOnly="$(SbomMarkReportThirdPartyOnly)"
                            ReportIncludeBuildDependencies="$(SbomMarkReportIncludeBuildDependencies)"
+                           ReportPurl="$(SbomMarkReportPurl)"
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            DecorationFile="$(_SbomMarkDecorationFile)"
@@ -684,6 +686,7 @@
                            ReportDependencies="$(SbomMarkReportDependencies)"
                            ReportThirdPartyOnly="$(SbomMarkReportThirdPartyOnly)"
                            ReportIncludeBuildDependencies="$(SbomMarkReportIncludeBuildDependencies)"
+                           ReportPurl="$(SbomMarkReportPurl)"
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
                            DecorationFile="$(_SbomMarkPcDecorationFile)"

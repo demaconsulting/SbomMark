@@ -31,6 +31,17 @@ sections:
                 tests:
                   - MarkdownReporter_Report_ThirdPartyOnly_ExcludesFirstParty
 
+              - id: SbomMarkCore-MarkdownReporter-Purl
+                title: >-
+                  The MarkdownReporter class shall write the purl of each component as a code span in a last column of
+                  every table of the dependency report when the options ask for it, and write no purl column
+                  otherwise.
+                justification: |
+                  The default table is short for documents, and the purl stays available on request (decision D64).
+                tests:
+                  - MarkdownReporter_Report_IncludePurl_GroupedTablesHavePurlColumn
+                  - MarkdownReporter_Report_Default_GroupedTablesHaveNoPurlColumn
+
               - id: SbomMarkCore-MarkdownReporter-DepthRange
                 title: >-
                   The MarkdownReporter class shall reject a heading depth outside 1 to 6.

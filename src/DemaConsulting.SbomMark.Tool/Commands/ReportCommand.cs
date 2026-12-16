@@ -73,7 +73,8 @@ internal static class ReportCommand
             GroupBy = ParseGrouping(context.GetOption("--group")),
             ThirdPartyOnly = context.HasFlag("--third-party-only"),
             Dependencies = ParseDependencies(context.GetOption("--dependencies")),
-            IncludeBuildDependencies = context.HasFlag("--build-dependencies")
+            IncludeBuildDependencies = context.HasFlag("--build-dependencies"),
+            IncludePurl = context.HasFlag("--purl")
         };
 
         // Load the document and write the text to memory first, so that a failure leaves no partial output
