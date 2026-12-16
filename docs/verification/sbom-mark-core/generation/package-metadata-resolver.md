@@ -19,6 +19,8 @@ N/A - standard test environment. The package cache is created in a temporary fol
 - A cached package resolves with its nuspec and source feed; a package that is not in any folder resolves to nothing.
 - The distribution URL and the file name are in the lowercase flat container form.
 - A file path that leaves the package folder is not read.
+- Comma-separated authors are normalized to a comma-and-space list without invisible characters, a single author is
+  unchanged, and a text without a name gives nothing.
 
 #### Test Scenarios
 
@@ -43,3 +45,20 @@ relative paths. This scenario is tested by `PackageMetadataResolver_ConfinedPath
 **PackageMetadataResolver_IsNuGetOrg_ExactHostOnly**: Only the https service hosts `api.nuget.org` and `www.nuget.org`
 are nuget.org; a mirror, a lookalike host, a plain http address, text that is not an address and no source are not. This
 scenario is tested by `PackageMetadataResolver_IsNuGetOrg_ExactHostOnly`.
+
+**NuspecInfo_NormalizeAuthors_CommaSeparated_JoinedWithCommaSpace**: Authors written without a space after the commas
+(`Contoso,Alexander Rose,graphql-dotnet`), with extra white space, with a trailing comma, with empty names between
+commas and already normalized all give the names joined by a comma and a space
+(`Contoso, Alexander Rose, graphql-dotnet`, `A, B, C`, `A, B`). This scenario is tested by
+`NuspecInfo_NormalizeAuthors_CommaSeparated_JoinedWithCommaSpace`.
+
+**NuspecInfo_NormalizeAuthors_SingleAuthor_Unchanged**: A single author (`Polyfill`, `John Q. Public`, and one with
+surrounding white space or a semicolon) is returned trimmed, with its inner spaces and punctuation kept. This scenario
+is tested by `NuspecInfo_NormalizeAuthors_SingleAuthor_Unchanged`.
+
+**NuspecInfo_NormalizeAuthors_NoNames_ReturnsNull**: No text, an empty text, white space, and commas without a name give
+null. This scenario is tested by `NuspecInfo_NormalizeAuthors_NoNames_ReturnsNull`.
+
+**NuspecInfo_NormalizeAuthors_Result_HasNoInvisibleCharacters**: The normalized text is plain ASCII and holds none of
+the zero-width space, zero-width non-joiner, zero-width joiner, word joiner, no-break space or byte order mark. This
+scenario is tested by `NuspecInfo_NormalizeAuthors_Result_HasNoInvisibleCharacters`.

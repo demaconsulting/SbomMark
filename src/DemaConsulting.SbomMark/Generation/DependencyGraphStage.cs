@@ -306,14 +306,14 @@ internal sealed class DependencyGraphStage(
         component.Classification.Archive = true;
         component.Classification.Structured = true;
 
-        // The supplier is inferred from the authors (decision D11)
-        if (nuspec?.Authors is { } authors)
+        // The supplier is inferred from the authors as a comma-and-space list (decisions D11 and D66)
+        if (NuspecInfo.NormalizeAuthors(nuspec?.Authors) is { } authors)
         {
             component.Supplier = new Party { Name = authors, Source = ValueSource.Inferred };
             component.Manufacturer = new Party
             {
                 Name = authors,
-                Url = nuspec.ProjectUrl ?? nuspec.RepositoryUrl,
+                Url = nuspec!.ProjectUrl ?? nuspec.RepositoryUrl,
                 Source = ValueSource.Inferred,
             };
         }

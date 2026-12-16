@@ -130,6 +130,23 @@ requirements; the units are verified in *LicenseResolver Verification*.
 inferred) and a manufacturer with its project URL. This scenario is tested by
 `GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl`.
 
+**GenerationSubsystem_Dependency_CommaSeparatedAuthors_SupplierAndManufacturerJoinedWithCommaSpace**: A dependency whose
+nuspec authors are `Contoso,Alexander Rose,graphql-dotnet` has the supplier and the manufacturer
+`Contoso, Alexander Rose, graphql-dotnet`, both marked as inferred, the manufacturer keeps the project URL, and both
+written formats hold the new text and not the original. This scenario is tested by
+`GenerationSubsystem_Dependency_CommaSeparatedAuthors_SupplierAndManufacturerJoinedWithCommaSpace`.
+
+**GenerationSubsystem_Subject_CommaSeparatedAuthors_SupplierJoinedWithCommaSpace**: A subject whose nuspec authors are
+`Alpha,Beta` has the supplier and the manufacturer `Alpha, Beta`. This scenario is tested by
+`GenerationSubsystem_Subject_CommaSeparatedAuthors_SupplierJoinedWithCommaSpace`.
+
+**GenerationSubsystem_Subject_SupplierOptionWithCommas_Unchanged**: A supplier option `Contoso,Inc.` is used exactly as
+given, for the supplier and the manufacturer of the subject. This scenario is tested by
+`GenerationSubsystem_Subject_SupplierOptionWithCommas_Unchanged`.
+
+The decoration case (a supplier that a decoration sets is kept as given) is verified in *Decoration Verification*
+(`DecorationSubsystem_Supplier_WithCommas_KeptAsGiven`), and the helper in *PackageMetadataResolver Verification*.
+
 **GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006**: A subject whose supplier equals its package id gets the
 warning SBM3006. This scenario is tested by `GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006`.
 

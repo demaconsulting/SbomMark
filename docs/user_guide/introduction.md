@@ -219,6 +219,39 @@ writes the third-party notices instead (every redistributed component, without v
 `--output` apply to it. A package that embeds no SBOM is the error `SBM6001`, and a package that is missing or is not a
 zip archive is `SBM3007`.
 
+With `--group license` or `--group supplier` the report has one table per license or per supplier, under a heading that
+names it, and the tables leave out the column of the grouped-by field: no License column when you group by license, and
+no Supplier column when you group by supplier. The heading already shows the value, so a column that repeated it in
+every row would only widen the table. The Purl column, when you ask for it with `--purl`, stays the last column. The
+same holds for `sbommark generate --report-group`, the MSBuild property `SbomMarkReportGrouping` and the report option
+`SbomReportOptions.GroupBy`. A report that you do not group keeps the four columns. For example, `sbommark report
+My.Lib.1.0.0.cdx.json --dependencies all --group license` writes:
+
+```markdown
+## Shipped Components
+
+### MIT
+
+| Name | Version | Supplier |
+| --- | --- | --- |
+| GraphQL.Client | 6.1.0 | Contoso, Alexander Rose, graphql-dotnet |
+| GraphQL.Client.Abstractions | 6.1.0 | Contoso, Alexander Rose, graphql-dotnet |
+| System.Reactive | 6.0.0 | .NET Foundation and Contributors |
+```
+
+The supplier of a dependency is inferred from the authors of its nuspec (the package metadata). NuGet writes several
+authors as one comma-separated text, often without a space (`Contoso,Alexander Rose,graphql-dotnet`), which a table
+cannot wrap at the comma. SbomMark splits the authors at the commas, trims each name, drops empty names and joins the
+names with a comma and one space (`Contoso, Alexander Rose, graphql-dotnet`), for the supplier and the manufacturer, in
+the SBOM and in the report. The text is plain: no zero-width or non-breaking character is added. A single author stays
+as it is. A supplier that you give is never changed: a decoration file, the SBOM of a dependency, the MSBuild
+properties and `--supplier` keep their text exactly.
+**Change in 0.1.3**: the tables of a grouped report no longer repeat the grouped-by value in a column, and the supplier
+and manufacturer that are inferred from comma-separated nuspec authors have a space after each comma. A document that
+includes a grouped report, and a committed SBOM of a package whose dependencies have several authors, change when they
+are generated again; the heading of a report grouped by supplier changes the same way. An ungrouped report, the
+notices and a supplier that you set are unchanged. To keep the old text of a supplier, set it in a decoration file.
+
 ## Command Diagnostics
 
 The commands print every finding with its severity and code, such as `warning SBM3010: ...`, and exit with code 1
@@ -1068,7 +1101,8 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkFormats` (default: `CycloneDX;SPDX`): the formats to embed
 - `SbomMarkTimestamp` (default: none): the SBOM time stamp; else NuGet's `DeterministicTimestamp`, then
   `SOURCE_DATE_EPOCH`, then now
-- `SbomMarkSupplier` (default: the authors): the supplier of the package (`SbomGenerationPackageSupplier` is accepted)
+- `SbomMarkSupplier` (default: the authors, as a comma-and-space list when the nuspec has several): the supplier of
+  the package (`SbomGenerationPackageSupplier` is accepted); a value that you set is used exactly as written
 - `SbomMarkAuthor`, `SbomMarkAuthorUrl`, `SbomMarkAuthorEmail` (default: supplier, project URL, none): the SBOM creator
   (BSI TR-03183-2)
 - `SbomMarkManufacturerUrl` (default: project URL, else repository URL): the manufacturer URL of the package

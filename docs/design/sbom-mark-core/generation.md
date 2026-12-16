@@ -245,8 +245,10 @@ attribution stay in the engine and work on the combined model.
    - the reviewed conclusions of the caller are not part of this step: `SbomGenerator` applies them to the finished
      model after the engine and before the decoration (decision D54), so they replace what this step concluded, and
      a decoration replaces them.
-6. **Supplier and manufacturer** [D11]: the supplier is `Organization: {authors}` with `Source=Inferred`; the
-   manufacturer is `{authors, projectUrl, else the repository url}`.
+6. **Supplier and manufacturer** [D11, D66]: the supplier is `Organization: {authors}` with `Source=Inferred`; the
+   manufacturer is `{authors, projectUrl, else the repository url}`. The authors are the comma-separated names of the
+   nuspec joined by a comma and a space (`NuspecInfo.NormalizeAuthors`); a supplier that a caller, a decoration or an
+   embedded SBOM gives is not normalized.
 7. **Classification** [D6] (`DependencyClassifier`): every restore-graph package is recorded and classified from
    evidence, in this order (see *DependencyClassifier Design*):
    - packages that the nuspec declares as dependencies, and everything reachable from them, flow to consumers and are
@@ -283,7 +285,8 @@ attribution stay in the engine and work on the combined model.
 8. **Subject**:
    - the id and version come from the nuspec (the normalized version);
    - the kind comes from the caller;
-   - the supplier is taken from the caller, else from the nuspec authors (SBM3006 when it is missing or equals the
+   - the supplier is taken from the caller, else from the nuspec authors as a comma-and-space list [D66] (SBM3006 when
+     it is missing or equals the
      assets project name or the package id);
    - the manufacturer URL is the caller's `ManufacturerUrl`, then projectUrl, then the repository url;
    - the declared license comes from the nuspec, and the concluded license has the provenance `first-party`;

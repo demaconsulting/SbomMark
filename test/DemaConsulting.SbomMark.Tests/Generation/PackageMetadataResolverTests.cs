@@ -132,4 +132,73 @@ public class PackageMetadataResolverTests
         Assert.False(Metadata("not a uri nuget.org").IsNuGetOrg);
         Assert.False(Metadata(null).IsNuGetOrg);
     }
+
+    /// <summary>
+    ///     Proves that comma-separated authors become a list of names joined by a comma and a space: with no space after
+    ///     the commas, with extra white space, with empty names and with a list that is already normalized.
+    /// </summary>
+    /// <param name="authors">The authors text as a nuspec holds it.</param>
+    /// <param name="expected">The normalized text.</param>
+    [Theory]
+    [InlineData("Contoso,Alexander Rose,graphql-dotnet", "Contoso, Alexander Rose, graphql-dotnet")]
+    [InlineData("  A ,  B  ,   C  ", "A, B, C")]
+    [InlineData("A,B,", "A, B")]
+    [InlineData(",A,,B", "A, B")]
+    [InlineData("A, B", "A, B")]
+    public void NuspecInfo_NormalizeAuthors_CommaSeparated_JoinedWithCommaSpace(string authors, string expected)
+    {
+        // Act / Assert
+        Assert.Equal(expected, NuspecInfo.NormalizeAuthors(authors));
+    }
+
+    /// <summary>
+    ///     Proves that a single author is returned as trimmed, with its inner spaces and punctuation kept.
+    /// </summary>
+    /// <param name="authors">The authors text.</param>
+    /// <param name="expected">The expected text.</param>
+    [Theory]
+    [InlineData("Polyfill", "Polyfill")]
+    [InlineData("John Q. Public", "John Q. Public")]
+    [InlineData("  Contoso  ", "Contoso")]
+    [InlineData("A;B", "A;B")]
+    public void NuspecInfo_NormalizeAuthors_SingleAuthor_Unchanged(string authors, string expected)
+    {
+        // Act / Assert
+        Assert.Equal(expected, NuspecInfo.NormalizeAuthors(authors));
+    }
+
+    /// <summary>
+    ///     Proves that no authors text, and a text without a name, give no supplier.
+    /// </summary>
+    /// <param name="authors">The authors text.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(",,")]
+    [InlineData(" , ")]
+    public void NuspecInfo_NormalizeAuthors_NoNames_ReturnsNull(string? authors)
+    {
+        // Act / Assert
+        Assert.Null(NuspecInfo.NormalizeAuthors(authors));
+    }
+
+    /// <summary>
+    ///     Proves that the normalized text is plain ASCII with an ordinary space: no zero-width, non-breaking or byte
+    ///     order mark characters are added.
+    /// </summary>
+    [Fact]
+    public void NuspecInfo_NormalizeAuthors_Result_HasNoInvisibleCharacters()
+    {
+        // Act
+        var result = NuspecInfo.NormalizeAuthors("Contoso,Alexander Rose,graphql-dotnet");
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.All(result, c => Assert.True(c < 128));
+        foreach (var invisible in new[] { '\u200B', '\u200C', '\u200D', '\u2060', '\u00A0', Convert.ToChar(65279) })
+        {
+            Assert.DoesNotContain(invisible, result);
+        }
+    }
 }

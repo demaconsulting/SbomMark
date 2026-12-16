@@ -597,6 +597,7 @@ sections:
           - SbomMarkCore-Reporting-ReportTitleSummary
           - SbomMarkCore-Reporting-ReportDepth
           - SbomMarkCore-Reporting-ReportGrouping
+          - SbomMarkCore-Reporting-ReportGroupedColumn
           - SbomMarkCore-Reporting-ReportThirdPartyOnly
           - SbomMarkCore-Reporting-ReportOptions
           - SbomMarkCore-Reporting-ReportTransitive

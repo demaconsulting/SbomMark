@@ -1203,7 +1203,10 @@ public class IntegrationTests
         // Assert: the license groups, the filter, and the build section each appear only with their option
         Assert.Equal(0, grouped);
         Assert.Contains("### Apache-2.0", byLicense);
+        Assert.Contains("| Name | Version | Supplier |", byLicense);
+        Assert.DoesNotContain("License |", byLicense);
         Assert.DoesNotContain("### Apache-2.0", plain);
+        Assert.Contains("| Name | Version | License | Supplier |", plain);
         Assert.Equal(0, third);
         Assert.Contains("| Acme.Own |", plain);
         Assert.DoesNotContain("| Acme.Own |", thirdParty);

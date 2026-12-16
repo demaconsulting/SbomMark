@@ -104,18 +104,26 @@ sections:
 
           - id: SbomMarkCore-Generation-SupplierManufacturer
             title: >-
-              The Generation subsystem shall take the supplier from the authors and mark it as inferred, shall set the
-              manufacturer with the project URL, and, for the subject, shall warn when the supplier equals the
-              package id or the project name of the assets file.
+              The Generation subsystem shall take the supplier from the authors and mark it as inferred, writing
+              comma-separated authors as a list of names joined by a comma and a space, shall set the manufacturer with
+              the project URL, and, for the subject, shall warn when the supplier equals the package id or the project
+              name of the assets file.
             justification: |
               NTIA requires a supplier for every component, and NuGet metadata only names authors, so the supplier
               is inferred and marked as such. A supplier that merely repeats the package id or the project name
-              (the SDK defaults the authors to the assembly name) is not a real supplier.
-              The rule follows decision D11 (see the Design Decisions document).
+              (the SDK defaults the authors to the assembly name) is not a real supplier. NuGet authors are a
+              comma-separated string that is often written without spaces; the inferred text is a readable list, while
+              a supplier that the caller, a decoration or an embedded SBOM gives is kept as given.
+              The rule follows decisions D11 and D66 (see the Design Decisions document).
             children:
               - SbomMarkCore-GenerationEngine-Components
+              - SbomMarkCore-PackageMetadataResolver-AuthorList
             tests:
               - GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl
+              - GenerationSubsystem_Dependency_CommaSeparatedAuthors_SupplierAndManufacturerJoinedWithCommaSpace
+              - GenerationSubsystem_Subject_CommaSeparatedAuthors_SupplierJoinedWithCommaSpace
+              - GenerationSubsystem_Subject_SupplierOptionWithCommas_Unchanged
+              - DecorationSubsystem_Supplier_WithCommas_KeptAsGiven
               - GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006
               - GenerationSubsystem_SupplierEqualsAssetsProjectName_WarnsSbm3006
 

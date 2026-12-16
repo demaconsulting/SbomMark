@@ -344,10 +344,11 @@ sections:
       - id: SbomMarkMsbuild-System-ReportGrouping
         title: >-
           SbomMarkMsbuild shall group the components of the dependency report by license or by supplier when the
-          project sets the grouping property.
+          project sets the grouping property, and leave the column of the grouped-by field out of the tables.
         tags: [system]
         justification: |
-          A document needs the report in the shape that it can include.
+          A document needs the report in the shape that it can include, and the heading of a group already shows the
+          grouped-by field (decision D66).
         tests:
           - SbomMarkMsbuild_Pack_ReportGrouping_GroupsByLicenseAndSupplier
 

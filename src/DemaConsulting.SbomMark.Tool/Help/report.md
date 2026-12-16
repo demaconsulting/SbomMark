@@ -49,7 +49,8 @@ to standard error, so that standard output holds only the Markdown.
 dependencies in one table. `--dependencies all` adds the transitive ones,
 and `--build-dependencies` lists build-time and development-only
 components in a separate section, as [[#all]] shows. `--group license` or
-`--group supplier` makes one table per license or supplier, and
+`--group supplier` makes one table per license or supplier, which leaves
+out the License or Supplier column because the heading shows it, and
 `--third-party-only` leaves out the package itself and its first-party
 components. `--title <text>` replaces the title. The tables have the
 columns Name, Version, License and Supplier; `--purl` adds a Purl column,

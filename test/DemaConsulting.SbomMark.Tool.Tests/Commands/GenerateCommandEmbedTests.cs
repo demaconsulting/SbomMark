@@ -204,6 +204,8 @@ public class GenerateCommandEmbedTests
         var reportText = Encoding.UTF8.GetString(reportBytes);
         Assert.StartsWith("## ", reportText, StringComparison.Ordinal);
         Assert.Contains("Fixture.Transitive", reportText, StringComparison.Ordinal);
+        Assert.Contains("| Name | Version | Supplier |", reportText, StringComparison.Ordinal);
+        Assert.DoesNotContain("License |", reportText, StringComparison.Ordinal);
         Assert.StartsWith("### ", File.ReadAllText(notices), StringComparison.Ordinal);
     }
 

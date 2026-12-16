@@ -286,7 +286,7 @@ internal static class MarkdownReporter
 
         if (grouping == SbomReportGrouping.None)
         {
-            WriteTable(text, components, includePurl);
+            WriteTable(text, components, includePurl, SbomReportGrouping.None);
             return;
         }
 
@@ -297,7 +297,7 @@ internal static class MarkdownReporter
         foreach (var group in groups)
         {
             text.Append(Heading(depth + 1, group.Key + groupSuffix)).Append('\n');
-            WriteTable(text, group.ToList(), includePurl);
+            WriteTable(text, group.ToList(), includePurl, grouping);
             text.Append('\n');
         }
 
@@ -311,25 +311,38 @@ internal static class MarkdownReporter
     /// <param name="text">The output.</param>
     /// <param name="components">The components, which are sorted here.</param>
     /// <param name="includePurl">True to add the Purl column.</param>
-    private static void WriteTable(StringBuilder text, List<Component> components, bool includePurl)
+    /// <param name="grouping">The grouping of the section; the column of the grouped-by field is left out (decision D66).</param>
+    private static void WriteTable(StringBuilder text, List<Component> components, bool includePurl, SbomReportGrouping grouping)
     {
-        text.Append(includePurl ? "| Name | Version | License | Supplier | Purl |\n" : "| Name | Version | License | Supplier |\n");
-        text.Append(includePurl ? "| --- | --- | --- | --- | --- |\n" : "| --- | --- | --- | --- |\n");
+        // One column list drives the header, the separator, and the cells, so they cannot disagree
+        var columns = new List<(string Header, Func<Component, string> Cell)>
+        {
+            ("Name", c => Cell(c.Name)),
+            ("Version", c => Cell(c.Version)),
+        };
+        if (grouping != SbomReportGrouping.License)
+        {
+            columns.Add(("License", c => Cell(LicenseText(c))));
+        }
+
+        if (grouping != SbomReportGrouping.Supplier)
+        {
+            columns.Add(("Supplier", c => Cell(c.Supplier?.Name)));
+        }
+
+        if (includePurl)
+        {
+            columns.Add(("Purl", c => MarkdownText.CodeSpan(c.Purl?.ToString(), inTableCell: true)));
+        }
+
+        text.Append("| ").Append(string.Join(" | ", columns.Select(c => c.Header))).Append(" |\n");
+        text.Append("| ").Append(string.Join(" | ", columns.Select(_ => "---"))).Append(" |\n");
         foreach (var component in components
                      .OrderBy(c => c.Name, StringComparer.Ordinal)
                      .ThenBy(c => c.Version, StringComparer.Ordinal)
                      .ThenBy(c => c.Key, StringComparer.Ordinal))
         {
-            text.Append("| ").Append(Cell(component.Name))
-                .Append(" | ").Append(Cell(component.Version))
-                .Append(" | ").Append(Cell(LicenseText(component)))
-                .Append(" | ").Append(Cell(component.Supplier?.Name));
-            if (includePurl)
-            {
-                text.Append(" | ").Append(MarkdownText.CodeSpan(component.Purl?.ToString(), inTableCell: true));
-            }
-
-            text.Append(" |\n");
+            text.Append("| ").Append(string.Join(" | ", columns.Select(c => c.Cell(component)))).Append(" |\n");
         }
     }
 

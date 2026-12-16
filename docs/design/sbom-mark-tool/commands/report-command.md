@@ -17,7 +17,8 @@ The command is stateless: a static class with no instance state. Its input is th
 - the one positional argument: an SBOM file (CycloneDX or SPDX JSON), or a `.nupkg` package;
 - `--output <file>` (default standard output), `--title <text>`, and the global `--depth` (the heading depth of the
   title, default 1);
-- `--group none|license|supplier`, `--dependencies direct|all`, `--third-party-only`, `--build-dependencies` and
+- `--group none|license|supplier` (a grouped table leaves out the grouped-by column, decision D66),
+  `--dependencies direct|all`, `--third-party-only`, `--build-dependencies` and
   `--purl` (the Purl column, off by default, decision D64), which become `SbomReportOptions`;
 - `--notices`, which selects `SbomNoticesOptions` (depth and title only) instead.
 

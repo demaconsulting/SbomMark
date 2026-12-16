@@ -105,6 +105,28 @@ public class DecorationSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a supplier that a decoration sets is kept as given, even when it contains commas: only the
+    ///     supplier that is inferred from the nuspec authors is normalized (decision D66).
+    /// </summary>
+    [Fact]
+    public void DecorationSubsystem_Supplier_WithCommas_KeptAsGiven()
+    {
+        // Arrange: a package with an inferred supplier
+        var model = DecorationEngineTests.Package();
+        CorpusModels.AddPackage(model, "Comma.Package", "1.0.0", "Old, Authors");
+        var document = Document(model);
+
+        // Act: override the supplier with a text that holds commas without spaces
+        Apply(document, """
+            overrides:
+              - { match: { name: Comma.Package }, supplier: { organization: "Contoso,Inc.,Ltd" } }
+            """);
+
+        // Assert: the text is exactly as given
+        Assert.Equal("Contoso,Inc.,Ltd", Assert.Single(document.Components, c => c.Name == "Comma.Package").Supplier);
+    }
+
+    /// <summary>
     ///     Proves the license operation: declared and concluded licenses are overridden and the concluded one records
     ///     the provenance decoration in both formats.
     /// </summary>

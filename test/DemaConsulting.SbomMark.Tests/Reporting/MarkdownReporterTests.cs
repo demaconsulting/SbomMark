@@ -59,13 +59,13 @@ public partial class MarkdownReporterTests
         using var fixture = new PackageFixture();
         var report = Report(ToolDocument(fixture), new SbomReportOptions { GroupBy = SbomReportGrouping.License });
 
-        // Assert: BSD-3-Clause before MIT, one table each
+        // Assert: BSD-3-Clause before MIT, one table each, without the License column that the heading shows
         Assert.True(report.IndexOf("### BSD-3-Clause", StringComparison.Ordinal) < report.IndexOf("### MIT", StringComparison.Ordinal));
-        Assert.Equal(2, report.Split('\n').Count(l => l == "| Name | Version | License | Supplier |"));
+        Assert.Equal(2, report.Split('\n').Count(l => l == "| Name | Version | Supplier |"));
     }
 
     /// <summary>
-    ///     Proves that every grouped table has the purl column when the options ask for it.
+    ///     Proves that every grouped table has the purl column when the options ask for it, as the last column.
     /// </summary>
     [Fact]
     public void MarkdownReporter_Report_IncludePurl_GroupedTablesHavePurlColumn()
@@ -75,9 +75,9 @@ public partial class MarkdownReporterTests
         var report = Report(ToolDocument(fixture), new SbomReportOptions { GroupBy = SbomReportGrouping.License, IncludePurl = true });
 
         // Assert: both tables have the column, and a row ends with its purl
-        Assert.Equal(2, report.Split('\n').Count(l => l == "| Name | Version | License | Supplier | Purl |"));
-        Assert.Equal(2, report.Split('\n').Count(l => l == "| --- | --- | --- | --- | --- |"));
-        Assert.Contains("| Mono.Cecil | 0.11.6 | MIT | Jb Evain | `pkg:nuget/Mono.Cecil@0.11.6` |\n", report, StringComparison.Ordinal);
+        Assert.Equal(2, report.Split('\n').Count(l => l == "| Name | Version | Supplier | Purl |"));
+        Assert.Equal(2, report.Split('\n').Count(l => l == "| --- | --- | --- | --- |"));
+        Assert.Contains("| Mono.Cecil | 0.11.6 | Jb Evain | `pkg:nuget/Mono.Cecil@0.11.6` |\n", report, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -90,12 +90,90 @@ public partial class MarkdownReporterTests
         using var fixture = new PackageFixture();
         var report = Report(ToolDocument(fixture), new SbomReportOptions { GroupBy = SbomReportGrouping.Supplier, IncludeBuildDependencies = true });
 
-        // Assert: every table row has four cells, and the table separator has four columns
+        // Assert: every table row has three cells, and no purl appears
         var rows = report.Split('\n').Where(l => l.StartsWith("| ", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(rows);
         Assert.DoesNotContain("Purl", report, StringComparison.Ordinal);
         Assert.DoesNotContain("pkg:", report, StringComparison.Ordinal);
-        Assert.All(rows, row => Assert.Equal(5, row.Count(c => c == '|')));
+        Assert.All(rows, row => Assert.Equal(4, row.Count(c => c == '|')));
+    }
+
+    /// <summary>
+    ///     Proves that a report grouped by license leaves the License column out of every table, in the shipped and
+    ///     the build-time section, and keeps the other columns.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Report_GroupByLicense_OmitsLicenseColumn()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var report = Report(ToolDocument(fixture), new SbomReportOptions { GroupBy = SbomReportGrouping.License, IncludeBuildDependencies = true });
+
+        // Assert: no table has a License column; the separator, the header and the rows agree
+        var lines = report.Split('\n');
+        var headers = lines.Where(l => l.StartsWith("| Name |", StringComparison.Ordinal)).ToList();
+        Assert.True(headers.Count >= 2);
+        Assert.All(headers, header => Assert.Equal("| Name | Version | Supplier |", header));
+        Assert.DoesNotContain(lines, l => l.Contains("License |", StringComparison.Ordinal));
+        Assert.Equal(headers.Count, lines.Count(l => l == "| --- | --- | --- |"));
+        Assert.Contains("| Mono.Cecil | 0.11.6 | Jb Evain |\n", report, StringComparison.Ordinal);
+        Assert.Contains("(build-time)", report, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a report grouped by supplier leaves the Supplier column out of every table, in the shipped and
+    ///     the build-time section, and keeps the other columns.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Report_GroupBySupplier_OmitsSupplierColumn()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var report = Report(ToolDocument(fixture), new SbomReportOptions { GroupBy = SbomReportGrouping.Supplier, IncludeBuildDependencies = true });
+
+        // Assert
+        var lines = report.Split('\n');
+        var headers = lines.Where(l => l.StartsWith("| Name |", StringComparison.Ordinal)).ToList();
+        Assert.True(headers.Count >= 2);
+        Assert.All(headers, header => Assert.Equal("| Name | Version | License |", header));
+        Assert.DoesNotContain(lines, l => l.Contains("Supplier |", StringComparison.Ordinal));
+        Assert.Equal(headers.Count, lines.Count(l => l == "| --- | --- | --- |"));
+        Assert.Contains("| Mono.Cecil | 0.11.6 | MIT |\n", report, StringComparison.Ordinal);
+        Assert.Contains("(build-time)", report, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an ungrouped report keeps all four columns, and the purl column as the fifth when asked for.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Report_NoGrouping_KeepsAllColumns()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var document = ToolDocument(fixture);
+        var plain = Report(document, new SbomReportOptions());
+        var withPurl = Report(document, new SbomReportOptions { IncludePurl = true });
+
+        // Assert
+        Assert.Contains("| Name | Version | License | Supplier |\n| --- | --- | --- | --- |\n", plain, StringComparison.Ordinal);
+        Assert.Contains("| Mono.Cecil | 0.11.6 | MIT | Jb Evain |\n", plain, StringComparison.Ordinal);
+        Assert.Contains("| Name | Version | License | Supplier | Purl |\n| --- | --- | --- | --- | --- |\n", withPurl, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the purl column stays the last column of a report grouped by supplier.
+    /// </summary>
+    [Fact]
+    public void MarkdownReporter_Report_GroupBySupplier_IncludePurl_PurlLastColumn()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var report = Report(ToolDocument(fixture), new SbomReportOptions { GroupBy = SbomReportGrouping.Supplier, IncludePurl = true });
+
+        // Assert
+        Assert.Contains("| Name | Version | License | Purl |\n| --- | --- | --- | --- |\n", report, StringComparison.Ordinal);
+        Assert.DoesNotContain("Supplier |", report, StringComparison.Ordinal);
+        Assert.Contains("| Mono.Cecil | 0.11.6 | MIT | `pkg:nuget/Mono.Cecil@0.11.6` |\n", report, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -367,10 +445,11 @@ public partial class MarkdownReporterTests
         Assert.DoesNotContain(report.Split('\n'), l => l.StartsWith("- ", StringComparison.Ordinal) || l.StartsWith("1.", StringComparison.Ordinal));
         Assert.Empty(UnescapedMarkup(report));
 
-        // Assert: nothing starts a table row except the rows of the report, and the pipes are escaped
+        // Assert: the only rows are those of the report; the pipes are escaped, and a grouped table has one column less
+        var pipes = grouping == SbomReportGrouping.None ? 5 : 4;
         Assert.All(
             report.Split('\n').Where(l => l.StartsWith('|')),
-            row => Assert.Equal(5, row.Replace("\\|", string.Empty).Count(c => c == '|')));
+            row => Assert.Equal(pipes, row.Replace("\\|", string.Empty).Count(c => c == '|')));
         Assert.Contains("evil\\|name \\# Injected heading \\- injected item \\[x\\](javascript:alert(1)) \\<script\\>", report, StringComparison.Ordinal);
     }
 

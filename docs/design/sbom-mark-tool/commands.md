@@ -77,10 +77,11 @@ holds only the Markdown. A command prints no banner.
 - *Synopsis*: `sbommark report <sbom|nupkg> [--output <md>] [--depth n] [--title t]
   [--group none|license|supplier] [--third-party-only] [--dependencies direct|all] [--build-dependencies] [--purl]`,
   and `sbommark report <sbom|nupkg> --notices [--output <md>] [--depth n] [--title t]`.
-- *Defaults*: the report lists direct dependencies only (`--dependencies direct`), no build-time or
-  development-only components, and the columns Name, Version, License and Supplier (decision D64). `--dependencies
-  all` adds the transitive components, `--build-dependencies` lists the build-time and development-only components in
-  a separate section, and `--purl` adds a Purl column. The notices ignore these options and always
+- *Defaults*: the report lists direct dependencies only (`--dependencies direct`), no build-time or development-only
+  components, and the columns Name, Version, License and Supplier (decision D64). `--dependencies all` adds the
+  transitive components, `--build-dependencies` lists the build-time and development-only components in a separate
+  section, and `--purl` adds a Purl column. `--group license` or `--group supplier` writes one table per group and
+  leaves the License or Supplier column out of the tables (decision D66). The notices ignore these options and always
   cover every redistributed component, without versions.
 
 **verify**: compares the payload of a package with its embedded SBOM.

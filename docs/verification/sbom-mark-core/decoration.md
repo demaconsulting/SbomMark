@@ -52,6 +52,11 @@ the manufacturer. This scenario is tested by `DecorationSubsystem_AddComponent_V
 the view shows the new supplier and no supplier. This scenario is tested by
 `DecorationSubsystem_Supplier_SetReplaceUnknown`.
 
+**DecorationSubsystem_Supplier_WithCommas_KeptAsGiven**: An override sets the supplier of a package whose inferred
+supplier has commas to `Contoso,Inc.,Ltd`; the view shows exactly that text, because only the supplier that is
+inferred from the nuspec authors is normalized (decision D66). This scenario is tested by
+`DecorationSubsystem_Supplier_WithCommas_KeptAsGiven`.
+
 **DecorationSubsystem_Licenses_ConcludedRecordsDecorationProvenance**: An override sets the declared and concluded
 license; the model records the provenance decoration, the CycloneDX component carries `decoration`, and the SPDX
 package names the decoration in its license comments. This scenario is tested by

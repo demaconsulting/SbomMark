@@ -21,7 +21,8 @@
 namespace DemaConsulting.SbomMark;
 
 /// <summary>
-///     How the dependency report groups its components.
+///     How the dependency report groups its components. A grouped table leaves out the column of the grouped-by field,
+///     because the group heading already shows it.
 /// </summary>
 public enum SbomReportGrouping
 {
@@ -68,7 +69,8 @@ public sealed class SbomReportOptions
     public string? Title { get; init; }
 
     /// <summary>
-    ///     Gets how the components are grouped. The default is no grouping.
+    ///     Gets how the components are grouped. The default is no grouping. The tables of a group leave out the column
+    ///     of the grouped-by field.
     /// </summary>
     public SbomReportGrouping GroupBy { get; init; }
 

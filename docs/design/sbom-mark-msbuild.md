@@ -322,7 +322,8 @@ dependency of the consumer's package (decision D62).
   SourceLink, build tools) are in the SBOM, classified as build scope; `false` leaves them out.
 - `SbomMarkReportFile`: none; when set, the dependency report is written there during the build, so that the
   documentation build can include it (decision D25).
-- `SbomMarkReportDepth`: `1`; `SbomMarkReportGrouping`: `none` (or `license`, `supplier`);
+- `SbomMarkReportDepth`: `1`; `SbomMarkReportGrouping`: `none` (or `license`, `supplier`; a grouped table leaves out
+  the grouped-by column, decision D66);
   `SbomMarkReportThirdPartyOnly`: `false`.
 - `SbomMarkReportDependencies`: `direct` (or `all`); the report lists direct dependencies only by default.
 - `SbomMarkReportIncludeBuildDependencies`: `false`; `true` lists the build-time and development-only components in a

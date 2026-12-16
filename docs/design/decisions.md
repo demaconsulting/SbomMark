@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D65. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D66. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -22,7 +22,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D65, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D66, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -210,6 +210,10 @@ The summary lists every decision, D1 to D65, in order, each with the status that
 - **D65** (**Accepted**, 2026-12-15; for 0.1.2): Decoration overrides can set `source` (an absolute http, https or git
   address) and `description`, which replace the detected values (extends D3; no new diagnostic, SBM4009); a supplier
   that a decoration sets is tagged `sbommark:supplierSource=decoration` (extends D11 and D63; fixes the 0.1.1 gap).
+- **D66** (**Accepted (owner)**, 2026-12-16; for 0.1.3): The comma-separated nuspec `authors` that D11 infers as the
+  supplier and manufacturer are written as a comma-and-space list (one helper, no invisible characters; given values
+  unchanged), and the tables of a grouped dependency report leave out the grouped-by column (the Purl column of D64
+  stays last).
 
 ## Decisions
 
@@ -2772,6 +2776,46 @@ The summary lists every decision, D1 to D65, in order, each with the status that
 - **Consequences**: An adopter clears SBM7212 for a source-only package from the decoration file. A file that uses the
   keys on an override is rejected with SBM4003 by SbomMark 0.1.1 and older. A `git@host:path` address is not absolute
   and is rejected; the form `git://host/path` or the https address of the repository is used. No public API changes.
+
+### D66. Comma-and-space author lists, and no grouped-by column in a grouped report
+
+- **Status**: **Accepted (owner)**, 2026-12-16, for the 0.1.3 patch release. It amends D11 (the text of the inferred
+  supplier and manufacturer) and D25 (the columns of a grouped table), and keeps the opt-in Purl column of D64. Both
+  changes are small polish of the generated text that the owner approved together.
+- **Context**: NuGet writes the `authors` of a nuspec as one comma-separated string, usually without a space after the
+  comma (for example `Contoso,Alexander Rose,graphql-dotnet`). D11 used the string as the supplier and the manufacturer
+  as written, so the supplier cell of the dependency report had no break opportunity after the comma and wrapped in the
+  middle of a name in a narrow table. A grouped report (`--group license` or `--group supplier`) repeated the
+  grouped-by value, which the group heading already shows, in a column of every row.
+- **Decision**: (1) **Authors.** Where D11 infers the supplier and the manufacturer from the nuspec `authors` (a
+  dependency and the subject), the text is split on commas, each name is trimmed, empty names are dropped, and the
+  names are joined with a comma and one space (`Contoso, Alexander Rose, graphql-dotnet`). One internal helper,
+  `NuspecInfo.NormalizeAuthors`, does it for both readers. A single author, with or without inner spaces, is unchanged;
+  a text without a name (`,,`) gives no supplier, as a missing authors element does (the subject then warns SBM3006).
+  The text is plain ASCII with an ordinary space: no zero-width, non-breaking or other invisible character is added.
+  The inner white space of a name and semicolons are not touched. (2) **Not changed.** A supplier that a decoration, an
+  embedded SBOM, an input SBOM, the MSBuild properties or `--supplier` gives is kept exactly as given; only the
+  inference from the nuspec authors is normalized. (3) **Grouped report.** The tables of a grouped dependency report
+  leave out the column of the grouped-by field: no License column when grouped by license, no Supplier column when
+  grouped by supplier. The group heading shows the value. An ungrouped report keeps the columns Name, Version, License
+  and Supplier. The opt-in Purl column (D64) stays the last column in both modes. The rule covers every grouping field
+  (a test enumerates the grouping values, so a new field fails until its column is handled), the shipped and the
+  build-time sections, and every path to the report (`report --group`, `generate --report-group`, the MSBuild
+  property `SbomMarkReportGrouping` and the public `SbomReportOptions.GroupBy`).
+- **Alternatives considered**: a zero-width space or a non-breaking character after the comma to allow a break
+  (rejected: invisible characters break search, copying, spell-checking and text comparison, and the document would
+  look the same as one without them); leaving the authors verbatim and fixing the wrap in the document tool (rejected:
+  the SBOM text would stay hard to read, and every consumer would repeat the fix); normalizing every supplier, also
+  the ones that a person gave (rejected: a given value is the owner's statement and stays as given); splitting on
+  semicolons too (rejected: NuGet documents the comma; a semicolon can be part of a name); keeping the grouped-by
+  column and adding an option to remove it (rejected: the repeated column helps nobody, and the short table is what
+  documents want, as in D64).
+- **Consequences**: The supplier and manufacturer text in the CycloneDX and SPDX files of a package whose authors have
+  commas changes (with a space after each comma), and so do the supplier group headings of a report grouped by
+  supplier; SBOMs that are committed or compared change when they are generated again (a decoration fixes a value
+  that should stay as it was). A report grouped by license or supplier has one column less; a document that includes
+  one changes when it is generated again. The ungrouped report, the notices and the SBOM structure are unchanged. No
+  public API changes (`WriteTable` is private and the helper is internal).
 
 ## Review Disposition
 

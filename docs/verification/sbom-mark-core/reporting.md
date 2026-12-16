@@ -76,6 +76,15 @@ the component names of the default report are in ordinal order. This scenario is
 `BSD-3-Clause`, grouping by supplier gives `Jb Evain` and `Sam Harwell`, and every group report lists the same
 components as the ungrouped one. This scenario is tested by `ReportingSubsystem_Report_GroupsByLicenseAndSupplier`.
 
+**ReportingSubsystem_Report_GroupedByField_OmitsThatColumn**: For grouping by license and by supplier with the purl
+column, every table header is `Name`, `Version`, the other of License and Supplier, then `Purl`; the grouped-by column
+is in no table, and the ungrouped report keeps `License` and `Supplier`. This scenario is tested by
+`ReportingSubsystem_Report_GroupedByField_OmitsThatColumn`.
+
+**ReportingSubsystem_Report_EveryGroupField_OmitsOneColumn**: For every value of `SbomReportGrouping` except none, the
+table has exactly one column less than the ungrouped table, so that a grouping field that is added later fails until its
+column is handled. This scenario is tested by `ReportingSubsystem_Report_EveryGroupField_OmitsOneColumn`.
+
 **ReportingSubsystem_Report_ThirdPartyOnly_ExcludesFirstParty**: The default report lists the first-party project
 `Fixture.Core`; with the third-party filter it does not, and `Mono.Cecil` stays. This scenario is tested by
 `ReportingSubsystem_Report_ThirdPartyOnly_ExcludesFirstParty`.
