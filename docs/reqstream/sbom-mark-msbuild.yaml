@@ -388,18 +388,21 @@ sections:
         title: >-
           SbomMarkMsbuild shall describe a package that bundles project references with the identities of the release:
           a published project under its package identity, an internal project as a first-party component, and every
-          shipped binary under the component that brought it.
+          shipped binary under the component that brought it, and shall give a bundled project the statements of
+          completeness and the hashes of the assembly that it ships (decision D67).
         tags: [system]
         justification: |
           A repository such as SbomMark packs several packages from projects that reference each other, and the SBOMs
           of one release must agree with each other (decision D28). The SbomMarkPublishedProjects property names the
-          projects that are published in the same release.
+          projects that are published in the same release. A bundled project is the build's own, so the pack states
+          what it knows about it instead of leaving the BSI findings SBM7206 and SBM7208 (decision D67).
         tests:
           - SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind
           - SbomMarkMsbuild_Pack_ToolShaped_EveryShippedDllMapsToAComponent
           - SbomMarkMsbuild_Pack_ToolShaped_CustomAssemblyNames_NoUnattributedBinaries
           - SbomMarkMsbuild_Pack_ToolShaped_SiblingSbomsShareIdentities
           - SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack
+          - SbomMarkMsbuild_Pack_BundledLibrary_StatesCompletenessAndCarriesHashes
 
       - id: SbomMarkMsbuild-System-BundledToolAttribution
         title: >-

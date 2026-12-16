@@ -45,12 +45,13 @@ distribution license and `declared` for the original license, the SHA-512 is in 
 URI is a `source-distribution` reference (the writer also keeps the `vcs` reference), and the file name and the three
 classification values are `bsi:component:*` properties.
 
-The interpretations, flagged for the owner's review, are listed in *Conformance Design*: unknown completeness is
-flagged (SBM7206); the "if it exists" fields (5.2.3 and 5.2.4) are taken as existing as described there (SBM7212 to
-SBM7216); files are not examined; the subject of a generated document, and the subject of an SBOM that was read from
-the package that embeds it, is exempt from SBM7208 and SBM7213 (decision D48: the package cannot hold its own hash, and
-`extract` writes the sidecars that carry it); and logical
-components are not told apart.
+The interpretations, flagged for the owner's review, are listed in *Conformance Design*: unknown completeness is flagged
+(SBM7206); the "if it exists" fields (5.2.3 and 5.2.4) are taken as existing as described there (SBM7212 to SBM7216);
+files are not examined; the subject of a generated document, and the subject of an SBOM that was read from the package
+that embeds it, is exempt from SBM7208 and SBM7213 (decision D48: the package cannot hold its own hash, and `extract`
+writes the sidecars that carry it); a first-party project that this build compiled is exempt from SBM7213 in a generated
+model only (decisions D51 and D67), so `check` of a written SBOM counts a bundled project that carries the hash of its
+assembly for SBM7213 (a loaded document is not trusted for a property); and logical components are not told apart.
 
 The component rules (SBM7203 to SBM7209 and SBM7212 to SBM7215) examine the components in the scope of delivery (5.1 and
 8.1.11 of the guideline): the rule engine skips a component that does not ship (CycloneDX `scope: excluded`, SPDX

@@ -422,6 +422,12 @@ SBM3016. This scenario is tested by
 that is byte-identical to a file of a dependency belongs to the subject, while the dependency's binary belongs to the
 dependency. This scenario is tested by `SbomMarkCore_Generate_RootDocumentIdenticalToDependencyFile_StaysWithSubject`.
 
+**SbomMarkCore_Generate_BundledProject_StatesCompletenessAndCarriesAssemblyHashes**: The bundled first-party project of
+the tool package has complete dependencies and contents, the SHA-512 of its shipped assembly, its file name and the
+properties `sbommark:completenessSource=build` and `sbommark:hashSource=payload`, both formats write them, SBM7206 and
+SBM7208 do not name it, and a third-party package of the same package keeps its unknown contents. This scenario is
+tested by `SbomMarkCore_Generate_BundledProject_StatesCompletenessAndCarriesAssemblyHashes` (decision D67).
+
 **SbomMarkCore_Generate_SiblingPackages_SameIdentityForSameComponent**: The SBOMs of two sibling packages give the same
 component the same purl and reference identifier in both formats. This scenario is tested by
 `SbomMarkCore_Generate_SiblingPackages_SameIdentityForSameComponent`.

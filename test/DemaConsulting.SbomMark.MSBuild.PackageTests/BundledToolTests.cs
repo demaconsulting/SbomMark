@@ -18,6 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Security.Cryptography;
+using System.Text.Json;
+
 namespace DemaConsulting.SbomMark.MSBuild.PackageTests;
 
 /// <summary>
@@ -87,6 +90,53 @@ public class BundledToolTests
             : [];
         Assert.DoesNotContain(subjectFiles, name => name!.StartsWith("tools/", StringComparison.Ordinal));
         Assert.DoesNotContain("SBM3016", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves decision D67 in a real pack: the bundled library and the bundled tool, which are published in the same
+    ///     release, state complete dependencies and contents (decided on the final graph), carry the hashes of the
+    ///     assembly that the package ships (the bytes of the file in the nupkg) in both formats, record the evidence
+    ///     sources, and the third-party packages are left as they were (unknown contents, the hash of the package file).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_BundledLibrary_StatesCompletenessAndCarriesHashes()
+    {
+        // Arrange and act
+        using var workspace = PackageTestHarness.Prepare("BundledTool");
+        var result = Pack(workspace);
+        var package = workspace.OnlyPackage("Sample.BundlingTask.*.nupkg");
+        var bytes = PackageTestHarness.EntryBytes(package, "tools/net10.0/Sample.BundledLib.dll");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        using var spdx = JsonDocument.Parse(PackageTestHarness.EntryBytes(package, SbomJson.SpdxEntry));
+
+        // Assert: the CycloneDX component of the library has the hashes of the shipped assembly and the properties
+        var library = SbomJson.Find(cyclonedx, "Sample.BundledLib")!.Value;
+        var hashes = library.GetProperty("hashes").EnumerateArray().ToDictionary(h => SbomJson.Text(h, "alg")!, h => SbomJson.Text(h, "content")!);
+        Assert.Equal(Convert.ToHexStringLower(SHA512.HashData(bytes)), hashes["SHA-512"]);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), hashes["SHA-256"]);
+        Assert.Equal(Convert.ToHexStringLower(SHA1.HashData(bytes)), hashes["SHA-1"]);
+        var properties = library.GetProperty("properties").EnumerateArray().ToDictionary(p => SbomJson.Text(p, "name")!, p => SbomJson.Text(p, "value")!);
+        Assert.Equal("build", properties["sbommark:completenessSource"]);
+        Assert.Equal("payload", properties["sbommark:hashSource"]);
+        Assert.Equal("Sample.BundledLib.dll", properties["bsi:component:filename"]);
+
+        // Assert: the compositions say complete for the dependencies and the assemblies of the library
+        var reference = SbomJson.Text(library, "bom-ref")!;
+        var complete = cyclonedx.RootElement.GetProperty("compositions").EnumerateArray().Where(c => SbomJson.Text(c, "aggregate") == "complete").ToList();
+        Assert.Contains(complete, c => c.TryGetProperty("dependencies", out var list) && list.EnumerateArray().Any(e => e.GetString() == reference));
+        Assert.Contains(complete, c => c.TryGetProperty("assemblies", out var list) && list.EnumerateArray().Any(e => e.GetString() == reference));
+
+        // Assert: SPDX checksums of the package of the library are those of the same bytes
+        var package512 = spdx.RootElement.GetProperty("packages").EnumerateArray()
+            .First(p => SbomJson.Text(p, "name") == "Sample.BundledLib")
+            .GetProperty("checksums").EnumerateArray()
+            .Single(c => SbomJson.Text(c, "algorithm") == "SHA512");
+        Assert.Equal(Convert.ToHexStringLower(SHA512.HashData(bytes)), SbomJson.Text(package512, "checksumValue"));
+
+        // Assert: a third-party package is unchanged, and no finding of the build names the library for SBM7206 or SBM7208
+        Assert.False(SbomJson.Find(cyclonedx, "Newtonsoft.Json")!.Value.TryGetProperty("properties", out var json) &&
+                     json.EnumerateArray().Any(p => SbomJson.Text(p, "name") is "sbommark:completenessSource" or "sbommark:hashSource"));
+        Assert.DoesNotMatch(@"warning SBM72(06|08): .*Sample\.BundledLib", result.Output);
     }
 
     /// <summary>

@@ -260,6 +260,14 @@ component is in neither SBOM. This scenario is tested by
 purl `pkg:generic/Sample.Core@2.0.0`, with its binary; `Sample.Lib` under `pkg:nuget/Sample.Lib@2.0.0`; and
 Newtonsoft.Json. This scenario is tested by `SbomMarkMsbuild_Pack_ToolShaped_BundledProjectsAreRecordedByKind`.
 
+**SbomMarkMsbuild_Pack_BundledLibrary_StatesCompletenessAndCarriesHashes**: A real pack of the task package that bundles
+a tool and a library that are both published in the release: the CycloneDX component of the library has the SHA-1,
+SHA-256 and SHA-512 of the `.dll` that the package holds, the properties `sbommark:completenessSource=build` and
+`sbommark:hashSource=payload` and the file name of the assembly, the compositions say complete for its dependencies and
+assemblies, the SPDX package has the same SHA-512 checksum, a third-party package has no such property, and the build
+output has no SBM7206 or SBM7208 that names the library. This scenario is tested by
+`SbomMarkMsbuild_Pack_BundledLibrary_StatesCompletenessAndCarriesHashes` (decision D67).
+
 **SbomMarkMsbuild_Pack_ToolShaped_EveryShippedDllMapsToAComponent**: Every dll of the tool package is a file of the
 SBOM, the dlls of the two projects and of Newtonsoft.Json are under their own components, and generation reported no
 unattributed binary (SBM3016). This scenario is tested by

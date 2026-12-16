@@ -65,7 +65,9 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         SBM7213, because its hash and address cannot exist before the package does, and a file cannot hold its
 ///         own hash (decision D19: <c>extract</c> adds them to the sidecar files; decision D48), and a first-party
 ///         project that this build compiled is exempt from SBM7213 (its hash is the one of its assembly, and it is not
-///         distributed on its own; decision D51); (5) the logical components of the guideline (3.2.2, which need only the creator,
+///         distributed on its own; decision D51; this holds for a bundled published project with the hash of its
+///         assembly too, decision D67, and only for a generated model, so <c>check</c> of a written SBOM counts such a
+///         project for SBM7213, as it always counted a bundled internal one); (5) the logical components of the guideline (3.2.2, which need only the creator,
 ///         name, version, dependencies, licenses and identifiers) are not told apart from other components, so every
 ///         component is expected to carry the data of a deployable one; (6) the exception is content that was
 ///         assembled into a file of another component and has no file of its own (an embedded resource, or the data it

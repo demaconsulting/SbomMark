@@ -105,8 +105,11 @@ The steps, in order:
      nuget.org, as distribution hash with the distribution URL, and its licenses. The text of its `NOTICE` file is
      recorded when the package redistributes it (it has payload files or is embedded source).
    - A *project* is a first-party component built from source in this build. An internal project (bundled and not
-     published) has the purl and key `pkg:generic/{name}@{version}`, no NuGet purl, the release (subject) version and,
-     when it owns exactly one `.dll`, the hashes of that file (decision D51). A published or packable project has the
+     published) has the purl and key `pkg:generic/{name}@{version}`, no NuGet purl and the release (subject) version. A
+     bundled project, published or not, that owns its assembly (one `.dll` of its exact name, or identical copies) has
+     the hashes of that assembly, its file name and `sbommark:hashSource=payload` (decisions D51 and D67), and its
+     statements of completeness are recorded for the decision on the final graph (`RecordBuiltStatements`, decision
+     D67). A published or packable project has the
      purl `pkg:nuget/{id}@{version}` with the version it was built with; the assets version `0.0.0` means an unresolved
      version, which is written without a version in the purl and reported as SBM3017. Its supplier, manufacturer, source
      repository, homepage and licenses are those of the subject.

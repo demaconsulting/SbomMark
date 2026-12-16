@@ -104,6 +104,41 @@ public class FolderEngineTests
     }
 
     /// <summary>
+    ///     Proves decision D67 for a folder or an installer: a first-party project of the deps files that owns its assembly
+    ///     states its dependencies and contents complete (decided on the final graph), carries the three hashes of the
+    ///     shipped assembly under its file name, records the evidence sources, and is no finding of SBM7206 or SBM7208.
+    /// </summary>
+    [Fact]
+    public void FolderEngine_Generate_DepsProjectLibrary_StatesCompletenessAndCarriesHashes()
+    {
+        // Arrange and act
+        using var fixture = new FolderFixture();
+        var result = SbomGenerator.Generate(fixture.Options());
+        var model = ModelOf(result);
+        var library = Find(model, "Lib.Core");
+        var file = model.Files["file:Lib.Core.dll"];
+
+        // Assert: the statements are decided, with the build as the source
+        Assert.Equal((Completeness.Complete, Completeness.Complete), (library.DependencyCompleteness, library.ContentCompleteness));
+        Assert.Equal(GenerationProperties.CompletenessFromBuild, library.Properties[GenerationProperties.CompletenessSource]);
+
+        // Assert: every hash of the payload entry, the file name and the classification of the assembly, from the payload
+        foreach (var algorithm in new[] { HashAlgorithmId.Sha1, HashAlgorithmId.Sha256, HashAlgorithmId.Sha512 })
+        {
+            Assert.NotNull(library.Hashes[algorithm]);
+            Assert.Equal(file.Hashes[algorithm], library.Hashes[algorithm]);
+        }
+
+        Assert.Equal("Lib.Core.dll", library.FileName);
+        Assert.Equal(true, library.Classification.Executable);
+        Assert.Equal(GenerationProperties.HashFromPayload, library.Properties[GenerationProperties.HashSource]);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM7206" or "SBM7208" && d.Message.Contains("Lib.Core", StringComparison.Ordinal));
+
+        // Assert: the packages that the deps file lists are the build's evidence about the packages, not about the project
+        Assert.False(Find(model, "Newtonsoft.Json").Properties.ContainsKey(GenerationProperties.CompletenessSource));
+    }
+
+    /// <summary>
     ///     Proves that a binary that no component contains and that is not an assembly of the folder's own projects
     ///     is reported as SBM3016.
     /// </summary>

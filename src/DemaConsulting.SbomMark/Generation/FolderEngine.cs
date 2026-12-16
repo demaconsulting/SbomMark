@@ -586,7 +586,8 @@ internal sealed class FolderEngine
 
     /// <summary>
     ///     Gives each first-party project of the deps files the hashes of its assembly when it owns exactly one <c>.dll</c>,
-    ///     as the projects of a package get them (decision D51).
+    ///     as the projects of a package get them (decisions D51 and D67), and records the completeness statements that the
+    ///     build makes about each project that owns files, to be decided on the final graph (decision D67).
     /// </summary>
     private void AddProjectHashes()
     {
@@ -600,8 +601,13 @@ internal sealed class FolderEngine
             var file = _files.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase));
             if (file.Hashes != null && _model.Components.TryGetValue(group.Key, out var component))
             {
-                component.Hashes.AddMissing(file.Hashes);
+                DependencyGraphStage.CarryAssemblyHashes(component, file.Path, file.Hashes, file.Content);
             }
+        }
+
+        foreach (var component in _owners.Values.Distinct().Where(c => c.Properties.ContainsKey(GenerationProperties.Provenance)))
+        {
+            _stage.RecordBuiltStatements(component);
         }
     }
 

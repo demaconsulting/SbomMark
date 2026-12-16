@@ -181,6 +181,34 @@ sections:
               - GenerationSubsystem_UnresolvedVersion_WarnsSbm3017
               - GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent
 
+          - id: SbomMarkCore-Generation-BundledProjectEvidence
+            title: >-
+              The Generation subsystem shall describe a first-party project of the same build that ships in the package,
+              the folder or the installer (published in the same release or not) on the basis of the root: its
+              dependencies and contents complete, decided on the final graph so that a decoration or plugin that adds
+              an unlisted dependency, component or file drops the claim and a decoration that states the completeness
+              wins, the SHA-1, SHA-256 and SHA-512 of its shipped assembly with its file name and classification, and
+              the properties sbommark:completenessSource=build and sbommark:hashSource=payload, in both formats; and
+              shall leave third-party packages, packable siblings, build-only references and the statements of embedded
+              SBOMs as they were.
+            justification: |
+              A project that ships in the package is the build's own, so the build can state what it knows about it, and
+              the BSI profile no longer reports it for the completeness (SBM7206) and the hash of its deployable form
+              (SBM7208); the claim is the same decision as the one for an embedded SBOM, so it stays true when
+              something is added later (decision D67).
+            children:
+              - SbomMarkCore-DependencyGraphStage-BundledProjectHash
+              - SbomMarkCore-DependencyGraphStage-BundledProjectCompleteness
+              - SbomMarkCore-EmbeddedSbomMerger-BuiltCompleteness
+              - SbomMarkCore-FolderEngine-ProjectCompleteness
+              - SbomMarkCore-DependencyClassifier-ProjectRoles
+            tests:
+              - PayloadOwnership_BundledPublishedLibrary_StatesCompletenessAndCarriesAssemblyHashes
+              - PayloadOwnership_BundledLibrary_BothFormatsCarryHashesAndStatements
+              - PayloadOwnership_BundledLibrary_DecorationChangesTheGraph_ClaimIsRevalidated
+              - PayloadOwnership_BundledPublishedLibrary_LoadedDocumentReportsOnlySbm7213
+              - PayloadOwnership_BundledThirdPartyPackage_StaysUnchanged
+
           - id: SbomMarkCore-Generation-PayloadAttribution
             title: >-
               The Generation subsystem shall map every binary of the payload to the component that contains it or to

@@ -43,6 +43,12 @@ the package hashes and the file attribution. This scenario is tested by
 **FolderEngine_Generate_Relationships_FollowDepsGraph**: The depends-on and contains edges and the first-party component
 follow the deps graph. This scenario is tested by `FolderEngine_Generate_Relationships_FollowDepsGraph`.
 
+**FolderEngine_Generate_DepsProjectLibrary_StatesCompletenessAndCarriesHashes**: The first-party project of the deps
+file has complete dependencies and contents decided on the final graph, the three hashes of its assembly (equal to those
+of its file entry), its file name and classification, and the properties `sbommark:completenessSource=build` and
+`sbommark:hashSource=payload`; SBM7206 and SBM7208 do not name it, and the packages of the deps file have no property.
+This scenario is tested by `FolderEngine_Generate_DepsProjectLibrary_StatesCompletenessAndCarriesHashes` (decision D67).
+
 **FolderEngine_Generate_UnclaimedBinary_WarnsSbm3016**: An extra assembly is reported once, by name. This scenario is
 tested by `FolderEngine_Generate_UnclaimedBinary_WarnsSbm3016`.
 

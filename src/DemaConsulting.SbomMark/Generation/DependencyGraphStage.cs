@@ -177,6 +177,13 @@ internal sealed class DependencyGraphStage(
         var unmatchedComponents = unmatched.Select(CreateUnmatchedComponent).ToList();
         AddRelationships(unmatchedComponents, fileOwners);
         AttributeBinaries(fileOwners, reportStaticLibraries);
+
+        // The bundled projects of this build state what the build knows about them, to be decided on the final graph
+        // (decision D67)
+        foreach (var node in nodes.Values.Where(n => n.Included && n.Role is ProjectRole.BundledInternal or ProjectRole.BundledPublished))
+        {
+            RecordBuiltStatements(_components[node.Key]);
+        }
     }
 
     /// <summary>
@@ -420,7 +427,6 @@ internal sealed class DependencyGraphStage(
                                            (version == null ? string.Empty : "@" + Uri.EscapeDataString(version)));
             component.Key = generic.Key;
             component.Purl = generic.ToString();
-            AddBinaryHashes(component, node);
         }
         else
         {
@@ -430,7 +436,8 @@ internal sealed class DependencyGraphStage(
             component.Purl = purl.ToString();
             component.Version = version == null ? null : NuGetVersion.Normalize(version);
 
-            // A published project is a package of this release: it is described like one
+            // A published project is a package of this release: it is described like one until its own assembly is
+            // the deployable form that ships (below)
             if (component.Version != null)
             {
                 component.FileName = PackageMetadataResolver.PackageFileName(node.Id, component.Version);
@@ -440,14 +447,22 @@ internal sealed class DependencyGraphStage(
             }
         }
 
+        // The project ships in this package, so the assembly that it ships is its deployable form, whether the project is
+        // published elsewhere or not (decisions D51 and D67)
+        if (node.Role is ProjectRole.BundledInternal or ProjectRole.BundledPublished)
+        {
+            AddBinaryHashes(component, node);
+        }
+
         return component;
     }
 
     /// <summary>
-    ///     Gives a project component the hashes of its binary (decision D51): the hashes of the one <c>.dll</c> that the
-    ///     project owns in the payload, or of the identical copies of it (one per target framework folder). A project
-    ///     that ships different assemblies (one per target framework) has no single hash, so its binaries keep their
-    ///     hashes as files only.
+    ///     Gives a project component the hashes of its binary (decisions D51 and D67): the hashes of the one <c>.dll</c>
+    ///     that the project owns in the payload, or of the identical copies of it (one per target framework folder). A
+    ///     project that ships different assemblies (one per target framework) has no single hash, so its binaries keep
+    ///     their hashes as files only. Only the assembly of the project counts, by its exact file name: the satellite
+    ///     assemblies, the documentation and the symbols are not its deployable form.
     /// </summary>
     /// <param name="component">The component of the project.</param>
     /// <param name="node">The project node, whose payload files have been claimed.</param>
@@ -455,6 +470,7 @@ internal sealed class DependencyGraphStage(
     {
         var binaries = _payload.Entries
             .Where(e => e.Content.IsBinary && e.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) &&
+                        node.AssemblyNames.Contains(DependencyClassifier.LeafOf(e.Path)) &&
                         node.Files.Contains(e.Path, StringComparer.OrdinalIgnoreCase))
             .ToList();
 
@@ -463,8 +479,70 @@ internal sealed class DependencyGraphStage(
         if (binaries.Count > 0 &&
             binaries.Select(b => b.Hashes[HashAlgorithmId.Sha512] ?? string.Empty).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
         {
-            component.Hashes.AddMissing(binaries[0].Hashes);
+            CarryAssemblyHashes(component, binaries[0].Path, binaries[0].Hashes, binaries[0].Content);
         }
+    }
+
+    /// <summary>
+    ///     Gives a project component the hashes of the payload entry of its assembly, and describes the component as that
+    ///     assembly, so that the file name and the hash describe the same bytes (decision D67): the name of the file and
+    ///     the classification that the file entry has, with the payload as the source of the hashes.
+    /// </summary>
+    /// <param name="component">The component of the project.</param>
+    /// <param name="path">The payload path of the assembly.</param>
+    /// <param name="hashes">The hashes of the payload entry (every algorithm that it has).</param>
+    /// <param name="content">The content classification of the payload entry.</param>
+    internal static void CarryAssemblyHashes(Component component, string path, ContentHashes hashes, ContentClass content)
+    {
+        component.Hashes.AddMissing(hashes);
+        component.FileName = DependencyClassifier.LeafOf(path);
+        component.Classification.Executable = content.Executable;
+        component.Classification.Archive = content.Archive;
+        component.Classification.Structured = content.Structured;
+        component.Properties[GenerationProperties.HashSource] = GenerationProperties.HashFromPayload;
+    }
+
+    /// <summary>
+    ///     Records the completeness statements that the build makes about a bundled project of this build, to be decided on
+    ///     the final graph (decision D67): the dependencies are complete on the basis of the restore graph (the project
+    ///     component starts as complete when the graph is the evidence), and the contents on the basis of the payload, where
+    ///     every file belongs to an owner and every binary that nobody owns is reported. The statements are not applied
+    ///     here, because a plugin, a later detector or a decoration can still add something to the project; they are
+    ///     decided by <see cref="EmbeddedSbomMerger.ApplyCarried"/>, the one decision of D63.
+    /// </summary>
+    /// <param name="component">The component of a first-party project, with its relationships and files.</param>
+    /// <remarks>
+    ///     Nothing is recorded for a component that is not a project of the build, that owns no payload file (it ships
+    ///     nothing in this package), or that has a statement already. A component whose dependencies are unknown
+    ///     (a <c>packages.config</c> flow) records no statement about them.
+    /// </remarks>
+    internal void RecordBuiltStatements(Component component)
+    {
+        if (component.Carried != null ||
+            !component.Properties.TryGetValue(GenerationProperties.Provenance, out var provenance) ||
+            provenance != GenerationProperties.BuiltFromSource)
+        {
+            return;
+        }
+
+        var owned = model.Relationships.Where(r => r.From == component.Key && r.Kind == RelationshipKind.Contains).Select(r => r.To).ToHashSet(StringComparer.Ordinal);
+        if (owned.Count == 0)
+        {
+            return;
+        }
+
+        var dependencies = component.DependencyCompleteness;
+        component.Carried = new CarriedCompleteness(
+            dependencies,
+            model.Relationships
+                .Where(r => r.From == component.Key && r.Kind == RelationshipKind.DependsOn && model.Components.ContainsKey(r.To))
+                .Select(r => r.To)
+                .ToHashSet(StringComparer.Ordinal),
+            Completeness.Complete,
+            owned,
+            CountsFiles: true,
+            FromBuild: true);
+        component.DependencyCompleteness = Completeness.Unknown;
     }
 
     /// <summary>

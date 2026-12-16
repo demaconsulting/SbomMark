@@ -119,6 +119,22 @@ sections:
                   - EmbeddedSbomMerger_ApplyCarried_GraphGrowsAfterTheMerge_CompleteStatementIsDropped
                   - EmbeddedSbomMerger_ApplyCarried_StatementMadeAfterTheMerge_Wins
 
+              - id: SbomMarkCore-EmbeddedSbomMerger-BuiltCompleteness
+                title: >-
+                  The EmbeddedSbomMerger class shall decide the completeness statements that the build records for a
+                  bundled first-party project with the same function and on the same final graph as the statements of
+                  an embedded SBOM, counting the files of the project as part of its contents, so that a decoration or
+                  plugin that adds a dependency, a component or a file that the statement does not list leaves the
+                  list unknown, a statement of the model (a decoration, either way) is never replaced, and a statement
+                  that was applied is recorded with sbommark:completenessSource=build, and no other.
+                justification: |
+                  One decision function keeps the rule of decision D63 for every claim of completeness; the files that
+                  the build attributed to the project are what it says the project consists of, so a file that is moved
+                  into it later makes the claim false (decision D67).
+                tests:
+                  - EmbeddedSbomMerger_ApplyCarried_BuiltStatement_CountsFilesOfTheContents
+                  - EmbeddedSbomMerger_ApplyCarried_BuiltStatement_DecoratorWinsAndGraphGrowthDropsIt
+
               - id: SbomMarkCore-EmbeddedSbomMerger-Supplier
                 title: >-
                   The EmbeddedSbomMerger class shall give a supplier that it takes from an embedded SBOM the source

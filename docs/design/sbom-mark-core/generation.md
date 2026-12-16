@@ -326,11 +326,22 @@ packages of one release agree with each other.
     `pkg:nuget/{id}@{version}`, so that it matches that package's own SBOM. The version is that of the `id=version`
     entry, else that of the restore data unless that is the unset `0.0.0`, else the version of the package, because the
     projects of one release are built with one version (a CI restore runs before it is known) [D47]. The component
-    also has the package file name and the archive classification, like any package.
+    also has the package file name and the archive classification, like any package, until it carries the hash of its
+    assembly (see *Bundled projects state what the build knows* below).
   - Internal and never published: a first-party component with the supplier, manufacturer, license and source
     repository of the subject, the release (subject) version, **no NuGet purl** but the generic purl
-    `pkg:generic/{name}@{version}` (its key), so that it is uniquely identified, and the hashes of its assembly when it
-    owns exactly one `.dll` [D51].
+    `pkg:generic/{name}@{version}` (its key), so that it is uniquely identified.
+  - **Bundled projects state what the build knows** [D67]. A bundled project, published or internal, is the build's own
+    and ships in this package, so it is described on the basis of the root: the SHA-1, SHA-256 and SHA-512 of its
+    assembly (the one `.dll` of its exact name, or identical copies per target framework folder [D51]; none when the
+    copies differ), under the file name and the classification of that assembly, with `sbommark:hashSource=payload`; and
+    its dependencies (restore graph) and its contents (the files that the build attributed to it, which include its
+    satellite assemblies) **complete**. The stage only records the statements; `ApplyCarried` decides them once on the
+    final graph, with the rule of D63 (a decoration or plugin that adds an unlisted dependency, component or file drops
+    the claim; a decoration that states the completeness wins) and writes `sbommark:completenessSource=build` when it
+    applied one. A packable sibling, a project that ships nothing, a third-party package and the statements of an
+    embedded SBOM are not touched. A folder or an installer does the same for the first-party projects of its deps
+    files.
 - **Bundled project without a reference in the restore graph** [D47]: a package that ships the output of another project
   (a tool under `tools/`) whose project reference only orders the build has no restore graph for it. An assets file
   bound with `SbomAssetsBinding.Bundled` is the restore data of that project: the project is added as a project node

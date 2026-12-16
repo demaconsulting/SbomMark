@@ -1186,14 +1186,13 @@ package that is named after the project (otherwise the first). The same properti
 Projects of one repository that bundle each other (a tool that ships an internal library and a published library, for
 example) list the published ones in `SbomMarkPublishedProjects`: a bundled project that is published keeps its package
 identity (`pkg:nuget/...`) in the SBOM of the tool, an internal one becomes a first-party component, and every shipped
-binary is recorded under the component that brought it. The list is not required for a valid SBOM. Without it a
-bundled first-party project is `pkg:generic/{name}@{release version}`, the pack still succeeds and `ntia-2021` is clean,
-but a vulnerability or inventory tool cannot match the component to the package on nuget.org, and the conformance
-profile prints `SBM7205` and `SBM7209` for it (it has no file name and no executable, archive or structured property).
-List the siblings that are published to get `pkg:nuget` and to avoid those two; the price is `SBM7208` for each of them
-(see step 3 of *From Microsoft.Sbom.Targets*). Leave the list out for a library that is never published. A library that
-merely references a published
-sibling gets its `pkg:nuget` purl from the nuspec of the sibling without the list; only a *bundled* project needs it.
+binary is recorded under the component that brought it. The list is not required for a valid SBOM. Without it a bundled
+first-party project is `pkg:generic/{name}@{release version}`, the pack still succeeds and `ntia-2021` is clean, but a
+vulnerability or inventory tool cannot match the component to the package on nuget.org, and the conformance profile
+prints `SBM7205` and `SBM7209` for it (it has no file name and no executable, archive or structured property) unless it
+ships its own assembly (see *Bundled Project Components*). List the siblings that are published to get `pkg:nuget`.
+Leave the list out for a library that is never published. A library that merely references a published sibling gets its
+`pkg:nuget` purl from the nuspec of the sibling without the list; only a *bundled* project needs it.
 
 A package that ships the output of a project without a reference to its assembly (a task package that bundles a tool
 under `tools/`, with a project reference that only orders the build) has no restore graph for it. Name the restore data
@@ -1208,6 +1207,57 @@ of that project, with the target framework that the package ships, and mark it a
 The tool, the libraries that it references and the packages of both then become components of the package, each with
 the files that it ships; list the published ones in `SbomMarkPublishedProjects`. The project that the file belongs to
 must have been restored before the pack.
+
+### Bundled Project Components
+
+A project of the same build that ships in the package (a `ProjectReference` that the package bundles, published in the
+same release or not, or a bundled tool) is the build's own component, so the SBOM states what the build knows about it
+instead of leaving the BSI findings `SBM7206` (no statement of completeness) and `SBM7208` (no SHA-512 of the deployable
+form):
+
+- **Completeness.** Its dependencies are `complete` on the basis of the restore graph, and its contents are `complete`
+  on the basis of the payload: the files of the project are those that the build attributed to it (its assembly, the
+  documentation, the symbols, the manifests and its satellite assemblies in the culture folders next to the assembly),
+  and every other binary is owned by another
+  component or reported (`SBM3016`). The claim is decided on the final graph, after the plugins and the decorations,
+  with the rule that the SBOMs of *Embedded SBOMs of Dependencies* use: a decoration that adds a dependency, a component
+  or a file to the project, or a plugin that gives it a dependency, drops the claim for that list (the component stays
+  `unknown`), and a decoration that states `dependencies-complete` (true or false) wins.
+- **Hashes.** Its deployable form is the assembly that the package ships: the one `.dll` that has the name of one of its
+  assemblies, or identical copies of it (the same assembly in the folder of each target framework of a tool). The
+  component carries every hash of that file (SHA-1, SHA-256 and SHA-512 in CycloneDX `hashes` and SPDX `checksums`), its
+  file name (`Contoso.Core.dll`) and the classification of the assembly. The hash of the sibling `.nupkg` is not used:
+  that package is built separately and may not exist yet. When the copies differ (a library that is built separately
+  for each target framework) no single hash describes it, so it has none and `SBM7208` stays for it. The documentation,
+  the symbols, the satellite assemblies and the apphost keep their own hashes as files.
+- **Provenance.** Two properties say where the statements come from: `sbommark:completenessSource` with the value
+  `build` (written when the build's statement was applied to the component) and `sbommark:hashSource` with the value
+  `payload` (the hashes are those of the file in the package). `sbommark:provenance=built-from-source` stays the
+  identity of the first-party component. They are CycloneDX properties and `name=value` lines of the SPDX package
+  comment.
+
+| Property | Value | Written when |
+| :------- | :---- | :----------- |
+| `sbommark:completenessSource` | `build` | a statement of the build was applied |
+| `sbommark:hashSource` | `payload` | the hashes are those of the assembly |
+
+Nothing changes for a third-party package (its contents stay `unknown` unless its own SBOM or a decoration states them,
+so `SBM7206` still names for example `YamlDotNet`), a packable sibling that is a NuGet dependency, a project reference
+that ships nothing (a build-only reference is not a component), or the statements that an embedded SBOM makes. A folder
+or an installer gives the first-party projects of its `*.deps.json` files the same statements and hashes.
+
+`sbommark check` of the written package lists a bundled project under `SBM7213` (it has a hash and no distribution
+address), because a property of a loaded document is not trusted, while the pack log does not; see the notes on
+`SBM7213` in *From Microsoft.Sbom.Targets*.
+
+**Change in 0.1.4**: a bundled project of the build, published or internal, states complete dependencies and contents
+and carries the hashes of its assembly, with the two properties above. The SBOM of every package that bundles a sibling
+project changes when it is generated again (the project's file name, classification, hashes, compositions and satellite
+assemblies), and listing a sibling in `SbomMarkPublishedProjects` no longer costs `SBM7208`. `SBM7206` and `SBM7208` no
+longer name the bundled library of a tool package; they still name the packages of third parties and the project whose
+per-framework copies differ. SbomMark's own MSBuild package is an example: the tool and the core library are no longer
+findings, and the tool package no longer names the core library for `SBM7206`, but it keeps `SBM7208` for it because the
+core library is built once per target framework.
 
 ## Reviewed License Conclusions
 
@@ -1598,15 +1648,16 @@ looked up in any feed. Without the list the pack still succeeds and `ntia-2021` 
 prints `SBM7205` and `SBM7209` for each such component, and a vulnerability or inventory tool cannot match it to its
 package.
 
-*When a bundled first-party component has a SHA-512.* The hash of a component is the hash of its deployable form. An
-internal (unlisted) project has no package of its own, so its deployable form is its assembly: it gets the SHA-512 of
-that assembly when the payload holds one `.dll` of it, or only identical copies (the same assembly in the folder of
-each target framework of a tool). It gets none, and `SBM7208`, when the copies differ, as for a library that is built
-separately for each target framework, because no single hash describes it. A project that is listed in
-`SbomMarkPublishedProjects` is a package of this release whose deployable form is the `.nupkg` that is built
-separately, so it never gets the hash of its assembly and always shows `SBM7208`. The same holds for a published sibling
-that a package only references: its package is built separately, and the hash can only come from that package. This is
-the same in the MSBuild extension and in `sbommark generate`.
+*When a bundled first-party component has a SHA-512.* The hash of a component is the hash of its deployable form. A
+bundled project, whether it is listed in `SbomMarkPublishedProjects` or not, ships in this package, so its deployable
+form is its assembly: it gets the SHA-512 (and the SHA-1 and SHA-256) of that assembly when the payload holds one `.dll`
+of it, or only identical copies (the same assembly in the folder of each target framework of a tool). It gets none, and
+`SBM7208`, when the copies differ, as for a library that is built separately for each target framework, because no
+single hash describes it. A published sibling that a package only references (it does not ship the assembly) has its
+own package, built separately, so the hash can only come from that package and `SBM7208` names it. The statements
+and the properties are described in *Bundled Project Components*. This is the same in the MSBuild extension and in
+`sbommark generate`. **Change in 0.1.4**: before it, a bundled project that was listed in `SbomMarkPublishedProjects`
+never got the hash of its assembly and always showed `SBM7208`.
 A list entry names a project by its project name (for a packable
 project the package id, which is what the restore data calls it), by the name of its project file or by its assembly
 name. The restore of a CI build often runs before the version is known, so the assets files then say `0.0.0` for the
@@ -1744,20 +1795,24 @@ it and not to the subject.
 handful of warnings on the first pack of a project that used to build silently. They are findings about the SBOM, not
 about the migration, and none of them fails the pack. The expected ones, in the order that the log prints them:
 
-- `SBM7205`: a first-party component (a project that the build compiled, or a bundled tool) has no file name. Nothing
-  to do; it has no package file. A published project that you list in `SbomMarkPublishedProjects` has one.
-- `SBM7206`: a component does not say whether its dependencies and contents are complete. Every tool pack shows it for
-  its native and bundled components. A library that carries an SBOM of SbomMark and states its own completeness no
+- `SBM7205`: a first-party component (a project that the build compiled, or a bundled tool) has no file name. A bundled
+  project that ships its own assembly has one since 0.1.4 (see *Bundled Project Components*); one that has no assembly
+  of its own, or whose copies differ, has none. A published project that you list in `SbomMarkPublishedProjects` has the
+  name of its package when it has no assembly hash.
+- `SBM7206`: a component does not say whether its dependencies and contents are complete. A bundled project of the
+  build states it since 0.1.4 (see *Bundled Project Components*). Every tool pack still shows it for its native and
+  third-party components. A library that carries an SBOM of SbomMark and states its own completeness no
   longer causes it (see *Embedded SBOMs of Dependencies*). Otherwise nothing to do, or state it in a decoration.
 - `SBM7207`: a third-party component that ships has no concluded (distribution) license. Review the package (its nuspec
   license expression and its license file) and state the result with an `SbomMarkConclude` item and a reason (see
   *Reviewed License Conclusions*); the SBOM then records the provenance `review`. `SbomMarkConcludeFromDeclared` copies
   the declared license of every package at once: a policy assertion that you redistribute your dependencies under their
   declared licenses, and not an independent review, so use it only when that is the policy that you mean.
-- `SBM7208`: a component has no SHA-512 of its deployable form: a published sibling (bundled or referenced), or an
-  internal project whose copies differ (see step 3). `extract` adds the hash of the package for the subject.
-- `SBM7209`: a first-party component has no executable, archive or structured property. Nothing to do; list a
-  published project in `SbomMarkPublishedProjects` to avoid it.
+- `SBM7208`: a component has no SHA-512 of its deployable form: a published sibling that a package only references, or
+  a bundled project whose per-framework copies differ (see step 3). `extract` adds the hash of the package for the
+  subject.
+- `SBM7209`: a first-party component has no executable, archive or structured property. A bundled project that ships its
+  own assembly has them since 0.1.4; list a published project in `SbomMarkPublishedProjects` to avoid it otherwise.
 - `SBM7212`: a component points at a source host but records no source repository (often a source-only package such
   as `Polyfill`, or a native runtime package). A decoration override with `source` (see *Decoration*), or nothing.
 - `SBM7213`: a package from a local or pre-release feed has no distribution URI. Nothing to do; a package from nuget.org
@@ -1775,9 +1830,10 @@ The pack log and `check` can differ in the count of `SBM7213`, by design (decisi
 that it has just generated and trusts the provenance of its first-party components (`built-from-source`), which have no
 distribution of their own, so it leaves them out; `check` reads an SBOM from a file or a package, where a property
 cannot be trusted (any document can carry the property), and counts a first-party component that has a SHA-512 (a
-bundled internal project) as a component without a distribution URI. The two inputs differ, so the counts differ; both
-are correct for what they read. The difference is exactly the first-party components that the SBOM lists with a hash:
-gate on `check` for a release, and treat those entries as expected.
+bundled project, published or internal, since 0.1.4 for the published ones) as a component without a distribution URI.
+The two inputs differ, so the counts differ; both are correct for what they read. The difference is exactly the
+first-party components that the SBOM lists with a hash: gate on `check` for a release, and treat those entries as
+expected.
 
 `SBM3004` (a license of a shipped component that could not be resolved) is a generation warning, not a conformance
 finding; the same finding for a build-only or development component is the information `SBM3045`. A package

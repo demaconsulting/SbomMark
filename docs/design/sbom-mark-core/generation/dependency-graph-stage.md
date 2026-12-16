@@ -53,10 +53,24 @@ the subject declares and the decoration names that keep a build-only package in 
   SBM3004 for a component that ships and SBM3045 for one that does not, by the scope that the decoration left (decision
   D50); the subject is recorded the same way, and a component to which the decoration gave a declared or a concluded
   license expression is not reported (decision D51). `AddUnresolvedLicense` records one.
-- A bundled internal project gets the generic purl and, when the payload holds one `.dll` of it or several identical
-  copies (the same assembly in the folder of each target framework of a tool), the hashes of that assembly (decision
-  D51); `AddBinaryHashes` copies them. Copies that differ give the component no hash, so SBM7208 stays. A
-  published-project setting names a project by its project name or any of its aliases.
+- A bundled project (published in the same release or internal) that owns its assembly gets the hashes of that assembly
+  (decisions D51 and D67): the payload holds one `.dll` of it, by the exact file name of one of its assembly names, or
+  several identical copies (the same assembly in the folder of each target framework of a tool). `AddBinaryHashes`
+  selects the entry and `CarryAssemblyHashes` copies every hash of the entry (SHA-1, SHA-256 and SHA-512), sets the file
+  name and the classification of the assembly and the property `sbommark:hashSource=payload`; a published project keeps
+  the file name and classification of its `.nupkg` when it has no hash. Satellite assemblies, documentation, symbols and
+  the apphost are never the deployable form. Copies that differ give the component no hash, so SBM7208 stays for it. An
+  internal project also gets the generic purl. A published-project setting names a project by its project name or any of
+  its aliases.
+- `RecordBuiltStatements` (internal; the stage calls it for each included bundled project after the relationships exist,
+  and the folder engine calls it for the first-party projects of its deps files) records the statements that the build
+  makes about a project that owns at least one payload file (decision D67): the dependencies `complete` when the
+  component came as complete from the restore graph, and the contents `complete`, each with the targets that the
+  component has at that moment (the contents with the files too), in `Component.Carried` with `CountsFiles` and
+  `FromBuild`; the component starts as `unknown`. The statements are not applied here:
+  `EmbeddedSbomMerger.ApplyCarried` decides them once on the final graph (see *EmbeddedSbomMerger Design*). A packable
+  sibling, a project without a payload file, a third-party package and a component that has a statement already get
+  none.
 
 **RunPostClassificationDetectors** and **CombinePlugins**: Run the detectors that merge into the model (the embedded
 SBOMs, decision D32) with the components of the nodes and the operation that adds an edge once, and join the components
