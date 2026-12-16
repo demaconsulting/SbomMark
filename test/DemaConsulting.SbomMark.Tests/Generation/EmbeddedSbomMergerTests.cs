@@ -950,4 +950,96 @@ public class EmbeddedSbomMergerTests
         EmbeddedSbomMerger.ApplyCarried(incomplete.Model);
         Assert.Equal(Completeness.Incomplete, incomplete.Dependency.DependencyCompleteness);
     }
+
+    /// <summary>
+    ///     Proves decision D67 (the same decision for the build): a statement of the build counts the files that the
+    ///     component contains as part of its contents, so a file that a later step moves into the component drops a
+    ///     <c>complete</c> that the build stated, while a statement of an embedded SBOM, which lists components only,
+    ///     ignores the files; a decided statement of the build records the evidence source.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_ApplyCarried_BuiltStatement_CountsFilesOfTheContents()
+    {
+        // Arrange: the build states complete contents for a project that contains one file
+        var model = BuiltProject(out var project);
+        model.Files["file:b.dll"] = new FileEntry { Key = "file:b.dll", Path = "b.dll" };
+        model.Relationships.Add(new Relationship(project.Key, RelationshipKind.Contains, null, "file:b.dll"));
+        project.Carried = new CarriedCompleteness(
+            Completeness.Unknown,
+            new HashSet<string>(),
+            Completeness.Complete,
+            new HashSet<string> { "file:a.dll" },
+            CountsFiles: true,
+            FromBuild: true);
+
+        // Act: the contents grew by a file that the statement does not list
+        EmbeddedSbomMerger.ApplyCarried(model);
+
+        // Assert: nothing was decided, so no evidence source is written
+        Assert.Equal(Completeness.Unknown, project.ContentCompleteness);
+        Assert.False(project.Properties.ContainsKey(GenerationProperties.CompletenessSource));
+
+        // Arrange: the same statement for a graph that did not grow, and the statement of an embedded SBOM for the grown one
+        var same = BuiltProject(out var kept);
+        kept.Carried = new CarriedCompleteness(Completeness.Complete, new HashSet<string>(), Completeness.Complete, new HashSet<string> { "file:a.dll" }, true, true);
+        var embedded = BuiltProject(out var carried);
+        embedded.Files["file:b.dll"] = new FileEntry { Key = "file:b.dll", Path = "b.dll" };
+        embedded.Relationships.Add(new Relationship(carried.Key, RelationshipKind.Contains, null, "file:b.dll"));
+        carried.Carried = new CarriedCompleteness(Completeness.Unknown, new HashSet<string>(), Completeness.Complete, new HashSet<string>());
+
+        // Act
+        EmbeddedSbomMerger.ApplyCarried(same);
+        EmbeddedSbomMerger.ApplyCarried(embedded);
+
+        // Assert: the build's statement holds and says where it comes from; the embedded statement ignores the file
+        Assert.Equal((Completeness.Complete, Completeness.Complete), (kept.DependencyCompleteness, kept.ContentCompleteness));
+        Assert.Equal("build", kept.Properties[GenerationProperties.CompletenessSource]);
+        Assert.Equal(Completeness.Complete, carried.ContentCompleteness);
+        Assert.False(carried.Properties.ContainsKey(GenerationProperties.CompletenessSource));
+    }
+
+    /// <summary>
+    ///     Proves decision D67 (decoration and growth): a statement that is made after the merge wins over the statement
+    ///     of the build, in either direction, with no evidence source of the build; a dependency that the graph gained
+    ///     drops the statement about the dependencies only.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_ApplyCarried_BuiltStatement_DecoratorWinsAndGraphGrowthDropsIt()
+    {
+        // Arrange: three projects with the same statement; one is stated by a decoration, one gains a dependency
+        var model = BuiltProject(out var decorated);
+        decorated.DependencyCompleteness = Completeness.Incomplete;
+        decorated.Carried = new CarriedCompleteness(Completeness.Complete, new HashSet<string>(), Completeness.Unknown, new HashSet<string>(), true, true);
+        var grown = BuiltProject(out var grownProject);
+        grown.Components["extra"] = new Component { Key = "extra", Name = "Extra" };
+        grown.Relationships.Add(new Relationship(grownProject.Key, RelationshipKind.DependsOn, DependencyScope.Runtime, "extra"));
+        grownProject.Carried = new CarriedCompleteness(Completeness.Complete, new HashSet<string>(), Completeness.Complete, new HashSet<string> { "file:a.dll" }, true, true);
+
+        // Act
+        EmbeddedSbomMerger.ApplyCarried(model);
+        EmbeddedSbomMerger.ApplyCarried(grown);
+
+        // Assert: the decoration's statement stays and has no source; the grown dependencies stay unknown, the contents hold
+        Assert.Equal(Completeness.Incomplete, decorated.DependencyCompleteness);
+        Assert.False(decorated.Properties.ContainsKey(GenerationProperties.CompletenessSource));
+        Assert.Equal(Completeness.Unknown, grownProject.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, grownProject.ContentCompleteness);
+        Assert.Equal("build", grownProject.Properties[GenerationProperties.CompletenessSource]);
+    }
+
+    /// <summary>
+    ///     Creates a model with a first-party project that contains one file.
+    /// </summary>
+    /// <param name="project">Receives the project.</param>
+    /// <returns>The model.</returns>
+    private static SbomModel BuiltProject(out Component project)
+    {
+        var model = new SbomModel();
+        project = new Component { Key = "pkg:generic/proj@1.0.0", Name = "Proj", Version = "1.0.0", Purl = "pkg:generic/proj@1.0.0" };
+        project.Properties[GenerationProperties.Provenance] = GenerationProperties.BuiltFromSource;
+        model.Components[project.Key] = project;
+        model.Files["file:a.dll"] = new FileEntry { Key = "file:a.dll", Path = "a.dll" };
+        model.Relationships.Add(new Relationship(project.Key, RelationshipKind.Contains, null, "file:a.dll"));
+        return model;
+    }
 }

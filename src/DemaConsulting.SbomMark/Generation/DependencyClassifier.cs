@@ -538,6 +538,14 @@ internal static class DependencyClassifier
                         .Select(sibling => byPath[sibling].Path)
                         .Where(sibling => claimed.Add(sibling)));
                 }
+
+                // The satellite assemblies of the project (the resources of a culture) are its own outputs too, under the
+                // culture folders of the assembly (decision D67); they are never the hash of the project
+                var stem = Path.GetFileNameWithoutExtension(name);
+                if (name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && byLeaf.TryGetValue(stem + ".resources.dll", out var satellites))
+                {
+                    node.Files.AddRange(satellites.Where(e => e.Content.IsBinary && claimed.Add(e.Path)).Select(e => e.Path));
+                }
             }
         }
     }
@@ -798,7 +806,7 @@ internal static class DependencyClassifier
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns>The last segment.</returns>
-    private static string LeafOf(string path) => path.Substring(path.LastIndexOfAny(['/', '\\']) + 1);
+    internal static string LeafOf(string path) => path.Substring(path.LastIndexOfAny(['/', '\\']) + 1);
 
     /// <summary>
     ///     Computes the SHA-256 of a file of a package folder.

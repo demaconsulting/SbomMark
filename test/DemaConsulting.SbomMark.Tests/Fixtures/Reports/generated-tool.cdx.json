@@ -384,12 +384,36 @@
       ],
       "properties": [
         {
+          "name": "bsi:component:archive",
+          "value": "no archive"
+        },
+        {
           "name": "bsi:component:effectiveLicense",
           "value": "MIT"
         },
         {
+          "name": "bsi:component:executable",
+          "value": "executable"
+        },
+        {
+          "name": "bsi:component:filename",
+          "value": "Fixture.Core.dll"
+        },
+        {
+          "name": "bsi:component:structured",
+          "value": "unstructured"
+        },
+        {
+          "name": "sbommark:completenessSource",
+          "value": "build"
+        },
+        {
           "name": "sbommark:containedBy",
           "value": "pkg:nuget/demaconsulting.fixture.tool@1.2.3"
+        },
+        {
+          "name": "sbommark:hashSource",
+          "value": "payload"
         },
         {
           "name": "sbommark:provenance",
@@ -1085,6 +1109,7 @@
     {
       "aggregate": "complete",
       "assemblies": [
+        "pkg:generic/Fixture.Core@1.2.3",
         "pkg:nuget/demaconsulting.fixture.tool@1.2.3"
       ]
     },
@@ -1104,7 +1129,6 @@
     {
       "aggregate": "unknown",
       "assemblies": [
-        "pkg:generic/Fixture.Core@1.2.3",
         "pkg:nuget/antlr4.runtime.standard@4.13.1",
         "pkg:nuget/microsoft.extensions.filesystemglobbing@9.0.0",
         "pkg:nuget/mono.cecil@0.11.6"

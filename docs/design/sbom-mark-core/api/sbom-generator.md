@@ -153,7 +153,8 @@ read), then calls `GenerationEngine.Run` for a package or `FolderEngine.Run` for
 reviewed conclusions with `LicenseResolver.ApplyConclusions` (the warnings SBM3046, SBM3047 and SBM3049 join the
 diagnostics in code order; decisions D54 and D55), applies the
 decoration with `DecorationEngine.ApplyAll` for `Decoration` and `Decorations` (step 11 of the pipeline, before the
-model is canonicalized), decides the completeness statements that embedded SBOMs made about their packages on the final
+model is canonicalized), decides the completeness statements that embedded SBOMs made about their packages, and the
+statements that the build makes about its bundled first-party projects (decision D67), on the final
 graph with `EmbeddedSbomMerger.ApplyCarried` (decision D63: after the plugins and the decorations, so that a
 decoration that adds an edge or states the completeness is respected), wraps the model in an `SbomDocument` with no load
 diagnostics, and evaluates

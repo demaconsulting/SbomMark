@@ -30,7 +30,7 @@
           "checksumValue": "a12cac67bd0213c2bd2ffcee7278d971c9c1975372eb598d53e118b7767fef9f98014377a24d5074eb5883a3a9d685384a07a3c1bf3b3894982dbe7d6557bcbb"
         }
       ],
-      "comment": "sbommark:provenance=built-from-source\nsbommark:sourceRepository=https://github.com/demaconsulting/Fixture\nsbommark:targetFrameworks=net10.0",
+      "comment": "bsi:component:archive=no archive\nbsi:component:executable=executable\nbsi:component:structured=unstructured\nsbommark:completenessSource=build\nsbommark:hashSource=payload\nsbommark:provenance=built-from-source\nsbommark:sourceRepository=https://github.com/demaconsulting/Fixture\nsbommark:targetFrameworks=net10.0",
       "copyrightText": "NOASSERTION",
       "downloadLocation": "NOASSERTION",
       "externalRefs": [
@@ -47,6 +47,7 @@
       "licenseDeclared": "MIT",
       "name": "Fixture.Core",
       "originator": "Organization: DEMA Consulting",
+      "packageFileName": "Fixture.Core.dll",
       "packageVerificationCode": {
         "packageVerificationCodeValue": "7e32c650046a50bc484047e943d5582e66e73680"
       },

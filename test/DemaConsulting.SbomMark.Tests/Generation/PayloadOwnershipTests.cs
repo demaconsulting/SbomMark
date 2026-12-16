@@ -459,6 +459,9 @@ public class PayloadOwnershipTests
 
         // The compiled project is not distributed on its own, so its hash does not ask for a distribution URI (SBM7213)
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM7213" && d.Message.Contains("Contoso.Docs.Core", StringComparison.Ordinal));
+
+        // The project ships in this package, so it states what the build knows and describes the assembly it ships (D67)
+        AssertStatesBuildEvidence(core, "Contoso.Docs.Core.dll", "core");
     }
 
     /// <summary>
@@ -489,6 +492,7 @@ public class PayloadOwnershipTests
         // Assert
         var core = Find(ModelOf(result), "Contoso.Docs.Core");
         Assert.NotNull(core.Hashes[HashAlgorithmId.Sha512]);
+        AssertStatesBuildEvidence(core, "Contoso.Docs.Core.dll", "core");
     }
 
     /// <summary>
@@ -523,6 +527,12 @@ public class PayloadOwnershipTests
         var core = Find(ModelOf(result), "Contoso.Docs.Core");
         Assert.Null(core.Hashes[HashAlgorithmId.Sha512]);
         Assert.Contains(result.Diagnostics, d => d.Code == "SBM7208" && d.Message.Contains("Contoso.Docs.Core", StringComparison.Ordinal));
+
+        // The completeness is stated all the same, so the library is not an SBM7206 finding; it has no hash to source
+        Assert.Equal(Completeness.Complete, core.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, core.ContentCompleteness);
+        Assert.False(core.Properties.ContainsKey("sbommark:hashSource"));
+        Assert.Equal("build", core.Properties["sbommark:completenessSource"]);
     }
 
     /// <summary>
@@ -563,6 +573,344 @@ public class PayloadOwnershipTests
     }
 
     /// <summary>
+    ///     Proves decision D67: a library that the package bundles and that is published in the same release states
+    ///     what the build knows about it, so it is no longer a finding of the BSI profile: its dependencies and its
+    ///     contents are complete (decided on the final graph, with the evidence source recorded), and it carries every
+    ///     hash of the assembly that ships (SHA-1, SHA-256 and SHA-512 of the bytes in the payload) under the file name of
+    ///     that assembly, so that SBM7206 and SBM7208 no longer name it.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledPublishedLibrary_StatesCompletenessAndCarriesAssemblyHashes()
+    {
+        // Arrange and act: the library is published in the same release, so it has the identity of a package
+        using var fixture = new PackageFixture();
+        var result = GenerateBundlingATool(fixture, published: true);
+        var core = Find(ModelOf(result), "Contoso.Docs.Core");
+
+        // Assert: the identity is the published package, the evidence is the build and the payload
+        Assert.Equal("pkg:nuget/Contoso.Docs.Core@1.0.0-pilot", core.Purl);
+        AssertStatesBuildEvidence(core, "Contoso.Docs.Core.dll", "core");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM7206" or "SBM7208" && d.Message.Contains("Contoso.Docs.Core", StringComparison.Ordinal));
+        Assert.Empty(ModelOf(result).Validate());
+    }
+
+    /// <summary>
+    ///     Proves that the hash of a bundled library is that of its assembly only: the documentation, the symbols and a
+    ///     satellite assembly belong to the library (so its contents stay complete and the subject does not own them), but
+    ///     they are not its deployable form.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledLibraryWithDocsSymbolsAndSatellite_HashesTheAssemblyOnly()
+    {
+        // Arrange: a satellite assembly of the library in a culture folder
+        using var fixture = new PackageFixture();
+        var result = GenerateBundlingATool(
+            fixture,
+            published: true,
+            extraFiles: new Dictionary<string, byte[]> { ["tools/net10.0/any/de/Contoso.Docs.Core.resources.dll"] = PackageFixture.Binary("core-de") });
+        var model = ModelOf(result);
+        var core = Find(model, "Contoso.Docs.Core");
+
+        // Assert: every file of the library is its own, none is the subject's, and the hash is that of the assembly
+        foreach (var file in new[] { "dll", "xml", "pdb" })
+        {
+            Assert.True(ContainsFile(model, core, "tools/net10.0/any/Contoso.Docs.Core." + file), file);
+        }
+
+        Assert.True(ContainsFile(model, core, "tools/net10.0/any/de/Contoso.Docs.Core.resources.dll"));
+        Assert.False(ContainsFile(model, SubjectOf(model), "tools/net10.0/any/de/Contoso.Docs.Core.resources.dll"));
+        AssertStatesBuildEvidence(core, "Contoso.Docs.Core.dll", "core");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM3016");
+    }
+
+    /// <summary>
+    ///     Proves that a project reference that ships nothing in the package (a build-only reference) is not a component
+    ///     and gets no statement and no property, and that a packable sibling, which is a NuGet dependency, is left as it
+    ///     was: only a project of the build that the package ships is decided (decision D67).
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_ProjectReferencesThatDoNotShip_AreUnaffected()
+    {
+        // Arrange: Contoso.Pdf bundles nothing; Contoso.Build.Only has no payload file; Contoso.Core is a packable sibling
+        using var fixture = new PackageFixture();
+        var assets = fixture.Assets("Contoso.Pdf")
+            .ProjectVersion("0.0.0")
+            .Project("Contoso.Core", "0.0.0", ["Contoso.Core.dll"])
+            .Project("Contoso.Build.Only", "0.0.0", ["Contoso.Build.Only.dll"])
+            .Write();
+        var package = fixture.WriteNupkg(
+            "contoso.pdf.1.0.0-pilot.1.nupkg",
+            PackageFixture.Nuspec(
+                "Contoso.Pdf",
+                "1.0.0-pilot.1",
+                "<authors>Contoso Ltd.</authors><license type=\"expression\">MIT</license>",
+                new Dictionary<string, string> { ["Contoso.Core"] = "[1.0.0-pilot.1, )" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Contoso.Pdf.dll"] = PackageFixture.Binary("pdf") },
+            "Contoso.Pdf.nuspec");
+
+        // Act
+        var result = SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = Timestamp,
+        });
+        var model = ModelOf(result);
+
+        // Assert: the build-only reference is not there; the packable sibling has no hash, statement or property
+        Assert.DoesNotContain(model.Components.Values, c => c.Name == "Contoso.Build.Only");
+        var sibling = Find(model, "Contoso.Core");
+        Assert.Equal("pkg:nuget/Contoso.Core@1.0.0-pilot.1", sibling.Purl);
+        Assert.Empty(sibling.Hashes);
+        Assert.Equal(Completeness.Unknown, sibling.ContentCompleteness);
+        Assert.DoesNotContain(model.Components.Values, c => c.Properties.ContainsKey("sbommark:completenessSource") || c.Properties.ContainsKey("sbommark:hashSource"));
+    }
+
+    /// <summary>
+    ///     Proves that a third-party package that the package bundles is decided as it was: its contents stay unknown (the
+    ///     package is not the build's own), it has the SHA-512 of its package file only, and it is still a finding of
+    ///     SBM7206 (decision D67 changes the projects of the build only).
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledThirdPartyPackage_StaysUnchanged()
+    {
+        // Arrange and act: the fixture of the tool that bundles a project and three packages
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var result = SbomGenerator.Generate(Options(package, assets));
+        var model = ModelOf(result);
+        var cecil = Find(model, "Mono.Cecil");
+
+        // Assert
+        Assert.Equal(Completeness.Unknown, cecil.ContentCompleteness);
+        Assert.Equal("mono.cecil.0.11.6.nupkg", cecil.FileName);
+        Assert.False(cecil.Properties.ContainsKey("sbommark:completenessSource"));
+        Assert.False(cecil.Properties.ContainsKey("sbommark:hashSource"));
+        Assert.Contains(result.Diagnostics, d => d.Code == "SBM7206" && d.Message.Contains("Mono.Cecil", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM7206" && d.Message.Contains("Fixture.Core", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves decision D63 for the statements of the build (decision D67): a decoration that adds a dependency to the
+    ///     bundled library, or moves a file into it, takes back the <c>complete</c> that the build stated for the list
+    ///     that the decoration grew (the other list keeps its statement); a decoration that states the completeness
+    ///     itself wins, in both directions, with no evidence source of the build.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledLibrary_DecorationChangesTheGraph_ClaimIsRevalidated()
+    {
+        // Arrange: the decorations name the library by its generic purl
+        const string header = "schema: sbommark-decoration/1\n";
+        const string library = "purl:pkg:generic/Contoso.Docs.Core@1.0.0-pilot";
+        var addsDependency = SbomDecoration.Parse(
+            header + "components:\n  - id: extra\n    name: Extra Part\n    version: \"1.0\"\n" +
+            "relationships:\n  - { from: \"" + library + "\", type: depends-on, to: extra }\n",
+            "extra.yaml",
+            null);
+        var movesFile = SbomDecoration.Parse(
+            header + "overrides:\n  - match: { name: Contoso.Docs.Core }\n    files: [ \"tools/net10.0/any/Stray.bin\" ]\n",
+            "move.yaml",
+            null);
+        var statesIncomplete = SbomDecoration.Parse(
+            header + "overrides:\n  - match: { name: Contoso.Docs.Core }\n    dependencies-complete: false\n",
+            "incomplete.yaml",
+            null);
+        var statesComplete = SbomDecoration.Parse(
+            header + "components:\n  - id: extra\n    name: Extra Part\n    version: \"1.0\"\n" +
+            "relationships:\n  - { from: \"" + library + "\", type: depends-on, to: extra }\n" +
+            "overrides:\n  - match: { name: Contoso.Docs.Core }\n    dependencies-complete: true\n",
+            "complete.yaml",
+            null);
+        var stray = new Dictionary<string, byte[]> { ["tools/net10.0/any/Stray.bin"] = PackageFixture.Text("not a binary") };
+        Component Run(SbomDecoration decoration)
+        {
+            using var fixture = new PackageFixture();
+            return Find(ModelOf(GenerateBundlingATool(fixture, published: false, extraFiles: stray, decoration: decoration)), "Contoso.Docs.Core");
+        }
+
+        // Act and assert: a dependency that the decoration adds drops the claim about the dependencies only
+        var dependency = Run(addsDependency);
+        Assert.Equal(Completeness.Unknown, dependency.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, dependency.ContentCompleteness);
+        Assert.Equal("build", dependency.Properties["sbommark:completenessSource"]);
+
+        // A file that the decoration moves into the library drops the claim about the contents only
+        var moved = Run(movesFile);
+        Assert.Equal(Completeness.Complete, moved.DependencyCompleteness);
+        Assert.Equal(Completeness.Unknown, moved.ContentCompleteness);
+
+        // A decoration that states the completeness wins, whichever way it states it
+        var incomplete = Run(statesIncomplete);
+        Assert.Equal(Completeness.Incomplete, incomplete.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, incomplete.ContentCompleteness);
+        var complete = Run(statesComplete);
+        Assert.Equal(Completeness.Complete, complete.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, complete.ContentCompleteness);
+    }
+
+    /// <summary>
+    ///     Proves that a plugin that adds a dependency to the bundled library after the classification takes back the
+    ///     claim about the dependencies: the statement is decided on the final graph (decision D67), not when the
+    ///     library is created.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledLibrary_PluginAddsDependency_NoDependencyClaim()
+    {
+        // Arrange: a plugin that reports the library with a dependency on a component of its own
+        using var fixture = new PackageFixture();
+        var plugin = ScriptedDetector.Returning(
+            "vendor-list",
+            new SbomDetectedComponent { Purl = "pkg:generic/Contoso.Docs.Core@1.0.0-pilot", DependsOn = ["pkg:generic/helper@2.0"] },
+            new SbomDetectedComponent { Purl = "pkg:generic/helper@2.0", Direct = false });
+
+        // Act
+        var core = Find(ModelOf(GenerateBundlingATool(fixture, published: false, plugin: plugin)), "Contoso.Docs.Core");
+
+        // Assert: the dependencies are not claimed, the contents are
+        Assert.Equal(Completeness.Unknown, core.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, core.ContentCompleteness);
+        Assert.Equal("project-assets,vendor-list", core.Properties["sbommark:detector"]);
+    }
+
+    /// <summary>
+    ///     Proves that the hashes and the statements of a bundled library are written in both formats: the CycloneDX
+    ///     hashes, properties and compositions, and the SPDX package checksums and comment lines, and that a document that
+    ///     is read back keeps them.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledLibrary_BothFormatsCarryHashesAndStatements()
+    {
+        // Arrange and act
+        using var fixture = new PackageFixture();
+        var result = GenerateBundlingATool(fixture, published: true);
+        var core = Find(ModelOf(result), "Contoso.Docs.Core");
+        var (cdx, _) = Corpus.TestSupport.SaveJson(result.Document.Model, SbomFormat.CycloneDx);
+        var (spdx, _) = Corpus.TestSupport.SaveJson(result.Document.Model, SbomFormat.Spdx);
+        var bytes = PackageFixture.Binary("core");
+        var expected = new Dictionary<string, string>
+        {
+            ["SHA-1"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(bytes)),
+            ["SHA-256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)),
+            ["SHA-512"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(bytes)),
+        };
+
+        // Assert: CycloneDX hashes, properties and the complete compositions
+        var component = Corpus.TestSupport.AllCdxComponents(cdx).First(c => Corpus.TestSupport.Text(c, "name") == "Contoso.Docs.Core");
+        Assert.Equal(
+            expected,
+            Corpus.TestSupport.Array(component, "hashes").ToDictionary(h => Corpus.TestSupport.Text(h, "alg")!, h => Corpus.TestSupport.Text(h, "content")!));
+        Assert.Equal(["build"], Corpus.TestSupport.Properties(component, "sbommark:completenessSource"));
+        Assert.Equal(["payload"], Corpus.TestSupport.Properties(component, "sbommark:hashSource"));
+        var complete = Corpus.TestSupport.Array(cdx, "compositions")
+            .Where(c => Corpus.TestSupport.Text(c, "aggregate") == "complete")
+            .ToList();
+        Assert.Contains(complete, c => c.TryGetProperty("assemblies", out var a) && a.EnumerateArray().Any(x => x.GetString() == core.Key));
+        Assert.Contains(complete, c => c.TryGetProperty("dependencies", out var d) && d.EnumerateArray().Any(x => x.GetString() == core.Key));
+
+        // Assert: SPDX checksums, the file name and the comment lines
+        var package = Corpus.TestSupport.SpdxPackage(spdx, "Contoso.Docs.Core");
+        Assert.Equal(
+            expected.ToDictionary(p => p.Key.Replace("-", string.Empty), p => p.Value),
+            Corpus.TestSupport.Array(package, "checksums").ToDictionary(c => Corpus.TestSupport.Text(c, "algorithm")!, c => Corpus.TestSupport.Text(c, "checksumValue")!));
+        Assert.Equal("Contoso.Docs.Core.dll", Corpus.TestSupport.Text(package, "packageFileName"));
+        var lines = Corpus.TestSupport.Text(package, "comment")!.Split('\n');
+        Assert.Contains("sbommark:completenessSource=build", lines);
+        Assert.Contains("sbommark:hashSource=payload", lines);
+
+        // Assert: a document that is read back keeps the properties and the hashes
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            var reloaded = Find(Corpus.TestSupport.Load(Corpus.TestSupport.Save(result.Document, format).Bytes).Model, "Contoso.Docs.Core");
+            Assert.Equal("build", reloaded.Properties["sbommark:completenessSource"]);
+            Assert.Equal("payload", reloaded.Properties["sbommark:hashSource"]);
+            Assert.Equal(core.Hashes[HashAlgorithmId.Sha512], reloaded.Hashes[HashAlgorithmId.Sha512]);
+        }
+    }
+
+    /// <summary>
+    ///     Proves the documented difference between generation and <c>check</c> (decisions D51, D53 and D67): the
+    ///     generated model of a bundled published library is exempt from SBM7213 by its provenance, a loaded document is
+    ///     not trusted for a property, so the check of the written SBOM counts the library for SBM7213 (a hash and no
+    ///     distribution URI), but no longer for SBM7206 and SBM7208.
+    /// </summary>
+    [Fact]
+    public void PayloadOwnership_BundledPublishedLibrary_LoadedDocumentReportsOnlySbm7213()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var result = GenerateBundlingATool(fixture, published: true);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "SBM7213" && d.Message.Contains("Contoso.Docs.Core", StringComparison.Ordinal));
+
+        // Act: the check of the SBOM that was written
+        var loaded = Corpus.TestSupport.Load(Corpus.TestSupport.Save(result.Document, SbomFormat.CycloneDx).Bytes);
+        var findings = DemaConsulting.SbomMark.Conformance.RuleEngine.Evaluate(loaded.Model, ["bsi-tr-03183-2"], 50, includeExcluded: true);
+
+        // Assert
+        Assert.Contains(findings, d => d.Code == "SBM7213" && d.Message.Contains("Contoso.Docs.Core", StringComparison.Ordinal));
+        Assert.DoesNotContain(findings, d => d.Code is "SBM7206" or "SBM7208" && d.Message.Contains("Contoso.Docs.Core", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Asserts what the build states about a bundled library (decision D67): complete dependencies and contents with
+    ///     the build as the evidence source, and the three hashes of the shipped assembly with the payload as the source,
+    ///     under the file name and classification of that assembly.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="fileName">The file name of the assembly.</param>
+    /// <param name="content">The content that the fixture gave the assembly.</param>
+    private static void AssertStatesBuildEvidence(Component component, string fileName, string content)
+    {
+        var bytes = PackageFixture.Binary(content);
+        Assert.Equal(Completeness.Complete, component.DependencyCompleteness);
+        Assert.Equal(Completeness.Complete, component.ContentCompleteness);
+        Assert.Equal("build", component.Properties["sbommark:completenessSource"]);
+        Assert.Equal("payload", component.Properties["sbommark:hashSource"]);
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(bytes)), component.Hashes[HashAlgorithmId.Sha1]);
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)), component.Hashes[HashAlgorithmId.Sha256]);
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(bytes)), component.Hashes[HashAlgorithmId.Sha512]);
+        Assert.Equal(fileName, component.FileName);
+        Assert.Equal((true, false, false), (component.Classification.Executable, component.Classification.Archive, component.Classification.Structured));
+        Assert.Equal("built-from-source", component.Properties["sbommark:provenance"]);
+    }
+
+    /// <summary>
+    ///     Generates the SBOM of the task package that bundles a tool and a library, bound as the MSBuild hook binds it.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <param name="published">True to publish the library in the same release.</param>
+    /// <param name="secondFramework">True to ship the tool and the library again in the folder of <c>net11.0</c>.</param>
+    /// <param name="extraFiles">Files to add to the package.</param>
+    /// <param name="decoration">A decoration, or null.</param>
+    /// <param name="plugin">A plugin detector, or null.</param>
+    /// <returns>The result.</returns>
+    private static SbomGenerationResult GenerateBundlingATool(
+        PackageFixture fixture,
+        bool published,
+        bool secondFramework = false,
+        Dictionary<string, byte[]>? extraFiles = null,
+        SbomDecoration? decoration = null,
+        ISbomDetector? plugin = null)
+    {
+        var (package, ownAssets, toolAssets) = PackageBundlingAToolNamedByPackageId(fixture, "Contoso.Docs.Tool", secondFramework: secondFramework, extraFiles: extraFiles);
+        return SbomGenerator.Generate(new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets =
+            [
+                new SbomAssetsBinding { Path = ownAssets, TargetFrameworks = ["net10.0"] },
+                new SbomAssetsBinding { Path = toolAssets, TargetFrameworks = ["net10.0"], Bundled = true },
+            ],
+            PublishedProjects = published ? ["Contoso.Docs.Core"] : [],
+            Decoration = decoration,
+            DetectorPlugins = plugin == null ? [] : [plugin],
+            ConformanceProfiles = ["bsi-tr-03183-2"],
+            Timestamp = Timestamp,
+        });
+    }
+
+    /// <summary>
     ///     Writes the package of a task package that bundles a tool the way the published layout of a .NET tool looks
     ///     (<c>tools/net10.0/any</c>: the assembly, the apphost, the manifest, the runtime configuration and the
     ///     documentation), where the restore data names the project by its package id.
@@ -572,13 +920,15 @@ public class PayloadOwnershipTests
     /// <param name="writeProjectFile">True to write the project file of the tool, which sets the <c>AssemblyName</c>.</param>
     /// <param name="secondFramework">True to ship the tool and the library again in the folder of <c>net11.0</c>.</param>
     /// <param name="differentCopies">True to make the second copy of the library differ from the first (needs <paramref name="secondFramework"/>).</param>
+    /// <param name="extraFiles">Further files of the package, by path, or null.</param>
     /// <returns>The package, the assets file of the package and the assets file of the tool.</returns>
     private static (string Package, string OwnAssets, string ToolAssets) PackageBundlingAToolNamedByPackageId(
         PackageFixture fixture,
         string assemblyName,
         bool writeProjectFile = false,
         bool secondFramework = false,
-        bool differentCopies = false)
+        bool differentCopies = false,
+        Dictionary<string, byte[]>? extraFiles = null)
     {
         var ownAssets = fixture.Assets("DemaConsulting.Contoso.Docs.MSBuild").ProjectVersion("0.0.0").Write("own.assets.json");
         var projectFile = "Contoso.Docs.Tool.csproj";
@@ -613,6 +963,11 @@ public class PayloadOwnershipTests
             // The same library assembly in the folder of a second target framework of the tool
             files["tools/net11.0/any/" + assemblyName + ".dll"] = PackageFixture.Binary("tool");
             files["tools/net11.0/any/Contoso.Docs.Core.dll"] = PackageFixture.Binary(differentCopies ? "core-net11" : "core");
+        }
+
+        foreach (var (path, content) in extraFiles ?? [])
+        {
+            files[path] = content;
         }
 
         var package = fixture.WriteNupkg(

@@ -25,6 +25,9 @@ N/A - standard test environment.
   `sbommark:conflict`, an earlier SBOM wins against a later one, and the concluded license, the properties and the
   completeness statements of the model are kept.
 - Components are unified by canonical package URL or by name and version, and no key of the source document is used.
+- Completeness of a bundled project of the build (decision D67): decided by the same function as the statements of an
+  embedded SBOM, with the files of the project in the list of its contents, with the evidence source recorded only for a
+  statement that was applied.
 - Every contributed component records the detector and the source, sorted and without duplicates; the source entry has
   the four fields (source, format token, path, stable identity), holds no time and escapes the separators (decision
   D63).
@@ -106,6 +109,14 @@ left recorded. This scenario is tested by the test of the same name.
 **EmbeddedSbomMerger_ApplyCarried_StatementMadeAfterTheMerge_Wins**: A completeness that the model gets after the merge
 (complete or incomplete, as a decoration states it) is kept against the recorded statement, and an incomplete statement
 of the SBOM is applied to a graph that grew. This scenario is tested by the test of the same name, for both values.
+
+**EmbeddedSbomMerger_ApplyCarried_BuiltStatement_CountsFilesOfTheContents** and
+**EmbeddedSbomMerger_ApplyCarried_BuiltStatement_DecoratorWinsAndGraphGrowthDropsIt**: The statement of the build about
+a bundled project is decided by the same function: a file that the final graph adds to the project drops the contents
+claim (a statement of an embedded SBOM ignores files), a statement that is applied records
+`sbommark:completenessSource=build`, nothing is recorded when nothing was applied, a statement of the model wins in
+either direction, and a dependency that the graph gained drops the statement about the dependencies only. These
+scenarios are tested by the tests of the same names (decision D67).
 
 **EmbeddedSbomMerger_Merge_RootNotExactlyThePackageOrInputSbom_NothingIsCarried**: A root that does not name the
 package exactly, and the settings of an input SBOM, carry no statement. This scenario is tested by the test of the same

@@ -111,3 +111,7 @@ tested by the test of the same name.
 **PayloadOwnership_BundledToolListedByProjectFileName_IsPublished**: A published-project setting that names the tool by
 its project file name gives it the `pkg:nuget` identity of its package id. This scenario is tested by the test of the
 same name.
+
+**PayloadOwnership_BundledLibraryWithDocsSymbolsAndSatellite_HashesTheAssemblyOnly**: A satellite assembly
+(`de/{name}.resources.dll`) of a bundled project is claimed by the project with its documentation and symbols, and is
+not the subject's. This scenario is tested by the test of the same name (decision D67).

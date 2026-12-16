@@ -33,16 +33,19 @@ sections:
                 title: >-
                   The DependencyClassifier class shall treat a project reference as a package dependency when the
                   nuspec declares its id, as a bundled component when its assembly is in the payload (with its real
-                  identity when it is published in the same release, else as first-party), and shall not list a project
-                  whose assembly is not in the payload.
+                  identity when it is published in the same release, else as first-party), claim for the project its
+                  assembly, the files that describe it and its satellite assemblies ({name}.resources.dll), and shall
+                  not list a project whose assembly is not in the payload.
                 justification: |
                   The references between the projects of one repository must give consistent, honest entries in every
-                  package SBOM (decision D28).
+                  package SBOM (decision D28), and the files that the build attributes to a project are what it states
+                  complete (decision D67), so a satellite assembly must not stay with the subject.
                 tests:
                   - GenerationSubsystem_PackableReference_BuiltVersionNotRange
                   - GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty
                   - GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent
                   - DependencyClassifier_Classify_FileNameEscapesPackageFolder_NotAttributed
+                  - PayloadOwnership_BundledLibraryWithDocsSymbolsAndSatellite_HashesTheAssemblyOnly
 
               - id: SbomMarkCore-DependencyClassifier-PackageLists
                 title: >-

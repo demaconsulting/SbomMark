@@ -1,6 +1,6 @@
 # Design Decisions
 
-This document records the contract decisions D1 to D66. They fix file paths, file formats, property names, identity and
+This document records the contract decisions D1 to D67. They fix file paths, file formats, property names, identity and
 defaults, which are expensive to change once `0.1.0` ships. The guiding principle is **start strict and relax
 additively**. Every decision is Approved or Accepted: the owner directed and approved the contract decisions during
 development, and 0.1.0 is the release that adopts them. The decisions that were still Proposed or Revised on the way
@@ -22,7 +22,7 @@ requirements.
 
 ## Summary
 
-The summary lists every decision, D1 to D66, in order, each with the status that the decision has now.
+The summary lists every decision, D1 to D67, in order, each with the status that the decision has now.
 
 - **D1** (**Approved (owner)**, rationale accepted for 0.1.0): Manifest paths in the `.nupkg`. Use
   `_manifest/cyclonedx_1.6/manifest.cdx.json` and `_manifest/spdx_2.3/manifest.spdx.json`; no `spdx_2.2`; no in-zip
@@ -214,6 +214,13 @@ The summary lists every decision, D1 to D66, in order, each with the status that
   supplier and manufacturer are written as a comma-and-space list (one helper, no invisible characters; given values
   unchanged), and the tables of a grouped dependency report leave out the grouped-by column (the Purl column of D64
   stays last).
+- **D67** (**Accepted (owner)**, 2026-12-16; for 0.1.4): A first-party project of the same build that ships in the
+  package, folder or installer (a bundled published or internal project) states its dependencies and contents
+  `complete` on the basis of the root, decided on the final graph by the one function of D63 (a decoration that adds an
+  unlisted dependency or file, or a plugin, drops the claim), and carries all hashes of its shipped assembly from the
+  payload (the D51 convention extended to published projects, with the assembly's file name and classification);
+  provenance `sbommark:completenessSource=build` and `sbommark:hashSource=payload`. Third-party packages,
+  build-only references and the embedded-SBOM carry-through are unchanged (refines D28, D51, D53 and D63).
 
 ## Decisions
 
@@ -2816,6 +2823,108 @@ The summary lists every decision, D1 to D66, in order, each with the status that
   that should stay as it was). A report grouped by license or supplier has one column less; a document that includes
   one changes when it is generated again. The ungrouped report, the notices and the SBOM structure are unchanged. No
   public API changes (`WriteTable` is private and the helper is internal).
+
+### D67. Bundled project components state completeness and carry the hashes of their assembly
+
+- **Status**: **Accepted (owner)**, 2026-12-16, for the 0.1.4 patch release. It refines D28 (the project components),
+  D51 (the hash of a first-party assembly), D53 (the exemptions of a generated model) and D63 (the final-graph decision
+  of a completeness statement). No public API changes: `Component`, `CarriedCompleteness`, `GenerationProperties` and
+  the stage are internal, and D67 adds nothing to `PublicAPI.Unshipped.txt`.
+- **Context**: The pilot of a tool that bundles a sibling library of the same build (`DemaConsulting.TextLint.Tool`
+  bundles `DemaConsulting.TextLint` through a `ProjectReference` and lists it in `SbomMarkPublishedProjects`) showed two
+  findings of the BSI profile that nobody could fix from the outside: `SBM7206` (the library does not state whether its
+  contents are complete, because the package contents of a project component stayed `unknown`) and `SBM7208` (the
+  library has no SHA-512 of its deployable form, because the hash convention of D51 was applied only to a bundled
+  internal project, and a published project was described as its own, separately built `.nupkg`, which is not the
+  bytes that this package ships). SbomMark's own packages have the same shape (the MSBuild extension bundles the tool
+  and the core library; the tool package bundles the core library).
+- **Decision**:
+  1. **Scope.** A component that is a project of the same build (a restore graph node that is a project, or a project
+     of the `*.deps.json` files of a folder or an installer), that **owns at least one file of the payload** (the role
+     `BundledPublished` or `BundledInternal`; it ships), and that is `built-from-source` (D28). Not in scope, and
+     unchanged: a third-party NuGet package, a packable sibling project (it is a NuGet dependency and does not ship in
+     this package), a project that owns no payload file (a build-only reference: it is not a component), a component of
+     a decoration or a plugin, and the carry-through of an embedded SBOM (D63).
+  2. **Completeness, on the basis of the root.** The root of a package states its dependencies `complete` from the
+     restore graph, and its contents `complete` because the produced package is the authority of the payload: every file
+     has an owner and every binary that nobody owns is reported (SBM3016). A bundled project states the same on the
+     same basis: its **dependencies** `complete` when the node's own dependency completeness is `complete` (the restore
+     graph; the `packages.config` flow and any other unknown stays unknown), and its **contents** `complete`, because
+     the files of the project are those that the build attributed to it by exact name (D51, D53, and, new here, its
+     satellite assemblies `{name}.resources.dll`). The two statements are **recorded, not applied** when the component
+     is created: the stage stores them on the component as a `CarriedCompleteness` (the record of D63, with the listed
+     dependencies and the listed contents of that moment, and two flags: `CountsFiles` and `FromBuild`), and sets the
+     component to `unknown`.
+  3. **Decided on the final graph by the same function.** `SbomGenerator.Generate` decides every recorded statement
+     once, after the detectors, the plugins (D31) and the decorations, by `EmbeddedSbomMerger.ApplyCarried`: there is
+     no second decision function. The rules of D63 hold unchanged: a statement of the model, whatever it says, wins (a
+     decoration that states `dependencies-complete`, true or false, is kept); a `complete` statement is applied only
+     while the final graph adds nothing beyond the listed set (a decoration relationship, a plugin edge or a later
+     detector that gives the project a dependency drops the dependency claim; a component that the final graph adds to
+     its contents drops the contents claim). The one difference is the list of the contents: for a statement of the
+     build (`CountsFiles`) the list includes **the files**, because the files that the build attributed to the project
+     are exactly what it says the project consists of (a decoration `files` glob that moves a file into the project
+     drops the contents claim; a file that moves out keeps it true, because nothing was added). The statement of an
+     embedded SBOM keeps ignoring files, as D63 explains. A statement that was not applied (the decoration decided, the
+     graph disagreed, or the node was unknown) leaves the component `unknown` and writes no provenance. SPDX has no
+     contents equivalent of the CycloneDX `assemblies` composition; as in D63 the dependency statement is written as
+     `DEPENDS_ON NONE` (a known-empty list) or as the relationships and nothing is written for the contents.
+  4. **Hash convention (D51, extended).** The deployable form of a bundled project in a package is **the shipped
+     assembly**: the one `.dll` whose exact file name is an assembly name of the project (the exact name, case
+     insensitive; the satellite assemblies, the documentation, the symbols, the `*.deps.json` and runtime
+     configuration files and the apphost `.exe` are not the deployable form and stay file entries with their own
+     hashes). If the payload has one such `.dll`, or several byte-identical copies (a tool that rolls forward copies
+     the one assembly into each target framework folder), the component carries **every hash of that payload entry**
+     (SHA-1, SHA-256 and SHA-512, as the files do) in `Component.Hashes`: CycloneDX `hashes`, SPDX package
+     `checksums`. When the copies differ (one build per target framework), the component carries no hash, as D51
+     decided, and `SBM7208` stays for it, but `SBM7206` does not. The hash of the sibling `.nupkg` is **not** used (that
+     package is built separately, may not exist yet, and would be the hash of other bytes). The convention applies to
+     a bundled published project, which had no hash before, as it did to a bundled internal project, and to the
+     deps-file projects of a folder or an installer.
+  5. **File name and classification.** A component that carries the hash of its assembly also gets the file name of that
+     assembly (`DemaConsulting.TextLint.dll`) and the classification of the payload entry (executable, not an archive,
+     not structured), so that the file name and the hash that the BSI profile pairs (5.2.2) describe the same bytes. A
+     published project without a hash keeps the name and classification of its `.nupkg`. The identity of the component
+     (the purl) is unchanged. As a side effect `SBM7205` and `SBM7209` no longer report a bundled internal project,
+     which had no file name before.
+  6. **Provenance.** Two component properties record where the statements come from, in the vocabulary of
+     `sbommark:supplierSource` and `sbommark:linkageBasis`; they are written and read generically in both formats (a
+     CycloneDX property, a `name=value` line of the SPDX package comment), so no writer or reader changes:
+
+     - `sbommark:completenessSource` with the value `build`: written when the final-graph decision applied at least
+       one statement of the build (dependencies or contents) to the component; never when a decoration decided, when the
+       graph disagreed, or for a component outside the scope.
+     - `sbommark:hashSource` with the value `payload`: written when the hashes were copied from the payload entry of
+       the shipped assembly.
+     `sbommark:provenance=built-from-source` stays the identity of the first-party component. A property of a loaded
+     document is text and is not trusted for any rule (D51, D53).
+  7. **Conformance.** The generated model of a bundled project is no finding of `SBM7206` and `SBM7208` (when it has a
+     hash) at generation. `SBM7213` (a deployable form without a distribution URI) stays exempt for a generated model
+     by the provenance (D51, D53); a loaded document is not trusted for a property, so `sbommark check` of the written
+     package counts a bundled project that now has a SHA-512 for `SBM7213`, exactly as it always counted a bundled
+     internal project. The pack gate (a warning, not an error) stays clean.
+- **Alternatives considered**: using the hash of the sibling `.nupkg` for a published project (rejected: other bytes
+  than this package ships, may not exist at pack time, and would be paired with the assembly's file name or with a
+  name that is not in the payload); hashing every file of the project, or one hash per target framework copy
+  (rejected: a component has one deployable form, and D51 already decided that different copies have none); deciding
+  the statements when the component is created (rejected: it would keep a `complete` that a plugin, a later detector
+  or a decoration then falsifies, the weakness that D63 found); a second decision function for the build (rejected:
+  one function, two flags); stating the contents `complete` for every project, also a build-only reference (rejected:
+  a project that ships nothing is not a component); widening the `SBM7213` exemption to trust the provenance of a
+  loaded document (rejected, as D51 rejected it: a loaded document can carry any property); a new software item (not
+  needed: the logic sits in the dependency graph stage, the folder engine, the classifier and the embedded SBOM merger).
+- **Consequences**: A package that bundles a sibling project no longer reports `SBM7206` or `SBM7208` for it, so the
+  `SbomMarkPublishedProjects` setting no longer costs a finding. The SBOM of every bundling package changes
+  (properties, a `complete` assemblies composition for the project, the hashes, the file name and classification of
+  the bundled project, and the satellite assemblies of a project move from the subject to the project); a committed or
+  compared SBOM differs when it is generated again. The third-party packages that a package ships (for example
+  YamlDotNet) are still `SBM7206` findings: their contents are not the build's to state, and the decoration of the
+  adopter (`dependencies-complete`) or an embedded SBOM of the package (D63) does. SbomMark's own packages benefit:
+  the MSBuild extension no longer reports its tool and its core library for `SBM7206` and `SBM7208`; the tool package
+  no longer reports its core library for `SBM7206`, but `SBM7208` stays for it because the core library is built
+  once per target framework (`net10.0` and `net11.0`), the different copies that D51 leaves without a hash. `check`
+  of such a package lists the bundled projects under `SBM7213`, the documented difference between generation and
+  `check`.
 
 ## Review Disposition
 

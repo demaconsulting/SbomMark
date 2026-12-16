@@ -784,6 +784,38 @@ public class GenerationIntegrationTests
     }
 
     /// <summary>
+    ///     Proves decision D67 for the whole library: a bundled first-party project states complete dependencies and
+    ///     contents and carries the hashes of the assembly that ships, in both formats, with the sources recorded, and a
+    ///     third-party package that the same package ships stays as it was (unknown contents).
+    /// </summary>
+    [Fact]
+    public void SbomMarkCore_Generate_BundledProject_StatesCompletenessAndCarriesAssemblyHashes()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var result = SbomGenerator.Generate(Options(package, assets));
+        var model = ModelOf(result);
+        var core = Find(model, "Fixture.Core");
+        var bytes = PackageFixture.Binary("core");
+
+        // Assert: the statements and the hashes of the shipped assembly
+        Assert.Equal((Completeness.Complete, Completeness.Complete), (core.DependencyCompleteness, core.ContentCompleteness));
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(bytes)), core.Hashes[HashAlgorithmId.Sha512]);
+        Assert.Equal("Fixture.Core.dll", core.FileName);
+        Assert.Equal("build", core.Properties["sbommark:completenessSource"]);
+        Assert.Equal("payload", core.Properties["sbommark:hashSource"]);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "SBM7206" or "SBM7208" && d.Message.Contains("Fixture.Core", StringComparison.Ordinal));
+
+        // Assert: both formats say so, and the third-party package is unchanged
+        var cdx = Encoding.UTF8.GetString(TestSupport.Save(result.Document, SbomFormat.CycloneDx).Bytes);
+        var spdx = Encoding.UTF8.GetString(TestSupport.Save(result.Document, SbomFormat.Spdx).Bytes);
+        Assert.Contains("\"name\": \"sbommark:completenessSource\"", cdx, StringComparison.Ordinal);
+        Assert.Contains("sbommark:hashSource=payload", spdx, StringComparison.Ordinal);
+        Assert.Equal(Completeness.Unknown, Find(model, "Mono.Cecil").ContentCompleteness);
+    }
+
+    /// <summary>
     ///     Proves that a bundled internal project is a first-party component with a generic purl and no NuGet purl.
     /// </summary>
     [Fact]

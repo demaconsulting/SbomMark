@@ -367,14 +367,20 @@ sections:
           The library shall take an assets file that is bound as the restore data of a bundled project as the
           evidence of what the package ships of that project: the project, its libraries and its packages shall be
           components with their own shipped files, a published project shall have the real package identity with the
-          version of the release, and a document at the root of a package shall stay with the package.
+          version of the release, and a document at the root of a package shall stay with the package. A bundled
+          first-party project, published or not, shall state its dependencies and contents complete on the basis of the
+          root, decided on the final graph, and carry the hashes of its shipped assembly, with the sources recorded.
         tags: [system]
         justification: |
           A package that bundles the output of a project through a build-order-only reference has no restore graph for
           it, and the SBOM would list the shipped assemblies under no component (decisions D28 and D47). The restore of
           a CI build runs before the version is known, so a published sibling takes the version of the release unless
           the caller names another. An icon that two packages of one vendor share must not be attributed to a
-          dependency by its hash.
+          dependency by its hash. A project that ships in the package is the build's own, so the build states what it
+          knows about it, and the BSI profile no longer reports it as a component without a completeness statement or a
+          hash of its deployable form (decision D67).
+        children:
+          - SbomMarkCore-Generation-BundledProjectEvidence
         tests:
           - SbomMarkCore_Generate_BundledAssetsBinding_AttributesTheBundledToolAndItsGraph
           - SbomMarkCore_Generate_BundledAssetsBindingNotPublished_FirstPartyComponentWithGraph
@@ -382,6 +388,7 @@ sections:
           - SbomMarkCore_Generate_PublishedProjectEntryWithVersion_UsesThatVersion
           - SbomMarkCore_Generate_PublishedProjectEntryInvalid_ThrowsSbm3044
           - SbomMarkCore_Generate_RootDocumentIdenticalToDependencyFile_StaysWithSubject
+          - SbomMarkCore_Generate_BundledProject_StatesCompletenessAndCarriesAssemblyHashes
 
       - id: SbomMarkCore-System-PayloadAttribution
         title: >-

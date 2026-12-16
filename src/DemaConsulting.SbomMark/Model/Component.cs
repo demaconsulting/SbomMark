@@ -170,25 +170,35 @@ internal sealed class Component
 
     /// <summary>
     ///     Gets or sets the completeness statements that an embedded SBOM made about this component, which is its root,
-    ///     until the graph is final and they are decided (decision D63), or null. Not part of the document: the writers
-    ///     never see it, because the generator decides it before the document is made.
+    ///     or that the build makes about a bundled project of its own (decision D67), until the graph is final and they
+    ///     are decided (decision D63), or null. Not part of the document: the writers never see it, because the
+    ///     generator decides it before the document is made.
     /// </summary>
     public CarriedCompleteness? Carried { get; set; }
 }
 
 /// <summary>
-///     What an SBOM states about the dependencies and the contents of its own root (decision D63), kept until the merged
-///     graph is final, when it is decided whether the statements hold for that graph.
+///     What an SBOM states about the dependencies and the contents of its own root (decision D63), or what the build
+///     states about a bundled project of its own (decision D67), kept until the merged graph is final, when it is
+///     decided whether the statements hold for that graph.
 /// </summary>
-/// <param name="Dependencies">The statement about the dependencies; unknown when the SBOM makes none.</param>
+/// <param name="Dependencies">The statement about the dependencies; unknown when there is none.</param>
 /// <param name="ListedDependencies">The identities of the components that the root depends on, whatever the scope.</param>
-/// <param name="Contents">The statement about the contents; unknown when the SBOM makes none.</param>
-/// <param name="ListedContents">The identities of the components that the root contains.</param>
+/// <param name="Contents">The statement about the contents; unknown when there is none.</param>
+/// <param name="ListedContents">The identities of the components that the root contains (and the files, see <paramref name="CountsFiles"/>).</param>
+/// <param name="CountsFiles">
+///     True when the files that the component contains are part of the list that the statement makes (the statement of
+///     the build: the files that the build attributed to the project are its contents); false for the statement of an
+///     embedded SBOM, which lists components only (decision D63).
+/// </param>
+/// <param name="FromBuild">True for a statement that the build makes (decision D67); the decision then records its source.</param>
 internal sealed record CarriedCompleteness(
     Completeness Dependencies,
     IReadOnlySet<string> ListedDependencies,
     Completeness Contents,
-    IReadOnlySet<string> ListedContents);
+    IReadOnlySet<string> ListedContents,
+    bool CountsFiles = false,
+    bool FromBuild = false);
 
 /// <summary>
 ///     A payload file of the neutral model.

@@ -73,9 +73,13 @@ The steps are:
    `package` or `runtimepack` create a NuGet component with its package SHA-512 as the deployable hash; for each project
    other than the application of the deps file create a first-party component with the generic purl
    `pkg:generic/{name}@{version}`, no NuGet purl and the hashes of the one `.dll` that it owns (`AddProjectHashes`,
-   decision D51), with the version of the subject and the provenance
-   `built-from-source`, as the project references of decision D28. The library of the application itself, and the
-   libraries of type `reference`, are not components.
+   decisions D51 and D67: all hashes of the payload entry, with the file name and classification of the assembly and
+   `sbommark:hashSource=payload`), with the version of the subject and the provenance `built-from-source`, as the
+   project references of decision D28. `AddProjectHashes` also records, through
+   `DependencyGraphStage.RecordBuiltStatements`, the statements that the build makes about each such project that owns
+   files (its dependencies and contents complete), to be decided on the final graph by
+   `EmbeddedSbomMerger.ApplyCarried`; the packages of the deps files get none. The library of the application itself,
+   and the libraries of type `reference`, are not components.
 5. Add the dependencies: the subject depends on the libraries that the application entry lists (or, without an
    application entry, on those that no other library lists) and contains the first-party projects; each library depends
    on the libraries that it lists.

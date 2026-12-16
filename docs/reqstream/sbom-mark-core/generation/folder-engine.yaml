@@ -63,6 +63,19 @@ sections:
                   - FolderEngine_Generate_FallbackFolder_LabelsFallbackEvidence
                   - FolderEngine_Generate_UndefinedInstallerEvidence_Rejected
 
+              - id: SbomMarkCore-FolderEngine-ProjectCompleteness
+                title: >-
+                  The FolderEngine class shall give a first-party project of the deps files that owns files the same
+                  statements and hashes as a bundled project of a package: the SHA-1, SHA-256 and SHA-512 of its one
+                  assembly with its file name and classification and sbommark:hashSource=payload, and the statements
+                  that its dependencies and contents are complete, recorded for the decision on the final graph with
+                  sbommark:completenessSource=build, and shall leave the packages of the deps files as they were.
+                justification: |
+                  A folder or an installer ships the same kind of first-party assemblies as a package and has the same
+                  evidence about them, so the same rule applies (decision D67).
+                tests:
+                  - FolderEngine_Generate_DepsProjectLibrary_StatesCompletenessAndCarriesHashes
+
               - id: SbomMarkCore-FolderEngine-Detectors
                 title: >-
                   The FolderEngine class shall run the detectors that apply to a folder and to an installer through the

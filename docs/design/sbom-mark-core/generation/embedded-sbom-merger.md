@@ -94,6 +94,14 @@ The rules, in the order in which they apply:
    the dependency contains is a component that the root contains. Files are not compared: the files that the build
    attributed to the dependency by their identical bytes are files of the dependency, not a list of its contents, and
    the statement of the SBOM about the assemblies stands beside them.
+8. **Statements of the build about a bundled project** (decision D67): `ApplyCarried` is also the decision for the
+   statements that `DependencyGraphStage.RecordBuiltStatements` recorded on a bundled first-party project of the same
+   build (`CarriedCompleteness.FromBuild`). The rules are the same, on the same final graph, with one difference: the
+   statement is marked `CountsFiles`, so the list of the contents it states includes the files that the build
+   attributed to the project, and a file that a decoration moves into the project after the record drops the claim
+   (a file that moves out does not). When the decision applied at least one statement of the build, the component
+   gets the property `sbommark:completenessSource=build`; nothing is written when a decoration decided or the graph
+   disagreed. There is no second decision function.
 
 The components are handled in the order of their identity, so the result does not depend on the order of the SBOM. The
 merge does not open the SBOMs of the components inside the SBOM (the SBOM holds the closure), file entries are not

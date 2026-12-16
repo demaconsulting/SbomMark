@@ -13,7 +13,7 @@ package SbomMarkCore_FolderEngine {
     private import SbomMarkCore_SbomModel::*;
 
     part def FolderEngine {
-        doc /* Builds the neutral model of a folder of files, such as a publish folder or the payload of an installer: hashes and classifies every file, takes the components from the deps files of the folder and from the detectors that apply to a folder, builds the model through the shared graph stage, and gives the document the identity of a folder. */
+        doc /* Builds the neutral model of a folder of files, such as a publish folder or the payload of an installer: hashes and classifies every file, takes the components from the deps files of the folder and from the detectors that apply to a folder, builds the model through the shared graph stage, gives the first-party projects of the deps files the statements and hashes of a bundled project (decision D67), and gives the document the identity of a folder. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/FolderEngine.cs", "src/DemaConsulting.SbomMark/Generation/SingleFileBundle.cs");

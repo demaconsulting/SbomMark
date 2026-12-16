@@ -76,12 +76,14 @@ For a project reference, a payload file with the file name of one of its assembl
 entries of the assets target, or, for a bundled project of an assets file bound with `Bundled`, `name.dll`, `name.exe`
 and `name`) that is a binary belongs to the project, together with the files next to it that are named after the
 assembly (`.deps.json`, `.runtimeconfig.json`, `.runtimeconfig.dev.json`, `.xml`, `.pdb`, `.dll.config`, `.exe.config`;
-the exact stem plus the suffix, decision D53). The role is `Packable` when its id is in the nuspec
-dependencies, `Unlisted` when it has no payload file (it is then not recorded, and its dependencies are treated as
-direct dependencies of the subject), and otherwise `BundledPublished` when its id is in `publishedProjects` and
-`BundledInternal` when it is not (decision D28); a bundled project is also published when one of its aliases (the name
-of its project file, its assembly name) is in `publishedProjects` (decision D51). A package file is matched to a payload
-file by hash except for a non-binary file at the root of the payload, which is the subject's own (decision D47).
+the exact stem plus the suffix, decision D53) and the satellite assemblies of a `.dll` of the project
+(`{stem}.resources.dll` in the culture folders, decision D67; they are the project's own outputs, never its hash). The
+role is `Packable` when its id is in the nuspec dependencies, `Unlisted` when it has no payload file (it is then not
+recorded, and its dependencies are treated as direct dependencies of the subject), and otherwise `BundledPublished` when
+its id is in `publishedProjects` and `BundledInternal` when it is not (decision D28); a bundled project is also
+published when one of its aliases (the name of its project file, its assembly name) is in `publishedProjects` (decision
+D51). A package file is matched to a payload file by hash except for a non-binary file at the root of the payload, which
+is the subject's own (decision D47).
 
 Each payload file is claimed by at most one node, in the order of the node keys.
 

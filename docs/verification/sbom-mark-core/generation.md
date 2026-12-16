@@ -199,6 +199,18 @@ without a version, not as 0.0.0, and the diagnostics hold SBM3017. This scenario
 give that component the same purl and key in both SBOMs. This scenario is tested by
 `GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent`.
 
+**PayloadOwnership_BundledPublishedLibrary_StatesCompletenessAndCarriesAssemblyHashes**,
+**PayloadOwnership_BundledLibrary_BothFormatsCarryHashesAndStatements**,
+**PayloadOwnership_BundledLibrary_DecorationChangesTheGraph_ClaimIsRevalidated**,
+**PayloadOwnership_BundledPublishedLibrary_LoadedDocumentReportsOnlySbm7213** and
+**PayloadOwnership_BundledThirdPartyPackage_StaysUnchanged**: A bundled first-party project of the same build, published
+or not, has complete dependencies and contents decided on the final graph (a decoration that adds an unlisted dependency
+or file drops the claim, a decoration that states it wins), the three hashes of its shipped assembly with its file name
+and classification, and the properties `sbommark:completenessSource=build` and `sbommark:hashSource=payload`, in
+CycloneDX and in SPDX; `check` of the written document names it for SBM7213 only; a third-party package, a packable
+sibling and a build-only reference are unchanged. These scenarios are tested by the tests of the same names (decision
+D67).
+
 **GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent**: Each assembly of the tool package maps to the
 component that contains it or to the subject. This scenario is tested by
 `GenerationSubsystem_BundledProjectReferenceDlls_EachMapsToComponent`.

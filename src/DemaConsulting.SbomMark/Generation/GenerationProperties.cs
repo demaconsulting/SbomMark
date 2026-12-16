@@ -60,6 +60,21 @@ internal static class GenerationProperties
     /// <summary>The value of <see cref="Provenance"/> for a component built from source in this build.</summary>
     public const string BuiltFromSource = "built-from-source";
 
+    /// <summary>
+    ///     How the completeness statements of a bundled project of this build are known (decision D67): the evidence
+    ///     source, written only when the statement was decided on the final graph.
+    /// </summary>
+    public const string CompletenessSource = "sbommark:completenessSource";
+
+    /// <summary>The value of <see cref="CompletenessSource"/> for a statement that the build makes about its own project.</summary>
+    public const string CompletenessFromBuild = "build";
+
+    /// <summary>Where the hashes of a bundled project come from (decision D67): the payload entry of its assembly.</summary>
+    public const string HashSource = "sbommark:hashSource";
+
+    /// <summary>The value of <see cref="HashSource"/> for hashes copied from the payload entry of the shipped assembly.</summary>
+    public const string HashFromPayload = "payload";
+
     /// <summary>The reason of the reviewed license conclusion of a component (decision D54), on one line.</summary>
     public const string LicenseReason = "sbommark:licenseReason";
 

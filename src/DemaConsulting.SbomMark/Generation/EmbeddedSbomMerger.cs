@@ -286,7 +286,11 @@ internal static class EmbeddedSbomMerger
     ///     (the SBOM then says that its list is all there is, and the graph has added nothing to it); the same holds for
     ///     the contents with the components that the dependency contains. The files that the build attributed to the
     ///     dependency by their identical bytes are not a list of the contents: they are files of the dependency by hash,
-    ///     and the statement of the SBOM about the assemblies stands beside them.
+    ///     and the statement of the SBOM about the assemblies stands beside them. The statement of the build about a
+    ///     bundled project of its own (decision D67) is decided by the same function, on the same final graph, but its
+    ///     list of the contents does include the files, because the files that the build attributed to the project are
+    ///     what it says the project consists of; the decision then records the evidence source
+    ///     (<see cref="GenerationProperties.CompletenessSource"/>) on the component.
     /// </remarks>
     /// <param name="model">The model with the final graph.</param>
     public static void ApplyCarried(SbomModel model)
@@ -295,14 +299,22 @@ internal static class EmbeddedSbomMerger
         {
             var carried = component.Carried!;
             component.Carried = null;
+            var files = carried.CountsFiles ? model.Files : null;
+            var dependencies = component.DependencyCompleteness;
+            var contents = component.ContentCompleteness;
             component.DependencyCompleteness = Decided(
-                component.DependencyCompleteness,
+                dependencies,
                 carried.Dependencies,
-                () => TargetsOf(model.Relationships, component.Key, RelationshipKind.DependsOn, model.Components).IsSubsetOf(carried.ListedDependencies));
+                () => TargetsOf(model.Relationships, component.Key, RelationshipKind.DependsOn, model.Components, null).IsSubsetOf(carried.ListedDependencies));
             component.ContentCompleteness = Decided(
-                component.ContentCompleteness,
+                contents,
                 carried.Contents,
-                () => TargetsOf(model.Relationships, component.Key, RelationshipKind.Contains, model.Components).IsSubsetOf(carried.ListedContents));
+                () => TargetsOf(model.Relationships, component.Key, RelationshipKind.Contains, model.Components, files).IsSubsetOf(carried.ListedContents));
+            if (carried.FromBuild &&
+                (component.DependencyCompleteness != dependencies || component.ContentCompleteness != contents))
+            {
+                component.Properties[GenerationProperties.CompletenessSource] = GenerationProperties.CompletenessFromBuild;
+            }
         }
     }
 
@@ -326,14 +338,16 @@ internal static class EmbeddedSbomMerger
     /// <param name="from">The key of the component.</param>
     /// <param name="kind">The kind of the relationship.</param>
     /// <param name="components">The components of the model; a file or a dangling target is not one of them.</param>
+    /// <param name="files">The files of the model, whose keys count as targets too, or null to leave the files out.</param>
     /// <returns>The keys of the targets.</returns>
     private static HashSet<string> TargetsOf(
         IEnumerable<Relationship> relationships,
         string from,
         RelationshipKind kind,
-        IDictionary<string, Component> components) =>
+        IDictionary<string, Component> components,
+        IDictionary<string, FileEntry>? files) =>
         relationships
-            .Where(r => r.From == from && r.Kind == kind && components.ContainsKey(r.To))
+            .Where(r => r.From == from && r.Kind == kind && (components.ContainsKey(r.To) || files?.ContainsKey(r.To) == true))
             .Select(r => r.To)
             .ToHashSet(StringComparer.Ordinal);
 

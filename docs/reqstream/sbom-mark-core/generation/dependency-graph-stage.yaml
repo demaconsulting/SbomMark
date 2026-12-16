@@ -65,17 +65,42 @@ sections:
 
               - id: SbomMarkCore-DependencyGraphStage-BundledProjectHash
                 title: >-
-                  The DependencyGraphStage class shall give a bundled first-party project that is not published the
-                  package URL pkg:generic/{name}@{version} and the SHA-512 of its assembly when the payload holds one
-                  .dll of it or several identical copies (one per target framework folder), and shall give it no
-                  component hash when the copies differ.
+                  The DependencyGraphStage class shall give a bundled first-party project, whether it is published in
+                  the same release or not, the SHA-1, SHA-256 and SHA-512 of its shipped assembly (the one .dll whose
+                  exact file name is an assembly name of the project, or several identical copies, one per target
+                  framework folder), the file name and classification of that assembly, and the property
+                  sbommark:hashSource=payload, give a bundled project that is not published the package URL
+                  pkg:generic/{name}@{version}, and give a project whose copies differ no component hash and no hash
+                  source.
                 justification: |
-                  The hash of a component is the hash of its deployable form; a project whose assemblies differ per
-                  framework has no single one, so none is invented (decision D51).
+                  The hash of a component is the hash of its deployable form, which for a project that ships in the
+                  package is the assembly in the payload (not the .nupkg of a sibling that is built separately); a
+                  project whose assemblies differ per framework has no single one, so none is invented (decisions D51
+                  and D67).
                 tests:
                   - PayloadOwnership_BundledInternalLibrary_HasGenericPurlAndHash
                   - PayloadOwnership_BundledInternalLibraryInTwoFrameworkFolders_HasHashOfIdenticalCopies
                   - PayloadOwnership_BundledInternalLibraryWithDifferentFrameworkCopies_HasNoHash
+                  - PayloadOwnership_BundledPublishedLibrary_StatesCompletenessAndCarriesAssemblyHashes
+                  - PayloadOwnership_BundledLibraryWithDocsSymbolsAndSatellite_HashesTheAssemblyOnly
+                  - PayloadOwnership_BundledThirdPartyPackage_StaysUnchanged
+
+              - id: SbomMarkCore-DependencyGraphStage-BundledProjectCompleteness
+                title: >-
+                  The DependencyGraphStage class shall record, for each bundled first-party project that owns at least
+                  one payload file, the statement that its dependencies are complete (when the restore graph of the
+                  project is the evidence) and the statement that its contents are complete, with the components and
+                  files that it lists at that moment, leave the project unknown until the final graph decides them, and
+                  record nothing for a packable sibling, a project that owns no payload file or a third-party package.
+                justification: |
+                  A project that ships in the package is described on the same basis as the root (the restore graph and
+                  the authoritative payload), but a plugin, a later detector or a decoration can still add to it, so
+                  the statement is decided on the final graph by the one function of decision D63 (decision D67).
+                tests:
+                  - PayloadOwnership_BundledPublishedLibrary_StatesCompletenessAndCarriesAssemblyHashes
+                  - PayloadOwnership_ProjectReferencesThatDoNotShip_AreUnaffected
+                  - PayloadOwnership_BundledLibrary_DecorationChangesTheGraph_ClaimIsRevalidated
+                  - PayloadOwnership_BundledLibrary_PluginAddsDependency_NoDependencyClaim
 
               - id: SbomMarkCore-DependencyGraphStage-DecoratedBinaries
                 title: >-

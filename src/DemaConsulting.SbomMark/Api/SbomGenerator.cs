@@ -135,8 +135,9 @@ public static class SbomGenerator
                 diagnostics = [.. diagnostics, .. warnings];
             }
 
-            // The completeness that an embedded SBOM stated for its package is decided on the final graph: the detectors,
-            // the plugins and the decorations have added their edges, and a decoration that states it wins (decision D63)
+            // The completeness that an embedded SBOM stated for its package, and the completeness that the build states for
+            // a bundled project of its own, are decided on the final graph: the detectors, the plugins and the decorations
+            // have added their edges, and a decoration that states it wins (decisions D63 and D67)
             EmbeddedSbomMerger.ApplyCarried(model);
 
             // The binaries that no component accounts for, except those that a decoration moved to a component

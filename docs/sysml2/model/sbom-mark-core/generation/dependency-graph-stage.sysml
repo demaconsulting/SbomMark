@@ -10,7 +10,7 @@ package SbomMarkCore_DependencyGraphStage {
     private import SbomMarkCore_SbomModel::*;
 
     part def DependencyGraphStage {
-        doc /* The half of generation that the package engine and the folder engine share: classifies the dependency graph against the payload view of the subject, creates the components of packages, projects and unresolved dependencies, the payload files with their owners and the relationships, attributes the binaries that nothing owns, and runs the detectors that merge after the classification and the combination of the plugin detections. */
+        doc /* The half of generation that the package engine and the folder engine share: classifies the dependency graph against the payload view of the subject, creates the components of packages, projects and unresolved dependencies, the payload files with their owners and the relationships, attributes the binaries that nothing owns, records the completeness statements and carries the assembly hashes of the bundled first-party projects (decision D67), and runs the detectors that merge after the classification and the combination of the plugin detections. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/DependencyGraphStage.cs");
