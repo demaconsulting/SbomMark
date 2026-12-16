@@ -119,6 +119,26 @@ public partial class EmbeddedMergeTests
             .Single(p => SbomJson.Text(p, "name") == "Contoso.Widgets")
             .GetProperty("comment").GetString()!.Split('\n');
         Assert.Contains("sbommark:supplierSource=embedded-sbom", comment);
+
+        // Assert: SPDX states completeness with relationships (DEPENDS_ON NONE for a known-empty list, DEPENDS_ON
+        // NOASSERTION for a list that is not stated complete), so the three libraries carry no NOASSERTION and the leaf
+        // library is known-empty; SPDX has no statement for the contents (the assemblies) of a component
+        var packages = spdx.RootElement.GetProperty("packages").EnumerateArray().ToList();
+        string SpdxId(string name) => SbomJson.Text(packages.Single(p => SbomJson.Text(p, "name") == name), "SPDXID")!;
+        var relationships = spdx.RootElement.GetProperty("relationships").EnumerateArray().ToList();
+        bool Has(string name, string target) => relationships.Any(r =>
+            SbomJson.Text(r, "spdxElementId") == SpdxId(name) &&
+            SbomJson.Text(r, "relationshipType") == "DEPENDS_ON" &&
+            SbomJson.Text(r, "relatedSpdxElement") == target);
+        foreach (var name in new[] { "Contoso.Widgets", "Contoso.Formatting", "Contoso.Primitives" })
+        {
+            Assert.False(Has(name, "NOASSERTION"), name + " must not be written as not stated complete");
+        }
+
+        Assert.True(Has("Contoso.Primitives", "NONE"));
+        Assert.True(Has("Contoso.Widgets", SpdxId("Contoso.Formatting")));
+        Assert.True(Has("Contoso.Widgets", SpdxId("Newtonsoft.Json")));
+        Assert.True(Has("Contoso.Formatting", SpdxId("Contoso.Primitives")));
         Assert.Contains(comment, line => line.StartsWith($"sbommark:sourceSbom=pkg:nuget/Contoso.Widgets@{version} spdx-2.3 ", StringComparison.Ordinal) || line.StartsWith($"sbommark:sourceSbom=pkg:nuget/Contoso.Widgets@{version} cyclonedx-1.6 ", StringComparison.Ordinal));
     }
 

@@ -186,7 +186,7 @@ internal static class EmbeddedSbomMerger
             }
             else
             {
-                text.Append(rune.ToString());
+                text.Append(rune);
             }
         }
 
