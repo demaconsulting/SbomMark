@@ -85,7 +85,8 @@ The steps, in order:
 6. **Classification**: `DependencyClassifier.Classify` with the ids of the nuspec dependencies, the
    `PublishedProjects` option and `IncludeBuildDependencies`.
 7. **Subject**: the id and version come from the nuspec (the normalized version); the purl is
-   `pkg:nuget/{id}@{version}`. The supplier is the `Supplier` option, else the nuspec authors; a missing supplier, or
+   `pkg:nuget/{id}@{version}`. The supplier is the `Supplier` option as given, else the nuspec authors as a
+   comma-and-space list (`NuspecInfo.NormalizeAuthors`, decision D66); a missing supplier, or
    one equal to the package id or the assets project name, gives SBM3006. The manufacturer has the supplier name and the
    `ManufacturerUrl` option, else the project URL, else the repository URL. The file name is that of the package, the
    classification is archive and structured (not executable), and the content completeness is complete; the dependency
@@ -99,10 +100,10 @@ The steps, in order:
    package {file name}".
 9. **Components**: the stage creates one component per included node (see *DependencyGraphStage Design*).
    - A *package* gets its purl (with a `repository_url` qualifier when it did not come from nuget.org), its file name,
-     the archive and structured flags, its authors as an inferred supplier and manufacturer, the SHA-512 of the package
-     file from the assets (base64 converted to hexadecimal) as hash and, for nuget.org, as distribution hash with the
-     distribution URL, and its licenses. The text of its `NOTICE` file is recorded when the package redistributes it
-     (it has payload files or is embedded source).
+     the archive and structured flags, its authors (as a comma-and-space list, decision D66) as an inferred supplier and
+     manufacturer, the SHA-512 of the package file from the assets (base64 converted to hexadecimal) as hash and, for
+     nuget.org, as distribution hash with the distribution URL, and its licenses. The text of its `NOTICE` file is
+     recorded when the package redistributes it (it has payload files or is embedded source).
    - A *project* is a first-party component built from source in this build. An internal project (bundled and not
      published) has the purl and key `pkg:generic/{name}@{version}`, no NuGet purl, the release (subject) version and,
      when it owns exactly one `.dll`, the hashes of that file (decision D51). A published or packable project has the

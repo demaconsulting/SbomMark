@@ -219,6 +219,40 @@ public class ReportCommandTests
     }
 
     /// <summary>
+    ///     Test that a grouped report leaves out the column of the grouped-by field, with and without --purl, and that
+    ///     the ungrouped report keeps all columns.
+    /// </summary>
+    [Fact]
+    public void ReportCommand_Run_Group_OmitsGroupedByColumn()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var sbom = WriteOptionsSbom(folder);
+
+        // Act
+        CommandRunner.Run(ReportCommand.Run, folder, out var byLicense, "report", sbom, "--group", "license");
+        CommandRunner.Run(ReportCommand.Run, folder, out var bySupplier, "report", sbom, "--group", "supplier");
+        CommandRunner.Run(ReportCommand.Run, folder, out var byLicensePurl, "report", sbom, "--group", "license", "--purl");
+        CommandRunner.Run(ReportCommand.Run, folder, out var bySupplierPurl, "report", sbom, "--group", "supplier", "--purl");
+        CommandRunner.Run(ReportCommand.Run, folder, out var none, "report", sbom);
+
+        // Assert: the license grouping keeps the supplier, the supplier grouping keeps the license
+        Assert.Contains("| Name | Version | Supplier |\n| --- | --- | --- |\n", byLicense, StringComparison.Ordinal);
+        Assert.DoesNotContain("License |", byLicense, StringComparison.Ordinal);
+        Assert.Contains("| Name | Version | License |\n| --- | --- | --- |\n", bySupplier, StringComparison.Ordinal);
+        Assert.DoesNotContain("Supplier |", bySupplier, StringComparison.Ordinal);
+
+        // Assert: the purl column stays the last column
+        Assert.Contains("| Name | Version | Supplier | Purl |\n", byLicensePurl, StringComparison.Ordinal);
+        Assert.Contains("| Zed.Lib | 2.0.0 | Zed Corp | `pkg:nuget/Zed.Lib@2.0.0` |", byLicensePurl, StringComparison.Ordinal);
+        Assert.Contains("| Name | Version | License | Purl |\n", bySupplierPurl, StringComparison.Ordinal);
+        Assert.Contains("| Zed.Lib | 2.0.0 | MIT | `pkg:nuget/Zed.Lib@2.0.0` |", bySupplierPurl, StringComparison.Ordinal);
+
+        // Assert: no grouping keeps all four columns
+        Assert.Contains("| Name | Version | License | Supplier |\n", none, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that --third-party-only leaves out the first-party component.
     /// </summary>
     [Fact]

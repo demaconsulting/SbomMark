@@ -32,7 +32,7 @@ PR 6.
   options are explicit and documented (decision D25):
   - `Depth`: an integer from 1 to 6, default 1; the heading depth;
   - `Title`: an optional string;
-  - `GroupBy`: none (default), license or supplier;
+  - `GroupBy`: none (default), license or supplier; a grouped table leaves out the grouped-by column (decision D66);
   - `ThirdPartyOnly`: default false; excludes the subject and first-party components;
   - `Dependencies`: `Direct` (the default) lists direct dependencies only, `All` lists direct and transitive
     dependencies;
@@ -77,7 +77,9 @@ groups by their key, so the report is deterministic and its golden files are sta
   `Dependencies`, and of the generation option that decides whether the SBOM contains such components at all (a
   report cannot list what the SBOM does not hold).
 - *Grouping*: `GroupBy` splits each section into tables by license expression or by supplier. Each group heading is
-  one level below the section heading. No grouping gives one table per section.
+  one level below the section heading. No grouping gives one table per section. The tables of a group leave out the
+  column of the grouped-by field, because the heading shows it (decision D66); the ungrouped tables keep all columns,
+  and the Purl column stays last in both.
 - *Filtering*: `ThirdPartyOnly` excludes the subject and the first-party components: the components built from source in
   this build (property `sbommark:provenance=built-from-source`), those with a first-party concluded license, and those
   whose supplier is the SBOM author organization (decision D23).

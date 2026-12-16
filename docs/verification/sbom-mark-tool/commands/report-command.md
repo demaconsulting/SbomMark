@@ -64,6 +64,12 @@ is reported with `--group license`, `--group supplier` and without a group; the 
 `Beta Inc`, `Zed Corp`) appear only with the option. This scenario is tested by
 `ReportCommand_Run_Group_OneTablePerLicenseOrSupplier`.
 
+**ReportCommand_Run_Group_OmitsGroupedByColumn**: The same SBOM is reported with `--group license` and
+`--group supplier`, with and without `--purl`, and without a group. The license groups have the header Name, Version,
+Supplier and no License column; the supplier groups have Name, Version, License and no Supplier column; with `--purl`
+the Purl column is the last one in both; the ungrouped report keeps all four columns. This scenario is tested by
+`ReportCommand_Run_Group_OmitsGroupedByColumn`.
+
 **ReportCommand_Run_ThirdPartyOnly_LeavesOutFirstParty**: The first-party component of the same SBOM is a table row of
 the default report and not of the report with `--third-party-only`; a third-party component stays. This scenario is
 tested by `ReportCommand_Run_ThirdPartyOnly_LeavesOutFirstParty`.

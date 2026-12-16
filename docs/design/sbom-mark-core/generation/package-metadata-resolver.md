@@ -27,7 +27,9 @@ as a `PackageFolder` below the trusted package cache folder, which every later r
 **NuspecInfo**: `sealed class` — `Id`, `Version`, `Authors`, `Description`, `Copyright`, `ProjectUrl`, `LicenseType`
 (`expression` or `file`), `License` (the expression or the package-relative file path), `LicenseUrl` (the deprecated
 URL), `RepositoryUrl`, `DevelopmentDependency` and `Dependencies` (a list of `NuspecDependency` with `Id` and `Range`,
-each package id once, over all dependency groups; the first range wins). Empty elements are null.
+each package id once, over all dependency groups; the first range wins). Empty elements are null. `Authors` is the
+trimmed text as written; the internal static `NormalizeAuthors(string?)` turns it into the text of the inferred
+supplier and manufacturer.
 
 Both types are immutable after construction. The resolver is stateless and thread-safe.
 
@@ -62,6 +64,20 @@ and any path that is not strictly inside the folder after normalization.
 
 **ReadNoticeText**: Reads the upstream `NOTICE` file (the first file whose name starts with `NOTICE`, in ordinal order,
 directly in the package folder), trimmed, or null when there is none, it is empty or it is refused [D25].
+
+**NuspecInfo.NormalizeAuthors**: Normalizes the comma-separated authors of a nuspec for the inferred supplier and
+manufacturer (decision D66).
+
+- *Parameters*: `string? authors`.
+- *Returns*: `string?` — the names joined by a comma and a space, or null when the text is null or has no name.
+- *Preconditions*: None. *Postconditions*: Nothing is written.
+
+The text is split on commas, each name is trimmed, empty names are dropped, and the names are joined with `", "`. A
+single author is returned as trimmed, with its inner spaces kept; semicolons and inner white space are not touched. The
+result is plain ASCII punctuation: no zero-width, non-breaking or other invisible character is added. Both readers of
+the authors use it (the dependency components of `DependencyGraphStage`, and the subject of `GenerationEngine`), so the
+same nuspec gives the same supplier text everywhere; a supplier of the caller, a decoration or an embedded SBOM is not
+passed through it.
 
 **NuspecInfo.Parse**: Parses a nuspec namespace-agnostically (nuspec files exist in several schema versions) with DTD
 processing prohibited and no external resolver. The nuspec of a package cache is untrusted data, so at most 4 MiB

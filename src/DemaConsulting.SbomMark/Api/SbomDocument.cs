@@ -328,7 +328,8 @@ public sealed class SbomDocument
     /// </summary>
     /// <remarks>
     ///     The report lists the direct, shipped dependencies by default, as a table with name, version, license,
-    ///     supplier and purl in a deterministic order. The document is not modified.
+    ///     supplier and purl in a deterministic order. A grouped report leaves out the column of the grouped-by field.
+    ///     The document is not modified.
     /// </remarks>
     /// <example>
     ///     Write the report of all direct and transitive dependencies, grouped by license.

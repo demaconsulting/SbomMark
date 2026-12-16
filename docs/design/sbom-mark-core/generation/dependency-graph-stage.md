@@ -30,9 +30,10 @@ the subject declares and the decoration names that keep a build-only package in 
 - *Parameters*: the subject; the declared dependencies that no node satisfies (components without a version); the owners
   of payload files that other evidence than the graph gave (the `*.deps.json` files of a folder), or null; whether a
   static library outside `lib/` is reported.
-- A node becomes a package component (supplier from the authors, the SHA-512 of the package file, license and notices
-  from the package folder, the linkage and its basis), a project component (decision D28) or, for a dependency that no
-  package folder holds, a component without a version that carries the range of its dependent.
+- A node becomes a package component (supplier from the authors as a comma-and-space list [D66], the SHA-512 of the
+  package file, license and notices from the package folder, the linkage and its basis), a project component (decision
+  D28) or, for a dependency that no package folder holds, a component without a version that carries the range of its
+  dependent.
 - Each payload file belongs to the node that claims it, else to the owner that the engine gave, else to the subject.
 - The version of a project reference is the one that a published-project entry names, else the one of the restore data
   unless it is the unset `0.0.0`, else the lower bound of the range that the nuspec declares for it (a sibling project

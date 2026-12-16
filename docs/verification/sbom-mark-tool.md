@@ -225,8 +225,9 @@ tested by `SbomMarkTool_Generate_Msi_FallbackFolderIsLabeled`.
 
 **SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport**: A hand-written SBOM with a first-party, two
 third-party and a build-time component is reported with `--group license`, `--third-party-only` and
-`--build-dependencies`; each option changes the report and none of them does without it. This scenario is tested by
-`SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport`.
+`--build-dependencies`; each option changes the report and none of them does without it, and the license groups have the
+header Name, Version, Supplier (no License column) while the ungrouped report keeps all four columns. This scenario is
+tested by `SbomMarkTool_Report_GroupThirdPartyAndBuildOptions_ChangeReport`.
 
 **SbomMarkTool_Report_Purl_AddsPurlColumnOnlyWhenAsked**: The built tool reports a hand-written SBOM with and without
 `--purl`; the Purl column and the purl of `Zed.Lib` appear only with the option. This scenario is tested by

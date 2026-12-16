@@ -66,6 +66,19 @@ sections:
             tests:
               - ReportingSubsystem_Report_GroupsByLicenseAndSupplier
 
+          - id: SbomMarkCore-Reporting-ReportGroupedColumn
+            title: >-
+              The Reporting subsystem shall leave the column of the grouped-by field out of the tables of a grouped
+              dependency report, for every grouping field.
+            justification: |
+              The heading of a group already shows the license or the supplier, so the column would repeat it in every
+              row (decision D66).
+            children:
+              - SbomMarkCore-MarkdownReporter-GroupedColumn
+            tests:
+              - ReportingSubsystem_Report_GroupedByField_OmitsThatColumn
+              - ReportingSubsystem_Report_EveryGroupField_OmitsOneColumn
+
           - id: SbomMarkCore-Reporting-ReportThirdPartyOnly
             title: >-
               The Reporting subsystem shall limit the dependency report to third-party components when asked.

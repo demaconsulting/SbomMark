@@ -88,6 +88,8 @@ sections:
                   - GenerationSubsystem_MultiTfmAssets_UnionWithTfmProperty
                   - GenerationSubsystem_NuspecDependencyNotInAssets_UnknownAndWarned
                   - GenerationSubsystem_Dependency_SupplierInferredManufacturerUrl
+                  - GenerationSubsystem_Dependency_CommaSeparatedAuthors_SupplierAndManufacturerJoinedWithCommaSpace
+                  - GenerationSubsystem_Subject_CommaSeparatedAuthors_SupplierJoinedWithCommaSpace
                   - GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006
                   - GenerationSubsystem_SupplierEqualsAssetsProjectName_WarnsSbm3006
                   - GenerationSubsystem_SubjectNeverItsOwnDependency

@@ -282,6 +282,53 @@ public class ReportingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a report grouped by a field leaves that field's column out of every table: the License column
+    ///     for the license grouping, the Supplier column for the supplier grouping, and the other columns stay.
+    /// </summary>
+    [Theory]
+    [InlineData(SbomReportGrouping.License, "License", "Supplier")]
+    [InlineData(SbomReportGrouping.Supplier, "Supplier", "License")]
+    public void ReportingSubsystem_Report_GroupedByField_OmitsThatColumn(SbomReportGrouping grouping, string omitted, string kept)
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var document = ToolDocument(fixture);
+
+        // Act
+        var report = Report(document, new SbomReportOptions { GroupBy = grouping, IncludePurl = true });
+
+        // Assert: every header has Name, Version, the kept column and Purl, in that order
+        var headers = report.Split('\n').Where(l => l.StartsWith("| Name |", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(headers);
+        Assert.All(headers, header => Assert.Equal($"| Name | Version | {kept} | Purl |", header));
+        Assert.DoesNotContain($"| {omitted} |", report, StringComparison.Ordinal);
+        Assert.DoesNotContain($"{omitted} | Purl", report, StringComparison.Ordinal);
+
+        // Assert: the ungrouped report keeps both columns
+        Assert.Contains("| Name | Version | License | Supplier | Purl |", Report(document, new SbomReportOptions { IncludePurl = true }), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that every grouping field removes exactly one column: a field that a future version adds fails here
+    ///     until the table writer handles it.
+    /// </summary>
+    [Fact]
+    public void ReportingSubsystem_Report_EveryGroupField_OmitsOneColumn()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var document = ToolDocument(fixture);
+        static int Columns(string report) => report.Split('\n').First(l => l.StartsWith("| Name |", StringComparison.Ordinal)).Count(c => c == '|') - 1;
+        var ungrouped = Columns(Report(document));
+
+        // Act / Assert
+        foreach (var grouping in Enum.GetValues<SbomReportGrouping>().Where(g => g != SbomReportGrouping.None))
+        {
+            Assert.Equal(ungrouped - 1, Columns(Report(document, new SbomReportOptions { GroupBy = grouping })));
+        }
+    }
+
+    /// <summary>
     ///     Proves that the third-party filter removes the first-party project and keeps the third-party components.
     /// </summary>
     [Fact]

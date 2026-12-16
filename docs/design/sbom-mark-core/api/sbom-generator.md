@@ -111,9 +111,9 @@ and `Diagnostics` (the warnings and information, ordered by code). Errors are th
 include one conformance warning per failed rule of the profiles.
 
 **SbomReportOptions**: `public sealed class` — `Depth` (1 to 6, default 1), `Title`, `GroupBy` (`SbomReportGrouping`:
-none, license or supplier), `ThirdPartyOnly`, `Dependencies` (`SbomReportDependencies`: direct, the default, or all) and
-`IncludeBuildDependencies` (default false) and `IncludePurl` (default false, decision D64). **SbomNoticesOptions**:
-`Depth` and `Title`.
+none, license or supplier; a grouped table leaves out the grouped-by column, decision D66), `ThirdPartyOnly`,
+`Dependencies` (`SbomReportDependencies`: direct, the default, or all) and `IncludeBuildDependencies` (default false)
+and `IncludePurl` (default false, decision D64). **SbomNoticesOptions**: `Depth` and `Title`.
 
 **Plugin interface** (decision D31, PR 12): the public surface for detector plugins is kept to one interface and three
 data types, plus the two options above.

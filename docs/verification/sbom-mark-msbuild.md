@@ -485,7 +485,8 @@ This scenario is tested by `SbomMarkMsbuild_Pack_ConcludeFromDeclared_ConcludesT
 
 **SbomMarkMsbuild_Pack_ReportGrouping_GroupsByLicenseAndSupplier**: The report of the tool-shaped package has no group
 heading by default, a `MIT` group with `SbomMarkReportGrouping=license` and supplier groups with
-`SbomMarkReportGrouping=supplier`. This scenario is tested by
+`SbomMarkReportGrouping=supplier`; the grouped tables leave out the License column (grouped by license) or the Supplier
+column (grouped by supplier), and the ungrouped table keeps all four columns. This scenario is tested by
 `SbomMarkMsbuild_Pack_ReportGrouping_GroupsByLicenseAndSupplier`.
 
 **SbomMarkMsbuild_Pack_ReportThirdPartyOnly_LeavesFirstPartyOut**: The first-party library is a row of the default

@@ -111,6 +111,13 @@ public class DocumentTests
         Assert.DoesNotMatch(@"(?m)^### ", File.ReadAllText(plain));
         Assert.Contains("### MIT", File.ReadAllText(byLicense), StringComparison.Ordinal);
         Assert.Matches(@"(?m)^### \S", File.ReadAllText(bySupplier));
+
+        // Assert: a grouped table leaves out the grouped-by column (the ungrouped table keeps all four)
+        Assert.Contains("| Name | Version | License | Supplier |", File.ReadAllText(plain), StringComparison.Ordinal);
+        Assert.Contains("| Name | Version | Supplier |", File.ReadAllText(byLicense), StringComparison.Ordinal);
+        Assert.DoesNotContain("| License |", File.ReadAllText(byLicense), StringComparison.Ordinal);
+        Assert.Contains("| Name | Version | License |", File.ReadAllText(bySupplier), StringComparison.Ordinal);
+        Assert.DoesNotContain("| Supplier |", File.ReadAllText(bySupplier), StringComparison.Ordinal);
     }
 
     /// <summary>

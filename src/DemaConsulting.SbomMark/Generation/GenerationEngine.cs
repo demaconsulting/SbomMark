@@ -459,7 +459,7 @@ internal sealed class GenerationEngine
     {
         var version = NuGetVersion.Normalize(nuspec.Version);
         var purl = SubjectPackageUrl(nuspec);
-        var supplierName = Clean(_options.Supplier) ?? nuspec.Authors;
+        var supplierName = Clean(_options.Supplier) ?? NuspecInfo.NormalizeAuthors(nuspec.Authors);
         var url = Clean(_options.ManufacturerUrl) ?? nuspec.ProjectUrl ?? nuspec.RepositoryUrl;
 
         // A supplier that only repeats the package id or the project name of the assets file is not a real supplier

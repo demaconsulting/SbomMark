@@ -339,6 +339,100 @@ public class GenerationSubsystemTests
     }
 
     /// <summary>
+    ///     Generates a package whose nuspec and whose one direct dependency have comma-separated authors.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <param name="supplier">The supplier option of the generation, or null.</param>
+    /// <returns>The generation result.</returns>
+    private static SbomGenerationResult GenerateWithCommaAuthors(PackageFixture fixture, string? supplier = null)
+    {
+        fixture.AddCachedPackage(
+            "Comma.Pkg",
+            "6.1.0",
+            "<authors>Contoso,Alexander Rose,graphql-dotnet</authors><license type=\"expression\">MIT</license><projectUrl>https://example.org/comma</projectUrl>",
+            new Dictionary<string, byte[]> { ["lib/net10.0/Comma.Pkg.dll"] = PackageFixture.Binary("comma") });
+        var assets = fixture.Assets("Fixture.Lib")
+            .Package("Comma.Pkg", "6.1.0", ["lib/net10.0/Comma.Pkg.dll"], direct: true)
+            .Write();
+        var package = fixture.WriteNupkg(
+            "fixture.lib.1.0.0.nupkg",
+            PackageFixture.Nuspec(
+                "Fixture.Lib",
+                "1.0.0",
+                "<authors>Alpha,Beta</authors><license type=\"expression\">MIT</license><projectUrl>https://example.org/lib</projectUrl>",
+                new Dictionary<string, string> { ["Comma.Pkg"] = "6.1.0" }),
+            new Dictionary<string, byte[]> { ["lib/net10.0/Fixture.Lib.dll"] = PackageFixture.Binary("lib") },
+            "Fixture.Lib.nuspec");
+        var options = Options(package, assets);
+        return SbomGenerator.Generate(supplier == null ? options : new SbomGenerationOptions
+        {
+            PackagePath = options.PackagePath,
+            PackageFolders = options.PackageFolders,
+            Assets = options.Assets,
+            Timestamp = options.Timestamp,
+            Supplier = supplier,
+        });
+    }
+
+    /// <summary>
+    ///     Proves that comma-separated authors give a supplier and a manufacturer that are a list of names joined by a
+    ///     comma and a space, still inferred, in the model and in both written formats, with the project URL kept.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Dependency_CommaSeparatedAuthors_SupplierAndManufacturerJoinedWithCommaSpace()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var result = GenerateWithCommaAuthors(fixture);
+        var dependency = Find(ModelOf(result), "Comma.Pkg");
+
+        // Assert: the model
+        Assert.Equal("Contoso, Alexander Rose, graphql-dotnet", dependency.Supplier?.Name);
+        Assert.Equal("Contoso, Alexander Rose, graphql-dotnet", dependency.Manufacturer?.Name);
+        Assert.Equal(ValueSource.Inferred, dependency.Supplier?.Source);
+        Assert.Equal(ValueSource.Inferred, dependency.Manufacturer?.Source);
+        Assert.Equal("https://example.org/comma", dependency.Manufacturer?.Url);
+
+        // Assert: both formats carry the text, and neither carries the original
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            var text = Encoding.UTF8.GetString(Corpus.TestSupport.Save(result.Document, format).Bytes);
+            Assert.Contains("Contoso, Alexander Rose, graphql-dotnet", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Contoso,Alexander", text, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the subject supplier that is inferred from comma-separated nuspec authors is the same list.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Subject_CommaSeparatedAuthors_SupplierJoinedWithCommaSpace()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var subject = SubjectOf(ModelOf(GenerateWithCommaAuthors(fixture)));
+
+        // Assert
+        Assert.Equal("Alpha, Beta", subject.Supplier?.Name);
+        Assert.Equal("Alpha, Beta", subject.Manufacturer?.Name);
+    }
+
+    /// <summary>
+    ///     Proves that a supplier that the caller gives is used as given, even with commas.
+    /// </summary>
+    [Fact]
+    public void GenerationSubsystem_Subject_SupplierOptionWithCommas_Unchanged()
+    {
+        // Arrange / Act
+        using var fixture = new PackageFixture();
+        var subject = SubjectOf(ModelOf(GenerateWithCommaAuthors(fixture, "Contoso,Inc.")));
+
+        // Assert
+        Assert.Equal("Contoso,Inc.", subject.Supplier?.Name);
+        Assert.Equal("Contoso,Inc.", subject.Manufacturer?.Name);
+    }
+
+    /// <summary>
     ///     Proves that the subject supplier that repeats the package id is warned about (SBM3006).
     /// </summary>
     [Fact]

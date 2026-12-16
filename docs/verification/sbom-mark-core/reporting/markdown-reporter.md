@@ -17,8 +17,9 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- Grouping gives one table per license or per supplier, `ThirdPartyOnly` leaves out first-party components, and the Purl
-  column is in every table only with `IncludePurl`.
+- Grouping gives one table per license or per supplier and leaves out the column of the grouped-by field (an ungrouped
+  table keeps all columns), `ThirdPartyOnly` leaves out first-party components, and the Purl column is the last column
+  of every table only with `IncludePurl`.
 - A heading depth outside 1 to 6 is rejected.
 - A package that redistributes nothing gets a notices document that says so.
 - The output has LF line endings and one final line feed, and is the same on every call.
@@ -27,19 +28,37 @@ N/A - standard test environment. The fixtures are created in a unique temporary 
 #### Test Scenarios
 
 **MarkdownReporter_Report_GroupByLicense_OneTablePerLicense**: The report is grouped by license; the groups are in
-order (BSD-3-Clause before MIT) and each has its own table, two tables in all. This scenario is tested by
-`MarkdownReporter_Report_GroupByLicense_OneTablePerLicense`.
+order (BSD-3-Clause before MIT) and each has its own table, two tables in all, with the header `Name`, `Version` and
+`Supplier` (no License column). This scenario is tested by `MarkdownReporter_Report_GroupByLicense_OneTablePerLicense`.
 
 **MarkdownReporter_Report_GroupBySupplier_OneTablePerSupplier**: The report is grouped by supplier; the group headings
 name the suppliers (`Jb Evain` and `Sam Harwell`). This scenario is tested by
 `MarkdownReporter_Report_GroupBySupplier_OneTablePerSupplier`.
 
+**MarkdownReporter_Report_GroupByLicense_OmitsLicenseColumn**: With grouping by license and the build-time section,
+every table header is `Name`, `Version`, `Supplier` with a three-column separator, no table has a License column, and a
+row is `Mono.Cecil`, `0.11.6`, `Jb Evain`. This scenario is tested by
+`MarkdownReporter_Report_GroupByLicense_OmitsLicenseColumn`.
+
+**MarkdownReporter_Report_GroupBySupplier_OmitsSupplierColumn**: With grouping by supplier and the build-time section,
+every table header is `Name`, `Version`, `License` with a three-column separator, no table has a Supplier column, and a
+row is `Mono.Cecil`, `0.11.6`, `MIT`. This scenario is tested by
+`MarkdownReporter_Report_GroupBySupplier_OmitsSupplierColumn`.
+
+**MarkdownReporter_Report_NoGrouping_KeepsAllColumns**: Without grouping the table has the columns Name, Version,
+License and Supplier, and Purl as the fifth when asked. This scenario is tested by
+`MarkdownReporter_Report_NoGrouping_KeepsAllColumns`.
+
 **MarkdownReporter_Report_IncludePurl_GroupedTablesHavePurlColumn**: With `IncludePurl` and grouping by license, both
-tables have the header with the Purl column and its separator, and a row ends with its purl as a code span. This
-scenario is tested by `MarkdownReporter_Report_IncludePurl_GroupedTablesHavePurlColumn`.
+tables have the header `Name`, `Version`, `Supplier`, `Purl` and its four-column separator, and a row ends with its
+purl as a code span. This scenario is tested by `MarkdownReporter_Report_IncludePurl_GroupedTablesHavePurlColumn`.
+
+**MarkdownReporter_Report_GroupBySupplier_IncludePurl_PurlLastColumn**: With `IncludePurl` and grouping by supplier, the
+header is `Name`, `Version`, `License`, `Purl`, there is no Supplier column, and the purl is the last cell of a row.
+This scenario is tested by `MarkdownReporter_Report_GroupBySupplier_IncludePurl_PurlLastColumn`.
 
 **MarkdownReporter_Report_Default_GroupedTablesHaveNoPurlColumn**: By default, with grouping by supplier and the
-build-time section, every table row has four cells and the report holds no purl. This scenario is tested by
+build-time section, every table row has three cells and the report holds no purl. This scenario is tested by
 `MarkdownReporter_Report_Default_GroupedTablesHaveNoPurlColumn`.
 
 **MarkdownReporter_Report_ThirdPartyOnly_ExcludesFirstParty**: With `ThirdPartyOnly`, the first-party project

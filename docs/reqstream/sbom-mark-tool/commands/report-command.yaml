@@ -52,11 +52,13 @@ sections:
               - id: SbomMarkTool-ReportCommand-Grouping
                 title: >-
                   The ReportCommand class shall group the components of the report by license or by supplier with
-                  --group, and not group them by default.
+                  --group, leaving the column of the grouped-by field out of the tables, and not group them by default.
                 justification: |
-                  A document needs the report in the shape that it can include.
+                  A document needs the report in the shape that it can include, and the heading of a group already shows
+                  the grouped-by field (decision D66).
                 tests:
                   - ReportCommand_Run_Group_OneTablePerLicenseOrSupplier
+                  - ReportCommand_Run_Group_OmitsGroupedByColumn
 
               - id: SbomMarkTool-ReportCommand-ThirdPartyOnly
                 title: >-

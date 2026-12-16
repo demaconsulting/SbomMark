@@ -62,7 +62,7 @@ internal sealed class NuspecInfo
     public string Version { get; private set; } = string.Empty;
 
     /// <summary>
-    ///     Gets the authors text, or null.
+    ///     Gets the authors text as written (trimmed), or null. Use <see cref="NormalizeAuthors"/> to infer a supplier.
     /// </summary>
     public string? Authors { get; private set; }
 
@@ -177,6 +177,29 @@ internal sealed class NuspecInfo
         info.Dependencies = dependencies;
         info.DependencyGroups = ReadGroups(metadata);
         return info;
+    }
+
+    /// <summary>
+    ///     Normalizes the comma-separated authors of a nuspec to a list of names joined by a comma and a space
+    ///     (decision D66), for the supplier and the manufacturer that decision D11 infers from the authors.
+    /// </summary>
+    /// <param name="authors">The authors text, or null.</param>
+    /// <returns>
+    ///     The names, each trimmed, empty names dropped, joined by a comma and a space; the text of a single author
+    ///     unchanged; or null when there is no name.
+    /// </returns>
+    internal static string? NormalizeAuthors(string? authors)
+    {
+        if (authors == null)
+        {
+            return null;
+        }
+
+        var names = authors.Split(',')
+            .Select(name => name.Trim())
+            .Where(name => name.Length > 0)
+            .ToList();
+        return names.Count == 0 ? null : string.Join(", ", names);
     }
 
     /// <summary>

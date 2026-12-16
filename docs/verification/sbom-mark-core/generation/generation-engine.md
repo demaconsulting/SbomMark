@@ -69,6 +69,13 @@ scenarios are tested by `GenerationSubsystem_Dependency_SupplierInferredManufact
 `GenerationSubsystem_SupplierEqualsPackageId_WarnsSbm3006` and
 `GenerationSubsystem_SupplierEqualsAssetsProjectName_WarnsSbm3006`.
 
+**GenerationSubsystem_Dependency_CommaSeparatedAuthors_SupplierAndManufacturerJoinedWithCommaSpace** and
+**GenerationSubsystem_Subject_CommaSeparatedAuthors_SupplierJoinedWithCommaSpace**: Comma-separated nuspec authors give
+a supplier and a manufacturer that are a comma-and-space list, for a dependency and for the subject (decision D66).
+These scenarios are tested by
+`GenerationSubsystem_Dependency_CommaSeparatedAuthors_SupplierAndManufacturerJoinedWithCommaSpace` and
+`GenerationSubsystem_Subject_CommaSeparatedAuthors_SupplierJoinedWithCommaSpace`.
+
 **GenerationSubsystem_SubjectNeverItsOwnDependency**, **GenerationSubsystem_UnresolvedVersion_WarnsSbm3017** and
 **GenerationSubsystem_SiblingSboms_SameIdentityForSameComponent**: The subject is never its own dependency, an
 unresolved version is SBM3017, and the same component has the same identity in sibling SBOMs. These scenarios are tested
