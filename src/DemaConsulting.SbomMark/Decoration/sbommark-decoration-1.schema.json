@@ -112,12 +112,17 @@
         "linkage": { "$ref": "#/definitions/linkage" },
         "scope": { "$ref": "#/definitions/scope" },
         "source": {
-          "description": "The address of the source repository; replaces the detected one. An absolute http, https or git address.",
+          "description": "The address of the source repository; replaces the detected one. An absolute http, https or git address with a host.",
           "type": "string",
           "format": "uri",
-          "pattern": "^([Hh][Tt][Tt][Pp][Ss]?|[Gg][Ii][Tt])://[^\\s]+$"
+          "pattern": "^([Hh][Tt][Tt][Pp][Ss]?|[Gg][Ii][Tt])://[^\\s/?#:@][^\\s]*$"
         },
-        "description": { "$ref": "#/definitions/text" },
+        "description": {
+          "description": "The description of the component; replaces the detected one. At least one non-whitespace character.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
         "files": {
           "type": "array",
           "items": { "type": "string", "minLength": 1, "pattern": "^[^\\\\/][^\\\\]*$" }

@@ -369,10 +369,10 @@ public class DecorationSubsystemTests
         Assert.Contains("sbommark:supplierSource=decoration", Text(package, "comment")!.Split('\n'));
 
         // Assert: both documents load back with the values, and the supplier is still decorated
-        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        var loadedPolyfills = new[] { SbomFormat.CycloneDx, SbomFormat.Spdx }
+            .Select(format => Load(Save(document, format).Bytes).Model.Components.Values.Single(c => c.Name == "Polyfill"));
+        foreach (var back in loadedPolyfills)
         {
-            var loaded = Load(Save(document, format).Bytes);
-            var back = loaded.Model.Components.Values.Single(c => c.Name == "Polyfill");
             Assert.Equal(Source, back.SourceRepository);
             Assert.Equal(expected, back.Description);
             Assert.Equal(("Contoso Source Authors", ValueSource.Decorated), (back.Supplier!.Name, back.Supplier.Source));
@@ -454,6 +454,21 @@ public class DecorationSubsystemTests
         Assert.NotEmpty(schema.Validate(valid.Replace("sbommark-decoration/1", "sbommark-decoration/2")));
         Assert.NotEmpty(schema.Validate(valid.Replace("\"dependencies-complete\": false", "\"dependencies-complete\": \"no\"")));
         Assert.NotEmpty(schema.Validate(valid.Replace("https://github.com/dotnet/runtime", "ftp://example.com/runtime")));
+
+        // Assert: a source without a host and a blank description fail the schema and the reader alike (review feedback)
+        foreach (var noHost in new[] { "https:///repo", "git://", "http://:80/repo", "https://?query" })
+        {
+            var text = valid.Replace("https://github.com/dotnet/runtime", noHost);
+            Assert.NotEmpty(schema.Validate(text));
+            Assert.Throws<SbomException>(() => ReadDecoration(text));
+        }
+
+        foreach (var blank in new[] { "", " ", " \\t\\n " })
+        {
+            var text = valid.Replace("\"A description\"", "\"" + blank + "\"");
+            Assert.NotEmpty(schema.Validate(text));
+            Assert.Throws<SbomException>(() => ReadDecoration(text));
+        }
     }
 
     /// <summary>
