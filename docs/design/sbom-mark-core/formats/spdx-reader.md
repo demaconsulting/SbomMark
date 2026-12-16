@@ -116,7 +116,7 @@ mistaken for properties.
 
 - `bsi:component:executable`, `bsi:component:archive`, `bsi:component:structured`: `Classification` (true for
   `executable`, `archive` and `structured`).
-- `sbommark:supplierSource`: `Supplier.Source` (when there is a supplier).
+- `sbommark:supplierSource`: `Supplier.Source` (`inferred`, `embedded-sbom`, else `Declared`; when there is a supplier).
 - `sbommark:sourceRepository`: `SourceRepository`.
 - `sbommark:kind`: `Kind`, matched with `SpdxWriter.KindText`; an unknown value keeps the kind.
 - `sbommark:homepage`, `sbommark:distribution`: `Homepage`, `Distribution.Url` (values that are not URLs).

@@ -430,11 +430,14 @@ sections:
               their declared licenses and never the concluded ones, without the build-only components, with the evidence
               of the build winning on every field it already has, with the provenance recorded in sbommark:detector,
               sbommark:sourceSbom and sbommark:conflict, and with a warning and the data of the other detectors when the
-              SBOM is malformed or does not match.
+              SBOM is malformed or does not match. The statements that the SBOM makes about the package itself (its
+              completeness and its supplier) shall be carried onto the component of the dependency, and the
+              provenance entry shall hold the format, the path and the stable identity of the SBOM and no time.
             justification: |
               A dependency knows what NuGet cannot: the components that it bundles (decision D32). Merging them makes
               the generated SBOM self-contained, and the rules keep the evidence of the build authoritative and the
-              SBOM a claim.
+              SBOM a claim. What a library states about itself is carried, and the provenance does not churn with the
+              upstream build time (decision D63).
             children:
               - SbomMarkCore-EmbeddedSbomDetector-Sources
               - SbomMarkCore-EmbeddedSbomDetector-Discovery
@@ -444,11 +447,15 @@ sections:
               - SbomMarkCore-EmbeddedSbomDetector-ReaderFindings
               - SbomMarkCore-EmbeddedSbomDetector-Selection
               - SbomMarkCore-EmbeddedSbomDetector-Reproducible
+              - SbomMarkCore-EmbeddedSbomDetector-Provenance
+              - SbomMarkCore-EmbeddedSbomDetector-Statements
               - SbomMarkCore-EmbeddedSbomMerger-Licenses
               - SbomMarkCore-EmbeddedSbomMerger-BuildOnly
               - SbomMarkCore-EmbeddedSbomMerger-Precedence
               - SbomMarkCore-EmbeddedSbomMerger-Identity
               - SbomMarkCore-EmbeddedSbomMerger-Provenance
+              - SbomMarkCore-EmbeddedSbomMerger-Completeness
+              - SbomMarkCore-EmbeddedSbomMerger-Supplier
               - SbomMarkCore-EmbeddedSbomMerger-Edges
             tests:
               - EmbeddedSbomDetector_SbomMarkCycloneDx_MergesRuntimeComponentsOnly

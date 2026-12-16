@@ -130,7 +130,8 @@ equal. *Derived-from* states that the source was adapted or compiled from the ta
 
 **Party**: `Kind` (`PartyKind`: `Organization`, `Person`; default `Organization`), `Name` (`string`; never empty in a
 canonical model), `Email` and `Url` (`string?`; BSI TR-03183-2 needs one of them for the SBOM creator and the component
-creator) and `Source` (`ValueSource`: `Declared`, `Inferred`, `Decorated`, `Caller`; default `Declared`) [D11].
+creator) and `Source` (`ValueSource`: `Declared`, `Inferred`, `Decorated`, `Caller`, `EmbeddedSbom`; default `Declared`)
+[D11, D63].
 
 **CreationInfo**: `Organizations` and `Persons` (`List<Party>`; the first organization is the BSI SBOM creator),
 `Tools` (`List<ToolInfo>`), `Lifecycle` (`LifecyclePhase?`), `Context` (`string?`, the CISA generation context) and

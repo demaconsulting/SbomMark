@@ -15,7 +15,13 @@ record that carry a checked SBOM to the merger.
 
 `EmbeddedSbomDetector` is a `sealed class` that implements `IPostClassificationDetector` (see *DetectorSelection
 Design*); it is stateless. `EmbeddedSbom` holds the model that the reader of the format built (with the keys of the
-source document), the kind, the path, the key of the root, the format text (`CycloneDX 1.6`) and the creation time.
+source document), the kind, the path, the key of the root, the format token (`cyclonedx-1.6`, `spdx-2.3`), the stable
+identity of the document (`Id`) and whether the root names the package exactly (`RootIsPackage`, the strict
+`RootMatches`, which is false for the placeholder root version that the SPDX 2.2 of Microsoft.Sbom.Targets is accepted
+with). The creation time of the document is not kept: it would change the provenance on every upstream rebuild (decision
+D63). The `Id` is the CycloneDX `serialNumber` or the SPDX `documentNamespace` of the document (a document that SbomMark
+wrote derives it from the artifact type and the package identity, decision D8, so it is the same after a rebuild), else
+`sha256:` and the hash of the bytes of the document.
 
 The standard locations are fixed, in the order of preference:
 

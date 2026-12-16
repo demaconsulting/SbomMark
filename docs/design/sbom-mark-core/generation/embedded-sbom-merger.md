@@ -30,9 +30,11 @@ The unit is in `EmbeddedSbomMerger.cs`.
   detector that is recorded (`input-sbom`), the words of the messages (`input SBOM`), whether the root is the subject
   (then the edges of the subject are followed and the root is not mistaken for a foreign subject), whether the hashes
   and the distribution of the root are copied into it (they are not for the subject), and the scope of the dependency
-  edges between the components that the SBOM brings (runtime, or the scope of a build tool). The label of the source is
-  the package URL of the dependency, or the file name of an input SBOM. The settings of an embedded SBOM are the
-  default.
+  edges between the components that the SBOM brings (runtime, or the scope of a build tool), whether the statements
+  about the root are carried (decision D63: the embedded SBOM does, an input SBOM does not), and the source that a
+  supplier taken from the SBOM gets (`EmbeddedSbom` for an embedded SBOM, `Declared` for an input SBOM). The label of
+  the source is the package URL of the dependency, or the file name of an input SBOM. The settings of an embedded SBOM
+  are the default.
 
 The rules, in the order in which they apply:
 
@@ -58,16 +60,35 @@ The rules, in the order in which they apply:
    originators, distribution and BSI class, a declared license that is `NOASSERTION`, and a hash algorithm that the
    model lacks. A different concrete description, copyright, home page, source repository, supplier, declared license or
    hash is kept as it is, reported as the information SBM3027 and recorded as an entry `fact=value` (the value of the
-   SBOM) in the property `sbommark:conflict`. The concluded license, the completeness and the properties of the model
-   are not touched. A component that nothing else describes is created with the data of the SBOM, the completeness claim
-   of the SBOM (unknown when it makes none, decision D20) and no properties of the source; a component without a name is
-   skipped with SBM3025.
+   SBOM) in the property `sbommark:conflict`. The concluded license and the properties of the model are not touched, and
+   neither is a completeness statement of the model (rule 7 carries the statements about the dependency itself). A
+   component that nothing else describes is created with the data of the SBOM, the completeness claim of the SBOM
+   (unknown when it makes none, decision D20) and no properties of the source; a component without a name is skipped
+   with SBM3025. **Supplier** (decisions D40 and D63): a different supplier is no conflict and a missing one is filled.
+   A supplier that is taken from an embedded SBOM gets the source `EmbeddedSbom` (written as
+   `sbommark:supplierSource=embedded-sbom`), except that a supplier which the SBOM itself marks as inferred stays
+   `Inferred`. A supplier of the model that was only inferred (from the authors of the nuspec) is replaced by the
+   supplier that the SBOM states and does not infer; a supplier of the caller, of a decoration or of a detector is never
+   replaced. The settings of an input SBOM keep the source `Declared` and replace nothing.
 5. **Edges**: the edges of the followed set are added through the engine, between the mapped keys, as contains edges or
    runtime depends-on edges; an edge from a component to itself is not added, and the engine adds each edge once.
-6. **Provenance** (decision D32): every component that the SBOM contributed to, including the dependency, records the
-   detector (`sbommark:detector` gains `embedded-sbom`, sorted, comma-separated) and the source SBOM
-   (`sbommark:sourceSbom`: the entries sorted and separated by `; `, each the package URL of the dependency, then the
-   format and the creation time in parentheses).
+6. **Provenance** (decisions D32 and D63): every component that the SBOM contributed to, including the dependency,
+   records the detector (`sbommark:detector` gains `embedded-sbom`, sorted, comma-separated) and the source SBOM
+   (`sbommark:sourceSbom`: the entries sorted and separated by `; `, each four fields on single spaces: the package URL
+   of the dependency (or the file name of an input SBOM), the format (`cyclonedx-1.6`, `spdx-2.3`), the path of the
+   document in the package and the stable identity of the document). No field holds a time. A space, a semicolon, a
+   percent sign or a control character inside a field is written as `%XX`.
+7. **Completeness of the dependency** (decision D63): when the settings carry it (the embedded SBOM, not an input SBOM)
+   and the root of the SBOM names the package with exactly its id and version (`EmbeddedSbom.RootIsPackage`), the
+   statements of the SBOM about its root are carried onto the component of the dependency, for the dependencies and the
+   contents separately. Only a statement counts: an unknown of the SBOM carries nothing. A statement of the model
+   (anything but unknown) is never replaced or downgraded. An *incomplete* statement is carried as it is. A *complete*
+   statement is carried only when the merged graph adds nothing to the list that the SBOM called complete: every
+   dependency (depends-on edge to a component) of the dependency in the model, after the merge, is a direct dependency
+   of the root of the SBOM, whatever the scope of that edge (the build-only entries are part of what the SBOM called
+   complete); for the contents, every component that the dependency contains is a component that the root contains.
+   Files are not compared: the files that the build attributed to the dependency by their identical bytes are files of
+   the dependency, not a list of its contents, and the statement of the SBOM about the assemblies stands beside them.
 
 The components are handled in the order of their identity, so the result does not depend on the order of the SBOM. The
 merge does not open the SBOMs of the components inside the SBOM (the SBOM holds the closure), file entries are not

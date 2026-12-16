@@ -660,7 +660,9 @@ can go. The role `contained` is the default; the merge follows the rules of the 
 (see *Embedded SBOMs of Dependencies* below): components unify by package URL, what the build knows wins and a different
 value is reported (`SBM3027`), declared licenses come in and concluded licenses do not, build-only parts (a flasher that
 is a build tool of the bundle) are left out and counted, and each merged component records the detector `input-sbom` and
-the file in `sbommark:sourceSbom`. One information (`SBM3042`) names what was merged.
+the file in `sbommark:sourceSbom` (the file name, the format, the file name again as the path and the identity of the
+document, without a time). An input SBOM carries no completeness statement and no supplier source onto its root. One
+information (`SBM3042`) names what was merged.
 
 The role defines what the root of the document is, so SbomMark cannot check that the file matches your package; a wrong
 role gives a wrong edge, and the messages name the file and the root.
@@ -1711,7 +1713,8 @@ about the migration, and none of them fails the pack. The expected ones, in the 
 - `SBM7205`: a first-party component (a project that the build compiled, or a bundled tool) has no file name. Nothing
   to do; it has no package file. A published project that you list in `SbomMarkPublishedProjects` has one.
 - `SBM7206`: a component does not say whether its dependencies and contents are complete. Every tool pack shows it for
-  its native and bundled components. Nothing to do, or state it in a decoration.
+  its native and bundled components. A library that carries an SBOM of SbomMark and states its own completeness no
+  longer causes it (see *Embedded SBOMs of Dependencies*). Otherwise nothing to do, or state it in a decoration.
 - `SBM7207`: a third-party component that ships has no concluded (distribution) license. Review the package (its nuspec
   license expression and its license file) and state the result with an `SbomMarkConclude` item and a reason (see
   *Reviewed License Conclusions*); the SBOM then records the provenance `review`. `SbomMarkConcludeFromDeclared` copies
@@ -2160,10 +2163,40 @@ report and the notices like any other component. The rules:
   different value (another declared license, for example) is kept as it is, reported as the information
   `SBM3027` and recorded in the component property `sbommark:conflict` (`declaredLicense=Apache-2.0`). The SBOM is
   authoritative only for the components that nothing else describes.
+- **Supplier**: a supplier that the SBOM states is taken from it and recorded with the source `embedded-sbom`
+  (`sbommark:supplierSource=embedded-sbom`; the same value in the SPDX package comment). It replaces a supplier that the
+  build only inferred from the authors of the nuspec (`sbommark:supplierSource=inferred`), but never the supplier that
+  you set (`SbomMarkSupplier`, the tool options or a decoration). A supplier that the SBOM itself marks as inferred
+  stays `inferred`, because that is what the SBOM says. The values of `sbommark:supplierSource` are `inferred` and
+  `embedded-sbom`; a supplier without the property is declared, set by you or by a decoration.
+- **Completeness of the dependency** (the guidance for the BSI finding `SBM7206`): when the SBOM states that the
+  dependencies or the contents (the assemblies) of its own package are complete, the component of the dependency in
+  your SBOM carries that statement instead of `unknown`, so `SBM7206` no longer reports a library that states what it
+  is made of. Only a statement of the SBOM is carried, an unknown carries nothing, and only when the root of the SBOM is
+  the package with exactly its id and version (the `0.0.0` placeholder root of a `Microsoft.Sbom.Targets` manifest makes
+  no statement about this version, so it carries none). What you stated yourself, or what the restore graph made
+  complete, is never replaced or downgraded. A *complete* statement is carried only while your merged graph adds nothing
+  to the list that the SBOM called complete: if the restore graph (or a decoration) gives the dependency a dependency or
+  a contained component that the SBOM does not list, the list is no longer the one that the library called complete, and
+  the component stays unknown (state it in a decoration when you have verified it). An *incomplete* statement is carried
+  as it is. Files that your build attributed to the dependency by their bytes do not count against a complete statement
+  about the assemblies. Components that only the SBOM lists keep their own statement, as before.
+  Dependencies without an SBOM of their own, such as a plain third-party package, stay unknown for the contents.
 - **Provenance**: every component that the SBOM contributed to, the dependency included, lists `embedded-sbom` in
-  `sbommark:detector` and the source in `sbommark:sourceSbom`: the package URL of the dependency, then the format and
-  the creation time of its SBOM, in parentheses. Both are CycloneDX properties and `name=value` lines in the SPDX
-  package comment.
+  `sbommark:detector` and the source in `sbommark:sourceSbom`. The value of `sbommark:sourceSbom` is one entry per
+  source SBOM, sorted and separated by `; `, each four fields separated by single spaces: the package URL of the
+  dependency (the file name of an input SBOM), the format (`cyclonedx-1.6`, `spdx-2.3`, `spdx-2.2`), the path of the
+  document inside the package, and the stable identity of the document: its CycloneDX `serialNumber` or SPDX
+  `documentNamespace`, or `sha256:` and the hash of the document when it has neither. For example
+  `pkg:nuget/Contoso.Widgets@1.2.0 cyclonedx-1.6 _manifest/cyclonedx_1.6/manifest.cdx.json urn:uuid:7a1c...`. The entry
+  holds no time, so it does not change when the dependency's SBOM is rebuilt with the same identity; a space, a
+  semicolon, a percent sign or a control character inside a field is written as `%XX`. **Change in 0.1.1**: 0.1.0 wrote
+  a sentence with the creation time of the SBOM
+  (`pkg:nuget/Contoso.Widgets@1.2.0 (CycloneDX 1.6, 2026-01-02T03:04:05Z)`), which changed on every rebuild of the
+  dependency; a tool that read that sentence must read the four fields now. Both are CycloneDX properties and
+  `name=value` lines in the SPDX package comment, and both are read back when the document is loaded. Which fields of a
+  component came from the SBOM is not recorded per field: the supplier source and the completeness say it for those two,
+  and the rest follows the precedence above.
 - **Trust and fallback**: an SBOM is read only from a package in a trusted package folder, with a size limit of 16 MiB.
   A document that is malformed, not supported or too large is the warning `SBM3029`; one that does not describe the
   package (no or several roots, another package, a package hash or a file hash that differs from the restored package)
@@ -2175,6 +2208,16 @@ report and the notices like any other component. The rules:
   of a `Microsoft.Sbom.Targets` manifest is the package when its name is the package id and its version is the
   unresolved `0.0.0` or `1.0.0` or the version of the package (a swid package URL with the real version, as a workflow
   that passes the version to the tool writes it), or when the manifest lists the package itself among its dependencies.
+
+The component properties that the merge writes (CycloneDX properties, and `name=value` lines in the SPDX package
+comment):
+
+| Property | Value |
+| :------- | :---- |
+| `sbommark:detector` | the sorted, comma-separated detectors, for example `embedded-sbom,project-assets` |
+| `sbommark:sourceSbom` | entries `{source} {format} {path} {id}` separated by `; ` (see *Provenance*); no time |
+| `sbommark:supplierSource` | `inferred` (from the nuspec authors) or `embedded-sbom` (stated by the SBOM) |
+| `sbommark:conflict` | entries `fact=value`, the values of the SBOM that differ from what the build kept |
 
 Library users can add their own detector by implementing `ISbomDetector` and passing it in
 `SbomGenerationOptions.DetectorPlugins`. The MSBuild extension and the tool never load plugins from assemblies; they
@@ -2698,7 +2741,8 @@ of Delivery*).
   nor a URL (set the author email or URL); **SBM7202** no timestamp (set it); **SBM7203** components have no creator
   with an email address or a URL (set the manufacturer URL, or a decoration `manufacturer`); **SBM7204** no name or no
   version (fix the source); **SBM7205** no file name (set `filename` in a decoration); **SBM7206** no statement of
-  whether the dependencies and contents are complete (set `dependencies-complete`); **SBM7207** no distribution
+  whether the dependencies and contents are complete (set `dependencies-complete`; a dependency that carries an SBOM of
+  SbomMark with such a statement passes it on); **SBM7207** no distribution
   (concluded) license (set `concluded-license`, add a reviewed `SbomMarkConclude` item, or use
   `SbomMarkConcludeFromDeclared` as a policy); **SBM7208** no SHA-512 of the deployable form (set `hashes.sha512`, or
   `extract` for the package); **SBM7209** no executable, archive or structured property (no decoration key sets it:

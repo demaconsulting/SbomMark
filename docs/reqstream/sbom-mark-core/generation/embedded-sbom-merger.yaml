@@ -47,10 +47,13 @@ sections:
                 title: >-
                   The EmbeddedSbomMerger class shall keep the data that the model already has for a component, fill its
                   gaps from the referenced SBOM, record a different concrete value in the information SBM3027 and in the
-                  property sbommark:conflict, leave the concluded license, the completeness and the properties of the
-                  model alone (a different supplier is no conflict, and a missing one is filled), let an earlier merged
-                  SBOM win against a later one, and take the data of the SBOM, with
-                  its completeness claim, only for a component that nothing else describes.
+                  property sbommark:conflict, leave the concluded license and the properties of the model alone, never
+                  replace or downgrade a completeness statement of the model (the statements about the package itself
+                  are carried by the rule SbomMarkCore-EmbeddedSbomMerger-Completeness), not treat a different supplier
+                  as a conflict (a missing one is filled, a supplier that the build only inferred is replaced by the
+                  rule SbomMarkCore-EmbeddedSbomMerger-Supplier), let an earlier merged SBOM win against a later one,
+                  and take the data of the SBOM, with its completeness claim, only for a component that nothing else
+                  describes.
                 justification: |
                   The evidence of this build wins on the fields it already has; the referenced SBOM is authoritative
                   only for the components nothing else describes (decisions D20 and D32, owner rule c).
@@ -76,16 +79,55 @@ sections:
               - id: SbomMarkCore-EmbeddedSbomMerger-Provenance
                 title: >-
                   The EmbeddedSbomMerger class shall record on every component that the referenced SBOM contributed to,
-                  the dependency included, the detector embedded-sbom in sbommark:detector and the source SBOM (the
-                  package URL of the dependency, the format and the creation time) in sbommark:sourceSbom, as sorted
-                  entries without duplicates.
+                  the dependency included, the detector embedded-sbom in sbommark:detector and the source SBOM in
+                  sbommark:sourceSbom as sorted entries without duplicates, each entry four fields on single spaces (the
+                  package URL of the dependency or the file name of an input SBOM, the format such as cyclonedx-1.6, the
+                  path of the document in the package, and the stable identity of the document) that hold no time, with
+                  a space, a semicolon, a percent sign or a control character inside a field written as %XX.
                 justification: |
                   A reader must see which evidence each component came from, and a component that two sources describe
-                  records both (decision D32).
+                  records both (decision D32). The entry must not change when the source document is rebuilt with the
+                  same identity, so it holds no timestamp (decision D63).
                 tests:
                   - EmbeddedSbomMerger_Merge_Provenance_DetectorAndSourceOnEveryContributedComponent
                   - EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst
                   - EmbeddedSbomMerger_Merge_DifferentSupplier_IsNoConflictAndGapIsFilled
+                  - EmbeddedSbomMerger_SourceEntry_FieldsAreStableAndEscaped
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-Completeness
+                title: >-
+                  The EmbeddedSbomMerger class shall carry the completeness statements that an embedded SBOM makes
+                  about its own root, the dependency, onto the component of the dependency when the root names the
+                  package with exactly its id and version: a statement of complete or incomplete about the dependencies
+                  or the contents replaces an unknown of the model, a complete statement only when the merged graph
+                  lists no dependency (or no contained component) that the SBOM does not list, an unknown statement
+                  carries nothing, and a statement of the model, whatever it says, is never replaced or downgraded; an
+                  input SBOM carries nothing.
+                justification: |
+                  A library states that its dependency list and its contents are complete, and the consuming SBOM
+                  would otherwise say unknown for them, which BSI TR-03183-2 reports (SBM7206). A complete list that
+                  our own graph has added to is no longer the list that the SBOM called complete, so only a graph that
+                  adds nothing keeps the statement true; our own evidence wins (decisions D20, D32 and D63).
+                tests:
+                  - EmbeddedSbomMerger_Merge_CompleteStatements_CarriedOntoTheDependency
+                  - EmbeddedSbomMerger_Merge_IncompleteOrUnknownStatement_CarriesOnlyWhatIsStated
+                  - EmbeddedSbomMerger_Merge_StatementOfTheModel_Wins
+                  - EmbeddedSbomMerger_Merge_GraphAddsToTheList_StatementIsNotCarried
+                  - EmbeddedSbomMerger_Merge_RootNotExactlyThePackageOrInputSbom_NothingIsCarried
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-Supplier
+                title: >-
+                  The EmbeddedSbomMerger class shall give a supplier that it takes from an embedded SBOM the source
+                  embedded-sbom (written as sbommark:supplierSource=embedded-sbom and read back), keep the source
+                  inferred for a supplier that the SBOM itself marks as inferred, replace a supplier of the model only
+                  when that supplier was inferred from the authors and the SBOM states its own, and never replace the
+                  supplier of the caller, of a decoration or of a detector.
+                justification: |
+                  The inferred source is a guess, and a supplier that the dependency's own SBOM states is stronger than
+                  the authors of its nuspec; the source must say where the value came from (decisions D11, D40 and D63).
+                tests:
+                  - EmbeddedSbomMerger_Merge_StatedSupplier_ReplacesInferredAndIsAttributedToTheSbom
+                  - EmbeddedSbomMerger_Merge_RuntimeComponent_AddedBeneathDependencyWithTheDataOfTheSbom
 
               - id: SbomMarkCore-EmbeddedSbomMerger-Edges
                 title: >-

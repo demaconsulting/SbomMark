@@ -22,9 +22,19 @@ N/A - standard test environment.
   depends on and the nuspec does not declare is build-only, a package that is not a NuGet package and the package listed
   as itself are not, and the rule does not apply to SbomMark's kinds or without a nuspec.
 - Rule c: the model wins on every field, gaps are filled, a different concrete value is SBM3027 and an entry of
-  `sbommark:conflict`, an earlier SBOM wins against a later one, and completeness and properties of the model are kept.
+  `sbommark:conflict`, an earlier SBOM wins against a later one, and the concluded license, the properties and the
+  completeness statements of the model are kept.
 - Components are unified by canonical package URL or by name and version, and no key of the source document is used.
-- Every contributed component records the detector and the source, sorted and without duplicates.
+- Every contributed component records the detector and the source, sorted and without duplicates; the source entry has
+  the four fields (source, format token, path, stable identity), holds no time and escapes the separators (decision
+  D63).
+- Completeness (decision D63): a complete or incomplete statement of the SBOM about its root replaces an unknown of the
+  model for the dependencies and the contents separately; a complete statement only when the merged graph adds no
+  dependency (or contained component) that the SBOM does not list; an unknown statement carries nothing; a statement of
+  the model, of either kind, is kept; nothing is carried when the root is not exactly the package or for an input SBOM.
+- Supplier (decision D63): a supplier taken from the SBOM gets the source `EmbeddedSbom`, an inferred one of the SBOM
+  stays inferred, an inferred supplier of the model is replaced by a stated one, and the supplier of the caller or of a
+  decoration is kept.
 - An SBOM that lists the subject gets no edge from or to it, and nothing that only the subject reaches is merged.
 - Files are not merged, cycles end, self edges are not added, a nameless component is skipped with SBM3025, and the
   order of the SBOM does not change the result.
@@ -32,8 +42,9 @@ N/A - standard test environment.
 #### Test Scenarios
 
 **EmbeddedSbomMerger_Merge_RuntimeComponent_AddedBeneathDependencyWithTheDataOfTheSbom**: A component that nothing else
-describes gets the supplier, declared license, description, hash, completeness claim and BSI class of the SBOM, the
-canonical key, and a runtime edge from the dependency. This scenario is tested by the test of the same name.
+describes gets the supplier (with the source that the SBOM states, here inferred), declared license, description, hash,
+completeness claim and BSI class of the SBOM, the canonical key, and a runtime edge from the dependency. This scenario
+is tested by the test of the same name.
 
 **EmbeddedSbomMerger_Merge_ConcludedLicense_NeverCopied** and
 **EmbeddedSbomMerger_Merge_LicenseRef_TextCopiedOrRefusedWhenDifferent**: Rule a. These scenarios are tested by the
@@ -57,8 +68,38 @@ test of the same name.
 package URL and an invalid one. These scenarios are tested by the tests of the same names.
 
 **EmbeddedSbomMerger_Merge_Provenance_DetectorAndSourceOnEveryContributedComponent**: The dependency, a known component
-and a new one record `embedded-sbom` (with `project-assets` where present) and the source entry. This scenario is tested
-by the test of the same name.
+and a new one record `embedded-sbom` (with `project-assets` where present) and the source entry with the format token,
+the path and the identity of the document. This scenario is tested by the test of the same name.
+
+**EmbeddedSbomMerger_SourceEntry_FieldsAreStableAndEscaped**: A file name with a space, a path with a space and a
+semicolon and an identity with a percent sign give an entry of four fields on single spaces with the separators escaped,
+and the entry is the same for a document with another creation time. This scenario is tested by the test of the same
+name.
+
+**EmbeddedSbomMerger_Merge_CompleteStatements_CarriedOntoTheDependency**: The SBOM states complete dependencies and
+contents for its root; the model lists the same dependency and a file that the build attributed by its bytes; both
+statements are carried. This scenario is tested by the test of the same name.
+
+**EmbeddedSbomMerger_Merge_IncompleteOrUnknownStatement_CarriesOnlyWhatIsStated**: An incomplete statement is carried
+although the model lists a dependency that the SBOM does not, an unknown statement carries nothing. This scenario is
+tested by the test of the same name, for both values.
+
+**EmbeddedSbomMerger_Merge_StatementOfTheModel_Wins**: The model's complete stays against an incomplete statement, the
+model's incomplete against a complete one. This scenario is tested by the test of the same name, for both pairs.
+
+**EmbeddedSbomMerger_Merge_GraphAddsToTheList_StatementIsNotCarried**: A complete dependency list is not carried when
+the model lists a dependency that the SBOM does not (the contents, which agree, are carried), and a complete contents
+list is not carried when the dependency contains a component that the SBOM does not list. This scenario is tested by the
+test of the same name.
+
+**EmbeddedSbomMerger_Merge_RootNotExactlyThePackageOrInputSbom_NothingIsCarried**: A root that does not name the
+package exactly, and the settings of an input SBOM, carry no statement. This scenario is tested by the test of the same
+name.
+
+**EmbeddedSbomMerger_Merge_StatedSupplier_ReplacesInferredAndIsAttributedToTheSbom**: An inferred supplier of the model
+is replaced by the supplier that the SBOM states, with the source `EmbeddedSbom`; the supplier of the caller and of a
+decoration are kept; a supplier that the SBOM infers stays inferred and replaces nothing; a created component takes the
+supplier with the new source; the difference is no SBM3027. This scenario is tested by the test of the same name.
 
 **EmbeddedSbomMerger_Merge_ListingOfTheSubject_NoEdgesAndNothingBehindIt**,
 **EmbeddedSbomMerger_Merge_FilesCyclesAndSelfEdges_Guarded**,
