@@ -111,6 +111,9 @@ namespace DemaConsulting.SbomMark;
 ///         <item><description><c>scope</c>: <c>runtime</c>, <c>development</c> or <c>build</c>; reclassifies every
 ///         dependency edge that points at the component, or adds an edge from the subject when there is
 ///         none.</description></item>
+///         <item><description><c>source</c>: the absolute http, https or git address of the source repository
+///         (SBM4009 otherwise); <c>description</c>: a non-empty text. Each replaces the value that generation
+///         detected, for example from the package metadata.</description></item>
 ///     </list>
 ///     <para>
 ///         Overrides cannot add hashes, external references or any other value that is not listed; the decoration has

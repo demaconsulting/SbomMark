@@ -139,3 +139,18 @@ more is SBM4010; the limit is on the bytes that are read. This scenario is teste
 **DecorationFileReader_Read_OverrideFiles_AcceptedAndValidated**: An override with a files list is read with its globs,
 counts as something to set, and an absolute glob is SBM4009. This scenario is tested by the test of the same name
 (decision D48).
+
+**DecorationFileReader_Read_OverrideSourceAndDescription_AcceptedAndKept**: A Polyfill-style override with a supplier,
+an https `source` and a folded `description` is read with both values (the folded text is one line); a `git://` source
+and a source whose scheme is written in upper case are accepted, and an override with only a `source` or only a
+`description` counts as something to set. This scenario is tested by the test of the same name (decision D65).
+
+**DecorationFileReader_Read_OverrideSource_NotAbsoluteHttpHttpsOrGit_RejectedSbm4009WithPosition**: A `source` that is a
+bare word, a path without a scheme, a relative path, an `ftp`, `file` or `mailto` address, an scp-style
+`git@host:path` address or an address with a blank is the only diagnostic SBM4009, located at the value, and says that
+`overrides[0].source` must be an absolute http, https or git address. This scenario is tested by the test of the same
+name (decision D65).
+
+**DecorationFileReader_Read_OverrideDescription_EmptyOrBlank_RejectedSbm4009**: A `description` that is empty, blank or
+has no value is SBM4009 that says that `overrides[0].description` must be a non-empty string, and not the unknown-key
+error SBM4003. This scenario is tested by the test of the same name (decision D65).

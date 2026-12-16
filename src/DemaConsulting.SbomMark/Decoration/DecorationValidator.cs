@@ -87,7 +87,7 @@ internal sealed partial class DecorationValidator(DecorationErrors errors)
     ///     The keys of an override entry.
     /// </summary>
     private static readonly string[] OverrideKeys =
-        [MatchKey, SupplierKey, ManufacturerKey, LicenseKey, ConcludedLicenseKey, DependenciesCompleteKey, ScopeKey, LinkageKey, FilesKey];
+        [MatchKey, SupplierKey, ManufacturerKey, LicenseKey, ConcludedLicenseKey, DependenciesCompleteKey, ScopeKey, LinkageKey, "source", "description", FilesKey];
 
     /// <summary>
     ///     The keys of a relationship entry.
@@ -382,6 +382,8 @@ internal sealed partial class DecorationValidator(DecorationErrors errors)
             DependenciesComplete = Bool(map, DependenciesCompleteKey, where),
             Scope = ReadScope(map, where),
             Linkage = ReadLinkage(map, where),
+            Source = SourceUrl(map, "source", where),
+            Description = String(map, "description", where),
         };
         ReadMatch(map, result, where);
         ReadFiles(map.Find(FilesKey), result.Files, where + ".files");
@@ -677,6 +679,33 @@ internal sealed partial class DecorationValidator(DecorationErrors errors)
         if (text != null && (text.Any(char.IsWhiteSpace) || !Uri.TryCreate(text, UriKind.Absolute, out _)))
         {
             errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(key)!, $"{where}.{key} is not an absolute address");
+            return null;
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    ///     Reads the address of a source repository: an absolute http, https or git address with a host.
+    /// </summary>
+    /// <param name="map">The mapping.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="where">The location, for messages.</param>
+    /// <returns>The address, or null when absent or invalid (which is reported).</returns>
+    private string? SourceUrl(YamlMappingNode map, string key, string where)
+    {
+        var text = String(map, key, where);
+        if (text == null)
+        {
+            return null;
+        }
+
+        if (text.Any(char.IsWhiteSpace)
+            || !Uri.TryCreate(text, UriKind.Absolute, out var uri)
+            || uri.Host.Length == 0
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != "git"))
+        {
+            errors.Add(DiagnosticCatalog.InvalidDecorationValue, map.Find(key)!, $"{where}.{key} must be an absolute http, https or git address");
             return null;
         }
 

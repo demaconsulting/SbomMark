@@ -21,7 +21,8 @@ subsystem, that references YamlDotNet.
 **DecorationData**: the result — the schema version (1) and the lists of `DecoratedComponent`, `DecorationOverride` and
 `DecorationRelationship` entries, all in file order with variables substituted and values validated (licenses parsed,
 purls canonical, hashes valid hexadecimal, kinds and scopes resolved, and the key `linkage` checked: `static`,
-`dynamic`, `embedded-source` or `none`, on a component or an override, else SBM4009).
+`dynamic`, `embedded-source` or `none`, on a component or an override, else SBM4009; and, on an override, `source`
+an absolute http, https or git address and `description` a non-empty text, else SBM4009).
 
 **YamlNode**: the reader's own tree — `YamlScalarNode` (text and whether it was plain), `YamlMappingNode` (unique-key
 entries in file order) and `YamlSequenceNode` — each with its line and column.
@@ -70,12 +71,13 @@ The steps:
    the right length, web addresses must be absolute, `files` globs must be relative with `/` separators, component ids
    must match `[a-z0-9-]+` and not be `subject`, a `LicenseRef-` license needs its `license-text` (and a `license-text`
    needs exactly one `LicenseRef-`), an override needs a `match` (a purl, or a name with an optional exact version) and
-   something to set (its `files`, a list of relative globs like those of a component, count), and a relationship needs
-   `from`, `type` (`contains`, `depends-on` or `derived-from`) and `to` (`scope` applies to `depends-on` only and
-   defaults to `runtime`; `comment` is free text on every type and is carried by the SPDX relationship comment or a
-   CycloneDX property [D59, D60]). Invalid values are SBM4009, a duplicated component id is SBM4006, and a relationship
-   end that is neither `subject`, a `purl:` reference nor the id of a component of the file is SBM4005. Validation
-   continues after an error, so one run reports all problems.
+   something to set (its `files`, a list of relative globs like those of a component, count; an override `source` must
+   be an absolute http, https or git address with a host, and an override `description` a non-empty text, else SBM4009
+   [D65]), and a relationship needs `from`, `type` (`contains`, `depends-on` or `derived-from`) and `to` (`scope`
+   applies to `depends-on` only and defaults to `runtime`; `comment` is free text on every type and is carried by the
+   SPDX relationship comment or a CycloneDX property [D59, D60]). Invalid values are SBM4009, a duplicated component id
+   is SBM4006, and a relationship end that is neither `subject`, a `purl:` reference nor the id of a component of the
+   file is SBM4005. Validation continues after an error, so one run reports all problems.
 
 The embedded JSON Schema `sbommark-decoration-1.schema.json` states the same structural rules for the JSON view of
 the file, for editors and other tools.

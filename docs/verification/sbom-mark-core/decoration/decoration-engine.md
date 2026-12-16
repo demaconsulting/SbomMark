@@ -113,3 +113,9 @@ D54 and D55).
 **DecorationEngine_Apply_OtherOverride_KeepsReviewedConclusion**: The same package gets an override that states only
 `dependencies-complete: true`; the reviewed conclusion, its provenance and its reason are unchanged. This scenario is
 tested by the test of the same name (decision D54).
+
+**DecorationEngine_Apply_OverrideSourceAndDescription_ReplaceDetectedValues**: Two packages have a detected source
+repository and description. An override that states both for the first and only the `source` for the second replaces the
+values of the first, replaces only the source of the second and keeps its description, gives no warning, and applying
+the decoration a second time leaves both packages as they were. This scenario is tested by the test of the same name
+(decision D65).

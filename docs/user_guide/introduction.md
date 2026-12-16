@@ -1725,7 +1725,7 @@ about the migration, and none of them fails the pack. The expected ones, in the 
 - `SBM7209`: a first-party component has no executable, archive or structured property. Nothing to do; list a
   published project in `SbomMarkPublishedProjects` to avoid it.
 - `SBM7212`: a component points at a source host but records no source repository (often a source-only package such
-  as `Polyfill`, or a native runtime package). A decoration override with the repository, or nothing.
+  as `Polyfill`, or a native runtime package). A decoration override with `source` (see *Decoration*), or nothing.
 - `SBM7213`: a package from a local or pre-release feed has no distribution URI. Nothing to do; a package from nuget.org
   has one. `check` on the embedded SBOM also names the first-party components that have a hash (see below), which the
   pack log does not.
@@ -2078,12 +2078,29 @@ overrides:
     scope: runtime                        # a build-only package that actually ships
   - match: { name: Contoso.Wrapper }      # a component that an input SBOM described, whose files the SBOM did not
     files: [ "tools/**/Contoso.Wrapper.dll" ]
+  - match: { name: Polyfill }             # a source-only package: credit the author, say what it does
+    supplier: { organization: Contoso Source Authors, url: "https://github.com/contoso" }
+    source: https://github.com/contoso/Polyfill
+    description: >-
+      Source-only package that adds newer APIs to older target frameworks;
+      it is compiled into the assembly and not shipped as a separate binary.
 ```
 
 Components are added with their files (matched case-sensitively; `*` stays within a folder, `**` crosses folders),
 overrides change the components they match by purl or by name glob (and optional exact version), and relationships
 (`contains`, `depends-on` or `derived-from`, with an optional `comment`; see *Embedded and Derived Data*)
-join the subject, the components of the file and, by `purl:`, the components of the document. The `files` of an
+join the subject, the components of the file and, by `purl:`, the components of the document. The `source` of an
+override is the absolute http, https or git address of the source repository (`git@host:path` is not accepted; write
+`git://host/path` or the https address), and its `description` is a text that is not empty; each replaces the value
+that was detected, for example from the package metadata, and an override without the key leaves the value as it is. A
+source address clears the BSI finding `SBM7212` for the component. CycloneDX writes the `source` as a `vcs` and a
+`source-distribution` reference and SPDX writes it in the comment line `sbommark:sourceRepository=`; both write the
+`description`. An invalid `source` or an empty `description` is `SBM4009`, with the file, line and column of the value.
+**Change in 0.1.2**: the keys `source` and `description` were accepted on a decoration component but not on an
+override, where they were `SBM4003` (an unknown key); a file that uses them on an override is rejected by 0.1.1 and
+older. Also fixed in 0.1.2: a supplier that a decoration sets (on an override or a component) now carries the property
+`sbommark:supplierSource=decoration` (the same line in the SPDX package comment), which 0.1.1 did not write, so a
+supplier that you set in a decoration file is told apart from one that was inferred or declared. The `files` of an
 override move the payload files that match to the first component that the override matches, from whatever contained
 them, so a component that arrived from another SBOM can own the files that it ships. A shipped binary that a `files`
 glob of a component or an override matches is not reported as unattributed (`SBM3016`). Applying the same
@@ -2167,8 +2184,9 @@ report and the notices like any other component. The rules:
   (`sbommark:supplierSource=embedded-sbom`; the same value in the SPDX package comment). It replaces a supplier that the
   build only inferred from the authors of the nuspec (`sbommark:supplierSource=inferred`), but never the supplier that
   you set (`SbomMarkSupplier`, the tool options or a decoration). A supplier that the SBOM itself marks as inferred
-  stays `inferred`, because that is what the SBOM says. The values of `sbommark:supplierSource` are `inferred` and
-  `embedded-sbom`; a supplier without the property is declared, set by you or by a decoration.
+  stays `inferred`, because that is what the SBOM says. The values of `sbommark:supplierSource` are `inferred`,
+  `embedded-sbom` and `decoration` (a supplier that a decoration file set, on a component or an override); a supplier
+  without the property is declared or set by you through `SbomMarkSupplier` or the tool options.
 - **Completeness of the dependency** (the guidance for the BSI finding `SBM7206`): when the SBOM states that the
   dependencies or the contents (the assemblies) of its own package are complete, the component of the dependency in
   your SBOM carries that statement instead of `unknown`, so `SBM7206` no longer reports a library that states what it
@@ -2223,7 +2241,7 @@ comment):
 | :------- | :---- |
 | `sbommark:detector` | the sorted, comma-separated detectors, for example `embedded-sbom,project-assets` |
 | `sbommark:sourceSbom` | entries `{source} {format} {path} {id}` separated by `; ` (see *Provenance*); no time |
-| `sbommark:supplierSource` | `inferred` (from the nuspec authors) or `embedded-sbom` (stated by the SBOM) |
+| `sbommark:supplierSource` | `inferred` (nuspec authors), `embedded-sbom` (the SBOM) or `decoration` (a decoration) |
 | `sbommark:conflict` | entries `fact=value`, the values of the SBOM that differ from what the build kept |
 
 Library users can add their own detector by implementing `ISbomDetector` and passing it in
@@ -2755,7 +2773,8 @@ of Delivery*).
   `extract` for the package); **SBM7209** no executable, archive or structured property (no decoration key sets it:
   leave the profile out when it does not apply); **SBM7210** the format or version is not accepted (an SPDX 2.x
   document always gets it; use CycloneDX); **SBM7211** the SBOM contains vulnerability data, which the guideline
-  excludes (remove it); **SBM7212** a source repository that is not recorded as the source URI (set `source`);
+  excludes (remove it); **SBM7212** a source repository that is not recorded as the source URI (set `source`, on a
+  decoration component or override);
   **SBM7213** a deployable form without a distribution URI (set `download`); **SBM7214** no original (declared) license
   expression (set `license`); **SBM7215** no other unique identifier (set `purl` or `cpe`); **SBM7216** no SBOM URI,
   which `Save` writes, so it appears for a loaded document that lacks one.

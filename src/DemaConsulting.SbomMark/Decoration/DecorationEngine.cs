@@ -581,6 +581,8 @@ internal static class DecorationEngine
             target.DeclaredLicense = decorationOverride.License ?? target.DeclaredLicense;
             SetConcluded(target, decorationOverride.ConcludedLicense);
             SetLinkage(target, decorationOverride.Linkage);
+            target.SourceRepository = decorationOverride.Source ?? target.SourceRepository;
+            target.Description = decorationOverride.Description ?? target.Description;
             target.DependencyCompleteness = ToCompleteness(decorationOverride.DependenciesComplete) ?? target.DependencyCompleteness;
             if (decorationOverride.Scope is { } scope)
             {

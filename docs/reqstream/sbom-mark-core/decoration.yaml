@@ -161,3 +161,34 @@ sections:
               - SbomMarkCore-DecorationFileReader-OverrideFiles
             tests:
               - DecorationSubsystem_Generate_SharedToolchainAndProductFiles_Combined
+
+          - id: SbomMarkCore-Decoration-SourceAndDescription
+            title: >-
+              The Decoration subsystem shall let an override set the source repository (an absolute http, https or git
+              address) and the description of a component, replacing the detected values, so that both formats carry
+              them and a source-only package no longer raises the BSI finding SBM7212.
+            justification: |
+              A package without repository metadata, such as a source-only package, needs the real source address and
+              a description that only the adopter knows; the decoration is the place for corrections (decision D65, see
+              the Design Decisions document).
+            children:
+              - SbomMarkCore-DecorationFileReader-OverrideSourceDescription
+              - SbomMarkCore-DecorationEngine-OverrideSourceDescription
+            tests:
+              - DecorationSubsystem_OverrideSourceAndDescription_WrittenToCycloneDxAndSpdx
+              - BsiProfile_SourceUri_SetByDecorationOverride_NoSbm7212
+
+          - id: SbomMarkCore-Decoration-SupplierSource
+            title: >-
+              The Decoration subsystem shall mark a supplier that a decoration sets, on an override or on an added
+              component, with the source decoration, so that both formats write it as sbommark:supplierSource and read
+              it back, while a component without a decorated supplier gets no such mark from the decoration.
+            justification: |
+              A supplier that an adopter set in a decoration file must be told apart from one that was inferred from
+              the package authors or taken from an embedded SBOM; the model marked it, but the formats dropped the mark
+              in 0.1.1 (decisions D11, D63 and D65).
+            children:
+              - SbomMarkCore-FormatShared-SupplierSource
+            tests:
+              - DecorationSubsystem_OverrideSourceAndDescription_WrittenToCycloneDxAndSpdx
+              - DecorationSubsystem_SupplierSource_AddedComponentAndManufacturerOnly_TaggedBySupplier

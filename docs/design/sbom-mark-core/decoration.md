@@ -143,6 +143,8 @@ overrides:
     license: <expr>
     concluded-license: <expr>
     dependencies-complete: true|false
+    source: <http|https|git url>         # replaces the detected source repository [D65]
+    description: <string>                # replaces the detected description [D65]
     scope: runtime|development|build     # reclassifies the dependency edges that point at the component
 relationships:
   - from: subject|<id>|purl:<purl>
@@ -170,7 +172,8 @@ reference forms.
    packages that the decoration names: an override with a `purl` match, an override that matches by name and sets a
    `scope`, or a relationship end `purl:`. An override that matches by name pattern without a `scope` keeps nothing,
    so a broad pattern cannot undo the exclusion. A purl written without qualifiers names the package whatever its
-   `repository_url` qualifier.
+   `repository_url` qualifier. An override `source` and an override `description` replace the source repository and
+   the description of the component, whether they were detected or came from an earlier decoration [D65].
 5. Add the relationships.
 
 The operation is idempotent: a component that a decoration added carries the property `sbommark:decorationId` with its

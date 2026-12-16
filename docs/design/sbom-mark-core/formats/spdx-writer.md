@@ -116,11 +116,11 @@ Each item names the model data and the SPDX 2.3 package field that receives it:
 - Contained files: `hasFiles`, `filesAnalyzed` and `packageVerificationCode` (see below).
 
 The package `comment` holds sorted `name=value` lines (ordinal order, joined with LF) for the data that SPDX has no
-field for: the BSI classification (`bsi:component:executable`, `bsi:component:archive` and
-`bsi:component:structured` with the taxonomy values), `sbommark:supplierSource=inferred` or `embedded-sbom`,
-`sbommark:sourceRepository={url}`, the CycloneDX-only kind, the non-URL home page and download location, and every
-entry of `Properties`. The `Group`, the hashes of the distribution and a manufacturer next to an originator have no
-SPDX place and are not written.
+field for: the BSI classification (`bsi:component:executable`, `bsi:component:archive` and `bsi:component:structured`
+with the taxonomy values), `sbommark:supplierSource=inferred`, `embedded-sbom` or `decoration`,
+`sbommark:sourceRepository={url}`, the CycloneDX-only kind, the non-URL home page and download location, and every entry
+of `Properties`. The `Group`, the hashes of the distribution and a manufacturer next to an originator have no SPDX place
+and are not written.
 
 The `licenseComments` of a component with a concluded provenance are one sentence that explains the basis, followed by
 the line `sbommark:licenseProvenance={value}`:

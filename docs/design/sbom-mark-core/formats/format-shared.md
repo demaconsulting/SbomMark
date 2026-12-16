@@ -40,6 +40,10 @@ Every other type is stateless and thread-safe.
 
 #### Key Methods
 
+**FormatText.SupplierSourceText** and **ParseSupplierSource**: Convert the source of a supplier to the value of the
+property `sbommark:supplierSource` (`inferred` [D11], `embedded-sbom` [D63], `decoration` [D65]) and back; the other
+sources give no text and are not written, and an unknown or missing text parses as `Declared`.
+
 **FormatText.Provenance** and **ParseProvenance**: Convert a license provenance to its text (`decoration`, `url-table`,
 `first-party`, `declared-copy`, `review`, `source`) [D23, D54] and back; an unknown text parses to nothing. The
 provenance `review` marks a reviewed license conclusion; its reason is the component property

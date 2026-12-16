@@ -111,6 +111,13 @@
         "dependencies-complete": { "type": "boolean" },
         "linkage": { "$ref": "#/definitions/linkage" },
         "scope": { "$ref": "#/definitions/scope" },
+        "source": {
+          "description": "The address of the source repository; replaces the detected one. An absolute http, https or git address.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^([Hh][Tt][Tt][Pp][Ss]?|[Gg][Ii][Tt])://[^\\s]+$"
+        },
+        "description": { "$ref": "#/definitions/text" },
         "files": {
           "type": "array",
           "items": { "type": "string", "minLength": 1, "pattern": "^[^\\\\/][^\\\\]*$" }

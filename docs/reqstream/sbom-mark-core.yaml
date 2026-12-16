@@ -507,6 +507,8 @@ sections:
           - SbomMarkCore-Decoration-Atomic
           - SbomMarkCore-Decoration-Generation
           - SbomMarkCore-Decoration-EmbeddedData
+          - SbomMarkCore-Decoration-SourceAndDescription
+          - SbomMarkCore-Decoration-SupplierSource
         tests:
           - SbomMarkCore_Apply_PandocDecoration_PandocContainedWithFiles
           - SbomMarkCore_Apply_LoadedDocument_SavesAsRevision

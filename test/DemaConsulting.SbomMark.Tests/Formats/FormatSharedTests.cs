@@ -51,6 +51,30 @@ public class FormatSharedTests
     }
 
     /// <summary>
+    ///     Proves that the supplier sources that are written (inferred, embedded SBOM and decoration) have a text that
+    ///     parses back to the same source, and that the other sources are not written and an unknown text parses as
+    ///     declared.
+    /// </summary>
+    [Fact]
+    public void FormatShared_FormatText_SupplierSource_WrittenSourcesRoundTrip()
+    {
+        // Act and assert: each written source gives its text, and the text gives the source back
+        Assert.Equal("inferred", FormatText.SupplierSourceText(ValueSource.Inferred));
+        Assert.Equal("embedded-sbom", FormatText.SupplierSourceText(ValueSource.EmbeddedSbom));
+        Assert.Equal("decoration", FormatText.SupplierSourceText(ValueSource.Decorated));
+        foreach (var source in new[] { ValueSource.Inferred, ValueSource.EmbeddedSbom, ValueSource.Decorated })
+        {
+            Assert.Equal(source, FormatText.ParseSupplierSource(FormatText.SupplierSourceText(source)));
+        }
+
+        // Assert: declared and caller values are not written, and an unknown or missing text is declared
+        Assert.Null(FormatText.SupplierSourceText(ValueSource.Declared));
+        Assert.Null(FormatText.SupplierSourceText(ValueSource.Caller));
+        Assert.Equal(ValueSource.Declared, FormatText.ParseSupplierSource("unknown"));
+        Assert.Equal(ValueSource.Declared, FormatText.ParseSupplierSource(null));
+    }
+
+    /// <summary>
     ///     Proves that a loaded license value that is empty gives NOASSERTION without a finding, a valid expression is
     ///     parsed, and an invalid expression gives NOASSERTION with SBM1104.
     /// </summary>

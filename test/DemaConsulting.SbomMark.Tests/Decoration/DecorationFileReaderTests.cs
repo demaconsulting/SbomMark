@@ -365,6 +365,87 @@ public class DecorationFileReaderTests
     }
 
     /// <summary>
+    ///     Proves that an override accepts <c>source</c> (http, https and git, in any case of the scheme) and
+    ///     <c>description</c>, keeps their values, and counts each as a value to set.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_OverrideSourceAndDescription_AcceptedAndKept()
+    {
+        // Act: a Polyfill-style override with a folded description, a git and an upper-case HTTPS source, and an
+        // override with only a source and one with only a description
+        var data = Read(Header + """
+            overrides:
+              - match: { name: "Polyfill" }
+                supplier: { organization: Contoso Source Authors }
+                source: https://github.com/contoso/Polyfill
+                description: >-
+                  Source-only package that
+                  adds newer APIs.
+              - match: { name: "GitWidgets" }
+                source: git://example.com/contoso/GitWidgets.git
+              - match: { name: "UpperLib" }
+                source: HTTPS://example.com/contoso/upperlib
+              - match: { name: "OnlyDescription" }
+                description: Only a description
+            """);
+
+        // Assert: the values are kept and each key alone is something to set
+        Assert.Equal(4, data.Overrides.Count);
+        Assert.Equal("https://github.com/contoso/Polyfill", data.Overrides[0].Source);
+        Assert.Equal("Source-only package that adds newer APIs.", data.Overrides[0].Description);
+        Assert.Equal("git://example.com/contoso/GitWidgets.git", data.Overrides[1].Source);
+        Assert.Null(data.Overrides[1].Description);
+        Assert.Equal("HTTPS://example.com/contoso/upperlib", data.Overrides[2].Source);
+        Assert.Null(data.Overrides[3].Source);
+        Assert.Equal("Only a description", data.Overrides[3].Description);
+    }
+
+    /// <summary>
+    ///     Proves that an override <c>source</c> that is not an absolute http, https or git address is SBM4009 at the
+    ///     position of the value.
+    /// </summary>
+    /// <param name="value">The YAML text of the value.</param>
+    [Theory]
+    [InlineData("Polyfill")]
+    [InlineData("github.com/x/y")]
+    [InlineData("/rel/path")]
+    [InlineData("ftp://example.com/x")]
+    [InlineData("file:///c/x")]
+    [InlineData("mailto:a@b.example")]
+    [InlineData("git@github.com:x/y.git")]
+    [InlineData("\"https://a b\"")]
+    public void DecorationFileReader_Read_OverrideSource_NotAbsoluteHttpHttpsOrGit_RejectedSbm4009WithPosition(string value)
+    {
+        // Act: an override with the invalid source
+        var diagnostics = Fail(Header + "overrides:\n  - match: { name: A }\n    source: " + value + "\n");
+
+        // Assert: SBM4009 only, at the value, naming the key
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("SBM4009", diagnostic.Code);
+        Assert.Contains("overrides[0].source must be an absolute http, https or git address", diagnostic.Message);
+        Assert.Equal("test.yaml(4,13)", diagnostic.Location);
+    }
+
+    /// <summary>
+    ///     Proves that an empty or blank override <c>description</c> is SBM4009 (and not an unknown key).
+    /// </summary>
+    /// <param name="line">The description line.</param>
+    [Theory]
+    [InlineData("description: \"\"")]
+    [InlineData("description: \"   \"")]
+    [InlineData("description:")]
+    public void DecorationFileReader_Read_OverrideDescription_EmptyOrBlank_RejectedSbm4009(string line)
+    {
+        // Act: an override with the empty description
+        var diagnostics = Fail(Header + "overrides:\n  - match: { name: A }\n    " + line + "\n");
+
+        // Assert: SBM4009 only
+        Assert.NotEmpty(diagnostics);
+        Assert.All(diagnostics, d => Assert.Equal("SBM4009", d.Code));
+        Assert.Contains(diagnostics, d => d.Message.Contains("overrides[0].description must be a non-empty string"));
+    }
+
+    /// <summary>
     ///     Proves the CPE 2.3 formatted string rules per attribute: logical values, quoted punctuation (including a
     ///     value that ends in an escaped backslash), and unquoted special characters only at the ends of a value.
     /// </summary>

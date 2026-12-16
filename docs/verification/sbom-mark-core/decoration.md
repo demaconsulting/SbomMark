@@ -38,6 +38,9 @@ outside the Decoration namespace and the Conformance license policy are checked 
 - Embedded data that a decoration models (data components contained by the subject and derived from an upstream
   component, with relationship comments) generates and saves in both formats without a warning, and the BSI file rules
   do not name it (decisions D59 and D60).
+- A supplier that a decoration sets (on an override or an added component) is tagged
+  `sbommark:supplierSource=decoration` in both formats and is still decorated after the document loads back; a
+  manufacturer-only override and a supplier that is not decorated get no such tag (decision D65).
 
 ### Test Scenarios
 
@@ -133,3 +136,16 @@ out, a relationship to the source-link package by `purl:` keeps it, while a supp
 version is a variable, with a declared static linkage) and a product file (the supplier of the compiler, no linkage for
 it, a declared dynamic linkage for a package) are applied in one generation of a folder; the version comes from a
 VersionMark capture that `SbomDecoration.LoadVariables` read. This scenario is tested by the test of the same name.
+
+**DecorationSubsystem_OverrideSourceAndDescription_WrittenToCycloneDxAndSpdx**: A source-only package gets an override
+with a supplier, a source address and a folded description. The CycloneDX component has the description and a `vcs`
+and a `source-distribution` reference with the address; the SPDX package has the description and a comment that holds
+`sbommark:sourceRepository=` and the address; both saved documents load back with the same source repository and
+description. The supplier of the override is tagged `sbommark:supplierSource=decoration` (a CycloneDX property and a
+line of the SPDX package comment) and is still decorated after both documents load back. This scenario is tested by the
+test of the same name (decision D65).
+
+**DecorationSubsystem_SupplierSource_AddedComponentAndManufacturerOnly_TaggedBySupplier**: A component that a
+decoration adds with a supplier gets `sbommark:supplierSource=decoration`, a package that keeps its inferred supplier
+keeps `inferred`, and a package whose override sets only the manufacturer gets no `sbommark:supplierSource` property.
+This scenario is tested by the test of the same name (decision D65).

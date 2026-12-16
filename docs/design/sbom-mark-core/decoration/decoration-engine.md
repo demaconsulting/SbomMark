@@ -61,13 +61,18 @@ Phase 2 applies the operations in order:
 3. **Overrides**: an override matches by purl (the identity key) or by name glob with an optional exact version, and
    sets the supplier (or `unknown`, which clears it), manufacturer, declared license, concluded license (provenance
    `decoration`; it replaces a reviewed conclusion of decisions D54 and D55 and removes its `sbommark:licenseReason` and
-   `sbommark:licenseReviewedDeclared` properties,
-   while an override that states no concluded license leaves the review as it is) and completeness of every component it
-   matches. A `scope` reclassifies the depends-on edges that point at the component, so a build-only source generator
-   becomes shipped; a component that nothing depends on gets an edge from the subject. A `linkage` sets
-   `sbommark:linkage` with the basis `declared` and replaces what generation inferred, and `none` removes the linkage
-   and its basis (decision D43); a component that a decoration adds can state its linkage the same way. An override that
-   matches nothing is the information SBM4007 (aggregated, decision D51).
+   `sbommark:licenseReviewedDeclared` properties, while an override that states no concluded license leaves the review
+   as it is) and completeness of every component it matches. A `scope` reclassifies the depends-on edges that point at
+   the component, so a build-only source generator becomes shipped; a component that nothing depends on gets an edge
+   from the subject. A `linkage` sets `sbommark:linkage` with the basis `declared` and replaces what generation
+   inferred, and `none` removes the linkage and its basis (decision D43); a component that a decoration adds can state
+   its linkage the same way. A `source` replaces the source repository and a `description` replaces the description of
+   every component it matches, whether the value was detected (for example from the package metadata) or came from an
+   earlier decoration; an override without the key leaves the value (decision D65). A supplier that an override or a
+   component sets has the source `Decorated`, which the writers record as `sbommark:supplierSource=decoration`. The
+   writers carry both as they carry the detected values: CycloneDX writes the `vcs` and `source-distribution` references
+   (D22) and the `description`, and SPDX writes the package `description` and the comment line
+   `sbommark:sourceRepository=`. An override that matches nothing is the information SBM4007 (aggregated, decision D51).
 4. **Relationships**: `subject`, a component id or a purl reference resolve to model keys; an edge is added unless the
    same (from, kind, scope, to) exists, and a comment replaces the comment of an existing edge. A *derived-from* edge
    has no scope (decision D60).

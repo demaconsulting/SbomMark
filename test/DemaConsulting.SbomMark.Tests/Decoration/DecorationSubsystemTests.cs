@@ -324,6 +324,101 @@ public class DecorationSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that an override <c>source</c> and <c>description</c> are written to both formats (CycloneDX
+    ///     <c>vcs</c> and <c>source-distribution</c> references and the description; SPDX package description and the
+    ///     <c>sbommark:sourceRepository</c> comment line) and read back.
+    /// </summary>
+    [Fact]
+    public void DecorationSubsystem_OverrideSourceAndDescription_WrittenToCycloneDxAndSpdx()
+    {
+        // Arrange: a source-only package without a repository or a description
+        var model = DecorationEngineTests.Package();
+        var polyfill = CorpusModels.AddPackage(model, "Polyfill", "9.1.0", "Polyfill");
+        CorpusModels.Depend(model, model.Subject!.Key, polyfill.Key, DependencyScope.Runtime);
+        var document = Document(model);
+        const string Source = "https://github.com/contoso/Polyfill";
+
+        // Act: apply the override with a folded description
+        Assert.Empty(Apply(document, """
+            overrides:
+              - match: { name: Polyfill }
+                supplier: { organization: Contoso Source Authors, url: "https://github.com/contoso" }
+                source: https://github.com/contoso/Polyfill
+                description: >
+                  Source-only package that adds newer APIs
+                  to older target frameworks.
+            """));
+        var expected = "Source-only package that adds newer APIs to older target frameworks.";
+
+        // Assert: CycloneDX carries the description and both references
+        var cdx = JsonElement.Parse(Save(document, SbomFormat.CycloneDx).Bytes);
+        var component = AllCdxComponents(cdx).First(c => Text(c, "name") == "Polyfill");
+        Assert.Equal(expected, Text(component, "description"));
+        var references = Array(component, "externalReferences").ToList();
+        Assert.Contains(references, r => Text(r, "type") == "vcs" && Text(r, "url") == Source);
+        Assert.Contains(references, r => Text(r, "type") == "source-distribution" && Text(r, "url") == Source);
+
+        // Assert: SPDX carries the description and the comment line
+        var spdx = JsonElement.Parse(Save(document, SbomFormat.Spdx).Bytes);
+        var package = SpdxPackage(spdx, "Polyfill");
+        Assert.Equal(expected, Text(package, "description"));
+        Assert.Contains("sbommark:sourceRepository=" + Source, Text(package, "comment"), StringComparison.Ordinal);
+
+        // Assert: the overridden supplier is tagged as set by decoration in both formats (decision D65)
+        Assert.Equal(["decoration"], Properties(component, "sbommark:supplierSource"));
+        Assert.Contains("sbommark:supplierSource=decoration", Text(package, "comment")!.Split('\n'));
+
+        // Assert: both documents load back with the values, and the supplier is still decorated
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            var loaded = Load(Save(document, format).Bytes);
+            var back = loaded.Model.Components.Values.Single(c => c.Name == "Polyfill");
+            Assert.Equal(Source, back.SourceRepository);
+            Assert.Equal(expected, back.Description);
+            Assert.Equal(("Contoso Source Authors", ValueSource.Decorated), (back.Supplier!.Name, back.Supplier.Source));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a component that a decoration adds, and a manufacturer that an override sets, follow the supplier
+    ///     rule: only the supplier gets <c>sbommark:supplierSource=decoration</c>, a component without a supplier gets no
+    ///     such property, and a supplier that is not decorated keeps its own source.
+    /// </summary>
+    [Fact]
+    public void DecorationSubsystem_SupplierSource_AddedComponentAndManufacturerOnly_TaggedBySupplier()
+    {
+        // Arrange: a package that keeps its inferred supplier, and one whose override sets only the manufacturer
+        var model = DecorationEngineTests.Package();
+        var kept = CorpusModels.AddPackage(model, "Kept.Lib", "1.0.0", "Kept.Lib");
+        kept.Supplier = new Party { Name = "Kept Authors", Source = ValueSource.Inferred };
+        var maker = CorpusModels.AddPackage(model, "Maker.Lib", "1.0.0", "Maker.Lib");
+        CorpusModels.Depend(model, model.Subject!.Key, kept.Key, DependencyScope.Runtime);
+        CorpusModels.Depend(model, model.Subject.Key, maker.Key, DependencyScope.Runtime);
+        var document = Document(model);
+
+        // Act: add a component with a supplier, and override only the manufacturer of a package
+        Assert.Empty(Apply(document, """
+            components:
+              - id: tool
+                name: Inner Tool
+                version: "2.0"
+                kind: application
+                supplier: { organization: Doe Inc }
+                purl: pkg:github/Doe/Inner@2.0
+            overrides:
+              - match: { name: Maker.Lib }
+                manufacturer: { organization: Maker Inc }
+            """));
+
+        // Assert: the added component is tagged, the kept supplier keeps inferred, and the manufacturer-only package has none
+        var cdx = JsonElement.Parse(Save(document, SbomFormat.CycloneDx).Bytes);
+        var components = AllCdxComponents(cdx).ToList();
+        Assert.Equal(["decoration"], Properties(components.First(c => Text(c, "name") == "Inner Tool"), "sbommark:supplierSource"));
+        Assert.Equal(["inferred"], Properties(components.First(c => Text(c, "name") == "Kept.Lib"), "sbommark:supplierSource"));
+        Assert.Empty(Properties(components.First(c => Text(c, "name") == "Maker.Lib"), "sbommark:supplierSource"));
+    }
+
+    /// <summary>
     ///     Proves that the embedded JSON Schema accepts the JSON view of the PandocTool decoration and rejects an
     ///     unknown key, a wrong schema version and a boolean written as text.
     /// </summary>
@@ -343,7 +438,8 @@ public class DecorationSubsystemTests
                 "license": "GPL-2.0-or-later", "purl": "pkg:github/jgm/pandoc@1.10",
                 "hashes": { "sha256": "0000000000000000000000000000000000000000000000000000000000000000" },
                 "dependencies-complete": false, "files": [ "win-x64/**" ] } ],
-              "overrides": [ { "match": { "name": "Microsoft.*" }, "supplier": "unknown", "scope": "runtime" } ],
+              "overrides": [ { "match": { "name": "Microsoft.*" }, "supplier": "unknown", "scope": "runtime",
+                "source": "https://github.com/dotnet/runtime", "description": "A description" } ],
               "relationships": [ { "from": "subject", "type": "depends-on", "scope": "build", "to": "pandoc" } ]
             }
             """;
@@ -351,11 +447,13 @@ public class DecorationSubsystemTests
         // Assert: the valid document passes, and the same document is read by the reader
         Assert.Empty(schema.Validate(valid));
         Assert.Single(ReadDecoration(valid).Components);
+        Assert.Equal("https://github.com/dotnet/runtime", ReadDecoration(valid).Overrides[0].Source);
 
         // Assert: the negative controls fail
         Assert.NotEmpty(schema.Validate(valid.Replace("\"version\": \"1.10\"", "\"color\": \"red\"")));
         Assert.NotEmpty(schema.Validate(valid.Replace("sbommark-decoration/1", "sbommark-decoration/2")));
         Assert.NotEmpty(schema.Validate(valid.Replace("\"dependencies-complete\": false", "\"dependencies-complete\": \"no\"")));
+        Assert.NotEmpty(schema.Validate(valid.Replace("https://github.com/dotnet/runtime", "ftp://example.com/runtime")));
     }
 
     /// <summary>
