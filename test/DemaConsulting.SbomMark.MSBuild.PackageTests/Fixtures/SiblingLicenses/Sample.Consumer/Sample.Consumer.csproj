@@ -13,4 +13,9 @@
     <ProjectReference Include="..\Sample.Data\Sample.Data.csproj" />
   </ItemGroup>
 
+  <!-- The test that proves that the consumer's conclusion wins sets SampleConsumerDecoration -->
+  <PropertyGroup Condition="'$(SampleConsumerDecoration)' == 'true'">
+    <SbomMarkDecorationFile>consumer-decoration.yaml</SbomMarkDecorationFile>
+  </PropertyGroup>
+
 </Project>

@@ -1,0 +1,7 @@
+# The decoration of Contoso.Widgets: the library concludes its own license, which a package of the same release that
+# restores it carries (used only by the tests that set WidgetsConcluded).
+---
+schema: sbommark-decoration/1
+overrides:
+  - match: {name: Contoso.Widgets}
+    concluded-license: "MIT AND Apache-2.0"

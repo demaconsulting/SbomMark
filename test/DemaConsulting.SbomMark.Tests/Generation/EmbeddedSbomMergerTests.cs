@@ -101,6 +101,9 @@ public class EmbeddedSbomMergerTests
         /// <summary>Gets the outcome of the last merge: what it left out and what it labeled.</summary>
         public MergeOutcome Outcome { get; private set; }
 
+        /// <summary>Gets or sets the settings of the merge; those of an embedded SBOM by default.</summary>
+        public MergeSettings Settings { get; set; } = MergeSettings.Embedded;
+
         /// <summary>
         ///     Merges the referenced SBOM.
         /// </summary>
@@ -133,7 +136,8 @@ public class EmbeddedSbomMergerTests
                 Dependency,
                 new EmbeddedSbom(Referenced, kind, "_manifest/x.json", "root", "cyclonedx-1.6", "urn:uuid:11111111-2222-3333-4444-555555555555", RootIsPackage),
                 evidence,
-                "pkg:nuget/Dep.Pkg@1.0.0");
+                "pkg:nuget/Dep.Pkg@1.0.0",
+                Settings);
             return Outcome.BuildOnly + Outcome.Unreached;
         }
 
@@ -228,6 +232,61 @@ public class EmbeddedSbomMergerTests
         Assert.Null(created.ConcludedProvenance);
         Assert.Equal("Apache-2.0", known.ConcludedLicense.ToString());
         Assert.Equal(LicenseProvenance.DeclaredCopy, known.ConcludedProvenance);
+    }
+
+    /// <summary>
+    ///     Proves the one exception to rule (a) (decision D68): with the settings of a package of the same release the
+    ///     dependency takes the concluded license and the provenance of the root of its SBOM, with its license text and the
+    ///     marker of the source, only when it has no concluded license yet and the text of every reference is held; a
+    ///     component that is not the root never gets a concluded license, and the standard settings copy nothing.
+    /// </summary>
+    [Fact]
+    public void EmbeddedSbomMerger_Merge_PublishedSettings_RootConclusionCarried()
+    {
+        // Arrange: the root concludes an expression with a LicenseRef whose text the SBOM holds, and a child is concluded too
+        Fixture Build(MergeSettings settings, string conclusion)
+        {
+            var fixture = new Fixture { Settings = settings };
+            var root = fixture.Referenced.Components["root"];
+            root.ConcludedLicense = LicenseValue.Parse(conclusion);
+            root.ConcludedProvenance = LicenseProvenance.Decoration;
+            fixture.Referenced.ExtractedLicenses["LicenseRef-Terms"] = new ExtractedLicense { Id = "LicenseRef-Terms", Text = "The terms." };
+            var child = fixture.Add("a", "pkg:nuget/Child.Pkg@1.0.0", "Child.Pkg");
+            child.ConcludedLicense = LicenseValue.Parse("MIT");
+            fixture.DependsOn("root", "a");
+            return fixture;
+        }
+
+        var carried = Build(MergeSettings.EmbeddedPublished, "MIT AND LicenseRef-Terms");
+        var standard = Build(MergeSettings.Embedded, "MIT AND LicenseRef-Terms");
+        var noText = Build(MergeSettings.EmbeddedPublished, "MIT AND LicenseRef-Missing");
+        var concluded = Build(MergeSettings.EmbeddedPublished, "MIT AND LicenseRef-Terms");
+        concluded.Dependency.ConcludedLicense = LicenseValue.Parse("Apache-2.0");
+        concluded.Dependency.ConcludedProvenance = LicenseProvenance.DeclaredCopy;
+
+        // Act
+        carried.Merge();
+        standard.Merge();
+        noText.Merge();
+        concluded.Merge();
+
+        // Assert: carried with the provenance of the root, the text and the marker; the child is never concluded
+        Assert.Equal("MIT AND LicenseRef-Terms", carried.Dependency.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Decoration, carried.Dependency.ConcludedProvenance);
+        Assert.Equal("embedded-sbom", carried.Dependency.Properties[GenerationProperties.ConcludedSource]);
+        Assert.Equal("The terms.", carried.Model.ExtractedLicenses["LicenseRef-Terms"].Text);
+        Assert.False(carried.Get("pkg:nuget/Child.Pkg@1.0.0").ConcludedLicense.IsExpression);
+
+        // Assert: the standard settings copy nothing, an unknown text carries nothing silently, and a conclusion that the
+        // model has is kept
+        Assert.False(standard.Dependency.ConcludedLicense.IsExpression);
+        Assert.False(standard.Dependency.Properties.ContainsKey(GenerationProperties.ConcludedSource));
+        Assert.False(noText.Dependency.ConcludedLicense.IsExpression);
+        Assert.False(noText.Dependency.Properties.ContainsKey(GenerationProperties.ConcludedSource));
+        Assert.Empty(noText.Diagnostics.ToList());
+        Assert.Equal("Apache-2.0", concluded.Dependency.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.DeclaredCopy, concluded.Dependency.ConcludedProvenance);
+        Assert.False(concluded.Dependency.Properties.ContainsKey(GenerationProperties.ConcludedSource));
     }
 
     /// <summary>

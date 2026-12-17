@@ -85,10 +85,19 @@ The command is stateless: a static class with no fields. Its input is the `Conte
 - `--project-license "name=<name>[&alias=<name>]&license=<expression>"` or `"name=<name>[&alias=<name>]&file=<path>"`
   (repeatable; decision D68) becomes an entry of `SbomGenerationOptions.ProjectLicenses` (`ParseProjectLicense`), the
   license of a project of the same build that is published in the same release. Every value is percent-encoded and
-  decoded like `--conclude-license`; a part with another key than `name`, `alias`, `license` or `file`, a part without
-  `=`, an empty part or a key twice is an `ArgumentException`, and a missing key stays empty, so that the generator
-  rejects an entry without a name, or with neither or both of a license and a file, as an `ArgumentException` too
-  (nothing is written);
+  decoded like `--conclude-license`; a part with another key than `name`, `alias`, `license`, `file`, `decoration`,
+  `variable-file` or `variable`, a part without `=`, an empty part or a key twice (except the last three, which may
+  repeat) is an `ArgumentException`, and a missing key stays empty, so that the generator rejects an entry without a
+  name, or with neither or both of a license and a file, as an `ArgumentException` too (nothing is written). Since 0.1.6
+  the parts `decoration=<path>`, `variable-file=<path>` and `variable=<name>%3D<value>` give the decorations of the
+  project itself: the variables are built as those of `--decoration` are (`BuildVariables`: the variable files in order,
+  a later file wins, then the `variable=` entries, which win over every file), every `decoration=` file is loaded with
+  them and becomes an element of `SbomProjectLicense.Decorations`, and the generator carries the conclusion that they
+  state for the project. A `variable-file=` or `variable=` without a `decoration=`, or a `variable=` that is not
+  `name=value`, is an `ArgumentException`; a decoration or a variable file that cannot be loaded is the error (SBM4001
+  to SBM4010) that names the file, printed with its code, exit code 1 and nothing written (the sibling's own pack would
+  fail on the same file). The entries are parsed before the installer image is prepared, so such an error ends the
+  command before any work;
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder, or no sidecar
   files with `--embed`);
 - `--embed` and `--embed-notices` (embed the SBOMs, and the notices, into the package; `--embed-notices` needs

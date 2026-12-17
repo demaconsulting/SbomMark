@@ -60,7 +60,10 @@ namespace DemaConsulting.SbomMark.Generation;
 ///         </description></item>
 ///         <item><description>
 ///         <b>Licenses</b> (decision D23): the declared license is copied, the concluded license never is; a copied
-///         component has no concluded license.
+///         component has no concluded license. The one exception is the root of the SBOM of a package that the same
+///         release publishes (decision D68, <see cref="MergeSettings.CarryRootConclusion"/>): the dependency itself takes
+///         the concluded license and its provenance from the root, because the SBOM was written by the party that builds
+///         the subject.
 ///         </description></item>
 ///         <item><description>
 ///         <b>Precedence</b> (decision D20): the data that the model already has wins, gaps are filled, and a different
@@ -137,6 +140,11 @@ internal static class EmbeddedSbomMerger
 
         // The root is the dependency itself: the model's data wins and gaps are filled
         Enhance(context, dependency, referenced.Components[sbom.RootKey], settings.CopyRootHashes);
+        if (settings.CarryRootConclusion)
+        {
+            CarryRootConclusion(context, dependency, referenced.Components[sbom.RootKey]);
+        }
+
         AddProvenance(dependency, source, settings.DetectorName);
 
         var map = new Dictionary<string, string>(StringComparer.Ordinal) { [sbom.RootKey] = dependency.Key };
@@ -682,7 +690,7 @@ internal static class EmbeddedSbomMerger
             // The completeness is the claim of the referenced SBOM; a missing claim is unknown (decision D20)
             DependencyCompleteness = source.DependencyCompleteness,
             ContentCompleteness = source.ContentCompleteness,
-            DeclaredLicense = ImportLicense(context, source, identity) ?? LicenseValue.NoAssertion,
+            DeclaredLicense = ImportLicense(context, source.DeclaredLicense, identity, true) ?? LicenseValue.NoAssertion,
         };
         component.Originators.AddRange(source.Originators.Select(Clone).OfType<Party>());
         component.Hashes.AddMissing(source.Hashes);
@@ -696,6 +704,39 @@ internal static class EmbeddedSbomMerger
         }
 
         return component;
+    }
+
+    /// <summary>
+    ///     Carries the concluded license of the root of the SBOM onto the component of the dependency, when the dependency
+    ///     is a package of the same release (decision D68).
+    /// </summary>
+    /// <remarks>
+    ///     The dependency is published by the same release as the subject, so the conclusion in its SBOM is that of the
+    ///     party that also builds the subject, which the rule of decision D23 (never trust the conclusion of another party)
+    ///     does not protect against. Only a gap is filled: a concluded license that the model has already (a license
+    ///     copied from the declared one on request) is kept, and a <c>LicenseRef-</c> in the conclusion is carried only
+    ///     together with a text that the model can hold, silently otherwise. The provenance is the one that the SBOM states
+    ///     for the root, else <see cref="LicenseProvenance.Source"/>; the property
+    ///     <see cref="GenerationProperties.ConcludedSource"/> marks the license as carried.
+    /// </remarks>
+    /// <param name="context">The merge in progress.</param>
+    /// <param name="dependency">The component of the dependency.</param>
+    /// <param name="root">The root of the SBOM.</param>
+    private static void CarryRootConclusion(Context context, Component dependency, Component root)
+    {
+        // A reference is carried only with a text that the SBOM holds: a reference without one is a conclusion that
+        // nobody can read
+        if (dependency.ConcludedLicense.IsExpression || !root.ConcludedLicense.IsExpression ||
+            root.ConcludedLicense.Expression!.GetLicenseRefs().Any(id =>
+                !context.Referenced.ExtractedLicenses.TryGetValue(id, out var text) || string.IsNullOrWhiteSpace(text.Text)) ||
+            ImportLicense(context, root.ConcludedLicense, dependency.Purl ?? dependency.Key, false) is not { } license)
+        {
+            return;
+        }
+
+        dependency.ConcludedLicense = license;
+        dependency.ConcludedProvenance = root.ConcludedProvenance ?? LicenseProvenance.Source;
+        dependency.Properties[GenerationProperties.ConcludedSource] = GenerationProperties.ConcludedFromEmbeddedSbom;
     }
 
     /// <summary>
@@ -741,7 +782,7 @@ internal static class EmbeddedSbomMerger
             existing.Originators.AddRange(source.Originators.Select(Clone).OfType<Party>());
         }
 
-        if (ImportLicense(context, source, label) is { IsExpression: true } license)
+        if (ImportLicense(context, source.DeclaredLicense, label, true) is { IsExpression: true } license)
         {
             if (existing.DeclaredLicense.Kind == LicenseValueKind.NoAssertion)
             {
@@ -874,16 +915,16 @@ internal static class EmbeddedSbomMerger
     }
 
     /// <summary>
-    ///     Gets the declared license of a referenced component as a value that the model can hold: a license that
-    ///     refers to a license text brings the text along, unless the model has a different text under the same id.
+    ///     Gets a license of a referenced component as a value that the model can hold: a license that refers to a
+    ///     license text brings the text along, unless the model has a different text under the same id.
     /// </summary>
     /// <param name="context">The merge in progress.</param>
-    /// <param name="source">The referenced component.</param>
+    /// <param name="license">The declared or concluded license of the referenced component.</param>
     /// <param name="label">The component, for the report.</param>
-    /// <returns>The license, or null when the source declares none or it cannot be copied.</returns>
-    private static LicenseValue? ImportLicense(Context context, Component source, string label)
+    /// <param name="report">True to report a license that cannot be copied as SBM3027; false to leave it out silently.</param>
+    /// <returns>The license, or null when the source states none or it cannot be copied.</returns>
+    private static LicenseValue? ImportLicense(Context context, LicenseValue license, string label, bool report)
     {
-        var license = source.DeclaredLicense;
         if (!license.IsExpression)
         {
             return null;
@@ -897,9 +938,13 @@ internal static class EmbeddedSbomMerger
                 (context.Model.ExtractedLicenses.TryGetValue(id, out var present) &&
                  (present.Text != text.Text || present.Name != text.Name)))
             {
-                context.Diagnostics.Add(
-                    "SBM3027",
-                    label + ": the declared license '" + license + "' of the " + context.Settings.KindText + " is not copied, its license text is missing or differs from the one that the SBOM already has");
+                if (report)
+                {
+                    context.Diagnostics.Add(
+                        "SBM3027",
+                        label + ": the declared license '" + license + "' of the " + context.Settings.KindText + " is not copied, its license text is missing or differs from the one that the SBOM already has");
+                }
+
                 return null;
             }
 
@@ -1111,6 +1156,10 @@ internal sealed record MergeTarget(
 /// <param name="InferSupplierFromAuthors">
 ///     True to infer the supplier of a component that states none from its authors (decision D69).
 /// </param>
+/// <param name="CarryRootConclusion">
+///     True to carry the concluded license of the root of the SBOM onto the component of the root when the component has
+///     none (decision D68): set only for a package that the same release publishes.
+/// </param>
 internal sealed record MergeSettings(
     string DetectorName,
     string KindText,
@@ -1120,13 +1169,20 @@ internal sealed record MergeSettings(
     bool CarryCompleteness = false,
     ValueSource SupplierSource = ValueSource.Declared,
     bool ClassifyDelivery = false,
-    bool InferSupplierFromAuthors = false)
+    bool InferSupplierFromAuthors = false,
+    bool CarryRootConclusion = false)
 {
     /// <summary>
     ///     Gets the settings of an SBOM that a dependency package carries.
     /// </summary>
     public static MergeSettings Embedded { get; } =
         new(GenerationProperties.EmbeddedSbomDetector, "embedded SBOM", false, true, DependencyScope.Runtime, true, ValueSource.EmbeddedSbom, true, true);
+
+    /// <summary>
+    ///     Gets the settings of an SBOM that a package carries that the same release publishes: as
+    ///     <see cref="Embedded"/>, and the concluded license of the root is carried (decision D68).
+    /// </summary>
+    public static MergeSettings EmbeddedPublished { get; } = Embedded with { CarryRootConclusion = true };
 
     /// <summary>
     ///     Describes the source of an SBOM in a message.

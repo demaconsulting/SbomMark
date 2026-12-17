@@ -6,6 +6,11 @@
     <SbomMarkSupplier>Contoso Ltd.</SbomMarkSupplier>
   </PropertyGroup>
 
+  <!-- The library concludes its own license in its own decoration (0.1.6); only the tests that set WidgetsConcluded use it -->
+  <PropertyGroup Condition="'$(WidgetsConcluded)' == 'true'">
+    <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <ProjectReference Include="..\Contoso.Formatting\Contoso.Formatting.csproj" />

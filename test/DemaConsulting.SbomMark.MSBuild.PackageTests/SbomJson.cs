@@ -80,6 +80,31 @@ internal static class SbomJson
     }
 
     /// <summary>
+    ///     Lists the concluded licenses of a component: the identifiers (or names) of its license entries with the
+    ///     acknowledgement <c>concluded</c>, in order. CycloneDX writes an AND expression as one entry for each license.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <returns>The concluded licenses, empty when the component has none.</returns>
+    internal static List<string> Concluded(JsonElement component) =>
+        component.TryGetProperty("licenses", out var licenses)
+            ? [.. licenses.EnumerateArray()
+                .Select(l => l.GetProperty("license"))
+                .Where(l => Text(l, "acknowledgement") == "concluded")
+                .Select(l => Text(l, "id") ?? Text(l, "name") ?? string.Empty)]
+            : [];
+
+    /// <summary>
+    ///     Reads a <c>sbommark:*</c> property of a CycloneDX component.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="name">The property name.</param>
+    /// <returns>The value, or null when the component has no such property.</returns>
+    internal static string? Property(JsonElement component, string name) =>
+        component.TryGetProperty("properties", out var properties)
+            ? properties.EnumerateArray().Where(p => Text(p, "name") == name).Select(p => Text(p, "value")).FirstOrDefault()
+            : null;
+
+    /// <summary>
     ///     Lists the names of every file that the SBOM records, under the subject or under any component.
     /// </summary>
     /// <param name="cyclonedx">The CycloneDX document.</param>

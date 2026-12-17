@@ -65,21 +65,35 @@ The rules are applied in this order:
 **ResolveProject**: Resolves the license of a project of the same build from the entry that the caller gave it (decision
 D68).
 
-- *Parameters*: `string projectName` (for the license reference and the messages); `SbomProjectLicense? entry`.
+- *Parameters*: `string projectName` (for the license reference and the messages); `SbomProjectLicense? entry`; and,
+  since 0.1.6, the optional `string? version` and `string? purl` of the component, which the overrides of the entry's
+  decorations match.
 - *Returns*: `LicenseResolution`: a license expression is declared and concluded with the provenance `first-party` (as
   the subject, decision D23); a license file is read (at most four megabytes, UTF-8, LF line endings) and becomes an
   extracted license and the declared `LicenseRef` as in rule 2 of **Resolve**, and is not concluded; no entry, an
   expression that does not parse or that names a `LicenseRef-` (which needs a text) is reported as SBM1104, and a file
   that is missing, empty, too large or unreadable as SBM3015, and each of them is `NOASSERTION` with `Unresolved` true,
   so that the generator reports SBM3004 or SBM3045 after the decoration (decision D50).
+- *Carried conclusion* (0.1.6, `CarryConclusion`; only for a declared license that resolved, and only when the entry has
+  `Decorations`): the conclusion is the one that the SBOM of the project itself would hold, found by
+  `DecorationEngine.FindConcluded` (the decorations in order, the overrides of each in order, the last one that matches
+  by purl or by name pattern with the optional exact version and sets `concluded-license` wins). `NOASSERTION` clears
+  the conclusion (nothing is carried, no marker). Any other value (an expression of any shape, or `NONE`) replaces the
+  concluded license with the provenance `decoration` and sets `LicenseResolution.CarriedConclusion`, which the stage
+  turns into `sbommark:concludedSource=sibling-decoration`. Every `LicenseRef-` of the conclusion needs a text: the
+  model's extracted license (the license file of the project is there already) or the text of a component of the same
+  decoration (`DecorationEngine.FindLicenseText`, added to the model once); a reference with no text, or whose supplied
+  text differs from the model's, leaves the result as the declared license gave it, silently. Only `concluded-license`
+  is read: the declared license of the project always comes from the project properties, and the `SbomMarkConclude`
+  items cannot conclude the project itself.
 
 **FindProjectLicense** (static): Finds the entry of a project: the first entry whose name or alias equals one of the
 given names of the project, trying the names in the order given, ignoring letter case.
 
 **ValidateProjectLicenses** (static): Checks the project licenses before anything is generated.
 
-- *Throws*: an `ArgumentException` for an entry that is null, has no name, or has neither or both of `License` and
-  `LicenseFile` (the diagnostic catalog is unchanged).
+- *Throws*: an `ArgumentException` for an entry that is null, has no name, has neither or both of `License` and
+  `LicenseFile`, or has a null element in `Decorations` (the diagnostic catalog is unchanged).
 
 **ReportUnresolved** (static): Reports the unresolved licenses of the components of a decorated model, except those of a
 component that now has a declared or a concluded license expression or that the decoration removed (decision D51).
@@ -159,7 +173,9 @@ scope. A decoration that moves a component to the runtime scope therefore makes 
   or range is SBM3046 (stale; the message names the resolved versions and, for a range, says "outside the reviewed
   version range"), and nothing is changed. A component inside the range whose declared license is not the reviewed one
   (also a package that declares no expression) is one SBM3049 per component, "declared license changed since review: was
-  X, now Y", and is not changed; the other components of the range are.
+  X, now Y", and is not changed; the other components of the range are. A conclusion that is applied also removes the
+  property `sbommark:concludedSource` (decision D68, 0.1.6): the conclusion of the consumer replaces one that a sibling
+  or a package of the same release carried.
 - *Placement*: `SbomGenerator.Generate` calls it after the engine and before the decoration, so the precedence of the
   concluded license is a decoration, then a reviewed conclusion, then the license URL table, then
   `ConcludeFromDeclared`, then none. A reviewed conclusion resolves the license of a package that declares none, so

@@ -25,6 +25,27 @@ sections:
                   - EmbeddedSbomMerger_Merge_LicenseRef_TextCopiedOrRefusedWhenDifferent
                   - EmbeddedSbomMerger_Merge_RuntimeComponent_AddedBeneathDependencyWithTheDataOfTheSbom
 
+              - id: SbomMarkCore-EmbeddedSbomMerger-PublishedConclusion
+                title: >-
+                  The EmbeddedSbomMerger class shall, for a package that the same release publishes (the settings that
+                  the embedded-sbom detector chooses for an id of the published projects), carry the concluded license
+                  and the provenance of the root of the referenced SBOM onto the dependency when the dependency has no
+                  concluded license, with the text of every LicenseRef and the property
+                  sbommark:concludedSource=embedded-sbom, and nothing (silently) when a text is missing or differs; the
+                  standard settings, an input SBOM, a component that is not the root and a package that is not listed
+                  shall keep the rule that a concluded license is never copied, and a conclusion of the consumer shall
+                  replace the carried one.
+                justification: |
+                  The SBOM of a package that the same release publishes was written by the party that builds the
+                  subject, which the rule against copying a conclusion protects against for other parties, and a
+                  consumer that
+                  restores such a package from a feed of the same run would otherwise show it with no concluded license
+                  (decision D68, 0.1.6).
+                tests:
+                  - EmbeddedSbomMerger_Merge_PublishedSettings_RootConclusionCarried
+                  - ProjectLicense_SamePackageSibling_ListedInPublishedProjects_EmbeddedRootConclusionCarried
+                  - ProjectLicense_SamePackageSibling_RootConclusionWithoutTextOrAlreadyConcluded_NotCarried
+
               - id: SbomMarkCore-EmbeddedSbomMerger-BuildOnly
                 title: >-
                   The EmbeddedSbomMerger class shall merge only the components that the root of the referenced SBOM

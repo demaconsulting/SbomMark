@@ -7,10 +7,14 @@
 
     The target returns one item for the project that it runs in: the item is the name of the project (its package id,
     else its project name), and the metadata tells what the project declares: Alias (the project name, when it differs),
-    License (PackageLicenseExpression) and LicenseFile (the full path of the file that PackageLicenseFile names). The
+    License (PackageLicenseExpression), LicenseFile (the full path of the file that PackageLicenseFile names), and the
+    decorations of the project itself (decision D68, 0.1.6): DecorationFile and VariableFile (the existing files of
+    SbomMarkDecorationFile and SbomMarkVariableFile) and Variables (the entries of SbomMarkDecorationVariables and
+    SbomMarkDecorationVariable), each a list of percent-encoded values separated by semicolons. The
     license of a project is a property of its project file, which only MSBuild can evaluate (Directory.Build.props,
     conditions, computed properties); the SBOM of the package that references the project states it, so that the
-    component of that project carries its own license and never the license of the package.
+    component of that project carries its own license and never the license of the package, and its own conclusion
+    when its decoration concludes it.
   -->
   <!-- A project that sets CustomAfterMicrosoftCommonTargets (or, for the outer build of a multi-targeting project,
        CustomAfterMicrosoftCommonCrossTargetingTargets) itself is not displaced for the probe: its file is imported from
@@ -47,11 +51,49 @@
       <_SbomMarkProbeLicensePath Condition="'$(_SbomMarkProbeLicensePath)' == '' and Exists('$(MSBuildProjectDirectory)\$(PackageLicenseFile)')">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(PackageLicenseFile)'))</_SbomMarkProbeLicensePath>
     </PropertyGroup>
 
+    <!-- The decorations of the project itself (decision D68, 0.1.6): the project concludes its own license in an override of
+         its own decoration, which the SBOM of a package that references it must carry. The files and the variables are the
+         ones that the project passes to SbomMark when it packs (it need not use SbomMark: the properties are read from the
+         project file). The files are those that exist, as full paths relative to the project; each value is percent-encoded
+         (a path or a variable value may contain a semicolon, the separator of the lists), so that the list is never split
+         inside a value. MSBuild gives the metadata of an item to a task with the escape sequences resolved, so the
+         percent signs of the encoded value are escaped once more here ([MSBuild]::Escape): the task then sees the encoded
+         value itself. The variables are the entries of SbomMarkDecorationVariables, then the SbomMarkDecorationVariable
+         items, each name=value as one encoded entry. -->
+    <ItemGroup>
+      <_SbomMarkProbeDecorationItem Include="$(SbomMarkDecorationFile)" />
+      <_SbomMarkProbeVariableFileItem Include="$(SbomMarkVariableFile)" />
+      <_SbomMarkProbeVariableEntry Include="$(SbomMarkDecorationVariables)" />
+      <_SbomMarkProbeVariableItem Include="@(SbomMarkDecorationVariable)" />
+    </ItemGroup>
+    <ItemGroup>
+      <_SbomMarkProbeDecorationEncoded Include="@(_SbomMarkProbeDecorationItem)" Condition="Exists('%(FullPath)')">
+        <Encoded>$([MSBuild]::Escape($([System.Uri]::EscapeDataString(`%(FullPath)`))))</Encoded>
+      </_SbomMarkProbeDecorationEncoded>
+      <_SbomMarkProbeVariableFileEncoded Include="@(_SbomMarkProbeVariableFileItem)" Condition="Exists('%(FullPath)')">
+        <Encoded>$([MSBuild]::Escape($([System.Uri]::EscapeDataString(`%(FullPath)`))))</Encoded>
+      </_SbomMarkProbeVariableFileEncoded>
+      <_SbomMarkProbeVariableEntryEncoded Include="@(_SbomMarkProbeVariableEntry)">
+        <Encoded>$([MSBuild]::Escape($([System.Uri]::EscapeDataString(`%(Identity)`))))</Encoded>
+      </_SbomMarkProbeVariableEntryEncoded>
+      <_SbomMarkProbeVariableItemEncoded Include="@(_SbomMarkProbeVariableItem)">
+        <Encoded>$([MSBuild]::Escape($([System.Uri]::EscapeDataString(`%(Identity)=%(Value)`))))</Encoded>
+      </_SbomMarkProbeVariableItemEncoded>
+    </ItemGroup>
+    <PropertyGroup>
+      <_SbomMarkProbeDecorationFiles>@(_SbomMarkProbeDecorationEncoded->'%(Encoded)', ';')</_SbomMarkProbeDecorationFiles>
+      <_SbomMarkProbeVariableFiles>@(_SbomMarkProbeVariableFileEncoded->'%(Encoded)', ';')</_SbomMarkProbeVariableFiles>
+      <_SbomMarkProbeVariables>@(_SbomMarkProbeVariableEntryEncoded->'%(Encoded)', ';');@(_SbomMarkProbeVariableItemEncoded->'%(Encoded)', ';')</_SbomMarkProbeVariables>
+    </PropertyGroup>
+
     <ItemGroup>
       <_SbomMarkProbeResult Include="$(_SbomMarkProbeName)">
         <Alias>$(_SbomMarkProbeAlias)</Alias>
         <License>$(PackageLicenseExpression)</License>
         <LicenseFile>$(_SbomMarkProbeLicensePath)</LicenseFile>
+        <DecorationFile>$(_SbomMarkProbeDecorationFiles)</DecorationFile>
+        <VariableFile>$(_SbomMarkProbeVariableFiles)</VariableFile>
+        <Variables>$(_SbomMarkProbeVariables)</Variables>
       </_SbomMarkProbeResult>
     </ItemGroup>
   </Target>

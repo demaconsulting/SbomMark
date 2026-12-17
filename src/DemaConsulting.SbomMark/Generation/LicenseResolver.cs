@@ -20,6 +20,7 @@
 
 using System.Security.Cryptography;
 using System.Text;
+using DemaConsulting.SbomMark.Decoration;
 using DemaConsulting.SbomMark.Model;
 
 namespace DemaConsulting.SbomMark.Generation;
@@ -34,7 +35,17 @@ namespace DemaConsulting.SbomMark.Generation;
 ///     True when the nuspec names no license and no usable license URL (an unknown URL or no license information); the
 ///     caller reports it when the resolver was told not to.
 /// </param>
-internal sealed record LicenseResolution(LicenseValue Declared, LicenseValue Concluded, LicenseProvenance? Provenance, bool Unresolved = false);
+/// <param name="CarriedConclusion">
+///     True when the concluded license was carried from the conclusion that a project of the same build states in its own
+///     decoration (decision D68), so that the caller marks the component with
+///     <see cref="GenerationProperties.ConcludedSource"/>.
+/// </param>
+internal sealed record LicenseResolution(
+    LicenseValue Declared,
+    LicenseValue Concluded,
+    LicenseProvenance? Provenance,
+    bool Unresolved = false,
+    bool CarriedConclusion = false);
 
 /// <summary>
 ///     A license that the resolver could not resolve for a component of the graph; reported after the decoration, when
@@ -156,13 +167,33 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     /// </summary>
     /// <param name="projectName">The name of the project, for the license reference and the messages.</param>
     /// <param name="entry">The entry of the project, or null when the caller stated no license for it.</param>
+    /// <param name="version">The version of the component of the project, which the overrides of its decoration may match.</param>
+    /// <param name="purl">The package URL of the component of the project, which the overrides of its decoration may match.</param>
     /// <returns>
     ///     The licenses: a license expression is declared and, as for the subject, concluded as first-party; a license
     ///     file is declared as a <c>LicenseRef-</c> and not concluded; anything else (no entry, an invalid expression, a
     ///     file that cannot be read) is NOASSERTION and unresolved, for the caller to report after the decoration
-    ///     (decision D50).
+    ///     (decision D50). When the entry has decorations and one of them concludes the project, that conclusion replaces
+    ///     the concluded license with the provenance of a decoration (see <see cref="CarryConclusion"/>).
     /// </returns>
-    public LicenseResolution ResolveProject(string projectName, SbomProjectLicense? entry)
+    public LicenseResolution ResolveProject(string projectName, SbomProjectLicense? entry, string? version = null, string? purl = null)
+    {
+        var resolved = ResolveProjectDeclared(projectName, entry);
+
+        // Only a project whose own license is resolved carries a conclusion: a project that states no license has none to conclude
+        return entry == null || resolved.Unresolved || entry.Decorations.Count == 0
+            ? resolved
+            : CarryConclusion(resolved, projectName, version, purl, entry);
+    }
+
+    /// <summary>
+    ///     Resolves the declared license of a project from the entry of the caller, and the concluded license that the
+    ///     license itself gives (decision D68).
+    /// </summary>
+    /// <param name="projectName">The name of the project, for the license reference and the messages.</param>
+    /// <param name="entry">The entry of the project, or null.</param>
+    /// <returns>The licenses, see <see cref="ResolveProject"/>.</returns>
+    private LicenseResolution ResolveProjectDeclared(string projectName, SbomProjectLicense? entry)
     {
         var unresolved = new LicenseResolution(LicenseValue.NoAssertion, LicenseValue.NoAssertion, null, true);
         if (entry == null)
@@ -197,11 +228,82 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     }
 
     /// <summary>
+    ///     Applies the conclusion that a project states in its own decoration to the licenses that the project declares
+    ///     (decision D68).
+    /// </summary>
+    /// <remarks>
+    ///     The conclusion is the one that the SBOM of the project itself would hold: the last override of the decorations,
+    ///     in order, that names the project and sets <c>concluded-license</c> (see
+    ///     <see cref="DecorationEngine.FindConcluded"/>). It replaces the conclusion that the declared license gave (the
+    ///     first-party conclusion of an expression), exactly as it does in the SBOM of the project, and has the provenance
+    ///     <see cref="LicenseProvenance.Decoration"/>. A <c>LicenseRef-</c> in the conclusion needs license text in the
+    ///     model: the text of the license file of the project is there already, and a component of the same decoration
+    ///     can supply another; a reference without text, or whose text differs from the one that the model holds under the
+    ///     same id, means that the conclusion is not carried, silently (the project keeps the conclusion that its declared
+    ///     license gave, and the conformance finding about a missing conclusion shows it).
+    /// </remarks>
+    /// <param name="resolved">The licenses that the entry declares.</param>
+    /// <param name="projectName">The name of the project.</param>
+    /// <param name="version">The version of the project, or null.</param>
+    /// <param name="purl">The package URL of the project, or null.</param>
+    /// <param name="entry">The entry, which has decorations.</param>
+    /// <returns>The licenses with the carried conclusion, or <paramref name="resolved"/> when none is carried.</returns>
+    private LicenseResolution CarryConclusion(
+        LicenseResolution resolved,
+        string projectName,
+        string? version,
+        string? purl,
+        SbomProjectLicense entry)
+    {
+        var data = entry.Decorations.Select(d => d.Data).ToList();
+        if (DecorationEngine.FindConcluded(data, projectName, version, purl) is not { } concluded)
+        {
+            return resolved;
+        }
+
+        // NOASSERTION clears the conclusion, as it does in the SBOM of the project: nothing is carried
+        if (concluded.Kind == LicenseValueKind.NoAssertion)
+        {
+            return resolved with { Concluded = LicenseValue.NoAssertion, Provenance = null };
+        }
+
+        // Every license reference of the conclusion needs a text that the consumer's SBOM can hold
+        var texts = new List<ExtractedLicense>();
+        foreach (var id in concluded.IsExpression ? concluded.Expression!.GetLicenseRefs().Distinct(StringComparer.Ordinal) : [])
+        {
+            var supplied = DecorationEngine.FindLicenseText(data, id);
+            if (model.ExtractedLicenses.TryGetValue(id, out var present) && !string.IsNullOrWhiteSpace(present.Text))
+            {
+                if (supplied != null && !string.Equals(supplied, present.Text, StringComparison.Ordinal))
+                {
+                    return resolved;
+                }
+            }
+            else if (supplied == null)
+            {
+                return resolved;
+            }
+            else
+            {
+                texts.Add(new ExtractedLicense { Id = id, Text = supplied });
+            }
+        }
+
+        foreach (var text in texts)
+        {
+            model.ExtractedLicenses[text.Id] = text;
+        }
+
+        return resolved with { Concluded = concluded, Provenance = LicenseProvenance.Decoration, CarriedConclusion = true };
+    }
+
+    /// <summary>
     ///     Checks the project licenses of the caller before anything is generated (decision D68).
     /// </summary>
     /// <param name="projectLicenses">The entries; null means none.</param>
     /// <exception cref="ArgumentException">
-    ///     Thrown for an entry that is null, has no name, or has neither a license nor a license file or both.
+    ///     Thrown for an entry that is null, has no name, has neither a license nor a license file or both, or has a
+    ///     null decoration.
     /// </exception>
     public static void ValidateProjectLicenses(IReadOnlyList<SbomProjectLicense>? projectLicenses)
     {
@@ -223,6 +325,13 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
             {
                 throw new ArgumentException(
                     $"The project license of '{entry.Name.Trim()}' must state exactly one of License and LicenseFile.",
+                    nameof(projectLicenses));
+            }
+
+            if (entry.Decorations.Any(d => d == null))
+            {
+                throw new ArgumentException(
+                    $"A decoration of the project license of '{entry.Name.Trim()}' is null.",
                     nameof(projectLicenses));
             }
         }
@@ -444,6 +553,9 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
                 component.ConcludedLicense = license;
                 component.ConcludedProvenance = LicenseProvenance.Reviewed;
                 component.Properties[GenerationProperties.LicenseReason] = reason;
+
+                // The conclusion of the consumer replaces one that was carried from a sibling or a package of the release
+                component.Properties.Remove(GenerationProperties.ConcludedSource);
                 if (reviewedDeclared == null)
                 {
                     component.Properties.Remove(GenerationProperties.LicenseReviewedDeclared);

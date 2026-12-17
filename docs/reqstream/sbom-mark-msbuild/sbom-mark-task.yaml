@@ -226,6 +226,19 @@ sections:
               Design Decisions document).
             tests:
               - SbomMarkWriteSettings_BuildArguments_ProjectLicenseItems_OneEncodedArgumentEach
+          - id: SbomMarkMsbuild-SbomMarkTask-ProjectLicenseDecorations
+            title: >-
+              The SbomMarkWriteSettings class shall pass the decoration files, the variable files and the variables that
+              an item of the `ProjectLicenses` parameter carries (lists of percent-encoded values separated by
+              semicolons) to the tool as the `decoration=`, `variable-file=` and `variable=` parts of the same
+              `--project-license` argument, each value as it is, only for an item that states a license and the
+              variables only with a decoration, and a changed decoration shall change the settings file.
+            justification: |
+              The conclusion of a sibling project is stated in its own decoration, which the probe returns and the tool
+              loads; the encoding keeps a semicolon inside a path or a value (decision D68, 0.1.6, see the Design
+              Decisions document).
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_ProjectLicenseDecorations_PassedOnAsParts
           - id: SbomMarkMsbuild-SbomMarkTask-SettingsIncremental
             title: >-
               The SbomMarkWriteSettings class shall rewrite the settings file only when its content changes.

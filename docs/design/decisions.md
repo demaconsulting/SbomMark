@@ -231,7 +231,10 @@ The summary lists every decision, D1 to D69, in order, each with the status that
   `SbomGenerationOptions.ProjectLicenses` (`SbomProjectLicense`), the tool option `--project-license` and the MSBuild
   task parameter `ProjectLicenses`, which the extension fills by evaluating the projects of the restore graph (fixes
   D28; refines D5, D23, D50, D51 and D54). The decision also records, as not changed, that a runtime package shown as
-  excluded with SBM3016 in a pilot was a stale publish folder, not a defect.
+  excluded with SBM3016 in a pilot was a stale publish folder, not a defect. **Fixed in 0.1.6**: a published sibling
+  also carries its own concluded license (and its provenance) from its own decoration, so a bundling or dependent
+  package no longer shows it without a conclusion (SBM7207) or needs a per-sibling override keyed on a `LicenseRef-`
+  hash.
 - **D69** (**Accepted for 0.1.6**, 2026-12-17; owner-approved): The components that the SBOM of a dependency package
   brings are classified by delivery evidence, generically and for no particular upstream: declared (the nuspec of the
   dependency or the restore graph lists the package: unchanged), build-only (positive evidence: an upstream scope of
@@ -901,6 +904,7 @@ The summary lists every decision, D1 to D69, in order, each with the status that
 - **Fixed in 0.1.5 (D68)**: the license of a project component. A published sibling (a package dependency or a bundled
   published project) has the license of its own project, as stated by the build, and `NOASSERTION` when none is stated;
   only an internal project that is never published keeps the license of the package, as this decision always said.
+  **Fixed in 0.1.6 (D68)**: a published sibling also carries its own concluded license, from its own decoration.
 
 ### D29. Format types are SbomMark's own; no third-party SBOM format libraries
 
@@ -3052,6 +3056,64 @@ The summary lists every decision, D1 to D69, in order, each with the status that
   restored package but another hash, report it as "same name as a file of package X, different content: stale or
   modified build output" instead of the generic SBM3016. The hash-identity rule of D48 does not change: it keeps a
   modified or merged binary from being credited to a package.
+- **Fixed in 0.1.6 (D68)**: a published sibling carries its own **concluded** license, not only its declared one.
+  Status: **Accepted for 0.1.6** (the same-run package rule below, which widens D23 for listed ids, awaits owner
+  confirmation); the public API stays additive
+  (`SbomProjectLicense.Decorations`, listed in `PublicAPI.Unshipped.txt`).
+  - **Symptom**: D68 gave each same-build sibling its own declared license and dropped its concluded one (an expression
+    was concluded as first-party, a license file was never concluded), so the SBOM of a bundling or dependent package
+    showed the sibling with no conclusion and the BSI profile reported `SBM7207`. A consumer worked around it with one
+    fragile decoration override per sibling, keyed on the `LicenseRef-sbommark-{name}-{hash}` that the build made from
+    the license file (a hash that changes with every edit of the file).
+  - **Where a conclusion comes from** (what concludes a subject in SbomMark): a license **expression** is concluded
+    automatically as first-party; a **license file** root only through a decoration override on the root
+    (`overrides: - match: { name | purl } concluded-license: ...`, provenance `decoration`); `SbomMarkConclude` items
+    conclude the dependencies of a project and never its own root (naming the root is SBM3047). So the conclusion of a
+    sibling is read from **its own decoration**, nowhere else. The sibling needs no new property and no second source of
+    truth: the decoration that it already uses for its own pack is the statement.
+  - **Mechanism** (the D68 probe is reused): the probe also returns the sibling's `SbomMarkDecorationFile` and
+    `SbomMarkVariableFile` (the existing files, full paths) and its variables (`SbomMarkDecorationVariables` and the
+    `SbomMarkDecorationVariable` items), each value percent-encoded; they become the parts `decoration=`,
+    `variable-file=` and `variable=` of `--project-license` and are inputs of the incremental build. The tool loads
+    each decoration with the variables of the sibling (the rules of the run's own variables) and gives it to the
+    additive property `SbomProjectLicense.Decorations`; a decoration that cannot be loaded is an error that names the
+    file (the sibling's own pack would fail on it too). The core reads **only** the overrides that name the sibling and
+    set `concluded-license`, exactly as the SBOM of the sibling would: the decorations in order, the overrides in order,
+    the last match wins (a purl match or a name pattern with an optional exact version; `NOASSERTION` clears). The
+    result is carried over the D68 result with the provenance `decoration` and the component property
+    `sbommark:concludedSource=sibling-decoration`. An AND (or any) expression is carried as it is. A sibling with no
+    declared license (no entry, an invalid expression, an unreadable file) carries no conclusion.
+  - **`LicenseRef-` rule**: a reference in the conclusion is carried only when its text is known: the text of the
+    sibling's own license file is in the model already (the id is the hash of the text), and a component of the same
+    decoration can supply the text of another reference (the decoration rule). A reference without a text, or with a
+    text that differs from the one the model holds under the same id, means that the conclusion is **not carried**,
+    silently: the component keeps what its declared license gave, and `SBM7207` still shows it. No diagnostic is added
+    (the catalog and its documents do not change).
+  - **Precedence**: carried conclusion < the consumer's `SbomMarkConclude` (`ApplyConclusions`) < the consumer's
+    decoration (`SetConcluded`). Both of the later steps remove the marker, so a consumer's own conclusion never leaves
+    a stale `sbommark:concludedSource`. An existing per-sibling override of a consumer therefore still wins and keeps
+    working; it only becomes unnecessary.
+  - **A package of the same release restored from a feed** (the `EmbeddedMerge` shape: libraries packed into a local
+    feed in the same run, the consumer restores them as packages): such a package is an ordinary package node, so no
+    probe item exists for it, and the embedded SBOM that it carries is merged beneath it by D32, which by D23 never
+    copies a concluded license. The only declared input for "published in the same release" is
+    `SbomMarkPublishedProjects` (`SbomGenerationOptions.PublishedProjects`), so a package whose id is listed there takes
+    the **concluded license and the provenance of the root of its own embedded SBOM** when the component has no
+    concluded expression yet (`MergeSettings.CarryRootConclusion`, set only by the `embedded-sbom` detector for such
+    packages; an input SBOM and every package that is not listed keep D23 unchanged), with
+    `sbommark:concludedSource=embedded-sbom`. The trust is that the SBOM was written by the party that builds the
+    subject, which is what D23 protects against for other parties. The same `LicenseRef-` rule applies (text in the
+    SBOM, or not carried, silently). The owner accepted this widening of D23 for the listed ids.
+  - **Alternatives rejected**: a new MSBuild property for the concluded license of a sibling (a second source of truth
+    next to the decoration that the sibling already uses); reading the SBOM or the `.nupkg` of a sibling for the
+    ProjectReference path (a build-order dependency, rejected in D28, D67 and D68); treating any package of a local feed
+    as one of the same run (a third-party package from a corporate feed would be trusted); a new diagnostic for a
+    conclusion that cannot be carried (a catalog and documentation ripple; `SBM7207` already shows it); applying the
+    whole decoration of a sibling to the consumer (it would add the data components of the sibling to the consumer's
+    SBOM).
+  - **Not changed**: the supplier, the manufacturer, the homepage and the source repository of a project component
+    (point 4 of D68), the identity of the components, and a sibling that states no conclusion (its expression stays
+    concluded as first-party, its license file stays not concluded).
 
 ### D69. The components that an embedded SBOM brings are classified by delivery evidence, and the gaps that only upstream data causes are their own class
 

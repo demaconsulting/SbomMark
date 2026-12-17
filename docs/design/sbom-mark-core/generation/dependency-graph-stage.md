@@ -44,7 +44,14 @@ the subject declares and the decoration names that keep a build-only package in 
   SBM3045 after the decoration, decision D50), never the license of the subject. A bundled project that is published
   nowhere else keeps the license of the subject (decision D28) unless an entry names it. The supplier, manufacturer,
   homepage and source repository of a project component still come from the subject. A package that the subject depends
-  on as a restored package has the license of its nuspec (`CreatePackageComponent`) and is not affected.
+  on as a restored package has the license of its nuspec (`CreatePackageComponent`) and is not affected. The concluded
+  license of such a project is its own too (decision D68, 0.1.6): `ResolveProject` also gets the version and the package
+  URL of the component, and when the entry has `Decorations` and one of their overrides names the project and sets
+  `concluded-license`, that conclusion replaces the first-party one (or the missing one of a license file) with the
+  provenance `decoration`, and `SetProjectLicense` writes the property `sbommark:concludedSource=sibling-decoration`.
+  The reviewed conclusions (`ApplyConclusions`) and the decorations of the subject run later, replace the conclusion
+  and remove the property. A package of the same release that is restored as a package gets its conclusion from the
+  embedded-SBOM merge instead (see the design of `EmbeddedSbomMerger`).
 - The version of a project reference is the one that a published-project entry names, else the one of the restore data
   unless it is the unset `0.0.0`, else the lower bound of the range that the nuspec declares for it (a sibling project
   of the same release), else, for a published project, the version of the subject (decision D48). The feed of a package

@@ -375,6 +375,21 @@ sections:
             tests:
               - CommandsSubsystem_Generate_ProjectLicense_AppliedToSiblingAndInvalidRejected
 
+          - id: SbomMarkTool-Commands-ProjectLicenseDecorations
+            title: >-
+              The Commands subsystem shall let the generate command give the decorations of a project of the same build
+              with the parts of `--project-license`, so that the concluded license that the decoration states for the
+              project is carried into the SBOM, and a decoration or variable file that cannot be loaded ends the command
+              with the error that names the file.
+            justification: |
+              The conclusion of a sibling project is part of its own SBOM, and the command line carries it for packages
+              that are packed by hand and for the MSBuild extension alike (decision D68, 0.1.6, see the Design Decisions
+              document).
+            children:
+              - SbomMarkTool-GenerateCommand-ProjectLicenseDecorations
+            tests:
+              - CommandsSubsystem_Generate_ProjectLicenseDecoration_CarriesConclusionAndRejectsBrokenFile
+
           - id: SbomMarkTool-Commands-InputSbomAndToolchain
             title: >-
               The Commands subsystem shall let the generate command merge the SBOM of vendored code and apply shared

@@ -256,6 +256,8 @@ DemaConsulting.SbomMark.SbomGenerationOptions.ProjectLicenses.init -> void
 DemaConsulting.SbomMark.SbomProjectLicense
 DemaConsulting.SbomMark.SbomProjectLicense.Alias.get -> string?
 DemaConsulting.SbomMark.SbomProjectLicense.Alias.init -> void
+DemaConsulting.SbomMark.SbomProjectLicense.Decorations.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDecoration!>!
+DemaConsulting.SbomMark.SbomProjectLicense.Decorations.init -> void
 DemaConsulting.SbomMark.SbomProjectLicense.License.get -> string?
 DemaConsulting.SbomMark.SbomProjectLicense.License.init -> void
 DemaConsulting.SbomMark.SbomProjectLicense.LicenseFile.get -> string?

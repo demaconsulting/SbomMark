@@ -1,0 +1,7 @@
+# The decoration of the sibling Sample.Data: its license is a file, which is never concluded without a statement, so it
+# concludes its own license (the variables come from its project file and its variable file).
+---
+schema: sbommark-decoration/1
+overrides:
+  - match: {name: Sample.Data}
+    concluded-license: "${data-base} AND ${data-extra}"

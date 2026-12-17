@@ -178,7 +178,9 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
   shell command
 - `--project-license "name=<id>[&alias=<name>]&license=<spdx>"` (or `...&file=<path>`; repeatable) states the license of
   a project of the same build that is published in the same release (see *Licenses of Sibling Projects*). Percent-encode
-  every value and quote the argument, as for `--conclude-license`; the MSBuild extension passes it for you
+  every value and quote the argument, as for `--conclude-license`; the MSBuild extension passes it for you. Add
+  `&decoration=<path>` (with `&variable-file=<path>` and `&variable=<name>%3D<value>`, each repeatable) to carry the
+  concluded license that the project states in its own decoration
 - `--decoration <file>` (repeatable, applied in order) applies decoration files to the generated SBOMs, and
   `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give their `${name}` variables, the file
   from a flat JSON object or a VersionMark capture (see *Decoration* below and
@@ -1319,16 +1321,63 @@ packable sibling that becomes a package dependency, and a bundled project that y
 - **An internal project that is published nowhere else keeps the license of the package.** It is part of the package, so
   it is licensed with it, unless its own project declares a license.
 - **A sibling that you consume as a restored package** (a feed that the same run built) has the license of its own
-  nuspec, as every package does.
+  nuspec, as every package does. Its *concluded* license follows the rule below.
 - **The tool and the library.** `sbommark generate --project-license "name=<id>[&alias=<name>]&license=<spdx>"` (or
   `...&file=<path>`; repeatable, percent-encoded) states it yourself, and `SbomGenerationOptions.ProjectLicenses` takes
   `SbomProjectLicense` objects (`Name`, optional `Alias`, and exactly one of `License` and `LicenseFile`). The name is
   the package id of the project, or its project name; the alias is another name of the same project (its project file
   name). An entry that has no name, or neither or both of a license and a file, is an argument error.
 
+**The sibling concludes its own license.** A sibling that has a license file is never concluded by the build (a
+license that needs a review is not guessed), so the SBOM of the package that bundles or depends on it used to show it
+with no concluded license, and the BSI profile reported `SBM7207`. The sibling already concludes its own license in
+its own SBOM, in an override of its own decoration:
+
+```yaml
+schema: sbommark-decoration/1
+overrides:
+  - match: { name: Contoso.Data }
+    concluded-license: "MIT AND CC-BY-4.0"
+```
+
+SbomMark carries that conclusion into the SBOM of every package that references the sibling, with the provenance
+`decoration` and the component property `sbommark:concludedSource=sibling-decoration`, so you no longer need an override
+of your own for each sibling (the override that was keyed on the `LicenseRef-sbommark-...` hash of its license file,
+which changes with every edit of the file, can go).
+
+- **Where it is read.** The MSBuild extension reads the `SbomMarkDecorationFile`, `SbomMarkVariableFile`,
+  `SbomMarkDecorationVariables` and `SbomMarkDecorationVariable` of the sibling project (the sibling need not use
+  SbomMark: the properties are read from its project file) and the tool loads the decoration with the variables of the
+  sibling. Only the overrides that name the sibling and set `concluded-license` are read, as the SBOM of the sibling
+  would: the last matching override wins, and `NOASSERTION` clears the conclusion. Nothing else of that decoration
+  reaches your SBOM (its added components stay in the sibling's own SBOM). A sibling that declares no license, or that
+  no override concludes, keeps what it had: an expression concluded as first-party, a license file not concluded. The
+  files and variables are inputs of the incremental build, so a changed conclusion regenerates the SBOMs. A decoration
+  that cannot be loaded is an error that names the file (the sibling's own pack would fail on it too).
+- **`SbomMarkConclude` items conclude the dependencies of a sibling, never the sibling itself** (naming the package that
+  you build is `SBM3047`), so a sibling's own conclusion is always its decoration.
+- **A `LicenseRef-` in the conclusion** is carried only when its text is known: the text of the sibling's own license
+  file, or the `license-text` of a component of the same decoration. A reference without a text means that the
+  conclusion is not carried, silently; the sibling then keeps what it had, and `SBM7207` still shows it.
+- **Your own conclusion wins.** The order is: the conclusion carried from the sibling, then your `SbomMarkConclude`
+  item, then your decoration. Either of yours replaces the carried one and removes the property, so an override that you
+  already have keeps working; it only becomes unnecessary.
+- **A sibling that you consume as a restored package** from a feed that the same run built carries its embedded SBOM,
+  which holds its own conclusion for its own root. List the package in `SbomMarkPublishedProjects` (the setting that
+  names the projects that are published in the same release) and the package takes the concluded license and the
+  provenance of the root of its own SBOM, with `sbommark:concludedSource=embedded-sbom`. A package that you do not list
+  is a third party: the concluded license of its SBOM is never copied.
+- **In the library**, `SbomProjectLicense.Decorations` takes the decorations of the project, loaded with the
+  variables of the project (`SbomDecoration.LoadVariables` and `SbomDecoration.Load(path, variables)`); on the command
+  line the parts `&decoration=<path>`, `&variable-file=<path>` and `&variable=<name>%3D<value>` of `--project-license`
+  (each repeatable) give them.
+
 **Change in 0.1.5**: before it, every project of the build took the license of the package that was built, so a
 published sibling with another license was described with a wrong one. The supplier, the homepage and the source
 repository of a project component still come from the package that is built.
+
+**Fixed in 0.1.6**: a published sibling also carries its own concluded license, from its own decoration, as described
+above.
 
 ## Reviewed License Conclusions
 
@@ -2516,7 +2565,7 @@ classified the same way as a generation does.
 ## Reviewed Conclusions in the Library
 
 `SbomGenerationOptions.ProjectLicenses` takes `SbomProjectLicense` objects for the licenses of the sibling projects of
-the build (see *Licenses of Sibling Projects*).
+the build, with their own `Decorations` for the concluded license (see *Licenses of Sibling Projects*).
 
 `SbomGenerationOptions.LicenseConclusions` takes `SbomLicenseConclusion` objects (`PackageId`, optional `Version` and
 `Declared`, `License` and `Reason`), the equivalent of the `SbomMarkConclude` item (see *Reviewed License Conclusions*,

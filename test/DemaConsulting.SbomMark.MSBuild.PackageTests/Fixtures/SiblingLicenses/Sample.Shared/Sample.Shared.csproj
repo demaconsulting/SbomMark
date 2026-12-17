@@ -10,4 +10,13 @@
     <PackageLicenseExpression Condition="'$(SampleSharedLicense)' != ''">$(SampleSharedLicense)</PackageLicenseExpression>
   </PropertyGroup>
 
+  <!-- The sibling concludes its own license in its own decoration, with a variable of its project file (0.1.6). Only the
+       tests that set SampleDecorated use it, so the other tests see the sibling without a conclusion of its own.
+       SampleDecorationFolder is only set by the test that keeps the decoration in a folder whose name contains a semicolon
+       (a legal file name that the probe must not split). -->
+  <PropertyGroup Condition="'$(SampleDecorated)' == 'true'">
+    <SbomMarkDecorationFile>$(SampleDecorationFolder)sbom-decoration.yaml</SbomMarkDecorationFile>
+    <SbomMarkDecorationVariables>shared-extra=BSD-3-Clause</SbomMarkDecorationVariables>
+  </PropertyGroup>
+
 </Project>

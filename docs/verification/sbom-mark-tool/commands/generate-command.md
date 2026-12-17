@@ -296,3 +296,17 @@ without a value separator, a repeated key, a bare name or an empty part is an `A
 `--project-license`; a theory over a value without a name, without a license and without a file, or with both a license
 and a file is rejected by the generator as an `ArgumentException` that names the project license; nothing is written.
 These scenarios are tested by the tests of the same names.
+
+**GenerateCommand_Run_ProjectLicenseDecoration_ConcludedLicenseCarried**: The sibling's decoration, variable file and
+variable are percent-encoded in a folder whose name holds a semicolon. The decoration names the sibling and the
+conclusion by two variables, one of which the `variable=` part overrides: the SPDX package of the sibling declares
+`Apache-2.0`, concludes `Apache-2.0 AND OFL-1.1-RFN` and has the comment line
+`sbommark:concludedSource=sibling-decoration`; with a `--conclude-license` of the consumer the conclusion is `ISC`
+without the marker; without decoration the conclusion is the first-party `Apache-2.0`. This scenario is tested by the
+test of the same name (decision D68, 0.1.6).
+
+**GenerateCommand_Run_ProjectLicenseDecorationInvalid_FailsAndWritesNothing**: A variable without a decoration, a
+variable file without a decoration, a variable without `=` and a repeated `license=` are argument errors that name
+`--project-license`; a decoration file that is missing and one that is not valid YAML end the command with exit code 1
+and an `error SBM40xx` that names the file, and nothing is written. This scenario is tested by the test of the same
+name.

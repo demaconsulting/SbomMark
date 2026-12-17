@@ -19,7 +19,10 @@ the sibling projects of one build, decision D68), `MsiTests` (WiX installers) an
 - `Direct`: a library that references the package. `Transitive`: `SampleApp` gets the package only through a project
   reference to `SampleLib`, so NuGet imports only the `buildTransitive/` props and targets.
 - `SiblingLicenses`: a library (`MIT`) that references two packable projects of its build, one with an `Apache-2.0`
-  expression and one with a license file, which do not use SbomMark (decision D68).
+  expression and one with a license file, which do not use SbomMark (decision D68). With the global property
+  `SampleDecorated` each sibling also concludes its own license in its own decoration (a variable from its project file,
+  a variable item and a variable file; decision D68, 0.1.6), and `SampleConsumerDecoration` makes the library conclude
+  one sibling itself.
 - `MultiTarget` (`netstandard2.0` and `net10.0`), `Tool` (`PackAsTool`), `ToolRid` (a tool with two runtime
   identifiers), `Nuspec` (a `NuspecFile` pack whose id and version come from the nuspec and its properties) and
   `Consumer` (a project that restores a package from the pack output).
@@ -80,6 +83,10 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
 - A sibling project of the build that is published in the same release carries the license of its own project (an
   expression or the text of a license file), never the license of the package that is built, and a change of that
   license regenerates the SBOMs (decision D68).
+- A sibling project, and a package of the same release that is restored from a feed of the same run and listed in
+  `SbomMarkPublishedProjects`, carries the concluded license that it states itself, with the property that names the
+  source; a decoration or variable of the sibling regenerates the SBOMs, and the conclusion of the consumer wins
+  (decision D68, 0.1.6).
 - A WiX project gets SBOMs next to its MSI whose file hashes are those of an independent administrative install of that
   MSI, with the dependencies of the payload as components, and the installer carries SBOMs of its payload when asked.
 - A project that is not SDK-style and has a `packages.config` gets SBOMs of its output folder after `Build`, with the
@@ -313,6 +320,31 @@ declares one is moved into a folder named `legal;terms` (a semicolon is legal in
 MSBuild list) and packed from there. The SBOM of the library still holds the text of that file for the sibling, and no
 SBM3004 or SBM3015 is reported: the probe does not split the path. This scenario is tested by the test of the same
 name.
+
+**SbomMarkMsbuild_Pack_SiblingConcludedByOwnDecoration_ProjectReference_CarriesAndExpression**: The siblings of the
+`SiblingLicenses` fixture conclude their own licenses in their own decorations when the test sets `SampleDecorated`
+(`Apache-2.0 AND BSD-3-Clause` with a variable of the project file, and `MIT AND CC-BY-4.0` for the sibling with the
+license file with a variable item and a variable file). The CycloneDX SBOM of the library lists the concluded licenses
+of both next to their declared ones with the property `sbommark:concludedSource=sibling-decoration`, the library has
+none, the SPDX package of the sibling states `MIT AND CC-BY-4.0` and the comment line, and the BSI profile reports
+`SBM7207` for the sibling with the license file only in the run without the decorations. This scenario is tested by the
+test of the same name (decision D68, 0.1.6).
+
+**SbomMarkMsbuild_Pack_SiblingDecorationChanged_SbomRegenerated**: The decoration of one sibling is kept in a folder
+named `legal;terms`, so the probe must not split the encoded path. After a first pack, a changed decoration regenerates
+the SBOM with the new conclusion (`Apache-2.0 AND Zlib`), and a changed variable file of the other sibling regenerates
+it again (`MIT AND CC0-1.0`). This scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_SiblingConcludedByOwnDecoration_ConsumerOverrideWins**: A decoration of the library that
+concludes one sibling replaces the carried conclusion (`ISC`, no marker), and the other sibling keeps its own. This
+scenario is tested by the test of the same name.
+
+**SbomMarkMsbuild_Pack_SamePackageSibling_ListedAsPublished_CarriesConcludedLicenseOfItsSbom**: Three libraries are
+packed into a local feed, `Contoso.Widgets` with a decoration that concludes `MIT AND Apache-2.0`, and the consumer
+restores them. With `SbomMarkPublishedProjects=Contoso.Widgets` the SBOM of the consumer carries that conclusion for the
+library with the property `sbommark:concludedSource=embedded-sbom` in both formats and nothing for its dependency;
+without the list the concluded license is not copied; with a decoration of the consumer that concludes the library it is
+`ISC` without the property. This scenario is tested by the test of the same name.
 
 **SbomMarkMsbuild_Pack_BundledToolWithEvidence_ToolLibraryAndPackagesAreComponents**: The SBOM of `Sample.BundlingTask`
 has `Sample.BundledTool` under `pkg:nuget/Sample.BundledTool@2.0.0` and `Sample.BundledLib` under

@@ -343,6 +343,69 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that the metadata of a project license item that give the decorations of the project (the probe's
+    ///     percent-encoded, semicolon-separated lists <c>DecorationFile</c>, <c>VariableFile</c> and <c>Variables</c>) are
+    ///     passed on as the <c>decoration=</c>, <c>variable-file=</c> and <c>variable=</c> parts of the argument, in that
+    ///     order and each value as it is; that they are written only for an item that states a license (a project with
+    ///     only a decoration yields no argument) and the variables only with a decoration; and that a changed decoration
+    ///     changes the settings content (decision D68, 0.1.6).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ProjectLicenseDecorations_PassedOnAsParts()
+    {
+        // Arrange: the lists are the encoded values that the probe writes (a path with a semicolon is %3B)
+        var encodedPath = Uri.EscapeDataString(@"C:\src\Core;x\sbom-decoration.yaml");
+        var task = new SbomMarkWriteSettings
+        {
+            ProjectLicenses =
+            [
+                DecoratedItem("Example.Core", "MIT", encodedPath + ";" + Uri.EscapeDataString(@"C:\src\other.yaml"), Uri.EscapeDataString(@"C:\src\vars.json"), "a%3Db%3Bc;d%3De"),
+                DecoratedItem("Example.OnlyVariables", "MIT", string.Empty, string.Empty, "a%3Db"),
+                DecoratedItem("Example.NoLicense", null, encodedPath, string.Empty, string.Empty),
+            ],
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+        var content = task.BuildContent(null);
+        task.ProjectLicenses = [DecoratedItem("Example.Core", "MIT", encodedPath, string.Empty, string.Empty)];
+        var changed = task.BuildContent(null);
+
+        // Assert: two arguments (the item without a license yields none), the parts in order, each value as it is
+        Assert.Equal(4, arguments.Count);
+        Assert.Equal(
+            "name=Example.Core&license=MIT&decoration=" + encodedPath + "&decoration=" + Uri.EscapeDataString(@"C:\src\other.yaml") +
+            "&variable-file=" + Uri.EscapeDataString(@"C:\src\vars.json") + "&variable=a%3Db%3Bc&variable=d%3De",
+            arguments[1]);
+        Assert.DoesNotContain(';', arguments[1]);
+
+        // Assert: variables without a decoration are not passed, because the tool would refuse them
+        Assert.Equal("name=Example.OnlyVariables&license=MIT", arguments[3]);
+        Assert.NotEqual(content, changed);
+    }
+
+    /// <summary>
+    ///     Creates a project license item with the decorations of the project.
+    /// </summary>
+    /// <param name="name">The item, the name of the project.</param>
+    /// <param name="license">The <c>License</c> metadata, or null.</param>
+    /// <param name="decorations">The <c>DecorationFile</c> metadata.</param>
+    /// <param name="variableFiles">The <c>VariableFile</c> metadata.</param>
+    /// <param name="variables">The <c>Variables</c> metadata.</param>
+    /// <returns>The item.</returns>
+    private static Microsoft.Build.Utilities.TaskItem DecoratedItem(string name, string? license, string decorations, string variableFiles, string variables)
+    {
+        var item = ProjectLicenseItem(name, null, license, null);
+
+        // MSBuild gives the metadata of an item to a task with the escape sequences resolved; the probe escapes the percent
+        // signs of its encoded values once more, so that the task sees the encoded values themselves
+        item.SetMetadata("DecorationFile", decorations.Replace("%", "%25", StringComparison.Ordinal));
+        item.SetMetadata("VariableFile", variableFiles.Replace("%", "%25", StringComparison.Ordinal));
+        item.SetMetadata("Variables", variables.Replace("%", "%25", StringComparison.Ordinal));
+        return item;
+    }
+
+    /// <summary>
     ///     Creates a project license item.
     /// </summary>
     /// <param name="name">The item, the name of the project.</param>

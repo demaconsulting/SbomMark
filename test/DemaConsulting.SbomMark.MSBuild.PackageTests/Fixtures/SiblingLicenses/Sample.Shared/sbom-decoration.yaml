@@ -1,0 +1,6 @@
+# The decoration of the sibling Sample.Shared: it concludes its own license (the variable comes from its project file).
+---
+schema: sbommark-decoration/1
+overrides:
+  - match: {name: Sample.Shared}
+    concluded-license: "Apache-2.0 AND ${shared-extra}"

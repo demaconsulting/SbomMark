@@ -74,7 +74,13 @@ package whose restore data lists the project `Fixture.Sibling`, without and with
 expression `Apache-2.0`); without it the output has a `warning SBM3004:` line, with it there is none and the SPDX
 package of the sibling declares `Apache-2.0` while `Fixture.Lib` keeps `MIT`; a value without a license or a license
 file fails with an error that names the project license and writes no folder. This scenario is tested by the test of the
-same name (decision D68). **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run
+same name (decision D68). **CommandsSubsystem_Generate_ProjectLicenseDecoration_CarriesConclusionAndRejectsBrokenFile**:
+`generate` is run on the same fixture with `--project-license` for `Fixture.Sibling` with the part `decoration=` of a
+decoration that concludes `Apache-2.0 AND Zlib` for it: the SPDX package of the sibling declares `Apache-2.0`, concludes
+`Apache-2.0 AND Zlib` and has the comment line `sbommark:concludedSource=sibling-decoration`, and without the part it is
+the first-party `Apache-2.0`; a decoration file that does not exist fails with an error that names it and writes no
+folder. This scenario is tested by the test of the same name (decision D68, 0.1.6).
+**CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run
 through `Program.Main` on the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that
 has a signature entry exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested
 by `CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.

@@ -462,7 +462,11 @@ internal sealed class DependencyGraphStage(
     ///     caller states one for it. A project that is published in the same release (a package that the subject depends
     ///     on, or a project that the subject bundles and the build publishes) is a package of its own with a license of
     ///     its own, which can differ from the one of the subject: the caller states it, and with no statement the license
-    ///     is NOASSERTION and reported (SBM3004 or SBM3045 by the final scope), never the license of the subject.
+    ///     is NOASSERTION and reported (SBM3004 or SBM3045 by the final scope), never the license of the subject. The
+    ///     concluded license of such a project is its own too: the conclusion that its own decoration states (the entry
+    ///     of the caller carries the decorations) is carried with the provenance of a decoration and the property
+    ///     <see cref="GenerationProperties.ConcludedSource"/>, and the reviewed conclusions and the decorations of the
+    ///     subject replace it.
     /// </summary>
     /// <param name="component">The component of the project; its key is set.</param>
     /// <param name="node">The project node.</param>
@@ -478,7 +482,7 @@ internal sealed class DependencyGraphStage(
             return;
         }
 
-        var license = licenses.ResolveProject(node.Id, entry);
+        var license = licenses.ResolveProject(node.Id, entry, component.Version, component.Purl);
         if (license.Unresolved)
         {
             // Reported after the decoration, by the final scope of the component (decision D50)
@@ -488,6 +492,12 @@ internal sealed class DependencyGraphStage(
         component.DeclaredLicense = license.Declared;
         component.ConcludedLicense = license.Concluded;
         component.ConcludedProvenance = license.Provenance;
+        if (license.CarriedConclusion)
+        {
+            // The conclusion is the project's own; the reviewed conclusions and the decorations of the subject replace it
+            // and remove the marker
+            component.Properties[GenerationProperties.ConcludedSource] = GenerationProperties.ConcludedFromSiblingDecoration;
+        }
     }
 
     /// <summary>

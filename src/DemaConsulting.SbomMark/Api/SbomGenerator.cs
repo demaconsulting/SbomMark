@@ -98,8 +98,8 @@ public static class SbomGenerator
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when <see cref="SbomGenerationOptions.SubjectKind"/> is not known, or an entry of
-    ///     <see cref="SbomGenerationOptions.ProjectLicenses"/> is null, has no name, or does not state exactly one of a
-    ///     license and a license file.
+    ///     <see cref="SbomGenerationOptions.ProjectLicenses"/> is null, has no name, does not state exactly one of a
+    ///     license and a license file, or has a null element in <see cref="SbomProjectLicense.Decorations"/>.
     /// </exception>
     /// <exception cref="SbomException">
     ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,

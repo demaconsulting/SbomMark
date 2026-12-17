@@ -682,6 +682,20 @@ sections:
           - SbomMarkTool-Commands-ProjectLicense
         tests:
           - SbomMarkTool_Generate_ProjectLicense_ThroughResponseFile_AppliedToSibling
+      - id: SbomMarkTool-System-GenerateProjectLicenseDecorations
+        title: >-
+          The tool shall let the generate command carry the concluded license that a project of the same build states in
+          its own decoration (the decoration, the variable files and the variables of the project in the
+          `--project-license` value, percent-encoded), in the SBOMs that it writes, also when the options arrive through
+          a response file, so that the sibling is concluded as its own SBOM concludes it.
+        tags: [system]
+        justification: |
+          The MSBuild extension runs the tool out of process with a response file, so the decorations of a sibling
+          project must survive that path (decision D68, 0.1.6, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-ProjectLicenseDecorations
+        tests:
+          - SbomMarkTool_Generate_ProjectLicenseDecoration_ThroughResponseFile_ConcludedLicenseCarried
       - id: SbomMarkTool-System-GenerateInputSbom
         title: >-
           The tool shall let the generate command merge the SBOM of vendored code and apply shared toolchain

@@ -207,6 +207,13 @@ alias only when it is set and the expression preferred to the file; the other tw
 argument, and a changed item changes the settings content. This scenario is tested by the test of the same name
 (decision D68).
 
+**SbomMarkWriteSettings_BuildArguments_ProjectLicenseDecorations_PassedOnAsParts**: An item that states a license and
+carries the metadata `DecorationFile`, `VariableFile` and `Variables` (lists of percent-encoded values separated by
+semicolons, escaped once more as MSBuild requires) becomes one argument with the parts `decoration=`, `variable-file=`
+and `variable=` after the license, in that order, each value as it is and no semicolon in the argument; variables
+without a decoration and an item without a license give no such parts or no argument; a changed decoration changes the
+settings content. This scenario is tested by the test of the same name (decision D68, 0.1.6).
+
 **SbomMarkWriteSettings_BuildArguments_SeveralDecorationAndVariableFiles_RepeatedInOrder**: A list of two decoration
 files and a list of variable files with an empty entry become one `--decoration` and one `--variable-file` per file, in
 order, before the `--variable` options. This scenario is tested by

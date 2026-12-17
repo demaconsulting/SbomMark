@@ -87,7 +87,8 @@ immutable or init-only data.
   project of `PublishedProjects`) has the license that its entry states, and NOASSERTION with SBM3004 when it has none,
   never the license of the subject; an internal project that is published nowhere else keeps the license of the
   subject. An entry that is null, has no name or states neither or both of the license and the file is an
-  `ArgumentException` (see `LicenseResolver.ValidateProjectLicenses`).
+  `ArgumentException` (see `LicenseResolver.ValidateProjectLicenses`). An entry that states the `Decorations` of its
+  project also lets the conclusion of the project reach the SBOM (below).
 - `Timestamp`: `string?` — an ISO 8601 date or time, or epoch seconds; `DeterministicTimestamp`: `string?` — the value
   of NuGet's property, used when `Timestamp` is not set; `true` and `false` are ignored [D7].
 - `NamespaceBase`: `string?` and `RandomIdentity`: `bool` [D8].
@@ -113,7 +114,15 @@ It holds data only and is tracked in `PublicAPI.Unshipped.txt` [D54].
 **SbomProjectLicense**: `public sealed class` with `init`-only members — `Name` (the package id or project name,
 compared ignoring letter case), `Alias` (another name of the project, or null), `License` (an SPDX expression) and
 `LicenseFile` (the path of a license file, at most four megabytes of UTF-8 text). Exactly one of the last two is set. It
-holds data only and is tracked in `PublicAPI.Unshipped.txt` [D68].
+holds data only and is tracked in `PublicAPI.Unshipped.txt` [D68]. `Decorations` (`IReadOnlyList<SbomDecoration>`,
+default empty, a snapshot like the lists of the options: a null list throws `ArgumentNullException` when it is set, and
+a null element is an `ArgumentException` when the SBOM is generated; added in 0.1.6, additive) holds the decorations of
+the project itself, loaded by the caller with the variables of the project (`SbomDecoration.LoadVariables` and
+`SbomDecoration.Load(path, variables)`). The generator reads only the overrides that name the project and set
+`concluded-license`, and the text of the `LicenseRef-` of that conclusion that a component of the same decoration
+supplies, and carries the conclusion with the provenance of a decoration and the component property
+`sbommark:concludedSource=sibling-decoration`; a project that declares no license carries no conclusion, and a
+`LicenseRef-` without a known text is not carried, silently [D68].
 
 **SbomInstallerEvidence**: `public enum` — `None` (0), `InstalledBytes` (1), `PayloadFolder` (2) and `FallbackFolder`
 (3); see `InstallerEvidence` above. Its members are tracked in `PublicAPI.Unshipped.txt`.
@@ -178,7 +187,8 @@ the decoration warnings and the conformance warnings are added to the diagnostic
 #### Error Handling
 
 - A null `options` throws `ArgumentNullException`; an unknown `SubjectKind`, or an invalid entry of `ProjectLicenses`
-  (null, without a name, or with neither or both of a license and a license file), throws `ArgumentException`.
+  (null, without a name, with neither or both of a license and a license file, or with a null decoration), throws
+  `ArgumentException`.
 - A missing or invalid input throws `SbomException` with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
   SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or that fails, SBM3041 for an input SBOM
   that cannot be used, SBM3048 for an invalid reviewed license conclusion (all of them in one exception), SBM4005,

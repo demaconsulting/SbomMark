@@ -75,6 +75,19 @@ internal static class GenerationProperties
     /// <summary>The value of <see cref="HashSource"/> for hashes copied from the payload entry of the shipped assembly.</summary>
     public const string HashFromPayload = "payload";
 
+    /// <summary>
+    ///     Where a carried concluded license comes from (decisions D23 and D68): written only on a component whose
+    ///     concluded license was taken from the conclusion of the project or package itself, and removed by the
+    ///     conclusion of the consumer that replaces it.
+    /// </summary>
+    public const string ConcludedSource = "sbommark:concludedSource";
+
+    /// <summary>The value of <see cref="ConcludedSource"/> for the concluded license that a sibling project states in its own decoration.</summary>
+    public const string ConcludedFromSiblingDecoration = "sibling-decoration";
+
+    /// <summary>The value of <see cref="ConcludedSource"/> for the concluded license of the root of the SBOM that a package of the same release carries.</summary>
+    public const string ConcludedFromEmbeddedSbom = "embedded-sbom";
+
     /// <summary>The reason of the reviewed license conclusion of a component (decision D54), on one line.</summary>
     public const string LicenseReason = "sbommark:licenseReason";
 

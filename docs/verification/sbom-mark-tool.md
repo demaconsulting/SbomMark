@@ -207,10 +207,16 @@ tested by the test of the same name (decisions D54 and D55).
 file, as the MSBuild extension does, that holds `--project-license` for the project `Fixture.Sibling` with the
 percent-encoded path of a license file in a folder whose name holds a semicolon. The SPDX document declares for the
 sibling a `LicenseRef-sbommark-Fixture.Sibling-` with the text of the file, and `MIT` for the package. This scenario is
-tested by the test of the same name (decision D68). **SbomMarkTool_Verify_Tampered_ExitsOne**: A package that embeds its
-SBOMs (written with the built tool's own `generate --embed` code path) is verified with the built tool, which exits with
-0 and prints that the package matches; after an entry is added to the package, it exits with 1 and prints SBM6003. This
-scenario is tested by `SbomMarkTool_Verify_Tampered_ExitsOne`.
+tested by the test of the same name (decision D68).
+**SbomMarkTool_Generate_ProjectLicenseDecoration_ThroughResponseFile_ConcludedLicenseCarried**: The built tool is run
+with a response file that holds `--project-license` for `Fixture.Sibling` with a license file, a decoration and a
+variable file, all percent-encoded and in a folder whose name holds a semicolon. The SPDX document declares a
+`LicenseRef-sbommark-Fixture.Sibling-` for the sibling, concludes `MIT AND CC-BY-4.0` (the variable of the variable
+file) with the comment line `sbommark:concludedSource=sibling-decoration`, and keeps `MIT` for the package. This
+scenario is tested by the test of the same name (decision D68, 0.1.6). **SbomMarkTool_Verify_Tampered_ExitsOne**: A
+package that embeds its SBOMs (written with the built tool's own `generate --embed` code path) is verified with the
+built tool, which exits with 0 and prints that the package matches; after an entry is added to the package, it exits
+with 1 and prints SBM6003. This scenario is tested by `SbomMarkTool_Verify_Tampered_ExitsOne`.
 
 **SbomMarkTool_Extract_WritesSidecarsWithArtifactHash**: `extract --output` is run with the built tool on a package that
 embeds its SBOMs; both files exist and contain the SHA-512 of the package. This scenario is tested by

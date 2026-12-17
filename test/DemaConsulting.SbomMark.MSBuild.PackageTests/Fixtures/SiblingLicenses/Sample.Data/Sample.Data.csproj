@@ -15,4 +15,14 @@
     <None Include="$(SampleDataLicenseFolder)PACKAGE-LICENSE.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
+  <!-- The sibling concludes its own license in its own decoration, with a variable item of its project file and a variable
+       file (0.1.6). Only the tests that set SampleDecorated use it. -->
+  <PropertyGroup Condition="'$(SampleDecorated)' == 'true'">
+    <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
+    <SbomMarkVariableFile>variables.json</SbomMarkVariableFile>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SampleDecorated)' == 'true'">
+    <SbomMarkDecorationVariable Include="data-base" Value="MIT" />
+  </ItemGroup>
+
 </Project>

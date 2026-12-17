@@ -65,7 +65,15 @@ The rules, in the order in which they apply:
    (unreached, the shipped-binary entries of a flat document).
 3. **Licenses** (decision D23): the declared license is copied, with the text of a `LicenseRef` (unless the model has a
    different text under the same id, then the license is not copied and the information SBM3027 says so); the concluded
-   license is never copied and a created component has none.
+   license is never copied and a created component has none. The one exception is the root of the SBOM of a package that
+   the same release publishes (decision D68, 0.1.6): with the setting `CarryRootConclusion`
+   (`MergeSettings.EmbeddedPublished`, chosen by the `embedded-sbom` detector for a package whose id is listed in
+   `PublishedProjects`; an input SBOM and every other package keep `Embedded`), a dependency that has no concluded
+   expression yet takes the concluded license and the provenance of the root of its own SBOM (`Source` when the document
+   states none), together with the text of every `LicenseRef` of it, and the property
+   `sbommark:concludedSource=embedded-sbom`. A reference without a text in the SBOM, or whose text differs from the one
+   the model holds, means that nothing is carried, silently (`ImportLicense` with `report` false). A conclusion of the
+   consumer (`SbomMarkConclude`, a decoration) replaces the carried one and removes the property.
 4. **Precedence** (decision D20): for a component that the model already has (the dependency, anything that the restore
    graph found, a component of an earlier SBOM), the data of the model wins. A gap is filled: an absent or empty
    description, copyright, home page, source repository, CPE, notice text, file name, supplier, manufacturer,

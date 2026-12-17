@@ -447,7 +447,9 @@ public sealed class SbomGenerationOptions
     ///     the subject. A project that ships inside the subject and is published nowhere else keeps the license of the
     ///     subject. An entry that is null, has no name, or has neither or both of a license and a license file is an
     ///     <see cref="ArgumentException"/> when the SBOM is generated; an invalid expression is the warning SBM1104, and a
-    ///     license file that cannot be read the warning SBM3015. See <see cref="SbomProjectLicense"/>.
+    ///     license file that cannot be read the warning SBM3015. An entry that states the decorations of the project
+    ///     (<see cref="SbomProjectLicense.Decorations"/>) lets its own concluded license reach the SBOM, replaced by the
+    ///     reviewed conclusions and the decorations of the subject. See <see cref="SbomProjectLicense"/>.
     /// </summary>
     /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
     public IReadOnlyList<SbomProjectLicense> ProjectLicenses

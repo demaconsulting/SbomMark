@@ -51,6 +51,11 @@ only white space), states neither a license nor a license file, or states both i
 reject a null list (`ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed`). This scenario is tested by
 `ApiSubsystem_Generate_InvalidProjectLicense_ThrowsArgumentException` (decision D68).
 
+**ApiSubsystem_ProjectLicenseDecorations_SnapshotNullListAndNullElement**: The decorations of a project license keep a
+read-only snapshot of the caller's list (the default is none), a null list throws `ArgumentNullException` when it is
+set, and a null decoration in the list is an `ArgumentException` that names the project from `Generate`, before anything
+is generated. This scenario is tested by the test of the same name (decision D68, 0.1.6).
+
 **GenerationSubsystem_Folder_BothFormatsRoundTrip**: A publish folder is described and both formats round trip. This
 scenario is tested by `GenerationSubsystem_Folder_BothFormatsRoundTrip`.
 

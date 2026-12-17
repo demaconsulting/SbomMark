@@ -51,7 +51,9 @@ holds only the Markdown. A command prints no banner.
   of `report`below also apply, as`--report-*`options) and`--msbuild-diagnostics`.
 - *Project licenses* (decision D68): `--project-license` (repeatable) states the license of a project of the same build
   that is published in the same release, as `name=<name>`, an optional `alias=<name>` and either `license=<spdx>` or
-  `file=<path>`, joined by `&`, with percent-encoded values.
+  `file=<path>`, joined by `&`, with percent-encoded values; since 0.1.6 also the decorations of that project,
+  `decoration=<path>`, `variable-file=<path>` and `variable=<name>%3D<value>` (each repeatable), whose own conclusion of
+  the project the generator carries.
 - *Stages*: `--nupkg` with loose files in PR 5 (implemented), `--embed`, `--embed-notices`, `--report-file`,
   `--notices-file` and the options `--report-group`, `--report-dependencies`, `--report-third-party-only`,
   `--report-build-dependencies` and `--notices-depth` in PR 6 (implemented; the global `--depth` is the report depth,

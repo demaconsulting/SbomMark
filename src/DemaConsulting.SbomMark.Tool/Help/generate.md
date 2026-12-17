@@ -69,7 +69,7 @@ examples:
 ---
 `{{tool}} generate` writes the SBOMs of a package that was already
 built, from the package itself, the `project.assets.json` of its
-project, and the local NuGet package folders. It needs no network.
+project, and the local NuGet package folders.
 [[#nupkg]] shows the common call.
 
 **Inputs.** `--nupkg <file>` names the package. Each `--assets` value
@@ -83,7 +83,7 @@ more files. Quote the value, because `;` ends a shell command. Without `tfm=` a 
 shows. The same inputs and the same time stamp give identical files.
 
 **Embedding.** `--embed` embeds the SBOMs into the package instead of writing files ([[#embed]]), and `--embed-notices`
-adds the third-party notices. The package is replaced atomically; a signed package is refused, so embed before you
+adds the third-party notices. A signed package is refused, so embed before you
 sign. `--report-file` and `--notices-file` write the dependency report and the notices, with the `--report-*` options
 `group`, `dependencies`, `third-party-only`, `build-dependencies` and `purl`, `--depth` (the report) and
 `--notices-depth`.
@@ -106,7 +106,8 @@ release. `--build-dependencies include|exclude` (default `include`) records or l
 development-only packages. `--conclude-from-declared` copies the declared license of a third-party package to its
 concluded license. Reviewed: `--conclude-license`, `declared=` (`input-sbom`).
 `--project-license "name=<id>[&alias=<name>]&license=<spdx>"` (or `file=<path>`; repeatable, percent-encoded) states the
-license of a project of the build that is published in the release (else `SBM3004`).
+license of a project of the build that is published in the release (else `SBM3004`); add `&decoration=<path>` for its
+own `concluded-license`.
 `--assembly-name <name>` (repeatable) names an output assembly that is not the package id. `--detector <name>`
 (repeatable) restricts the detectors to `project-assets`, `packages-config`, `nuspec` and `embedded-sbom`; an unknown
 name is `SBM3024`.

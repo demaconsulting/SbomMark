@@ -81,6 +81,23 @@ sections:
                   - GenerateCommand_Run_ProjectLicenseMalformed_FailsWithArgumentError
                   - GenerateCommand_Run_ProjectLicenseInvalid_FailsWithArgumentError
 
+              - id: SbomMarkTool-GenerateCommand-ProjectLicenseDecorations
+                title: >-
+                  The GenerateCommand class shall read the repeatable `decoration=`, `variable-file=` and `variable=`
+                  parts of a `--project-license` value (percent-encoded), build the variables of the project as those of
+                  the decorations of the run (the variable files in order, then the variables, which win), load each
+                  decoration with them into the decorations of the project license, so that the generator carries the
+                  concluded license that they state, and shall reject a variable without a decoration or that is not
+                  name=value as an argument error, and a decoration or variable file that cannot be loaded with the
+                  error that names the file, exit code 1 and nothing written.
+                justification: |
+                  The decoration of a sibling is loaded with the variables of the sibling, as its own pack loads it, and
+                  a file that its own pack would reject must not be silently skipped (decision D68, 0.1.6, see the
+                  Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_ProjectLicenseDecoration_ConcludedLicenseCarried
+                  - GenerateCommand_Run_ProjectLicenseDecorationInvalid_FailsAndWritesNothing
+
               - id: SbomMarkTool-GenerateCommand-Generate
                 title: >-
                   The GenerateCommand class shall write one SBOM file per requested format, named after the package

@@ -63,6 +63,20 @@ is tested by the test of the same name.
 **EmbeddedSbomMerger_Merge_LicenseRef_TextCopiedOrRefusedWhenDifferent**: Rule a. These scenarios are tested by the
 tests of the same names.
 
+**EmbeddedSbomMerger_Merge_PublishedSettings_RootConclusionCarried**: With the settings of a package that the same
+release publishes, the dependency takes the concluded license (`MIT AND LicenseRef-Terms`) and the provenance of the
+root of the SBOM, the text of the reference and the property `sbommark:concludedSource=embedded-sbom`, while a child of
+the SBOM is never concluded; the standard settings copy nothing, a reference without a text carries nothing and reports
+nothing, and a conclusion that the model already has is kept. This scenario is tested by the test of the same name
+(decision D68, 0.1.6).
+
+**ProjectLicense_SamePackageSibling_ListedInPublishedProjects_EmbeddedRootConclusionCarried** and
+**ProjectLicense_SamePackageSibling_RootConclusionWithoutTextOrAlreadyConcluded_NotCarried**: A package restored from a
+feed whose embedded SBOM concludes `MIT AND Apache-2.0` for its root carries it when the caller lists the package in
+the published projects, never when it is not listed (decision D23), a decoration of the consumer replaces it and removes
+the property, a reference without a text is not carried, and a conclusion copied from the declared license is kept.
+These scenarios are tested by the tests of the same names.
+
 **EmbeddedSbomMerger_Merge_BuildAndDevelopmentEdges_LeaveComponentsOutAndCountThem**,
 **EmbeddedSbomMerger_Merge_MicrosoftKind_UndeclaredNuGetPackagesAreBuildOnly** and
 **EmbeddedSbomMerger_Merge_MicrosoftKind_WithoutNuspec_KeepsEverythingRuntime**: Rule b for the marks of the formats and

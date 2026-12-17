@@ -175,6 +175,7 @@ sections:
               - SbomMarkCore-DependencyClassifier-ProjectRoles
               - SbomMarkCore-GenerationEngine-Components
               - SbomMarkCore-DependencyGraphStage-SiblingLicense
+              - SbomMarkCore-DependencyGraphStage-SiblingConclusion
             tests:
               - GenerationSubsystem_PackableReference_BuiltVersionNotRange
               - GenerationSubsystem_BundledInternalProject_FirstPartyProvenanceProperty
@@ -493,6 +494,7 @@ sections:
               - SbomMarkCore-EmbeddedSbomDetector-Statements
               - SbomMarkCore-EmbeddedSbomDetector-LeftOutReport
               - SbomMarkCore-EmbeddedSbomMerger-Licenses
+              - SbomMarkCore-EmbeddedSbomMerger-PublishedConclusion
               - SbomMarkCore-EmbeddedSbomMerger-BuildOnly
               - SbomMarkCore-EmbeddedSbomMerger-DeliveryClass
               - SbomMarkCore-EmbeddedSbomMerger-Precedence

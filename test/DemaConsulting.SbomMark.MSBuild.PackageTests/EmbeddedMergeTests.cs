@@ -143,6 +143,69 @@ public partial class EmbeddedMergeTests
     }
 
     /// <summary>
+    ///     Proves that a library that the same release publishes, consumed as a restored package from a local feed, carries
+    ///     the concluded license that the SBOM of the library states for itself (an AND expression, as it is), with the
+    ///     source <c>embedded-sbom</c>, when the consumer lists it in <c>SbomMarkPublishedProjects</c>; and that without the
+    ///     list the concluded license of an embedded SBOM is never copied (decision D23), and a conclusion of the consumer
+    ///     wins and removes the marker (decision D68, 0.1.6).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_SamePackageSibling_ListedAsPublished_CarriesConcludedLicenseOfItsSbom()
+    {
+        // Arrange: pack the three libraries into one feed, Contoso.Widgets with a conclusion of its own
+        var version = $"1.0.0-concluded.{Guid.NewGuid():N}";
+        using var libraries = PackageTestHarness.Prepare("EmbeddedMerge");
+        foreach (var project in new[] { "Contoso.Primitives", "Contoso.Formatting", "Contoso.Widgets" })
+        {
+            libraries.Pack($"{project}/{project}.csproj", $"-p:Version={version}", FixedTimestamp, "-p:WidgetsConcluded=true").Succeeded();
+        }
+
+        void PackConsumer(FixtureWorkspace consumer, params string[] arguments)
+        {
+            var project = consumer.PathOf("Contoso.Console.csproj");
+            File.WriteAllText(project, File.ReadAllText(project).Replace("Include=\"Contoso.Widgets\" Version=\"1.0.0\"", $"Include=\"Contoso.Widgets\" Version=\"{version}\"", StringComparison.Ordinal));
+            consumer.Pack("Contoso.Console.csproj", ["-p:Version=1.0.0", FixedTimestamp, .. arguments]).Succeeded();
+        }
+
+        // Act: the consumer lists the library as published, does not list it, and lists it while concluding it itself
+        using var listed = PackageTestHarness.Prepare("EmbeddedMergeConsumer", libraries.PackageFolder);
+        PackConsumer(listed, "-p:SbomMarkPublishedProjects=Contoso.Widgets");
+        using var unlisted = PackageTestHarness.Prepare("EmbeddedMergeConsumer", libraries.PackageFolder);
+        PackConsumer(unlisted);
+        using var decorated = PackageTestHarness.Prepare("EmbeddedMergeConsumer", libraries.PackageFolder);
+        File.WriteAllText(
+            decorated.PathOf("consumer-decoration.yaml"),
+            "schema: sbommark-decoration/1\noverrides:\n  - match: { name: Contoso.Widgets }\n    concluded-license: ISC\n");
+        PackConsumer(decorated, "-p:SbomMarkPublishedProjects=Contoso.Widgets", "-p:SbomMarkDecorationFile=consumer-decoration.yaml");
+
+        // Assert: listed, the conclusion of the library's SBOM is carried with its marker, in both formats
+        var package = listed.OnlyPackage("Contoso.Console.*.nupkg");
+        using var cyclonedx = PackageTestHarness.CycloneDx(package);
+        var widgets = SbomJson.Find(cyclonedx, "Contoso.Widgets")!.Value;
+        Assert.Equal(["MIT", "Apache-2.0"], SbomJson.Concluded(widgets));
+        Assert.Equal("embedded-sbom", Property(widgets, "sbommark:concludedSource"));
+        using var spdx = JsonDocument.Parse(PackageTestHarness.EntryBytes(package, SbomJson.SpdxEntry));
+        var spdxWidgets = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => SbomJson.Text(p, "name") == "Contoso.Widgets");
+        Assert.Equal("MIT AND Apache-2.0", SbomJson.Text(spdxWidgets, "licenseConcluded"));
+        Assert.Contains("sbommark:concludedSource=embedded-sbom", spdxWidgets.GetProperty("comment").GetString()!.Split('\n'));
+
+        // Assert: a dependency of the library that the consumer did not list carries nothing from the library's SBOM
+        Assert.Null(Property(SbomJson.Find(cyclonedx, "Contoso.Formatting")!.Value, "sbommark:concludedSource"));
+
+        // Assert: not listed, the concluded license of an embedded SBOM is never copied
+        using var plain = PackageTestHarness.CycloneDx(unlisted.OnlyPackage("Contoso.Console.*.nupkg"));
+        var plainWidgets = SbomJson.Find(plain, "Contoso.Widgets")!.Value;
+        Assert.Empty(SbomJson.Concluded(plainWidgets));
+        Assert.Null(Property(plainWidgets, "sbommark:concludedSource"));
+
+        // Assert: the consumer's own conclusion wins and takes the marker with it
+        using var winner = PackageTestHarness.CycloneDx(decorated.OnlyPackage("Contoso.Console.*.nupkg"));
+        var winnerWidgets = SbomJson.Find(winner, "Contoso.Widgets")!.Value;
+        Assert.Equal(["ISC"], SbomJson.Concluded(winnerWidgets));
+        Assert.Null(Property(winnerWidgets, "sbommark:concludedSource"));
+    }
+
+    /// <summary>
     ///     Reads a <c>sbommark:*</c> property of a CycloneDX component.
     /// </summary>
     /// <param name="component">The component.</param>

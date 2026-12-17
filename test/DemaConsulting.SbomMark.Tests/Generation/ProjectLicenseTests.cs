@@ -20,6 +20,7 @@
 
 using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
+using static DemaConsulting.SbomMark.Tests.Generation.EmbeddedSbomScenarios;
 using static DemaConsulting.SbomMark.Tests.Generation.GenerationScenarios;
 
 namespace DemaConsulting.SbomMark.Tests.Generation;
@@ -377,6 +378,509 @@ public class ProjectLicenseTests
     }
 
     /// <summary>
+    ///     Parses a decoration of a sibling project, as the caller loads it with the variables of the sibling.
+    /// </summary>
+    /// <param name="body">The decoration without its schema line.</param>
+    /// <param name="variables">The variables of the sibling, or null for none.</param>
+    /// <returns>The decoration.</returns>
+    private static SbomDecoration SiblingDecoration(string body, IReadOnlyDictionary<string, string>? variables = null) =>
+        SbomDecoration.Parse("schema: sbommark-decoration/1\n" + body, "sibling.yaml", variables);
+
+    /// <summary>
+    ///     Gets the decoration in which a sibling concludes its own license.
+    /// </summary>
+    /// <param name="name">The name of the sibling.</param>
+    /// <param name="license">The concluded expression.</param>
+    /// <returns>The decoration.</returns>
+    private static SbomDecoration Concludes(string name, string license) =>
+        SiblingDecoration($"overrides:\n  - match: {{ name: {name} }}\n    concluded-license: \"{license}\"\n");
+
+    /// <summary>
+    ///     Proves that a sibling that concludes its own license in its own decoration carries that conclusion into the
+    ///     SBOM of the library that depends on it, as an AND expression, with the provenance of a decoration and the
+    ///     marker of the source, and that the library and a sibling without a conclusion are unchanged (decision D68).
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_SiblingConcludedByOwnDecoration_AndExpression_Carried()
+    {
+        // Arrange: Contoso.Core declares MIT and concludes "MIT AND OFL-1.1-RFN" itself; Contoso.Data concludes nothing
+        using var fixture = new PackageFixture();
+        var (package, assets) = LibraryWithSiblings(fixture);
+
+        // Act
+        var model = ModelOf(Generate(
+            fixture,
+            package,
+            assets,
+            [
+                new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = [Concludes("Contoso.Core", "MIT AND OFL-1.1-RFN")] },
+                new SbomProjectLicense { Name = "Contoso.Data", License = "Apache-2.0" },
+            ]));
+
+        // Assert: the declared license is the project's own, the conclusion is the one of its decoration
+        var core = Find(model, "Contoso.Core");
+        Assert.Equal("MIT", core.DeclaredLicense.ToString());
+        Assert.Equal("MIT AND OFL-1.1-RFN", core.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Decoration, core.ConcludedProvenance);
+        Assert.Equal("sibling-decoration", core.Properties["sbommark:concludedSource"]);
+
+        // Assert: a sibling without a conclusion keeps the first-party conclusion and no marker, and the library is its own
+        var data = Find(model, "Contoso.Data");
+        Assert.Equal("Apache-2.0", data.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.FirstParty, data.ConcludedProvenance);
+        Assert.False(data.Properties.ContainsKey("sbommark:concludedSource"));
+        Assert.Equal(SubjectLicense, SubjectOf(model).DeclaredLicense.ToString());
+        Assert.False(SubjectOf(model).Properties.ContainsKey("sbommark:concludedSource"));
+    }
+
+    /// <summary>
+    ///     Proves that a sibling that declares a license file, and so is never concluded by the build itself, is
+    ///     concluded by an AND expression of its own decoration, with the text of its license file as a declared
+    ///     <c>LicenseRef-</c> (the case that needed a hash-keyed override in the SBOM of the consumer).
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_SiblingLicenseFileRoot_ConcludedByAndExpression_Carried()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = LibraryWithSiblings(fixture);
+        var file = WriteLicenseFile(fixture);
+
+        // Act
+        var model = ModelOf(Generate(
+            fixture,
+            package,
+            assets,
+            [new SbomProjectLicense { Name = "Contoso.Files", LicenseFile = file, Decorations = [Concludes("Contoso.Files", "MIT AND CC-BY-4.0")] }]));
+
+        // Assert
+        var files = Find(model, "Contoso.Files");
+        Assert.StartsWith("LicenseRef-sbommark-Contoso.Files-", files.DeclaredLicense.ToString(), StringComparison.Ordinal);
+        Assert.Equal("MIT AND CC-BY-4.0", files.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Decoration, files.ConcludedProvenance);
+        Assert.Equal("sibling-decoration", files.Properties["sbommark:concludedSource"]);
+        Assert.Single(model.ExtractedLicenses);
+    }
+
+    /// <summary>
+    ///     Proves that a sibling that concludes the exact <c>LicenseRef-</c> of its own license file has that conclusion
+    ///     carried, with the license text once in the model: the text is the one of the file that the sibling declares.
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_SiblingLicenseFileRoot_ConcludedByOwnLicenseRef_Carried()
+    {
+        // Arrange: the id that the file text gives (the hash is of the text with LF line endings)
+        using var fixture = new PackageFixture();
+        var (package, assets) = LibraryWithSiblings(fixture);
+        var file = WriteLicenseFile(fixture);
+        var id = LicenseResolver.LicenseRefId("Contoso.Files", "Data License\n\nUse the data.\n");
+
+        // Act
+        var model = ModelOf(Generate(
+            fixture,
+            package,
+            assets,
+            [new SbomProjectLicense { Name = "Contoso.Files", LicenseFile = file, Decorations = [Concludes("Contoso.Files", id)] }]));
+
+        // Assert
+        var files = Find(model, "Contoso.Files");
+        Assert.Equal(id, files.DeclaredLicense.ToString());
+        Assert.Equal(id, files.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Decoration, files.ConcludedProvenance);
+        Assert.Equal("Data License\n\nUse the data.\n", Assert.Single(model.ExtractedLicenses).Value.Text);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>LicenseRef-</c> in the conclusion of a sibling is carried when a component of the same
+    ///     decoration supplies its text (the text goes into the model once), and that the conclusion is silently not
+    ///     carried, without an exception and without a marker, when no text is known or the text differs from the one the
+    ///     model already holds under the same id.
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_SiblingLicenseRef_CarriedOnlyWhenItsTextIsKnown()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = LibraryWithSiblings(fixture);
+        var file = WriteLicenseFile(fixture);
+        var withText = SiblingDecoration(
+            "components:\n  - id: terms\n    name: Terms\n    version: '1'\n    license: LicenseRef-Terms\n    license-text: The terms.\n" +
+            "overrides:\n  - match: { name: Contoso.Core }\n    concluded-license: \"MIT AND LicenseRef-Terms\"\n");
+        var withoutText = SiblingDecoration("overrides:\n  - match: { name: Contoso.Data }\n    concluded-license: \"MIT AND LicenseRef-Nowhere\"\n");
+
+        // A text that differs from the one that the model holds: the sibling's own license file is LicenseRef-sbommark-...,
+        // so a decoration component that supplies another text for that id is a conflict
+        var id = LicenseResolver.LicenseRefId("Contoso.Files", "Data License\n\nUse the data.\n");
+        var different = SiblingDecoration(
+            $"components:\n  - id: other\n    name: Other\n    version: '1'\n    license: {id}\n    license-text: Another text.\n" +
+            $"overrides:\n  - match: {{ name: Contoso.Files }}\n    concluded-license: {id}\n");
+
+        // Act
+        var result = Generate(
+            fixture,
+            package,
+            assets,
+            [
+                new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = [withText] },
+                new SbomProjectLicense { Name = "Contoso.Data", License = "Apache-2.0", Decorations = [withoutText] },
+                new SbomProjectLicense { Name = "Contoso.Files", LicenseFile = file, Decorations = [different] },
+            ]);
+        var model = ModelOf(result);
+
+        // Assert: the text that the decoration supplies is carried with the conclusion
+        var core = Find(model, "Contoso.Core");
+        Assert.Equal("MIT AND LicenseRef-Terms", core.ConcludedLicense.ToString());
+        Assert.Equal("The terms.", model.ExtractedLicenses["LicenseRef-Terms"].Text);
+
+        // Assert: no text, or a different text, means not carried: the sibling keeps what its declared license gave
+        var data = Find(model, "Contoso.Data");
+        Assert.Equal("Apache-2.0", data.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.FirstParty, data.ConcludedProvenance);
+        Assert.False(data.Properties.ContainsKey("sbommark:concludedSource"));
+        Assert.DoesNotContain(model.ExtractedLicenses.Keys, k => k == "LicenseRef-Nowhere");
+        var files = Find(model, "Contoso.Files");
+        Assert.Equal(LicenseValue.NoAssertion, files.ConcludedLicense);
+        Assert.False(files.Properties.ContainsKey("sbommark:concludedSource"));
+        Assert.Equal("Data License\n\nUse the data.\n", model.ExtractedLicenses[id].Text);
+    }
+
+    /// <summary>
+    ///     Proves that a sibling that a tool bundles and the build publishes carries the conclusion of its own decoration
+    ///     too (the role of a bundled published project uses the same path as a dependency).
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_BundledPublishedSiblingInTool_ConcludedCarried()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+        var file = WriteLicenseFile(fixture);
+
+        // Act
+        var core = Find(
+            ModelOf(GenerateTool(
+                package,
+                assets,
+                fixture,
+                [new SbomProjectLicense { Name = "Fixture.Core", LicenseFile = file, Decorations = [Concludes("Fixture.Core", "Apache-2.0 AND MIT")] }])),
+            "Fixture.Core");
+
+        // Assert
+        Assert.StartsWith("pkg:nuget/Fixture.Core@", core.Purl, StringComparison.Ordinal);
+        Assert.Equal("Apache-2.0 AND MIT", core.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Decoration, core.ConcludedProvenance);
+        Assert.Equal("sibling-decoration", core.Properties["sbommark:concludedSource"]);
+    }
+
+    /// <summary>
+    ///     Proves that an internal project that the package bundles, for which the caller gave an entry with a decoration,
+    ///     carries the conclusion of that decoration, while an internal project with no entry keeps the license of the
+    ///     package (decision D28).
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_BundledInternalProjectWithEntry_ConcludedCarried()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = ToolBundlingProjectReferences(fixture);
+
+        // Act: the internal project has an entry that concludes by the purl of its generic identity
+        var core = Find(
+            ModelOf(SbomGenerator.Generate(new SbomGenerationOptions
+            {
+                PackagePath = package,
+                PackageFolders = [fixture.Packages],
+                Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+                ProjectLicenses =
+                [
+                    new SbomProjectLicense { Name = "Fixture.Core", License = "Apache-2.0", Decorations = [Concludes("Fixture.Core", "Apache-2.0 AND MIT")] },
+                ],
+                Timestamp = Timestamp,
+            })),
+            "Fixture.Core");
+
+        // Assert
+        Assert.StartsWith("pkg:generic/Fixture.Core@", core.Purl, StringComparison.Ordinal);
+        Assert.Equal("Apache-2.0", core.DeclaredLicense.ToString());
+        Assert.Equal("Apache-2.0 AND MIT", core.ConcludedLicense.ToString());
+        Assert.Equal("sibling-decoration", core.Properties["sbommark:concludedSource"]);
+    }
+
+    /// <summary>
+    ///     Proves that the decoration of the consumer wins over a carried conclusion and removes its marker, and that a
+    ///     reviewed conclusion of the consumer wins over it too (carried &lt; reviewed conclusion &lt; decoration).
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_ConsumerConclusion_WinsOverCarriedAndRemovesMarker()
+    {
+        // Arrange: both siblings conclude themselves; the consumer concludes Core by a decoration, Data by a review
+        using var fixture = new PackageFixture();
+        var (package, assets) = LibraryWithSiblings(fixture);
+        var licenses = new[]
+        {
+            new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = [Concludes("Contoso.Core", "MIT AND OFL-1.1-RFN")] },
+            new SbomProjectLicense { Name = "Contoso.Data", License = "Apache-2.0", Decorations = [Concludes("Contoso.Data", "Apache-2.0 AND Zlib")] },
+        };
+        var consumer = SiblingDecoration("overrides:\n  - match: { name: Contoso.Core }\n    concluded-license: BSD-2-Clause\n");
+        var review = new SbomLicenseConclusion { PackageId = "Contoso.Data", License = "ISC", Reason = "Reviewed by the consumer." };
+
+        // Act
+        var model = ModelOf(Generate(fixture, package, assets, licenses, consumer, [review]));
+
+        // Assert: the consumer's decoration concluded Core, and nothing of the carried conclusion is left
+        var core = Find(model, "Contoso.Core");
+        Assert.Equal("BSD-2-Clause", core.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Decoration, core.ConcludedProvenance);
+        Assert.False(core.Properties.ContainsKey("sbommark:concludedSource"));
+
+        // Assert: the reviewed conclusion concluded Data, with its reason and no marker
+        var data = Find(model, "Contoso.Data");
+        Assert.Equal("ISC", data.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Reviewed, data.ConcludedProvenance);
+        Assert.Equal("Reviewed by the consumer.", data.Properties["sbommark:licenseReason"]);
+        Assert.False(data.Properties.ContainsKey("sbommark:concludedSource"));
+    }
+
+    /// <summary>
+    ///     Proves that only an override that names the sibling and sets <c>concluded-license</c> concludes it: an
+    ///     override of another package, of another exact version, one that sets only the declared license, and a
+    ///     sibling that declares no usable license leave the conclusion as it was (an expression stays concluded as
+    ///     first-party, a license file stays not concluded).
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_SiblingWithoutMatchingOverride_Unchanged()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = LibraryWithSiblings(fixture);
+        var file = WriteLicenseFile(fixture);
+        var otherPackage = Concludes("Contoso.Other", "MIT AND Zlib");
+        var otherVersion = SiblingDecoration("overrides:\n  - match: { name: Contoso.Core, version: '9.9.9' }\n    concluded-license: \"MIT AND Zlib\"\n");
+        var declaredOnly = SiblingDecoration("overrides:\n  - match: { name: Contoso.Data }\n    license: ISC\n");
+
+        // Act: an invalid declared expression is unresolved, so the sibling carries nothing
+        var result = Generate(
+            fixture,
+            package,
+            assets,
+            [
+                new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = [otherPackage, otherVersion] },
+                new SbomProjectLicense { Name = "Contoso.Data", License = "Apache-2.0", Decorations = [declaredOnly] },
+                new SbomProjectLicense { Name = "Contoso.Files", LicenseFile = file, Decorations = [otherPackage] },
+            ]);
+        var model = ModelOf(result);
+
+        // Assert
+        var core = Find(model, "Contoso.Core");
+        Assert.Equal("MIT", core.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.FirstParty, core.ConcludedProvenance);
+        var data = Find(model, "Contoso.Data");
+        Assert.Equal("Apache-2.0", data.DeclaredLicense.ToString());
+        Assert.Equal("Apache-2.0", data.ConcludedLicense.ToString());
+        Assert.Equal(LicenseValue.NoAssertion, Find(model, "Contoso.Files").ConcludedLicense);
+        Assert.DoesNotContain(model.Components.Values, c => c.Properties.ContainsKey("sbommark:concludedSource"));
+
+        // Act: a sibling whose declared license is invalid has no license to conclude
+        var invalid = ModelOf(Generate(
+            fixture,
+            package,
+            assets,
+            [new SbomProjectLicense { Name = "Contoso.Core", License = "MIT AND", Decorations = [Concludes("Contoso.Core", "MIT AND Zlib")] }]));
+        Assert.Equal(LicenseValue.NoAssertion, Find(invalid, "Contoso.Core").ConcludedLicense);
+        Assert.False(Find(invalid, "Contoso.Core").Properties.ContainsKey("sbommark:concludedSource"));
+    }
+
+    /// <summary>
+    ///     Proves that the winning override is the last one that matches, in the order of the decorations and of the
+    ///     overrides, as in the SBOM of the sibling itself: a later override wins over an earlier one, a match by purl and
+    ///     one by an exact version count, and NOASSERTION clears the conclusion without carrying anything.
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_SiblingOverrides_LastMatchWinsAndNoAssertionClears()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = LibraryWithSiblings(fixture);
+        var first = Concludes("Contoso.Core", "MIT AND Zlib");
+        var second = SiblingDecoration("overrides:\n  - match: { purl: \"pkg:nuget/Contoso.Core@1.0.0\" }\n    concluded-license: \"MIT AND ISC\"\n");
+        var third = SiblingDecoration("overrides:\n  - match: { name: \"Contoso.*\", version: '1.0.0' }\n    concluded-license: NOASSERTION\n");
+
+        // Act
+        var wins = Find(
+            ModelOf(Generate(fixture, package, assets, [new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = [first, second] }])),
+            "Contoso.Core");
+        var cleared = Find(
+            ModelOf(Generate(fixture, package, assets, [new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = [first, second, third] }])),
+            "Contoso.Core");
+
+        // Assert
+        Assert.Equal("MIT AND ISC", wins.ConcludedLicense.ToString());
+        Assert.Equal("sibling-decoration", wins.Properties["sbommark:concludedSource"]);
+        Assert.Equal(LicenseValue.NoAssertion, cleared.ConcludedLicense);
+        Assert.Null(cleared.ConcludedProvenance);
+        Assert.False(cleared.Properties.ContainsKey("sbommark:concludedSource"));
+    }
+
+    /// <summary>
+    ///     Proves the contract of the caller: the decoration of the sibling is loaded with the variables of the sibling
+    ///     (here a variable that the sibling defines), so a conclusion that names a variable is the sibling's own.
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_SiblingDecoration_LoadedWithItsOwnVariables_Carried()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = LibraryWithSiblings(fixture);
+        var decoration = SiblingDecoration(
+            "overrides:\n  - match: { name: Contoso.Core }\n    concluded-license: \"MIT AND ${data-license}\"\n",
+            new Dictionary<string, string> { ["data-license"] = "CC-BY-4.0" });
+
+        // Act
+        var core = Find(
+            ModelOf(Generate(fixture, package, assets, [new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = [decoration] }])),
+            "Contoso.Core");
+
+        // Assert
+        Assert.Equal("MIT AND CC-BY-4.0", core.ConcludedLicense.ToString());
+    }
+
+    /// <summary>
+    ///     Proves that the marker of a carried conclusion is written to both formats and read back with the document, and
+    ///     that the concluded license and its provenance survive the round trip.
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_ConcludedSourceProperty_RoundTripsInBothFormats()
+    {
+        // Arrange
+        using var fixture = new PackageFixture();
+        var (package, assets) = LibraryWithSiblings(fixture);
+        var result = Generate(
+            fixture,
+            package,
+            assets,
+            [new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = [Concludes("Contoso.Core", "MIT AND OFL-1.1-RFN")] }]);
+        var (cdx, _) = Corpus.TestSupport.SaveJson(result.Document.Model, SbomFormat.CycloneDx);
+        var (spdx, _) = Corpus.TestSupport.SaveJson(result.Document.Model, SbomFormat.Spdx);
+
+        // Assert: the CycloneDX property, and the SPDX comment line
+        var component = Corpus.TestSupport.AllCdxComponents(cdx).First(c => Corpus.TestSupport.Text(c, "name") == "Contoso.Core");
+        Assert.Equal(["sibling-decoration"], Corpus.TestSupport.Properties(component, "sbommark:concludedSource"));
+        var lines = Corpus.TestSupport.Text(Corpus.TestSupport.SpdxPackage(spdx, "Contoso.Core"), "comment")!.Split('\n');
+        Assert.Contains("sbommark:concludedSource=sibling-decoration", lines);
+
+        // Assert: a document that is read back keeps the marker, the license and the provenance
+        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        {
+            var reloaded = Find(Corpus.TestSupport.Load(Corpus.TestSupport.Save(result.Document, format).Bytes).Model, "Contoso.Core");
+            Assert.Equal("sibling-decoration", reloaded.Properties["sbommark:concludedSource"]);
+            Assert.Equal("MIT AND OFL-1.1-RFN", reloaded.ConcludedLicense.ToString());
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a package of the same release that the library consumes as a restored package, and that the
+    ///     caller lists as published, carries the concluded license and the provenance of the root of its own embedded
+    ///     SBOM (an AND expression as it is), with the marker of the source; a package that is not listed never gets a
+    ///     concluded license from an embedded SBOM (decision D23); and the conclusion of the consumer wins over the
+    ///     carried one and removes the marker.
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_SamePackageSibling_ListedInPublishedProjects_EmbeddedRootConclusionCarried()
+    {
+        // Arrange: the embedded SBOM of Vendor.Lib concludes "MIT AND Apache-2.0" for the root
+        var vendor = VendorSbom();
+        vendor.Model.Subject!.ConcludedLicense = LicenseValue.Parse("MIT AND Apache-2.0");
+        vendor.Model.Subject.ConcludedProvenance = LicenseProvenance.Decoration;
+        var overridden = SiblingDecoration("overrides:\n  - match: { name: Vendor.Lib }\n    concluded-license: BSD-2-Clause\n");
+
+        SbomGenerationResult Run(string[] published, SbomDecoration? decoration = null)
+        {
+            using var fixture = new PackageFixture();
+            var (package, assets, vendorFolder) = Consumer(fixture);
+            Place(vendorFolder, vendor, SbomFormat.CycloneDx);
+            return SbomGenerator.Generate(new SbomGenerationOptions
+            {
+                PackagePath = package,
+                PackageFolders = [fixture.Packages],
+                Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+                PublishedProjects = published,
+                Decoration = decoration,
+                Timestamp = Timestamp,
+            });
+        }
+
+        // Act
+        var listed = Run(["Vendor.Lib"]);
+        var unlisted = Run([]);
+        var decorated = Run(["Vendor.Lib"], overridden);
+
+        // Assert: listed, the root's conclusion and provenance are carried, with the marker, and nothing else changes
+        var carried = Find(ModelOf(listed), "Vendor.Lib");
+        Assert.Equal("MIT", carried.DeclaredLicense.ToString());
+        Assert.Equal("MIT AND Apache-2.0", carried.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.Decoration, carried.ConcludedProvenance);
+        Assert.Equal("embedded-sbom", carried.Properties["sbommark:concludedSource"]);
+        Assert.False(Find(ModelOf(listed), "Native.Zlib").ConcludedLicense.IsExpression);
+        Assert.False(Find(ModelOf(listed), "Vendor.Core").Properties.ContainsKey("sbommark:concludedSource"));
+
+        // Assert: not listed, the concluded license of a merged SBOM is never copied (decision D23)
+        var never = Find(ModelOf(unlisted), "Vendor.Lib");
+        Assert.Equal(LicenseValue.NoAssertion, never.ConcludedLicense);
+        Assert.False(never.Properties.ContainsKey("sbommark:concludedSource"));
+
+        // Assert: the consumer's decoration wins and takes the marker with it
+        var wins = Find(ModelOf(decorated), "Vendor.Lib");
+        Assert.Equal("BSD-2-Clause", wins.ConcludedLicense.ToString());
+        Assert.False(wins.Properties.ContainsKey("sbommark:concludedSource"));
+
+        // Assert: both formats carry the marker of the listed package
+        var (cdx, _) = Corpus.TestSupport.SaveJson(ModelOf(listed), SbomFormat.CycloneDx);
+        var component = Corpus.TestSupport.AllCdxComponents(cdx).First(c => Corpus.TestSupport.Text(c, "name") == "Vendor.Lib");
+        Assert.Equal(["embedded-sbom"], Corpus.TestSupport.Properties(component, "sbommark:concludedSource"));
+    }
+
+    /// <summary>
+    ///     Proves that a package of the same release whose embedded SBOM concludes a <c>LicenseRef-</c> without a text
+    ///     that the consumer's model can hold carries nothing, silently, and that a package that the consumer already
+    ///     concluded (a license copied from the declared one on request) keeps that conclusion.
+    /// </summary>
+    [Fact]
+    public void ProjectLicense_SamePackageSibling_RootConclusionWithoutTextOrAlreadyConcluded_NotCarried()
+    {
+        // Arrange: the embedded SBOM of Vendor.Lib concludes a reference whose text its own document does not hold
+        var vendor = VendorSbom();
+        vendor.Model.Subject!.ConcludedLicense = LicenseValue.Parse("MIT AND LicenseRef-Nowhere");
+        vendor.Model.Subject.ConcludedProvenance = LicenseProvenance.Decoration;
+
+        SbomGenerationResult Run(bool concludeFromDeclared)
+        {
+            using var fixture = new PackageFixture();
+            var (package, assets, vendorFolder) = Consumer(fixture);
+            Place(vendorFolder, vendor, SbomFormat.CycloneDx);
+            return SbomGenerator.Generate(new SbomGenerationOptions
+            {
+                PackagePath = package,
+                PackageFolders = [fixture.Packages],
+                Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+                PublishedProjects = ["Vendor.Lib"],
+                ConcludeFromDeclared = concludeFromDeclared,
+                Timestamp = Timestamp,
+            });
+        }
+
+        // Act
+        var withoutText = Find(ModelOf(Run(false)), "Vendor.Lib");
+        var alreadyConcluded = Find(ModelOf(Run(true)), "Vendor.Lib");
+
+        // Assert: nothing is carried without a text, and an existing conclusion is kept
+        Assert.Equal(LicenseValue.NoAssertion, withoutText.ConcludedLicense);
+        Assert.False(withoutText.Properties.ContainsKey("sbommark:concludedSource"));
+        Assert.Equal("MIT", alreadyConcluded.ConcludedLicense.ToString());
+        Assert.Equal(LicenseProvenance.DeclaredCopy, alreadyConcluded.ConcludedProvenance);
+        Assert.False(alreadyConcluded.Properties.ContainsKey("sbommark:concludedSource"));
+    }
+
+    /// <summary>
     ///     Writes the license file of a sibling.
     /// </summary>
     /// <param name="fixture">The fixture.</param>
@@ -437,14 +941,24 @@ public class ProjectLicenseTests
     /// <param name="package">The package path.</param>
     /// <param name="assets">The assets path.</param>
     /// <param name="licenses">The project licenses.</param>
+    /// <param name="decoration">The decoration of the consumer, or null for none.</param>
+    /// <param name="conclusions">The reviewed conclusions of the consumer, or null for none.</param>
     /// <returns>The result.</returns>
-    private static SbomGenerationResult Generate(PackageFixture fixture, string package, string assets, IReadOnlyList<SbomProjectLicense> licenses) =>
+    private static SbomGenerationResult Generate(
+        PackageFixture fixture,
+        string package,
+        string assets,
+        IReadOnlyList<SbomProjectLicense> licenses,
+        SbomDecoration? decoration = null,
+        IReadOnlyList<SbomLicenseConclusion>? conclusions = null) =>
         SbomGenerator.Generate(new SbomGenerationOptions
         {
             PackagePath = package,
             PackageFolders = [fixture.Packages],
             Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
             ProjectLicenses = licenses,
+            Decoration = decoration,
+            LicenseConclusions = conclusions ?? [],
             Timestamp = Timestamp,
         });
 
