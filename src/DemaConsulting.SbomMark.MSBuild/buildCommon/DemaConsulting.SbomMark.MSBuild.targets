@@ -233,7 +233,8 @@
          package); each is evaluated, not built, with the probe targets of this package. A project that cannot be
          evaluated or declares no license gives no item, and the SBOM then says that the license is not asserted. The
          license files, the decorations and the variable files are inputs of the incremental build, so a change
-         regenerates the SBOMs. -->    <ItemGroup>
+         regenerates the SBOMs. -->
+    <ItemGroup>
       <_SbomMarkGraphAssets Include="$(ProjectAssetsFile)" Condition="'$(ProjectAssetsFile)' != '' and Exists('$(ProjectAssetsFile)')" />
       <_SbomMarkGraphAssets Include="@(SbomMarkAssetsFile)" Condition="Exists('%(FullPath)')" />
     </ItemGroup>

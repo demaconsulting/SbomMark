@@ -3057,8 +3057,8 @@ The summary lists every decision, D1 to D69, in order, each with the status that
   modified build output" instead of the generic SBM3016. The hash-identity rule of D48 does not change: it keeps a
   modified or merged binary from being credited to a package.
 - **Fixed in 0.1.6 (D68)**: a published sibling carries its own **concluded** license, not only its declared one.
-  Status: **Accepted for 0.1.6** (the same-run package rule below, which widens D23 for listed ids, awaits owner
-  confirmation); the public API stays additive
+  Status: **Accepted for 0.1.6** (the same-run package rule below, which widens D23 for listed ids, was accepted by
+  the owner's delegate on 2026-12-17, consistent with D32: the producer's own statement); the public API stays additive
   (`SbomProjectLicense.Decorations`, listed in `PublicAPI.Unshipped.txt`).
   - **Symptom**: D68 gave each same-build sibling its own declared license and dropped its concluded one (an expression
     was concluded as first-party, a license file was never concluded), so the SBOM of a bundling or dependent package

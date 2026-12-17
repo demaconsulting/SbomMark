@@ -698,7 +698,8 @@ The files stay under the package, because a static library holds the code of bot
 bundle. `--embed-notices` writes the notices of the bundle and its parts from the SBOM, so the hand-written `NOTICES.md`
 can go. The role `contained` is the default; the merge follows the rules of the SBOMs that dependency packages carry
 (see *Embedded SBOMs of Dependencies* below): components unify by package URL, what the build knows wins and a different
-value is reported (`SBM3027`), declared licenses come in and concluded licenses do not, build-only parts (a flasher that
+value is reported (`SBM3027`), declared licenses come in and concluded licenses do not (the exception is the root of an
+embedded SBOM of a published package, see *Licenses of Sibling Projects*), build-only parts (a flasher that
 is a build tool of the bundle) are left out and counted, and each merged component records the detector `input-sbom` and
 the file in `sbommark:sourceSbom` (the file name, the format, the file name again as the path and the identity of the
 document, without a time). An input SBOM carries no completeness statement and no supplier source onto its root. One
@@ -2378,7 +2379,9 @@ The components of the SBOM are added beneath the dependency, with their relation
 report and the notices like any other component. The rules:
 
 - **Licenses**: the declared license of a merged component is copied; its concluded license is not, because a
-  conclusion is not made for components of another document.
+  conclusion is not made for components of another document. The one exception (0.1.6) is the root of the SBOM of a
+  package that you list in `SbomMarkPublishedProjects`: it is your own release, so its own statement of its own
+  conclusion is carried (see *Licenses of Sibling Projects*).
 - **Build-only components are not merged**: only the components that the SBOM's root reaches through contains and
   runtime dependency relationships come in. Components that the SBOM marks as build or development tools (a CycloneDX
   scope `excluded`, an SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or
