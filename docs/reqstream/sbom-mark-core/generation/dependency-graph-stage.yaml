@@ -129,6 +129,35 @@ sections:
                   - ProjectLicense_FindProjectLicense_NameOrAliasIgnoringCase
                   - ProjectLicense_ResolveProject_ExpressionFileOrNothing
 
+              - id: SbomMarkCore-DependencyGraphStage-SiblingConclusion
+                title: >-
+                  The DependencyGraphStage class shall give a project reference that is published in the same release
+                  the concluded license that its own decoration states, carried from the overrides of the decorations
+                  that the caller gives for the project (the last override that names the project and sets
+                  concluded-license; an AND or any other expression as it is) with the provenance decoration and the
+                  property sbommark:concludedSource=sibling-decoration in both formats, a LicenseRef only when its text
+                  is known (the license file of the project or a component of the same decoration) and otherwise
+                  nothing, silently, and nothing for a project that declares no license or that no override names; and
+                  the conclusion of the consumer (a reviewed conclusion, then a decoration) shall replace the carried
+                  one and remove the property.
+                justification: |
+                  A sibling concludes its own license in the decoration that it already uses; without that conclusion
+                  the package that bundles or depends on it shows the sibling with no concluded license (BSI SBM7207)
+                  and needs a fragile override that is keyed on a license hash. The consumer's own statement stays the
+                  last word (decision D68, 0.1.6).
+                tests:
+                  - ProjectLicense_SiblingConcludedByOwnDecoration_AndExpression_Carried
+                  - ProjectLicense_SiblingLicenseFileRoot_ConcludedByAndExpression_Carried
+                  - ProjectLicense_SiblingLicenseFileRoot_ConcludedByOwnLicenseRef_Carried
+                  - ProjectLicense_SiblingLicenseRef_CarriedOnlyWhenItsTextIsKnown
+                  - ProjectLicense_BundledPublishedSiblingInTool_ConcludedCarried
+                  - ProjectLicense_BundledInternalProjectWithEntry_ConcludedCarried
+                  - ProjectLicense_ConsumerConclusion_WinsOverCarriedAndRemovesMarker
+                  - ProjectLicense_SiblingWithoutMatchingOverride_Unchanged
+                  - ProjectLicense_SiblingOverrides_LastMatchWinsAndNoAssertionClears
+                  - ProjectLicense_SiblingDecoration_LoadedWithItsOwnVariables_Carried
+                  - ProjectLicense_ConcludedSourceProperty_RoundTripsInBothFormats
+
               - id: SbomMarkCore-DependencyGraphStage-DecoratedBinaries
                 title: >-
                   The DependencyGraphStage class shall not report a shipped binary as unattributed (SBM3016) when a

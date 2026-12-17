@@ -354,6 +354,12 @@ dependency of the consumer's package (decision D62).
   (a build message, not a warning) gives their count; `true` evaluates every listed component, as a strict reading of
   BSI TR-03183-2 5.2.2 does. It is passed to the tool as `--conformance-include-excluded` in the pack, installer and
   packages.config calls alike.
+- `SbomMarkUpstreamConformance` (decision D69): `warn`; what the findings do that only the SBOM of a dependency package
+  causes (a component that no other detector produced): `warn` reports each failed rule once as the warning `SBM7308`,
+  which `TreatWarningsAsErrors` does not promote (it is a conformance finding), `error` as the error `SBM7309`, which
+  fails the pack, and `ignore` as one information `SBM7310`. A finding about the components of the project keeps its
+  rule code. It is passed to the tool as `--upstream-conformance` in the pack, installer and packages.config calls
+  alike.
 - `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6), or a list of files
   separated by semicolons that are applied in order, so that a shared toolchain file and a product file combine
   (decision D37). Every file is an input of the incremental build, and an invalid file, or a component id that two files
@@ -394,11 +400,16 @@ dependency of the consumer's package (decision D62).
   package id (else the project name), the project name as alias, `PackageLicenseExpression` and the full path of the
   `PackageLicenseFile` (the `None` or `Content` item with `Pack=true` that packs it, preferably at the package root,
   else a file of that name in the project folder; the first candidate is taken by batching over the items, never by
-  joining them into a list that a semicolon in a path would split). The items go to the task parameter
-  `ProjectLicenses`, and the license
-  files are inputs of the incremental build. A project that cannot be evaluated or declares no license gives no item,
-  and the SBOM then states no license for it if it is published in the same release (SBM3004). The sibling need not use
-  SbomMark.
+  joining them into a list that a semicolon in a path would split). The target also returns the decorations of the
+  project itself (decision D68, 0.1.6): the metadata `DecorationFile` and `VariableFile` (the existing files that the
+  project names in `SbomMarkDecorationFile` and `SbomMarkVariableFile`, as full paths) and `Variables` (the entries of
+  `SbomMarkDecorationVariables` and the `SbomMarkDecorationVariable` items as `name=value`), each a semicolon-separated
+  list of percent-encoded values whose percent signs are escaped once more (`[MSBuild]::Escape`), because MSBuild gives
+  item metadata to a task with the escape sequences resolved; no value is ever split inside. The items go to the task
+  parameter `ProjectLicenses`, and the license files, the decorations and the variable files (decoded again for the list
+  of inputs) are inputs of the incremental build. A project that cannot be evaluated or declares no license gives no
+  item, and the SBOM then states no license for it if it is published in the same release (SBM3004). The sibling need
+  not use SbomMark: its properties are read from its project file.
 - `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
   by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
   metadata the value), which is the form for a value that contains a semicolon.

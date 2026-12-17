@@ -37,7 +37,9 @@ namespace DemaConsulting.SbomMark.Tool.Commands;
 ///         finding and optionally writes a Markdown report. Without <c>--profile</c> and <c>--policy</c> it checks
 ///         the <c>bsi-tr-03183-2</c> profile. The component rules examine the components that ship only, and an
 ///         SBM7307 information reports the skipped ones; <c>--include-excluded</c> evaluates them as well (decision
-///         D54). The summary counts warnings and errors, not information.
+///         D54). The summary counts warnings and errors, not information; the upstream data-quality warnings (SBM7308,
+///         decision D69) are named apart and do not fail the check. <c>--upstream-conformance error</c> makes them
+///         SBM7309 errors, and <c>ignore</c> reports one SBM7310 information instead.
 ///     </para>
 ///     <para>
 ///         The exit code follows decision D18: 0 when no finding reaches the severity of <c>--fail-on</c>
@@ -64,6 +66,12 @@ internal static class CheckCommand
     private static readonly char[] ProfileSeparators = [';', ','];
 
     /// <summary>
+    ///     The code of the upstream data-quality warning, which the default upstream conformance setting does not count as
+    ///     failing (decision D69).
+    /// </summary>
+    private const string UpstreamWarningCode = "SBM7308";
+
+    /// <summary>
     ///     Runs the command.
     /// </summary>
     /// <param name="context">The context that holds the options and receives the output.</param>
@@ -85,6 +93,7 @@ internal static class CheckCommand
         var failOn = ParseFailOn(context.GetOption("--fail-on"));
         var policy = context.GetOption("--policy");
         var includeExcluded = context.HasFlag("--include-excluded");
+        var upstream = ParseUpstreamConformance(context.GetOption("--upstream-conformance"));
         var profiles = ParseProfiles(context.GetOptions("--profile"));
         if (profiles.Count == 0 && policy == null)
         {
@@ -108,6 +117,7 @@ internal static class CheckCommand
                 Profiles = profiles,
                 LicensePolicyPath = policy,
                 IncludeExcluded = includeExcluded,
+                UpstreamConformance = upstream,
             });
         }
         catch (SbomException ex)
@@ -126,13 +136,26 @@ internal static class CheckCommand
             context.WriteLine(Context.FormatDiagnostic(finding));
         }
 
+        // SBM7308 is the warning of the upstream data-quality findings, which the default upstream setting reports without
+        // failing the check (decision D69); they are counted apart
         var errors = findings.Count(f => f.Severity == SbomSeverity.Error);
-        var warnings = findings.Count(f => f.Severity == SbomSeverity.Warning);
+        var upstreamWarnings = findings.Count(f => f.Code == UpstreamWarningCode);
+        var warnings = findings.Count(f => f.Severity == SbomSeverity.Warning) - upstreamWarnings;
 
         // The summary counts warnings and errors only; an information such as SBM7307 is not a finding that fails
-        context.WriteLine(errors + warnings == 0
+        var summary = errors + warnings == 0
             ? "No findings."
-            : string.Format(CultureInfo.InvariantCulture, "{0} finding(s): {1} error(s), {2} warning(s).", errors + warnings, errors, warnings));
+            : string.Format(CultureInfo.InvariantCulture, "{0} finding(s): {1} error(s), {2} warning(s).", errors + warnings, errors, warnings);
+        if (upstreamWarnings > 0)
+        {
+            summary += string.Format(
+                CultureInfo.InvariantCulture,
+                " {0} upstream data-quality warning(s) ({1}) do not fail the check.",
+                upstreamWarnings,
+                UpstreamWarningCode);
+        }
+
+        context.WriteLine(summary);
 
         var report = context.GetOption("--report");
         if (report != null)
@@ -145,8 +168,8 @@ internal static class CheckCommand
             context.WriteLine($"Wrote {report}");
         }
 
-        // The gate: a finding at or above the severity of --fail-on fails the run
-        var failing = findings.Count(f => f.Severity >= failOn);
+        // The gate: a finding at or above the severity of --fail-on fails the run, except the upstream warnings
+        var failing = findings.Count(f => f.Severity >= failOn && f.Code != UpstreamWarningCode);
         if (failing > 0)
         {
             context.WriteError(string.Format(
@@ -264,6 +287,21 @@ internal static class CheckCommand
             null or "warning" => SbomSeverity.Warning,
             "error" => SbomSeverity.Error,
             _ => throw new ArgumentException($"--fail-on must be error or warning, not '{value}'")
+        };
+
+    /// <summary>
+    ///     Parses the value of <c>--upstream-conformance</c>, which <c>generate</c> shares.
+    /// </summary>
+    /// <param name="value">The value, or null for the default.</param>
+    /// <returns>What the findings do that only an upstream SBOM causes.</returns>
+    /// <exception cref="ArgumentException">Thrown when the value is not <c>warn</c>, <c>error</c> or <c>ignore</c>.</exception>
+    internal static SbomUpstreamConformance ParseUpstreamConformance(string? value) =>
+        value?.ToLowerInvariant() switch
+        {
+            null or "warn" => SbomUpstreamConformance.Warn,
+            "error" => SbomUpstreamConformance.Error,
+            "ignore" => SbomUpstreamConformance.Ignore,
+            _ => throw new ArgumentException($"--upstream-conformance must be warn, error or ignore, not '{value}'")
         };
 
     /// <summary>

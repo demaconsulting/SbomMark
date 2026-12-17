@@ -44,6 +44,18 @@ namespace DemaConsulting.SbomMark;
 ///         a reviewed conclusion (<see cref="SbomGenerationOptions.LicenseConclusions"/>) or a decoration states the
 ///         license. A published project with no entry has no license (NOASSERTION, and the warning SBM3004).
 ///     </para>
+///     <para>
+///         The concluded license of the project is its own conclusion, not that of the subject (decision D68, extended in
+///         0.1.6). A project concludes its own license through the decorations that it uses itself: an override of its
+///         decoration that names the project and sets <c>concluded-license</c> (the reviewed conclusions of a build,
+///         <see cref="SbomLicenseConclusion"/>, never conclude the license of the project itself, only that of its
+///         dependencies). The caller loads those decorations with the variables of the project and states them in
+///         <see cref="Decorations"/>; the generator carries the conclusion with the provenance of a decoration. A project
+///         with no declared license (no entry, or an entry that cannot be resolved) carries no conclusion. A conclusion
+///         that names a <c>LicenseRef-</c> is carried only when its text is known, from the license file of the project
+///         or from a component of the same decoration; otherwise the project stays without a conclusion, silently. The
+///         reviewed conclusions and the decorations of the subject itself replace a carried conclusion.
+///     </para>
 /// </remarks>
 /// <example>
 ///     State the licenses of two projects of the build.
@@ -86,4 +98,24 @@ public sealed class SbomProjectLicense
     ///     missing, empty or larger is the warning SBM3015 and the license of the component is NOASSERTION.
     /// </summary>
     public string? LicenseFile { get; init; }
+
+    /// <summary>
+    ///     Gets the decorations of the project itself, loaded by the caller with the variables of the project (see
+    ///     <see cref="SbomDecoration.LoadVariables(string)"/> and <see cref="SbomDecoration.Load(string, IReadOnlyDictionary{string, string}?)"/>);
+    ///     the default is none. The generator reads only the overrides that name this project and set
+    ///     <c>concluded-license</c>, and the license text of the <c>LicenseRef-</c> of the conclusion that a component
+    ///     of the same decoration supplies; nothing else of these decorations reaches the SBOM. The overrides apply in
+    ///     the order of the decorations, and the last override that matches wins, as in the SBOM of the project itself.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
+    public IReadOnlyList<SbomDecoration> Decorations
+    {
+        get => _decorations;
+        init => _decorations = SbomGenerationOptions.Snapshot(value, nameof(Decorations));
+    }
+
+    /// <summary>
+    ///     The snapshot of <see cref="Decorations"/>.
+    /// </summary>
+    private IReadOnlyList<SbomDecoration> _decorations = [];
 }

@@ -374,6 +374,47 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that generate carries the concluded license that a sibling project states in its own decoration through the
+    ///     Commands subsystem (decision D68, 0.1.6): with the decoration parts of <c>--project-license</c> the written SBOM
+    ///     concludes the sibling by its own decoration (as an AND expression), a decoration that cannot be loaded ends the
+    ///     command with the error that names the file and writes nothing, and the sibling without a decoration is
+    ///     unchanged.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Generate_ProjectLicenseDecoration_CarriesConclusionAndRejectsBrokenFile()
+    {
+        // Arrange: Fixture.Sibling declares Apache-2.0 and concludes "Apache-2.0 AND Zlib" in its own decoration
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, withSibling: true);
+        var decoration = folder.Combine("sibling-decoration.yaml");
+        File.WriteAllText(decoration, "schema: sbommark-decoration/1\noverrides:\n  - match: { name: Fixture.Sibling }\n    concluded-license: \"Apache-2.0 AND Zlib\"\n");
+        var stated = "name=Fixture.Sibling&license=Apache-2.0";
+        var missing = folder.Combine("missing.yaml");
+
+        // Act
+        var carried = InProcessTool.Run(out _, out _, fixture.GenerateArguments(folder.Combine("out"), "--project-license", stated + "&decoration=" + Uri.EscapeDataString(decoration)));
+        var plain = InProcessTool.Run(out _, out _, fixture.GenerateArguments(folder.Combine("plain"), "--project-license", stated));
+        var broken = InProcessTool.Run(out var brokenOutput, out var brokenErrors, fixture.GenerateArguments(folder.Combine("bad"), "--project-license", stated + "&decoration=" + Uri.EscapeDataString(missing)));
+
+        // Assert: the sibling's own conclusion is carried with the marker; without a decoration it is the first-party one
+        Assert.Equal(0, carried);
+        Assert.Equal(0, plain);
+        using var spdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(folder.Combine("out"), GenerationFixture.BaseName + ".spdx.json")));
+        var sibling = spdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "Fixture.Sibling");
+        Assert.Equal("Apache-2.0", sibling.GetProperty("licenseDeclared").GetString());
+        Assert.Equal("Apache-2.0 AND Zlib", sibling.GetProperty("licenseConcluded").GetString());
+        Assert.Contains("sbommark:concludedSource=sibling-decoration", sibling.GetProperty("comment").GetString(), StringComparison.Ordinal);
+        using var plainSpdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(folder.Combine("plain"), GenerationFixture.BaseName + ".spdx.json")));
+        var plainSibling = plainSpdx.RootElement.GetProperty("packages").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "Fixture.Sibling");
+        Assert.Equal("Apache-2.0", plainSibling.GetProperty("licenseConcluded").GetString());
+
+        // Assert: a decoration that cannot be loaded names the file, fails and writes nothing
+        Assert.NotEqual(0, broken);
+        Assert.Contains("missing.yaml", brokenOutput + brokenErrors, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(folder.Combine("bad")));
+    }
+
+    /// <summary>
     ///     Test that generate prints the aggregated BSI conformance findings as warnings, one line per failed rule, and
     ///     that --conformance none prints none.
     /// </summary>
@@ -605,6 +646,32 @@ public class CommandsSubsystemTests
         // Assert: the error names the command
         Assert.Equal(1, exitCode);
         Assert.Contains("Error: Unknown command 'deploy'", stderr);
+    }
+
+    /// <summary>
+    ///     Proves that the check command reports the findings that only an upstream SBOM causes by the upstream
+    ///     conformance setting (decision D69): the default prints SBM7308 warnings and passes, <c>error</c> prints SBM7309
+    ///     errors and fails, and <c>ignore</c> prints one SBM7310 information and passes.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Check_UpstreamConformance_DefaultWarnPassesErrorFails()
+    {
+        // Arrange: a document whose only gap is a component that only an upstream SBOM describes
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteWithUpstreamComponent();
+
+        // Act
+        var byDefault = CheckCommandTests.Run("check", sbom, "--profile", "ntia-2021");
+        var error = CheckCommandTests.Run("check", sbom, "--profile", "ntia-2021", "--upstream-conformance", "error");
+        var ignore = CheckCommandTests.Run("check", sbom, "--profile", "ntia-2021", "--upstream-conformance", "ignore");
+
+        // Assert
+        Assert.Equal(0, byDefault.ExitCode);
+        Assert.Contains("warning SBM7308:", byDefault.Output, StringComparison.Ordinal);
+        Assert.Equal(1, error.ExitCode);
+        Assert.Contains("error SBM7309:", error.Output, StringComparison.Ordinal);
+        Assert.Equal(0, ignore.ExitCode);
+        Assert.Contains("info SBM7310:", ignore.Output, StringComparison.Ordinal);
     }
 
     /// <summary>

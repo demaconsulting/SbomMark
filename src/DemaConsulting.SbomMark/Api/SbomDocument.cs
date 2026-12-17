@@ -450,7 +450,9 @@ public sealed class SbomDocument
     ///         are warnings; the license policy findings SBM7301 to SBM7303 have error severity but are returned, not
     ///         thrown, so test <see cref="SbomDiagnostic.Severity"/>. By default the component rules examine the
     ///         components that ship only, and one SBM7307 information reports how many components that do not ship
-    ///         were skipped (see <see cref="SbomCheckOptions.IncludeExcluded"/>). A document that passes everything
+    ///         were skipped (see <see cref="SbomCheckOptions.IncludeExcluded"/>). The findings of a component rule that
+    ///         fail only for components that an upstream SBOM describes are reported as SBM7308, SBM7309 or SBM7310 by
+    ///         <see cref="SbomCheckOptions.UpstreamConformance"/>. A document that passes everything
     ///         and has no skipped component returns an empty list. The document is not modified.
     ///     </para>
     /// </remarks>
@@ -482,7 +484,7 @@ public sealed class SbomDocument
             var policy = options.LicensePolicyPath == null ? null : LicensePolicy.Load(options.LicensePolicyPath);
 
             var findings = new List<SbomDiagnostic>();
-            findings.AddRange(RuleEngine.Evaluate(_model, profiles, int.MaxValue, options.IncludeExcluded));
+            findings.AddRange(RuleEngine.Evaluate(_model, profiles, int.MaxValue, options.IncludeExcluded, options.UpstreamConformance));
             if (policy != null)
             {
                 findings.AddRange(policy.Evaluate(_model, int.MaxValue));

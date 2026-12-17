@@ -55,7 +55,11 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
   command prints), and the flag `--conformance-include-excluded` (`SbomGenerationOptions.ConformanceIncludeExcluded`,
   decision D54: by default the conformance rules skip the components that do not ship and one SBM7307 information says
-  how many);
+  how many), and `--upstream-conformance warn|error|ignore` (default `warn`;
+  `SbomGenerationOptions.UpstreamConformance`, decision D69: the failed rules of components that only an upstream SBOM
+  describes are SBM7308 warnings, SBM7309 errors, which exit with 1, or one SBM7310 information;
+  `CheckCommand.ParseUpstreamConformance` parses the value, shared with `check`, and another value is an
+  `ArgumentException`);
 - `--decoration <file>`, `--variable-file <json>` and `--variable <name>=<value>` (all repeatable; decisions D37 and
   D43). The variables are those of the `--variable-file` files in order (`SbomDecoration.LoadVariables`, a later file
   wins), over which every `--variable` wins; each `--decoration` file is loaded with
@@ -81,10 +85,19 @@ The command is stateless: a static class with no fields. Its input is the `Conte
 - `--project-license "name=<name>[&alias=<name>]&license=<expression>"` or `"name=<name>[&alias=<name>]&file=<path>"`
   (repeatable; decision D68) becomes an entry of `SbomGenerationOptions.ProjectLicenses` (`ParseProjectLicense`), the
   license of a project of the same build that is published in the same release. Every value is percent-encoded and
-  decoded like `--conclude-license`; a part with another key than `name`, `alias`, `license` or `file`, a part without
-  `=`, an empty part or a key twice is an `ArgumentException`, and a missing key stays empty, so that the generator
-  rejects an entry without a name, or with neither or both of a license and a file, as an `ArgumentException` too
-  (nothing is written);
+  decoded like `--conclude-license`; a part with another key than `name`, `alias`, `license`, `file`, `decoration`,
+  `variable-file` or `variable`, a part without `=`, an empty part or a key twice (except the last three, which may
+  repeat) is an `ArgumentException`, and a missing key stays empty, so that the generator rejects an entry without a
+  name, or with neither or both of a license and a file, as an `ArgumentException` too (nothing is written). Since 0.1.6
+  the parts `decoration=<path>`, `variable-file=<path>` and `variable=<name>%3D<value>` give the decorations of the
+  project itself: the variables are built as those of `--decoration` are (`BuildVariables`: the variable files in order,
+  a later file wins, then the `variable=` entries, which win over every file), every `decoration=` file is loaded with
+  them and becomes an element of `SbomProjectLicense.Decorations`, and the generator carries the conclusion that they
+  state for the project. A `variable-file=` or `variable=` without a `decoration=`, or a `variable=` that is not
+  `name=value`, is an `ArgumentException`; a decoration or a variable file that cannot be loaded is the error (SBM4001
+  to SBM4010) that names the file, printed with its code, exit code 1 and nothing written (the sibling's own pack would
+  fail on the same file). The entries are parsed before the installer image is prepared, so such an error ends the
+  command before any work;
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder, or no sidecar
   files with `--embed`);
 - `--embed` and `--embed-notices` (embed the SBOMs, and the notices, into the package; `--embed-notices` needs

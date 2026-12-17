@@ -63,20 +63,66 @@ All members are thread-safe: `Lazy<T>` loads the list once, and the tables are n
 `list-version` line sets the version, and every three-field line is added to the exception table when the kind is
 `exception` and to the license table otherwise.
 
+#### Release Record
+
+- **Source**: `spdx/license-list-data`, tag `v3.29.0`.
+- **`licenseListVersion`**: `3.29.0`; **`releaseDate`**: `2026-09-16`.
+- **Entries**: 740 licenses (`licenses.json`) and 86 exceptions (`exceptions.json`), 826 identifiers.
+- **Adopted on**: 2026-12-17 (SbomMark 0.1.6); the previous snapshot was `v3.27.0` (699 licenses, 79 exceptions).
+- **Schema check**: the 826 identifiers equal the enumeration of the vendored CycloneDX `spdx.schema.json` (`$comment`
+  `v1.1-3.29.0`).
+
+The adopted release is a tagged release, not the default branch of the data repository: the default branch carries
+unreleased identifiers that the CycloneDX schema does not have yet, and accepting them would write invalid CycloneDX.
+
 #### Update Procedure
 
-The list is updated by hand when a newer SPDX License List release is adopted:
+The list is updated by hand when a newer SPDX License List release is adopted, and it must be refreshed whenever a
+valid listed identifier is rejected (SBM3048 for a reviewed conclusion, SBM4009 for a decoration license):
 
-1. Choose a release of the SPDX License List whose identifiers are all in the license enumeration of the official
-   CycloneDX `spdx.schema.json` that the schema checks apply (`build.ps1` and the vendored test schemas), so that
-   every identifier SbomMark accepts validates against the schema. Move the schema first when it lags behind.
-2. Download `json/licenses.json` and `json/exceptions.json` from the `spdx/license-list-data` repository at the tag of
-   that version.
-3. Regenerate `spdx-license-list.tsv`: keep the header comments and update the tag they name, set the `list-version`
-   line, and write one tab-separated line per entry with the kind (`license` for `licenses.json`, `exception` for
-   `exceptions.json`), the identifier (`licenseId` or `licenseExceptionId`) and the deprecated flag
-   (`isDeprecatedLicenseId`) as `true` or `false`.
-4. Update the expected version and counts of the `SpdxLicenseList` unit tests and run the tests.
+1. Choose a release tag of the SPDX License List whose identifiers equal the license enumeration of the official
+   CycloneDX `spdx.schema.json` that the schema checks apply (`test/DemaConsulting.SbomMark.Tests/Fixtures/Schemas`, see
+   the `README.md` there). Adopt only a release that the schema already has; when the schema lags behind, update the
+   vendored schema first.
+2. Download `json/licenses.json` and `json/exceptions.json` from the `spdx/license-list-data` repository at that tag.
+3. Regenerate `spdx-license-list.tsv` with the script below, which keeps the header comments (the source tag and the
+   release date are taken from the tag and the files), sets the `list-version` line from `licenseListVersion`, and
+   writes the exceptions and then the licenses in the order of the SPDX files, one tab-separated line per entry with
+   the kind, the identifier (`licenseExceptionId` or `licenseId`) and the deprecated flag (`isDeprecatedLicenseId`).
+   The file uses LF line endings and UTF-8 without a byte order mark.
+4. Update the expected version and counts in `SpdxLicenseList_Version_EmbeddedList_Reported`, the expected
+   `licenseListVersion` (major and minor part) in `SpdxWriterTests` and in the SPDX golden files under
+   `test/DemaConsulting.SbomMark.Tests/Fixtures/Golden` and `Fixtures/Reports`, and the release record above.
+5. Run the `SpdxLicenseList` tests. `SpdxLicenseList_EmbeddedList_EqualsCycloneDxSchemaEnumeration` fails when the list
+   and the vendored schema enumeration differ, so a release that is ahead of or behind the schema is not accepted.
+
+```powershell
+$tag = 'v3.29.0'
+$out = 'src/DemaConsulting.SbomMark/Model/spdx-license-list.tsv'
+$base = "https://raw.githubusercontent.com/spdx/license-list-data/$tag/json"
+$licensesText = (Invoke-WebRequest "$base/licenses.json").Content
+$exceptionsText = (Invoke-WebRequest "$base/exceptions.json").Content
+$licenses = $licensesText | ConvertFrom-Json
+$exceptions = $exceptionsText | ConvertFrom-Json
+$releaseDate = [regex]::Match($licensesText, '"releaseDate":\s*"(\d{4}-\d\d-\d\d)').Groups[1].Value
+$lines = @(
+    '# SPDX License List identifiers that SbomMark accepts in license expressions.'
+    "# Source: https://github.com/spdx/license-list-data, tag $tag, files json/licenses.json and json/exceptions.json."
+    "# Release: $tag, releaseDate $releaseDate (from the files)."
+    '# Update: download both files at a new tag and regenerate this file (see the SpdxLicenseList unit design).'
+    '# The SPDX License List is published by the SPDX project under CC-BY-3.0; only the identifiers are used here.'
+    '# Columns (tab-separated): kind (license or exception), identifier, deprecated (true or false).'
+    "list-version`t$($licenses.licenseListVersion)"
+)
+$lines += $exceptions.exceptions | ForEach-Object {
+    "exception`t$($_.licenseExceptionId)`t$("$($_.isDeprecatedLicenseId)".ToLowerInvariant())" }
+$lines += $licenses.licenses | ForEach-Object {
+    "license`t$($_.licenseId)`t$("$($_.isDeprecatedLicenseId)".ToLowerInvariant())" }
+[IO.File]::WriteAllText((Join-Path $PWD $out), ($lines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+```
+
+The script is run from the repository root, needs network access only for the download (the library and the tests never
+use the network), and reproduces the committed file byte for byte when run at the adopted tag.
 
 #### Error Handling
 

@@ -62,7 +62,9 @@ sections:
               - SbomMarkCore-SbomGenerator-Decoration
               - SbomMarkCore-SbomGenerator-Conformance
               - SbomMarkCore-SbomGenerator-ProjectLicenses
+              - SbomMarkCore-SbomGenerator-ProjectLicenseDecorations
               - SbomMarkCore-SbomGenerator-ConformanceIncludeExcluded
+              - SbomMarkCore-SbomGenerator-UpstreamConformance
               - SbomMarkCore-SbomGenerator-Detectors
             tests:
               - ApiSubsystem_Generate_FromFixtureFiles_Succeeds

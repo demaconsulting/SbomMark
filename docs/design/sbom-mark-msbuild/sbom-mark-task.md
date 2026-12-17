@@ -16,12 +16,15 @@ property, so that an empty property needs no special case:
   `ManufacturerUrl`, `SubjectKind`, `Timestamp`, `DeterministicTimestamp`, `NamespaceBase`, `RandomIdentity`,
   `IncludeBuildDependencies`, `ConcludeFromDeclared`, `Conformance`, `ConformanceIncludeExcluded` (the flag
   `--conformance-include-excluded`, written only when it is `true`, in all three calls of the targets: pack, installer
-  and packages.config; decision D54), `PublishedProjects`, `Detectors`, `EmbedNotices` and `NoticesDepth`;
+  and packages.config; decision D54), `UpstreamConformance` (`--upstream-conformance`, written when it is not empty, in
+  the same three calls; the targets default it to `warn`; decision D69), `PublishedProjects`, `Detectors`,
+  `EmbedNotices` and `NoticesDepth`;
 - the decoration settings `DecorationFile` and `VariableFile` (lists separated by semicolons of full paths),
   `DecorationVariables` and `DecorationVariableItems`, and the items `InputSboms` (the `SbomMarkInputSbom` items with
   their `Role` and `Scope` metadata) and `Conclusions` (the `SbomMarkConclude` items with their `Version`, `Declared`,
   `License` and `Reason` metadata, decisions D54 and D55) and `ProjectLicenses` (the `_SbomMarkProjectLicense` items
-  that the probe of the restore graph returns, with their `Alias`, `License` and `LicenseFile` metadata, decision D68);
+  that the probe of the restore graph returns, with their `Alias`, `License`, `LicenseFile`, `DecorationFile`,
+  `VariableFile` and `Variables` metadata, decision D68);
 - the report settings `ReportDepth`, `ReportGrouping`, `ReportDependencies`, `ReportThirdPartyOnly`,
   `ReportIncludeBuildDependencies` and `ReportPurl`;
 - the cross-check values `ExpectedName` and `ExpectedVersion`, the dead properties `DeadPackageName`,
@@ -76,7 +79,11 @@ in the pack, installer and packages.config calls alike, in the outer build of a 
 `name=<name>[&alias=<a>]&license=<l>` or `...&file=<path>` (the expression wins when both are set), every part
 percent-encoded, so that a path with `;` reaches the tool unchanged; an item with no name or with neither is left out
 (a project that declares no license gives the library nothing to state, and a published project then has NOASSERTION
-and SBM3004; decision D68). The targets pass the items in the pack call only. The
+and SBM3004; decision D68). Since 0.1.6 an item that states a license also passes the decorations of its project: the
+metadata `DecorationFile`, `VariableFile` and `Variables` are lists of values that the probe percent-encoded, separated
+by semicolons (a value never holds one), and each value is appended unchanged as a part `&decoration=`,
+`&variable-file=` or `&variable=` in that order; the variables only when there is a decoration, which is what the tool
+accepts. The targets pass the items in the pack call only. The
 `Selection` items become `# selection:` comment lines in ordinal order (PR 14d, decision D44), so that a change of what
 is described changes the file; `SubjectName` and `SubjectVersion` give the output `SidecarBaseName`, the trimmed name
 and version joined by a dot with every character that a file name cannot hold replaced by an underscore, as `generate`
@@ -118,7 +125,9 @@ becomes `error`, nothing else changes) when `TreatWarningsAsErrors` is `true` an
 `WarningsNotAsErrors` nor `NoWarn` (read in any letter case, separated by semicolons, commas or white space); a code in
 `NoWarn` stays a warning so that MSBuild turns it into a message. A conformance finding (`SBM7xxx`) is never promoted
 this way: the profile setting and `sbommark check --fail-on` gate it, and `WarningsAsErrors` still promotes a named
-code (decision D49). `SbomMarkWriteSettings` makes SBM5011 an error under the same rule, and the targets do so for the
+code (decision D49). The upstream data-quality warning SBM7308 (decision D69) is such a finding, so it stays a warning
+under `TreatWarningsAsErrors`, while the error SBM7309 that `SbomMarkUpstreamConformance=error` gives is an error line
+and fails the pack. `SbomMarkWriteSettings` makes SBM5011 an error under the same rule, and the targets do so for the
 warnings SBM5002 and SBM5012 that they log themselves. A task that logged an error fails although the tool succeeded.
 
 **SbomMarkTask failure handling** (decision D51): `Execute` runs the tool as described and, when it fails (any error,

@@ -167,6 +167,17 @@ after `--conformance`, and `false`, an empty value and null add nothing; changin
 settings file, which is the input of the incremental build. This scenario is tested by the test of the same name (a
 theory).
 
+**SbomMarkWriteSettings_BuildArguments_UpstreamConformance_EmitsOptionOnlyWhenSet**: The `UpstreamConformance` parameter
+with `warn`, `error` or `ignore` adds `--upstream-conformance` with the value right after `--conformance`, and an empty
+value and null add nothing; changing the value changes the content of the settings file (decision D69). This scenario is
+tested by the test of the same name (a theory).
+
+**SbomMarkTask_RelayToolLine_UpstreamFindings_WarningStaysAndErrorFails**: The line `warning SBM7308:` of the tool is
+logged as a warning with its code although `TreatWarningsAsErrors` is set (it is a conformance finding), and the line
+`error SBM7309:` is logged as an error, so the task fails. This scenario is tested by the test of the same name, and the
+code is also a case of the theories `SbomMarkTask_IsPromotedToError_WarningControlLists_ExemptCodes` and
+`SbomMarkTask_PromoteWarning_Line_RewritesOnlySbmWarnings`.
+
 **SbomMarkWriteSettings_BuildArguments_ConcludeItems_OneEncodedArgumentEach**: Two `SbomMarkConclude` items (one with a
 version, a compound license and a reason with `;`, `&`, `=`, `%` and a line break; one without a version) become two
 `--conclude-license` arguments whose values are percent-encoded (no blank, `;` or line break in them), whose version is
@@ -195,6 +206,13 @@ item without a name) become one `--project-license` argument each for the first 
 alias only when it is set and the expression preferred to the file; the other two are left out, no item gives no
 argument, and a changed item changes the settings content. This scenario is tested by the test of the same name
 (decision D68).
+
+**SbomMarkWriteSettings_BuildArguments_ProjectLicenseDecorations_PassedOnAsParts**: An item that states a license and
+carries the metadata `DecorationFile`, `VariableFile` and `Variables` (lists of percent-encoded values separated by
+semicolons, escaped once more as MSBuild requires) becomes one argument with the parts `decoration=`, `variable-file=`
+and `variable=` after the license, in that order, each value as it is and no semicolon in the argument; variables
+without a decoration and an item without a license give no such parts or no argument; a changed decoration changes the
+settings content. This scenario is tested by the test of the same name (decision D68, 0.1.6).
 
 **SbomMarkWriteSettings_BuildArguments_SeveralDecorationAndVariableFiles_RepeatedInOrder**: A list of two decoration
 files and a list of variable files with an empty entry become one `--decoration` and one `--variable-file` per file, in

@@ -7,7 +7,7 @@
       "Organization: Example Org",
       "Tool: CycloneDX module for .NET-6.4.0.0"
     ],
-    "licenseListVersion": "3.27"
+    "licenseListVersion": "3.29"
   },
   "name": "Example.Tool 2.1.0",
   "dataLicense": "CC0-1.0",

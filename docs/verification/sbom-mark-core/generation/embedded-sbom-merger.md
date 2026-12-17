@@ -38,6 +38,16 @@ N/A - standard test environment.
 - Supplier (decision D63): a supplier taken from the SBOM gets the source `EmbeddedSbom`, an inferred one of the SBOM
   stays inferred, an inferred supplier of the model is replaced by a stated one, and the supplier of the caller or of a
   decoration is kept.
+- Delivery (decision D69): a component that only the SBOM lists is kept with `sbommark:delivery=upstream-asserted`,
+  whatever its ecosystem, and counted; a component that the nuspec declares (in any letter case) or that the model
+  already has carries no label; a package that the nuspec lists without a compile, runtime or native asset and a
+  component with the scope `excluded` are left out as build-only, while the components that no edge reaches are counted
+  apart; for a kind of SBOM other than the one of Microsoft.Sbom.Targets an undeclared package is kept; an input SBOM is
+  not classified; the label is dropped from a component that another detector also produced.
+- Supplier from the authors (decision D69): the authors of a component without a supplier give an inferred supplier
+  (normalized like the authors of a nuspec, an email-only author ignored), a gap of the model is filled, no supplier is
+  invented, a stated supplier is never replaced by authors and an inferred one gives way to a later stated one, and an
+  input SBOM infers nothing.
 - An SBOM that lists the subject gets no edge from or to it, and nothing that only the subject reaches is merged.
 - Files are not merged, cycles end, self edges are not added, a nameless component is skipped with SBM3025, and the
   order of the SBOM does not change the result.
@@ -53,6 +63,20 @@ is tested by the test of the same name.
 **EmbeddedSbomMerger_Merge_LicenseRef_TextCopiedOrRefusedWhenDifferent**: Rule a. These scenarios are tested by the
 tests of the same names.
 
+**EmbeddedSbomMerger_Merge_PublishedSettings_RootConclusionCarried**: With the settings of a package that the same
+release publishes, the dependency takes the concluded license (`MIT AND LicenseRef-Terms`) and the provenance of the
+root of the SBOM, the text of the reference and the property `sbommark:concludedSource=embedded-sbom`, while a child of
+the SBOM is never concluded; the standard settings copy nothing, a reference without a text carries nothing and reports
+nothing, and a conclusion that the model already has is kept. This scenario is tested by the test of the same name
+(decision D68, 0.1.6).
+
+**ProjectLicense_SamePackageSibling_ListedInPublishedProjects_EmbeddedRootConclusionCarried** and
+**ProjectLicense_SamePackageSibling_RootConclusionWithoutTextOrAlreadyConcluded_NotCarried**: A package restored from a
+feed whose embedded SBOM concludes `MIT AND Apache-2.0` for its root carries it when the caller lists the package in
+the published projects, never when it is not listed (decision D23), a decoration of the consumer replaces it and removes
+the property, a reference without a text is not carried, and a conclusion copied from the declared license is kept.
+These scenarios are tested by the tests of the same names.
+
 **EmbeddedSbomMerger_Merge_BuildAndDevelopmentEdges_LeaveComponentsOutAndCountThem**,
 **EmbeddedSbomMerger_Merge_MicrosoftKind_UndeclaredNuGetPackagesAreBuildOnly** and
 **EmbeddedSbomMerger_Merge_MicrosoftKind_WithoutNuspec_KeepsEverythingRuntime**: Rule b for the marks of the formats and
@@ -61,6 +85,34 @@ for the document of Microsoft.Sbom.Targets. These scenarios are tested by the te
 **EmbeddedSbomMerger_Merge_KnownComponent_KeepsDataFillsGapsAndRecordsConflicts** and
 **EmbeddedSbomMerger_Merge_SecondSbom_DoesNotOverrideTheFirst**: Rule c, for the restore graph and for two SBOMs. These
 scenarios are tested by the tests of the same names.
+
+**EmbeddedSbomMerger_Merge_ExcludedScopeComponent_LeftOutAsBuildOnly**,
+**EmbeddedSbomMerger_Merge_NuspecDependencyWithoutRuntimeAssets_LeftOutAsBuildOnly**,
+**EmbeddedSbomMerger_Merge_NonMicrosoftKindUndeclaredPackage_KeptNotDropped** and
+**EmbeddedSbomMerger_Merge_ComponentsNoEdgeReaches_CountedAsUnreachedNotBuildOnly**: Rule b of decision D69: a component
+with a build scope is left out and counted as build-only; a nuspec dependency with no run-time asset (and what only it
+reaches) is left out for a CycloneDX SBOM; an undeclared package of a kind other than Microsoft's is kept; entries that
+no edge reaches are counted as unreached, not as build-only. These scenarios are tested by the tests of the same names.
+
+**EmbeddedSbomMerger_Merge_ComponentOnlyTheSbomLists_KeptAndLabeledUpstreamAsserted**,
+**EmbeddedSbomMerger_Merge_ComponentTheNuspecDeclares_KeptWithoutLabel**,
+**EmbeddedSbomMerger_Merge_ComponentTheRestoreGraphKnows_KeptWithoutLabel**,
+**EmbeddedSbomMerger_Merge_InputSbom_NoClassificationAndNoInference** and
+**EmbeddedSbomMerger_ApplyCarried_LabeledComponentAlsoFromAnotherDetector_LabelDropped**: The delivery classification. A
+NuGet package, an npm package and a component without a package URL that only the SBOM lists are kept with the label
+and counted; a declared component, and one that the model knows (whose earlier label is removed when the nuspec declares
+it), carries none; an input SBOM gets no label and no supplier; the final graph drops the label from a component that
+another detector also produced. These scenarios are tested by the tests of the same names.
+
+**EmbeddedSbomMerger_Merge_AuthorsWithoutSupplier_SupplierInferredAndTagged**,
+**EmbeddedSbomMerger_Merge_CommaListOfAuthors_NormalizedLikeTheNuspec**,
+**EmbeddedSbomMerger_Merge_NoAuthors_NoSupplierInvented**,
+**EmbeddedSbomMerger_Merge_StatedSupplier_NotReplacedByAuthorsAndInferredOneReplacedByLaterStatedOne** and
+**EmbeddedSbomMerger_Merge_ExistingComponentWithoutSupplier_GapFilledFromAuthors**: The supplier from the authors: one
+author, two authors, a comma list with an empty name, an author that is only an email address, and the old author text;
+no author gives no supplier; a stated supplier wins and an inferred one gives way to a later stated one; a component of
+the model without a supplier gets one while a supplier of the model is kept. These scenarios are tested by the tests of
+the same names.
 
 **EmbeddedSbomMerger_Merge_DifferentSupplier_IsNoConflictAndGapIsFilled**: A supplier that differs from the one of the
 model is neither reported nor recorded (decision D40), and a missing supplier is filled. This scenario is tested by the

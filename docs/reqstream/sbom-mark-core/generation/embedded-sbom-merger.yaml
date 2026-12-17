@@ -25,23 +25,76 @@ sections:
                   - EmbeddedSbomMerger_Merge_LicenseRef_TextCopiedOrRefusedWhenDifferent
                   - EmbeddedSbomMerger_Merge_RuntimeComponent_AddedBeneathDependencyWithTheDataOfTheSbom
 
+              - id: SbomMarkCore-EmbeddedSbomMerger-PublishedConclusion
+                title: >-
+                  The EmbeddedSbomMerger class shall, for a package that the same release publishes (the settings that
+                  the embedded-sbom detector chooses for an id of the published projects), carry the concluded license
+                  and the provenance of the root of the referenced SBOM onto the dependency when the dependency has no
+                  concluded license, with the text of every LicenseRef and the property
+                  sbommark:concludedSource=embedded-sbom, and nothing (silently) when a text is missing or differs; the
+                  standard settings, an input SBOM, a component that is not the root and a package that is not listed
+                  shall keep the rule that a concluded license is never copied, and a conclusion of the consumer shall
+                  replace the carried one.
+                justification: |
+                  The SBOM of a package that the same release publishes was written by the party that builds the
+                  subject, which the rule against copying a conclusion protects against for other parties, and a
+                  consumer that
+                  restores such a package from a feed of the same run would otherwise show it with no concluded license
+                  (decision D68, 0.1.6).
+                tests:
+                  - EmbeddedSbomMerger_Merge_PublishedSettings_RootConclusionCarried
+                  - ProjectLicense_SamePackageSibling_ListedInPublishedProjects_EmbeddedRootConclusionCarried
+                  - ProjectLicense_SamePackageSibling_RootConclusionWithoutTextOrAlreadyConcluded_NotCarried
+
               - id: SbomMarkCore-EmbeddedSbomMerger-BuildOnly
                 title: >-
                   The EmbeddedSbomMerger class shall merge only the components that the root of the referenced SBOM
-                  reaches through contains edges and runtime depends-on edges, leave out and count the components that
-                  only build or development edges reach (a CycloneDX scope excluded, the SPDX types BUILD_TOOL_OF,
-                  DEV_TOOL_OF, DEV_DEPENDENCY_OF, TEST_DEPENDENCY_OF and TEST_TOOL_OF), and, for the SPDX 2.2 of
-                  Microsoft.Sbom.Targets, which marks nothing, also leave out the NuGet packages that the root depends
-                  on and the nuspec of the dependency does not declare.
+                  reaches through contains edges and runtime depends-on edges, leave out the components that only build
+                  or development edges reach (a CycloneDX scope excluded, the SPDX types BUILD_TOOL_OF, DEV_TOOL_OF,
+                  DEV_DEPENDENCY_OF, TEST_DEPENDENCY_OF and TEST_TOOL_OF) and the packages that the root depends on
+                  directly and whose nuspec dependency leaves no compile, runtime or native asset (the include and
+                  exclude of the dependency, whatever the kind of SBOM, while the NuGet default exclude of Build and
+                  Analyzers alone is no evidence), and, for the SPDX 2.2 of Microsoft.Sbom.Targets, which marks nothing,
+                  also leave out the NuGet packages that the root depends on and the nuspec of the dependency does not
+                  declare, count the components that were left out as build-only apart from the components that no edge
+                  of the SBOM reaches at all, and keep a package that no evidence proves build-only in every other kind
+                  of SBOM.
                 justification: |
-                  Build-only and development-only components do not flow to a consumer of the dependency (decisions D6
-                  and D32, owner rule b). The formats mark them with scopes and relationship types; Microsoft's tool
-                  lists build tools such as Microsoft.Sbom.Targets as plain dependencies, so the nuspec, which says what
-                  flows to a consumer, decides there.
+                  Build-only and development-only components do not flow to a consumer of the dependency (decisions D6,
+                  D32 and D69, owner rule b). The formats mark them with scopes and relationship types, and the nuspec
+                  says what flows to a consumer; Microsoft's tool lists build tools such as Microsoft.Sbom.Targets as
+                  plain dependencies, so the nuspec decides there. A closure of another kind holds transitive packages
+                  that a nuspec never lists, so what the nuspec leaves out is not evidence there.
                 tests:
                   - EmbeddedSbomMerger_Merge_BuildAndDevelopmentEdges_LeaveComponentsOutAndCountThem
                   - EmbeddedSbomMerger_Merge_MicrosoftKind_UndeclaredNuGetPackagesAreBuildOnly
                   - EmbeddedSbomMerger_Merge_MicrosoftKind_WithoutNuspec_KeepsEverythingRuntime
+                  - EmbeddedSbomMerger_Merge_ExcludedScopeComponent_LeftOutAsBuildOnly
+                  - EmbeddedSbomMerger_Merge_NuspecDependencyWithoutRuntimeAssets_LeftOutAsBuildOnly
+                  - EmbeddedSbomMerger_Merge_NonMicrosoftKindUndeclaredPackage_KeptNotDropped
+                  - EmbeddedSbomMerger_Merge_ComponentsNoEdgeReaches_CountedAsUnreachedNotBuildOnly
+                  - NuspecInfo_Parse_IncludeAndExclude_FlowsToConsumerFollowsTheAssetTypes
+                  - NuspecInfo_Parse_PackageInTwoGroups_FlowsWhenAnyGroupSaysSo
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-DeliveryClass
+                title: >-
+                  The EmbeddedSbomMerger class shall classify each component that an embedded SBOM brings by delivery
+                  evidence: a component that the nuspec of the dependency lists or that the model already has is
+                  declared and carries no label, a component that only the SBOM lists is kept, whatever its ecosystem,
+                  and labeled sbommark:delivery=upstream-asserted, and the label is removed from a component that
+                  another detector also produced, whichever detector ran first; an input SBOM is not classified.
+                justification: |
+                  Nothing proves that a component that only the upstream SBOM lists is not delivered, so it is kept, and
+                  the label says that the upstream SBOM alone asserts it (decision D69, owner rule: no special case of
+                  any upstream and no dropping on a guess).
+                tests:
+                  - EmbeddedSbomMerger_Merge_ComponentOnlyTheSbomLists_KeptAndLabeledUpstreamAsserted
+                  - EmbeddedSbomMerger_Merge_ComponentTheNuspecDeclares_KeptWithoutLabel
+                  - EmbeddedSbomMerger_Merge_ComponentTheRestoreGraphKnows_KeptWithoutLabel
+                  - EmbeddedSbomMerger_Merge_InputSbom_NoClassificationAndNoInference
+                  - EmbeddedSbomMerger_ApplyCarried_LabeledComponentAlsoFromAnotherDetector_LabelDropped
+                  - SbomGenerator_Generate_FlatUpstreamSbom_ClassifiesLabelsAndInfersSuppliers
+                  - SbomGenerator_Generate_FlatUpstreamSbom_Sbm3031AndSbm3050CountsMatch
 
               - id: SbomMarkCore-EmbeddedSbomMerger-Precedence
                 title: >-
@@ -148,6 +201,29 @@ sections:
                 tests:
                   - EmbeddedSbomMerger_Merge_StatedSupplier_ReplacesInferredAndIsAttributedToTheSbom
                   - EmbeddedSbomMerger_Merge_RuntimeComponent_AddedBeneathDependencyWithTheDataOfTheSbom
+                  - EmbeddedSbomMerger_Merge_StatedSupplier_NotReplacedByAuthorsAndInferredOneReplacedByLaterStatedOne
+
+              - id: SbomMarkCore-EmbeddedSbomMerger-SupplierFromAuthors
+                title: >-
+                  The EmbeddedSbomMerger class shall give a component of an embedded SBOM that states no supplier a
+                  supplier from its authors (the CycloneDX 1.6 and 1.7 author objects and the author text), normalized
+                  as a comma-and-space list, marked inferred and written as sbommark:supplierSource=inferred, ignore an
+                  author that is only an email address, fill the gap of a component that the model has without a
+                  supplier, never invent a supplier for a component without authors, never replace a supplier that the
+                  SBOM or the model states, and infer nothing for an input SBOM.
+                justification: |
+                  The authors of a package are what its supplier is inferred from for a nuspec (decisions D11 and D66),
+                  and the same inference for a component of an embedded SBOM fills a gap that the consumer cannot fill,
+                  while the source inferred says that it is a guess; a component without authors has nothing to infer
+                  (decision D69).
+                tests:
+                  - EmbeddedSbomMerger_Merge_AuthorsWithoutSupplier_SupplierInferredAndTagged
+                  - EmbeddedSbomMerger_Merge_CommaListOfAuthors_NormalizedLikeTheNuspec
+                  - EmbeddedSbomMerger_Merge_NoAuthors_NoSupplierInvented
+                  - EmbeddedSbomMerger_Merge_StatedSupplier_NotReplacedByAuthorsAndInferredOneReplacedByLaterStatedOne
+                  - EmbeddedSbomMerger_Merge_ExistingComponentWithoutSupplier_GapFilledFromAuthors
+                  - EmbeddedSbomMerger_Merge_InputSbom_NoClassificationAndNoInference
+                  - SbomGenerator_Generate_FlatUpstreamSbom_ClassifiesLabelsAndInfersSuppliers
 
               - id: SbomMarkCore-EmbeddedSbomMerger-Edges
                 title: >-

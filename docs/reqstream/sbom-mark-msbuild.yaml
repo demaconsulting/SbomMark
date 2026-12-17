@@ -426,6 +426,29 @@ sections:
           - SbomMarkMsbuild_Pack_LicenseFilePathWithSemicolon_SiblingCarriesItsLicense
           - SbomMarkMsbuild_Pack_ToolShaped_BundledPublishedSiblingCarriesItsOwnLicense
 
+      - id: SbomMarkMsbuild-System-SiblingConclusion
+        title: >-
+          SbomMarkMsbuild shall carry the concluded license that a project of the same build states in its own
+          decoration into the SBOM of the package that references it, by returning the decoration files, the variable
+          files and the variables of each project of the restore graph from the probe (the project need not use
+          SbomMark), so that a sibling with a license file or an expression is concluded as its own SBOM concludes it
+          (an AND expression as it is), no per-sibling override is needed, a changed decoration or variable regenerates
+          the SBOMs, the conclusion of the consumer wins, and a package of the same release that is restored from a feed
+          of the same run and listed in SbomMarkPublishedProjects carries the concluded license of its own embedded SBOM
+          while a package that is not listed does not (decision D68, 0.1.6).
+        tags: [system]
+        justification: |
+          The conclusion of a sibling is part of its own SBOM; without it the package that bundles or depends on the
+          sibling shows no concluded license for it and the BSI profile reports it (SBM7207), and the work-around is a
+          per-sibling override that is keyed on a license hash (decision D68, 0.1.6).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-ProjectLicenseDecorations
+        tests:
+          - SbomMarkMsbuild_Pack_SiblingConcludedByOwnDecoration_ProjectReference_CarriesAndExpression
+          - SbomMarkMsbuild_Pack_SiblingDecorationChanged_SbomRegenerated
+          - SbomMarkMsbuild_Pack_SiblingConcludedByOwnDecoration_ConsumerOverrideWins
+          - SbomMarkMsbuild_Pack_SamePackageSibling_ListedAsPublished_CarriesConcludedLicenseOfItsSbom
+
       - id: SbomMarkMsbuild-System-BundledToolAttribution
         title: >-
           SbomMarkMsbuild shall, for a package that bundles a tool without a reference to its assembly, take the
@@ -589,6 +612,20 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_BuildOnlyPackage_ConformanceSkipsItByDefault
           - SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage
+
+      - id: SbomMarkMsbuild-System-UpstreamConformance
+        title: >-
+          SbomMarkMsbuild shall let the SbomMarkUpstreamConformance property (default warn) choose what the findings
+          do that only the SBOM of a dependency package causes: warnings that do not fail the pack, errors that do, or
+          one information, and shall pass the value to the tool.
+        tags: [system]
+        justification: |
+          A project cannot change the data of an upstream SBOM, so the gate for it is a setting of its own, while the
+          gaps in its own components keep the strict gate (decision D69, see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-UpstreamConformance
+        tests:
+          - SbomMarkMsbuild_Pack_UpstreamConformanceProperty_DefaultWarnAndReachesTheTool
 
       - id: SbomMarkMsbuild-System-ConcludeItems
         title: >-

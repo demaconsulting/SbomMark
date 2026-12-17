@@ -199,6 +199,14 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? ConformanceIncludeExcluded { get; set; }
 
     /// <summary>
+    ///     Gets or sets what the conformance findings do that only the SBOM of a dependency package causes
+    ///     (<c>SbomMarkUpstreamConformance</c>): <c>warn</c> (SBM7308 warnings, the default), <c>error</c> (SBM7309
+    ///     errors, which fail the pack) or <c>ignore</c> (one SBM7310 information); decision D69. Empty leaves the
+    ///     default to the tool.
+    /// </summary>
+    public string? UpstreamConformance { get; set; }
+
+    /// <summary>
     ///     Gets or sets the paths of the decoration files, separated by semicolons; they are applied in this order.
     /// </summary>
     public string? DecorationFile { get; set; }
@@ -230,7 +238,10 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     ///     Gets or sets the <c>_SbomMarkProjectLicense</c> items (decision D68): the licenses of the projects of the
     ///     restore graph, which the build probed. The item is the project name (its package id, or its project name when
     ///     it has none); the <c>Alias</c> metadata (optional) is another name of the project, the <c>License</c> metadata
-    ///     its SPDX license expression and the <c>LicenseFile</c> metadata the full path of its license file. Each item
+    ///     its SPDX license expression and the <c>LicenseFile</c> metadata the full path of its license file. The
+    ///     <c>DecorationFile</c>, <c>VariableFile</c> and <c>Variables</c> metadata (optional) are the decorations of the
+    ///     project itself as lists of percent-encoded values separated by semicolons: the full paths of its decoration
+    ///     files and variable files, and its <c>name=value</c> variables. Each item
     ///     that states a license or a license file becomes one <c>--project-license</c> argument with percent-encoded
     ///     values; an item that states neither is skipped (the project declares no license, which the library reports for
     ///     a published project).
@@ -472,6 +483,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         Add(arguments, "--namespace-base", NamespaceBase);
         Add(arguments, "--conformance", Conformance);
         AddFlag(arguments, "--conformance-include-excluded", IsTrue(ConformanceIncludeExcluded));
+        Add(arguments, "--upstream-conformance", UpstreamConformance);
         foreach (var file in Split(DecorationFile))
         {
             Add(arguments, "--decoration", file);
@@ -582,10 +594,17 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
 
     /// <summary>
     ///     Builds the value of <c>--project-license</c> for an item:
-    ///     <c>name=&lt;name&gt;[&amp;alias=&lt;alias&gt;]&amp;license=&lt;l&gt;</c> or <c>...&amp;file=&lt;path&gt;</c> with every
+    ///     <c>name=&lt;name&gt;[&amp;alias=&lt;alias&gt;]&amp;license=&lt;l&gt;</c> or <c>...&amp;file=&lt;path&gt;</c>, followed by the
+    ///     decorations of the project (<c>&amp;decoration=</c>, <c>&amp;variable-file=</c>, <c>&amp;variable=</c>) with every
     ///     value percent-encoded (decision D68). A project that declares an expression uses it; the license file is
     ///     used only when it declares none, as NuGet itself does not accept both.
     /// </summary>
+    /// <remarks>
+    ///     The <c>DecorationFile</c>, <c>VariableFile</c> and <c>Variables</c> metadata are lists of values that the probe
+    ///     percent-encoded, separated by semicolons (a value never holds a semicolon itself), so each is passed on as it
+    ///     is. The decorations are written only for a project that states a license: one that states none carries no
+    ///     conclusion, and the variables only with a decoration, which is what the tool accepts.
+    /// </remarks>
     /// <param name="item">The project license item.</param>
     /// <returns>The option value, or null when the item states neither a license nor a license file.</returns>
     private static string? ProjectLicenseArgument(ITaskItem item)
@@ -605,10 +624,46 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
             builder.Append("&alias=").Append(Uri.EscapeDataString(alias));
         }
 
-        return string.IsNullOrEmpty(license)
-            ? builder.Append("&file=").Append(Uri.EscapeDataString(file!)).ToString()
-            : builder.Append("&license=").Append(Uri.EscapeDataString(license)).ToString();
+        if (string.IsNullOrEmpty(license))
+        {
+            builder.Append("&file=").Append(Uri.EscapeDataString(file!));
+        }
+        else
+        {
+            builder.Append("&license=").Append(Uri.EscapeDataString(license));
+        }
+
+        // The decorations of the project itself, with its variables (they have no use without a decoration)
+        var decorations = EncodedList(item, "DecorationFile");
+        if (decorations.Count > 0)
+        {
+            foreach (var (key, values) in new[]
+                     {
+                         ("decoration", decorations),
+                         ("variable-file", EncodedList(item, "VariableFile")),
+                         ("variable", EncodedList(item, "Variables")),
+                     })
+            {
+                foreach (var value in values)
+                {
+                    builder.Append('&').Append(key).Append('=').Append(value);
+                }
+            }
+        }
+
+        return builder.ToString();
     }
+
+    /// <summary>
+    ///     Reads a metadata value that holds percent-encoded values separated by semicolons.
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <param name="name">The metadata name.</param>
+    /// <returns>The values as they are (still encoded), without the empty ones.</returns>
+    private static List<string> EncodedList(ITaskItem item, string name) =>
+        [.. (item.GetMetadata(name) ?? string.Empty).Split([';'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(v => v.Trim())
+            .Where(v => v.Length > 0)];
 
     /// <summary>
     ///     Builds the value of <c>--input-sbom</c> for an item: the full path, then the <c>Role</c> and <c>Scope</c>

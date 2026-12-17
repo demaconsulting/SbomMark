@@ -46,7 +46,8 @@ SbomMark provides:
 - 📁 **Folders and Installers**: Describes publish folders and Windows Installer (MSI) packages
 - ✍️ **Decoration**: Adds suppliers, licenses and bundled binaries from a YAML file
 - 📋 **Conformance and Reviewed Licenses**: Checks shipped components against NTIA, CISA and BSI; records reviewed
-  licenses
+  licenses; reports the gaps that only the SBOM of a dependency package causes as their own warnings
+  (`SbomMarkUpstreamConformance`) and labels the components that only that SBOM lists
 - 📊 **Report and Notices**: Writes the dependency report and third-party notices
 - 💡 **Built-in Help**: Help cards with examples, search and JSON output for AI agents
 - 📖 **API Reference Included**: The core library package ships a Markdown API reference

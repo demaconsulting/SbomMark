@@ -135,6 +135,12 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
             throw new InvalidOperationException("The detector runs after the classification, with the model of the run.");
         }
 
+        // The packages that the same release publishes: the concluded license of the root of their SBOM is carried
+        // (decision D68); the setting that names them is the one for the projects that the release publishes. A
+        // malformed entry is reported once by the graph stage, so the diagnostics of this parse are dropped.
+        var published = DependencyGraphStage.ParsePublishedProjects(state.Options.PublishedProjects, new DiagnosticList()).Keys
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         // The packages in node order, so that the result does not depend on the order of the assets file; a package
         // that no consumer receives, or that this build compiled, is not read, and neither is a development dependency
         // (a tool of the build: its parts never flow to a consumer, whatever its files resemble; decision D48)
@@ -154,13 +160,19 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
 
             // The package URL without the qualifiers: the feed of the restore (a local path, for example) is not part of it
             var sourcePurl = "pkg:nuget/" + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
-            var excluded = EmbeddedSbomMerger.Merge(
+            var outcome = EmbeddedSbomMerger.Merge(
                 target,
                 dependency,
                 sbom,
-                node.Metadata!.Nuspec?.Dependencies.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase),
-                sourcePurl);
-            state.Diagnostics.Add("SBM3031", null, excluded, node.Id);
+                DependencyEvidence.From(node.Metadata!.Nuspec),
+                sourcePurl,
+                published.Contains(node.Id) ? MergeSettings.EmbeddedPublished : MergeSettings.Embedded);
+
+            // The left-out components, the build-only ones apart from the ones that no edge of the SBOM reaches (decision
+            // D69). What was kept and labeled is not counted here: SBM3050 is reported from the final model, because a
+            // later detector can produce the same component, which then is no longer asserted by the SBOM alone
+            state.Diagnostics.Add("SBM3031", "build-only", outcome.BuildOnly, node.Id);
+            state.Diagnostics.Add("SBM3031", "not reached from the root of the SBOM", outcome.Unreached, node.Id);
         }
     }
 

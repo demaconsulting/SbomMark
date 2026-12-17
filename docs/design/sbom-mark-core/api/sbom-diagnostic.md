@@ -124,7 +124,8 @@ create them):
   ignored.
 - **SBM3029** (warning): An SBOM that a dependency package carries is not valid or too large and was not merged.
 - **SBM3030** (warning): An SBOM that a dependency package carries does not describe that package and was not merged.
-- **SBM3031** (info): Build-only components of the SBOMs that dependency packages carry were left out.
+- **SBM3031** (info): Components of the SBOMs that dependency packages carry were left out: build-only ones, and ones
+  that the root of the SBOM does not reach.
 - **SBM3032** (warning): Reading an SBOM that a dependency package carries, or an input SBOM, reported a problem with
   its data.
 - **SBM3033** (info): Reading an SBOM that a dependency package carries, or an input SBOM, reported information, or
@@ -148,6 +149,8 @@ create them):
 - **SBM3047** (warning): A reviewed license conclusion names a package that is not in the dependency graph.
 - **SBM3048** (error): A reviewed license conclusion is not valid.
 - **SBM3049** (warning): A reviewed license conclusion was not applied (its declared license changed).
+- **SBM3050** (info): Components that only the SBOM of a dependency package lists were kept and labeled
+  upstream-asserted.
 - **SBM4001** (error): The decoration file was not found or is not valid YAML.
 - **SBM4002** (error): The decoration schema version is not supported.
 - **SBM4003** (error): The decoration file has an unknown key or a forbidden YAML construct.
@@ -198,12 +201,17 @@ create them):
 - **SBM7305** (error): The license policy file is missing or invalid.
 - **SBM7306** (error): The conformance profile is not known.
 - **SBM7307** (info): Conformance rules did not evaluate components that do not ship.
+- **SBM7308** (warning): Components that only the SBOM of a dependency package describes fail a conformance rule
+  (upstream data-quality finding).
+- **SBM7309** (error): The same finding, which the upstream conformance setting makes an error.
+- **SBM7310** (info): Upstream data-quality findings were not reported because the upstream conformance setting is
+  ignore.
 - **SBM9001** (error): An internal error occurred.
 
 The codes are in ordinal order and have no gaps except SBM5008, which was never assigned. SBM2002 is reserved. The
 catalog is the single source: when a PR adds, changes or retires a code, it updates this list and the *Diagnostics
 Reference* chapter of the user guide, which gives every code its meaning, severity and remedy. The generation codes
-(SBM3001 to SBM3049) are raised by the Generation subsystem, each with a detail that names what was affected (a path, a
+(SBM3001 to SBM3050) are raised by the Generation subsystem, each with a detail that names what was affected (a path, a
 package id, a binary or a value); the SBM5xxx codes come from the MSBuild extension and the tool, except SBM5003,
 SBM5006, SBM5007, SBM5009 and SBM5010, which the library raises.
 

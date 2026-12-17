@@ -118,6 +118,43 @@ internal static class RuleText
         party != null && (!IsBlank(party.Email) || !IsBlank(party.Url));
 
     /// <summary>
+    ///     Gets the keys of the components that only the SBOM of a dependency package describes (decision D69): the
+    ///     detector <c>embedded-sbom</c> is the only detector that produced them, and they name their source SBOM. A
+    ///     component that another detector also produced (the restore graph, a nuspec, an input SBOM), or that has no
+    ///     detector (a decoration, a loaded document that does not record one), has evidence of its own.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The keys; empty when no component is described by an upstream SBOM alone.</returns>
+    public static IReadOnlySet<string> UpstreamOnly(SbomModel model) =>
+        model.Components.Values
+            .Where(component =>
+                component.Properties.TryGetValue(Generation.GenerationProperties.Detector, out var detectors) &&
+                detectors.Split(',').All(d => d == Generation.GenerationProperties.EmbeddedSbomDetector) &&
+                component.Properties.ContainsKey(Generation.GenerationProperties.SourceSbom))
+            .Select(component => component.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Gets the attribution of a component to its source SBOMs: the package URL of the dependency and the path of the
+    ///     document, one entry for each source (<c>sbommark:sourceSbom</c>).
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <returns>The entries, <c>purl path</c>, in order of the property.</returns>
+    public static IEnumerable<string> UpstreamSources(Component component)
+    {
+        if (!component.Properties.TryGetValue(Generation.GenerationProperties.SourceSbom, out var entries))
+        {
+            yield break;
+        }
+
+        foreach (var fields in entries.Split(["; "], StringSplitOptions.RemoveEmptyEntries)
+                     .Select(Generation.EmbeddedSbomMerger.ParseSourceEntry))
+        {
+            yield return fields.Length >= 3 ? fields[0] + " " + fields[2] : fields[0];
+        }
+    }
+
+    /// <summary>
     ///     Gets the keys of the components that do not ship (decisions D48 and D54), computed in one pass. Skipping
     ///     requires positive evidence: a component does not ship when the delivered roots reach it through some
     ///     path, but through no runtime path. The roots are the described components (the subject first) and every

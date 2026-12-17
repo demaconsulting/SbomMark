@@ -219,6 +219,68 @@ internal sealed class CheckFixtures : IDisposable
             """);
 
     /// <summary>
+    ///     Writes the CycloneDX sample with components that only an upstream SBOM describes (decision D69): the subject
+    ///     and a dependency that conform to NTIA, <c>Upstream.Js</c> that has no supplier and records the detector
+    ///     <c>embedded-sbom</c> and its source SBOM, and optionally <c>First.Gap</c> that has no supplier and no detector.
+    /// </summary>
+    /// <param name="firstPartyGap">Whether to add the component without a supplier that no upstream SBOM describes.</param>
+    /// <param name="name">The file name.</param>
+    /// <returns>The full path.</returns>
+    public string WriteWithUpstreamComponent(bool firstPartyGap = false, string name = "upstream.cdx.json")
+    {
+        const string source = "pkg:nuget/Dep.One@2.0.0 cyclonedx-1.7 _manifest/cyclonedx/bom.cdx.json urn:uuid:3f1c2d4e-5a6b-47c8-9d0e-1f2a3b4c5d6e";
+        var gap = firstPartyGap
+            ? """
+              ,
+                {
+                  "type": "library", "bom-ref": "pkg:nuget/First.Gap@1.0.0", "name": "First.Gap", "version": "1.0.0",
+                  "purl": "pkg:nuget/First.Gap@1.0.0"
+                }
+              """
+            : string.Empty;
+        var gapRef = firstPartyGap ? ", \"pkg:nuget/First.Gap@1.0.0\"" : string.Empty;
+        var gapDependency = firstPartyGap ? ",\n    { \"ref\": \"pkg:nuget/First.Gap@1.0.0\" }" : string.Empty;
+        return Write(name, $$"""
+            {
+              "bomFormat": "CycloneDX",
+              "specVersion": "1.6",
+              "serialNumber": "urn:uuid:6e671687-395b-41f5-a30f-a58921a69b79",
+              "version": 1,
+              "metadata": {
+                "timestamp": "2026-12-01T12:00:00Z",
+                "manufacturer": { "name": "Contoso" },
+                "component": {
+                  "type": "library", "bom-ref": "pkg:nuget/Demo.Good@1.0.0", "name": "Demo.Good", "version": "1.0.0",
+                  "purl": "pkg:nuget/Demo.Good@1.0.0", "supplier": { "name": "Contoso" }
+                }
+              },
+              "components": [
+                {
+                  "type": "library", "bom-ref": "pkg:nuget/Dep.One@2.0.0", "name": "Dep.One", "version": "2.0.0",
+                  "purl": "pkg:nuget/Dep.One@2.0.0", "supplier": { "name": "Example Supplier" }
+                },
+                {
+                  "type": "library", "bom-ref": "pkg:npm/upstream-js@1.0.0", "name": "Upstream.Js", "version": "1.0.0",
+                  "purl": "pkg:npm/upstream-js@1.0.0",
+                  "properties": [
+                    { "name": "sbommark:detector", "value": "embedded-sbom" },
+                    { "name": "sbommark:sourceSbom", "value": "{{source}}" }
+                  ]
+                }{{gap}}
+              ],
+              "dependencies": [
+                { "ref": "pkg:nuget/Demo.Good@1.0.0", "dependsOn": [ "pkg:nuget/Dep.One@2.0.0", "pkg:npm/upstream-js@1.0.0"{{gapRef}} ] },
+                { "ref": "pkg:nuget/Dep.One@2.0.0" },
+                { "ref": "pkg:npm/upstream-js@1.0.0" }{{gapDependency}}
+              ],
+              "compositions": [
+                { "aggregate": "complete", "dependencies": [ "pkg:nuget/Demo.Good@1.0.0", "pkg:nuget/Dep.One@2.0.0", "pkg:npm/upstream-js@1.0.0"{{gapRef}} ] }
+              ]
+            }
+            """);
+    }
+
+    /// <summary>
     ///     Writes the SPDX 2.3 sample with a build-only analyzer: the analyzer is a <c>BUILD_TOOL_OF</c> the subject, has
     ///     no supplier and no license.
     /// </summary>

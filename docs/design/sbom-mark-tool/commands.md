@@ -51,7 +51,9 @@ holds only the Markdown. A command prints no banner.
   of `report`below also apply, as`--report-*`options) and`--msbuild-diagnostics`.
 - *Project licenses* (decision D68): `--project-license` (repeatable) states the license of a project of the same build
   that is published in the same release, as `name=<name>`, an optional `alias=<name>` and either `license=<spdx>` or
-  `file=<path>`, joined by `&`, with percent-encoded values.
+  `file=<path>`, joined by `&`, with percent-encoded values; since 0.1.6 also the decorations of that project,
+  `decoration=<path>`, `variable-file=<path>` and `variable=<name>%3D<value>` (each repeatable), whose own conclusion of
+  the project the generator carries.
 - *Stages*: `--nupkg` with loose files in PR 5 (implemented), `--embed`, `--embed-notices`, `--report-file`,
   `--notices-file` and the options `--report-group`, `--report-dependencies`, `--report-third-party-only`,
   `--report-build-dependencies` and `--notices-depth` in PR 6 (implemented; the global `--depth` is the report depth,
@@ -97,7 +99,7 @@ holds only the Markdown. A command prints no banner.
 **check**: evaluates profiles and policy (PR 8).
 
 - *Synopsis*: `sbommark check <sbom|nupkg> [--profile ntia-2021|cisa-2025|bsi-tr-03183-2]... [--policy <file>]
-  [--report <md>] [--fail-on error|warning] [--include-excluded]`.
+  [--report <md>] [--fail-on error|warning] [--include-excluded] [--upstream-conformance warn|error|ignore]`.
 - *Input*: an SBOM file, or a `.nupkg` whose embedded CycloneDX SBOM is checked (the CycloneDX SBOM is the one that
   BSI TR-03183-2 applies to).
 - *Profiles*: `--profile` repeats, and one value may hold several names separated by `;` or `,`. Without `--profile`
@@ -110,6 +112,10 @@ holds only the Markdown. A command prints no banner.
 - *Scope of delivery*: the component rules skip the components that do not ship (CycloneDX `scope: excluded`, SPDX
   `BUILD_TOOL_OF` and the development relationship types) and one `info SBM7307` line says how many; the summary and the
   exit code count warnings and errors only. `--include-excluded` evaluates every listed component (decision D54).
+- *Upstream findings* (decision D69): a rule that fails for components that only the SBOM of a dependency package
+  describes is one `warning SBM7308` line by default, which the exit code does not count (the summary names these
+  warnings apart), `error SBM7309` with `--upstream-conformance error`, which fails the run, or one `info SBM7310` line
+  with `ignore`. A gap in any other component keeps its rule code and fails as before. `generate` takes the same option.
 
 ### Design
 

@@ -23,3 +23,18 @@ sections:
                   - SpdxLicenseList_TryGetException_KnownException_Found
                   - SpdxLicenseList_TryGetLicense_DeprecatedId_ReportsDeprecated
                   - SpdxLicenseList_Version_EmbeddedList_Reported
+              - id: SbomMarkCore-SpdxLicenseList-Complete
+                title: >-
+                  The SpdxLicenseList class shall accept every license and exception identifier of the SPDX License List
+                  release that it embeds, and nothing else, and the embedded identifiers shall equal the license
+                  enumeration of the CycloneDX schema that the output is validated against.
+                justification: |
+                  A valid listed identifier that is rejected stops a build (a reviewed conclusion is SBM3048 and a
+                  decoration license is SBM4009), and an identifier outside the schema enumeration would write invalid
+                  CycloneDX. Equality with the vendored schema enumeration makes a stale or too new list fail the build.
+                tests:
+                  - SpdxLicenseList_TryGetLicense_RequiredIds_FoundNotDeprecated
+                  - SpdxLicenseList_EmbeddedList_EqualsCycloneDxSchemaEnumeration
+                  - SpdxLicenseList_Version_EmbeddedList_Reported
+                  - LicenseResolver_ValidateConclusions_WordNetLicense_Accepted
+                  - DecorationFileReader_Read_OverrideConcludedLicenseWordNet_Accepted

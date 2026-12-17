@@ -256,6 +256,8 @@ DemaConsulting.SbomMark.SbomGenerationOptions.ProjectLicenses.init -> void
 DemaConsulting.SbomMark.SbomProjectLicense
 DemaConsulting.SbomMark.SbomProjectLicense.Alias.get -> string?
 DemaConsulting.SbomMark.SbomProjectLicense.Alias.init -> void
+DemaConsulting.SbomMark.SbomProjectLicense.Decorations.get -> System.Collections.Generic.IReadOnlyList<DemaConsulting.SbomMark.SbomDecoration!>!
+DemaConsulting.SbomMark.SbomProjectLicense.Decorations.init -> void
 DemaConsulting.SbomMark.SbomProjectLicense.License.get -> string?
 DemaConsulting.SbomMark.SbomProjectLicense.License.init -> void
 DemaConsulting.SbomMark.SbomProjectLicense.LicenseFile.get -> string?
@@ -263,3 +265,11 @@ DemaConsulting.SbomMark.SbomProjectLicense.LicenseFile.init -> void
 DemaConsulting.SbomMark.SbomProjectLicense.Name.get -> string!
 DemaConsulting.SbomMark.SbomProjectLicense.Name.init -> void
 DemaConsulting.SbomMark.SbomProjectLicense.SbomProjectLicense() -> void
+DemaConsulting.SbomMark.SbomUpstreamConformance
+DemaConsulting.SbomMark.SbomUpstreamConformance.Error = 1 -> DemaConsulting.SbomMark.SbomUpstreamConformance
+DemaConsulting.SbomMark.SbomUpstreamConformance.Ignore = 2 -> DemaConsulting.SbomMark.SbomUpstreamConformance
+DemaConsulting.SbomMark.SbomUpstreamConformance.Warn = 0 -> DemaConsulting.SbomMark.SbomUpstreamConformance
+DemaConsulting.SbomMark.SbomCheckOptions.UpstreamConformance.get -> DemaConsulting.SbomMark.SbomUpstreamConformance
+DemaConsulting.SbomMark.SbomCheckOptions.UpstreamConformance.init -> void
+DemaConsulting.SbomMark.SbomGenerationOptions.UpstreamConformance.get -> DemaConsulting.SbomMark.SbomUpstreamConformance
+DemaConsulting.SbomMark.SbomGenerationOptions.UpstreamConformance.init -> void

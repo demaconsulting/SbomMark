@@ -100,14 +100,34 @@ sections:
               - id: SbomMarkTool-CheckCommand-FailOn
                 title: >-
                   The CheckCommand class shall exit with code 1 when a finding reaches the severity of --fail-on
-                  (warning by default), and with code 0 otherwise.
+                  (warning by default), except the upstream data-quality warning SBM7308, which it prints and names
+                  apart in its summary but does not count as failing, and with code 0 otherwise.
                 justification: |
-                  A pipeline gate needs an exit code for the pipeline (decision D18).
+                  A pipeline gate needs an exit code for the pipeline (decision D18). The default setting reports the
+                  gaps that only an upstream SBOM causes as warnings without failing a check of a consumer, which
+                  cannot change them (decision D69).
                 tests:
                   - CheckCommand_Run_FailOnError_WarningsPassErrorsFail
                   - CheckCommand_Run_DeficientSbom_PrintsFindingsWithClausesAndExitsOne
                   - CheckCommand_Run_EmbeddedSbomWithoutSubjectHash_NoSbm7208ForPackageOnly
                   - CheckCommand_Run_ForeignCycloneDxInSubfolder_FoundByGlob
+                  - CheckCommand_Run_UpstreamWarnings_DoNotFailDefaultFailOnWarning
+
+              - id: SbomMarkTool-CheckCommand-UpstreamConformance
+                title: >-
+                  The CheckCommand class shall pass the value of `--upstream-conformance` (warn, error or ignore;
+                  warn by default) to the check of the core library, so that the findings that only an upstream SBOM
+                  causes are SBM7308 warnings that do not fail the check, SBM7309 errors that do, or one SBM7310
+                  information, while a gap in any other component keeps its rule code and fails the check, and shall
+                  reject another value.
+                justification: |
+                  The gate for the data of an upstream SBOM is the consumer's choice, and the strict gate of the
+                  project's own components must not depend on it (decision D69).
+                tests:
+                  - CheckCommand_Run_UpstreamWarnings_DoNotFailDefaultFailOnWarning
+                  - CheckCommand_Run_UpstreamErrorAndIgnore_FailAndPassAsConfigured
+                  - CheckCommand_Run_FirstPartyGapNextToUpstream_Fails
+                  - CheckCommand_Run_UpstreamConformanceInvalidValue_ExitsOneWithMessage
 
               - id: SbomMarkTool-CheckCommand-InvalidInput
                 title: >-

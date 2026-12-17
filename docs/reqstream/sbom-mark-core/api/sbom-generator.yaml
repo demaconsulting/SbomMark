@@ -40,6 +40,18 @@ sections:
                   - ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed
                   - ApiSubsystem_Generate_InvalidProjectLicense_ThrowsArgumentException
 
+              - id: SbomMarkCore-SbomGenerator-ProjectLicenseDecorations
+                title: >-
+                  The SbomGenerator class shall take the decorations of the project of a project license as data, copy
+                  the list when it is set, reject a null list, and reject an entry whose list holds a null decoration
+                  with an argument error before anything is generated.
+                justification: |
+                  A sibling concludes its own license in its own decoration, which the caller loads with the variables
+                  of the sibling and hands over as data; a decoration that cannot mean anything must not be silently
+                  ignored (decision D68, 0.1.6).
+                tests:
+                  - ApiSubsystem_ProjectLicenseDecorations_SnapshotNullListAndNullElement
+
               - id: SbomMarkCore-SbomGenerator-Folder
                 title: >-
                   The SbomGenerator class shall generate the SBOM of a folder of files when the options name a payload
@@ -91,6 +103,24 @@ sections:
                   a strict audit needs an opt-in (decision D54, see the Design Decisions document).
                 tests:
                   - SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault
+
+              - id: SbomMarkCore-SbomGenerator-UpstreamConformance
+                title: >-
+                  The SbomGenerator class shall take `SbomGenerationOptions.UpstreamConformance` (default Warn) and
+                  report the findings of a component rule that only an upstream SBOM causes as SBM7308 warnings, as
+                  SBM7309 errors, or as one SBM7310 information, with the diagnostics of the run, while a finding about
+                  any other component keeps its rule code and a gap that a decoration fills is resolved.
+                justification: |
+                  A consumer cannot change the data of an upstream SBOM, so the gate for it is a setting of its own,
+                  while the gaps of the project itself keep the strict gate (decision D69, see the Design Decisions
+                  document).
+                tests:
+                  - SbomGenerator_Generate_NtiaOnConsumerOfFlatSbom_DefaultWarnReportsUpstreamAsWarningsOnly
+                  - SbomGenerator_Generate_UpstreamErrorMode_ReturnsSbm7309Errors
+                  - SbomGenerator_Generate_UpstreamIgnoreMode_ReturnsNoUpstreamFindings
+                  - SbomGenerator_Generate_FirstPartyGapNextToUpstream_StillFailsWithOriginalCode
+                  - SbomGenerator_Generate_SupplierDecorationOnUpstreamComponent_ResolvesTheFinding
+                  - RuleEngine_Evaluate_DefaultMode_IsWarn
 
               - id: SbomMarkCore-SbomGenerator-ReviewedConclusions
                 title: >-

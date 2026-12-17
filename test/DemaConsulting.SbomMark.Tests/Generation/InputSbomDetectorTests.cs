@@ -109,7 +109,7 @@ public class InputSbomDetectorTests
         Assert.DoesNotContain(model.Components.Values, c => c.Name == "Example Flasher");
         var info = Assert.Single(result.Diagnostics, d => d.Code == "SBM3042");
         Assert.Equal(SbomSeverity.Info, info.Severity);
-        Assert.Contains(VendorFileName + " (root VendorSdk " + VendorVersion + " as contained; 3 components added, 1 build-only left out)", info.Message, StringComparison.Ordinal);
+        Assert.Contains(VendorFileName + " (root VendorSdk " + VendorVersion + " as contained; 3 components added, 1 build-only and 0 not reached from the root left out)", info.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= SbomSeverity.Warning && d.Code.StartsWith("SBM30", StringComparison.Ordinal) && d.Code != "SBM3035");
     }
 

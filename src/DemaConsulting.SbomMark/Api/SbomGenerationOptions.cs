@@ -447,7 +447,9 @@ public sealed class SbomGenerationOptions
     ///     the subject. A project that ships inside the subject and is published nowhere else keeps the license of the
     ///     subject. An entry that is null, has no name, or has neither or both of a license and a license file is an
     ///     <see cref="ArgumentException"/> when the SBOM is generated; an invalid expression is the warning SBM1104, and a
-    ///     license file that cannot be read the warning SBM3015. See <see cref="SbomProjectLicense"/>.
+    ///     license file that cannot be read the warning SBM3015. An entry that states the decorations of the project
+    ///     (<see cref="SbomProjectLicense.Decorations"/>) lets its own concluded license reach the SBOM, replaced by the
+    ///     reviewed conclusions and the decorations of the subject. See <see cref="SbomProjectLicense"/>.
     /// </summary>
     /// <exception cref="ArgumentNullException">Thrown when the value that is set is null.</exception>
     public IReadOnlyList<SbomProjectLicense> ProjectLicenses
@@ -481,6 +483,14 @@ public sealed class SbomGenerationOptions
     ///     component (see <see cref="SbomCheckOptions.IncludeExcluded"/>).
     /// </summary>
     public bool ConformanceIncludeExcluded { get; init; }
+
+    /// <summary>
+    ///     Gets what the conformance findings do that only the SBOM of a dependency package causes (decision D69): see
+    ///     <see cref="SbomCheckOptions.UpstreamConformance"/>. The default is <see cref="SbomUpstreamConformance.Warn"/>:
+    ///     one SBM7308 warning for each failed rule. <see cref="SbomUpstreamConformance.Error"/> returns SBM7309 errors,
+    ///     <see cref="SbomUpstreamConformance.Ignore"/> one SBM7310 information.
+    /// </summary>
+    public SbomUpstreamConformance UpstreamConformance { get; init; }
 
     /// <summary>
     ///     Gets the names of the conformance profiles that are evaluated on the generated SBOM, whose failed rules are

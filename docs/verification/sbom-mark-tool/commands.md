@@ -30,6 +30,9 @@ collection.
 - The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
   findings printed.
 - The profiles and the license policy are evaluated in one run, and each finding is printed with its code.
+- The check command prints the findings that only an upstream SBOM causes as SBM7308 warnings that do not fail it by
+  default, as SBM7309 errors that fail it with `--upstream-conformance error`, and as one SBM7310 information with
+  `ignore` (decision D69).
 - An unknown command and an option of another command are errors with exit code 1.
 - The report and notices files of generate, the payload and fallback evidence of an MSI, the report of an embedded SBOM,
   the report options and the match message of verify are reached through the tool.
@@ -53,6 +56,11 @@ package whose restore graph also holds a build-only analyzer (`Fixture.Analyzer`
 does; with the flag there is no SBM7307 and a `warning SBM72xx` line names it; the written CycloneDX SBOM lists the
 analyzer in both runs. This scenario is tested by the test of the same name.
 
+**CommandsSubsystem_Check_UpstreamConformance_DefaultWarnPassesErrorFails**: `check` is run with the NTIA profile on a
+document whose only gap is a component that an upstream SBOM alone describes: by default it prints `warning SBM7308:`
+and exits with 0, with `--upstream-conformance error` it prints `error SBM7309:` and exits with 1, and with `ignore` it
+prints `info SBM7310:` and exits with 0 (decision D69). This scenario is tested by the test of the same name.
+
 **CommandsSubsystem_Generate_ConcludeLicense_AppliedAndInvalidRejected**: `generate` is run on the fixture package
 without and with `--conclude-license` for `Fixture.Dep` (the version is the encoded range `[1.0.0, 2.0.0)` and the
 declared license `MIT`, which the package declares); without it the output has a `warning SBM7207:` line that names the
@@ -66,7 +74,13 @@ package whose restore data lists the project `Fixture.Sibling`, without and with
 expression `Apache-2.0`); without it the output has a `warning SBM3004:` line, with it there is none and the SPDX
 package of the sibling declares `Apache-2.0` while `Fixture.Lib` keeps `MIT`; a value without a license or a license
 file fails with an error that names the project license and writes no folder. This scenario is tested by the test of the
-same name (decision D68). **CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run
+same name (decision D68). **CommandsSubsystem_Generate_ProjectLicenseDecoration_CarriesConclusionAndRejectsBrokenFile**:
+`generate` is run on the same fixture with `--project-license` for `Fixture.Sibling` with the part `decoration=` of a
+decoration that concludes `Apache-2.0 AND Zlib` for it: the SPDX package of the sibling declares `Apache-2.0`, concludes
+`Apache-2.0 AND Zlib` and has the comment line `sbommark:concludedSource=sibling-decoration`, and without the part it is
+the first-party `Apache-2.0`; a decoration file that does not exist fails with an error that names it and writes no
+folder. This scenario is tested by the test of the same name (decision D68, 0.1.6).
+**CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures**: `generate --embed` is run
 through `Program.Main` on the fixture package, which then holds the SBOMs (the log says so); the same run on a copy that
 has a signature entry exits with 1 and prints `SbomMark : error SBM5007:` in the MSBuild format. This scenario is tested
 by `CommandsSubsystem_Generate_Embed_EmbedsSbomsAndReportsFailures`.

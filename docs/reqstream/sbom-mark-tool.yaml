@@ -604,6 +604,20 @@ sections:
         tests:
           - SbomMarkTool_Check_IncludeExcluded_EvaluatesBuildOnlyComponents
 
+      - id: SbomMarkTool-System-UpstreamConformance
+        title: >-
+          The tool shall report the findings that only the SBOM of a dependency package causes as warnings that do not
+          fail the check command by default, as errors that fail it with `--upstream-conformance error`, and as one
+          information with `--upstream-conformance ignore`, in the check and the generate commands.
+        tags: [system]
+        justification: |
+          A consumer cannot change the data of an upstream SBOM: its NTIA check must pass with the gaps visible, while a
+          gap in its own components still fails (decision D69, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-UpstreamConformance
+        tests:
+          - SbomMarkTool_Check_UpstreamConformance_DefaultWarnPassesErrorFails
+
       - id: SbomMarkTool-System-Verify
         title: >-
           The tool shall exit with 1 on any discrepancy between the payload of a package and its embedded SBOM when the
@@ -668,6 +682,20 @@ sections:
           - SbomMarkTool-Commands-ProjectLicense
         tests:
           - SbomMarkTool_Generate_ProjectLicense_ThroughResponseFile_AppliedToSibling
+      - id: SbomMarkTool-System-GenerateProjectLicenseDecorations
+        title: >-
+          The tool shall let the generate command carry the concluded license that a project of the same build states in
+          its own decoration (the decoration, the variable files and the variables of the project in the
+          `--project-license` value, percent-encoded), in the SBOMs that it writes, also when the options arrive through
+          a response file, so that the sibling is concluded as its own SBOM concludes it.
+        tags: [system]
+        justification: |
+          The MSBuild extension runs the tool out of process with a response file, so the decorations of a sibling
+          project must survive that path (decision D68, 0.1.6, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-ProjectLicenseDecorations
+        tests:
+          - SbomMarkTool_Generate_ProjectLicenseDecoration_ThroughResponseFile_ConcludedLicenseCarried
       - id: SbomMarkTool-System-GenerateInputSbom
         title: >-
           The tool shall let the generate command merge the SBOM of vendored code and apply shared toolchain

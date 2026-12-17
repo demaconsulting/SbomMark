@@ -234,7 +234,7 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
             }
         }
 
-        var excluded = EmbeddedSbomMerger.Merge(destination, target, sbom, null, name, settings);
+        var outcome = EmbeddedSbomMerger.Merge(destination, target, sbom, null, name, settings);
         if (role is Role.StaticLink or Role.DynamicLink)
         {
             // A person declared how the library is linked, which outranks anything that was inferred (decision D43)
@@ -246,7 +246,8 @@ internal sealed class InputSbomDetector : IPostClassificationDetector
             "SBM3042",
             name + " (root " + rootLabel + " as " + RoleName(role) + "; " +
             (model.Components.Count - before).ToString(CultureInfo.InvariantCulture) + " components added, " +
-            excluded.ToString(CultureInfo.InvariantCulture) + " build-only left out)");
+            outcome.BuildOnly.ToString(CultureInfo.InvariantCulture) + " build-only and " +
+            outcome.Unreached.ToString(CultureInfo.InvariantCulture) + " not reached from the root left out)");
     }
 
     /// <summary>

@@ -169,3 +169,21 @@ sections:
                   - EmbeddedSbomDetector_RootMatches_PrereleaseAndMetadata_ComparedByNuGetEquality
                   - EmbeddedSbomDetector_StatedSupplier_ReplacesInferredAndIsAttributedToTheEmbeddedSbom
                   - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut
+
+              - id: SbomMarkCore-EmbeddedSbomDetector-LeftOutReport
+                title: >-
+                  The EmbeddedSbomDetector class shall report the components of an embedded SBOM that it left out in
+                  two counts of the information SBM3031, for each package, the build-only components apart from the
+                  components that no edge of the SBOM reaches from its root, and shall report the components that it
+                  kept because only the SBOM lists them, and labeled upstream-asserted, in the information SBM3050,
+                  counted on the final model so that a component that a later detector also produced is not counted.
+                justification: |
+                  The two groups mean different things (an upstream scope or a nuspec says that the first does not ship,
+                  while nothing says anything about the second), and a reader of the build log must see what was kept
+                  on the word of the upstream SBOM alone (decision D69). That a component is still asserted by the SBOM
+                  alone is known only when the graph is final, as for the completeness (decision D63).
+                tests:
+                  - SbomGenerator_Generate_FlatUpstreamSbom_Sbm3031AndSbm3050CountsMatch
+                  - SbomGenerator_Generate_ComponentAlsoFromLaterDetector_Sbm3050DoesNotCountIt
+                  - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut
+                  - EmbeddedSbomDetector_SbomMarkCycloneDx_MergesRuntimeComponentsOnly

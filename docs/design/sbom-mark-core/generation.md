@@ -102,14 +102,15 @@ complete catalog.
   license conclusion names a version or version range that the graph does not resolve and was not applied), SBM3047 (a
   reviewed conclusion names a package that is not in the graph) and SBM3049 (a reviewed conclusion whose declared
   license the package no longer declares was not applied).
-- *Information*: SBM3005 (license mapped from a known URL), SBM3045 (license unresolved, for a build-only or
-  development component), SBM3013 (build-only packages left out because
-  `IncludeBuildDependencies` is off, names listed), SBM3031 (build-only components of the SBOMs of dependencies left
-  out, counted), SBM3033 (reader information, or data of such an SBOM that is not merged), SBM3018 (package folders
-  read with reduced file-access guarantees because their file system is not classified as local), SBM3038 (the
-  groups of a nuspec were combined), SBM3039 (linkage was inferred), SBM3040 (the packages folder that was read) and
-  SBM3042 (an input SBOM was merged), SBM3043 (a single-file bundle without an assets file) and SBM3044 (an invalid
-  entry of the published projects, an error).
+- *Information*: SBM3005 (license mapped from a known URL), SBM3045 (license unresolved, for a build-only or development
+  component), SBM3013 (build-only packages left out because `IncludeBuildDependencies` is off, names listed), SBM3031
+  (components of the SBOMs of dependencies left out, counted apart: the build-only ones, and the ones that no edge of
+  the SBOM reaches from its root), SBM3050 (components that only such an SBOM lists were kept and labeled
+  `upstream-asserted`, decision D69), SBM3033 (reader information, or data of such an SBOM that is not merged), SBM3018
+  (package folders read with reduced file-access guarantees because their file system is not classified as local),
+  SBM3038 (the groups of a nuspec were combined), SBM3039 (linkage was inferred), SBM3040 (the packages folder that was
+  read) and SBM3042 (an input SBOM was merged), SBM3043 (a single-file bundle without an assets file) and SBM3044 (an
+  invalid entry of the published projects, an error).
 
 **Model consumption**: The subsystem produces the internal model described in *Model Design*.
 
@@ -153,14 +154,17 @@ attribution stay in the engine and work on the combined model.
   SPDX 2.2 of Microsoft.Sbom.Targets, then any other `*.cdx.json` or `*.spdx.json` below `_manifest/`, decision D40; one
   per package, in that order), checks that it describes the package (the root, the package hash and the file hashes),
   and merges its runtime components beneath the dependency: the declared licenses are copied and the concluded licenses
-  never, build-only components are left out (SBM3031), the data that the build evidence has wins and a different value
-  is reported (SBM3027, `sbommark:conflict`), and each component records the source (`sbommark:sourceSbom`: the format,
-  the path and the stable identity of the document, no time, decision D63). What the SBOM states about the package
-  itself is carried onto the dependency: its completeness (recorded by the merge and decided on the final graph, after
-  the plugins and the decorations: a complete statement stays only while the graph adds nothing to what it called
-  complete) and its supplier (`sbommark:supplierSource=embedded-sbom`). A malformed or mismatched SBOM is the warning
-  SBM3029 or SBM3030 and the generation falls back to the other detectors. It is on by default and changes nothing for a
-  package that carries no SBOM.
+  never, build-only components are left out (an upstream scope, or a nuspec dependency whose `include` and `exclude`
+  leave no run-time asset; counted apart from the components that no edge reaches, SBM3031), a component that only the
+  SBOM lists is kept and labeled `sbommark:delivery=upstream-asserted` (SBM3050), a component that states no supplier
+  gets one from its authors (inferred, decision D69), the data that the build evidence has wins and a different value is
+  reported (SBM3027, `sbommark:conflict`), and each component records the source (`sbommark:sourceSbom`: the format, the
+  path and the stable identity of the document, no time, decision D63). What the SBOM states about the package itself is
+  carried onto the dependency: its completeness (recorded by the merge and decided on the final graph, after the plugins
+  and the decorations: a complete statement stays only while the graph adds nothing to what it called complete) and its
+  supplier (`sbommark:supplierSource=embedded-sbom`). A malformed or mismatched SBOM is the warning SBM3029 or SBM3030
+  and the generation falls back to the other detectors. It is on by default and changes nothing for a package that
+  carries no SBOM.
 - The standard detector `input-sbom` (`InputSbomDetector`, decisions D38 and D43) runs after `embedded-sbom` and merges
   the SBOMs that the caller names in `SbomGenerationOptions.InputSboms` (tool `--input-sbom`, MSBuild item
   `SbomMarkInputSbom`), with the role of the root: `contained` (a component that the subject contains, with its tree),

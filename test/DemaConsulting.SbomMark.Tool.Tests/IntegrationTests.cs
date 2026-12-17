@@ -944,6 +944,54 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the decorations of a sibling project that arrive through a response file, as the MSBuild task passes
+    ///     them to the real tool process (a decoration in a folder whose name holds a semicolon, a variable file and a
+    ///     variable), carry the concluded license of the sibling as an AND expression, while the package keeps its own
+    ///     license (decision D68, 0.1.6).
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_ProjectLicenseDecoration_ThroughResponseFile_ConcludedLicenseCarried()
+    {
+        // Arrange: the sibling declares a license file and concludes its own license in its own decoration
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, withSibling: true);
+        var output = folder.Combine("sbom");
+        Directory.CreateDirectory(folder.Combine("sibling;x"));
+        var licenseFile = folder.Combine("sibling;x/SIBLING-LICENSE.md");
+        File.WriteAllText(licenseFile, "Sibling License\n");
+        var decoration = folder.Combine("sibling;x/sbom-decoration.yaml");
+        File.WriteAllText(
+            decoration,
+            "schema: sbommark-decoration/1\noverrides:\n  - match: { name: Fixture.Sibling }\n    concluded-license: \"MIT AND ${extra}\"\n");
+        var variables = folder.Combine("sibling;x/variables.json");
+        File.WriteAllText(variables, "{ \"extra\": \"CC-BY-4.0\" }");
+        var responseFile = folder.Combine("project-license-decoration.rsp");
+        File.WriteAllLines(
+            responseFile,
+            [
+                "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--package-folder", fixture.PackagesFolder,
+                "--timestamp", GenerationFixture.Timestamp, "--output", output,
+                "--project-license",
+                "name=Fixture.Sibling&file=" + Uri.EscapeDataString(licenseFile) +
+                "&decoration=" + Uri.EscapeDataString(decoration) +
+                "&variable-file=" + Uri.EscapeDataString(variables)
+            ]);
+
+        // Act
+        var exitCode = Runner.Run(out var text, "dotnet", _dllPath, $"@{responseFile}");
+
+        // Assert: the sibling's own conclusion is carried with its marker, and the package keeps its own license
+        Assert.True(exitCode == 0, text);
+        using var spdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")));
+        var packages = spdx.RootElement.GetProperty("packages").EnumerateArray().ToList();
+        var sibling = packages.Single(p => p.GetProperty("name").GetString() == "Fixture.Sibling");
+        Assert.StartsWith("LicenseRef-sbommark-Fixture.Sibling-", sibling.GetProperty("licenseDeclared").GetString(), StringComparison.Ordinal);
+        Assert.Equal("MIT AND CC-BY-4.0", sibling.GetProperty("licenseConcluded").GetString());
+        Assert.Contains("sbommark:concludedSource=sibling-decoration", sibling.GetProperty("comment").GetString(), StringComparison.Ordinal);
+        Assert.Equal("MIT", packages.Single(p => p.GetProperty("name").GetString() == "Fixture.Lib").GetProperty("licenseDeclared").GetString());
+    }
+
+    /// <summary>
     ///     Test that generate --embed through a response file, as the MSBuild task runs it, embeds the SBOMs into the
     ///     package and writes the report and notices files, using the real tool process.
     /// </summary>
@@ -1098,6 +1146,33 @@ public class IntegrationTests
             Assert.Contains("Analyzer.One", strictOutput);
             Assert.DoesNotContain("SBM7307", strictOutput);
         }
+    }
+
+    /// <summary>
+    ///     Test that the built tool's check command passes a document whose only gap is a component that an upstream SBOM
+    ///     alone describes, with the gap printed as the warning SBM7308 (decision D69), fails it with
+    ///     <c>--upstream-conformance error</c>, and still fails a gap in another component.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Check_UpstreamConformance_DefaultWarnPassesErrorFails()
+    {
+        // Arrange
+        using var fixtures = new Commands.CheckFixtures();
+        var upstream = fixtures.WriteWithUpstreamComponent();
+        var withGap = fixtures.WriteWithUpstreamComponent(firstPartyGap: true, name: "gap.cdx.json");
+
+        // Act
+        var byDefault = Runner.Run(out var defaultOutput, "dotnet", _dllPath, "check", upstream, "--profile", "ntia-2021", "--fail-on", "warning");
+        var error = Runner.Run(out var errorOutput, "dotnet", _dllPath, "check", upstream, "--profile", "ntia-2021", "--upstream-conformance", "error");
+        var gap = Runner.Run(out var gapOutput, "dotnet", _dllPath, "check", withGap, "--profile", "ntia-2021");
+
+        // Assert
+        Assert.Equal(0, byDefault);
+        Assert.Contains("warning SBM7308:", defaultOutput);
+        Assert.Equal(1, error);
+        Assert.Contains("error SBM7309:", errorOutput);
+        Assert.Equal(1, gap);
+        Assert.Contains("warning SBM7001:", gapOutput);
     }
 
     /// <summary>

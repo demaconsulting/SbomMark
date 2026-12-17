@@ -6,7 +6,7 @@ package SbomMarkCore_PackageMetadataResolver {
     private import SbomMarkCore_PayloadReader::*;
 
     part def PackageMetadataResolver {
-        doc /* Reads the metadata of restored packages from the local package folders, derives the distribution URL and the file name, parses nuspec files, and reads the license and notice files of a package folder through ConfinedFiles. */
+        doc /* Reads the metadata of restored packages from the local package folders, derives the distribution URL and the file name, parses nuspec files (including the include and exclude of each dependency, which tell whether its run-time assets flow to a consumer), and reads the license and notice files of a package folder through ConfinedFiles. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/PackageMetadataResolver.cs", "src/DemaConsulting.SbomMark/Generation/NuspecInfo.cs");

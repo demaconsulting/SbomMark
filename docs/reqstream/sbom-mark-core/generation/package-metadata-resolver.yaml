@@ -39,3 +39,18 @@ sections:
                   - NuspecInfo_NormalizeAuthors_SingleAuthor_Unchanged
                   - NuspecInfo_NormalizeAuthors_NoNames_ReturnsNull
                   - NuspecInfo_NormalizeAuthors_Result_HasNoInvisibleCharacters
+
+              - id: SbomMarkCore-PackageMetadataResolver-DependencyAssets
+                title: >-
+                  The PackageMetadataResolver class shall read the include and exclude of each dependency of a nuspec
+                  and decide whether a compile, runtime or native asset of the dependency flows to the consumer, so that
+                  the default exclude of Build and Analyzers does not make a dependency build-only, while an exclude of
+                  all assets, or of the three, or an include without them does, and a package that two groups list
+                  flows when any group says so.
+                justification: |
+                  NuGet writes the exclude of Build and Analyzers on every ordinary dependency, so only a dependency
+                  whose assets cannot reach a consumer at run time is positive evidence that it is build-only (decision
+                  D69).
+                tests:
+                  - NuspecInfo_Parse_IncludeAndExclude_FlowsToConsumerFollowsTheAssetTypes
+                  - NuspecInfo_Parse_PackageInTwoGroups_FlowsWhenAnyGroupSaysSo

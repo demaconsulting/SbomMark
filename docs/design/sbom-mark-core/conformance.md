@@ -30,9 +30,10 @@ the license policy file.
 - *Type*: In-process .NET instance method of the public API.
 - *Role*: Provider.
 - *Contract*: Accepts an `SbomCheckOptions` with `Profiles` (a list of profile names, matched in any letter case),
-  `LicensePolicyPath` and `IncludeExcluded` (default false), and returns one diagnostic per failed rule, ordered by
+  `LicensePolicyPath`, `IncludeExcluded` (default false) and `UpstreamConformance` (default `Warn`, decision D69), and
+  returns one diagnostic per failed rule, ordered by
   code, and one SBM7307 information when components that do not ship were skipped. It backs
-  `sbommark check <sbom|nupkg> [--profile ...] [--policy <file>] [--report <md>] [--fail-on error|warning] [--include-excluded]`.
+  `sbommark check <sbom|nupkg> [--profile ...] [--policy <file>] [--report <md>] [--fail-on error|warning] [--include-excluded] [--upstream-conformance warn|error|ignore]`.
 - *Constraints*: Does not modify the document. An unknown profile name is SBM7306 and an invalid or missing policy file
   is SBM7305, both errors that the call throws as an `SbomException`. A check lists every failing component by name.
   Every rule finding has the fixed severity *warning* and the license policy findings that a policy forbids are
@@ -46,6 +47,8 @@ the license policy file.
   MSBuild property `SbomMarkConformance` takes a `;`-separated list or `none`) over the model and returns the aggregated
   findings, which are warnings, and the SBM7307 information. `SbomGenerationOptions.ConformanceIncludeExcluded` (MSBuild
   property `SbomMarkConformanceIncludeExcluded`, default false) also evaluates the components that do not ship.
+  `SbomGenerationOptions.UpstreamConformance` (MSBuild property `SbomMarkUpstreamConformance`, default `warn`) decides
+  what the findings do that only the SBOM of a dependency package causes (see *Upstream findings*).
 - *Constraints*: See *Aggregation*.
 
 **Diagnostic codes**: Each rule reports a code from its profile's range. The Api subsystem's Diagnostic Catalog holds
@@ -56,6 +59,8 @@ the complete catalog.
 - SBM7201 to SBM7216: BSI TR-03183-2.
 - SBM7301 to SBM7306: license policy and options (see *License policy*).
 - SBM7307: information that the component rules skipped components that do not ship (see *Delivery scope*).
+- SBM7308 to SBM7310: the findings that only the SBOM of a dependency package causes, as a warning, an error, or one
+  information (see *Upstream findings*).
 
 ### Design
 
@@ -97,11 +102,27 @@ replaces the rule-specific exemption of build-only components in SBM7001 and SBM
 component with `scope: excluded` that no dependency entry reaches has no relationship, so it is evaluated; a model field
 for the scope would close that gap.
 
+#### Upstream findings
+
+A component that only the SBOM of a dependency package describes (the detector `embedded-sbom` is its only detector, and
+it names its source SBOM, decision D69) has the data that the upstream SBOM gave it, which the consumer cannot change. A
+component rule that fails for such components is therefore reported apart, once for each failed rule, by
+`SbomUpstreamConformance`: SBM7308 (a warning, the default), SBM7309 (an error) or one SBM7310 (information, with the
+number of findings and the rules). The message names the rule and its title, the components, and the source SBOMs
+(`upstream: {package URL} {path}`). The engine evaluates each component rule twice, once for every other component (the
+rule code and the strict gate) and once for the upstream-only components, after the scope of delivery has been applied,
+on the final decorated model: a decoration or another detector that fills the gap resolves the finding in every mode.
+The classification uses only properties of the model, so a check of a loaded document or a package classifies as
+generation does. The tool's `check` does not count SBM7308 as failing and names the upstream warnings apart in its
+summary, so a check of a consumer with `--fail-on warning` passes while it prints the gaps; the MSBuild task never
+promotes SBM7xxx under `TreatWarningsAsErrors`, and SBM7309 is an error, so it fails the pack.
+
 #### Severities
 
 The catalog fixes one severity per code (D13). Every rule finding is a *warning*, because generation reports them as
 warnings (D22) and a consumer escalates them with `WarningsAsErrors` or `--fail-on warning`. SBM7307 is the one
-information of the range: it never fails a gate and is not counted as a finding. The license policy
+information of the range: it never fails a gate and is not counted as a finding; SBM7310 is the other. SBM7308 is a
+warning, and SBM7309 the error of the same finding. The license policy
 findings that a policy can forbid are *errors*: SBM7301 (denied license), SBM7302 (license not on the allow list) and
 SBM7303 (a license of NOASSERTION that the policy treats as an error). SBM7304 is the same finding as a warning, so the
 `noassertion` setting of the policy chooses between two codes. SBM7305 (the policy file) and SBM7306 (the profile name)

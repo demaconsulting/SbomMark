@@ -54,6 +54,23 @@ public class SbomDiagnosticTests
     }
 
     /// <summary>
+    ///     Proves decision D69 for the catalog: the codes of the delivery and the upstream findings have their fixed
+    ///     severities (the upstream finding is a warning, an error or an information by the setting), and SBM3031 says
+    ///     that it counts the unreached components apart.
+    /// </summary>
+    [Fact]
+    public void SbomDiagnostic_Catalog_UpstreamAndDeliveryCodes_HaveFixedSeverities()
+    {
+        // Assert
+        Assert.Equal(SbomSeverity.Info, DiagnosticCatalog.SeverityOf("SBM3050"));
+        Assert.Equal(SbomSeverity.Warning, DiagnosticCatalog.SeverityOf("SBM7308"));
+        Assert.Equal(SbomSeverity.Error, DiagnosticCatalog.SeverityOf("SBM7309"));
+        Assert.Equal(SbomSeverity.Info, DiagnosticCatalog.SeverityOf("SBM7310"));
+        Assert.Equal(SbomSeverity.Info, DiagnosticCatalog.SeverityOf("SBM3031"));
+        Assert.Contains("the root of the SBOM does not reach", DiagnosticCatalog.TitleOf("SBM3031"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that repeated findings are aggregated into one diagnostic with a count and up to five examples.
     /// </summary>
     [Fact]

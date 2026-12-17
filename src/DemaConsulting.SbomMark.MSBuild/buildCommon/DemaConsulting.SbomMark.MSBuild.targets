@@ -65,6 +65,7 @@
     <SbomMarkNoticesDepth Condition="'$(SbomMarkNoticesDepth)' == ''">1</SbomMarkNoticesDepth>
     <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
     <SbomMarkConformanceIncludeExcluded Condition="'$(SbomMarkConformanceIncludeExcluded)' == ''">false</SbomMarkConformanceIncludeExcluded>
+    <SbomMarkUpstreamConformance Condition="'$(SbomMarkUpstreamConformance)' == ''">warn</SbomMarkUpstreamConformance>
     <SbomMarkRecordBuildTools Condition="'$(SbomMarkRecordBuildTools)' == ''">false</SbomMarkRecordBuildTools>
     <SbomMarkProjectAssets Condition="'$(SbomMarkProjectAssets)' == ''">true</SbomMarkProjectAssets>
     <!-- A pack whose SbomMark task failed does not leave a package in the output folder, where a pipeline that ignores the
@@ -225,11 +226,14 @@
     <!-- The licenses of the projects of the restore graph (decision D68). A project that the packaged project references,
          directly or through another project, is a first-party component of the SBOM; when it is published in the same
          release it has a license of its own, which the SBOM must state and which a project file alone can tell (the
-         evaluation of Directory.Build.props, conditions and computed properties). The projects come from the assets
+         evaluation of Directory.Build.props, conditions and computed properties); it can also conclude that license in
+         its own decoration, which the probe returns with the variables of the project (0.1.6). The projects come from
+         the assets
          files that the tool reads (the same list that NuGet reads for the versions of the project references of a
          package); each is evaluated, not built, with the probe targets of this package. A project that cannot be
          evaluated or declares no license gives no item, and the SBOM then says that the license is not asserted. The
-         license files are inputs of the incremental build, so a changed license regenerates the SBOMs. -->
+         license files, the decorations and the variable files are inputs of the incremental build, so a change
+         regenerates the SBOMs. -->
     <ItemGroup>
       <_SbomMarkGraphAssets Include="$(ProjectAssetsFile)" Condition="'$(ProjectAssetsFile)' != '' and Exists('$(ProjectAssetsFile)')" />
       <_SbomMarkGraphAssets Include="@(SbomMarkAssetsFile)" Condition="Exists('%(FullPath)')" />
@@ -311,6 +315,7 @@
                            ReportPurl="$(SbomMarkReportPurl)"
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
+                           UpstreamConformance="$(SbomMarkUpstreamConformance)"
                            DecorationFile="$(_SbomMarkDecorationFile)"
                            VariableFile="$(_SbomMarkVariableFile)"
                            DecorationVariables="$(_SbomMarkDecorationVariables)"
@@ -335,6 +340,13 @@
       <_SbomMarkInput Include="@(_SbomMarkVariableFileItem)" />
       <_SbomMarkInput Include="@(SbomMarkInputSbom)" />
       <_SbomMarkInput Include="@(_SbomMarkProjectLicense->'%(LicenseFile)')" />
+      <!-- The decorations and variable files of the projects of the graph (decision D68, 0.1.6): the probe gives each as
+           a percent-encoded value, which is decoded here so that a change regenerates the SBOMs -->
+      <_SbomMarkSiblingFileEncoded Include="@(_SbomMarkProjectLicense->'%(DecorationFile)');@(_SbomMarkProjectLicense->'%(VariableFile)')" />
+      <_SbomMarkSiblingFile Include="@(_SbomMarkSiblingFileEncoded)" Condition="'@(_SbomMarkSiblingFileEncoded)' != ''">
+        <Path>$([MSBuild]::Escape($([System.Uri]::UnescapeDataString(`%(Identity)`))))</Path>
+      </_SbomMarkSiblingFile>
+      <_SbomMarkInput Include="%(_SbomMarkSiblingFile.Path)" Condition="'%(_SbomMarkSiblingFile.Path)' != ''" />
       <_SbomMarkInput Include="$(_SbomMarkSettingsFile)" />
       <_SbomMarkInput Include="$(_SbomMarkTaskAssembly);$(_SbomMarkToolAssembly)" />
 
@@ -510,6 +522,7 @@
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
+                           UpstreamConformance="$(SbomMarkUpstreamConformance)"
                            PackageFolders="$(SbomMarkMsiPackageFolders);$(NuGetPackageFolders);$(NuGetPackageRoot)"
                            TrustAssetsPackageFolders="$(SbomMarkTrustAssetsPackageFolders)"
                            DecorationFile="$(_SbomMarkMsiDecorationFile)"
@@ -739,6 +752,7 @@
                            ReportPurl="$(SbomMarkReportPurl)"
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
+                           UpstreamConformance="$(SbomMarkUpstreamConformance)"
                            DecorationFile="$(_SbomMarkPcDecorationFile)"
                            VariableFile="$(_SbomMarkPcVariableFile)"
                            DecorationVariables="$(SbomMarkDecorationVariables)"

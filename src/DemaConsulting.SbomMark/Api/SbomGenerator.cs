@@ -98,8 +98,8 @@ public static class SbomGenerator
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
     /// <exception cref="ArgumentException">
     ///     Thrown when <see cref="SbomGenerationOptions.SubjectKind"/> is not known, or an entry of
-    ///     <see cref="SbomGenerationOptions.ProjectLicenses"/> is null, has no name, or does not state exactly one of a
-    ///     license and a license file.
+    ///     <see cref="SbomGenerationOptions.ProjectLicenses"/> is null, has no name, does not state exactly one of a
+    ///     license and a license file, or has a null element in <see cref="SbomProjectLicense.Decorations"/>.
     /// </exception>
     /// <exception cref="SbomException">
     ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
@@ -145,6 +145,18 @@ public static class SbomGenerator
             // have added their edges, and a decoration that states it wins (decisions D63 and D67)
             EmbeddedSbomMerger.ApplyCarried(model);
 
+            // The components that only the SBOM of a dependency package lists and that were kept (SBM3050) are counted on
+            // the same final graph: a component that a later detector also produced has lost its label by now (decision D69)
+            var asserted = new DiagnosticList();
+            EmbeddedSbomMerger.ReportUpstreamAsserted(model, asserted);
+            foreach (var info in asserted.ToList())
+            {
+                var at = diagnostics.ToList().FindIndex(d => IsAfter(d, info.Code));
+                var merged = diagnostics.ToList();
+                merged.Insert(at < 0 ? merged.Count : at, info);
+                diagnostics = merged;
+            }
+
             // The binaries that no component accounts for, except those that a decoration moved to a component
             // (decision D48), in the place of the engine's diagnostics that their code gives them
             var stray = new DiagnosticList();
@@ -178,7 +190,8 @@ public static class SbomGenerator
             var conformance = RuleEngine.EvaluateForGeneration(
                 document.Model,
                 options.ConformanceProfiles,
-                options.ConformanceIncludeExcluded);
+                options.ConformanceIncludeExcluded,
+                options.UpstreamConformance);
             return new SbomGenerationResult(document, [.. diagnostics, .. conformance]);
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))

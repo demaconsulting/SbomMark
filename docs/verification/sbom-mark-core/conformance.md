@@ -31,6 +31,10 @@ N/A - standard test environment of the core test project.
   option evaluates every listed component.
 - A CycloneDX component with `scope: excluded` that no `dependencies` entry reaches gets the same decision, in the
   loaded document and in its CycloneDX and SPDX copies.
+- The findings of a rule that fail only for components that an upstream SBOM alone describes are SBM7308 warnings by
+  default, SBM7309 errors or one SBM7310 information by the setting, at generation and in a check of a saved and loaded
+  document, with the rule and the source SBOM in the message; a gap in any other component keeps its rule code in every
+  mode, and a gap that a decoration fills is resolved (decision D69).
 
 ### Test Scenarios
 
@@ -79,3 +83,19 @@ the loaded document, in its CycloneDX copy and in its SPDX copy, the NTIA and CI
 SBM7307 and no other finding names it, and the strict option gives SBM7001 for it and no SBM7307. The CycloneDX copy
 has `scope: excluded` on the library, and the SPDX copy has `BUILD_TOOL_OF` (decision D58). This scenario is tested by
 the test of the same name.
+
+**SbomGenerator_Generate_NtiaOnConsumerOfFlatSbom_DefaultWarnReportsUpstreamAsWarningsOnly**,
+**SbomGenerator_Generate_UpstreamErrorMode_ReturnsSbm7309Errors**,
+**SbomGenerator_Generate_UpstreamIgnoreMode_ReturnsNoUpstreamFindings**,
+**SbomGenerator_Generate_FirstPartyGapNextToUpstream_StillFailsWithOriginalCode**,
+**SbomGenerator_Generate_SupplierDecorationOnUpstreamComponent_ResolvesTheFinding** and
+**SbomDocument_Check_UpstreamConformanceModes_ClassifyFromLoadedDocumentProperties**: The generation of the consumer of
+a package whose embedded SBOM is flat (`Generation/UpstreamDeliveryTests.cs`, see *Generation Verification*) with the
+NTIA profile. With the default setting the only findings are two SBM7308 warnings (the supplier rule for the four
+components without a supplier, and the known unknowns), each with
+`upstream: pkg:nuget/Acme.Toolkit@1.2.0 _manifest/cyclonedx/bom.cdx.json`, and no SBM7001 or SBM7008; `Error` gives two
+SBM7309 errors; `Ignore` gives one SBM7310 information naming SBM7001 and SBM7008; a first-party package without authors
+gives SBM7001 for it alone in every mode; a supplier that a decoration states removes the component from the finding;
+and the saved and loaded CycloneDX document gives the same findings in a check, next to the first-party SBM7001. These
+scenarios are tested by the tests of the same names (and, for the rules on hand-built models, see *RuleEngine
+Verification*).

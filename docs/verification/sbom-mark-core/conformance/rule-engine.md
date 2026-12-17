@@ -108,3 +108,28 @@ scenario is tested by the test of the same name.
 **RuleEngine_Evaluate_SpdxBsi_FormatRuleOnly_NoInfo**: A document with a build-only component, saved as SPDX and
 loaded, gets only SBM7210 from the BSI profile (no information, nothing is skipped) and only SBM7307 from the NTIA
 profile. This scenario is tested by the test of the same name.
+
+**RuleEngine_Evaluate_UpstreamOnlyComponents_ReportedAsSbm7308WithSourceAttribution** and
+**RuleEngine_Evaluate_ManySourceSboms_NamesThreeAndCountsTheRest**: Three components without a supplier whose only
+detector is `embedded-sbom` give one SBM7308 warning, not SBM7001, whose message names the rule and its title, the
+count, the names and `upstream: <package URL> <path>`, with the clause of the rule; with five source SBOMs the three
+first, sorted, are named and two are counted. These scenarios are tested by the tests of the same names.
+
+**RuleEngine_Evaluate_FirstPartyGap_KeepsTheRuleCode** and **RuleEngine_Evaluate_MixedDetectors_ComponentIsFirstParty**:
+A component without a supplier that no upstream SBOM alone describes, one that another detector also produced, and one
+that names no source SBOM keep the code SBM7001 in the same run that reports the upstream gap as SBM7308. These
+scenarios are tested by the tests of the same names.
+
+**RuleEngine_Evaluate_UpstreamError_ReportsSbm7309Errors**,
+**RuleEngine_Evaluate_UpstreamIgnore_SuppressedWithOneSbm7310** and **RuleEngine_Evaluate_DefaultMode_IsWarn**: `Error`
+gives SBM7309 with the message and the clause of SBM7308; `Ignore` gives one SBM7310 information with the number of
+findings and the rule codes (`4 finding(s) of SBM7001, SBM7008 were not reported`) and leaves the first-party finding
+alone; the omitted setting equals `Warn`, which is also the default of the options of the check and of the generation.
+These scenarios are tested by the tests of the same names.
+
+**RuleEngine_Evaluate_UpstreamGapFilledByDecoration_NoFinding**,
+**RuleEngine_Evaluate_DocumentLevelRules_NotAffectedByUpstream** and
+**RuleEngine_Evaluate_UpstreamNotShipped_SkippedByScopeAsBefore**: An upstream component with a supplier gives no
+finding in any mode; a document without a timestamp gives SBM7007 next to the upstream finding in every mode; an
+upstream component that only a build relationship reaches is skipped by the scope of delivery (SBM7307) and evaluated,
+as SBM7308, with the strict option. These scenarios are tested by the tests of the same names.

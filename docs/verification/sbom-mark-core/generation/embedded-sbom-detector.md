@@ -47,6 +47,9 @@ The test that exceeds the size limit writes a file of 16 MiB.
 - The root of a Microsoft manifest is accepted with a placeholder version or when the package lists itself, and not with
   another name; the real manifest of DemaConsulting.TestResults is accepted and all its six build tools are left out.
 - The SBOM of a package in an untrusted folder, and of a build-only package, is not read.
+- The components that were left out are counted in two SBM3031 messages (build-only, and not reached from the root), and
+  the components that only the SBOM lists and that were kept are counted in SBM3050 (decision D69), on the final model:
+  a component that a later detector also produced is not counted.
 - The detector is on by default and a package without an SBOM gives the bytes of a run with only the restore graph;
   naming only the restore graph does not merge, and naming only the embedded SBOM detector warns.
 - The provenance is a CycloneDX property and an SPDX comment line in both formats; two runs on fixtures of the same
@@ -164,3 +167,17 @@ same name.
 **SbomMarkCore_Generate_EmbeddedSbom_MergedIntoBothFormats**: The system view: the SPDX SBOM of the vendor is merged and
 the bundled component is in both written formats and the build tool in neither. This scenario is tested by the test of
 the same name.
+
+**SbomGenerator_Generate_FlatUpstreamSbom_Sbm3031AndSbm3050CountsMatch**: The report of what was left out and kept
+(decision D69), on the flat upstream SBOM of `Generation/UpstreamDeliveryTests.cs`: two SBM3031 messages for the
+package, one for two build-only components (the scope `excluded` and the nuspec dependency without run-time assets) and
+one for the two entries that no edge reaches, and one SBM3050 information for the seven kept components. The scenario of
+the real manifest of DemaConsulting.TestResults still gives its six build tools in one SBM3031 message. This scenario is
+tested by the test of the same name and by
+`EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut`.
+
+**SbomGenerator_Generate_ComponentAlsoFromLaterDetector_Sbm3050DoesNotCountIt**: SBM3050 is counted on the final model
+(decision D69), on the same flat upstream SBOM with an input SBOM that also lists one of the seven kept components. The
+input SBOM runs after the embedded SBOM, the component has evidence of its own, loses its label, and is not counted: one
+SBM3050 information gives six, and the six components that stay upstream-only keep their label. This scenario is tested
+by the test of the same name.

@@ -428,9 +428,10 @@ internal static class DecorationEngine
         component.ConcludedProvenance = value.Kind == LicenseValueKind.NoAssertion ? null : LicenseProvenance.Decoration;
 
         // The decoration replaces a reviewed conclusion (decisions D54 and D55), so the reason and the reviewed declared
-        // license of that review go with it
+        // license of that review go with it, and so does the marker of a conclusion that was carried from a sibling (D68)
         component.Properties.Remove(Generation.GenerationProperties.LicenseReason);
         component.Properties.Remove(Generation.GenerationProperties.LicenseReviewedDeclared);
+        component.Properties.Remove(Generation.GenerationProperties.ConcludedSource);
     }
 
     /// <summary>
@@ -604,9 +605,21 @@ internal static class DecorationEngine
     /// <param name="component">The component.</param>
     /// <returns>True when it matches.</returns>
     private static bool Matches(DecorationOverride decorationOverride, Component component) =>
+        Matches(decorationOverride, component.Name, component.Version, component.Purl);
+
+    /// <summary>
+    ///     Checks whether an override matches a component that is given by its name, version and package URL: by the
+    ///     package URL when the override has one, else by the name pattern and the optional exact version.
+    /// </summary>
+    /// <param name="decorationOverride">The override.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="version">The version, or null.</param>
+    /// <param name="purl">The package URL, or null.</param>
+    /// <returns>True when it matches.</returns>
+    private static bool Matches(DecorationOverride decorationOverride, string name, string? version, string? purl) =>
         decorationOverride.MatchPurl != null
-            ? SamePurl(component.Purl, decorationOverride.MatchPurl)
-            : Matches(decorationOverride, component.Name, component.Version);
+            ? SamePurl(purl, decorationOverride.MatchPurl)
+            : Matches(decorationOverride, name, version);
 
     /// <summary>
     ///     Checks whether the name match of an override matches a name and a version.
@@ -619,6 +632,42 @@ internal static class DecorationEngine
         DecorationGlob.ToRegex(decorationOverride.MatchName!).IsMatch(name) &&
         (decorationOverride.MatchVersion == null ||
          string.Equals(version, decorationOverride.MatchVersion, StringComparison.Ordinal));
+
+    /// <summary>
+    ///     Finds the concluded license that the overrides of some decorations state for one component, exactly as an
+    ///     application of the decorations to a document that has the component would leave it (decision D68): the
+    ///     decorations in order, the overrides of each in order, and the last override that matches the component and
+    ///     sets <c>concluded-license</c> wins.
+    /// </summary>
+    /// <param name="decorations">The validated decorations, in the order of application.</param>
+    /// <param name="name">The name of the component.</param>
+    /// <param name="version">The version of the component, or null.</param>
+    /// <param name="purl">The package URL of the component, or null.</param>
+    /// <returns>The concluded license (possibly NOASSERTION, which clears a conclusion), or null when no override concludes it.</returns>
+    public static LicenseValue? FindConcluded(IEnumerable<DecorationData> decorations, string name, string? version, string? purl)
+    {
+        LicenseValue? found = null;
+        foreach (var decorationOverride in decorations.SelectMany(d => d.Overrides)
+                     .Where(o => o.ConcludedLicense != null && Matches(o, name, version, purl)))
+        {
+            found = decorationOverride.ConcludedLicense;
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    ///     Finds the license text that a component of a decoration supplies for a license reference.
+    /// </summary>
+    /// <param name="decorations">The validated decorations.</param>
+    /// <param name="id">The license reference id.</param>
+    /// <returns>The text, or null when no component of the decorations supplies one for the reference.</returns>
+    public static string? FindLicenseText(IEnumerable<DecorationData> decorations, string id) =>
+        decorations.SelectMany(d => d.Components)
+            .Where(c => c.LicenseText != null &&
+                        LicenseRefs(c.License).Concat(LicenseRefs(c.ConcludedLicense)).Contains(id, StringComparer.Ordinal))
+            .Select(c => c.LicenseText)
+            .FirstOrDefault();
 
     /// <summary>
     ///     Changes the scope of every depends-on edge that points at a component; a component that nothing depends on

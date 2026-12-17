@@ -314,6 +314,41 @@ internal sealed record GenerationFixture(string Package, string Assets, string P
     }
 
     /// <summary>
+    ///     Puts an SBOM into the package folder of <c>Fixture.Dep</c>, as its vendor would embed it: a flat CycloneDX document
+    ///     whose root lists <c>upstream-js</c>, an npm package that has no authors and no supplier and that the nuspec
+    ///     of <c>Fixture.Dep</c> cannot declare, so that only the upstream SBOM describes it (decision D69).
+    /// </summary>
+    /// <returns>The fixture.</returns>
+    public GenerationFixture WithUpstreamSbom()
+    {
+        var folder = System.IO.Path.Join(PackagesFolder, "fixture.dep", "1.2.3", "_manifest", "cyclonedx");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(
+            System.IO.Path.Join(folder, "bom.cdx.json"),
+            """
+            {
+              "bomFormat": "CycloneDX",
+              "specVersion": "1.6",
+              "serialNumber": "urn:uuid:7c1c2d4e-5a6b-47c8-9d0e-1f2a3b4c5d6e",
+              "version": 1,
+              "metadata": {
+                "timestamp": "2026-01-01T00:00:00Z",
+                "component": {
+                  "type": "library", "bom-ref": "root", "name": "Fixture.Dep", "version": "1.2.3",
+                  "purl": "pkg:nuget/Fixture.Dep@1.2.3"
+                }
+              },
+              "components": [
+                { "type": "library", "bom-ref": "pkg:npm/upstream-js@1.0.0", "name": "upstream-js", "version": "1.0.0", "purl": "pkg:npm/upstream-js@1.0.0" }
+              ],
+              "dependencies": [ { "ref": "root", "dependsOn": [ "pkg:npm/upstream-js@1.0.0" ] } ]
+            }
+            """,
+            new UTF8Encoding(false));
+        return this;
+    }
+
+    /// <summary>
     ///     Builds the arguments of the generate command for the fixture.
     /// </summary>
     /// <param name="outputFolder">The value of <c>--output</c>.</param>

@@ -22,6 +22,9 @@ N/A - standard test environment.
   file.
 - A decoration file given with `--decoration` and `--variable` is applied to both SBOMs, and an invalid decoration is
   reported with its code and position and writes nothing.
+- `--upstream-conformance` reaches the generator: the default and `warn` print the upstream finding as
+  `warning SBM7308:` and exit with 0, `error` prints `error SBM7309:` and exits with 1, `ignore` prints `info SBM7310:`,
+  and another value is an `ArgumentException` (decision D69).
 - `--embed` adds the SBOMs, and with `--embed-notices` the notices, to the package; a signed package is refused with
   SBM5007 and left as it was, with no sidecar file; sidecar files are byte copies of the embedded SBOMs.
 - The report and notices files are written with LF line endings and no byte order mark, at the depths that the options
@@ -36,6 +39,15 @@ N/A - standard test environment.
 
 #### Test Scenarios
 
+**GenerateCommand_Run_UpstreamConformance_FollowsTheSetting**: `generate` is run on the fixture package whose dependency
+`Fixture.Dep` embeds an SBOM that lists an npm package without a supplier, with the NTIA profile and with no option,
+`warn`, `WARN`, `error` and `ignore`; the log has `warning SBM7308:` with exit code 0, `error SBM7309:` with exit code
+1, or `info SBM7310:` with exit code 0, and never an `SBM7001:` line. This scenario is tested by the test of the same
+name (a theory).
+
+**GenerateCommand_Run_UpstreamConformanceInvalidValue_IsAnArgumentError**: `--upstream-conformance maybe` throws an
+`ArgumentException` that says the value must be warn, error or ignore. This scenario is tested by the test of the same
+name.
 **GenerateCommand_Run_DecorationWithVariable_AppliedToSbom**: a decoration file that adds a bundled tool with a
 `${tool-version}` variable is given with `--variable tool-version=2.5`; both written SBOMs list the tool with the
 version 2.5 as a dependency of the subject. This scenario is tested by
@@ -284,3 +296,17 @@ without a value separator, a repeated key, a bare name or an empty part is an `A
 `--project-license`; a theory over a value without a name, without a license and without a file, or with both a license
 and a file is rejected by the generator as an `ArgumentException` that names the project license; nothing is written.
 These scenarios are tested by the tests of the same names.
+
+**GenerateCommand_Run_ProjectLicenseDecoration_ConcludedLicenseCarried**: The sibling's decoration, variable file and
+variable are percent-encoded in a folder whose name holds a semicolon. The decoration names the sibling and the
+conclusion by two variables, one of which the `variable=` part overrides: the SPDX package of the sibling declares
+`Apache-2.0`, concludes `Apache-2.0 AND OFL-1.1-RFN` and has the comment line
+`sbommark:concludedSource=sibling-decoration`; with a `--conclude-license` of the consumer the conclusion is `ISC`
+without the marker; without decoration the conclusion is the first-party `Apache-2.0`. This scenario is tested by the
+test of the same name (decision D68, 0.1.6).
+
+**GenerateCommand_Run_ProjectLicenseDecorationInvalid_FailsAndWritesNothing**: A variable without a decoration, a
+variable file without a decoration, a variable without `=` and a repeated `license=` are argument errors that name
+`--project-license`; a decoration file that is missing and one that is not valid YAML end the command with exit code 1
+and an `error SBM40xx` that names the file, and nothing is written. This scenario is tested by the test of the same
+name.

@@ -28,7 +28,51 @@ namespace DemaConsulting.SbomMark.Generation;
 /// </summary>
 /// <param name="Id">The package id.</param>
 /// <param name="Range">The version range text, or null.</param>
-internal sealed record NuspecDependency(string Id, string? Range);
+/// <param name="Include">The <c>include</c> attribute (the asset types that flow to the consumer), or null.</param>
+/// <param name="Exclude">The <c>exclude</c> attribute (the asset types that do not flow), or null.</param>
+internal sealed record NuspecDependency(string Id, string? Range, string? Include = null, string? Exclude = null)
+{
+    /// <summary>
+    ///     The asset types whose flow makes a dependency a dependency of the consumer at run time: the assets that the
+    ///     consumer compiles against, runs, or links.
+    /// </summary>
+    private static readonly string[] RuntimeAssets = ["compile", "runtime", "native"];
+
+    /// <summary>
+    ///     Gets whether any compile, runtime or native asset of the dependency flows to the consumer. NuGet writes
+    ///     <c>exclude="Build,Analyzers"</c> on every ordinary dependency, so that attribute alone is no evidence; a
+    ///     dependency is build-only only when its <c>include</c> and <c>exclude</c> leave none of the three asset types
+    ///     (decision D69). Without either attribute every asset flows.
+    /// </summary>
+    public bool FlowsToConsumer
+    {
+        get
+        {
+            var included = Tokens(Include);
+            var excluded = Tokens(Exclude);
+            if (excluded.Contains("all"))
+            {
+                return false;
+            }
+
+            var allIncluded = included.Count == 0 || included.Contains("all");
+            return RuntimeAssets.Any(asset => (allIncluded || included.Contains(asset)) && !excluded.Contains(asset));
+        }
+    }
+
+    /// <summary>
+    ///     Splits an asset list into its lowercase tokens.
+    /// </summary>
+    /// <param name="text">The attribute text, or null.</param>
+    /// <returns>The tokens; empty for no text.</returns>
+    private static HashSet<string> Tokens(string? text) =>
+        text == null
+            ? []
+            : text.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(token => token.Trim().ToLowerInvariant())
+                .Where(token => token.Length > 0)
+                .ToHashSet(StringComparer.Ordinal);
+}
 
 /// <summary>
 ///     A dependency group of a nuspec: the dependencies of one target framework, or the dependencies that no group holds.
@@ -163,14 +207,30 @@ internal sealed class NuspecInfo
             ? (string?)repository.Attribute("url")
             : null;
 
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var dependencies = new List<NuspecDependency>();
         foreach (var dependency in metadata.Descendants().Where(e => e.Name.LocalName == "dependency"))
         {
             var id = (string?)dependency.Attribute("id");
-            if (id is not null && id.Trim().Length > 0 && seen.Add(id))
+            if (id is null || id.Trim().Length == 0)
             {
-                dependencies.Add(new NuspecDependency(id, (string?)dependency.Attribute("version")));
+                continue;
+            }
+
+            var read = new NuspecDependency(
+                id,
+                (string?)dependency.Attribute("version"),
+                (string?)dependency.Attribute("include"),
+                (string?)dependency.Attribute("exclude"));
+            if (!seen.TryGetValue(id, out var index))
+            {
+                seen[id] = dependencies.Count;
+                dependencies.Add(read);
+            }
+            else if (read.FlowsToConsumer && !dependencies[index].FlowsToConsumer)
+            {
+                // The first range wins, but a group in which the assets flow is the evidence that they do (decision D69)
+                dependencies[index] = dependencies[index] with { Include = read.Include, Exclude = read.Exclude };
             }
         }
 
@@ -211,7 +271,11 @@ internal sealed class NuspecInfo
     {
         static NuspecDependency? Read(XElement dependency) =>
             (string?)dependency.Attribute("id") is { } id && id.Trim().Length > 0
-                ? new NuspecDependency(id, (string?)dependency.Attribute("version"))
+                ? new NuspecDependency(
+                    id,
+                    (string?)dependency.Attribute("version"),
+                    (string?)dependency.Attribute("include"),
+                    (string?)dependency.Attribute("exclude"))
                 : null;
 
         var groups = new List<NuspecDependencyGroup>();

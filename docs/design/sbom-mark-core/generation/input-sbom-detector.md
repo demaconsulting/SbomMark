@@ -49,7 +49,9 @@ not valid, else null. The default role is `contained`. The scope of a dependency
    (decision D63: no creation time).
 5. The link roles set `sbommark:linkage` (`static` or `dynamic`) and `sbommark:linkageBasis` `declared` on the root; a
    declaration outranks an inference (decision D43). The information SBM3042 names the file, the root, the role, the
-   number of components that were added and the number of build-only components that were left out.
+   number of components that were added and the numbers of build-only components and of components that no edge of the
+   SBOM reaches from its root that were left out (decision D69). An input SBOM is neither classified for delivery nor
+   given a supplier from its authors.
 
 #### Error Handling
 

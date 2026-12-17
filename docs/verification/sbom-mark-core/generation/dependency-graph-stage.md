@@ -125,3 +125,44 @@ the test of the same name.
 letter case, trying the names in order; the resolver declares and concludes an expression, declares a file without
 concluding it, reports a file larger than the limit as unreadable and gives no entry an unresolved license. These
 scenarios are tested by the tests of the same names.
+
+**ProjectLicense_SiblingConcludedByOwnDecoration_AndExpression_Carried**: A sibling that declares `MIT` and concludes
+`MIT AND OFL-1.1-RFN` in its own decoration has that conclusion carried, with the provenance `decoration` and the
+property `sbommark:concludedSource=sibling-decoration`, while a sibling without a decoration keeps its first-party
+conclusion without the property and the library is unchanged. This scenario is tested by the test of the same name
+(decision D68, 0.1.6).
+
+**ProjectLicense_SiblingLicenseFileRoot_ConcludedByAndExpression_Carried** and
+**ProjectLicense_SiblingLicenseFileRoot_ConcludedByOwnLicenseRef_Carried**: A sibling that declares a license file (a
+`LicenseRef-sbommark-` with its text) is concluded by an AND expression, or by the exact reference of its own file, with
+the license text in the model once. These scenarios are tested by the tests of the same names.
+
+**ProjectLicense_SiblingLicenseRef_CarriedOnlyWhenItsTextIsKnown**: A `LicenseRef-` in the conclusion is carried when a
+component of the same decoration supplies its text (which joins the model); a reference with no text, and a text that
+differs from the one that the model holds under the same id, leave the sibling as its declared license gave it, with no
+property, no exception and no diagnostic. This scenario is tested by the test of the same name.
+
+**ProjectLicense_BundledPublishedSiblingInTool_ConcludedCarried** and
+**ProjectLicense_BundledInternalProjectWithEntry_ConcludedCarried**: A bundled published project and an internal project
+that the caller gave an entry for carry the conclusion of their decoration like a dependency does. These scenarios are
+tested by the tests of the same names.
+
+**ProjectLicense_ConsumerConclusion_WinsOverCarriedAndRemovesMarker**: The decoration of the consumer replaces a carried
+conclusion (provenance `decoration`), a reviewed conclusion of the consumer replaces another one (provenance `review`,
+with its reason), and neither leaves the marker. This scenario is tested by the test of the same name.
+
+**ProjectLicense_SiblingWithoutMatchingOverride_Unchanged**: An override of another package, one of another exact
+version and one that sets only the declared license conclude nothing (an expression stays first-party, a license file
+stays not concluded); a sibling whose declared license is invalid carries no conclusion. This scenario is tested by the
+test of the same name.
+
+**ProjectLicense_SiblingOverrides_LastMatchWinsAndNoAssertionClears**: Over several decorations the last override that
+matches (by name pattern or by purl) wins, and `NOASSERTION` clears the conclusion without a marker. This scenario is
+tested by the test of the same name.
+
+**ProjectLicense_SiblingDecoration_LoadedWithItsOwnVariables_Carried**: A conclusion that names a variable of the
+sibling is the value that the caller loaded the decoration with. This scenario is tested by the test of the same name.
+
+**ProjectLicense_ConcludedSourceProperty_RoundTripsInBothFormats**: The marker is written as a CycloneDX property and an
+SPDX comment line, and a document that is read back keeps it, the concluded license and its provenance. This scenario
+is tested by the test of the same name.

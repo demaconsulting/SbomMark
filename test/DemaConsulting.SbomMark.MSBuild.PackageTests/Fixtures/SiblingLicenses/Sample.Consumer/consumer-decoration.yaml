@@ -1,0 +1,7 @@
+# The decoration of the consumer in the test that proves that the consumer's own conclusion wins over the one that a
+# sibling carries.
+---
+schema: sbommark-decoration/1
+overrides:
+  - match: {name: Sample.Shared}
+    concluded-license: ISC

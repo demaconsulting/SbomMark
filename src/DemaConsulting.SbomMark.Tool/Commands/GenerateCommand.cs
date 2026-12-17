@@ -96,6 +96,20 @@ internal static class GenerateCommand
             context.WriteFailure(ex);
             return;
         }
+
+        // The decorations of the projects of the same build are loaded now too, so that a file that cannot be loaded ends
+        // the command before any work is done (decision D68)
+        IReadOnlyList<SbomProjectLicense> projectLicenses;
+        try
+        {
+            projectLicenses = [.. context.GetOptions("--project-license").Select(ParseProjectLicense)];
+        }
+        catch (SbomException ex)
+        {
+            context.WriteFailure(ex);
+            return;
+        }
+
         var embed = context.HasFlag("--embed");
         if (context.HasFlag("--embed-notices") && !embed)
         {
@@ -138,9 +152,10 @@ internal static class GenerateCommand
             Decorations = decorations,
             InputSboms = [.. context.GetOptions("--input-sbom").Select(ParseInputSbom)],
             LicenseConclusions = [.. context.GetOptions("--conclude-license").Select(ParseConclusion)],
-            ProjectLicenses = [.. context.GetOptions("--project-license").Select(ParseProjectLicense)],
+            ProjectLicenses = projectLicenses,
             ConformanceProfiles = ParseConformance(context.GetOption("--conformance")),
-            ConformanceIncludeExcluded = context.HasFlag("--conformance-include-excluded")
+            ConformanceIncludeExcluded = context.HasFlag("--conformance-include-excluded"),
+            UpstreamConformance = CheckCommand.ParseUpstreamConformance(context.GetOption("--upstream-conformance"))
         };
         var outputFolder = context.GetOption("--output") ?? (embed ? null : ".");
 
@@ -363,26 +378,7 @@ internal static class GenerateCommand
                 : throw new ArgumentException("--variable and --variable-file require --decoration <file>");
         }
 
-        var variables = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var file in files)
-        {
-            foreach (var pair in SbomDecoration.LoadVariables(file))
-            {
-                variables[pair.Key] = pair.Value;
-            }
-        }
-
-        foreach (var text in context.GetOptions("--variable"))
-        {
-            var split = text.IndexOf('=', StringComparison.Ordinal);
-            if (split <= 0)
-            {
-                throw new ArgumentException($"--variable requires name=value, not '{text}'");
-            }
-
-            variables[text[..split].Trim()] = text[(split + 1)..];
-        }
-
+        var variables = BuildVariables(files, context.GetOptions("--variable"), "--variable");
         return [.. paths.Select(path => SbomDecoration.Load(path, variables))];
     }
 
@@ -465,15 +461,29 @@ internal static class GenerateCommand
     /// <summary>
     ///     Parses the value of <c>--project-license</c>:
     ///     <c>name=&lt;name&gt;[&amp;alias=&lt;name&gt;]&amp;license=&lt;expression&gt;</c> or
-    ///     <c>name=&lt;name&gt;[&amp;alias=&lt;name&gt;]&amp;file=&lt;path&gt;</c>, in which every value is percent-encoded
-    ///     (decision D68).
+    ///     <c>name=&lt;name&gt;[&amp;alias=&lt;name&gt;]&amp;file=&lt;path&gt;</c>, optionally followed by the decorations of the
+    ///     project: <c>&amp;decoration=&lt;path&gt;</c>, <c>&amp;variable-file=&lt;path&gt;</c> and
+    ///     <c>&amp;variable=&lt;name&gt;%3D&lt;value&gt;</c>, each repeatable. Every value is percent-encoded (decision D68).
     /// </summary>
     /// <param name="spec">The option value.</param>
     /// <returns>The project license; the generator checks the values.</returns>
-    /// <exception cref="ArgumentException">Thrown when a part is empty (a leading, trailing or doubled <c>&amp;</c>), is not <c>name=</c>, <c>alias=</c>, <c>license=</c> or <c>file=</c>, or is repeated.</exception>
+    /// <remarks>
+    ///     The decorations are loaded with the variables of the project, built as the variables of the decorations of the
+    ///     run are: the <c>variable-file=</c> files in order (a later file wins), then the <c>variable=</c> entries, which
+    ///     win over every file. The generator reads only what concludes the project itself.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when a part is empty (a leading, trailing or doubled <c>&amp;</c>), is not one of the keys, a key that
+    ///     may be given once is repeated, a <c>variable=</c> is not <c>name=value</c>, or a variable is given without a
+    ///     decoration.
+    /// </exception>
+    /// <exception cref="SbomException">Thrown with SBM4001 to SBM4010 when a decoration file or a variable file of the project is invalid.</exception>
     private static SbomProjectLicense ParseProjectLicense(string spec)
     {
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var decorationPaths = new List<string>();
+        var variableFiles = new List<string>();
+        var assignments = new List<string>();
         foreach (var part in spec.Split('&'))
         {
             if (part.Length == 0)
@@ -484,21 +494,77 @@ internal static class GenerateCommand
 
             var split = part.IndexOf('=', StringComparison.Ordinal);
             var key = split < 0 ? string.Empty : part[..split];
-            if (!ProjectLicenseKeys.Contains(key, StringComparer.OrdinalIgnoreCase) ||
-                !values.TryAdd(key, Uri.UnescapeDataString(part[(split + 1)..])))
+            var value = split < 0 ? string.Empty : Uri.UnescapeDataString(part[(split + 1)..]);
+            if (string.Equals(key, "decoration", StringComparison.OrdinalIgnoreCase))
+            {
+                decorationPaths.Add(value);
+            }
+            else if (string.Equals(key, "variable-file", StringComparison.OrdinalIgnoreCase))
+            {
+                variableFiles.Add(value);
+            }
+            else if (string.Equals(key, "variable", StringComparison.OrdinalIgnoreCase))
+            {
+                assignments.Add(value);
+            }
+            else if (!ProjectLicenseKeys.Contains(key, StringComparer.OrdinalIgnoreCase) || !values.TryAdd(key, value))
             {
                 throw new ArgumentException(
-                    $"--project-license part '{part}' must be name=, alias=, license= or file=, each at most once, with a percent-encoded value");
+                    $"--project-license part '{part}' must be name=, alias=, license=, file=, decoration=, variable-file= or variable=; all but the last three at most once, with a percent-encoded value");
             }
         }
 
+        if (decorationPaths.Count == 0 && (variableFiles.Count > 0 || assignments.Count > 0))
+        {
+            throw new ArgumentException($"--project-license value '{spec}' gives variables but no decoration=<path>");
+        }
+
+        // The decorations are the project's own: they are loaded with its variables, and a file that cannot be loaded is
+        // an error, because the project's own pack would fail on it too
+        var variables = BuildVariables(variableFiles, assignments, "--project-license variable=");
         return new SbomProjectLicense
         {
             Name = values.GetValueOrDefault("name", string.Empty),
             Alias = values.GetValueOrDefault("alias"),
             License = values.GetValueOrDefault("license"),
             LicenseFile = values.GetValueOrDefault("file"),
+            Decorations = [.. decorationPaths.Select(path => SbomDecoration.Load(path, variables))],
         };
+    }
+
+    /// <summary>
+    ///     Builds the variables of decorations: the variable files in order (a later file wins), then the assignments,
+    ///     which win over every file (decision D37).
+    /// </summary>
+    /// <param name="files">The variable files.</param>
+    /// <param name="assignments">The <c>name=value</c> assignments.</param>
+    /// <param name="option">The option, for the message.</param>
+    /// <returns>The variables.</returns>
+    /// <exception cref="ArgumentException">Thrown when an assignment is not <c>name=value</c>.</exception>
+    /// <exception cref="SbomException">Thrown with SBM4001 to SBM4010 when a variable file is invalid.</exception>
+    private static Dictionary<string, string> BuildVariables(IEnumerable<string> files, IEnumerable<string> assignments, string option)
+    {
+        var variables = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            foreach (var pair in SbomDecoration.LoadVariables(file))
+            {
+                variables[pair.Key] = pair.Value;
+            }
+        }
+
+        foreach (var text in assignments)
+        {
+            var split = text.IndexOf('=', StringComparison.Ordinal);
+            if (split <= 0)
+            {
+                throw new ArgumentException($"{option} requires name=value, not '{text}'");
+            }
+
+            variables[text[..split].Trim()] = text[(split + 1)..];
+        }
+
+        return variables;
     }
 
     /// <summary>

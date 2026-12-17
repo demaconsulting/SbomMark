@@ -68,6 +68,17 @@ public sealed class SbomCheckOptions
     public bool IncludeExcluded { get; init; }
 
     /// <summary>
+    ///     Gets what the findings do that only the SBOM of a dependency package causes (decision D69): a component rule
+    ///     that fails for components that the detector <c>embedded-sbom</c> alone produced gives SBM7308 (a warning, the
+    ///     default <see cref="SbomUpstreamConformance.Warn"/>), SBM7309 (an error, <see cref="SbomUpstreamConformance.Error"/>)
+    ///     or one SBM7310 information (<see cref="SbomUpstreamConformance.Ignore"/>) instead of the rule code. The
+    ///     tool's check does not count SBM7308 as failing. A finding about any other component keeps its rule code, and a
+    ///     component that a decoration or another detector completes is not upstream-only. The document-level rules and
+    ///     the license policy are not affected.
+    /// </summary>
+    public SbomUpstreamConformance UpstreamConformance { get; init; }
+
+    /// <summary>
     ///     Gets the path of a license policy file (YAML, schema <c>sbommark-license-policy/1</c>), or null for no
     ///     license policy. A missing or invalid file throws SBM7305. The keys are <c>schema</c> (required),
     ///     <c>allow</c> and <c>deny</c> (lists of SPDX license identifiers, each a single identifier, a <c>+</c>

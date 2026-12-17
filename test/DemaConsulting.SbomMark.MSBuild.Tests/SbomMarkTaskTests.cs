@@ -722,6 +722,33 @@ public class SbomMarkTaskTests
     }
 
     /// <summary>
+    ///     Proves decision D69 in the task: the upstream data-quality warning (SBM7308) stays a warning under
+    ///     <c>TreatWarningsAsErrors</c> (it is a conformance finding), and the error that the setting <c>error</c> gives
+    ///     (SBM7309) is logged as an error, so that the pack fails.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTask_RelayToolLine_UpstreamFindings_WarningStaysAndErrorFails()
+    {
+        // Arrange
+        const string warningLine = "SbomMark : warning SBM7308: Components that only the SBOM of a dependency package describes fail a conformance rule: SBM7001; upstream: pkg:nuget/A@1 x";
+        const string errorLine = "SbomMark : error SBM7309: Components that only the SBOM of a dependency package describes fail a conformance rule: SBM7001; upstream: pkg:nuget/A@1 x";
+        var warned = new RecordingBuildEngine();
+        var failed = new RecordingBuildEngine();
+        var warnedTask = new SbomMarkTask { BuildEngine = warned, TreatWarningsAsErrors = true };
+        var failedTask = new SbomMarkTask { BuildEngine = failed };
+
+        // Act
+        warnedTask.RelayToolLine(warningLine, MessageImportance.Normal);
+        failedTask.RelayToolLine(errorLine, MessageImportance.Normal);
+
+        // Assert
+        Assert.Equal("SBM7308", Assert.Single(warned.Warnings).Code);
+        Assert.Empty(warned.Errors);
+        Assert.Equal("SBM7309", Assert.Single(failed.Errors).Code);
+        Assert.True(failedTask.Log.HasLoggedErrors);
+    }
+
+    /// <summary>
     ///     Proves that a code in <c>WarningsNotAsErrors</c> or in <c>NoWarn</c> (in any letter case, separated by
     ///     semicolons, commas or white space) stays a warning although <c>TreatWarningsAsErrors</c> is set (MSBuild turns
     ///     the second into a message), and that a conformance finding (<c>SBM7xxx</c>) is never promoted by it.
@@ -738,6 +765,7 @@ public class SbomMarkTaskTests
     [InlineData("SBM3004", null, null, false)]
     [InlineData("SBM7207", null, null, true)]
     [InlineData("sbm7208", null, null, true)]
+    [InlineData("SBM7308", null, null, true)]
     [InlineData("SBM7101", "SBM3004", "SBM5002", true)]
     public void SbomMarkTask_IsPromotedToError_WarningControlLists_ExemptCodes(
         string code,
@@ -760,6 +788,7 @@ public class SbomMarkTaskTests
     [Theory]
     [InlineData("SbomMark : warning SBM3004: Licenses could not be resolved: 2 occurrence(s)", "SbomMark : error SBM3004: Licenses could not be resolved: 2 occurrence(s)")]
     [InlineData("SbomMark : warning SBM7207: Components have no license: 3 affected", "SbomMark : warning SBM7207: Components have no license: 3 affected")]
+    [InlineData("SbomMark : warning SBM7308: upstream data-quality finding", "SbomMark : warning SBM7308: upstream data-quality finding")]
     [InlineData("C:\\p\\Lib.nupkg(1,2): warning SBM3014: stale", "C:\\p\\Lib.nupkg(1,2): error SBM3014: stale")]
     [InlineData("SbomMark : warning CS1234: not ours", "SbomMark : warning CS1234: not ours")]
     [InlineData("SbomMark : error SBM3001: assets missing", "SbomMark : error SBM3001: assets missing")]

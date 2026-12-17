@@ -238,6 +238,26 @@ public partial class DecorationAndConformanceTests
     }
 
     /// <summary>
+    ///     Proves decision D69 at the package level: <c>SbomMarkUpstreamConformance</c> defaults to <c>warn</c>, so the
+    ///     pack passes, and its value reaches the tool as <c>--upstream-conformance</c>, which rejects a value that is not
+    ///     <c>warn</c>, <c>error</c> or <c>ignore</c> and so fails the pack.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_UpstreamConformanceProperty_DefaultWarnAndReachesTheTool()
+    {
+        // Arrange
+        using var workspace = PackageTestHarness.Prepare("Direct");
+
+        // Act: the default and an explicit valid value pass; an invalid value reaches the tool and is rejected
+        workspace.Pack("SampleLib.csproj", "-p:SbomMarkUpstreamConformance=ignore").Succeeded();
+        var invalid = workspace.Pack("SampleLib.csproj", "-p:SbomMarkUpstreamConformance=maybe");
+
+        // Assert
+        Assert.NotEqual(0, invalid.ExitCode);
+        Assert.Contains("--upstream-conformance must be warn, error or ignore, not 'maybe'", invalid.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the profile property selects the profiles: with the NTIA profile alone no BSI rule is reported.
     /// </summary>
     [Fact]

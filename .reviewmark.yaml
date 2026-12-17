@@ -227,6 +227,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Api/SbomAssetsBinding.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomReportOptions.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomInstallerEvidence.cs"
+      - "src/DemaConsulting.SbomMark/Api/SbomUpstreamConformance.cs"
       - "src/DemaConsulting.SbomMark/Api/ISbomDetector.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomDetectionContext.cs"
       - "src/DemaConsulting.SbomMark/Api/SbomDetection.cs"
@@ -606,6 +607,7 @@ reviews:
       - "src/DemaConsulting.SbomMark/Conformance/RuleEngine.cs"
       - "src/DemaConsulting.SbomMark/Conformance/ConformanceRule.cs"
       - "test/DemaConsulting.SbomMark.Tests/Conformance/RuleEngineTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Conformance/UpstreamConformanceTests.cs"
 
   - id: SbomMarkCore-Conformance-NtiaProfile
     title: Review that SbomMarkCore Conformance NtiaProfile Implementation is Correct
@@ -1002,6 +1004,8 @@ reviews:
       - "docs/verification/sbom-mark-core/generation/embedded-sbom-merger.md"
       - "src/DemaConsulting.SbomMark/Generation/EmbeddedSbomMerger.cs"
       - "test/DemaConsulting.SbomMark.Tests/Generation/EmbeddedSbomMergerTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Generation/UpstreamDeliveryTests.cs"
+      - "test/DemaConsulting.SbomMark.Tests/Fixtures/Embedded/flat-upstream-1.2.0.*"
   - id: SbomMarkCore-Reporting-MarkdownReporter
     title: Review that SbomMarkCore Reporting MarkdownReporter Implementation is Correct
     context:

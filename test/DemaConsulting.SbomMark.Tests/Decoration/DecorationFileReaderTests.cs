@@ -618,6 +618,29 @@ public class DecorationFileReaderTests
     }
 
     /// <summary>
+    ///     Proves that a concluded license override with an identifier of the SPDX License List that older snapshots
+    ///     lacked (WordNet, added in release 3.28.0) is read, so that no SBM4009 is reported.
+    /// </summary>
+    [Fact]
+    public void DecorationFileReader_Read_OverrideConcludedLicenseWordNet_Accepted()
+    {
+        // Act: an override with WordNet as the concluded license, and a component with WordNet in an expression
+        var data = Read(Header + """
+            components:
+              - id: a
+                name: A
+                license: MIT AND WordNet
+            overrides:
+              - match: { name: "Example.*" }
+                concluded-license: WordNet
+            """);
+
+        // Assert: both are read, with the canonical identifier
+        Assert.Equal("WordNet", Assert.Single(data.Overrides).ConcludedLicense!.ToString());
+        Assert.Equal("MIT AND WordNet", Assert.Single(data.Components).License!.ToString());
+    }
+
+    /// <summary>
     ///     Proves that the embedded JSON Schema resource exists and is the schema of version 1.
     /// </summary>
     [Fact]

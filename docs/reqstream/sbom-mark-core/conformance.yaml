@@ -71,6 +71,26 @@ sections:
               - ConformanceSubsystem_DeliveryScope_IncludeExcluded_EvaluatesAll
               - ConformanceSubsystem_DeliveryScope_ExcludedWithoutDependencyEntry_SkippedByDefaultEvaluatedStrict
 
+          - id: SbomMarkCore-Conformance-UpstreamFindings
+            title: >-
+              The Conformance subsystem shall report the findings of a component rule that only an upstream SBOM causes
+              apart from the findings about the components of the project itself: by the upstream conformance setting as
+              SBM7308 warnings (the default), SBM7309 errors or one SBM7310 information, whether the model was generated
+              or loaded, with the rule and the source SBOM in the message, while a finding about any other component
+              keeps its rule code and a gap that a decoration fills is resolved.
+            justification: |
+              A consumer cannot change the data that an upstream SBOM lacks, and must still see it; the project's own
+              gaps keep the strict gate (decision D69, see the Design Decisions document).
+            children:
+              - SbomMarkCore-RuleEngine-UpstreamFindings
+            tests:
+              - SbomGenerator_Generate_NtiaOnConsumerOfFlatSbom_DefaultWarnReportsUpstreamAsWarningsOnly
+              - SbomGenerator_Generate_UpstreamErrorMode_ReturnsSbm7309Errors
+              - SbomGenerator_Generate_UpstreamIgnoreMode_ReturnsNoUpstreamFindings
+              - SbomGenerator_Generate_FirstPartyGapNextToUpstream_StillFailsWithOriginalCode
+              - SbomGenerator_Generate_SupplierDecorationOnUpstreamComponent_ResolvesTheFinding
+              - SbomDocument_Check_UpstreamConformanceModes_ClassifyFromLoadedDocumentProperties
+
           - id: SbomMarkCore-Conformance-EmbeddedContent
             title: >-
               The Conformance subsystem shall not ask content that was assembled into a file of another component and

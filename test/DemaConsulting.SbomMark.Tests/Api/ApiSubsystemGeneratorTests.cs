@@ -151,4 +151,41 @@ public class ApiSubsystemGeneratorTests
         });
         Assert.Equal("Fixture.Lib", valid.Document.Subject?.Name);
     }
+
+    /// <summary>
+    ///     Proves that the decorations of a project license keep a read-only snapshot, that a null list is rejected when
+    ///     it is set, that the default is none, and that a null decoration in the list is an argument error when the SBOM is
+    ///     generated (decision D68).
+    /// </summary>
+    [Fact]
+    public void ApiSubsystem_ProjectLicenseDecorations_SnapshotNullListAndNullElement()
+    {
+        // Arrange
+        var decoration = SbomDecoration.Parse("schema: sbommark-decoration/1\n", "sibling.yaml", null);
+        var decorations = new List<SbomDecoration> { decoration };
+        var entry = new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = decorations };
+
+        // Act: change the caller's list
+        decorations.Clear();
+
+        // Assert: the entry kept its decoration, the list cannot be changed, and the default is none
+        Assert.Same(decoration, Assert.Single(entry.Decorations));
+        Assert.True(((ICollection<SbomDecoration>)entry.Decorations).IsReadOnly);
+        Assert.Empty(new SbomProjectLicense { Name = "Contoso.Core", License = "MIT" }.Decorations);
+        Assert.Throws<ArgumentNullException>(() => new SbomProjectLicense { Decorations = null! });
+
+        // Assert: a null element is named by the argument error before anything is generated
+        using var fixture = new PackageFixture();
+        var (package, assets) = GenerationScenarios.DeclaredDependencies(fixture);
+        var options = new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = GenerationScenarios.Timestamp,
+            ProjectLicenses = [new SbomProjectLicense { Name = "Contoso.Core", License = "MIT", Decorations = [decoration, null!] }],
+        };
+        var error = Assert.Throws<ArgumentException>(() => SbomGenerator.Generate(options));
+        Assert.Contains("Contoso.Core", error.Message, StringComparison.Ordinal);
+    }
 }

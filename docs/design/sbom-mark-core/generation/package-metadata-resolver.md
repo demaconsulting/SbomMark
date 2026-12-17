@@ -26,10 +26,16 @@ as a `PackageFolder` below the trusted package cache folder, which every later r
 
 **NuspecInfo**: `sealed class` — `Id`, `Version`, `Authors`, `Description`, `Copyright`, `ProjectUrl`, `LicenseType`
 (`expression` or `file`), `License` (the expression or the package-relative file path), `LicenseUrl` (the deprecated
-URL), `RepositoryUrl`, `DevelopmentDependency` and `Dependencies` (a list of `NuspecDependency` with `Id` and `Range`,
-each package id once, over all dependency groups; the first range wins). Empty elements are null. `Authors` is the
+URL), `RepositoryUrl`, `DevelopmentDependency` and `Dependencies` (a list of `NuspecDependency` with `Id`, `Range`,
+`Include` and `Exclude`, each package id once, over all dependency groups; the first range wins, except that the
+`include` and `exclude` of a group in which the assets flow replace those of a first group in which they do not). Empty
+elements are null. `Authors` is the
 trimmed text as written; the internal static `NormalizeAuthors(string?)` turns it into the text of the inferred
-supplier and manufacturer.
+supplier and manufacturer. `NuspecDependency.FlowsToConsumer` (decision D69) tells whether a compile, runtime or native
+asset of the dependency flows to the consumer: the assets are `include` (all when it is absent or lists `All`) without
+`exclude` (an `All` removes every asset; case-insensitive, separated by commas or semicolons). The NuGet default
+`exclude="Build,Analyzers"` leaves all three, so it is no evidence of a build-only dependency; only a dependency that
+leaves none of them is.
 
 Both types are immutable after construction. The resolver is stateless and thread-safe.
 

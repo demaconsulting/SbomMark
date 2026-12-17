@@ -28,6 +28,10 @@ The tests belong to the `Sequential` collection, because they replace the consol
 - A CycloneDX `scope: excluded` component and an SPDX `BUILD_TOOL_OF` component are skipped by default (one `info
   SBM7307` line, `No findings.` and exit code 0) and evaluated with `--include-excluded` (a warning and exit code 1);
   the summary counts warnings and errors only, and the report lists the information without counting it.
+- The upstream data-quality warning SBM7308 is printed and named apart in the summary, and does not fail the check, with
+  the default gate and with `--fail-on error`; `--upstream-conformance error` makes it SBM7309 and fails the check,
+  `ignore` prints one SBM7310 information; a gap in another component still fails with its rule code, and another value
+  of the option exits with 1 and the reason (decision D69).
 
 #### Test Scenarios
 
@@ -57,6 +61,25 @@ test of the same name.
 **CheckCommand_Run_SkippedInfoWithWarnings_SummaryCountsWarningsOnly**: With warnings and the skipped information, the
 information is one line of its own and the summary counts the warning lines only. This scenario is tested by the test
 of the same name.
+
+**CheckCommand_Run_UpstreamWarnings_DoNotFailDefaultFailOnWarning**: A document whose only gap is a component that an
+upstream SBOM alone describes (it records the detector `embedded-sbom` and its source SBOM) is checked with the NTIA
+profile, by default, with `--fail-on warning`, with `--fail-on error` and with `--upstream-conformance warn`: the output
+has `warning SBM7308:` naming the component and `upstream: pkg:nuget/Dep.One@2.0.0 _manifest/cyclonedx/bom.cdx.json`, no
+SBM7001, and `No findings. 1 upstream data-quality warning(s) (SBM7308) do not fail the check.`; standard error is empty
+and the exit code is 0. This scenario is tested by the test of the same name.
+
+**CheckCommand_Run_UpstreamErrorAndIgnore_FailAndPassAsConfigured**: The same document with `--upstream-conformance
+error` prints `error SBM7309:` and `1 finding(s): 1 error(s), 0 warning(s).`, writes `Check failed:` and exits with 1;
+with `ignore` it prints `info SBM7310:` and no SBM7308 and exits with 0. This scenario is tested by the test of the same
+name.
+
+**CheckCommand_Run_FirstPartyGapNextToUpstream_Fails**: The document also holds a component without a supplier that no
+upstream SBOM describes; with `warn` and with `ignore` the output has `warning SBM7001:` naming only that component, the
+summary counts one warning, and the exit code is 1. This scenario is tested by the test of the same name.
+
+**CheckCommand_Run_UpstreamConformanceInvalidValue_ExitsOneWithMessage**: `--upstream-conformance maybe` exits with 1
+and says that the value must be warn, error or ignore. This scenario is tested by the test of the same name.
 
 **CheckCommand_BuildReport_OnlyInformation_NoFindingsAndInformationRow**: The report of a check whose only finding is
 the SBM7307 information says `No findings.` and then lists the information row. This scenario is tested by the test of

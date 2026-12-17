@@ -188,6 +188,13 @@ profile with the built tool: by default each exits with 0 and prints `info SBM73
 `--include-excluded` each exits with 1 and prints `warning SBM7001:` naming the analyzer and no SBM7307. This scenario
 is tested by `SbomMarkTool_Check_IncludeExcluded_EvaluatesBuildOnlyComponents`.
 
+**SbomMarkTool_Check_UpstreamConformance_DefaultWarnPassesErrorFails**: A CycloneDX document whose only gap is a
+component that an upstream SBOM alone describes is checked against the NTIA profile with the built tool: with
+`--fail-on warning` it exits with 0 and prints `warning SBM7308:`; with `--upstream-conformance error` it exits with 1
+and prints `error SBM7309:`; and a document that also has a component without a supplier that no upstream SBOM describes
+exits with 1 and prints `warning SBM7001:` (decision D69). This scenario is tested by
+`SbomMarkTool_Check_UpstreamConformance_DefaultWarnPassesErrorFails`.
+
 **SbomMarkTool_Generate_ConcludeLicense_ThroughResponseFile_AppliedOrRejected**: The built tool is run with a response
 file, as the MSBuild extension does, that holds `--conclude-license` with a percent-encoded reason (`;`, `&` and `=`), a
 percent-encoded version range `[1.0.0, 2.0.0)` and the declared license `MIT`; the CycloneDX component has the reason
@@ -200,10 +207,16 @@ tested by the test of the same name (decisions D54 and D55).
 file, as the MSBuild extension does, that holds `--project-license` for the project `Fixture.Sibling` with the
 percent-encoded path of a license file in a folder whose name holds a semicolon. The SPDX document declares for the
 sibling a `LicenseRef-sbommark-Fixture.Sibling-` with the text of the file, and `MIT` for the package. This scenario is
-tested by the test of the same name (decision D68). **SbomMarkTool_Verify_Tampered_ExitsOne**: A package that embeds its
-SBOMs (written with the built tool's own `generate --embed` code path) is verified with the built tool, which exits with
-0 and prints that the package matches; after an entry is added to the package, it exits with 1 and prints SBM6003. This
-scenario is tested by `SbomMarkTool_Verify_Tampered_ExitsOne`.
+tested by the test of the same name (decision D68).
+**SbomMarkTool_Generate_ProjectLicenseDecoration_ThroughResponseFile_ConcludedLicenseCarried**: The built tool is run
+with a response file that holds `--project-license` for `Fixture.Sibling` with a license file, a decoration and a
+variable file, all percent-encoded and in a folder whose name holds a semicolon. The SPDX document declares a
+`LicenseRef-sbommark-Fixture.Sibling-` for the sibling, concludes `MIT AND CC-BY-4.0` (the variable of the variable
+file) with the comment line `sbommark:concludedSource=sibling-decoration`, and keeps `MIT` for the package. This
+scenario is tested by the test of the same name (decision D68, 0.1.6). **SbomMarkTool_Verify_Tampered_ExitsOne**: A
+package that embeds its SBOMs (written with the built tool's own `generate --embed` code path) is verified with the
+built tool, which exits with 0 and prints that the package matches; after an entry is added to the package, it exits
+with 1 and prints SBM6003. This scenario is tested by `SbomMarkTool_Verify_Tampered_ExitsOne`.
 
 **SbomMarkTool_Extract_WritesSidecarsWithArtifactHash**: `extract --output` is run with the built tool on a package that
 embeds its SBOMs; both files exist and contain the SHA-512 of the package. This scenario is tested by

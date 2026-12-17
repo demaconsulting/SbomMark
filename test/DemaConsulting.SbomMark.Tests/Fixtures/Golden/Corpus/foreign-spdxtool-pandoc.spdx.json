@@ -8,7 +8,7 @@
       "Tool: DemaConsulting.SpdxTool-2.10.1\u002B0178daf80008dcdca11866edb94be5a6c563f714",
       "Tool: Microsoft.SBOMTool-4.1.13"
     ],
-    "licenseListVersion": "3.27"
+    "licenseListVersion": "3.29"
   },
   "name": "DemaConsulting.PandocTool 3.14.0",
   "dataLicense": "CC0-1.0",

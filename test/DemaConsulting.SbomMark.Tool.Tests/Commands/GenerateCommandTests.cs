@@ -536,6 +536,117 @@ public class GenerateCommandTests
     }
 
     /// <summary>
+    ///     Test that <c>--project-license</c> with the decorations of the sibling (a decoration, a variable file and a
+    ///     variable, percent-encoded, the decoration in a folder whose name holds a semicolon) carries the sibling's own
+    ///     concluded license into the written SBOM, loaded with the sibling's variables, while the sibling without
+    ///     decoration keeps its first-party conclusion and the consumer's own <c>--conclude-license</c> wins (decision
+    ///     D68, 0.1.6).
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ProjectLicenseDecoration_ConcludedLicenseCarried()
+    {
+        // Arrange: the decoration of the sibling concludes "Apache-2.0 AND <variable>" and names the sibling by a variable
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, withSibling: true);
+        Directory.CreateDirectory(folder.Combine("sibling;dir"));
+        var decoration = folder.Combine("sibling;dir/sbom-decoration.yaml");
+        File.WriteAllText(
+            decoration,
+            "schema: sbommark-decoration/1\noverrides:\n  - match: { name: \"${sibling-name}\" }\n    concluded-license: \"Apache-2.0 AND ${extra-license}\"\n");
+        var variables = folder.Combine("sibling;dir/variables.json");
+        File.WriteAllText(variables, "{ \"sibling-name\": \"Fixture.Sibling\", \"extra-license\": \"Zlib\" }");
+        var carried = folder.Combine("carried");
+        var wins = folder.Combine("wins");
+        var plain = folder.Combine("plain");
+        var parts = ProjectLicense("Fixture.Sibling", "Apache-2.0") +
+                    "&decoration=" + Uri.EscapeDataString(decoration) +
+                    "&variable-file=" + Uri.EscapeDataString(variables) +
+                    "&variable=" + Uri.EscapeDataString("extra-license=OFL-1.1-RFN");
+
+        // Act
+        var carriedExit = CommandRunner.Run(GenerateCommand.Run, folder, out var carriedLog, fixture.GenerateArguments(carried, "--project-license", parts));
+        var winsExit = CommandRunner.Run(
+            GenerateCommand.Run,
+            folder,
+            out _,
+            fixture.GenerateArguments(
+                wins,
+                "--project-license",
+                parts,
+                "--conclude-license",
+                "id=Fixture.Sibling&license=ISC&reason=" + Uri.EscapeDataString("Reviewed by the consumer.")));
+        var plainExit = CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, fixture.GenerateArguments(plain, "--project-license", ProjectLicense("Fixture.Sibling", "Apache-2.0")));
+
+        // Assert: the variable of the command line wins over the variable file, and the marker is written
+        Assert.True(carriedExit == 0, carriedLog);
+        Assert.Equal("Apache-2.0", SpdxValue(carried, "Fixture.Sibling", "licenseDeclared"));
+        Assert.Equal("Apache-2.0 AND OFL-1.1-RFN", SpdxValue(carried, "Fixture.Sibling", "licenseConcluded"));
+        Assert.Contains(
+            "sbommark:concludedSource=sibling-decoration",
+            SpdxValue(carried, "Fixture.Sibling", "comment"),
+            StringComparison.Ordinal);
+
+        // Assert: the consumer's reviewed conclusion wins, and a sibling without decoration is unchanged
+        Assert.Equal(0, winsExit);
+        Assert.Equal("ISC", SpdxValue(wins, "Fixture.Sibling", "licenseConcluded"));
+        Assert.DoesNotContain("concludedSource", SpdxValue(wins, "Fixture.Sibling", "comment") ?? string.Empty, StringComparison.Ordinal);
+        Assert.Equal(0, plainExit);
+        Assert.Equal("Apache-2.0", SpdxValue(plain, "Fixture.Sibling", "licenseConcluded"));
+    }
+
+    /// <summary>
+    ///     Test that the parts of <c>--project-license</c> that give the decorations of the sibling are strict: a variable
+    ///     without a decoration, a variable that is not <c>name=value</c> and a repeated <c>license=</c> are argument
+    ///     errors, and a decoration file that cannot be loaded ends the command with the error that names the file
+    ///     (the sibling's own pack would fail on it too) and writes nothing.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_ProjectLicenseDecorationInvalid_FailsAndWritesNothing()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, withSibling: true);
+        var decoration = folder.Combine("sbom-decoration.yaml");
+        File.WriteAllText(decoration, "schema: sbommark-decoration/1\n");
+        var broken = folder.Combine("broken.yaml");
+        File.WriteAllText(broken, "overrides: [");
+        var missing = folder.Combine("missing.yaml");
+        var baseValue = ProjectLicense("Fixture.Sibling", "Apache-2.0");
+
+        // Act and assert: the argument errors
+        foreach (var value in new[]
+                 {
+                     baseValue + "&variable=" + Uri.EscapeDataString("a=b"),
+                     baseValue + "&variable-file=" + Uri.EscapeDataString(decoration),
+                     baseValue + "&decoration=" + Uri.EscapeDataString(decoration) + "&variable=" + Uri.EscapeDataString("no equals sign"),
+                     baseValue + "&decoration=" + Uri.EscapeDataString(decoration) + "&license=MIT",
+                 })
+        {
+            var output = folder.Combine("arg-" + Math.Abs(value.GetHashCode()));
+            var exception = Assert.Throws<ArgumentException>(() => CommandRunner.Run(
+                GenerateCommand.Run, folder, out _, fixture.GenerateArguments(output, "--project-license", value)));
+            Assert.Contains("--project-license", exception.Message, StringComparison.Ordinal);
+            Assert.False(Directory.Exists(output));
+        }
+
+        // Act and assert: a decoration that cannot be read or loaded is an error that names the file
+        foreach (var file in new[] { missing, broken })
+        {
+            var output = folder.Combine("load-" + Path.GetFileNameWithoutExtension(file));
+            var exitCode = CommandRunner.Run(
+                GenerateCommand.Run,
+                folder,
+                out var log,
+                fixture.GenerateArguments(output, "--project-license", baseValue + "&decoration=" + Uri.EscapeDataString(file)));
+            Assert.Equal(1, exitCode);
+            Assert.Contains("error SBM40", log, StringComparison.Ordinal);
+            Assert.Contains(Path.GetFileName(file), log, StringComparison.Ordinal);
+            Assert.False(Directory.Exists(output));
+        }
+    }
+
+    /// <summary>
     ///     Test that a malformed <c>--project-license</c> value (an unknown key, a part without a value separator, a
     ///     repeated key, or an empty part) is an argument error and nothing is written.
     /// </summary>
@@ -842,5 +953,51 @@ public class GenerateCommandTests
         Assert.Equal(0, stale);
         Assert.Contains("warning SBM3046:", staleLog, StringComparison.Ordinal);
         Assert.Contains("warning SBM3047:", staleLog, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that <c>--upstream-conformance</c> reaches the generator (decision D69): the default and <c>warn</c> print
+    ///     the upstream finding as the warning SBM7308 and exit 0, <c>error</c> prints the error SBM7309 and exits 1, and
+    ///     <c>ignore</c> prints the information SBM7310.
+    /// </summary>
+    [Theory]
+    [InlineData(null, 0, "warning SBM7308:")]
+    [InlineData("warn", 0, "warning SBM7308:")]
+    [InlineData("WARN", 0, "warning SBM7308:")]
+    [InlineData("error", 1, "error SBM7309:")]
+    [InlineData("ignore", 0, "info SBM7310:")]
+    public void GenerateCommand_Run_UpstreamConformance_FollowsTheSetting(string? mode, int expectedExitCode, string expectedLine)
+    {
+        // Arrange: Fixture.Dep embeds an SBOM that lists an npm package with no supplier
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path).WithUpstreamSbom();
+        string[] extra = mode == null
+            ? ["--conformance", "ntia-2021"]
+            : ["--conformance", "ntia-2021", "--upstream-conformance", mode];
+
+        // Act
+        var exitCode = CommandRunner.Run(GenerateCommand.Run, folder, out var log, fixture.GenerateArguments(folder.Combine("out"), extra));
+
+        // Assert: the line of the setting, and no upstream finding under the rule code
+        Assert.Equal(expectedExitCode, exitCode);
+        Assert.Contains(expectedLine, log, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM7001:", log, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a value of <c>--upstream-conformance</c> that is not <c>warn</c>, <c>error</c> or <c>ignore</c> is an
+    ///     argument error.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_UpstreamConformanceInvalidValue_IsAnArgumentError()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+
+        // Act / Assert
+        var error = Assert.Throws<ArgumentException>(() => CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, fixture.GenerateArguments(folder.Combine("out"), "--upstream-conformance", "maybe")));
+        Assert.Contains("--upstream-conformance must be warn, error or ignore, not 'maybe'", error.Message, StringComparison.Ordinal);
     }
 }
