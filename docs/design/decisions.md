@@ -19,6 +19,8 @@ requirements.
 - **Accepted for 0.1.0**: a decision that was Proposed (a recommendation, new or unchanged from the original) or
   Revised (changed or extended in response to a review finding) and that the owner approved for the 0.1.0 release on
   2026-12-14.
+- **Accepted for 0.1.5**: a decision that the owner approved as a bug fix for the 0.1.5 patch release on 2026-12-17
+  (D68).
 
 ## Summary
 
@@ -221,10 +223,10 @@ The summary lists every decision, D1 to D68, in order, each with the status that
   payload (the D51 convention extended to published projects, with the assembly's file name and classification);
   provenance `sbommark:completenessSource=build` and `sbommark:hashSource=payload`. Third-party packages,
   build-only references and the embedded-SBOM carry-through are unchanged (refines D28, D51, D53 and D63).
-- **D68** (**Proposed**, 2026-12-17; for 0.1.5, awaiting owner confirmation): A published project of the same build (a
-  package dependency or a bundled published project) carries the license of its own project, as the build states it, and
-  `NOASSERTION` with SBM3004 when none is stated, never the license of the package that is built; an internal project
-  that is never published keeps the license of the package. The additive input is
+- **D68** (**Accepted for 0.1.5**, 2026-12-17; patch release chosen by the owner): A published project of the same build
+  (a package dependency or a bundled published project) carries the license of its own project, as the build states it,
+  and `NOASSERTION` with SBM3004 when none is stated, never the license of the package that is built; an internal
+  project that is never published keeps the license of the package. The additive input is
   `SbomGenerationOptions.ProjectLicenses` (`SbomProjectLicense`), the tool option `--project-license` and the MSBuild
   task parameter `ProjectLicenses`, which the extension fills by evaluating the projects of the restore graph (fixes
   D28; refines D5, D23, D50, D51 and D54). The decision also records, as not changed, that a runtime package shown as
@@ -2946,7 +2948,8 @@ The summary lists every decision, D1 to D68, in order, each with the status that
 
 ### D68. A published project of the same build carries the license of its own project, never the license of the package
 
-- **Status**: **Proposed**, 2026-12-17, for the 0.1.5 patch release (awaiting owner confirmation). It fixes a defect of
+- **Status**: **Accepted for 0.1.5**, 2026-12-17. The owner decided that this is a bug fix and ships as the 0.1.5
+  patch release, the additive public API included (no minor release). It fixes a defect of
   D28 (the license of the project components; present since the first generation, so in every release from
   `0.1.0-beta.*` to `0.1.4`) and refines D5, D23, D28, D50, D51 and D54. It adds one public type (`SbomProjectLicense`)
   and one options property (`SbomGenerationOptions.ProjectLicenses`), both additive and listed in
