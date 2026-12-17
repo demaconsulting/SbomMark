@@ -54,9 +54,12 @@ document of Microsoft.Sbom.Targets (`MicrosoftSpdx`), any other supported docume
 For each node of the graph (the restore graph and the nodes of the `nuspec` detector), in key order, that is a package
 (not a project), is recorded, has package metadata (its folder is a trusted package folder, so an untrusted folder,
 SBM3021, has none) and flows to a consumer (runtime scope), the detector finds the SBOM and calls
-`EmbeddedSbomMerger.Merge`. A package that is build-only or development-only is not read: its parts do not flow to a
-consumer (decision D6), so a broken SBOM there is not even reported. The count that the merger returns is reported as
-SBM3031.
+`EmbeddedSbomMerger.Merge`, with the `DependencyEvidence` of the nuspec of the package (the ids that it declares, and
+the ids whose `include` and `exclude` leave no compile, runtime or native asset; null when the package has no nuspec). A
+package that is build-only or development-only is not read: its parts do not flow to a consumer (decision D6), so a
+broken SBOM there is not even reported. The numbers that the merger returns (`MergeOutcome`, decision D69) are reported
+for each package: SBM3031 twice, with the subject `build-only` and with the subject
+`not reached from the root of the SBOM`, and SBM3050 for the components that were kept and labeled `upstream-asserted`.
 
 **Find, Load and Check**: Read and verify one document.
 

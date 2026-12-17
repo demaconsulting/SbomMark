@@ -298,8 +298,10 @@ public sealed class SbomDiagnostic
     ///         <item><description><c>SBM3030</c> (warning): an SBOM that a dependency package carries does not describe
     ///         that package (no root, several roots, a root that is another package, or a package or file hash that
     ///         differs from the restored package) and was not merged.</description></item>
-    ///         <item><description><c>SBM3031</c> (info): the build-only components of the SBOMs that dependency packages
-    ///         carry were left out, counted; they do not flow to a consumer.</description></item>
+    ///         <item><description><c>SBM3031</c> (info): components of the SBOMs that dependency packages carry were left
+    ///         out, counted in two messages: the build-only ones (an SBOM scope or a nuspec dependency whose assets do not
+    ///         flow to a consumer as run-time assets), and the ones that the root of the SBOM does not reach at all.
+    ///         </description></item>
     ///         <item><description><c>SBM3032</c> (warning): reading an SBOM that a dependency package carries reported a
     ///         warning of the format reader (an invalid license expression replaced by <c>NOASSERTION</c>, dangling or
     ///         duplicate references); the message names the package, the document and the reader code.</description></item>
@@ -331,8 +333,8 @@ public sealed class SbomDiagnostic
     ///         component or several, or its root is the subject under a role other than <c>subject</c>. A named file is
     ///         evidence, so it never falls back silently.</description></item>
     ///         <item><description><c>SBM3042</c> (info): an input SBOM was merged; the message names the file, its root,
-    ///         its role, the number of components that it added and the number of build-only components that it left
-    ///         out.</description></item>
+    ///         its role, the number of components that it added and the numbers of build-only and unreached components
+    ///         that it left out.</description></item>
     ///         <item><description><c>SBM3043</c> (info): a folder or an installer holds a single-file bundle (a
     ///         <c>dotnet publish -p:PublishSingleFile=true</c> executable) and no assets file was named. The bundle keeps
     ///         its <c>*.deps.json</c> inside the executable, so the folder has no dependency manifest that is read; the
@@ -361,6 +363,9 @@ public sealed class SbomDiagnostic
     ///         (<see cref="SbomLicenseConclusion.Declared"/>) that the package no longer declares, so the review is stale
     ///         ("declared license changed since review: was X, now Y") and the conclusion was not applied to that
     ///         component.</description></item>
+    ///         <item><description><c>SBM3050</c> (info): components that only the SBOM of a dependency package lists
+    ///         (neither the nuspec of the dependency nor the restore graph does) were kept and labeled
+    ///         <c>sbommark:delivery=upstream-asserted</c>, counted.</description></item>
     ///     </list>
     ///     <para>
     ///         4xxx, decoration (see <see cref="SbomDecoration"/>):
@@ -533,6 +538,19 @@ public sealed class SbomDiagnostic
     ///         do not ship (build and development dependencies, CycloneDX <c>scope: excluded</c>); the message gives the
     ///         count and up to five names. Set <see cref="SbomCheckOptions.IncludeExcluded"/> or
     ///         <see cref="SbomGenerationOptions.ConformanceIncludeExcluded"/> to evaluate them.</description></item>
+    ///         <item><description><c>SBM7308</c> (warning, returned): the upstream data-quality finding. A component rule
+    ///         fails for components that only the SBOM of a dependency package describes (their detector is
+    ///         <c>embedded-sbom</c> alone), so the data is missing upstream and SbomMark cannot fill it in. One finding
+    ///         per failed rule replaces the rule code (SBM7001 and the like): the message names the rule, the number of
+    ///         components and examples, and the SBOMs (<c>upstream: purl path</c>). It is the default of
+    ///         <see cref="SbomUpstreamConformance.Warn"/>, and the tool's check does not count it as failing. A
+    ///         decoration or another detector that fills the gap resolves it.</description></item>
+    ///         <item><description><c>SBM7309</c> (error, returned): the same finding when
+    ///         <see cref="SbomUpstreamConformance.Error"/> is set; it fails the check, the generation and the pack.
+    ///         </description></item>
+    ///         <item><description><c>SBM7310</c> (info): with <see cref="SbomUpstreamConformance.Ignore"/> the upstream
+    ///         findings are not reported, and this one information gives their number and the codes of the rules.
+    ///         </description></item>
     ///     </list>
     ///     <para>
     ///         9xxx:

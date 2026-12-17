@@ -32,6 +32,8 @@ that write files use unique names in the temporary folder and delete them afterw
   policy file SBM7305.
 - A check skips the components that do not ship by default, with one SBM7307 information, and evaluates them with
   `IncludeExcluded`.
+- A check classifies the components that only an upstream SBOM describes from the properties of the document and reports
+  them as SBM7308 (the default of `UpstreamConformance`), SBM7309 or one SBM7310 (decision D69).
 
 #### Test Scenarios
 
@@ -117,3 +119,9 @@ supplier) is on a build-only analyzer, checked with the NTIA profile, gives only
 **SbomDocument_Check_IncludeExcluded_EvaluatesBuildOnlyComponents**: The same document checked with
 `IncludeExcluded = true` gives only the SBM7001 warning naming the analyzer. This scenario is tested by the test of the
 same name.
+
+**SbomDocument_Check_UpstreamConformanceModes_ClassifyFromLoadedDocumentProperties**: The generated consumer SBOM of a
+package whose embedded SBOM lists components that only it describes is saved as CycloneDX and loaded; checked with the
+NTIA profile it gives two SBM7308 warnings (also with the default options), two SBM7309 errors with `Error`, and one
+SBM7310 information with `Ignore`, and the first-party SBM7001 names only the package without authors in every mode.
+This scenario is tested by the test of the same name (decision D69).

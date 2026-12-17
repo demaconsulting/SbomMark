@@ -127,6 +127,106 @@ public class CheckCommandTests
     }
 
     /// <summary>
+    ///     Proves decision D69 for the gate: with the default setting the upstream data-quality finding is a warning
+    ///     (SBM7308) that is printed, named apart in the summary, and does not fail the check, with the default
+    ///     <c>--fail-on warning</c> as well as with <c>error</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("--fail-on", "warning")]
+    [InlineData("--fail-on", "error")]
+    [InlineData("--upstream-conformance", "warn")]
+    public void CheckCommand_Run_UpstreamWarnings_DoNotFailDefaultFailOnWarning(string option, string value)
+    {
+        // Arrange: a document whose only gap is a component that only an upstream SBOM describes
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteWithUpstreamComponent();
+
+        // Act: the default gate, and the gate that each option names
+        var (exitCode, output, error) = Run("check", sbom, "--profile", "ntia-2021", option, value);
+        var byDefault = Run("check", sbom, "--profile", "ntia-2021");
+
+        // Assert: the warning is printed, the summary names it apart, and the run passes
+        Assert.Equal(0, byDefault.ExitCode);
+        Assert.Equal(0, exitCode);
+        Assert.Contains("warning SBM7308:", output, StringComparison.Ordinal);
+        Assert.Contains("Upstream.Js", output, StringComparison.Ordinal);
+        Assert.Contains("upstream: pkg:nuget/Dep.One@2.0.0 _manifest/cyclonedx/bom.cdx.json", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM7001:", output, StringComparison.Ordinal);
+        Assert.Contains("No findings. 1 upstream data-quality warning(s) (SBM7308) do not fail the check.", output, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, error);
+        Assert.Equal(string.Empty, byDefault.Error);
+    }
+
+    /// <summary>
+    ///     Proves that the setting <c>error</c> makes the same finding an SBM7309 error that fails the check, and that
+    ///     the setting <c>ignore</c> reports one information and passes.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_UpstreamErrorAndIgnore_FailAndPassAsConfigured()
+    {
+        // Arrange
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteWithUpstreamComponent();
+
+        // Act
+        var failing = Run("check", sbom, "--profile", "ntia-2021", "--upstream-conformance", "error", "--fail-on", "error");
+        var ignored = Run("check", sbom, "--profile", "ntia-2021", "--upstream-conformance", "ignore");
+
+        // Assert
+        Assert.Equal(1, failing.ExitCode);
+        Assert.Contains("error SBM7309:", failing.Output, StringComparison.Ordinal);
+        Assert.Contains("1 finding(s): 1 error(s), 0 warning(s).", failing.Output, StringComparison.Ordinal);
+        Assert.Contains("Check failed:", failing.Error, StringComparison.Ordinal);
+        Assert.Equal(0, ignored.ExitCode);
+        Assert.Contains("info SBM7310:", ignored.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM7308", ignored.Output, StringComparison.Ordinal);
+        Assert.Contains("No findings.", ignored.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a gap in a component that no upstream SBOM describes still fails the check next to the upstream
+    ///     warnings, with its rule code and the strict gate, whatever the upstream setting.
+    /// </summary>
+    [Theory]
+    [InlineData("warn")]
+    [InlineData("ignore")]
+    public void CheckCommand_Run_FirstPartyGapNextToUpstream_Fails(string mode)
+    {
+        // Arrange
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteWithUpstreamComponent(firstPartyGap: true);
+
+        // Act
+        var (exitCode, output, error) = Run("check", sbom, "--profile", "ntia-2021", "--upstream-conformance", mode);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("warning SBM7001:", output, StringComparison.Ordinal);
+        Assert.Contains("1 affected (First.Gap)", output, StringComparison.Ordinal);
+        Assert.Contains("1 finding(s): 0 error(s), 1 warning(s).", output, StringComparison.Ordinal);
+        Assert.Contains("Check failed: 1 finding(s) at or above warning.", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a value of <c>--upstream-conformance</c> that is not <c>warn</c>, <c>error</c> or <c>ignore</c> is
+    ///     rejected before anything is checked.
+    /// </summary>
+    [Fact]
+    public void CheckCommand_Run_UpstreamConformanceInvalidValue_ExitsOneWithMessage()
+    {
+        // Arrange
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteGood();
+
+        // Act
+        var (exitCode, _, error) = Run("check", sbom, "--upstream-conformance", "maybe");
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("--upstream-conformance must be warn, error or ignore, not 'maybe'", error, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the summary counts warnings and errors only: an information line is printed but not counted.
     /// </summary>
     [Fact]

@@ -65,6 +65,7 @@
     <SbomMarkNoticesDepth Condition="'$(SbomMarkNoticesDepth)' == ''">1</SbomMarkNoticesDepth>
     <SbomMarkConformance Condition="'$(SbomMarkConformance)' == ''">bsi-tr-03183-2</SbomMarkConformance>
     <SbomMarkConformanceIncludeExcluded Condition="'$(SbomMarkConformanceIncludeExcluded)' == ''">false</SbomMarkConformanceIncludeExcluded>
+    <SbomMarkUpstreamConformance Condition="'$(SbomMarkUpstreamConformance)' == ''">warn</SbomMarkUpstreamConformance>
     <SbomMarkRecordBuildTools Condition="'$(SbomMarkRecordBuildTools)' == ''">false</SbomMarkRecordBuildTools>
     <SbomMarkProjectAssets Condition="'$(SbomMarkProjectAssets)' == ''">true</SbomMarkProjectAssets>
     <!-- A pack whose SbomMark task failed does not leave a package in the output folder, where a pipeline that ignores the
@@ -311,6 +312,7 @@
                            ReportPurl="$(SbomMarkReportPurl)"
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
+                           UpstreamConformance="$(SbomMarkUpstreamConformance)"
                            DecorationFile="$(_SbomMarkDecorationFile)"
                            VariableFile="$(_SbomMarkVariableFile)"
                            DecorationVariables="$(_SbomMarkDecorationVariables)"
@@ -510,6 +512,7 @@
                            ConcludeFromDeclared="$(SbomMarkConcludeFromDeclared)"
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
+                           UpstreamConformance="$(SbomMarkUpstreamConformance)"
                            PackageFolders="$(SbomMarkMsiPackageFolders);$(NuGetPackageFolders);$(NuGetPackageRoot)"
                            TrustAssetsPackageFolders="$(SbomMarkTrustAssetsPackageFolders)"
                            DecorationFile="$(_SbomMarkMsiDecorationFile)"
@@ -739,6 +742,7 @@
                            ReportPurl="$(SbomMarkReportPurl)"
                            Conformance="$(SbomMarkConformance)"
                            ConformanceIncludeExcluded="$(SbomMarkConformanceIncludeExcluded)"
+                           UpstreamConformance="$(SbomMarkUpstreamConformance)"
                            DecorationFile="$(_SbomMarkPcDecorationFile)"
                            VariableFile="$(_SbomMarkPcVariableFile)"
                            DecorationVariables="$(SbomMarkDecorationVariables)"

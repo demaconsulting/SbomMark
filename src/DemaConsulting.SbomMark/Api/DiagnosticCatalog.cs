@@ -171,7 +171,7 @@ internal static class DiagnosticCatalog
             ["SBM3028"] = (SbomSeverity.Warning, "A detector that the selection names cannot apply to the subject or has no evidence, and was ignored"),
             ["SBM3029"] = (SbomSeverity.Warning, "An SBOM that a dependency package carries is not valid or too large and was not merged"),
             ["SBM3030"] = (SbomSeverity.Warning, "An SBOM that a dependency package carries does not describe that package and was not merged"),
-            ["SBM3031"] = (SbomSeverity.Info, "Build-only components of the SBOMs that dependency packages carry were left out"),
+            ["SBM3031"] = (SbomSeverity.Info, "Components of the SBOMs that dependency packages carry were left out: build-only ones, and ones that the root of the SBOM does not reach"),
             ["SBM3032"] = (SbomSeverity.Warning, "Reading an SBOM that a dependency package carries, or an input SBOM, reported a problem with its data"),
             ["SBM3033"] = (SbomSeverity.Info, "Reading an SBOM that a dependency package carries, or an input SBOM, reported information, or data that the model has no place for was not merged"),
             ["SBM3034"] = (SbomSeverity.Info, "A standard detector was skipped because the evidence that it reads was not supplied"),
@@ -190,6 +190,7 @@ internal static class DiagnosticCatalog
             ["SBM3047"] = (SbomSeverity.Warning, "A reviewed license conclusion names a package that is not in the dependency graph"),
             ["SBM3048"] = (SbomSeverity.Error, "A reviewed license conclusion is not valid"),
             ["SBM3049"] = (SbomSeverity.Warning, "A reviewed license conclusion was not applied"),
+            ["SBM3050"] = (SbomSeverity.Info, "Components that only the SBOM of a dependency package lists were kept and labeled upstream-asserted"),
 
             // Decoration (4xxx)
             ["SBM4001"] = (SbomSeverity.Error, "The decoration file was not found or is not valid YAML"),
@@ -203,7 +204,8 @@ internal static class DiagnosticCatalog
             ["SBM4009"] = (SbomSeverity.Error, "A decoration value is invalid"),
             ["SBM4010"] = (SbomSeverity.Error, "A variable file is missing or not valid"),
             // Conformance: NTIA 2021 (70xx), CISA 2025 draft (71xx), BSI TR-03183-2 v2.1.0 (72xx), license policy and conformance scope (73xx).
-            // Every rule finding is a warning; the license policy findings that a policy forbids are errors.
+            // Every rule finding is a warning; the license policy findings that a policy forbids are errors. The findings that
+            // only an upstream SBOM causes (SBM7308 to SBM7310) replace the rule code and follow the upstream conformance setting.
             ["SBM7001"] = (SbomSeverity.Warning, "Components have no supplier"),
             ["SBM7002"] = (SbomSeverity.Warning, "Components have no name"),
             ["SBM7003"] = (SbomSeverity.Warning, "Components have no version"),
@@ -242,6 +244,12 @@ internal static class DiagnosticCatalog
             ["SBM7305"] = (SbomSeverity.Error, "The license policy file is missing or invalid"),
             ["SBM7306"] = (SbomSeverity.Error, "The conformance profile is not known"),
             ["SBM7307"] = (SbomSeverity.Info, "Conformance rules did not evaluate components that do not ship"),
+            ["SBM7308"] = (SbomSeverity.Warning,
+                "Components that only the SBOM of a dependency package describes fail a conformance rule (upstream data-quality finding)"),
+            ["SBM7309"] = (SbomSeverity.Error,
+                "Components that only the SBOM of a dependency package describes fail a conformance rule, which the upstream conformance setting forbids"),
+            ["SBM7310"] = (SbomSeverity.Info,
+                "Upstream data-quality findings were not reported because the upstream conformance setting is ignore"),
 
             // MSBuild and packaging (5xxx)
             ["SBM5001"] = (SbomSeverity.Error, "The pack produced no .nupkg package"),

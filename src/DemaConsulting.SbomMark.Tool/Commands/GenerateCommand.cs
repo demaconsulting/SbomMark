@@ -140,7 +140,8 @@ internal static class GenerateCommand
             LicenseConclusions = [.. context.GetOptions("--conclude-license").Select(ParseConclusion)],
             ProjectLicenses = [.. context.GetOptions("--project-license").Select(ParseProjectLicense)],
             ConformanceProfiles = ParseConformance(context.GetOption("--conformance")),
-            ConformanceIncludeExcluded = context.HasFlag("--conformance-include-excluded")
+            ConformanceIncludeExcluded = context.HasFlag("--conformance-include-excluded"),
+            UpstreamConformance = CheckCommand.ParseUpstreamConformance(context.GetOption("--upstream-conformance"))
         };
         var outputFolder = context.GetOption("--output") ?? (embed ? null : ".");
 

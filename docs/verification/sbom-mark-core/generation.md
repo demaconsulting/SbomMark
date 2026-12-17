@@ -306,3 +306,14 @@ These scenarios are tested by the tests of the same names (see *PackagesConfigDe
 with the default role is merged for a package and for a folder: the root is contained in the subject with its RTOS and
 TCP/IP stack, each component records the file as its source, and the flasher that is a build tool of the bundle is left
 out. This scenario is tested by the test of the same name (see *InputSbomDetector Verification*).
+
+**SbomGenerator_Generate_FlatUpstreamSbom_ClassifiesLabelsAndInfersSuppliers** and
+**SbomGenerator_Generate_FlatUpstreamSbom_Sbm3031AndSbm3050CountsMatch**: The consumer of a package whose embedded SBOM
+is a flat CycloneDX 1.7 document (`Fixtures/Embedded/flat-upstream-1.2.0.cdx.json` with the nuspec
+`flat-upstream-1.2.0.nuspec`, neutral names; see *EmbeddedSbomMerger Verification*): the components that the nuspec
+declares or the restore graph knows have no label; the seven that only the SBOM lists (four NuGet packages, three npm
+packages) are kept with `sbommark:delivery=upstream-asserted`; the package without run-time assets and the component
+with the scope `excluded` are left out as build-only, and the two entries that no edge reaches are counted apart;
+suppliers come from the authors (a comma list normalized, an email-only author ignored) and are written as
+`sbommark:supplierSource=inferred` in both formats, the npm packages keep none, and the supplier of the restore graph
+wins. These scenarios are tested by the tests of the same names.

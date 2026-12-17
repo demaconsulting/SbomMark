@@ -40,6 +40,13 @@ namespace DemaConsulting.SbomMark.Conformance;
 ///         not affected.
 ///     </para>
 ///     <para>
+///         A component rule that fails for the components that the detector <c>embedded-sbom</c> alone produced (the
+///         components that only the SBOM of a dependency package describes) is evaluated a second time over those
+///         components and reported apart, as SBM7308, SBM7309 or one SBM7310, by <see cref="SbomUpstreamConformance"/>;
+///         the first evaluation skips them, so the findings about the project's own components keep their rule codes
+///         (decision D69).
+///     </para>
+///     <para>
 ///         Stateless and thread-safe.
 ///     </para>
 /// </remarks>
@@ -64,6 +71,11 @@ internal static class RuleEngine
     ///     The number of example elements that a generation-time diagnostic names.
     /// </summary>
     public const int GenerationExamples = 5;
+
+    /// <summary>
+    ///     The number of source SBOMs that an upstream finding names; the others are counted.
+    /// </summary>
+    private const int MaxSources = 3;
 
     /// <summary>
     ///     Gets the names of the known profiles.
@@ -110,36 +122,57 @@ internal static class RuleEngine
     ///     False (the default) to skip the components that do not ship in the component-level rules, and to report the
     ///     number skipped in one SBM7307 information; true to evaluate every listed component (decision D54).
     /// </param>
+    /// <param name="upstream">
+    ///     What the findings do that only an upstream SBOM causes (decision D69): SBM7308 warnings (the default),
+    ///     SBM7309 errors, or one SBM7310 information.
+    /// </param>
     /// <returns>
     ///     One diagnostic per failed rule, and SBM7307 when components were skipped, ordered by code; empty when every
-    ///     rule passes and nothing was skipped.
+    ///     rule passes and nothing was skipped. A component rule that fails for the components that an upstream SBOM
+    ///     alone describes gives its finding for those components apart, under the code of <paramref name="upstream"/>.
     /// </returns>
     /// <exception cref="SbomException">Thrown with SBM7306 when a profile is not known.</exception>
     public static IReadOnlyList<SbomDiagnostic> Evaluate(
         SbomModel model,
         IEnumerable<string> profiles,
         int maxExamples,
-        bool includeExcluded = false)
+        bool includeExcluded = false,
+        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(profiles);
 
         // The scope of delivery is computed once and applies to every component-level rule of every profile
         var skipKeys = includeExcluded ? new HashSet<string>(StringComparer.Ordinal) : RuleText.NotShipped(model);
+
+        // The components that only an upstream SBOM describes are evaluated apart: the first pass skips them, the second
+        // skips everything else (decision D69). The decoration or the detector that completes a component has already
+        // done so in the model, and the component is then no longer upstream-only
+        var upstreamKeys = RuleText.UpstreamOnly(model);
+        var firstPartySkip = upstreamKeys.Count == 0 ? skipKeys : skipKeys.Concat(upstreamKeys).ToHashSet(StringComparer.Ordinal);
+        var upstreamSkip = model.Components.Keys.Where(key => !upstreamKeys.Contains(key)).Concat(skipKeys).ToHashSet(StringComparer.Ordinal);
         var diagnostics = new List<SbomDiagnostic>();
+        var upstreamFindings = new List<(ConformanceRule Rule, IReadOnlyList<string> Failures)>();
         var componentRules = false;
         foreach (var profile in NormalizeProfiles(profiles))
         {
             foreach (var rule in RulesOf(profile, model))
             {
                 componentRules |= rule.ComponentLevel;
-                var failures = rule.Evaluate(model, skipKeys);
+                var failures = rule.Evaluate(model, firstPartySkip);
                 if (failures.Count > 0)
                 {
                     diagnostics.Add(Aggregate(rule.Code, rule.Clause, rule.DocumentLevel, failures, maxExamples));
                 }
+
+                if (rule.ComponentLevel && upstreamKeys.Count > 0 && rule.Evaluate(model, upstreamSkip) is { Count: > 0 } found)
+                {
+                    upstreamFindings.Add((rule, found));
+                }
             }
         }
+
+        diagnostics.AddRange(ReportUpstream(model, upstreamFindings, upstreamKeys, upstream, maxExamples));
 
         // Make the skip visible: one information with the count and the first names (decision D54)
         if (componentRules && skipKeys.Count > 0)
@@ -157,13 +190,74 @@ internal static class RuleEngine
     /// <param name="model">The model; it is not modified.</param>
     /// <param name="profiles">The profile names; an empty list means no conformance check.</param>
     /// <param name="includeExcluded">True to evaluate the components that do not ship as well.</param>
+    /// <param name="upstream">What the findings do that only an upstream SBOM causes (decision D69).</param>
     /// <returns>One warning per failed rule, with the count and up to five example names.</returns>
     /// <exception cref="SbomException">Thrown with SBM7306 when a profile is not known.</exception>
     public static IReadOnlyList<SbomDiagnostic> EvaluateForGeneration(
         SbomModel model,
         IEnumerable<string> profiles,
-        bool includeExcluded = false) =>
-        Evaluate(model, profiles, GenerationExamples, includeExcluded);
+        bool includeExcluded = false,
+        SbomUpstreamConformance upstream = SbomUpstreamConformance.Warn) =>
+        Evaluate(model, profiles, GenerationExamples, includeExcluded, upstream);
+
+    /// <summary>
+    ///     Creates the diagnostics for the findings that only an upstream SBOM causes: one SBM7308 warning or SBM7309
+    ///     error for each failed rule, or one SBM7310 information for all of them (decision D69).
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="findings">The failed rules with the names of the failing upstream-only components.</param>
+    /// <param name="upstreamKeys">The keys of the upstream-only components.</param>
+    /// <param name="upstream">What to do with the findings.</param>
+    /// <param name="maxExamples">The maximum number of component names in one diagnostic.</param>
+    /// <returns>The diagnostics; empty when there are no findings.</returns>
+    private static IEnumerable<SbomDiagnostic> ReportUpstream(
+        SbomModel model,
+        List<(ConformanceRule Rule, IReadOnlyList<string> Failures)> findings,
+        IReadOnlySet<string> upstreamKeys,
+        SbomUpstreamConformance upstream,
+        int maxExamples)
+    {
+        if (findings.Count == 0)
+        {
+            yield break;
+        }
+
+        if (upstream == SbomUpstreamConformance.Ignore)
+        {
+            // Nothing is dropped without a trace: one information with the number of findings and the rules
+            var count = findings.Sum(f => f.Failures.Count);
+            var rules = string.Join(", ", findings.Select(f => f.Rule.Code).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+            yield return DiagnosticCatalog.Create(
+                "SBM7310",
+                string.Format(CultureInfo.InvariantCulture, "{0} finding(s) of {1} were not reported", count, rules),
+                null,
+                null);
+            yield break;
+        }
+
+        // The SBOMs that the components come from, sorted, for the attribution of the findings
+        var code = upstream == SbomUpstreamConformance.Error ? "SBM7309" : "SBM7308";
+        foreach (var (rule, failures) in findings)
+        {
+            var failing = new HashSet<string>(failures, StringComparer.Ordinal);
+            var sources = model.Components.Values
+                .Where(c => upstreamKeys.Contains(c.Key) && failing.Contains(ConformanceRule.Describe(c)))
+                .SelectMany(RuleText.UpstreamSources)
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToList();
+            var listed = string.Join("; ", sources.Take(MaxSources));
+            var detail = string.Format(
+                CultureInfo.InvariantCulture,
+                "{0} ({1}): {2}; upstream: {3}{4}",
+                rule.Code,
+                DiagnosticCatalog.TitleOf(rule.Code),
+                Describe(failures, maxExamples),
+                listed,
+                sources.Count > MaxSources ? string.Format(CultureInfo.InvariantCulture, "; and {0} more", sources.Count - MaxSources) : string.Empty);
+            yield return DiagnosticCatalog.Create(code, detail, null, rule.Clause);
+        }
+    }
 
     /// <summary>
     ///     Aggregates the failures of one rule or code into one diagnostic.
@@ -188,12 +282,23 @@ internal static class RuleEngine
         }
 
         // Count every failure but name each element once, in order of first occurrence
+        return DiagnosticCatalog.Create(code, Describe(failures, maxExamples), null, clause);
+    }
+
+    /// <summary>
+    ///     Describes the failures of a component rule: their number and the names of the elements, each once, in order of
+    ///     first occurrence.
+    /// </summary>
+    /// <param name="failures">The names of the failing elements.</param>
+    /// <param name="maxExamples">The maximum number of element names to list.</param>
+    /// <returns>The text, for example <c>3 affected (a, b, and 1 more)</c>.</returns>
+    private static string Describe(IReadOnlyList<string> failures, int maxExamples)
+    {
         var names = failures.Distinct(StringComparer.Ordinal).ToList();
         var listed = names.Take(maxExamples).ToList();
         var more = names.Count - listed.Count;
         var examples = string.Join(", ", listed) + (more > 0 ? string.Format(CultureInfo.InvariantCulture, ", and {0} more", more) : string.Empty);
-        var text = string.Format(CultureInfo.InvariantCulture, "{0} affected ({1})", failures.Count, examples);
-        return DiagnosticCatalog.Create(code, text, null, clause);
+        return string.Format(CultureInfo.InvariantCulture, "{0} affected ({1})", failures.Count, examples);
     }
 
     /// <summary>

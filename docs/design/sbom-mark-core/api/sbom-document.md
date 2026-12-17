@@ -164,7 +164,8 @@ when it throws the document is unchanged.
 
 **Check(SbomCheckOptions options)**: Checks the document against conformance profiles and a license policy.
 
-- *Parameters*: `SbomCheckOptions options` — the profile names, the optional license policy path and `IncludeExcluded`.
+- *Parameters*: `SbomCheckOptions options` — the profile names, the optional license policy path, `IncludeExcluded` and
+  `UpstreamConformance` (decision D69).
 - *Returns*: the findings, one diagnostic per failed rule, ordered by code, each with the clause of its rule in
   `Clause`, and one SBM7307 information when components that do not ship were skipped; empty when everything passes and
   nothing was skipped.
@@ -173,8 +174,10 @@ when it throws the document is unchanged.
 
 The method validates the profile names (`RuleEngine.NormalizeProfiles`) and reads the license policy
 (`LicensePolicy.Load`) before any rule runs, so that a bad option fails the whole call. It then evaluates the profiles
-over the model with `RuleEngine.Evaluate`, passing `IncludeExcluded` and listing every failing component (the component
-rules skip the components that do not ship by default, decision D54), and the policy with
+over the model with `RuleEngine.Evaluate`, passing `IncludeExcluded` and `UpstreamConformance` and listing every failing
+component (the component
+rules skip the components that do not ship by default, decision D54; the findings that only an upstream SBOM causes are
+reported apart, decision D69), and the policy with
 `LicensePolicy.Evaluate`, and merges the findings in code order. See *Conformance Design*.
 
 #### Error Handling

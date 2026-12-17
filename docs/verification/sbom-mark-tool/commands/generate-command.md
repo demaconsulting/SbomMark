@@ -22,6 +22,9 @@ N/A - standard test environment.
   file.
 - A decoration file given with `--decoration` and `--variable` is applied to both SBOMs, and an invalid decoration is
   reported with its code and position and writes nothing.
+- `--upstream-conformance` reaches the generator: the default and `warn` print the upstream finding as
+  `warning SBM7308:` and exit with 0, `error` prints `error SBM7309:` and exits with 1, `ignore` prints `info SBM7310:`,
+  and another value is an `ArgumentException` (decision D69).
 - `--embed` adds the SBOMs, and with `--embed-notices` the notices, to the package; a signed package is refused with
   SBM5007 and left as it was, with no sidecar file; sidecar files are byte copies of the embedded SBOMs.
 - The report and notices files are written with LF line endings and no byte order mark, at the depths that the options
@@ -36,6 +39,15 @@ N/A - standard test environment.
 
 #### Test Scenarios
 
+**GenerateCommand_Run_UpstreamConformance_FollowsTheSetting**: `generate` is run on the fixture package whose dependency
+`Fixture.Dep` embeds an SBOM that lists an npm package without a supplier, with the NTIA profile and with no option,
+`warn`, `WARN`, `error` and `ignore`; the log has `warning SBM7308:` with exit code 0, `error SBM7309:` with exit code
+1, or `info SBM7310:` with exit code 0, and never an `SBM7001:` line. This scenario is tested by the test of the same
+name (a theory).
+
+**GenerateCommand_Run_UpstreamConformanceInvalidValue_IsAnArgumentError**: `--upstream-conformance maybe` throws an
+`ArgumentException` that says the value must be warn, error or ignore. This scenario is tested by the test of the same
+name.
 **GenerateCommand_Run_DecorationWithVariable_AppliedToSbom**: a decoration file that adds a bundled tool with a
 `${tool-version}` variable is given with `--variable tool-version=2.5`; both written SBOMs list the tool with the
 version 2.5 as a dependency of the subject. This scenario is tested by

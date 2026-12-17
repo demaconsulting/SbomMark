@@ -23,6 +23,7 @@ sections:
                   readable.
                 tests:
                   - SbomDiagnostic_Catalog_EveryCode_FormattedWithFixedSeverity
+                  - SbomDiagnostic_Catalog_UpstreamAndDeliveryCodes_HaveFixedSeverities
                   - SbomDiagnostic_List_RepeatedFinding_AggregatedWithCountAndExamples
                   - SbomDiagnostic_ToString_WithLocation_IncludesCodeMessageAndLocation
                   - SbomDiagnostic_Clause_ConformanceFinding_CarriesClause

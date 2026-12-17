@@ -178,7 +178,8 @@ public static class SbomGenerator
             var conformance = RuleEngine.EvaluateForGeneration(
                 document.Model,
                 options.ConformanceProfiles,
-                options.ConformanceIncludeExcluded);
+                options.ConformanceIncludeExcluded,
+                options.UpstreamConformance);
             return new SbomGenerationResult(document, [.. diagnostics, .. conformance]);
         }
         catch (Exception ex) when (ex is not (SbomException or ArgumentException))

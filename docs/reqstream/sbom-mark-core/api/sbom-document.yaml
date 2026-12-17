@@ -78,3 +78,16 @@ sections:
                 tests:
                   - SbomDocument_Check_Default_SkipsBuildOnlyAndReportsSbm7307
                   - SbomDocument_Check_IncludeExcluded_EvaluatesBuildOnlyComponents
+
+              - id: SbomMarkCore-SbomDocument-CheckUpstreamConformance
+                title: >-
+                  The SbomDocument class shall, in a check, classify the components that only an upstream SBOM describes
+                  from the properties of the document (a loaded one included) and report the findings of a component
+                  rule for them as SBM7308 (the default of `SbomCheckOptions.UpstreamConformance`), SBM7309 or one
+                  SBM7310 information, while the findings about the other components keep their rule codes.
+                justification: |
+                  A document that was generated and a document that is checked later must give the same result
+                  (decisions D54 and D69, see the Design Decisions document).
+                tests:
+                  - SbomDocument_Check_UpstreamConformanceModes_ClassifyFromLoadedDocumentProperties
+                  - RuleEngine_Evaluate_DefaultMode_IsWarn

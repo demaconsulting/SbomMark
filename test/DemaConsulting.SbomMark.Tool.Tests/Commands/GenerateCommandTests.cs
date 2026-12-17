@@ -843,4 +843,50 @@ public class GenerateCommandTests
         Assert.Contains("warning SBM3046:", staleLog, StringComparison.Ordinal);
         Assert.Contains("warning SBM3047:", staleLog, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test that <c>--upstream-conformance</c> reaches the generator (decision D69): the default and <c>warn</c> print
+    ///     the upstream finding as the warning SBM7308 and exit 0, <c>error</c> prints the error SBM7309 and exits 1, and
+    ///     <c>ignore</c> prints the information SBM7310.
+    /// </summary>
+    [Theory]
+    [InlineData(null, 0, "warning SBM7308:")]
+    [InlineData("warn", 0, "warning SBM7308:")]
+    [InlineData("WARN", 0, "warning SBM7308:")]
+    [InlineData("error", 1, "error SBM7309:")]
+    [InlineData("ignore", 0, "info SBM7310:")]
+    public void GenerateCommand_Run_UpstreamConformance_FollowsTheSetting(string? mode, int expectedExitCode, string expectedLine)
+    {
+        // Arrange: Fixture.Dep embeds an SBOM that lists an npm package with no supplier
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path).WithUpstreamSbom();
+        string[] extra = mode == null
+            ? ["--conformance", "ntia-2021"]
+            : ["--conformance", "ntia-2021", "--upstream-conformance", mode];
+
+        // Act
+        var exitCode = CommandRunner.Run(GenerateCommand.Run, folder, out var log, fixture.GenerateArguments(folder.Combine("out"), extra));
+
+        // Assert: the line of the setting, and no upstream finding under the rule code
+        Assert.Equal(expectedExitCode, exitCode);
+        Assert.Contains(expectedLine, log, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM7001:", log, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a value of <c>--upstream-conformance</c> that is not <c>warn</c>, <c>error</c> or <c>ignore</c> is an
+    ///     argument error.
+    /// </summary>
+    [Fact]
+    public void GenerateCommand_Run_UpstreamConformanceInvalidValue_IsAnArgumentError()
+    {
+        // Arrange
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path);
+
+        // Act / Assert
+        var error = Assert.Throws<ArgumentException>(() => CommandRunner.Run(
+            GenerateCommand.Run, folder, out _, fixture.GenerateArguments(folder.Combine("out"), "--upstream-conformance", "maybe")));
+        Assert.Contains("--upstream-conformance must be warn, error or ignore, not 'maybe'", error.Message, StringComparison.Ordinal);
+    }
 }

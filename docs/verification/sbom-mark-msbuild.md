@@ -438,6 +438,12 @@ warning names the package, one `info SBM7307:` line does, and the embedded Cyclo
 `-p:SbomMarkConformanceIncludeExcluded=true` has a conformance warning that names the package and no SBM7307. This
 scenario is tested by `SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage`.
 
+**SbomMarkMsbuild_Pack_UpstreamConformanceProperty_DefaultWarnAndReachesTheTool**: The `Direct` fixture is packed with
+`-p:SbomMarkUpstreamConformance=ignore` (a valid value, the pack succeeds; the default is `warn`) and with
+`-p:SbomMarkUpstreamConformance=maybe`, which reaches the tool as `--upstream-conformance` and fails the pack with the
+tool's message that the value must be warn, error or ignore (decision D69). This scenario is tested by
+`SbomMarkMsbuild_Pack_UpstreamConformanceProperty_DefaultWarnAndReachesTheTool`.
+
 **SbomMarkMsbuild_Pack_ConcludeItem_ConcludesLicenseWithReviewProvenance**: The `Direct` fixture gets an
 `SbomMarkConclude` item for the SbomMark package (the one component of its graph) through a `Directory.Build.props`,
 with the license `Apache-2.0` and a reason with `;`, `&` and `%`, once without and once with the resolved version. The

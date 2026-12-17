@@ -30,6 +30,9 @@ collection.
 - The check command exits with 1 when a finding reaches the severity of `--fail-on`, and with 0 below it, with the same
   findings printed.
 - The profiles and the license policy are evaluated in one run, and each finding is printed with its code.
+- The check command prints the findings that only an upstream SBOM causes as SBM7308 warnings that do not fail it by
+  default, as SBM7309 errors that fail it with `--upstream-conformance error`, and as one SBM7310 information with
+  `ignore` (decision D69).
 - An unknown command and an option of another command are errors with exit code 1.
 - The report and notices files of generate, the payload and fallback evidence of an MSI, the report of an embedded SBOM,
   the report options and the match message of verify are reached through the tool.
@@ -52,6 +55,11 @@ package whose restore graph also holds a build-only analyzer (`Fixture.Analyzer`
 `--conformance-include-excluded`. By default one `info SBM7307:` line names the analyzer and no `warning SBM72xx` line
 does; with the flag there is no SBM7307 and a `warning SBM72xx` line names it; the written CycloneDX SBOM lists the
 analyzer in both runs. This scenario is tested by the test of the same name.
+
+**CommandsSubsystem_Check_UpstreamConformance_DefaultWarnPassesErrorFails**: `check` is run with the NTIA profile on a
+document whose only gap is a component that an upstream SBOM alone describes: by default it prints `warning SBM7308:`
+and exits with 0, with `--upstream-conformance error` it prints `error SBM7309:` and exits with 1, and with `ignore` it
+prints `info SBM7310:` and exits with 0 (decision D69). This scenario is tested by the test of the same name.
 
 **CommandsSubsystem_Generate_ConcludeLicense_AppliedAndInvalidRejected**: `generate` is run on the fixture package
 without and with `--conclude-license` for `Fixture.Dep` (the version is the encoded range `[1.0.0, 2.0.0)` and the

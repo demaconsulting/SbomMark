@@ -53,3 +53,8 @@ scenario is tested by `SbomDiagnostic_ToString_WithLocation_IncludesCodeMessageA
 `BSI TR-03183-2 v2.1.0, 5.2.2`; it carries the clause and the warning severity, its `ToString` is
 `SBM7207: Components have no distribution (concluded) license: 1 affected (A)`, and an SBM1101 diagnostic has no clause.
 This scenario is tested by `SbomDiagnostic_Clause_ConformanceFinding_CarriesClause`.
+
+**SbomDiagnostic_Catalog_UpstreamAndDeliveryCodes_HaveFixedSeverities**: SBM3050 and SBM7310 are information, SBM7308 is
+a warning and SBM7309 an error (decision D69), SBM3031 is information, and its title says that it counts the components
+that the root of the SBOM does not reach. This scenario is tested by
+`SbomDiagnostic_Catalog_UpstreamAndDeliveryCodes_HaveFixedSeverities`.

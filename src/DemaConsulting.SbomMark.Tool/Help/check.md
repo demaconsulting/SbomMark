@@ -52,6 +52,7 @@ examples:
 | `--report <file>` | Also write the findings as a Markdown table. |
 | `--fail-on <severity>` | `warning` (the default) fails on any finding; `error` fails only on errors. |
 | `--include-excluded` | Also evaluate the components that do not ship (see below). |
+| `--upstream-conformance <mode>` | `warn` (the default), `error` or `ignore`: the gate of upstream findings (below). |
 
 Without `--profile` and `--policy` the tool checks `bsi-tr-03183-2`.
 
@@ -80,6 +81,16 @@ SPDX license identifiers. A license expression is evaluated over its tree: `OR` 
 `noassertion` (`error`, `warning` or `ignore`) sets the severity of components without a license. An exception names
 the components that it exempts with a pattern (`*` and `?`) and a reason.
 
-**Exit code.** 0 when no finding reaches the severity of `--fail-on`; 1 when one does, and when the input, a profile
+**Upstream findings.** A component whose data comes from the SBOM of a dependency package alone (the detector
+`embedded-sbom` is the only one that produced it) has the data that upstream gave it, which the consumer cannot change.
+A component rule that fails for such components is reported once, as `SBM7308` instead of the rule code, with the rule,
+the count, the examples and `upstream: <package URL> <path>` in the message. `--upstream-conformance warn` (the default)
+prints `SBM7308` as a warning that does not fail the check, and the summary names these warnings apart; `error` makes
+them `SBM7309` errors, which fail the check; `ignore` prints one `SBM7310` information with their number and the rules.
+A finding about any other component keeps its rule code and the strict gate, and a decoration that fills the gap
+resolves the finding in every mode.
+
+**Exit code.** 0 when no finding reaches the severity of `--fail-on` (the upstream warnings `SBM7308` do not count); 1
+when one does, and when the input, a profile
 name or the policy file is invalid ([[#no-input]]). The findings are printed to the standard output, one per line, and
 the pipeline step of [[#gate]] fails the build on them.

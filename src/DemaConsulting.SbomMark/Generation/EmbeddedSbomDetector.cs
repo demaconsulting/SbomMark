@@ -154,13 +154,18 @@ internal sealed class EmbeddedSbomDetector : IPostClassificationDetector
 
             // The package URL without the qualifiers: the feed of the restore (a local path, for example) is not part of it
             var sourcePurl = "pkg:nuget/" + Uri.EscapeDataString(node.Id) + "@" + Uri.EscapeDataString(node.Version);
-            var excluded = EmbeddedSbomMerger.Merge(
+            var outcome = EmbeddedSbomMerger.Merge(
                 target,
                 dependency,
                 sbom,
-                node.Metadata!.Nuspec?.Dependencies.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase),
+                DependencyEvidence.From(node.Metadata!.Nuspec),
                 sourcePurl);
-            state.Diagnostics.Add("SBM3031", null, excluded, node.Id);
+
+            // The left-out components, the build-only ones apart from the ones that no edge of the SBOM reaches (decision
+            // D69), and the components that only the SBOM lists
+            state.Diagnostics.Add("SBM3031", "build-only", outcome.BuildOnly, node.Id);
+            state.Diagnostics.Add("SBM3031", "not reached from the root of the SBOM", outcome.Unreached, node.Id);
+            state.Diagnostics.Add("SBM3050", null, outcome.UpstreamAsserted, node.Id);
         }
     }
 

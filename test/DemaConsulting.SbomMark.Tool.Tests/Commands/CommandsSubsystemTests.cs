@@ -608,6 +608,32 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the check command reports the findings that only an upstream SBOM causes by the upstream
+    ///     conformance setting (decision D69): the default prints SBM7308 warnings and passes, <c>error</c> prints SBM7309
+    ///     errors and fails, and <c>ignore</c> prints one SBM7310 information and passes.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Check_UpstreamConformance_DefaultWarnPassesErrorFails()
+    {
+        // Arrange: a document whose only gap is a component that only an upstream SBOM describes
+        using var fixtures = new CheckFixtures();
+        var sbom = fixtures.WriteWithUpstreamComponent();
+
+        // Act
+        var byDefault = CheckCommandTests.Run("check", sbom, "--profile", "ntia-2021");
+        var error = CheckCommandTests.Run("check", sbom, "--profile", "ntia-2021", "--upstream-conformance", "error");
+        var ignore = CheckCommandTests.Run("check", sbom, "--profile", "ntia-2021", "--upstream-conformance", "ignore");
+
+        // Assert
+        Assert.Equal(0, byDefault.ExitCode);
+        Assert.Contains("warning SBM7308:", byDefault.Output, StringComparison.Ordinal);
+        Assert.Equal(1, error.ExitCode);
+        Assert.Contains("error SBM7309:", error.Output, StringComparison.Ordinal);
+        Assert.Equal(0, ignore.ExitCode);
+        Assert.Contains("info SBM7310:", ignore.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the check command fails on a finding that reaches <c>--fail-on</c>, and passes below it.
     /// </summary>
     [Fact]

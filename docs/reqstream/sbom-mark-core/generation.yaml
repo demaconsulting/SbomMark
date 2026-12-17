@@ -469,12 +469,17 @@ sections:
               sbommark:sourceSbom and sbommark:conflict, and with a warning and the data of the other detectors when the
               SBOM is malformed or does not match. The statements that the SBOM makes about the package itself (its
               completeness and its supplier) shall be carried onto the component of the dependency, and the
-              provenance entry shall hold the format, the path and the stable identity of the SBOM and no time.
+              provenance entry shall hold the format, the path and the stable identity of the SBOM and no time. A
+              component that only the SBOM lists shall be kept and labeled upstream-asserted, a component that states no
+              supplier shall get one from its authors, marked inferred, and the components that were left out shall be
+              counted as build-only apart from the ones that no edge of the SBOM reaches (decision D69).
             justification: |
               A dependency knows what NuGet cannot: the components that it bundles (decision D32). Merging them makes
               the generated SBOM self-contained, and the rules keep the evidence of the build authoritative and the
               SBOM a claim. What a library states about itself is carried, and the provenance does not churn with the
-              upstream build time (decision D63).
+              upstream build time (decision D63). Nothing proves that a component that only the SBOM lists is not
+              delivered, so it is kept and says so, and its authors are the best evidence of its supplier (decision
+              D69).
             children:
               - SbomMarkCore-EmbeddedSbomDetector-Sources
               - SbomMarkCore-EmbeddedSbomDetector-Discovery
@@ -486,15 +491,21 @@ sections:
               - SbomMarkCore-EmbeddedSbomDetector-Reproducible
               - SbomMarkCore-EmbeddedSbomDetector-Provenance
               - SbomMarkCore-EmbeddedSbomDetector-Statements
+              - SbomMarkCore-EmbeddedSbomDetector-LeftOutReport
               - SbomMarkCore-EmbeddedSbomMerger-Licenses
               - SbomMarkCore-EmbeddedSbomMerger-BuildOnly
+              - SbomMarkCore-EmbeddedSbomMerger-DeliveryClass
               - SbomMarkCore-EmbeddedSbomMerger-Precedence
               - SbomMarkCore-EmbeddedSbomMerger-Identity
               - SbomMarkCore-EmbeddedSbomMerger-Provenance
               - SbomMarkCore-EmbeddedSbomMerger-Completeness
               - SbomMarkCore-EmbeddedSbomMerger-Supplier
+              - SbomMarkCore-EmbeddedSbomMerger-SupplierFromAuthors
               - SbomMarkCore-EmbeddedSbomMerger-Edges
+              - SbomMarkCore-PackageMetadataResolver-DependencyAssets
             tests:
               - EmbeddedSbomDetector_SbomMarkCycloneDx_MergesRuntimeComponentsOnly
               - EmbeddedSbomDetector_KnownComponent_KeepsEvidenceFillsGapsAndRecordsConflict
               - EmbeddedSbomDetector_MicrosoftSpdx_RealManifest_RootWithUnresolvedVersionAcceptedBuildToolsLeftOut
+              - SbomGenerator_Generate_FlatUpstreamSbom_ClassifiesLabelsAndInfersSuppliers
+              - SbomGenerator_Generate_FlatUpstreamSbom_Sbm3031AndSbm3050CountsMatch

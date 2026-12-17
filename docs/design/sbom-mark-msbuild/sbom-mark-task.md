@@ -16,7 +16,9 @@ property, so that an empty property needs no special case:
   `ManufacturerUrl`, `SubjectKind`, `Timestamp`, `DeterministicTimestamp`, `NamespaceBase`, `RandomIdentity`,
   `IncludeBuildDependencies`, `ConcludeFromDeclared`, `Conformance`, `ConformanceIncludeExcluded` (the flag
   `--conformance-include-excluded`, written only when it is `true`, in all three calls of the targets: pack, installer
-  and packages.config; decision D54), `PublishedProjects`, `Detectors`, `EmbedNotices` and `NoticesDepth`;
+  and packages.config; decision D54), `UpstreamConformance` (`--upstream-conformance`, written when it is not empty, in
+  the same three calls; the targets default it to `warn`; decision D69), `PublishedProjects`, `Detectors`,
+  `EmbedNotices` and `NoticesDepth`;
 - the decoration settings `DecorationFile` and `VariableFile` (lists separated by semicolons of full paths),
   `DecorationVariables` and `DecorationVariableItems`, and the items `InputSboms` (the `SbomMarkInputSbom` items with
   their `Role` and `Scope` metadata) and `Conclusions` (the `SbomMarkConclude` items with their `Version`, `Declared`,
@@ -118,7 +120,9 @@ becomes `error`, nothing else changes) when `TreatWarningsAsErrors` is `true` an
 `WarningsNotAsErrors` nor `NoWarn` (read in any letter case, separated by semicolons, commas or white space); a code in
 `NoWarn` stays a warning so that MSBuild turns it into a message. A conformance finding (`SBM7xxx`) is never promoted
 this way: the profile setting and `sbommark check --fail-on` gate it, and `WarningsAsErrors` still promotes a named
-code (decision D49). `SbomMarkWriteSettings` makes SBM5011 an error under the same rule, and the targets do so for the
+code (decision D49). The upstream data-quality warning SBM7308 (decision D69) is such a finding, so it stays a warning
+under `TreatWarningsAsErrors`, while the error SBM7309 that `SbomMarkUpstreamConformance=error` gives is an error line
+and fails the pack. `SbomMarkWriteSettings` makes SBM5011 an error under the same rule, and the targets do so for the
 warnings SBM5002 and SBM5012 that they log themselves. A task that logged an error fails although the tool succeeded.
 
 **SbomMarkTask failure handling** (decision D51): `Execute` runs the tool as described and, when it fails (any error,

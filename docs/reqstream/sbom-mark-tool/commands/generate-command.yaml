@@ -23,6 +23,19 @@ sections:
                 tests:
                   - CommandsSubsystem_Generate_ConformanceIncludeExcluded_EvaluatesBuildOnlyPackage
 
+              - id: SbomMarkTool-GenerateCommand-UpstreamConformance
+                title: >-
+                  The GenerateCommand class shall pass the value of `--upstream-conformance` (warn, error or ignore;
+                  warn by default) to the generator, so that the findings that only an upstream SBOM causes are printed
+                  as SBM7308 warnings (exit code 0), as SBM7309 errors (exit code 1) or as one SBM7310 information, and
+                  shall reject another value as an argument error.
+                justification: |
+                  The gate for the data of an upstream SBOM is a setting of its own, and an invalid value must not be
+                  taken for the default (decision D69, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_UpstreamConformance_FollowsTheSetting
+                  - GenerateCommand_Run_UpstreamConformanceInvalidValue_IsAnArgumentError
+
               - id: SbomMarkTool-GenerateCommand-ConcludeLicense
                 title: >-
                   The GenerateCommand class shall pass each `--conclude-license` value to the generator as a reviewed

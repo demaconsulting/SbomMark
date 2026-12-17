@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text;
 using DemaConsulting.SbomMark.Generation;
 using DemaConsulting.SbomMark.Model;
 
@@ -200,5 +201,66 @@ public class PackageMetadataResolverTests
         {
             Assert.DoesNotContain(invisible, result);
         }
+    }
+
+    /// <summary>
+    ///     Proves decision D69: the <c>include</c> and <c>exclude</c> of a nuspec dependency decide whether a compile,
+    ///     runtime or native asset flows to the consumer. The NuGet default <c>exclude="Build,Analyzers"</c> is no
+    ///     evidence of a build-only dependency; the evidence is that none of the three asset types is left.
+    /// </summary>
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData(null, "Build,Analyzers", true)]
+    [InlineData(null, "Compile", true)]
+    [InlineData(null, "Compile,Runtime", true)]
+    [InlineData(null, "Compile,Runtime,Native", false)]
+    [InlineData(null, "compile;runtime;native", false)]
+    [InlineData(null, "All", false)]
+    [InlineData("All", null, true)]
+    [InlineData("All", "Runtime", true)]
+    [InlineData("Build,Analyzers", null, false)]
+    [InlineData("Build,Analyzers,Runtime", null, true)]
+    [InlineData("None", null, false)]
+    [InlineData("Runtime", "Runtime", false)]
+    public void NuspecInfo_Parse_IncludeAndExclude_FlowsToConsumerFollowsTheAssetTypes(string? include, string? exclude, bool flows)
+    {
+        // Arrange
+        var attributes = (include == null ? string.Empty : $" include=\"{include}\"") + (exclude == null ? string.Empty : $" exclude=\"{exclude}\"");
+        var xml = "<package><metadata><id>A</id><version>1.0.0</version><dependencies><group targetFramework=\"net10.0\">" +
+                  $"<dependency id=\"B\" version=\"1.0.0\"{attributes} /></group></dependencies></metadata></package>";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+
+        // Act
+        var nuspec = NuspecInfo.Parse(stream);
+
+        // Assert: the attributes are read on the flat list and on the group
+        var flat = Assert.Single(nuspec.Dependencies);
+        Assert.Equal(include, flat.Include);
+        Assert.Equal(exclude, flat.Exclude);
+        Assert.Equal(flows, flat.FlowsToConsumer);
+        Assert.Equal(flows, nuspec.DependencyGroups.Single().Dependencies.Single().FlowsToConsumer);
+    }
+
+    /// <summary>
+    ///     Proves that a package that two groups list is a dependency that flows when any group says so: the flat list
+    ///     keeps the first range, and the evidence of a group in which the assets flow.
+    /// </summary>
+    [Fact]
+    public void NuspecInfo_Parse_PackageInTwoGroups_FlowsWhenAnyGroupSaysSo()
+    {
+        // Arrange
+        const string xml = "<package><metadata><id>A</id><version>1.0.0</version><dependencies>" +
+                           "<group targetFramework=\"net8.0\"><dependency id=\"B\" version=\"1.0.0\" exclude=\"All\" /></group>" +
+                           "<group targetFramework=\"net10.0\"><dependency id=\"B\" version=\"2.0.0\" /></group>" +
+                           "</dependencies></metadata></package>";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+
+        // Act
+        var nuspec = NuspecInfo.Parse(stream);
+
+        // Assert
+        var flat = Assert.Single(nuspec.Dependencies);
+        Assert.Equal("1.0.0", flat.Range);
+        Assert.True(flat.FlowsToConsumer);
     }
 }

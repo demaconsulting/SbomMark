@@ -21,6 +21,9 @@ N/A - standard test environment. The package cache is created in a temporary fol
 - A file path that leaves the package folder is not read.
 - Comma-separated authors are normalized to a comma-and-space list without invisible characters, a single author is
   unchanged, and a text without a name gives nothing.
+- The `include` and `exclude` of a nuspec dependency decide whether a compile, runtime or native asset flows to the
+  consumer: the NuGet default exclude of Build and Analyzers does not make a dependency build-only, and a package that
+  two groups list flows when any group says so (decision D69).
 
 #### Test Scenarios
 
@@ -62,3 +65,14 @@ null. This scenario is tested by `NuspecInfo_NormalizeAuthors_NoNames_ReturnsNul
 **NuspecInfo_NormalizeAuthors_Result_HasNoInvisibleCharacters**: The normalized text is plain ASCII and holds none of
 the zero-width space, zero-width non-joiner, zero-width joiner, word joiner, no-break space or byte order mark. This
 scenario is tested by `NuspecInfo_NormalizeAuthors_Result_HasNoInvisibleCharacters`.
+
+**NuspecInfo_Parse_IncludeAndExclude_FlowsToConsumerFollowsTheAssetTypes**: The `include` and `exclude` of a nuspec
+dependency are read on the flat list and on its group, and `FlowsToConsumer` follows the asset types (decision D69): no
+attribute, the NuGet default `exclude="Build,Analyzers"`, an exclude of one or two of the three types and an include of
+`All` or with a run-time type leave a run-time asset; an exclude of `Compile`, `Runtime` and `Native` (also separated
+by semicolons and in lower case) or of `All`, an include of `Build,Analyzers` or `None`, and an include that the exclude
+cancels leave none. This scenario is tested by `NuspecInfo_Parse_IncludeAndExclude_FlowsToConsumerFollowsTheAssetTypes`.
+
+**NuspecInfo_Parse_PackageInTwoGroups_FlowsWhenAnyGroupSaysSo**: A package that two groups list keeps the first range,
+and flows when any group lets its assets flow. This scenario is tested by
+`NuspecInfo_Parse_PackageInTwoGroups_FlowsWhenAnyGroupSaysSo`.

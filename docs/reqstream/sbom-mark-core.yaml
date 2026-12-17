@@ -691,6 +691,23 @@ sections:
         tests:
           - SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault
 
+      - id: SbomMarkCore-System-UpstreamFindings
+        title: >-
+          The library shall report the conformance findings that only the SBOM of a dependency package causes apart from
+          the findings about the project's own components, as warnings by default, as errors, or as one information, by
+          the upstream conformance setting, at generation and in a check of a loaded document alike, so that a consumer
+          who cannot change the data of an upstream SBOM still sees its gaps without failing the default check.
+        tags: [system]
+        justification: |
+          Merging the SBOM of a dependency makes the consumer's SBOM complete, and its gaps are the upstream's: the
+          consumer needs them visible and gated apart, while the gaps of the project itself keep the strict gate
+          (decision D69, see the Design Decisions document).
+        children:
+          - SbomMarkCore-Conformance-UpstreamFindings
+          - SbomMarkCore-SbomDocument-CheckUpstreamConformance
+        tests:
+          - SbomGenerator_Generate_NtiaOnConsumerOfFlatSbom_DefaultWarnReportsUpstreamAsWarningsOnly
+
       - id: SbomMarkCore-System-CheckProfiles
         title: >-
           The library shall check an SBOM against the named profiles `ntia-2021`, `cisa-2025` and `bsi-tr-03183-2`,

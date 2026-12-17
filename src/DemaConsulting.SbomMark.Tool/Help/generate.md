@@ -122,13 +122,13 @@ merges another tool's SBOM (topic `input-sbom`).
 
 **Conformance.** `--conformance <profiles>|none` names the profiles that are
 evaluated on the generated SBOM, separated by `;` or `,` (default
-`bsi-tr-03183-2`). Each failed rule is one warning with the count of affected components; `none` prints none.
-Components that do not ship are skipped, counted by `SBM7307`; `--conformance-include-excluded` evaluates them.
+`bsi-tr-03183-2`). Each failed rule is one warning; `none` prints none.
+Components that do not ship are skipped (`SBM7307`; `--conformance-include-excluded` evaluates them).
+`--upstream-conformance warn|error|ignore`: the gate of upstream findings (see `check`).
 
 **Identity.** `--timestamp` sets the creation time; `--deterministic-timestamp` takes NuGet's `DeterministicTimestamp`
 when `--timestamp` is not given. `--namespace-base <uri>` sets the base of the SPDX namespace, and `--random-identity`
 uses random identifiers.
 
-**Diagnostics.** Every finding has a code, such as `SBM3016`, and a severity. The tool prints one line per finding and
-exits 1 on an error. `--msbuild-diagnostics` prints `SbomMark : <severity> <code>: <message>` for MSBuild
-([[#msbuild-format]]).
+**Diagnostics.** Every finding has a code and a severity, one line each; an error exits 1. `--msbuild-diagnostics`
+prints `SbomMark : <severity> <code>: <message>` for MSBuild ([[#msbuild-format]]).

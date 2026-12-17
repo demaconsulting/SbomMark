@@ -188,7 +188,9 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
 - `--conformance <profiles>|none` (default `bsi-tr-03183-2`) names the profiles that are evaluated on the generated
   SBOM; each failed rule is printed as one warning with the number of affected components (see
   *Checking an SBOM*). The component rules skip the components that do not ship, and one information `SBM7307` counts
-  them; `--conformance-include-excluded` evaluates them as well
+  them; `--conformance-include-excluded` evaluates them as well. `--upstream-conformance warn|error|ignore` (default
+  `warn`) sets what the findings do that only the SBOM of a dependency package causes: `SBM7308` warnings, `SBM7309`
+  errors that fail the run, or one `SBM7310` information (see *Upstream Findings*)
 - `--expected-name <id>` and `--expected-version <version>` cross-check the identity of the package. The identity
   always comes from the nuspec inside the package, so these options never set it: a value that differs from the nuspec
   is the warning `SBM5003` (the nuspec wins), which a build that passes the id and version it expects, as the MSBuild
@@ -976,12 +978,15 @@ sbommark check MyLibrary.1.0.0.nupkg --profile bsi-tr-03183-2 --profile ntia-202
 | `--report <file>` | Also write the findings as a Markdown table, at the heading depth of `--depth` |
 | `--fail-on <severity>` | `warning` (default) fails on any finding; `error` fails only on errors |
 | `--include-excluded` | Also evaluate the components that do not ship (see *Scope of Delivery*) |
+| `--upstream-conformance <mode>` | `warn` (default), `error` or `ignore` (see *Upstream Findings*) |
 
 With only `--policy`, no profile is checked. The tool prints one line per finding, as `severity CODE: message [clause]`,
 then a summary, and exits with 0 when no finding reaches the severity of `--fail-on`, and with 1 otherwise. It also
 exits with 1, with the reason, when the input cannot be loaded, a profile name is unknown (SBM7306) or the policy file
 is invalid (SBM7305). The information `SBM7307` is listed but is not a finding: the summary counts warnings and errors
-only, and "No findings." means that there is none of them.
+only, and "No findings." means that there is none of them. The upstream data-quality warning `SBM7308` is printed but
+does not fail the check, unless `--upstream-conformance error` makes it the error `SBM7309`; the summary names these
+warnings apart.
 
 ## Scope of Delivery
 
@@ -1046,7 +1051,32 @@ Each profile is a set of rules, and each rule has a code and cites the clause of
   license table, a reviewed `SbomMarkConclude` item or the opt-in `SbomMarkConcludeFromDeclared` provides it. The
   component rules evaluate the components that ship (see *Scope of Delivery*).
 
-All rule findings are warnings. Use `--fail-on warning` (the default) to gate a pipeline on them.
+All rule findings are warnings. Use `--fail-on warning` (the default) to gate a pipeline on them. The findings that only
+the SBOM of a dependency package causes are the exception (see *Upstream Findings*).
+
+## Upstream Findings
+
+When your SBOM merges the SBOM of a dependency package (see *Embedded SBOMs of Dependencies*), some of its components
+are described by that SBOM alone: the detector `embedded-sbom` is the only one that produced them, and the property
+`sbommark:sourceSbom` names the SBOM. A gap in such a component (no supplier, for example) is the upstream's, and you
+cannot change it. A component rule that fails for those components is therefore reported once for each failed rule as
+`SBM7308`, with the rule and its title, the number and the names of the components, and `upstream: {package URL} {path}`
+in the message, and with the clause of the rule; the rule code itself (`SBM7001`) is reserved for your own components,
+so the strict gate stays strict for them. What the finding does is your choice:
+
+| Setting | Finding | Effect |
+| :------ | :------ | :----- |
+| `warn` (default) | `SBM7308`, warning | printed; does not fail `check` (`--fail-on warning` passes) |
+| `error` | `SBM7309`, error | fails `check`, `generate` and the pack |
+| `ignore` | `SBM7310`, information | one line with the number of findings and the rules |
+
+The setting is the property `SbomMarkUpstreamConformance` of the MSBuild extension, `--upstream-conformance` of
+`generate` and `check`, and `UpstreamConformance` of `SbomGenerationOptions` and `SbomCheckOptions`.
+`TreatWarningsAsErrors` does not promote `SBM7308` (it is a conformance finding), while `WarningsAsErrors=SBM7308` does.
+A gap that a decoration fills (a supplier for the component, for example), or that another detector fills, is resolved
+in every mode, because the rules run on the final SBOM; the scope of delivery applies first. The classification uses
+only the properties that the SBOM carries, so `check` classifies a saved SBOM or a package the same way as the
+generation did.
 
 ## License Policy
 
@@ -1148,6 +1178,11 @@ from its nuspec. A project that packs several packages gets the SBOMs in each no
 - `SbomMarkConformanceIncludeExcluded` (default: `false`): `true` also evaluates the components that do not ship (build
   and development dependencies); by default the component rules skip them and one information `SBM7307` counts them
   (see *Scope of Delivery*)
+- `SbomMarkUpstreamConformance` (default: `warn`): what the findings do that only the SBOM of a dependency package
+  causes (the components that no other detector produced): `warn` reports one `SBM7308` warning for each failed rule,
+  which does not fail the pack (`TreatWarningsAsErrors` does not promote it) or `sbommark check`; `error` reports
+  `SBM7309` errors, which fail the pack; `ignore` reports one `SBM7310` information with their number. A finding about
+  the components of the project keeps its rule code (see *Upstream Findings*)
 - `SbomMarkDecorationFile` (default: none): a decoration file, or several separated by semicolons that are applied in
   order, such as a shared toolchain file and a product file (see *Decoration*). A relative path is relative to the
   **project folder**, not to the file that sets the property: a file that several projects share, set in a
@@ -2298,9 +2333,30 @@ report and the notices like any other component. The rules:
 - **Build-only components are not merged**: only the components that the SBOM's root reaches through contains and
   runtime dependency relationships come in. Components that the SBOM marks as build or development tools (a CycloneDX
   scope `excluded`, an SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or
-  `TEST_TOOL_OF`) are left out, with everything that only they reach. The SPDX 2.2 of `Microsoft.Sbom.Targets` marks
+  `TEST_TOOL_OF`) are left out, with everything that only they reach. So is a package that the SBOM's root depends on
+  directly and whose dependency in the nuspec of the package leaves no `Compile`, `Runtime` or `Native` asset (its
+  `include` and `exclude` attributes): that package does not flow to your consumer as a run-time component, for every
+  kind of SBOM. The attribute `exclude="Build,Analyzers"` alone is no such evidence: NuGet writes it on every ordinary
+  dependency, so a dependency that has it is declared and merged. The SPDX 2.2 of `Microsoft.Sbom.Targets` marks
   nothing, so there a NuGet package that the dependency uses but does not declare in its nuspec (a private asset such as
-  `Microsoft.Sbom.Targets` itself) is left out. The left-out components are counted in the information `SBM3031`.
+  `Microsoft.Sbom.Targets` itself) is left out. For any other SBOM a package that the nuspec does not declare is kept,
+  because the closure of an SBOM lists transitive packages that a nuspec never does. The left-out components are counted
+  in the information `SBM3031`, in two messages for each package: the build-only ones, and the ones that no relationship
+  of the SBOM reaches from its root at all (the entries of the files that the package ships, for example), which are
+  not merged either.
+- **Delivery** (the property `sbommark:delivery`): a component that the nuspec of the dependency declares, or that your
+  restore graph also knows, is *declared* and carries no label, as before. A component that only the SBOM lists, and
+  that nothing proves is not delivered, is **kept** and labeled `sbommark:delivery=upstream-asserted`: the upstream SBOM
+  asserts it, and neither a nuspec nor your restore graph confirms it. It is never dropped on a guess: SbomMark cannot
+  prove from the files that a package is absent, so a label is the honest answer. The label applies to every ecosystem
+  (NuGet, npm, binaries without a package URL), to an embedded SBOM only (an input SBOM that you name is not
+  classified), and it is removed from a component that another detector also produced. The information `SBM3050` counts
+  the kept components for each package.
+- **Supplier from the authors**: a merged component that states no supplier gets one from its authors, as the supplier
+  of a NuGet package is inferred from the authors of its nuspec: the CycloneDX 1.6 and 1.7 author objects (or the
+  deprecated `author` text) are normalized to a list of names joined by a comma and a space, an author that is only an
+  email address is ignored, and the supplier is recorded as `sbommark:supplierSource=inferred`. A component without
+  authors gets no supplier: none is invented. A supplier that the SBOM states always wins over the authors.
 - **Your build evidence wins**: a component that the restore graph also found keeps its data; gaps are filled from the
   SBOM (a supplier too, but a different supplier is never a conflict, because every author names it differently), and a
   different value (another declared license, for example) is kept as it is, reported as the information
@@ -2308,11 +2364,30 @@ report and the notices like any other component. The rules:
   authoritative only for the components that nothing else describes.
 - **Supplier**: a supplier that the SBOM states is taken from it and recorded with the source `embedded-sbom`
   (`sbommark:supplierSource=embedded-sbom`; the same value in the SPDX package comment). It replaces a supplier that the
-  build only inferred from the authors of the nuspec (`sbommark:supplierSource=inferred`), but never the supplier that
+  build only inferred from the authors of the nuspec or of the SBOM (`sbommark:supplierSource=inferred`), but never the
+  supplier that
   you set (`SbomMarkSupplier`, the tool options or a decoration). A supplier that the SBOM itself marks as inferred
   stays `inferred`, because that is what the SBOM says. The values of `sbommark:supplierSource` are `inferred`,
   `embedded-sbom` and `decoration` (a supplier that a decoration file set, on a component or an override); a supplier
   without the property is declared or set by you through `SbomMarkSupplier` or the tool options.
+- **Upstream data-quality findings**: the data of a component that only the SBOM of a dependency describes is as good as
+  that SBOM made it, and you cannot change it. A conformance rule that fails for such components (the detector
+  `embedded-sbom` is the only one that produced them) is therefore reported once for each rule as `SBM7308`, not as
+  `SBM7001` and the like, with the rule, the components and `upstream: {package URL} {path}` in the message, and the
+  gate `SbomMarkUpstreamConformance` (`--upstream-conformance`, `SbomGenerationOptions.UpstreamConformance`,
+  `SbomCheckOptions.UpstreamConformance`) decides what that finding does: `warn` (the default) reports `SBM7308`
+  warnings, and `sbommark check` does not count them as failing, so the NTIA check of your package passes while it
+  prints the gaps; `error` reports `SBM7309` errors, which fail the check, the generation and the pack; `ignore` reports
+  one `SBM7310` information with the number of findings. A finding about your own components keeps its rule code and the
+  strict gate, and a supplier that a decoration states for a component resolves its finding in every mode (see *Scope of
+  Delivery* and *Diagnostics Reference*).
+- **Change in 0.1.6**: before 0.1.6 every component of an embedded SBOM was treated as shipped and, lacking a supplier,
+  failed `SBM7001`; the build-only components were counted together with the components that no relationship reaches
+  (`SBM3031`). 0.1.6 labels the components that only the upstream SBOM asserts, infers suppliers from authors, counts
+  the left-out components apart, and reports the gaps that it cannot fill as `SBM7308`. The output changes for every
+  consumer of an embedded SBOM: the new property `sbommark:delivery`, inferred suppliers, and `SBM7308` in place of
+  `SBM7001` or `SBM7008` for those components. A consumer that set `SbomMarkDetectors=project-assets` only to avoid
+  these findings can remove it.
 - **Completeness of the dependency** (the guidance for the BSI finding `SBM7206`): when the SBOM states that the
   dependencies or the contents (the assemblies) of its own package are complete, the component of the dependency in
   your SBOM carries that statement instead of `unknown`, so `SBM7206` no longer reports a library that states what it
@@ -2367,7 +2442,8 @@ comment):
 | :------- | :---- |
 | `sbommark:detector` | the sorted, comma-separated detectors, for example `embedded-sbom,project-assets` |
 | `sbommark:sourceSbom` | entries `{source} {format} {path} {id}` separated by `; ` (see *Provenance*); no time |
-| `sbommark:supplierSource` | `inferred` (nuspec authors), `embedded-sbom` (the SBOM) or `decoration` (a decoration) |
+| `sbommark:supplierSource` | `inferred` (authors), `embedded-sbom` (the SBOM) or `decoration` (a decoration) |
+| `sbommark:delivery` | `upstream-asserted`, for a component that only the SBOM lists |
 | `sbommark:conflict` | entries `fact=value`, the values of the SBOM that differ from what the build kept |
 
 Library users can add their own detector by implementing `ISbomDetector` and passing it in
@@ -2430,6 +2506,13 @@ and no skipped component. Set `SbomCheckOptions.IncludeExcluded` to `true` to ev
 *Scope of Delivery*); `SbomGenerationOptions.ConformanceIncludeExcluded` does the same for the profiles that are
 evaluated on a generated SBOM.
 
+The findings of a rule that fail only for components that the SBOM of a dependency package alone describes are reported
+apart (see *Embedded SBOMs of Dependencies*): `SbomCheckOptions.UpstreamConformance` (the enum
+`SbomUpstreamConformance`: `Warn`, the default, gives one `SBM7308` warning for each failed rule; `Error` gives
+`SBM7309` errors; `Ignore` gives one `SBM7310` information) and `SbomGenerationOptions.UpstreamConformance` choose what
+they do. The components are recognized by the properties of the document, so a loaded document or a package is
+classified the same way as a generation does.
+
 ## Reviewed Conclusions in the Library
 
 `SbomGenerationOptions.ProjectLicenses` takes `SbomProjectLicense` objects for the licenses of the sibling projects of
@@ -2487,8 +2570,9 @@ Every finding is an `SbomDiagnostic` with a code (`SBM` plus four digits), a fix
 `SbomException` whose `Diagnostics` hold the error. The summary below groups the codes by area; the chapter
 *Diagnostics Reference* lists every code with its severity, meaning and remedy:
 
-- **SBM7001 to SBM7307**: conformance and license policy findings, returned by `SbomDocument.Check` (see below). The
-  information `SBM7307` says that the component rules skipped components that do not ship.
+- **SBM7001 to SBM7310**: conformance and license policy findings, returned by `SbomDocument.Check` (see below). The
+  information `SBM7307` says that the component rules skipped components that do not ship, and `SBM7308` to `SBM7310`
+  are the findings that only an upstream SBOM causes.
 - **SBM1001 to SBM1004** (errors, thrown by `Load`): the file was not found, the input is not valid JSON, the input is
   not an SBOM, or the format or version is not supported.
 - **SBM1101, SBM1102, SBM1104 and SBM1107** (warnings, in `LoadDiagnostics`): dangling references were dropped,
@@ -2765,8 +2849,11 @@ source format when the data matters, or to accept the loss.
   generation uses the other evidence. Remedy: ask the owner of that package for a valid SBOM.
 - **SBM3030** (warning): an SBOM that a dependency package carries does not describe that package (no root, several
   roots, another package as root, or another hash) and was not merged. Remedy: ask the owner of that package.
-- **SBM3031** (info): the build-only components of the SBOMs that dependency packages carry were left out; they do not
-  flow to a consumer. Remedy: none.
+- **SBM3031** (info): components of the SBOMs that dependency packages carry were left out, in two messages for each
+  package: the build-only ones (an upstream scope of `excluded` or a build relationship, or a nuspec dependency whose
+  assets do not flow to a consumer as run-time assets), which do not flow to a consumer, and the ones that no
+  relationship of the SBOM reaches from its root (the entries of the files that the package ships, for example), which
+  are not merged. Remedy: none.
 - **SBM3032** (warning): reading an SBOM that a dependency package carries, or an input SBOM, reported a warning of the
   format reader (an invalid license, dangling references); the message names the document and the reader code. Remedy:
   see the code in this chapter (`SBM1101`, `SBM1102`, `SBM1104`, `SBM1107`) and fix the source.
@@ -2811,6 +2898,10 @@ source format when the data matters, or to accept the loss.
 - **SBM3049** (warning): a reviewed license conclusion names a declared license that the package no longer declares, so
   the review is stale and the conclusion was not applied to that component. Remedy: review the package again and update
   the `Declared` and `License` values.
+- **SBM3050** (info): components that only the SBOM of a dependency package lists (neither the nuspec of the dependency
+  nor your restore graph does) were kept and labeled `sbommark:delivery=upstream-asserted`, counted for each package.
+  The upstream SBOM asserts them and nothing proves that they are not delivered. Remedy: none; a decoration can state
+  their data, and `SBM7308` reports what is still missing.
 
 ## Decoration (SBM4xxx)
 
@@ -2882,7 +2973,8 @@ empty list means that the SBOMs describe the package), and `verify` exits with 1
 
 The rule findings of the profiles are warnings, and they name the number of affected components. SbomMark flags
 information that is missing and never invents it. The component rules evaluate the components that ship (see *Scope
-of Delivery*).
+of Delivery*). A rule that fails only for components that the SBOM of a dependency package alone describes is reported
+as `SBM7308` (see *Upstream Findings*) instead of its own code.
 
 - **SBM7001** to **SBM7008** (warning), profile `ntia-2021`: **SBM7001** components have no supplier (set the supplier,
   or a decoration `supplier`); **SBM7002** no name (fix the source SBOM); **SBM7003** no version (give the component
@@ -2924,6 +3016,18 @@ of Delivery*).
 - **SBM7307** (info): the component rules did not evaluate components that do not ship (build and development
   dependencies, CycloneDX `scope: excluded`); the message gives the count and up to five names. Remedy: none, or
   evaluate them with `--include-excluded` (`check`) or `--conformance-include-excluded` (`generate`).
+- **SBM7308** (warning): a conformance rule fails for components that only the SBOM of a dependency package describes
+  (their only detector is `embedded-sbom`), so the data is missing upstream and SbomMark cannot fill it in. One finding
+  for each failed rule replaces the rule code (`SBM7001` and the like): the message names the rule and its title, the
+  number and the names of the components, and `upstream: {package URL} {path}`; the clause is the clause of the rule. It
+  is the default of `SbomMarkUpstreamConformance` (`--upstream-conformance warn`), it does not fail `sbommark check`
+  (the summary names these warnings apart), and `TreatWarningsAsErrors` does not promote it. Remedy: set the supplier or
+  the other data in a decoration for the component (the finding is then resolved), ask the owner of the upstream package
+  to fix its SBOM, or set the mode to `ignore`.
+- **SBM7309** (error): the same finding when `SbomMarkUpstreamConformance` or `--upstream-conformance` is `error`; it
+  fails `check`, `generate` and the pack. Remedy: as for `SBM7308`.
+- **SBM7310** (info): with `ignore` the upstream findings are not reported, and this information gives their number and
+  the codes of the rules, so nothing is dropped without a trace. Remedy: none.
 
 ## Internal (SBM9xxx)
 

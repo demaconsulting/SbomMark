@@ -171,8 +171,9 @@ embedded SBOMs made about their packages, and the statements that the build make
 decorations, so that a decoration that adds an edge or states the completeness is respected), wraps the model in an
 `SbomDocument` with no load diagnostics, and evaluates `ConformanceProfiles` on the document with
 `RuleEngine.EvaluateForGeneration` (with `ConformanceIncludeExcluded`, decision D54: by default the components that do
-not ship are skipped and one SBM7307 information reports them); the decoration warnings and the conformance warnings are
-added to the diagnostics.
+not ship are skipped and one SBM7307 information reports them, and with `UpstreamConformance`, decision D69: the
+findings that only an upstream SBOM causes are SBM7308 warnings by default, SBM7309 errors or one SBM7310 information);
+the decoration warnings and the conformance warnings are added to the diagnostics.
 
 #### Error Handling
 

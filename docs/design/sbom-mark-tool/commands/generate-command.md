@@ -55,7 +55,11 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   `SbomGenerationOptions.ConformanceProfiles`, and the warnings of the failed rules are part of the diagnostics that the
   command prints), and the flag `--conformance-include-excluded` (`SbomGenerationOptions.ConformanceIncludeExcluded`,
   decision D54: by default the conformance rules skip the components that do not ship and one SBM7307 information says
-  how many);
+  how many), and `--upstream-conformance warn|error|ignore` (default `warn`;
+  `SbomGenerationOptions.UpstreamConformance`, decision D69: the failed rules of components that only an upstream SBOM
+  describes are SBM7308 warnings, SBM7309 errors, which exit with 1, or one SBM7310 information;
+  `CheckCommand.ParseUpstreamConformance` parses the value, shared with `check`, and another value is an
+  `ArgumentException`);
 - `--decoration <file>`, `--variable-file <json>` and `--variable <name>=<value>` (all repeatable; decisions D37 and
   D43). The variables are those of the `--variable-file` files in order (`SbomDecoration.LoadVariables`, a later file
   wins), over which every `--variable` wins; each `--decoration` file is loaded with

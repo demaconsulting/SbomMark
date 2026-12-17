@@ -590,6 +590,20 @@ sections:
           - SbomMarkMsbuild_Pack_BuildOnlyPackage_ConformanceSkipsItByDefault
           - SbomMarkMsbuild_Pack_ConformanceIncludeExcluded_FindingsNameBuildOnlyPackage
 
+      - id: SbomMarkMsbuild-System-UpstreamConformance
+        title: >-
+          SbomMarkMsbuild shall let the SbomMarkUpstreamConformance property (default warn) choose what the findings
+          do that only the SBOM of a dependency package causes: warnings that do not fail the pack, errors that do, or
+          one information, and shall pass the value to the tool.
+        tags: [system]
+        justification: |
+          A project cannot change the data of an upstream SBOM, so the gate for it is a setting of its own, while the
+          gaps in its own components keep the strict gate (decision D69, see the Design Decisions document).
+        children:
+          - SbomMarkMsbuild-SbomMarkTask-UpstreamConformance
+        tests:
+          - SbomMarkMsbuild_Pack_UpstreamConformanceProperty_DefaultWarnAndReachesTheTool
+
       - id: SbomMarkMsbuild-System-ConcludeItems
         title: >-
           SbomMarkMsbuild shall apply the SbomMarkConclude items of the project (a package id, an optional version or

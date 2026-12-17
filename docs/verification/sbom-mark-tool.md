@@ -188,6 +188,13 @@ profile with the built tool: by default each exits with 0 and prints `info SBM73
 `--include-excluded` each exits with 1 and prints `warning SBM7001:` naming the analyzer and no SBM7307. This scenario
 is tested by `SbomMarkTool_Check_IncludeExcluded_EvaluatesBuildOnlyComponents`.
 
+**SbomMarkTool_Check_UpstreamConformance_DefaultWarnPassesErrorFails**: A CycloneDX document whose only gap is a
+component that an upstream SBOM alone describes is checked against the NTIA profile with the built tool: with
+`--fail-on warning` it exits with 0 and prints `warning SBM7308:`; with `--upstream-conformance error` it exits with 1
+and prints `error SBM7309:`; and a document that also has a component without a supplier that no upstream SBOM describes
+exits with 1 and prints `warning SBM7001:` (decision D69). This scenario is tested by
+`SbomMarkTool_Check_UpstreamConformance_DefaultWarnPassesErrorFails`.
+
 **SbomMarkTool_Generate_ConcludeLicense_ThroughResponseFile_AppliedOrRejected**: The built tool is run with a response
 file, as the MSBuild extension does, that holds `--conclude-license` with a percent-encoded reason (`;`, `&` and `=`), a
 percent-encoded version range `[1.0.0, 2.0.0)` and the declared license `MIT`; the CycloneDX component has the reason

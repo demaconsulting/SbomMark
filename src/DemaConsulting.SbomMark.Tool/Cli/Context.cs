@@ -346,7 +346,7 @@ internal sealed class Context : IDisposable
                         "--report-group", "--report-dependencies", "--notices-depth",
                         "--folder", "--subject-name", "--subject-version", "--msi", "--fallback-folder",
                         "--packages-config", "--packages-dir", "--input-sbom", "--variable-file", "--conclude-license",
-                        "--project-license"
+                        "--project-license", "--upstream-conformance"
                     },
                     new HashSet<string>(StringComparer.Ordinal)
                     {
@@ -358,7 +358,7 @@ internal sealed class Context : IDisposable
                     new HashSet<string>(StringComparer.Ordinal) { "--output", "--title", "--group", "--dependencies" },
                     new HashSet<string>(StringComparer.Ordinal) { "--notices", "--third-party-only", "--build-dependencies", "--purl" }),
                 ["check"] = (
-                    new HashSet<string>(StringComparer.Ordinal) { "--profile", "--policy", "--report", "--fail-on" },
+                    new HashSet<string>(StringComparer.Ordinal) { "--profile", "--policy", "--report", "--fail-on", "--upstream-conformance" },
                     new HashSet<string>(StringComparer.Ordinal) { "--include-excluded" }),
                 ["verify"] = (
                     new HashSet<string>(StringComparer.Ordinal) { "--sbom" },

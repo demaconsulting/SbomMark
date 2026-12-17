@@ -1101,6 +1101,33 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the built tool's check command passes a document whose only gap is a component that an upstream SBOM
+    ///     alone describes, with the gap printed as the warning SBM7308 (decision D69), fails it with
+    ///     <c>--upstream-conformance error</c>, and still fails a gap in another component.
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Check_UpstreamConformance_DefaultWarnPassesErrorFails()
+    {
+        // Arrange
+        using var fixtures = new Commands.CheckFixtures();
+        var upstream = fixtures.WriteWithUpstreamComponent();
+        var withGap = fixtures.WriteWithUpstreamComponent(firstPartyGap: true, name: "gap.cdx.json");
+
+        // Act
+        var byDefault = Runner.Run(out var defaultOutput, "dotnet", _dllPath, "check", upstream, "--profile", "ntia-2021", "--fail-on", "warning");
+        var error = Runner.Run(out var errorOutput, "dotnet", _dllPath, "check", upstream, "--profile", "ntia-2021", "--upstream-conformance", "error");
+        var gap = Runner.Run(out var gapOutput, "dotnet", _dllPath, "check", withGap, "--profile", "ntia-2021");
+
+        // Assert
+        Assert.Equal(0, byDefault);
+        Assert.Contains("warning SBM7308:", defaultOutput);
+        Assert.Equal(1, error);
+        Assert.Contains("error SBM7309:", errorOutput);
+        Assert.Equal(1, gap);
+        Assert.Contains("warning SBM7001:", gapOutput);
+    }
+
+    /// <summary>
     ///     Test that the generate command writes the SBOMs of a folder, named after the subject and its version.
     /// </summary>
     [Fact]

@@ -20,10 +20,13 @@ The unit is in `EmbeddedSbomMerger.cs`.
 
 **Merge**: Merges one SBOM beneath the dependency that carried it.
 
-- *Parameters*: `SbomModel model`; the dependency `Component` (the root of the SBOM); `EmbeddedSbom sbom`; the package
-  ids that the nuspec of the dependency declares (or null); the package URL of the dependency without qualifiers;
-  `DiagnosticList diagnostics`; the operation that adds a relationship to the model once.
-- *Returns*: the number of components of the SBOM that are build-only and were left out.
+- *Parameters*: `MergeTarget target` (the model, the diagnostics and the operation that adds a relationship to the model
+  once); the dependency `Component` (the root of the SBOM); `EmbeddedSbom sbom`; the `DependencyEvidence` of the nuspec
+  of the dependency (the package ids that it declares, and the ids whose assets do not flow to a consumer as run-time
+  assets; null when the nuspec is unknown); the package URL of the dependency without qualifiers.
+- *Returns*: a `MergeOutcome`: the number of build-only components that were left out, the number of components that no
+  edge of the SBOM reaches from its root (not merged), and the number of components that were created and labeled
+  `upstream-asserted` (decision D69).
 - *Postconditions*: the model holds the runtime components of the SBOM and their edges; every component that the SBOM
   contributed to records the provenance.
 - *Overload with `MergeSettings`* (decision D43): the same merge for an SBOM that the caller names. The settings say the
@@ -31,10 +34,11 @@ The unit is in `EmbeddedSbomMerger.cs`.
   (then the edges of the subject are followed and the root is not mistaken for a foreign subject), whether the hashes
   and the distribution of the root are copied into it (they are not for the subject), and the scope of the dependency
   edges between the components that the SBOM brings (runtime, or the scope of a build tool), whether the statements
-  about the root are carried (decision D63: the embedded SBOM does, an input SBOM does not), and the source that a
-  supplier taken from the SBOM gets (`EmbeddedSbom` for an embedded SBOM, `Declared` for an input SBOM). The label of
-  the source is the package URL of the dependency, or the file name of an input SBOM. The settings of an embedded SBOM
-  are the default.
+  about the root are carried (decision D63: the embedded SBOM does, an input SBOM does not), the source that a supplier
+  taken from the SBOM gets (`EmbeddedSbom` for an embedded SBOM, `Declared` for an input SBOM), and whether the merge
+  classifies the delivery of the components and infers a supplier from the authors (decision D69: the embedded SBOM
+  does, an input SBOM does not). The label of the source is the package URL of the dependency, or the file name of an
+  input SBOM. The settings of an embedded SBOM are the default.
 
 The rules, in the order in which they apply:
 
@@ -44,13 +48,21 @@ The rules, in the order in which they apply:
    subject is that component and is merged into nothing else. No followed edge starts or ends at the subject (a
    dependency SBOM that lists the consumer would otherwise create a cycle), so nothing that only the subject reaches is
    merged.
-2. **Build-only components are left out** (decision D6): the components that the root reaches through contains edges and
-   runtime depends-on edges are merged. An edge with another scope is not followed, so a CycloneDX component with scope
-   `excluded` and an SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or `TEST_TOOL_OF`
-   (the scopes that the readers map, see *Formats Design*) and everything that only they reach are left out. For the
-   `MicrosoftSpdx` kind, which marks nothing, an edge from the root to a NuGet package that the nuspec of the dependency
-   does not declare is not followed either: a private asset does not flow to a consumer. A visited set stops cycles.
-   Files and dangling references are not components and are not followed.
+2. **Build-only components are left out** (decisions D6 and D69): the components that the root reaches through contains
+   edges and runtime depends-on edges are merged. An edge with another scope is not followed, so a CycloneDX component
+   with scope `excluded` and an SPDX `BUILD_TOOL_OF`, `DEV_TOOL_OF`, `DEV_DEPENDENCY_OF`, `TEST_DEPENDENCY_OF` or
+   `TEST_TOOL_OF` (the scopes that the readers map, see *Formats Design*) and everything that only they reach are left
+   out. For every kind of SBOM, an edge from the root to a NuGet package that the nuspec of the dependency lists in
+   `DependencyEvidence.BuildOnlyIds` is not followed either: the `include` and `exclude` of its nuspec dependency leave
+   no compile, runtime or native asset, so it does not flow to a consumer as a run-time component (the NuGet default
+   `exclude="Build,Analyzers"` alone is no such evidence, see *PackageMetadataResolver Design*). For the `MicrosoftSpdx`
+   kind, which marks nothing, an edge from the root to a NuGet package that the nuspec of the dependency does not
+   declare is not followed either: a private asset does not flow to a consumer. For another kind that inference is not
+   made, because a closure holds transitive packages that a nuspec never lists. A visited set stops cycles. Files and
+   dangling references are not components and are not followed. The left-out components are counted in two numbers: a
+   second walk over every edge of the SBOM (whatever its kind or scope, without the edges of the subject) tells the
+   components that some edge reaches but the followed edges do not (build-only) from the components that no edge reaches
+   (unreached, the shipped-binary entries of a flat document).
 3. **Licenses** (decision D23): the declared license is copied, with the text of a `LicenseRef` (unless the model has a
    different text under the same id, then the license is not copied and the information SBM3027 says so); the concluded
    license is never copied and a created component has none.
@@ -69,7 +81,8 @@ The rules, in the order in which they apply:
    `sbommark:supplierSource=embedded-sbom`), except that a supplier which the SBOM itself marks as inferred stays
    `Inferred`. A supplier of the model that was only inferred (from the authors of the nuspec) is replaced by the
    supplier that the SBOM states and does not infer; a supplier of the caller, of a decoration or of a detector is never
-   replaced. The settings of an input SBOM keep the source `Declared` and replace nothing.
+   replaced. The settings of an input SBOM keep the source `Declared` and replace nothing. A supplier that the SBOM does
+   not state may still be inferred from its authors (rule 10).
 5. **Edges**: the edges of the followed set are added through the engine, between the mapped keys, as contains edges or
    runtime depends-on edges; an edge from a component to itself is not added, and the engine adds each edge once.
 6. **Provenance** (decisions D32 and D63): every component that the SBOM contributed to, including the dependency,
@@ -102,6 +115,21 @@ The rules, in the order in which they apply:
    (a file that moves out does not). When the decision applied at least one statement of the build, the component
    gets the property `sbommark:completenessSource=build`; nothing is written when a decoration decided or the graph
    disagreed. There is no second decision function.
+9. **Delivery** (decision D69): a component that is new to the model is *declared* when the nuspec of the dependency
+   lists its NuGet package id (compared without regard to letter case), and then gets no label; otherwise only the SBOM
+   lists it, and it is kept and labeled `sbommark:delivery=upstream-asserted` (any ecosystem, a component without a
+   package URL included, and every component when the nuspec is unknown), and counted. A component that the model
+   already has gets no label, and loses one that an earlier SBOM wrote when this nuspec declares its id. `ApplyCarried`
+   removes the label from every component whose detectors, on the final graph, are not `embedded-sbom` alone, so the
+   order of the detectors does not matter. An input SBOM is not classified.
+10. **Supplier from the authors** (decisions D11, D66 and D69): a component of an embedded SBOM that states no supplier
+   gets one from its originators (the reader maps the CycloneDX 1.6 and 1.7 author objects and the deprecated author
+   text to them): the names, without an author that is only an email address, are normalized by
+   `NuspecInfo.NormalizeAuthors` (split on commas, trimmed, joined by a comma and a space), and the party gets the
+   source `Inferred` (written as `sbommark:supplierSource=inferred`). It applies to a new component and fills the gap
+   of a component that the model has without a supplier; a supplier that the SBOM states wins over it and a supplier of
+   the model is kept; a later SBOM that states the supplier replaces an inferred one (rule 4); no author, no supplier.
+   An input SBOM infers nothing.
 
 The components are handled in the order of their identity, so the result does not depend on the order of the SBOM. The
 merge does not open the SBOMs of the components inside the SBOM (the SBOM holds the closure), file entries are not
@@ -117,6 +145,7 @@ information (SBM3027). The caller has checked that the SBOM describes the packag
 - **SbomModel**, **Component**, **Relationship**, **ExtractedLicense**, **LicenseValue**, **ContentHashes**, **Party**
   and **PackageUrl** — the model (see *Model Design*).
 - **GenerationProperties** — the names of the recorded properties.
+- **NuspecInfo** — `NormalizeAuthors`, and the `DependencyEvidence` that is read from the dependencies of a nuspec.
 - **DiagnosticList** (Api) — receives SBM3025 and SBM3027.
 
 #### Callers

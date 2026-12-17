@@ -199,6 +199,14 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
     public string? ConformanceIncludeExcluded { get; set; }
 
     /// <summary>
+    ///     Gets or sets what the conformance findings do that only the SBOM of a dependency package causes
+    ///     (<c>SbomMarkUpstreamConformance</c>): <c>warn</c> (SBM7308 warnings, the default), <c>error</c> (SBM7309
+    ///     errors, which fail the pack) or <c>ignore</c> (one SBM7310 information); decision D69. Empty leaves the
+    ///     default to the tool.
+    /// </summary>
+    public string? UpstreamConformance { get; set; }
+
+    /// <summary>
     ///     Gets or sets the paths of the decoration files, separated by semicolons; they are applied in this order.
     /// </summary>
     public string? DecorationFile { get; set; }
@@ -472,6 +480,7 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         Add(arguments, "--namespace-base", NamespaceBase);
         Add(arguments, "--conformance", Conformance);
         AddFlag(arguments, "--conformance-include-excluded", IsTrue(ConformanceIncludeExcluded));
+        Add(arguments, "--upstream-conformance", UpstreamConformance);
         foreach (var file in Split(DecorationFile))
         {
             Add(arguments, "--decoration", file);

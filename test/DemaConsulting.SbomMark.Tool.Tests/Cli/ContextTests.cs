@@ -1002,6 +1002,26 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that <c>--upstream-conformance</c> is a value option of the generate and the check commands, and that the
+    ///     other commands refuse it (decision D69).
+    /// </summary>
+    [Fact]
+    public void Context_Parse_UpstreamConformanceOption_AcceptedForGenerateAndCheck()
+    {
+        // Act: the option between other options, in both commands
+        using var generate = Context.Create(["generate", "--conformance", "ntia-2021", "--upstream-conformance", "error", "--format", "spdx"]);
+        using var check = Context.Create(["check", "a.json", "--upstream-conformance", "ignore", "--fail-on", "error"]);
+
+        // Assert: the value is kept, and the options around it keep theirs
+        Assert.Equal("error", generate.GetOption("--upstream-conformance"));
+        Assert.Equal("spdx", generate.GetOption("--format"));
+        Assert.Equal("ignore", check.GetOption("--upstream-conformance"));
+        Assert.Equal("error", check.GetOption("--fail-on"));
+        Assert.Throws<ArgumentException>(() => Context.Create(["report", "a.json", "--upstream-conformance", "warn"]));
+        Assert.Throws<ArgumentException>(() => Context.Create(["verify", "a.nupkg", "--upstream-conformance", "warn"]));
+    }
+
+    /// <summary>
     ///     Test that <c>--conclude-license</c> is a repeatable value option of the generate command, whose percent-encoded
     ///     values (which hold <c>&amp;</c> and <c>=</c> as separators) reach the command unchanged, and that the other
     ///     commands refuse it.

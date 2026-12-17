@@ -83,6 +83,32 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that the upstream conformance property (decision D69) maps to <c>--upstream-conformance</c> with its
+    ///     value, and to nothing when it is empty, and that a changed value changes the settings content.
+    /// </summary>
+    [Theory]
+    [InlineData("warn", true)]
+    [InlineData("error", true)]
+    [InlineData("ignore", true)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void SbomMarkWriteSettings_BuildArguments_UpstreamConformance_EmitsOptionOnlyWhenSet(string? value, bool expected)
+    {
+        // Arrange
+        var task = new SbomMarkWriteSettings { Conformance = "ntia-2021", UpstreamConformance = value };
+
+        // Act
+        var arguments = task.BuildArguments();
+        var content = task.BuildContent(null);
+        task.UpstreamConformance = expected ? "other" : "error";
+        var changed = task.BuildContent(null);
+
+        // Assert
+        Assert.Equal(expected ? ["--conformance", "ntia-2021", "--upstream-conformance", value!] : ["--conformance", "ntia-2021"], arguments);
+        Assert.NotEqual(content, changed);
+    }
+
+    /// <summary>
     ///     Proves that several decoration files and several variable files map to repeated options in their order, and
     ///     that the variable files come before the single variables (decision D37).
     /// </summary>

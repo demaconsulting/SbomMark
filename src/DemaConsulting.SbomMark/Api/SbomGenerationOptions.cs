@@ -483,6 +483,14 @@ public sealed class SbomGenerationOptions
     public bool ConformanceIncludeExcluded { get; init; }
 
     /// <summary>
+    ///     Gets what the conformance findings do that only the SBOM of a dependency package causes (decision D69): see
+    ///     <see cref="SbomCheckOptions.UpstreamConformance"/>. The default is <see cref="SbomUpstreamConformance.Warn"/>:
+    ///     one SBM7308 warning for each failed rule. <see cref="SbomUpstreamConformance.Error"/> returns SBM7309 errors,
+    ///     <see cref="SbomUpstreamConformance.Ignore"/> one SBM7310 information.
+    /// </summary>
+    public SbomUpstreamConformance UpstreamConformance { get; init; }
+
+    /// <summary>
     ///     Gets the names of the conformance profiles that are evaluated on the generated SBOM, whose failed rules are
     ///     returned as warnings, one per rule. The default is <c>bsi-tr-03183-2</c>, so a generated SBOM usually comes
     ///     back with several SBM72xx warnings (for example for components that have no hash or distribution URI); set

@@ -74,3 +74,29 @@ sections:
                   - RuleEngine_Evaluate_Skipped_OneInfoWithCountAndNames
                   - RuleEngine_Evaluate_NothingSkipped_NoInfo
                   - RuleEngine_Evaluate_SpdxBsi_FormatRuleOnly_NoInfo
+
+              - id: SbomMarkCore-RuleEngine-UpstreamFindings
+                title: >-
+                  The RuleEngine class shall evaluate a component rule apart for the components that only the SBOM of a
+                  dependency package describes (the detector embedded-sbom is their only detector and they name their
+                  source SBOM), report its findings for them once for each failed rule as SBM7308 (the default, a
+                  warning), SBM7309 (an error) or one SBM7310 information with the number of findings and the rules, by
+                  the upstream conformance setting, name the rule, the components and the source SBOMs in the message,
+                  keep the rule code and the clause for every other component, apply the delivery scope first, leave
+                  the document-level rules alone, and report nothing for a gap that a decoration or another detector
+                  has filled.
+                justification: |
+                  The data of such a component is as good as its upstream SBOM made it, and the consumer cannot change
+                  it, so it is a different class of finding with a gate of its own, while the strict gate stays for the
+                  components of the project itself (decision D69).
+                tests:
+                  - RuleEngine_Evaluate_UpstreamOnlyComponents_ReportedAsSbm7308WithSourceAttribution
+                  - RuleEngine_Evaluate_ManySourceSboms_NamesThreeAndCountsTheRest
+                  - RuleEngine_Evaluate_FirstPartyGap_KeepsTheRuleCode
+                  - RuleEngine_Evaluate_MixedDetectors_ComponentIsFirstParty
+                  - RuleEngine_Evaluate_UpstreamError_ReportsSbm7309Errors
+                  - RuleEngine_Evaluate_UpstreamIgnore_SuppressedWithOneSbm7310
+                  - RuleEngine_Evaluate_UpstreamGapFilledByDecoration_NoFinding
+                  - RuleEngine_Evaluate_DocumentLevelRules_NotAffectedByUpstream
+                  - RuleEngine_Evaluate_UpstreamNotShipped_SkippedByScopeAsBefore
+                  - RuleEngine_Evaluate_DefaultMode_IsWarn

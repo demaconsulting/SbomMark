@@ -29,6 +29,8 @@ N/A - standard test environment. The fixture is created in a unique temporary fo
   rejected with SBM7306.
 - The component rules skip a build-only package by default, which stays in both SBOM formats, with one SBM7307
   information, and evaluate it when `ConformanceIncludeExcluded` is true.
+- The findings that only an upstream SBOM causes are SBM7308 warnings by default, SBM7309 errors or one SBM7310
+  information by `UpstreamConformance` (decision D69).
 
 #### Test Scenarios
 
@@ -74,6 +76,17 @@ analyzers is generated with all three profiles. By default both formats list `So
 `scope: excluded`), no warning names the analyzers, and one SBM7307 information names `SonarAnalyzer.CSharp`; with
 `ConformanceIncludeExcluded` there is no SBM7307 and SBM7207 names `Microsoft.SourceLink.GitHub`. This scenario is
 tested by the test of the same name.
+
+**SbomGenerator_Generate_NtiaOnConsumerOfFlatSbom_DefaultWarnReportsUpstreamAsWarningsOnly**,
+**SbomGenerator_Generate_UpstreamErrorMode_ReturnsSbm7309Errors**,
+**SbomGenerator_Generate_UpstreamIgnoreMode_ReturnsNoUpstreamFindings**,
+**SbomGenerator_Generate_FirstPartyGapNextToUpstream_StillFailsWithOriginalCode**,
+**SbomGenerator_Generate_SupplierDecorationOnUpstreamComponent_ResolvesTheFinding** and
+**RuleEngine_Evaluate_DefaultMode_IsWarn**: The generator is called with `UpstreamConformance` at each value, with the
+NTIA profile, for a consumer of a package whose embedded SBOM lists components that only it describes: two SBM7308
+warnings by default (also the default of the options), two SBM7309 errors, one SBM7310 information; the gap of a
+first-party package is SBM7001 in every mode; a supplier that the decoration states resolves the component's finding
+(see *Conformance Verification*). These scenarios are tested by the tests of the same names (decision D69).
 
 **SbomMarkCore_Generate_ReviewedConclusion_StaleAndUnusedWarn**: Conclusions for `Declared.Pkg` at the unresolved
 version `9.9.9`, for the package `Example.Missing` and for `Declared.Transitive` give one SBM3046 warning (naming

@@ -58,6 +58,13 @@ SBM7208 and SBM7209 out for such a component; the creator, license, dependency a
 result is the same for a generated model and for one that was saved as CycloneDX and loaded, because the edges and the
 absence of a hash survive the round trip.
 
+**RuleText.UpstreamOnly** (internal static): the keys of the components that only the SBOM of a dependency package
+describes (decision D69): every detector in `sbommark:detector` is `embedded-sbom` and the component has a
+`sbommark:sourceSbom`. A component that another detector also produced, or that records no detector (a decoration, a
+loaded document that never recorded one), is not in the set. The set uses only properties of the model, so it is the
+same for a generated model and for one that was saved and loaded. `RuleText.UpstreamSources` gives the attribution of a
+component, `<package URL> <path>`, from the entries of `sbommark:sourceSbom`.
+
 **RuleEngine** (internal static, thread-safe):
 
 - `ProfileNames`: `ntia-2021`, `cisa-2025` and `bsi-tr-03183-2`.
@@ -75,8 +82,9 @@ absence of a hash survive the round trip.
 **Evaluate**: Evaluates profiles over a model.
 
 - *Parameters*: `SbomModel model`, `IEnumerable<string> profiles`, `int maxExamples`, `bool includeExcluded` (default
-  false).
-- *Returns*: one diagnostic per failed rule, and one SBM7307 information when components were skipped, ordered by code.
+  false), `SbomUpstreamConformance upstream` (default `Warn`).
+- *Returns*: one diagnostic per failed rule, and one SBM7307 information when components were skipped, ordered by code;
+  the failed rules of the upstream-only components are SBM7308, SBM7309 or one SBM7310 (below).
 - *Preconditions*: The model and the names are not null.
 - *Postconditions*: The model is not modified.
 
@@ -88,8 +96,20 @@ affected (decision D54). When at least one evaluated rule is component-level and
 one SBM7307 information with the count and at most five names in order (`{n} skipped ({names}, and {m} more)`); a BSI
 check of an SPDX document evaluates only the format rule, so it skips nothing and adds nothing.
 
-**EvaluateForGeneration**: Calls `Evaluate` with `GenerationExamples` and the `includeExcluded` flag; it is the hook
-that the generation pipeline calls once the model is complete.
+**Upstream findings** (decision D69): the engine also computes `RuleText.UpstreamOnly` once. The first evaluation of
+every rule skips the delivery skip set and the upstream-only components, so a finding about any other component keeps
+its rule code and clause. When the set is not empty, each component-level rule is evaluated a second time, skipping the
+delivery skip set and every component that is not upstream-only; its failures are collected apart. By the setting
+(`SbomUpstreamConformance`) they become, for each failed rule, one SBM7308 warning (`Warn`) or one SBM7309 error
+(`Error`), whose message is the rule code and title, the count and the names (as `Aggregate` writes them) and
+`upstream:` with up to three sources, sorted, as `{package URL} {path}` separated by `; `, and `; and {n} more` for
+the rest, with the clause of the rule as the clause of the diagnostic; or (`Ignore`) one SBM7310 information with the
+number of findings and the codes of the rules. Nothing is reported when no upstream-only component fails a rule. The
+model is the final, decorated one, so a supplier that a decoration or another detector set has already removed the
+component from the failures. `Warn` is the default.
+
+**EvaluateForGeneration**: Calls `Evaluate` with `GenerationExamples`, the `includeExcluded` flag and the upstream
+setting; it is the hook that the generation pipeline calls once the model is complete.
 
 **Aggregate**: Creates the diagnostic of one rule or code.
 

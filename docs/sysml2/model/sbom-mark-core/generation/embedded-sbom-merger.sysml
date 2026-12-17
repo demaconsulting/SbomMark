@@ -6,11 +6,11 @@ package SbomMarkCore_EmbeddedSbomMerger {
     private import SbomMarkCore_SbomModel::*;
 
     part def EmbeddedSbomMerger {
-        doc /* Merges the components and relationships of an SBOM that a dependency carries into the model of the run, beneath the dependency (decision D32): runtime components only, declared licenses and never concluded ones, the evidence of the build wins and a difference is reported, components are unified by canonical package URL, and each contributed component records the detector and the source SBOM. The same merge, with its settings, serves the SBOMs that the caller names (decision D43). It also decides, on the final graph, the completeness statements that were recorded for an embedded SBOM (decision D63) or for a bundled first-party project of the build (decision D67). */
+        doc /* Merges the components and relationships of an SBOM that a dependency carries into the model of the run, beneath the dependency (decision D32): runtime components only, declared licenses and never concluded ones, the evidence of the build wins and a difference is reported, components are unified by canonical package URL, and each contributed component records the detector and the source SBOM. The same merge, with its settings, serves the SBOMs that the caller names (decision D43). It also decides, on the final graph, the completeness statements that were recorded for an embedded SBOM (decision D63) or for a bundled first-party project of the build (decision D67). For an embedded SBOM it classifies each component by delivery evidence (decision D69): build-only components (an upstream scope, or a nuspec dependency without run-time assets) are left out and counted apart from the components that no edge reaches, and a component that only the SBOM lists is kept and labeled upstream-asserted; a component without a supplier gets one from its authors, marked inferred. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark/Generation/EmbeddedSbomMerger.cs");
-            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/EmbeddedSbomMergerTests.cs");
+            testFiles = ("test/DemaConsulting.SbomMark.Tests/Generation/EmbeddedSbomMergerTests.cs", "test/DemaConsulting.SbomMark.Tests/Generation/UpstreamDeliveryTests.cs");
             designFiles = ("docs/design/sbom-mark-core/generation/embedded-sbom-merger.md");
             verificationFiles = ("docs/verification/sbom-mark-core/generation/embedded-sbom-merger.md");
             requirementFiles = ("docs/reqstream/sbom-mark-core/generation/embedded-sbom-merger.yaml");

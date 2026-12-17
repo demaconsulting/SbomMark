@@ -604,6 +604,20 @@ sections:
         tests:
           - SbomMarkTool_Check_IncludeExcluded_EvaluatesBuildOnlyComponents
 
+      - id: SbomMarkTool-System-UpstreamConformance
+        title: >-
+          The tool shall report the findings that only the SBOM of a dependency package causes as warnings that do not
+          fail the check command by default, as errors that fail it with `--upstream-conformance error`, and as one
+          information with `--upstream-conformance ignore`, in the check and the generate commands.
+        tags: [system]
+        justification: |
+          A consumer cannot change the data of an upstream SBOM: its NTIA check must pass with the gaps visible, while a
+          gap in its own components still fails (decision D69, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-UpstreamConformance
+        tests:
+          - SbomMarkTool_Check_UpstreamConformance_DefaultWarnPassesErrorFails
+
       - id: SbomMarkTool-System-Verify
         title: >-
           The tool shall exit with 1 on any discrepancy between the payload of a package and its embedded SBOM when the

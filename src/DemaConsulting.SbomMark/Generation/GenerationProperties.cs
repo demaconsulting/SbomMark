@@ -168,4 +168,18 @@ internal static class GenerationProperties
     ///     the entries <c>fact=value</c> with the value from the SBOM, sorted and separated by <c>; </c>.
     /// </summary>
     public const string Conflict = "sbommark:conflict";
+
+    /// <summary>
+    ///     How the delivery of a component that an embedded SBOM brought is known (decision D69). Only the value
+    ///     <see cref="DeliveryUpstreamAsserted"/> is written: a component that the nuspec of the dependency or the
+    ///     restore graph also lists is <c>declared</c>, which is the default and is not written.
+    /// </summary>
+    public const string Delivery = "sbommark:delivery";
+
+    /// <summary>
+    ///     The value of <see cref="Delivery"/> for a component that only the SBOM of a dependency package lists: it is
+    ///     kept, because nothing proves that it is not delivered, and it is asserted by the upstream SBOM alone
+    ///     (decision D69).
+    /// </summary>
+    public const string DeliveryUpstreamAsserted = "upstream-asserted";
 }

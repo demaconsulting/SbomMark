@@ -92,6 +92,24 @@ sections:
                 tests:
                   - SbomMarkCore_Generate_BuildOnlyPackage_ConformanceSkipsItByDefault
 
+              - id: SbomMarkCore-SbomGenerator-UpstreamConformance
+                title: >-
+                  The SbomGenerator class shall take `SbomGenerationOptions.UpstreamConformance` (default Warn) and
+                  report the findings of a component rule that only an upstream SBOM causes as SBM7308 warnings, as
+                  SBM7309 errors, or as one SBM7310 information, with the diagnostics of the run, while a finding about
+                  any other component keeps its rule code and a gap that a decoration fills is resolved.
+                justification: |
+                  A consumer cannot change the data of an upstream SBOM, so the gate for it is a setting of its own,
+                  while the gaps of the project itself keep the strict gate (decision D69, see the Design Decisions
+                  document).
+                tests:
+                  - SbomGenerator_Generate_NtiaOnConsumerOfFlatSbom_DefaultWarnReportsUpstreamAsWarningsOnly
+                  - SbomGenerator_Generate_UpstreamErrorMode_ReturnsSbm7309Errors
+                  - SbomGenerator_Generate_UpstreamIgnoreMode_ReturnsNoUpstreamFindings
+                  - SbomGenerator_Generate_FirstPartyGapNextToUpstream_StillFailsWithOriginalCode
+                  - SbomGenerator_Generate_SupplierDecorationOnUpstreamComponent_ResolvesTheFinding
+                  - RuleEngine_Evaluate_DefaultMode_IsWarn
+
               - id: SbomMarkCore-SbomGenerator-ReviewedConclusions
                 title: >-
                   The SbomGenerator class shall take the reviewed license conclusions of

@@ -7,7 +7,7 @@ package SbomMarkTool_CheckCommand {
     private import SbomMarkTool_PathHelpers::*;
 
     part def CheckCommand {
-        doc /* The check command: checks an SBOM against conformance profiles and a license policy, prints the findings (and the information about skipped components that do not ship, unless --include-excluded) and exits with 1 on findings at or above --fail-on. */
+        doc /* The check command: checks an SBOM against conformance profiles and a license policy, prints the findings (and the information about skipped components that do not ship, unless --include-excluded) and exits with 1 on findings at or above --fail-on, except the upstream data-quality warning SBM7308, which --upstream-conformance (warn by default) leaves a warning that does not fail the check. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.SbomMark.Tool/Commands/CheckCommand.cs");

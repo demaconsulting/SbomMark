@@ -38,11 +38,25 @@ namespace DemaConsulting.SbomMark.Generation;
 ///         referenced SBOM reaches it through contains edges and runtime depends-on edges. An edge that the SBOM marks
 ///         build or development (a CycloneDX component with scope <c>excluded</c>, an SPDX <c>BUILD_TOOL_OF</c>,
 ///         <c>DEV_TOOL_OF</c>, <c>DEV_DEPENDENCY_OF</c>, <c>TEST_DEPENDENCY_OF</c> or <c>TEST_TOOL_OF</c>) is not
-///         followed, so everything that only such edges reach is left out. The SPDX 2.2 document of
-///         Microsoft.Sbom.Targets carries no such mark, so there a NuGet package that the root depends on directly and
-///         that the nuspec of the dependency does not declare is build-only (a private asset does not flow to a
-///         consumer, decision D6), and so is everything only that package reaches. The left-out components are counted
-///         and reported in one information diagnostic.
+///         followed, so everything that only such edges reach is left out. So is a package that the root depends on
+///         directly and that the nuspec of the dependency lists with an include or exclude that leaves no compile,
+///         runtime or native asset (decision D69; <c>exclude="Build,Analyzers"</c> alone is what NuGet writes on every
+///         ordinary dependency and is no evidence). The SPDX 2.2 document of Microsoft.Sbom.Targets carries no mark
+///         at all, so there a NuGet package that the root depends on directly and that the nuspec of the dependency
+///         does not declare is build-only (a private asset does not flow to a consumer, decision D6), and so is everything
+///         only that package reaches. The left-out components are counted and reported in information diagnostics, the
+///         build-only ones apart from the ones that no edge of the SBOM reaches at all.
+///         </description></item>
+///         <item><description>
+///         <b>Delivery</b> (decision D69): a component that the nuspec of the dependency lists, or that the model already
+///         has, is declared (no label). A component that only the SBOM lists is kept, because nothing proves that it is
+///         not delivered, and is labeled <c>sbommark:delivery=upstream-asserted</c>. The label is for an embedded SBOM
+///         only, and is dropped on the final graph from a component that another detector also produced.
+///         </description></item>
+///         <item><description>
+///         <b>Supplier from authors</b> (decision D69): a component of an embedded SBOM that states no supplier gets one
+///         from its authors, normalized as a comma-and-space list (decision D66) and marked inferred; a supplier that the
+///         SBOM states always wins, and none is invented when there is no author.
 ///         </description></item>
 ///         <item><description>
 ///         <b>Licenses</b> (decision D23): the declared license is copied, the concluded license never is; a copied
@@ -81,16 +95,16 @@ internal static class EmbeddedSbomMerger
     /// <param name="target">The model of the run, the diagnostics (SBM3025 and SBM3027) and the operation that adds an edge.</param>
     /// <param name="dependency">The component of the dependency, which is the root of the SBOM.</param>
     /// <param name="sbom">The SBOM, which describes the dependency.</param>
-    /// <param name="declaredIds">The package ids that the nuspec of the dependency declares, or null when unknown.</param>
+    /// <param name="evidence">What the nuspec of the dependency says about its dependencies, or null when unknown.</param>
     /// <param name="sourcePurl">The package URL of the dependency, without qualifiers, which names the source SBOM.</param>
-    /// <returns>The number of components of the SBOM that are build-only and were left out.</returns>
-    public static int Merge(
+    /// <returns>The counts of the left-out and the labeled components.</returns>
+    public static MergeOutcome Merge(
         MergeTarget target,
         Component dependency,
         EmbeddedSbom sbom,
-        ISet<string>? declaredIds,
+        DependencyEvidence? evidence,
         string sourcePurl) =>
-        Merge(target, dependency, sbom, declaredIds, sourcePurl, MergeSettings.Embedded);
+        Merge(target, dependency, sbom, evidence, sourcePurl, MergeSettings.Embedded);
 
     /// <summary>
     ///     Merges an SBOM beneath a component that is its root, with the settings of the caller (decisions D32 and D38).
@@ -98,15 +112,15 @@ internal static class EmbeddedSbomMerger
     /// <param name="target">The model of the run, the diagnostics (SBM3025 and SBM3027) and the operation that adds an edge.</param>
     /// <param name="dependency">The component of the root of the SBOM: a dependency, a part of the subject, or the subject.</param>
     /// <param name="sbom">The SBOM, which describes the root.</param>
-    /// <param name="declaredIds">The package ids that the nuspec of the dependency declares, or null when unknown.</param>
+    /// <param name="evidence">What the nuspec of the dependency says about its dependencies, or null when unknown.</param>
     /// <param name="sourcePurl">The label of the source: the package URL of the dependency, or the file name of an input SBOM.</param>
     /// <param name="settings">What differs between an embedded SBOM and an input SBOM.</param>
-    /// <returns>The number of components of the SBOM that are build-only and were left out.</returns>
-    public static int Merge(
+    /// <returns>The counts of the left-out and the labeled components.</returns>
+    public static MergeOutcome Merge(
         MergeTarget target,
         Component dependency,
         EmbeddedSbom sbom,
-        ISet<string>? declaredIds,
+        DependencyEvidence? evidence,
         string sourcePurl,
         MergeSettings settings)
     {
@@ -117,9 +131,9 @@ internal static class EmbeddedSbomMerger
 
         // The root of an SBOM of the subject is the subject: the edges of the subject are then followed
         var subjectKey = settings.RootIsSubject ? null : target.Model.Subject?.Key;
-        var outgoing = FollowedEdges(sbom, dependency, subjectKey, declaredIds, keyOf);
+        var outgoing = FollowedEdges(sbom, dependency, subjectKey, evidence, keyOf);
         var reached = Reach(sbom.RootKey, outgoing);
-        var context = new Context(target, dependency, referenced, sourcePurl, settings);
+        var context = new Context(target, dependency, referenced, sourcePurl, settings, evidence);
 
         // The root is the dependency itself: the model's data wins and gaps are filled
         Enhance(context, dependency, referenced.Components[sbom.RootKey], settings.CopyRootHashes);
@@ -148,8 +162,14 @@ internal static class EmbeddedSbomMerger
             RecordCompleteness(dependency, sbom, keyOf);
         }
 
-        // The build-only components: the ones that the root does not reach, without the dependency itself
-        return referenced.Components.Keys.Count(k => !reached.Contains(k) && keyOf[k] != dependency.Key && keyOf[k] != subjectKey);
+        // The components that were left out, without the dependency itself: build-only when some edge of the SBOM
+        // reaches them but no followed edge does, and unreached when no edge reaches them at all (decision D69)
+        var anyReached = Reach(sbom.RootKey, AllEdges(referenced, keyOf, subjectKey));
+        var others = referenced.Components.Keys.Where(k => keyOf[k] != dependency.Key && keyOf[k] != subjectKey).ToList();
+        return new MergeOutcome(
+            others.Count(k => !reached.Contains(k) && anyReached.Contains(k)),
+            others.Count(k => !anyReached.Contains(k)),
+            context.UpstreamAsserted);
     }
 
     /// <summary>
@@ -295,6 +315,17 @@ internal static class EmbeddedSbomMerger
     /// <param name="model">The model with the final graph.</param>
     public static void ApplyCarried(SbomModel model)
     {
+        // A component that another detector also produced is not asserted by the upstream SBOM alone: the restore graph,
+        // a nuspec or an input SBOM is evidence of its own, whichever detector ran first (decision D69)
+        foreach (var properties in model.Components.Values.Select(c => c.Properties).Where(p => p.ContainsKey(GenerationProperties.Delivery)))
+        {
+            if (properties.TryGetValue(GenerationProperties.Detector, out var detectors) &&
+                detectors.Split(',').Any(d => d != GenerationProperties.EmbeddedSbomDetector))
+            {
+                properties.Remove(GenerationProperties.Delivery);
+            }
+        }
+
         foreach (var component in model.Components.Values.Where(c => c.Carried != null))
         {
             var carried = component.Carried!;
@@ -380,6 +411,13 @@ internal static class EmbeddedSbomMerger
         {
             Enhance(context, existing, component, true);
             AddProvenance(existing, source, context.Settings.DetectorName);
+
+            // The nuspec of this dependency lists a component that an earlier SBOM only asserted: it is declared now
+            if (context.Settings.ClassifyDelivery && IsDeclared(context, component.Purl))
+            {
+                existing.Properties.Remove(GenerationProperties.Delivery);
+            }
+
             return true;
         }
 
@@ -388,10 +426,30 @@ internal static class EmbeddedSbomMerger
             return false;
         }
 
+        // Delivery (decision D69): the nuspec of the dependency lists the package (declared, the default, no label), or
+        // only the SBOM does (upstream-asserted: kept, because nothing proves that it is not delivered)
+        if (context.Settings.ClassifyDelivery && !IsDeclared(context, component.Purl))
+        {
+            created.Properties[GenerationProperties.Delivery] = GenerationProperties.DeliveryUpstreamAsserted;
+            context.UpstreamAsserted++;
+        }
+
         context.Model.Components[identity] = created;
         AddProvenance(created, source, context.Settings.DetectorName);
         return true;
     }
+
+    /// <summary>
+    ///     Checks whether the nuspec of the dependency lists a component as a NuGet package.
+    /// </summary>
+    /// <param name="context">The merge in progress.</param>
+    /// <param name="purl">The package URL of the component, or null.</param>
+    /// <returns>True when the nuspec is known and declares the package.</returns>
+    private static bool IsDeclared(Context context, string? purl) =>
+        context.Evidence is { } evidence &&
+        PackageUrl.TryParse(purl, out var parsed) &&
+        string.Equals(parsed!.Type, "nuget", StringComparison.Ordinal) &&
+        evidence.DeclaredIds.Contains(parsed.Name);
 
     /// <summary>
     ///     Adds the edges that the SBOM brings, between the components that it contributed.
@@ -442,19 +500,19 @@ internal static class EmbeddedSbomMerger
 
     /// <summary>
     ///     Selects the edges that carry a component to a consumer: contains edges and runtime depends-on edges between
-    ///     components, without the edges that the Microsoft SPDX rule marks build-only.
+    ///     components, without the edges that the nuspec evidence or the Microsoft SPDX rule marks build-only.
     /// </summary>
     /// <param name="sbom">The SBOM.</param>
     /// <param name="dependency">The dependency that carried it.</param>
     /// <param name="subjectKey">The key of the generated subject, which no followed edge touches, or null.</param>
-    /// <param name="declaredIds">The package ids that the nuspec declares, or null when unknown.</param>
+    /// <param name="evidence">What the nuspec declares, or null when unknown.</param>
     /// <param name="keyOf">The identity of every component by its key in the SBOM.</param>
     /// <returns>The followed edges by source key.</returns>
     private static Dictionary<string, List<Relationship>> FollowedEdges(
         EmbeddedSbom sbom,
         Component dependency,
         string? subjectKey,
-        ISet<string>? declaredIds,
+        DependencyEvidence? evidence,
         Dictionary<string, string> keyOf)
     {
         var referenced = sbom.Model;
@@ -475,15 +533,55 @@ internal static class EmbeddedSbomMerger
                 continue;
             }
 
-            // The SPDX 2.2 of Microsoft.Sbom.Targets marks nothing: a NuGet package that the root depends on, that the
-            // dependency does not declare, is a private asset of its build
-            if (sbom.Kind == EmbeddedSbomKind.MicrosoftSpdx && relationship.From == sbom.RootKey &&
-                declaredIds != null && keyOf[relationship.To] != dependency.Key &&
-                IsUndeclaredPackage(target, declaredIds))
+            // A package that the root depends on directly, and whose assets do not flow to a consumer as run-time
+            // assets (the nuspec of the dependency lists it with an include or exclude that leaves no compile, runtime
+            // or native asset), is build-only, whatever kind of SBOM lists it (decision D69)
+            if (evidence != null && relationship.From == sbom.RootKey && keyOf[relationship.To] != dependency.Key &&
+                IsPackageIn(target, evidence.BuildOnlyIds))
             {
                 continue;
             }
 
+            // The SPDX 2.2 of Microsoft.Sbom.Targets marks nothing: a NuGet package that the root depends on, that the
+            // dependency does not declare, is a private asset of its build. No other kind of SBOM is judged by what the
+            // nuspec leaves out: its closure holds transitive packages that a nuspec never lists, and a component
+            // without such evidence is kept and labeled upstream-asserted (decision D69)
+            if (sbom.Kind == EmbeddedSbomKind.MicrosoftSpdx && relationship.From == sbom.RootKey &&
+                evidence != null && keyOf[relationship.To] != dependency.Key &&
+                IsUndeclaredPackage(target, evidence.DeclaredIds))
+            {
+                continue;
+            }
+
+            if (!outgoing.TryGetValue(relationship.From, out var list))
+            {
+                outgoing[relationship.From] = list = [];
+            }
+
+            list.Add(relationship);
+        }
+
+        return outgoing;
+    }
+
+    /// <summary>
+    ///     Selects every edge between components of the SBOM, whatever its kind or scope, without the edges of the
+    ///     generated subject: the edges by which anything of the SBOM is reached at all.
+    /// </summary>
+    /// <param name="referenced">The model of the SBOM.</param>
+    /// <param name="keyOf">The identity of every component by its key in the SBOM.</param>
+    /// <param name="subjectKey">The key of the generated subject, or null.</param>
+    /// <returns>The edges by source key.</returns>
+    private static Dictionary<string, List<Relationship>> AllEdges(
+        SbomModel referenced,
+        Dictionary<string, string> keyOf,
+        string? subjectKey)
+    {
+        var outgoing = new Dictionary<string, List<Relationship>>(StringComparer.Ordinal);
+        foreach (var relationship in referenced.Relationships.Where(r =>
+                     referenced.Components.ContainsKey(r.From) && referenced.Components.ContainsKey(r.To) &&
+                     (subjectKey == null || (keyOf[r.From] != subjectKey && keyOf[r.To] != subjectKey))))
+        {
             if (!outgoing.TryGetValue(relationship.From, out var list))
             {
                 outgoing[relationship.From] = list = [];
@@ -505,6 +603,17 @@ internal static class EmbeddedSbomMerger
         PackageUrl.TryParse(component.Purl, out var purl) &&
         string.Equals(purl!.Type, "nuget", StringComparison.Ordinal) &&
         !declaredIds.Contains(purl.Name);
+
+    /// <summary>
+    ///     Checks whether a component is a NuGet package whose id is in a set.
+    /// </summary>
+    /// <param name="component">The component.</param>
+    /// <param name="ids">The package ids.</param>
+    /// <returns>True for a NuGet package of the set.</returns>
+    private static bool IsPackageIn(Component component, ISet<string> ids) =>
+        PackageUrl.TryParse(component.Purl, out var purl) &&
+        string.Equals(purl!.Type, "nuget", StringComparison.Ordinal) &&
+        ids.Contains(purl.Name);
 
     /// <summary>
     ///     Finds the keys that the root reaches over the followed edges; a visited set stops cycles.
@@ -567,7 +676,7 @@ internal static class EmbeddedSbomMerger
             FileName = source.FileName,
             SourceRepository = source.SourceRepository,
             Homepage = source.Homepage,
-            Supplier = CloneSupplier(source.Supplier, context.Settings),
+            Supplier = SupplierOf(context.Settings, source),
             Manufacturer = Clone(source.Manufacturer),
 
             // The completeness is the claim of the referenced SBOM; a missing claim is unknown (decision D20)
@@ -619,6 +728,11 @@ internal static class EmbeddedSbomMerger
             (existing.Supplier == null || StatedSupplierReplaces(context.Settings, existing.Supplier, source.Supplier!)))
         {
             existing.Supplier = CloneSupplier(source.Supplier, context.Settings);
+        }
+        else if (existing.Supplier == null && InferSupplier(context.Settings, source) is { } inferred)
+        {
+            // The SBOM names no supplier of the component but its authors: a gap that the build cannot fill otherwise
+            existing.Supplier = inferred;
         }
 
         existing.Manufacturer ??= Clone(source.Manufacturer);
@@ -803,6 +917,49 @@ internal static class EmbeddedSbomMerger
     }
 
     /// <summary>
+    ///     Gets the supplier of a component that is new to the model: the supplier that the SBOM states, else the supplier
+    ///     that its authors give (decision D69).
+    /// </summary>
+    /// <param name="settings">The settings of the merge.</param>
+    /// <param name="source">The referenced component.</param>
+    /// <returns>The supplier, or null.</returns>
+    private static Party? SupplierOf(MergeSettings settings, Component source) =>
+        InferSupplier(settings, source) ?? CloneSupplier(source.Supplier, settings);
+
+    /// <summary>
+    ///     Infers the supplier of a component from its authors (the CycloneDX 1.6 author objects, or the deprecated
+    ///     author text), the way decision D11 infers it from the authors of a nuspec: the names are normalized as a
+    ///     comma-and-space list (decision D66), the source is <see cref="ValueSource.Inferred"/>, and nothing is invented
+    ///     when the SBOM names no author (decision D69).
+    /// </summary>
+    /// <param name="settings">The settings of the merge.</param>
+    /// <param name="source">The referenced component.</param>
+    /// <returns>The supplier; null when the settings do not infer it, the SBOM states a supplier, or no author has a name.</returns>
+    private static Party? InferSupplier(MergeSettings settings, Component source)
+    {
+        if (!settings.InferSupplierFromAuthors || GenerationEngine.Clean(source.Supplier?.Name) != null)
+        {
+            return null;
+        }
+
+        // An author that is only an email address names nobody
+        var names = source.Originators
+            .Where(o => GenerationEngine.Clean(o.Name) != null && !IsBareEmail(o.Name))
+            .Select(o => o.Name);
+        return NuspecInfo.NormalizeAuthors(string.Join(",", names)) is { } authors
+            ? new Party { Name = authors, Source = ValueSource.Inferred }
+            : null;
+    }
+
+    /// <summary>
+    ///     Checks whether a name is only an email address (one word with an at sign).
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>True for a bare email address.</returns>
+    private static bool IsBareEmail(string name) =>
+        name.Contains('@') && !name.Trim().Any(char.IsWhiteSpace);
+
+    /// <summary>
     ///     Copies a party as a declared value.
     /// </summary>
     /// <param name="party">The party, or null.</param>
@@ -858,13 +1015,20 @@ internal static class EmbeddedSbomMerger
     /// <param name="Referenced">The model of the SBOM.</param>
     /// <param name="SourcePurl">The package URL of the dependency, without qualifiers.</param>
     /// <param name="Settings">What differs between an embedded SBOM and an input SBOM.</param>
+    /// <param name="Evidence">What the nuspec of the dependency says about its dependencies, or null when unknown.</param>
     private sealed record Context(
         MergeTarget Target,
         Component Dependency,
         SbomModel Referenced,
         string SourcePurl,
-        MergeSettings Settings)
+        MergeSettings Settings,
+        DependencyEvidence? Evidence)
     {
+        /// <summary>
+        ///     Gets or sets the number of components that this merge created and labeled <c>upstream-asserted</c>.
+        /// </summary>
+        public int UpstreamAsserted { get; set; }
+
         /// <summary>
         ///     Gets the model of the run.
         /// </summary>
@@ -876,6 +1040,41 @@ internal static class EmbeddedSbomMerger
         public DiagnosticList Diagnostics => Target.Diagnostics;
     }
 }
+
+/// <summary>
+///     What the nuspec of a dependency says about the packages that its SBOM lists (decision D69).
+/// </summary>
+/// <param name="DeclaredIds">The package ids that the nuspec declares, in any dependency group, compared without regard to case.</param>
+/// <param name="BuildOnlyIds">
+///     The declared package ids whose assets do not flow to a consumer as run-time assets: the nuspec leaves none of the
+///     compile, runtime or native assets (see <see cref="NuspecDependency.FlowsToConsumer"/>). A subset of
+///     <paramref name="DeclaredIds"/>.
+/// </param>
+internal sealed record DependencyEvidence(ISet<string> DeclaredIds, ISet<string> BuildOnlyIds)
+{
+    /// <summary>
+    ///     Reads the evidence of a nuspec.
+    /// </summary>
+    /// <param name="nuspec">The nuspec, or null when the package has none.</param>
+    /// <returns>The evidence; null when there is no nuspec, because nothing is known then.</returns>
+    public static DependencyEvidence? From(NuspecInfo? nuspec) =>
+        nuspec == null
+            ? null
+            : new DependencyEvidence(
+                nuspec.Dependencies.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase),
+                nuspec.Dependencies.Where(d => !d.FlowsToConsumer).Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase));
+}
+
+/// <summary>
+///     What a merge left out and what it labeled (decision D69).
+/// </summary>
+/// <param name="BuildOnly">
+///     The components that some edge of the SBOM reaches but no followed edge does: build or development components, and
+///     those that the nuspec evidence cuts.
+/// </param>
+/// <param name="Unreached">The components that no edge of the SBOM reaches from its root, which are not merged.</param>
+/// <param name="UpstreamAsserted">The components that were merged and labeled <c>upstream-asserted</c>.</param>
+internal readonly record struct MergeOutcome(int BuildOnly, int Unreached, int UpstreamAsserted);
 
 /// <summary>
 ///     Where a merge writes: the model of the run, the diagnostics that receive what the merge reports, and the operation
@@ -905,6 +1104,13 @@ internal sealed record MergeTarget(
 ///     The source that a supplier taken from the SBOM gets; <see cref="ValueSource.EmbeddedSbom"/> also lets a stated
 ///     supplier replace one that the build inferred (decision D63).
 /// </param>
+/// <param name="ClassifyDelivery">
+///     True to label the components that only the SBOM lists <c>upstream-asserted</c> (decision D69); an input SBOM is
+///     named by the caller and is not classified.
+/// </param>
+/// <param name="InferSupplierFromAuthors">
+///     True to infer the supplier of a component that states none from its authors (decision D69).
+/// </param>
 internal sealed record MergeSettings(
     string DetectorName,
     string KindText,
@@ -912,13 +1118,15 @@ internal sealed record MergeSettings(
     bool CopyRootHashes,
     DependencyScope InnerScope,
     bool CarryCompleteness = false,
-    ValueSource SupplierSource = ValueSource.Declared)
+    ValueSource SupplierSource = ValueSource.Declared,
+    bool ClassifyDelivery = false,
+    bool InferSupplierFromAuthors = false)
 {
     /// <summary>
     ///     Gets the settings of an SBOM that a dependency package carries.
     /// </summary>
     public static MergeSettings Embedded { get; } =
-        new(GenerationProperties.EmbeddedSbomDetector, "embedded SBOM", false, true, DependencyScope.Runtime, true, ValueSource.EmbeddedSbom);
+        new(GenerationProperties.EmbeddedSbomDetector, "embedded SBOM", false, true, DependencyScope.Runtime, true, ValueSource.EmbeddedSbom, true, true);
 
     /// <summary>
     ///     Describes the source of an SBOM in a message.

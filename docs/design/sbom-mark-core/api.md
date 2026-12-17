@@ -129,6 +129,7 @@ public sealed class SbomGenerationOptions                                       
     public bool RandomIdentity { get; init; }             // [D8]
     // public IReadOnlyList<string> ConformanceProfiles { get; init; } = ["bsi-tr-03183-2"];   // PR 8 [D22]
     // public bool ConformanceIncludeExcluded { get; init; }                                   // D54, default false
+    public SbomUpstreamConformance UpstreamConformance { get; init; }                           // D69, default Warn
     public SbomDecoration? Decoration { get; init; }      // PR 7: applied as step 11 of the pipeline
     public IReadOnlyList<SbomDecoration> Decorations { get; init; } = [];   // PR 14c: applied in order after Decoration [D37, D43]
     public IReadOnlyList<SbomInputSbom> InputSboms { get; init; } = [];     // PR 14c: SBOMs of other tools, with a role [D38, D43]
@@ -205,7 +206,10 @@ public sealed class SbomCheckOptions                                            
     public IReadOnlyList<string> Profiles { get; init; } = [];
     public string? LicensePolicyPath { get; init; }
     public bool IncludeExcluded { get; init; }                                      // D54: also evaluate components that do not ship
+    public SbomUpstreamConformance UpstreamConformance { get; init; }               // D69: SBM7308 (default), SBM7309 or SBM7310
 }
+
+public enum SbomUpstreamConformance { Warn = 0, Error = 1, Ignore = 2 }             // D69
 
 public enum SbomReportGrouping { None = 0, License = 1, Supplier = 2 }
 
@@ -381,9 +385,11 @@ The generation codes (3xxx):
   supported SBOM, is not of the format that its path says, or is larger than the limit, and was not merged [D32].
 - **SBM3030** (warning) *(PR 13)*: an SBOM of a dependency package does not describe that package (no root, several
   roots, another root, a package hash or a file hash that differs) and was not merged [D32].
-- **SBM3031** (info) *(PR 13)*: the build-only components of the SBOMs that dependency packages carry were left out,
-  counted [D32]. SBM3027 also reports a value of such an SBOM that differs from the one that the SBOM keeps, and SBM3025
-  a component of it that was skipped.
+- **SBM3031** (info) *(PR 13)*: components of the SBOMs that dependency packages carry were left out, counted in two
+  messages for each package: the build-only ones (an upstream scope, or a nuspec dependency whose assets do not flow to
+  a consumer as run-time assets), and the ones that the root of the SBOM does not reach at all [D32, D69]. SBM3027 also
+  reports a value of such an SBOM that differs from the one that the SBOM keeps, and SBM3025 a component of it that was
+  skipped.
 - **SBM3032** (warning) *(PR 13 review)*: reading an SBOM that a dependency package carries reported a warning of the
   format reader (for example an invalid license expression replaced by `NOASSERTION`, SBM1104) [D32].
 - **SBM3033** (info) *(PR 13 review)*: reading such an SBOM reported information, or data that the model has no place
@@ -409,7 +415,7 @@ The generation codes (3xxx):
   root, or a root that is the subject under another role [D38, D43]. SBM3032 and SBM3033 also report what the reader
   found in an input SBOM, and SBM3027 a value that differs from the one that the SBOM keeps.
 - **SBM3042** (info) *(PR 14c)*: an input SBOM was merged: its file, root and role, the components that it added and the
-  build-only components that it left out [D38, D43].
+  build-only and unreached components that it left out [D38, D43].
 - **SBM3043** (info) *(PR 15)*: a folder or an installer holds a single-file bundle (an executable with the marker of
   a .NET single-file host and a non-zero offset of the bundle header) and no assets file was named. The bundle keeps its
   deps file inside the executable, so no dependency manifest is read; the message names the executables, and the remedy
@@ -430,6 +436,8 @@ The generation codes (3xxx):
 - **SBM3049** (warning): a reviewed license conclusion with a `Declared` license was not applied to a component whose
   declared license is not that expression (or that declares no license expression); the message says "declared license
   changed since review: was X, now Y" [D55].
+- **SBM3050** (info): components that only the SBOM of a dependency package lists (neither its nuspec nor the restore
+  graph does) were kept and labeled `sbommark:delivery=upstream-asserted`, counted [D69].
 
 The decoration codes (4xxx, errors unless noted), implemented in PR 7:
 
@@ -489,8 +497,9 @@ The conformance codes (7xxx, severity per rule):
 - **SBM73xx** (PR 8), license policy: 7301 (error) denied license; 7302 (error) license not on the allow list; 7303
   (error) and 7304 (warning) no license assertion, as the policy's `noassertion` setting says; 7305 (error) the policy
   file is missing or invalid; 7306 (error) the profile name is not known; 7307 (info) the component rules skipped
-  components that do not ship (D54). Every rule finding of the SBM70xx to SBM72xx
-  ranges is a warning.
+  components that do not ship (D54); 7308 (warning), 7309 (error) and 7310 (info) the finding of a rule that only the
+  SBOM of a dependency package causes, as the upstream conformance setting says (D69). Every rule finding of the SBM70xx
+  to SBM72xx ranges is a warning.
 
 The internal code (9xxx):
 

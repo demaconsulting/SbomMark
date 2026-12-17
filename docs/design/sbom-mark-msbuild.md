@@ -354,6 +354,12 @@ dependency of the consumer's package (decision D62).
   (a build message, not a warning) gives their count; `true` evaluates every listed component, as a strict reading of
   BSI TR-03183-2 5.2.2 does. It is passed to the tool as `--conformance-include-excluded` in the pack, installer and
   packages.config calls alike.
+- `SbomMarkUpstreamConformance` (decision D69): `warn`; what the findings do that only the SBOM of a dependency package
+  causes (a component that no other detector produced): `warn` reports each failed rule once as the warning `SBM7308`,
+  which `TreatWarningsAsErrors` does not promote (it is a conformance finding), `error` as the error `SBM7309`, which
+  fails the pack, and `ignore` as one information `SBM7310`. A finding about the components of the project keeps its
+  rule code. It is passed to the tool as `--upstream-conformance` in the pack, installer and packages.config calls
+  alike.
 - `SbomMarkDecorationFile`: none; the decoration file, relative to the project folder (decision D6), or a list of files
   separated by semicolons that are applied in order, so that a shared toolchain file and a product file combine
   (decision D37). Every file is an input of the incremental build, and an invalid file, or a component id that two files

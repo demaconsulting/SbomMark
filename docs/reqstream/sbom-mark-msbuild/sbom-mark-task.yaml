@@ -179,6 +179,23 @@ sections:
             tests:
               - SbomMarkWriteSettings_BuildArguments_ConformanceIncludeExcluded_AddsFlagOnlyWhenTrue
 
+          - id: SbomMarkMsbuild-SbomMarkTask-UpstreamConformance
+            title: >-
+              The SbomMarkWriteSettings class shall pass the value of the `UpstreamConformance` parameter (warn, error
+              or ignore) to the tool as `--upstream-conformance` when it is set, in the pack, the installer and the
+              packages.config calls alike, and a changed value shall change the settings file; and the SbomMarkTask
+              class shall log the upstream data-quality warning SBM7308 as a warning even under TreatWarningsAsErrors
+              and the error SBM7309 as an error, so that it fails the pack.
+            justification: |
+              The gate for the data of an upstream SBOM is a setting of the project (decision D69, see the Design
+              Decisions document), the settings file is the input of the incremental build, and SBM7308 is a
+              conformance finding (decision D49) that the default setting must leave a warning.
+            tests:
+              - SbomMarkWriteSettings_BuildArguments_UpstreamConformance_EmitsOptionOnlyWhenSet
+              - SbomMarkTask_RelayToolLine_UpstreamFindings_WarningStaysAndErrorFails
+              - SbomMarkTask_IsPromotedToError_WarningControlLists_ExemptCodes
+              - SbomMarkTask_PromoteWarning_Line_RewritesOnlySbmWarnings
+
           - id: SbomMarkMsbuild-SbomMarkTask-ConcludeItems
             title: >-
               The SbomMarkWriteSettings class shall pass each SbomMarkConclude item of the `Conclusions` parameter to

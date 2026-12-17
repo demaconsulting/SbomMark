@@ -221,6 +221,20 @@ sections:
             tests:
               - CommandsSubsystem_Generate_ConformanceIncludeExcluded_EvaluatesBuildOnlyPackage
 
+          - id: SbomMarkTool-Commands-UpstreamConformance
+            title: >-
+              The Commands subsystem shall let the generate and check commands choose what the findings do that only the
+              SBOM of a dependency package causes (`--upstream-conformance`: warn by default, error or ignore), and
+              shall not let the default setting fail a check for them.
+            justification: |
+              The command line must give the same decision as the MSBuild extension and the library for the same SBOM
+              (decision D69, see the Design Decisions document).
+            children:
+              - SbomMarkTool-CheckCommand-UpstreamConformance
+              - SbomMarkTool-GenerateCommand-UpstreamConformance
+            tests:
+              - CommandsSubsystem_Check_UpstreamConformance_DefaultWarnPassesErrorFails
+
           - id: SbomMarkTool-Commands-Diagnostics
             title: >-
               The Commands subsystem shall report every diagnostic of an SBOM operation with its code and severity.

@@ -248,6 +248,10 @@ scenario is tested by the test of the same name.
 --conformance-include-excluded --format spdx` sets the flag and keeps the values of the options around it; `check`
 rejects the option. This scenario is tested by the test of the same name.
 
+**Context_Parse_UpstreamConformanceOption_AcceptedForGenerateAndCheck**: `generate` and `check` keep the value of
+`--upstream-conformance` and the values of the options around it; `report` and `verify` reject the option (decision
+D69). This scenario is tested by the test of the same name.
+
 **Context_Parse_GenerateConcludeLicense_IsRepeatableValueOption**: `generate` with two `--conclude-license` values
 around `--format spdx` keeps both values exactly as given (they hold `&` and `=` as separators and `%3B`-style escapes)
 in the order of the options and keeps the other option; `check` rejects the option, and the option without a value is an
