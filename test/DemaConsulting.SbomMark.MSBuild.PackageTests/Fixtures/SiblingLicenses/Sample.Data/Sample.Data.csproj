@@ -9,8 +9,10 @@
     <PackageLicenseFile>PACKAGE-LICENSE.md</PackageLicenseFile>
   </PropertyGroup>
 
+  <!-- SampleDataLicenseFolder is only set by the test that keeps the license file in a folder whose name contains a
+       semicolon (a legal file name that the probe must not split) -->
   <ItemGroup>
-    <None Include="PACKAGE-LICENSE.md" Pack="true" PackagePath="\" />
+    <None Include="$(SampleDataLicenseFolder)PACKAGE-LICENSE.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>

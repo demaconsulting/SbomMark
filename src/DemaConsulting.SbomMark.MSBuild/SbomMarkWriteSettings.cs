@@ -505,12 +505,9 @@ public sealed class SbomMarkWriteSettings : Microsoft.Build.Utilities.Task
         }
 
         // The licenses of the projects of the build; a project that states none is left out
-        foreach (var item in ProjectLicenses ?? [])
+        foreach (var argument in (ProjectLicenses ?? []).Select(ProjectLicenseArgument).Where(a => a is not null))
         {
-            if (ProjectLicenseArgument(item) is { } argument)
-            {
-                Add(arguments, "--project-license", argument);
-            }
+            Add(arguments, "--project-license", argument);
         }
 
         Add(arguments, "--expected-name", ExpectedName);

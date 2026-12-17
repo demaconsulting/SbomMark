@@ -423,6 +423,7 @@ sections:
         tests:
           - SbomMarkMsbuild_Pack_SiblingLicenses_EachSiblingCarriesItsOwnLicense
           - SbomMarkMsbuild_Pack_SiblingLicenseChanged_SbomRegenerated
+          - SbomMarkMsbuild_Pack_LicenseFilePathWithSemicolon_SiblingCarriesItsLicense
           - SbomMarkMsbuild_Pack_ToolShaped_BundledPublishedSiblingCarriesItsOwnLicense
 
       - id: SbomMarkMsbuild-System-BundledToolAttribution

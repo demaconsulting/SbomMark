@@ -39,11 +39,12 @@
       <_SbomMarkProbeRootCandidate Include="@(_SbomMarkProbeCandidate)"
                                    Condition="'%(_SbomMarkProbeCandidate.PackagePath)' == '' or '%(_SbomMarkProbeCandidate.PackagePath)' == '\' or '%(_SbomMarkProbeCandidate.PackagePath)' == '/' or '%(_SbomMarkProbeCandidate.PackagePath)' == '$(PackageLicenseFile)'" />
     </ItemGroup>
+    <!-- The first candidate is taken by batching over the items, never by joining them into a property and splitting the
+         property again: a path may contain a semicolon (a legal file name), which is the separator of a joined list. -->
     <PropertyGroup Condition="'$(_SbomMarkProbeLeaf)' != ''">
-      <_SbomMarkProbeLicensePath>@(_SbomMarkProbeRootCandidate->'%(FullPath)')</_SbomMarkProbeLicensePath>
-      <_SbomMarkProbeLicensePath Condition="'$(_SbomMarkProbeLicensePath)' == ''">@(_SbomMarkProbeCandidate->'%(FullPath)')</_SbomMarkProbeLicensePath>
+      <_SbomMarkProbeLicensePath Condition="'$(_SbomMarkProbeLicensePath)' == ''">%(_SbomMarkProbeRootCandidate.FullPath)</_SbomMarkProbeLicensePath>
+      <_SbomMarkProbeLicensePath Condition="'$(_SbomMarkProbeLicensePath)' == ''">%(_SbomMarkProbeCandidate.FullPath)</_SbomMarkProbeLicensePath>
       <_SbomMarkProbeLicensePath Condition="'$(_SbomMarkProbeLicensePath)' == '' and Exists('$(MSBuildProjectDirectory)\$(PackageLicenseFile)')">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(PackageLicenseFile)'))</_SbomMarkProbeLicensePath>
-      <_SbomMarkProbeLicensePath>$(_SbomMarkProbeLicensePath.Split(';')[0])</_SbomMarkProbeLicensePath>
     </PropertyGroup>
 
     <ItemGroup>

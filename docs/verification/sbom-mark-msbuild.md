@@ -308,6 +308,12 @@ expression of one sibling and the pack runs again, and then the text of the lice
 and the pack runs again: each change regenerates the SBOM, which then holds the new expression (`BSD-3-Clause`, no
 `Apache-2.0`) and the new text. This scenario is tested by the test of the same name.
 
+**SbomMarkMsbuild_Pack_LicenseFilePathWithSemicolon_SiblingCarriesItsLicense**: The license file of the sibling that
+declares one is moved into a folder named `legal;terms` (a semicolon is legal in a file name and is the separator of an
+MSBuild list) and packed from there. The SBOM of the library still holds the text of that file for the sibling, and no
+SBM3004 or SBM3015 is reported: the probe does not split the path. This scenario is tested by the test of the same
+name.
+
 **SbomMarkMsbuild_Pack_BundledToolWithEvidence_ToolLibraryAndPackagesAreComponents**: The SBOM of `Sample.BundlingTask`
 has `Sample.BundledTool` under `pkg:nuget/Sample.BundledTool@2.0.0` and `Sample.BundledLib` under
 `pkg:nuget/Sample.BundledLib@2.0.0` (the version of the pack, although the restore said `0.0.0`), each with its binary

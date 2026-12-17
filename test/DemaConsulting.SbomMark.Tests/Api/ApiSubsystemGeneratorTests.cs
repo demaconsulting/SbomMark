@@ -120,23 +120,24 @@ public class ApiSubsystemGeneratorTests
         var (package, assets) = GenerationScenarios.DeclaredDependencies(fixture);
 
         // Act and assert: each invalid entry is named by the argument error
-        foreach (var invalid in new SbomProjectLicense?[]
-                 {
-                     null,
-                     new() { License = "MIT" },
-                     new() { Name = "  ", License = "MIT" },
-                     new() { Name = "Contoso.Core" },
-                     new() { Name = "Contoso.Core", License = "MIT", LicenseFile = "LICENSE.md" },
-                 })
+        var invalidEntries = new SbomProjectLicense?[]
         {
-            var options = new SbomGenerationOptions
-            {
-                PackagePath = package,
-                PackageFolders = [fixture.Packages],
-                Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
-                Timestamp = GenerationScenarios.Timestamp,
-                ProjectLicenses = [invalid!],
-            };
+            null,
+            new() { License = "MIT" },
+            new() { Name = "  ", License = "MIT" },
+            new() { Name = "Contoso.Core" },
+            new() { Name = "Contoso.Core", License = "MIT", LicenseFile = "LICENSE.md" },
+        };
+        var invalidOptions = invalidEntries.Select(invalid => new SbomGenerationOptions
+        {
+            PackagePath = package,
+            PackageFolders = [fixture.Packages],
+            Assets = [new SbomAssetsBinding { Path = assets, TargetFrameworks = ["net10.0"] }],
+            Timestamp = GenerationScenarios.Timestamp,
+            ProjectLicenses = [invalid!],
+        });
+        foreach (var options in invalidOptions)
+        {
             Assert.Throws<ArgumentException>(() => SbomGenerator.Generate(options));
         }
 

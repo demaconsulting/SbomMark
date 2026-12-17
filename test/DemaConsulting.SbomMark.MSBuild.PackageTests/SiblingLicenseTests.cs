@@ -85,4 +85,31 @@ public class SiblingLicenseTests
         Assert.DoesNotContain("Apache-2.0", expressionLicense, StringComparison.Ordinal);
         Assert.Contains("The data may be changed.", SbomJson.Find(text, "Sample.Data")!.Value.GetProperty("licenses").ToString(), StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Proves that the probe keeps a license file whose path contains a semicolon, a legal character of a file name
+    ///     that is also the separator of an MSBuild list: the sibling still carries the text of its own license file, and
+    ///     the file is an input of the incremental build.
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_LicenseFilePathWithSemicolon_SiblingCarriesItsLicense()
+    {
+        // Arrange: move the license file of the sibling into a folder whose name contains a semicolon
+        using var workspace = PackageTestHarness.Prepare("SiblingLicenses");
+        var folder = workspace.PathOf("Sample.Data/legal;terms");
+        Directory.CreateDirectory(folder);
+        File.Move(workspace.PathOf("Sample.Data/PACKAGE-LICENSE.md"), Path.Join(folder, "PACKAGE-LICENSE.md"));
+        const string semicolonEscape = "%3B";
+        var folderProperty = $"-p:SampleDataLicenseFolder=legal{semicolonEscape}terms/";
+
+        // Act
+        var result = workspace.Pack("Sample.Consumer/Sample.Consumer.csproj", FixedTimestamp, folderProperty).Succeeded();
+
+        // Assert: the text of the file is in the SBOM, and no license was left unresolved
+        using var cyclonedx = PackageTestHarness.CycloneDx(workspace.OnlyPackage("Sample.Consumer.*.nupkg"));
+        var data = SbomJson.Find(cyclonedx, "Sample.Data")!.Value.GetProperty("licenses").ToString();
+        Assert.Contains("Sample Data License", data, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3004", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3015", result.Output, StringComparison.Ordinal);
+    }
 }

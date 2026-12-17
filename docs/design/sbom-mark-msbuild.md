@@ -393,7 +393,9 @@ dependency of the consumer's package (decision D62).
   multi-targeting project; a file that the project sets itself is imported from the probe file). The target returns the
   package id (else the project name), the project name as alias, `PackageLicenseExpression` and the full path of the
   `PackageLicenseFile` (the `None` or `Content` item with `Pack=true` that packs it, preferably at the package root,
-  else a file of that name in the project folder). The items go to the task parameter `ProjectLicenses`, and the license
+  else a file of that name in the project folder; the first candidate is taken by batching over the items, never by
+  joining them into a list that a semicolon in a path would split). The items go to the task parameter
+  `ProjectLicenses`, and the license
   files are inputs of the incremental build. A project that cannot be evaluated or declares no license gives no item,
   and the SBOM then states no license for it if it is published in the same release (SBM3004). The sibling need not use
   SbomMark.
