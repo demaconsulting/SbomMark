@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Published library with third-party dependencies, one of which brings transitive packages of its own; the tool bundles it, and the tool SBOM must use its real
-       package identity. The tests replace the 0.0.0 version with the version of the package under test. -->
+       package identity. It declares a license of its own (the tool declares another one), which the tool SBOM must state
+       for it (decision D68). The tests replace the 0.0.0 version with the version of the package under test. -->
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>Sample.Lib</PackageId>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>

@@ -384,6 +384,19 @@ dependency of the consumer's package (decision D62).
   license, an invalid version range or `Declared`, no reason, overlapping ranges, or the same id and version twice)
   fails the pack with SBM3048 before the engine runs. The items reach the tool through the settings file, which is an
   input of the incremental build, in the pack, installer and packages.config calls alike.
+- The licenses of the sibling projects (decision D68) have no property: the pack hook finds them. It evaluates, without
+  restoring or building, every project of the restore graph (the projects that the `project.assets.json` of the packaged
+  project and every `SbomMarkAssetsFile` list, the project that owns each bound assets file, and the `ProjectReference`
+  items of the packaged project) with the target `_SbomMarkProbeProject` of
+  `buildCommon/DemaConsulting.SbomMark.MSBuild.ProjectProbe.targets`, injected through the global property
+  `CustomAfterMicrosoftCommonTargets` (and `CustomAfterMicrosoftCommonCrossTargetingTargets` for the outer build of a
+  multi-targeting project; a file that the project sets itself is imported from the probe file). The target returns the
+  package id (else the project name), the project name as alias, `PackageLicenseExpression` and the full path of the
+  `PackageLicenseFile` (the `None` or `Content` item with `Pack=true` that packs it, preferably at the package root,
+  else a file of that name in the project folder). The items go to the task parameter `ProjectLicenses`, and the license
+  files are inputs of the incremental build. A project that cannot be evaluated or declares no license gives no item,
+  and the SBOM then states no license for it if it is published in the same release (SBM3004). The sibling need not use
+  SbomMark.
 - `SbomMarkDecorationVariables`: none; the `${name}` variables of the decoration file as `name=value` entries separated
   by semicolons. `@(SbomMarkDecorationVariable)` items give one variable each (`Include` is the name, the `Value`
   metadata the value), which is the form for a value that contains a semicolon.

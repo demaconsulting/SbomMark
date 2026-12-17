@@ -4,7 +4,8 @@
 
 #### Purpose
 
-`LicenseResolver` resolves the license of a package from its nuspec (decisions D5 and D23), and applies the reviewed
+`LicenseResolver` resolves the license of a package from its nuspec (decisions D5 and D23), resolves the license of a
+project of the same build from the entry that the caller gave it (decision D68), and applies the reviewed
 license conclusions of the caller to the finished model (decision D54). Its single responsibility is
 to decide whether a license is declared, concluded or unresolved, and to give it the right identifier, without network
 access.
@@ -60,6 +61,25 @@ The rules are applied in this order:
    SBM3004.
 6. When `concludeFromDeclared` is true and nothing is concluded yet, the declared license is copied to the concluded
    license with the provenance `declared-copy` (decision D23).
+
+**ResolveProject**: Resolves the license of a project of the same build from the entry that the caller gave it (decision
+D68).
+
+- *Parameters*: `string projectName` (for the license reference and the messages); `SbomProjectLicense? entry`.
+- *Returns*: `LicenseResolution`: a license expression is declared and concluded with the provenance `first-party` (as
+  the subject, decision D23); a license file is read (at most four megabytes, UTF-8, LF line endings) and becomes an
+  extracted license and the declared `LicenseRef` as in rule 2 of **Resolve**, and is not concluded; no entry, an
+  expression that does not parse or that names a `LicenseRef-` (which needs a text) is reported as SBM1104, and a file
+  that is missing, empty, too large or unreadable as SBM3015, and each of them is `NOASSERTION` with `Unresolved` true,
+  so that the generator reports SBM3004 or SBM3045 after the decoration (decision D50).
+
+**FindProjectLicense** (static): Finds the entry of a project: the first entry whose name or alias equals one of the
+given names of the project, trying the names in the order given, ignoring letter case.
+
+**ValidateProjectLicenses** (static): Checks the project licenses before anything is generated.
+
+- *Throws*: an `ArgumentException` for an entry that is null, has no name, or has neither or both of `License` and
+  `LicenseFile` (the diagnostic catalog is unchanged).
 
 **ReportUnresolved** (static): Reports the unresolved licenses of the components of a decorated model, except those of a
 component that now has a declared or a concluded license expression or that the decoration removed (decision D51).
@@ -176,5 +196,7 @@ text. The same text always gives the same identifier, and different texts never 
 - **GenerationEngine** — resolves the license of the subject and of every package; for the subject it then sets the
   concluded license to the declared license with the provenance `first-party` (decision D23), and reports SBM3010 when
   there is no declared license.
-- **SbomGenerator** — validates the reviewed conclusions before the engine runs and applies them after it (decision
-  D54).
+- **SbomGenerator** — validates the reviewed conclusions and the project licenses before the engine runs and applies the
+  conclusions after it (decision D54).
+- **DependencyGraphStage** — resolves the license of each project component with `FindProjectLicense` and
+  `ResolveProject` (decision D68).

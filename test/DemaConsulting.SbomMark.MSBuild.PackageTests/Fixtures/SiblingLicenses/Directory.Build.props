@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- Shared settings of the sibling-licenses fixture, a library that references two packable projects of the same
+       build, each with a license of its own (decision D68): the library declares MIT, one sibling an expression and the
+       other a license file. All three use the same version, as the projects of one release do. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>2.0.0</Version>
+    <Authors>Sample Authors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://example.org/siblinglicenses</PackageProjectUrl>
+  </PropertyGroup>
+
+</Project>

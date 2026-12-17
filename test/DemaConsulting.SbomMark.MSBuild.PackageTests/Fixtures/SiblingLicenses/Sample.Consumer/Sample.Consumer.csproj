@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Library that references two packable siblings of the same build. Both become package dependencies, and the SBOM of
+       this library must state the license of each sibling, not its own (decision D68). -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sample.Consumer</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.0.0" PrivateAssets="all" />
+    <ProjectReference Include="..\Sample.Shared\Sample.Shared.csproj" />
+    <ProjectReference Include="..\Sample.Data\Sample.Data.csproj" />
+  </ItemGroup>
+
+</Project>

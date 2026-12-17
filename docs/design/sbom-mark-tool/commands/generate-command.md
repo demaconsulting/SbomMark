@@ -78,6 +78,13 @@ The command is stateless: a static class with no fields. Its input is the `Conte
   an `ArgumentException`; a missing key stays empty and the generator
   checks the values (SBM3048 for an invalid conclusion, which is printed with its code and exits 1 without writing a
   file; SBM3046, SBM3047 and SBM3049 are warnings);
+- `--project-license "name=<name>[&alias=<name>]&license=<expression>"` or `"name=<name>[&alias=<name>]&file=<path>"`
+  (repeatable; decision D68) becomes an entry of `SbomGenerationOptions.ProjectLicenses` (`ParseProjectLicense`), the
+  license of a project of the same build that is published in the same release. Every value is percent-encoded and
+  decoded like `--conclude-license`; a part with another key than `name`, `alias`, `license` or `file`, a part without
+  `=`, an empty part or a key twice is an `ArgumentException`, and a missing key stays empty, so that the generator
+  rejects an entry without a name, or with neither or both of a license and a file, as an `ArgumentException` too
+  (nothing is written);
 - `--format cyclonedx|spdx|all` (default `all`) and `--output <folder>` (default the current folder, or no sidecar
   files with `--embed`);
 - `--embed` and `--embed-notices` (embed the SBOMs, and the notices, into the package; `--embed-notices` needs

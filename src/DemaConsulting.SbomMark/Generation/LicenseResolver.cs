@@ -152,6 +152,124 @@ internal sealed class LicenseResolver(SbomModel model, DiagnosticList diagnostic
     }
 
     /// <summary>
+    ///     Resolves the license of a project of the same build from the entry that the caller gave it (decision D68).
+    /// </summary>
+    /// <param name="projectName">The name of the project, for the license reference and the messages.</param>
+    /// <param name="entry">The entry of the project, or null when the caller stated no license for it.</param>
+    /// <returns>
+    ///     The licenses: a license expression is declared and, as for the subject, concluded as first-party; a license
+    ///     file is declared as a <c>LicenseRef-</c> and not concluded; anything else (no entry, an invalid expression, a
+    ///     file that cannot be read) is NOASSERTION and unresolved, for the caller to report after the decoration
+    ///     (decision D50).
+    /// </returns>
+    public LicenseResolution ResolveProject(string projectName, SbomProjectLicense? entry)
+    {
+        var unresolved = new LicenseResolution(LicenseValue.NoAssertion, LicenseValue.NoAssertion, null, true);
+        if (entry == null)
+        {
+            return unresolved;
+        }
+
+        var expression = entry.License?.Trim();
+        if (!string.IsNullOrEmpty(expression))
+        {
+            // A LicenseRef- needs license text, which only a license file gives
+            if (!expression.Contains(LicenseExpression.LicenseRefPrefix, StringComparison.Ordinal) &&
+                LicenseValue.TryParse(expression, out var parsed, out _) && parsed.IsExpression)
+            {
+                return new LicenseResolution(parsed, parsed, LicenseProvenance.FirstParty);
+            }
+
+            diagnostics.Add("SBM1104", projectName);
+            return unresolved;
+        }
+
+        var file = entry.LicenseFile?.Trim();
+        if (string.IsNullOrEmpty(file))
+        {
+            return unresolved;
+        }
+
+        var declared = ResolveFile(projectName, file, ReadProjectLicenseFile);
+        return declared.IsExpression
+            ? new LicenseResolution(declared, LicenseValue.NoAssertion, null)
+            : unresolved;
+    }
+
+    /// <summary>
+    ///     Checks the project licenses of the caller before anything is generated (decision D68).
+    /// </summary>
+    /// <param name="projectLicenses">The entries; null means none.</param>
+    /// <exception cref="ArgumentException">
+    ///     Thrown for an entry that is null, has no name, or has neither a license nor a license file or both.
+    /// </exception>
+    public static void ValidateProjectLicenses(IReadOnlyList<SbomProjectLicense>? projectLicenses)
+    {
+        foreach (var entry in projectLicenses ?? [])
+        {
+            if (entry == null)
+            {
+                throw new ArgumentException("A project license is null.", nameof(projectLicenses));
+            }
+
+            if (string.IsNullOrWhiteSpace(entry.Name))
+            {
+                throw new ArgumentException("A project license has no name.", nameof(projectLicenses));
+            }
+
+            var hasExpression = !string.IsNullOrWhiteSpace(entry.License);
+            var hasFile = !string.IsNullOrWhiteSpace(entry.LicenseFile);
+            if (hasExpression == hasFile)
+            {
+                throw new ArgumentException(
+                    $"The project license of '{entry.Name.Trim()}' must state exactly one of License and LicenseFile.",
+                    nameof(projectLicenses));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Finds the entry of a project: the first entry whose name or alias is one of the names of the project, trying
+    ///     the names in the order given (letter case is ignored).
+    /// </summary>
+    /// <param name="projectLicenses">The entries of the caller.</param>
+    /// <param name="names">The names of the project, the most specific first.</param>
+    /// <returns>The entry, or null when none names the project.</returns>
+    public static SbomProjectLicense? FindProjectLicense(IReadOnlyList<SbomProjectLicense> projectLicenses, IEnumerable<string> names)
+    {
+        foreach (var name in names)
+        {
+            var found = projectLicenses.FirstOrDefault(e =>
+                string.Equals(e.Name.Trim(), name, StringComparison.OrdinalIgnoreCase) ||
+                (e.Alias != null && string.Equals(e.Alias.Trim(), name, StringComparison.OrdinalIgnoreCase)));
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Reads the license file of a project: a file of at most four megabytes, as UTF-8 text with LF line endings.
+    /// </summary>
+    /// <param name="path">The path of the file.</param>
+    /// <returns>The text, or null when the file is missing, cannot be read or is too large.</returns>
+    private static string? ReadProjectLicenseFile(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return PayloadReader.ReadText(stream);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     ///     Checks the reviewed license conclusions of the caller before anything is generated (decision D54).
     /// </summary>
     /// <param name="conclusions">The conclusions; null means none.</param>

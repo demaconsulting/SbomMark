@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Packable sibling with an expression license of its own, which is not the license of the library that references it.
+       It does not reference SbomMark: its license is read from its project file. SampleSharedLicense is only set by the
+       tests that change the license between two packs. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sample.Shared</PackageId>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageLicenseExpression Condition="'$(SampleSharedLicense)' != ''">$(SampleSharedLicense)</PackageLicenseExpression>
+  </PropertyGroup>
+
+</Project>

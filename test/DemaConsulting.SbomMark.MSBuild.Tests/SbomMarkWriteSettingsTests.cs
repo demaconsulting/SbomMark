@@ -277,6 +277,68 @@ public class SbomMarkWriteSettingsTests
     }
 
     /// <summary>
+    ///     Proves that each project license item that states a license or a license file is one
+    ///     <c>--project-license</c> argument with percent-encoded values (the alias only when it is set, the expression
+    ///     preferred over the file), that an item that states neither is left out, and that a changed license or file
+    ///     changes the settings content (decision D68).
+    /// </summary>
+    [Fact]
+    public void SbomMarkWriteSettings_BuildArguments_ProjectLicenseItems_OneEncodedArgumentEach()
+    {
+        // Arrange: an expression with an alias, a file, an item with both, an item with neither and a nameless item
+        var task = new SbomMarkWriteSettings
+        {
+            ProjectLicenses =
+            [
+                ProjectLicenseItem("Example.Core", "Example.Core.Project", "MIT OR Apache-2.0", null),
+                ProjectLicenseItem("Example.Data", null, null, @"C:\src\Data;x\PACKAGE-LICENSE.md"),
+                ProjectLicenseItem("Example.Both", null, "MIT", "LICENSE.md"),
+                ProjectLicenseItem("Example.None", null, null, null),
+                ProjectLicenseItem(" ", null, "MIT", null),
+            ],
+        };
+
+        // Act
+        var arguments = task.BuildArguments();
+        var content = task.BuildContent(null);
+        task.ProjectLicenses = [ProjectLicenseItem("Example.Core", "Example.Core.Project", "MIT", null)];
+        var changed = task.BuildContent(null);
+
+        // Assert: three arguments; no character in a value splits a line or an option
+        Assert.Equal(6, arguments.Count);
+        Assert.Equal("--project-license", arguments[0]);
+        Assert.Equal("name=Example.Core&alias=Example.Core.Project&license=MIT%20OR%20Apache-2.0", arguments[1]);
+        Assert.Equal("--project-license", arguments[2]);
+        Assert.Equal("name=Example.Data&file=" + Uri.EscapeDataString(@"C:\src\Data;x\PACKAGE-LICENSE.md"), arguments[3]);
+        Assert.DoesNotContain(';', arguments[3]);
+        Assert.Equal("name=Example.Both&license=MIT", arguments[5]);
+        Assert.NotEqual(content, changed);
+        Assert.Empty(new SbomMarkWriteSettings { ProjectLicenses = [] }.BuildArguments());
+    }
+
+    /// <summary>
+    ///     Creates a project license item.
+    /// </summary>
+    /// <param name="name">The item, the name of the project.</param>
+    /// <param name="alias">The <c>Alias</c> metadata, or null.</param>
+    /// <param name="license">The <c>License</c> metadata, or null.</param>
+    /// <param name="file">The <c>LicenseFile</c> metadata, or null.</param>
+    /// <returns>The item.</returns>
+    private static Microsoft.Build.Utilities.TaskItem ProjectLicenseItem(string name, string? alias, string? license, string? file)
+    {
+        var item = new Microsoft.Build.Utilities.TaskItem(name);
+        foreach (var (key, value) in new[] { ("Alias", alias), ("License", license), ("LicenseFile", file) })
+        {
+            if (value != null)
+            {
+                item.SetMetadata(key, value);
+            }
+        }
+
+        return item;
+    }
+
+    /// <summary>
     ///     Proves that a decoration variable item whose value contains semicolons is passed whole as one variable.
     /// </summary>
     [Fact]

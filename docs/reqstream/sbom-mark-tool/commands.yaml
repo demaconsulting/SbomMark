@@ -345,6 +345,22 @@ sections:
               - SbomMarkTool-GenerateCommand-ConcludeLicenseInvalid
             tests:
               - CommandsSubsystem_Generate_ConcludeLicense_AppliedAndInvalidRejected
+
+          - id: SbomMarkTool-Commands-ProjectLicense
+            title: >-
+              The Commands subsystem shall let the generate command state the license of a project of the same build
+              with `--project-license`, so that a sibling project that is published in the same release carries the
+              license of its own project, with no license (and SBM3004) when none is stated, and fail with an argument
+              error for an invalid value.
+            justification: |
+              The license of a sibling project is evaluated by the build, and the command line carries it for packages
+              that are packed by hand and for the MSBuild extension alike (decision D68, see the Design Decisions
+              document).
+            children:
+              - SbomMarkTool-GenerateCommand-ProjectLicense
+            tests:
+              - CommandsSubsystem_Generate_ProjectLicense_AppliedToSiblingAndInvalidRejected
+
           - id: SbomMarkTool-Commands-InputSbomAndToolchain
             title: >-
               The Commands subsystem shall let the generate command merge the SBOM of vendored code and apply shared

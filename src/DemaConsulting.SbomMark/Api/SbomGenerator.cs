@@ -96,7 +96,11 @@ public static class SbomGenerator
     ///     per failed rule of <see cref="SbomGenerationOptions.ConformanceProfiles"/>.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <see cref="SbomGenerationOptions.SubjectKind"/> is not known.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <see cref="SbomGenerationOptions.SubjectKind"/> is not known, or an entry of
+    ///     <see cref="SbomGenerationOptions.ProjectLicenses"/> is null, has no name, or does not state exactly one of a
+    ///     license and a license file.
+    /// </exception>
     /// <exception cref="SbomException">
     ///     Thrown when an input is missing or invalid, with the error diagnostics SBM3001, SBM3002, SBM3007, SBM3009,
     ///     SBM3011 or SBM3012, SBM3024 or SBM3026 for a detector that cannot be used or fails, SBM3048 for an invalid reviewed
@@ -112,6 +116,7 @@ public static class SbomGenerator
 
             // A reviewed conclusion that is not valid stops the run before anything is read (decision D54)
             LicenseResolver.ValidateConclusions(options.LicenseConclusions);
+            LicenseResolver.ValidateProjectLicenses(options.ProjectLicenses);
             var (model, diagnostics, unattributed, unresolvedLicenses) = folder
                 ? FolderEngine.Run(options)
                 : GenerationEngine.Run(options);

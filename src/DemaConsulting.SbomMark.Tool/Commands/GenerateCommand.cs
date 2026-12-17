@@ -58,6 +58,11 @@ internal static class GenerateCommand
     private static readonly string[] ConclusionKeys = ["id", "version", "declared", "license", "reason"];
 
     /// <summary>
+    ///     The keys of a <c>--project-license</c> value.
+    /// </summary>
+    private static readonly string[] ProjectLicenseKeys = ["name", "alias", "license", "file"];
+
+    /// <summary>
     ///     Runs the command.
     /// </summary>
     /// <param name="context">The context that holds the options and receives the output.</param>
@@ -133,6 +138,7 @@ internal static class GenerateCommand
             Decorations = decorations,
             InputSboms = [.. context.GetOptions("--input-sbom").Select(ParseInputSbom)],
             LicenseConclusions = [.. context.GetOptions("--conclude-license").Select(ParseConclusion)],
+            ProjectLicenses = [.. context.GetOptions("--project-license").Select(ParseProjectLicense)],
             ConformanceProfiles = ParseConformance(context.GetOption("--conformance")),
             ConformanceIncludeExcluded = context.HasFlag("--conformance-include-excluded")
         };
@@ -453,6 +459,45 @@ internal static class GenerateCommand
             Declared = values.GetValueOrDefault("declared"),
             License = values.GetValueOrDefault("license", string.Empty),
             Reason = values.GetValueOrDefault("reason", string.Empty),
+        };
+    }
+
+    /// <summary>
+    ///     Parses the value of <c>--project-license</c>:
+    ///     <c>name=&lt;name&gt;[&amp;alias=&lt;name&gt;]&amp;license=&lt;expression&gt;</c> or
+    ///     <c>name=&lt;name&gt;[&amp;alias=&lt;name&gt;]&amp;file=&lt;path&gt;</c>, in which every value is percent-encoded
+    ///     (decision D68).
+    /// </summary>
+    /// <param name="spec">The option value.</param>
+    /// <returns>The project license; the generator checks the values.</returns>
+    /// <exception cref="ArgumentException">Thrown when a part is empty (a leading, trailing or doubled <c>&amp;</c>), is not <c>name=</c>, <c>alias=</c>, <c>license=</c> or <c>file=</c>, or is repeated.</exception>
+    private static SbomProjectLicense ParseProjectLicense(string spec)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in spec.Split('&'))
+        {
+            if (part.Length == 0)
+            {
+                throw new ArgumentException(
+                    $"--project-license value '{spec}' has an empty part; remove the leading, trailing or doubled '&' (encode a literal '&' as %26)");
+            }
+
+            var split = part.IndexOf('=', StringComparison.Ordinal);
+            var key = split < 0 ? string.Empty : part[..split];
+            if (!ProjectLicenseKeys.Contains(key, StringComparer.OrdinalIgnoreCase) ||
+                !values.TryAdd(key, Uri.UnescapeDataString(part[(split + 1)..])))
+            {
+                throw new ArgumentException(
+                    $"--project-license part '{part}' must be name=, alias=, license= or file=, each at most once, with a percent-encoded value");
+            }
+        }
+
+        return new SbomProjectLicense
+        {
+            Name = values.GetValueOrDefault("name", string.Empty),
+            Alias = values.GetValueOrDefault("alias"),
+            License = values.GetValueOrDefault("license"),
+            LicenseFile = values.GetValueOrDefault("file"),
         };
     }
 

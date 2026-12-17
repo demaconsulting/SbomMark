@@ -118,7 +118,8 @@ The other OTS items listed in Scope above are OTS tools that never ship; they ar
   - **DemaConsulting.SbomMark.MSBuild/** - MSBuild task source (`SbomMarkTask.cs` and `SbomMarkWriteSettings.cs`)
     - **build/**, **buildMultiTargeting/** and **buildTransitive/** - props and targets packed into the folders of the
       same names, which import the shared files of `buildCommon/`
-    - **buildCommon/** - the shared props and targets: defaults, `UsingTask` and the pack hook
+    - **buildCommon/** - the shared props and targets: defaults, `UsingTask` and the pack hook, and the project probe
+      that reads the licenses of the sibling projects (`DemaConsulting.SbomMark.MSBuild.ProjectProbe.targets`)
   The package also holds the task assembly in `tasks/netstandard2.0/` and the published tool in `tools/net10.0/`,
   which the project builds into the package (see *SbomMarkMsbuild*).
   - **DemaConsulting.SbomMark.Tool/** - command-line tool source

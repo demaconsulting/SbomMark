@@ -49,6 +49,9 @@ holds only the Markdown. A command prints no banner.
   `--conclude-from-declared`, `--conformance <profiles>|none`, `--embed-notices`, `--report-file <md>` and
   `--notices-file <md>` (these write the dependency report and the notices from the generated SBOM; the report options
   of `report`below also apply, as`--report-*`options) and`--msbuild-diagnostics`.
+- *Project licenses* (decision D68): `--project-license` (repeatable) states the license of a project of the same build
+  that is published in the same release, as `name=<name>`, an optional `alias=<name>` and either `license=<spdx>` or
+  `file=<path>`, joined by `&`, with percent-encoded values.
 - *Stages*: `--nupkg` with loose files in PR 5 (implemented), `--embed`, `--embed-notices`, `--report-file`,
   `--notices-file` and the options `--report-group`, `--report-dependencies`, `--report-third-party-only`,
   `--report-build-dependencies` and `--notices-depth` in PR 6 (implemented; the global `--depth` is the report depth,

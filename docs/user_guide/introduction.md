@@ -176,6 +176,9 @@ file; leave `--assets` out (see *SBOMs of a Hand-Packed Package*). Further optio
   the review is stale, so the conclusion is not applied and `SBM3049` says what changed. Percent-encode every value
   (`;`, `&`, `=` and `%` in a reason become `%3B`, `%26`, `%3D` and `%25`) and quote the argument, because `&` ends a
   shell command
+- `--project-license "name=<id>[&alias=<name>]&license=<spdx>"` (or `...&file=<path>`; repeatable) states the license of
+  a project of the same build that is published in the same release (see *Licenses of Sibling Projects*). Percent-encode
+  every value and quote the argument, as for `--conclude-license`; the MSBuild extension passes it for you
 - `--decoration <file>` (repeatable, applied in order) applies decoration files to the generated SBOMs, and
   `--variable <name>=<value>` and `--variable-file <json>` (both repeatable) give their `${name}` variables, the file
   from a flat JSON object or a VersionMark capture (see *Decoration* below and
@@ -1258,6 +1261,39 @@ longer name the bundled library of a tool package; they still name the packages 
 per-framework copies differ. SbomMark's own MSBuild package is an example: the tool and the core library are no longer
 findings, and the tool package no longer names the core library for `SBM7206`, but it keeps `SBM7208` for it because the
 core library is built once per target framework.
+
+### Licenses of Sibling Projects
+
+A project of the same build that your package depends on or bundles has a license of its own, which can differ from the
+license of the package (a code library under MIT next to a library whose data has other licenses). The SBOM states the
+license of the project, never the license of the package, for a project that is published in the same release: a
+packable sibling that becomes a package dependency, and a bundled project that you list in `SbomMarkPublishedProjects`.
+
+- **The MSBuild extension reads it from the project.** The pack evaluates the projects of the restore graph (without
+  restoring or building them, and whether or not they use SbomMark): the project that you reference, the projects that
+  it references, and the project that a bound `SbomMarkAssetsFile` belongs to. It takes the `PackageLicenseExpression`,
+  or the text of the file that `PackageLicenseFile` names (the `None` or `Content` item that packs it, or a file of that
+  name in the project folder). An expression is declared and, as for your own package, concluded as a first-party
+  license; a license file becomes a `LicenseRef-sbommark-...` with its text and is not concluded until you review it
+  with an `SbomMarkConclude` item, as for a package with a license file. The license files are inputs of the incremental
+  build, so a changed license regenerates the SBOMs.
+- **A published sibling with no license of its own has none in the SBOM.** The license is `NOASSERTION` and the
+  warning `SBM3004` names the project, which is better than a wrong license. Declare the license in the project, or
+  conclude it with an `SbomMarkConclude` item or a decoration override. This is the change that a repository sees whose
+  sibling projects declare no license and whose SBOMs used to repeat the license of the package.
+- **An internal project that is published nowhere else keeps the license of the package.** It is part of the package, so
+  it is licensed with it, unless its own project declares a license.
+- **A sibling that you consume as a restored package** (a feed that the same run built) has the license of its own
+  nuspec, as every package does.
+- **The tool and the library.** `sbommark generate --project-license "name=<id>[&alias=<name>]&license=<spdx>"` (or
+  `...&file=<path>`; repeatable, percent-encoded) states it yourself, and `SbomGenerationOptions.ProjectLicenses` takes
+  `SbomProjectLicense` objects (`Name`, optional `Alias`, and exactly one of `License` and `LicenseFile`). The name is
+  the package id of the project, or its project name; the alias is another name of the same project (its project file
+  name). An entry that has no name, or neither or both of a license and a file, is an argument error.
+
+**Change in 0.1.5**: before it, every project of the build took the license of the package that was built, so a
+published sibling with another license was described with a wrong one. The supplier, the homepage and the source
+repository of a project component still come from the package that is built.
 
 ## Reviewed License Conclusions
 
@@ -2396,6 +2432,9 @@ evaluated on a generated SBOM.
 
 ## Reviewed Conclusions in the Library
 
+`SbomGenerationOptions.ProjectLicenses` takes `SbomProjectLicense` objects for the licenses of the sibling projects of
+the build (see *Licenses of Sibling Projects*).
+
 `SbomGenerationOptions.LicenseConclusions` takes `SbomLicenseConclusion` objects (`PackageId`, optional `Version` and
 `Declared`, `License` and `Reason`), the equivalent of the `SbomMarkConclude` item (see *Reviewed License Conclusions*,
 which also gives the version-range syntax, the declared-license guard, the precedence and the diagnostics). An invalid
@@ -2660,8 +2699,11 @@ source format when the data matters, or to accept the loss.
 - **SBM3003** (warning): packages were not found in the local package folders, so their license and supplier are
   unknown; the SBOM lists the dependency with its version range. Remedy: restore first, or add the folder with
   `--package-folder`.
-- **SBM3004** (warning): the license of a component that ships could not be resolved. Remedy: state it in a
-  decoration override (`license` or `concluded-license`), or review the package and add an `SbomMarkConclude` item.
+- **SBM3004** (warning): the license of a component that ships could not be resolved. Remedy: state it in a decoration
+  override (`license` or `concluded-license`), or review the package and add an `SbomMarkConclude` item. For a sibling
+  project of your build that is published in the same release, declare its license in its own project
+  (`PackageLicenseExpression`, or a `PackageLicenseFile` that it packs), or pass `--project-license` to the tool (see
+  *Licenses of Sibling Projects*).
 - **SBM3005** (info): licenses were mapped from known license URLs, as concluded licenses. Remedy: none; correct it with
   a decoration if the mapping is wrong.
 - **SBM3006** (warning): the supplier is missing, or repeats the package id or the project name of the assets file,

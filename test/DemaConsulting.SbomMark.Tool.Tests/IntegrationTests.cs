@@ -908,6 +908,42 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that a project license that arrives through a response file, as the MSBuild task passes it to the real tool
+    ///     process, is applied to the sibling project with its percent-encoded license file path (which holds a
+    ///     semicolon), while the package keeps its own license (decision D68).
+    /// </summary>
+    [Fact]
+    public void SbomMarkTool_Generate_ProjectLicense_ThroughResponseFile_AppliedToSibling()
+    {
+        // Arrange: a response file with the license file of the sibling, in a folder whose name holds a semicolon
+        using var folder = new TestFolder();
+        var fixture = GenerationFixture.Create(folder.Path, withSibling: true);
+        var output = folder.Combine("sbom");
+        Directory.CreateDirectory(folder.Combine("licenses;x"));
+        var licenseFile = folder.Combine("licenses;x/SIBLING-LICENSE.md");
+        File.WriteAllText(licenseFile, "Sibling License\n");
+        var responseFile = folder.Combine("project-license.rsp");
+        File.WriteAllLines(
+            responseFile,
+            [
+                "generate", "--nupkg", fixture.Package, "--assets", fixture.AssetsArgument, "--package-folder", fixture.PackagesFolder,
+                "--timestamp", GenerationFixture.Timestamp, "--output", output,
+                "--project-license", "name=Fixture.Sibling&file=" + Uri.EscapeDataString(licenseFile)
+            ]);
+
+        // Act
+        var exitCode = Runner.Run(out var text, "dotnet", _dllPath, $"@{responseFile}");
+
+        // Assert: the sibling declares a license reference with the text of its file, the package its own license
+        Assert.True(exitCode == 0, text);
+        using var spdx = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")));
+        var packages = spdx.RootElement.GetProperty("packages").EnumerateArray().ToList();
+        Assert.StartsWith("LicenseRef-sbommark-Fixture.Sibling-", packages.Single(p => p.GetProperty("name").GetString() == "Fixture.Sibling").GetProperty("licenseDeclared").GetString(), StringComparison.Ordinal);
+        Assert.Equal("MIT", packages.Single(p => p.GetProperty("name").GetString() == "Fixture.Lib").GetProperty("licenseDeclared").GetString());
+        Assert.Contains("Sibling License", File.ReadAllText(Path.Join(output, GenerationFixture.BaseName + ".spdx.json")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that generate --embed through a response file, as the MSBuild task runs it, embeds the SBOMs into the
     ///     package and writes the report and notices files, using the real tool process.
     /// </summary>

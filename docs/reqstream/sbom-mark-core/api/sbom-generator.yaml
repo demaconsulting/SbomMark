@@ -27,6 +27,19 @@ sections:
                   - ApiSubsystem_Generate_FromFixtureFiles_Succeeds
                   - ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed
 
+              - id: SbomMarkCore-SbomGenerator-ProjectLicenses
+                title: >-
+                  The SbomGenerator class shall take the licenses of the projects of the same build as data (a name, an
+                  alias and either a license expression or a license file), copy the list when it is set, reject a null
+                  list, and reject an entry that is null, has no name or states neither or both of a license and a
+                  license file with an argument error before anything is generated.
+                justification: |
+                  The license of a sibling project is evaluated by the build, which hands it to the generator as plain
+                  data, and an entry that cannot mean anything must not be silently ignored (decision D68).
+                tests:
+                  - ApiSubsystem_Options_ListsChangedAfterCreation_SnapshotUsed
+                  - ApiSubsystem_Generate_InvalidProjectLicense_ThrowsArgumentException
+
               - id: SbomMarkCore-SbomGenerator-Folder
                 title: >-
                   The SbomGenerator class shall generate the SBOM of a folder of files when the options name a payload

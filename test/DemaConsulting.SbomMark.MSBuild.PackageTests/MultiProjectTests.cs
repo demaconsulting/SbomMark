@@ -96,6 +96,34 @@ public class MultiProjectTests
     }
 
     /// <summary>
+    ///     Proves that the published library that the tool bundles carries the license of its own project (Apache-2.0),
+    ///     in the SBOM of the tool (MIT) and in its own SBOM, and that the internal library that is never published keeps
+    ///     the license of the tool (decision D68).
+    /// </summary>
+    [Fact]
+    public void SbomMarkMsbuild_Pack_ToolShaped_BundledPublishedSiblingCarriesItsOwnLicense()
+    {
+        // Arrange: pack the published library and the tool
+        using var workspace = PackageTestHarness.Prepare("ToolShaped");
+        workspace.Pack("Sample.Lib/Sample.Lib.csproj", FixedTimestamp).Succeeded();
+        var result = workspace.Pack("Sample.Tool/Sample.Tool.csproj", FixedTimestamp).Succeeded();
+
+        // Act
+        using var libraryDocument = PackageTestHarness.CycloneDx(workspace.OnlyPackage("Sample.Lib.*.nupkg"));
+        using var toolDocument = PackageTestHarness.CycloneDx(workspace.OnlyPackage("Sample.Tool.*.nupkg"));
+
+        // Assert: the tool is MIT, the bundled published library Apache-2.0 as in its own SBOM, the internal library MIT
+        Assert.Contains("MIT", SbomJson.Subject(toolDocument).GetProperty("licenses").ToString(), StringComparison.Ordinal);
+        var bundled = SbomJson.Find(toolDocument, "Sample.Lib")!.Value.GetProperty("licenses").ToString();
+        Assert.Contains("Apache-2.0", bundled, StringComparison.Ordinal);
+        Assert.DoesNotContain("MIT", bundled, StringComparison.Ordinal);
+        Assert.Contains("Apache-2.0", SbomJson.Subject(libraryDocument).GetProperty("licenses").ToString(), StringComparison.Ordinal);
+        var internalLibrary = SbomJson.Find(toolDocument, "Sample.Core")!.Value.GetProperty("licenses").ToString();
+        Assert.Contains("MIT", internalLibrary, StringComparison.Ordinal);
+        Assert.DoesNotContain("SBM3004", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the sibling packages of one release agree: the published library has the same identity in its
     ///     own SBOM and in the SBOM of the tool that bundles it, and the third-party package has the same identity in
     ///     both.

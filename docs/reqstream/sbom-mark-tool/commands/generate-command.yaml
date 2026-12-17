@@ -50,6 +50,24 @@ sections:
                 tests:
                   - GenerateCommand_Run_ConcludeLicenseInvalidStaleUnused_ReportsCodes
                   - GenerateCommand_Run_ConcludeLicenseDeclaredChangedOrInvalid_ReportsCodes
+
+              - id: SbomMarkTool-GenerateCommand-ProjectLicense
+                title: >-
+                  The GenerateCommand class shall pass each `--project-license` value to the generator as the license of
+                  a project of the same build, decoding the percent-encoded name, alias, license expression and license
+                  file, so that a sibling project of the build carries the license of its own project and a project that
+                  states none has no license (SBM3004), and shall reject a value with an unknown or repeated key, a part
+                  without a value or an empty part, and a value that has no name or states neither or both of a license
+                  and a license file, as an argument error.
+                justification: |
+                  The license of a sibling project is evaluated by the build and handed to the tool, so the encoding
+                  must be reversible, and a mistake in the option must be an error and not a silent default (decision
+                  D68, see the Design Decisions document).
+                tests:
+                  - GenerateCommand_Run_ProjectLicense_AppliedToSibling
+                  - GenerateCommand_Run_ProjectLicenseMalformed_FailsWithArgumentError
+                  - GenerateCommand_Run_ProjectLicenseInvalid_FailsWithArgumentError
+
               - id: SbomMarkTool-GenerateCommand-Generate
                 title: >-
                   The GenerateCommand class shall write one SBOM file per requested format, named after the package

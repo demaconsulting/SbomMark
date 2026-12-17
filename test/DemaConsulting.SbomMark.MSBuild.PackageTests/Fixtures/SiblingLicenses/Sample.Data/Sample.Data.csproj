@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Packable sibling whose license is a file, which it packs at the root of its package. The default license of the
+       repository is cleared, because a project declares one license only. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sample.Data</PackageId>
+    <PackageLicenseExpression></PackageLicenseExpression>
+    <PackageLicenseFile>PACKAGE-LICENSE.md</PackageLicenseFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="PACKAGE-LICENSE.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

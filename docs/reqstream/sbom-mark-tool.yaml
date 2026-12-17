@@ -654,6 +654,20 @@ sections:
           - SbomMarkTool-Commands-ConcludeLicense
         tests:
           - SbomMarkTool_Generate_ConcludeLicense_ThroughResponseFile_AppliedOrRejected
+      - id: SbomMarkTool-System-GenerateProjectLicense
+        title: >-
+          The tool shall let the generate command state the license of a project of the same build that is published in
+          the same release, with percent-encoded values (a license file path may hold any character), in the SBOMs that
+          it writes, also when the options arrive through a response file, so that the sibling carries the license of
+          its own project and not the license of the package.
+        tags: [system]
+        justification: |
+          The MSBuild extension runs the tool out of process with a response file, so the license of a sibling project
+          must survive that path (decision D68, see the Design Decisions document).
+        children:
+          - SbomMarkTool-Commands-ProjectLicense
+        tests:
+          - SbomMarkTool_Generate_ProjectLicense_ThroughResponseFile_AppliedToSibling
       - id: SbomMarkTool-System-GenerateInputSbom
         title: >-
           The tool shall let the generate command merge the SBOM of vendored code and apply shared toolchain

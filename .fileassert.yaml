@@ -156,6 +156,11 @@ tests:
             - pattern: "buildCommon/DemaConsulting.SbomMark.MSBuild.props"
               min: 1
               max: 1
+            - pattern: "buildCommon/DemaConsulting.SbomMark.MSBuild.ProjectProbe.targets"
+              min: 1
+              max: 1
+              text:
+                - contains: "_SbomMarkProbeProject"
             - pattern: "buildCommon/DemaConsulting.SbomMark.MSBuild.targets"
               min: 1
               max: 1

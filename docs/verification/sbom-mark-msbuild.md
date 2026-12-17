@@ -11,12 +11,15 @@ real process, and the packages are real. The test classes are `PackageIntegratio
 `EmbeddingTests` (project styles, output authority, incremental builds, diagnostics), `MigrationTests` (property
 spellings, BSI inputs, build dependencies, formats and sidecars), `DocumentTests` (report and notices),
 `ConsumptionTests` (signing, restoring in a consumer, repacking), `MultiProjectTests` (the tool-shaped repository of
-decision D28) and `OwnPackageNoticesTests` (the notices of the package itself), `MsiTests` (WiX installers) and
+decision D28) and `OwnPackageNoticesTests` (the notices of the package itself), `SiblingLicenseTests` (the licenses of
+the sibling projects of one build, decision D68), `MsiTests` (WiX installers) and
 `PackagesConfigTests` (projects that are not SDK-style, decision D44) and `PackageReferenceNativeTests` (the same with
 `PackageReference` and the restore graph, decision D45). The fixtures are:
 
 - `Direct`: a library that references the package. `Transitive`: `SampleApp` gets the package only through a project
   reference to `SampleLib`, so NuGet imports only the `buildTransitive/` props and targets.
+- `SiblingLicenses`: a library (`MIT`) that references two packable projects of its build, one with an `Apache-2.0`
+  expression and one with a license file, which do not use SbomMark (decision D68).
 - `MultiTarget` (`netstandard2.0` and `net10.0`), `Tool` (`PackAsTool`), `ToolRid` (a tool with two runtime
   identifiers), `Nuspec` (a `NuspecFile` pack whose id and version come from the nuspec and its properties) and
   `Consumer` (a project that restores a package from the pack output).
@@ -74,6 +77,9 @@ self-signed code-signing certificate. The FileAssert package check runs in the C
   embedded only when asked.
 - A tool-shaped repository is described by kind, with the same identities in the sibling SBOMs and every shipped binary
   under a component.
+- A sibling project of the build that is published in the same release carries the license of its own project (an
+  expression or the text of a license file), never the license of the package that is built, and a change of that
+  license regenerates the SBOMs (decision D68).
 - A WiX project gets SBOMs next to its MSI whose file hashes are those of an independent administrative install of that
   MSI, with the dependencies of the payload as components, and the installer carries SBOMs of its payload when asked.
 - A project that is not SDK-style and has a `packages.config` gets SBOMs of its output folder after `Build`, with the
@@ -284,6 +290,23 @@ its own SBOM and in the tool SBOM, and so are those of Newtonsoft.Json. This sce
 
 **SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack**: The tool package has the tool settings and the tool assembly
 that the SDK packs. This scenario is tested by `SbomMarkMsbuild_Pack_ToolShaped_PayloadIsThatOfThePack`.
+
+**SbomMarkMsbuild_Pack_ToolShaped_BundledPublishedSiblingCarriesItsOwnLicense**: The published library of the
+tool-shaped fixture declares `Apache-2.0` in its project while the tool declares `MIT`. The tool SBOM states
+`Apache-2.0` for the bundled library, as the library's own SBOM does for its subject, the internal library keeps `MIT`,
+and no SBM3004 is reported. This scenario is tested by the test of the same name (decision D68).
+
+**SbomMarkMsbuild_Pack_SiblingLicenses_EachSiblingCarriesItsOwnLicense**: The `SiblingLicenses` fixture packs a library
+(`MIT`) that references two packable projects of its build, which do not use SbomMark: one declares `Apache-2.0` and one
+declares a license file that it packs at the root of its package. The SBOM of the library lists the first under
+`pkg:nuget/Sample.Shared@2.0.0` with `Apache-2.0` and the second with a `LicenseRef-sbommark-Sample.Data-` whose text is
+the content of the file, neither with `MIT`, and reports no SBM3004. This scenario is tested by the test of the same
+name.
+
+**SbomMarkMsbuild_Pack_SiblingLicenseChanged_SbomRegenerated**: After a first pack, a global property changes the
+expression of one sibling and the pack runs again, and then the text of the license file of the other sibling is changed
+and the pack runs again: each change regenerates the SBOM, which then holds the new expression (`BSD-3-Clause`, no
+`Apache-2.0`) and the new text. This scenario is tested by the test of the same name.
 
 **SbomMarkMsbuild_Pack_BundledToolWithEvidence_ToolLibraryAndPackagesAreComponents**: The SBOM of `Sample.BundlingTask`
 has `Sample.BundledTool` under `pkg:nuget/Sample.BundledTool@2.0.0` and `Sample.BundledLib` under

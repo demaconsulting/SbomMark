@@ -102,6 +102,33 @@ sections:
                   - PayloadOwnership_BundledLibrary_DecorationChangesTheGraph_ClaimIsRevalidated
                   - PayloadOwnership_BundledLibrary_PluginAddsDependency_NoDependencyClaim
 
+              - id: SbomMarkCore-DependencyGraphStage-SiblingLicense
+                title: >-
+                  The DependencyGraphStage class shall give a project reference that is published in the same release (a
+                  package dependency or a bundled published project) the license that the caller states for its project
+                  (a license expression, declared and concluded as first-party, or a license file as a LicenseRef with
+                  its text, concluded only by a reviewed conclusion or a decoration), NOASSERTION with the unresolved
+                  license of SBM3004 when no usable license is stated (SBM1104 for an invalid expression, SBM3015 for a
+                  license file that cannot be read), never the license of the package that is built, and shall give a
+                  bundled project that is published nowhere else the license of the package unless the caller states
+                  one for it.
+                justification: |
+                  A project that is published in the same release has a license of its own, which can differ from the
+                  license of the package that bundles or depends on it, so the SBOM must state that license or none
+                  rather than a wrong one; an internal project is part of the package and is licensed with it (decisions
+                  D28 and D68).
+                tests:
+                  - ProjectLicense_PackableSiblingsWithDifferentLicenses_EachCarriesItsOwn
+                  - ProjectLicense_SamePackageSiblingsWithDifferentLicenses_EachCarriesItsOwn
+                  - ProjectLicense_BundledPublishedSiblingInTool_CarriesItsOwnLicense
+                  - ProjectLicense_BundledInternalProject_KeepsPackageLicense
+                  - ProjectLicense_SiblingWithoutProjectLicense_NoAssertionAndSbm3004
+                  - ProjectLicense_SiblingLicenseFileMissing_NoAssertion
+                  - ProjectLicense_SiblingInvalidExpression_NoAssertionAndSbm1104
+                  - ProjectLicense_SiblingLicenseFile_ConcludedByReviewedConclusion
+                  - ProjectLicense_FindProjectLicense_NameOrAliasIgnoringCase
+                  - ProjectLicense_ResolveProject_ExpressionFileOrNothing
+
               - id: SbomMarkCore-DependencyGraphStage-DecoratedBinaries
                 title: >-
                   The DependencyGraphStage class shall not report a shipped binary as unattributed (SBM3016) when a
