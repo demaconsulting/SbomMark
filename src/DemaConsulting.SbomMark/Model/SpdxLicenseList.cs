@@ -29,7 +29,7 @@ namespace DemaConsulting.SbomMark.Model;
 /// <remarks>
 ///     <para>
 ///         The identifiers come from the embedded resource <c>spdx-license-list.tsv</c>, generated from the SPDX
-///         License List data release 3.27.0 (<c>spdx/license-list-data</c>). Every identifier on it is also in the
+///         License List data release 3.29.0 (<c>spdx/license-list-data</c>). Every identifier on it is also in the
 ///         license enumeration of the official CycloneDX <c>spdx.schema.json</c>, so every identifier that SbomMark
 ///         accepts is valid in the CycloneDX output. Lookups ignore letter case and return the canonical spelling,
 ///         because SPDX matches identifiers case-insensitively.
@@ -51,7 +51,7 @@ internal static class SpdxLicenseList
     private static readonly Lazy<ListData> Data = new(Load);
 
     /// <summary>
-    ///     Gets the version of the embedded list (for example <c>3.27.0</c>).
+    ///     Gets the version of the embedded list (for example <c>3.29.0</c>).
     /// </summary>
     public static string Version => Data.Value.ListVersion;
 

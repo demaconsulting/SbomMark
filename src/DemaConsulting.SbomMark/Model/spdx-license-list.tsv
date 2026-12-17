@@ -1,9 +1,10 @@
 # SPDX License List identifiers that SbomMark accepts in license expressions.
-# Source: https://github.com/spdx/license-list-data, tag v3.27.0, files json/licenses.json and json/exceptions.json.
+# Source: https://github.com/spdx/license-list-data, tag v3.29.0, files json/licenses.json and json/exceptions.json.
+# Release: v3.29.0, releaseDate 2026-09-16 (from the files).
 # Update: download both files at a new tag and regenerate this file (see the SpdxLicenseList unit design).
 # The SPDX License List is published by the SPDX project under CC-BY-3.0; only the identifiers are used here.
 # Columns (tab-separated): kind (license or exception), identifier, deprecated (true or false).
-list-version	3.27.0
+list-version	3.29.0
 exception	389-exception	false
 exception	Asterisk-exception	false
 exception	Asterisk-linking-protocols-exception	false
@@ -17,6 +18,7 @@ exception	Bison-exception-2.2	false
 exception	Bootloader-exception	false
 exception	CGAL-linking-exception	false
 exception	Classpath-exception-2.0	false
+exception	Classpath-exception-2.0-short	false
 exception	CLISP-exception-2.0	false
 exception	cryptsetup-OpenSSL-exception	false
 exception	Digia-Qt-LGPL-exception-1.1	false
@@ -36,6 +38,7 @@ exception	GNAT-exception	false
 exception	GNOME-examples-exception	false
 exception	GNU-compiler-exception	false
 exception	gnu-javamail-exception	false
+exception	Google-Patent-WebM	false
 exception	GPL-3.0-389-ds-base-exception	false
 exception	GPL-3.0-interface-exception	false
 exception	GPL-3.0-linking-exception	false
@@ -47,6 +50,7 @@ exception	harbour-exception	false
 exception	i2p-gpl-java-exception	false
 exception	Independent-modules-exception	false
 exception	KiCad-libraries-exception	false
+exception	kvirc-openssl-exception	false
 exception	LGPL-3.0-linking-exception	false
 exception	libpri-OpenH323-exception	false
 exception	Libtool-exception	false
@@ -70,9 +74,13 @@ exception	Qt-LGPL-exception-1.1	false
 exception	Qwt-exception-1.0	false
 exception	romic-exception	false
 exception	RRDtool-FLOSS-exception-2.0	false
+exception	rsync-linking-exception	false
 exception	SANE-exception	false
 exception	SHL-2.0	false
 exception	SHL-2.1	false
+exception	Simple-Library-Usage-exception	false
+exception	Spelling-Provider-LGPL-exception	false
+exception	sqlitestudio-OpenSSL-exception	false
 exception	stunnel-exception	false
 exception	SWI-exception	false
 exception	Swift-exception	false
@@ -93,6 +101,7 @@ license	Adobe-Display-PostScript	false
 license	Adobe-Glyph	false
 license	Adobe-Utopia	false
 license	ADSL	false
+license	Advanced-Cryptics-Dictionary	false
 license	AFL-1.1	false
 license	AFL-1.2	false
 license	AFL-2.0	false
@@ -106,6 +115,7 @@ license	AGPL-3.0	true
 license	AGPL-3.0-only	false
 license	AGPL-3.0-or-later	false
 license	Aladdin	false
+license	ALGLIB-Documentation	false
 license	AMD-newlib	false
 license	AMDPLPA	false
 license	AML	false
@@ -134,6 +144,7 @@ license	Artistic-dist	false
 license	Aspell-RU	false
 license	ASWF-Digital-Assets-1.0	false
 license	ASWF-Digital-Assets-1.1	false
+license	atc-game	false
 license	Baekmuk	false
 license	Bahyph	false
 license	Barr	false
@@ -147,9 +158,11 @@ license	blessing	false
 license	BlueOak-1.0.0	false
 license	Boehm-GC	false
 license	Boehm-GC-without-fee	false
+license	BOLA-1.1	false
 license	Borceux	false
 license	Brian-Gladman-2-Clause	false
 license	Brian-Gladman-3-Clause	false
+license	Brian-Gladman-3-Clause-no-conversion	false
 license	BSD-1-Clause	false
 license	BSD-2-Clause	false
 license	BSD-2-Clause-Darwin	false
@@ -158,6 +171,7 @@ license	BSD-2-Clause-FreeBSD	true
 license	BSD-2-Clause-NetBSD	true
 license	BSD-2-Clause-Patent	false
 license	BSD-2-Clause-pkgconf-disclaimer	false
+license	BSD-2-Clause-pos-unchanged	false
 license	BSD-2-Clause-Views	false
 license	BSD-3-Clause	false
 license	BSD-3-Clause-acpica	false
@@ -172,21 +186,29 @@ license	BSD-3-Clause-No-Nuclear-License	false
 license	BSD-3-Clause-No-Nuclear-License-2014	false
 license	BSD-3-Clause-No-Nuclear-Warranty	false
 license	BSD-3-Clause-Open-MPI	false
+license	BSD-3-Clause-OpenWebUI	false
 license	BSD-3-Clause-Sun	false
+license	BSD-3-Clause-Tso	false
 license	BSD-4-Clause	false
 license	BSD-4-Clause-Shortened	false
 license	BSD-4-Clause-UC	false
 license	BSD-4.3RENO	false
 license	BSD-4.3TAHOE	false
 license	BSD-Advertising-Acknowledgement	false
+license	BSD-ask-to-endorse	false
 license	BSD-Attribution-HPND-disclaimer	false
 license	BSD-Inferno-Nettverk	false
+license	BSD-Mark-Modifications	false
 license	BSD-Protection	false
+license	BSD-Source-alt-GPL	false
 license	BSD-Source-beginning-file	false
 license	BSD-Source-Code	false
+license	BSD-Source-Code-no-disclaimer	false
 license	BSD-Systemics	false
 license	BSD-Systemics-W3Works	false
 license	BSL-1.0	false
+license	Buddy	false
+license	Bugroff	false
 license	BUSL-1.1	false
 license	bzip2-1.0.5	true
 license	bzip2-1.0.6	false
@@ -195,6 +217,7 @@ license	CAL-1.0	false
 license	CAL-1.0-Combined-Work-Exception	false
 license	Caldera	false
 license	Caldera-no-preamble	false
+license	CAPEC-tou	false
 license	Catharon	false
 license	CATOSL-1.1	false
 license	CC-BY-1.0	false
@@ -214,6 +237,7 @@ license	CC-BY-NC-2.0	false
 license	CC-BY-NC-2.5	false
 license	CC-BY-NC-3.0	false
 license	CC-BY-NC-3.0-DE	false
+license	CC-BY-NC-3.0-IGO	false
 license	CC-BY-NC-4.0	false
 license	CC-BY-NC-ND-1.0	false
 license	CC-BY-NC-ND-2.0	false
@@ -324,6 +348,9 @@ license	EPICS	false
 license	EPL-1.0	false
 license	EPL-2.0	false
 license	ErlPL-1.1	false
+license	ESA-PL-permissive-2.4	false
+license	ESA-PL-strong-copyleft-2.4	false
+license	ESA-PL-weak-copyleft-2.4	false
 license	etalab-2.0	false
 license	EUDatagrid	false
 license	EUPL-1.0	false
@@ -333,6 +360,7 @@ license	Eurosym	false
 license	Fair	false
 license	FBM	false
 license	FDK-AAC	false
+license	FDK-MPEG-H	false
 license	Ferguson-Twofish	false
 license	Frameworx-1.0	false
 license	FreeBSD-DOC	false
@@ -380,10 +408,11 @@ license	Glulxe	false
 license	GLWTPL	false
 license	gnuplot	false
 license	GPL-1.0	true
+license	GPL-1.0+	true
 license	GPL-1.0-only	false
 license	GPL-1.0-or-later	false
-license	GPL-1.0+	true
 license	GPL-2.0	true
+license	GPL-2.0+	true
 license	GPL-2.0-only	false
 license	GPL-2.0-or-later	false
 license	GPL-2.0-with-autoconf-exception	true
@@ -391,13 +420,12 @@ license	GPL-2.0-with-bison-exception	true
 license	GPL-2.0-with-classpath-exception	true
 license	GPL-2.0-with-font-exception	true
 license	GPL-2.0-with-GCC-exception	true
-license	GPL-2.0+	true
 license	GPL-3.0	true
+license	GPL-3.0+	true
 license	GPL-3.0-only	false
 license	GPL-3.0-or-later	false
 license	GPL-3.0-with-autoconf-exception	true
 license	GPL-3.0-with-GCC-exception	true
-license	GPL-3.0+	true
 license	Graphics-Gems	false
 license	gSOAP-1.3b	false
 license	gtkbook	false
@@ -407,6 +435,7 @@ license	HDF5	false
 license	hdparm	false
 license	HIDAPI	false
 license	Hippocratic-2.1	false
+license	Hippocratic-3.0-core	false
 license	HP-1986	false
 license	HP-1989	false
 license	HPND	false
@@ -429,11 +458,14 @@ license	HPND-Pbmplus	false
 license	HPND-sell-MIT-disclaimer-xserver	false
 license	HPND-sell-regexpr	false
 license	HPND-sell-variant	false
+license	HPND-sell-variant-critical-systems	false
 license	HPND-sell-variant-MIT-disclaimer	false
 license	HPND-sell-variant-MIT-disclaimer-rev	false
+license	HPND-SMC	false
 license	HPND-UC	false
 license	HPND-UC-export-US	false
 license	HTMLTIDY	false
+license	hyphen-bulgarian	false
 license	IBM-pibs	false
 license	ICU	false
 license	IEC-Code-Components-EULA	false
@@ -443,6 +475,7 @@ license	ImageMagick	false
 license	iMatix	false
 license	Imlib2	false
 license	Info-ZIP	false
+license	Informatica	false
 license	Inner-Net-2.0	false
 license	InnoSetup	false
 license	Intel	false
@@ -452,6 +485,7 @@ license	IPA	false
 license	IPL-1.0	false
 license	ISC	false
 license	ISC-Veillard	false
+license	ISO-permission	false
 license	Jam	false
 license	JasPer-2.0	false
 license	jove	false
@@ -467,17 +501,17 @@ license	Latex2e	false
 license	Latex2e-translated-notice	false
 license	Leptonica	false
 license	LGPL-2.0	true
+license	LGPL-2.0+	true
 license	LGPL-2.0-only	false
 license	LGPL-2.0-or-later	false
-license	LGPL-2.0+	true
 license	LGPL-2.1	true
+license	LGPL-2.1+	true
 license	LGPL-2.1-only	false
 license	LGPL-2.1-or-later	false
-license	LGPL-2.1+	true
 license	LGPL-3.0	true
+license	LGPL-3.0+	true
 license	LGPL-3.0-only	false
 license	LGPL-3.0-or-later	false
-license	LGPL-3.0+	true
 license	LGPLLR	false
 license	Libpng	false
 license	libpng-1.6.35	false
@@ -529,10 +563,12 @@ license	MIT-Festival	false
 license	MIT-Khronos-old	false
 license	MIT-Modern-Variant	false
 license	MIT-open-group	false
+license	MIT-STK	false
 license	MIT-testregex	false
 license	MIT-Wu	false
 license	MITNFA	false
 license	MMIXware	false
+license	MMPL-1.0.1	false
 license	Motosoto	false
 license	MPEG-SSG	false
 license	mpi-permissive	false
@@ -550,6 +586,7 @@ license	MulanPSL-1.0	false
 license	MulanPSL-2.0	false
 license	Multics	false
 license	Mup	false
+license	MVT-1.1	false
 license	NAIST-2003	false
 license	NASA-1.3	false
 license	Naumen	false
@@ -566,6 +603,7 @@ license	ngrep	false
 license	NICTA-1.0	false
 license	NIST-PD	false
 license	NIST-PD-fallback	false
+license	NIST-PD-TNT	false
 license	NIST-Software	false
 license	NLOD-1.0	false
 license	NLOD-2.0	false
@@ -619,6 +657,7 @@ license	OLDAP-2.7	false
 license	OLDAP-2.8	false
 license	OLFL-1.3	false
 license	OML	false
+license	OpenMDW-1.0	false
 license	OpenPBS-2.3	false
 license	OpenSSL	false
 license	OpenSSL-standalone	false
@@ -626,13 +665,16 @@ license	OpenVision	false
 license	OPL-1.0	false
 license	OPL-UK-3.0	false
 license	OPUBL-1.0	false
+license	OSC-1.0	false
 license	OSET-PL-2.1	false
 license	OSL-1.0	false
 license	OSL-1.1	false
 license	OSL-2.0	false
 license	OSL-2.1	false
 license	OSL-3.0	false
+license	OSSP	false
 license	PADL	false
+license	ParaType-Free-Font-1.3	false
 license	Parity-6.0.0	false
 license	Parity-7.0.0	false
 license	PDDL-1.0	false
@@ -677,6 +719,7 @@ license	SGI-B-1.0	false
 license	SGI-B-1.1	false
 license	SGI-B-2.0	false
 license	SGI-OpenGL	false
+license	SGMLUG-PM	false
 license	SGP4	false
 license	SHL-0.5	false
 license	SHL-0.51	false
@@ -714,6 +757,7 @@ license	Symlinks	false
 license	TAPR-OHL-1.0	false
 license	TCL	false
 license	TCP-wrappers	false
+license	TekHVC	false
 license	TermReadKey	false
 license	TGPPL-1.0	false
 license	ThirdEye	false
@@ -741,9 +785,11 @@ license	UnixCrypt	false
 license	Unlicense	false
 license	Unlicense-libtelnet	false
 license	Unlicense-libwhirlpool	false
+license	UnRAR	false
 license	UPL-1.0	false
 license	URT-RLE	false
 license	Vim	false
+license	Vixie-Cron	false
 license	VOSTROM	false
 license	VSL-1.0	false
 license	W3C	false
@@ -752,12 +798,15 @@ license	W3C-20150513	false
 license	w3m	false
 license	Watcom-1.0	false
 license	Widget-Workshop	false
+license	WordNet	false
 license	Wsuipa	false
+license	WTFNMFPL	false
 license	WTFPL	false
 license	wwl	false
 license	wxWindows	true
 license	X11	false
 license	X11-distribute-modifications-variant	false
+license	X11-no-permit-persons	false
 license	X11-swapped	false
 license	Xdebug-1.03	false
 license	Xerox	false

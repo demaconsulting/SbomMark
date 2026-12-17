@@ -19,7 +19,9 @@
 // SOFTWARE.
 
 
+using System.Text.Json;
 using DemaConsulting.SbomMark.Model;
+using DemaConsulting.SbomMark.Tests.Corpus;
 
 namespace DemaConsulting.SbomMark.Tests.Model;
 
@@ -119,8 +121,64 @@ public class SpdxLicenseListTests
         var version = SpdxLicenseList.Version;
 
         // Assert: the SPDX License List data release of the data file, with every license and exception
-        Assert.Equal("3.27.0", version);
-        Assert.Equal(699, SpdxLicenseList.LicenseCount);
-        Assert.Equal(79, SpdxLicenseList.ExceptionCount);
+        Assert.Equal("3.29.0", version);
+        Assert.Equal(740, SpdxLicenseList.LicenseCount);
+        Assert.Equal(86, SpdxLicenseList.ExceptionCount);
+    }
+
+    /// <summary>
+    ///     Proves that the identifiers that real packages declare, including <c>WordNet</c> (added in release 3.28.0),
+    ///     are on the list, are returned in their canonical spelling and are not deprecated.
+    /// </summary>
+    /// <param name="id">The canonical license identifier.</param>
+    [Theory]
+    [InlineData("WordNet")]
+    [InlineData("OFL-1.1-RFN")]
+    [InlineData("OFL-1.1-no-RFN")]
+    [InlineData("MIT-Modern-Variant")]
+    [InlineData("Unicode-3.0")]
+    [InlineData("Unicode-DFS-2016")]
+    [InlineData("W3C-20150513")]
+    [InlineData("libpng-2.0")]
+    [InlineData("IJG")]
+    [InlineData("FTL")]
+    public void SpdxLicenseList_TryGetLicense_RequiredIds_FoundNotDeprecated(string id)
+    {
+        // Act: look up the identifier in lower case
+        var found = SpdxLicenseList.TryGetLicense(id.ToLowerInvariant(), out var canonical, out var deprecated);
+
+        // Assert: found with the canonical spelling and not deprecated
+        Assert.True(found);
+        Assert.Equal(id, canonical);
+        Assert.False(deprecated);
+    }
+
+    /// <summary>
+    ///     Proves that the identifiers of the embedded list equal the license enumeration of the vendored official
+    ///     CycloneDX <c>spdx.schema.json</c>, so that every accepted identifier is valid in the CycloneDX output and
+    ///     every identifier of the schema is accepted.
+    /// </summary>
+    [Fact]
+    public void SpdxLicenseList_EmbeddedList_EqualsCycloneDxSchemaEnumeration()
+    {
+        // Arrange: the embedded list, and the enumeration and list version of the vendored schema
+        using var stream = typeof(SpdxLicenseList).Assembly.GetManifestResourceStream(SpdxLicenseList.ResourceName);
+        Assert.NotNull(stream);
+        using var reader = new StreamReader(stream);
+        var data = SpdxLicenseList.Parse(reader);
+        using var schema = JsonDocument.Parse(File.ReadAllText(TestSupport.Fixture("Schemas", "cyclonedx", "spdx.schema.json")));
+        var enumeration = schema.RootElement.GetProperty("enum").EnumerateArray().Select(e => e.GetString()!).ToList();
+        var comment = schema.RootElement.GetProperty("$comment").GetString()!;
+
+        // Act: the identifiers of the list
+        var listed = data.Licenses.Values.Concat(data.Exceptions.Values).Select(v => v.Id).ToList();
+
+        // Assert: the same set of identifiers, with no duplicates, from the list version that the schema names
+        Assert.Equal(enumeration.Count, enumeration.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(listed.Count, listed.Distinct(StringComparer.Ordinal).Count());
+        Assert.True(
+            enumeration.ToHashSet(StringComparer.Ordinal).SetEquals(listed),
+            "The embedded SPDX list and the vendored CycloneDX schema enumeration differ.");
+        Assert.EndsWith("-" + data.ListVersion, comment, StringComparison.Ordinal);
     }
 }

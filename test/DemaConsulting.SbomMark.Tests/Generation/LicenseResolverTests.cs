@@ -599,6 +599,21 @@ public class LicenseResolverTests
     }
 
     /// <summary>
+    ///     Proves that a conclusion with an identifier of the SPDX License List that older snapshots lacked (WordNet, added
+    ///     in release 3.28.0) is valid, alone and in a compound expression, so that no SBM3048 is reported.
+    /// </summary>
+    [Fact]
+    public void LicenseResolver_ValidateConclusions_WordNetLicense_Accepted()
+    {
+        // Act / Assert: no exception
+        LicenseResolver.ValidateConclusions(
+        [
+            Conclusion("Example.Library", license: "WordNet"),
+            Conclusion("Example.Other", license: "MIT AND WordNet"),
+        ]);
+    }
+
+    /// <summary>
     ///     Proves that each kind of invalid conclusion is the error SBM3048 that names the package and the problem.
     /// </summary>
     /// <param name="id">The package id.</param>

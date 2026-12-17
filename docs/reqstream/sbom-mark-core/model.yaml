@@ -75,6 +75,7 @@ sections:
               - SbomMarkCore-LicenseExpression-Canonical
               - SbomMarkCore-LicenseExpression-SpecialValues
               - SbomMarkCore-SpdxLicenseList-Lookup
+              - SbomMarkCore-SpdxLicenseList-Complete
             tests:
               - ModelSubsystem_License_InvalidExpression_Rejected
               - ModelSubsystem_License_NoAssertionAndNone_Distinct
