@@ -147,9 +147,9 @@ internal static class RuleText
             yield break;
         }
 
-        foreach (var entry in entries.Split(["; "], StringSplitOptions.RemoveEmptyEntries))
+        foreach (var fields in entries.Split(["; "], StringSplitOptions.RemoveEmptyEntries)
+                     .Select(Generation.EmbeddedSbomMerger.ParseSourceEntry))
         {
-            var fields = Generation.EmbeddedSbomMerger.ParseSourceEntry(entry);
             yield return fields.Length >= 3 ? fields[0] + " " + fields[2] : fields[0];
         }
     }

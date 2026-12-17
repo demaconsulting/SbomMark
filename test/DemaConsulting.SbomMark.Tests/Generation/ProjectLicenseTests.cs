@@ -769,9 +769,9 @@ public class ProjectLicenseTests
         Assert.Contains("sbommark:concludedSource=sibling-decoration", lines);
 
         // Assert: a document that is read back keeps the marker, the license and the provenance
-        foreach (var format in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx })
+        foreach (var reloaded in new[] { SbomFormat.CycloneDx, SbomFormat.Spdx }
+                     .Select(format => Find(Corpus.TestSupport.Load(Corpus.TestSupport.Save(result.Document, format).Bytes).Model, "Contoso.Core")))
         {
-            var reloaded = Find(Corpus.TestSupport.Load(Corpus.TestSupport.Save(result.Document, format).Bytes).Model, "Contoso.Core");
             Assert.Equal("sibling-decoration", reloaded.Properties["sbommark:concludedSource"]);
             Assert.Equal("MIT AND OFL-1.1-RFN", reloaded.ConcludedLicense.ToString());
         }

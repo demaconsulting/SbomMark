@@ -373,18 +373,28 @@ internal static class EmbeddedSbomMerger
     /// <param name="diagnostics">Receives one SBM3050 occurrence for each kept component.</param>
     public static void ReportUpstreamAsserted(SbomModel model, DiagnosticList diagnostics)
     {
-        foreach (var component in model.Components.Values
+        foreach (var package in model.Components.Values
                      .Where(c => c.Properties.TryGetValue(GenerationProperties.Delivery, out var delivery) &&
                                  delivery == GenerationProperties.DeliveryUpstreamAsserted)
-                     .OrderBy(c => c.Key, StringComparer.Ordinal))
+                     .OrderBy(c => c.Key, StringComparer.Ordinal)
+                     .Select(UpstreamPackageOf))
         {
-            // The package that the SBOM belongs to: the name of the package URL of the first source entry
-            var source = component.Properties.TryGetValue(GenerationProperties.SourceSbom, out var entries)
-                ? entries.Split(["; "], StringSplitOptions.RemoveEmptyEntries).Select(e => ParseSourceEntry(e)[0]).FirstOrDefault()
-                : null;
-            var package = PackageUrl.TryParse(source, out var parsed) ? parsed!.Name : source;
             diagnostics.Add("SBM3050", null, 1, package);
         }
+    }
+
+    /// <summary>
+    ///     Gets the package that the SBOM of a component belongs to: the name of the package URL of the first source
+    ///     entry, or the entry itself when it is not a package URL.
+    /// </summary>
+    /// <param name="component">The component, which carries the source SBOM property or not.</param>
+    /// <returns>The package, or null when the component names no source SBOM.</returns>
+    private static string? UpstreamPackageOf(Component component)
+    {
+        var source = component.Properties.TryGetValue(GenerationProperties.SourceSbom, out var entries)
+            ? entries.Split(["; "], StringSplitOptions.RemoveEmptyEntries).Select(e => ParseSourceEntry(e)[0]).FirstOrDefault()
+            : null;
+        return PackageUrl.TryParse(source, out var parsed) ? parsed!.Name : source;
     }
 
     /// <summary>
